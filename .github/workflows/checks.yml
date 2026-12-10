@@ -149,6 +149,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # The sensor's own tests run first: a sensor that is wrong reports nothing worth reading.
+      - name: Self-test the cargo-llvm-cov install
+        run: bash scripts/test-install-cargo-llvm-cov.sh
       - name: Self-test the tests-kept sensor
         run: bash scripts/test-sensor-tests-kept.sh
       # The base is the pull request's base branch, or the previous tip on a push to main.

@@ -21,7 +21,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The variables passed from the parent, as the shell passes them, `HOME` excepted, which is
 /// [`home`].
+#[cfg(not(coverage))]
 const PASSED: &[&str] = &["PATH", "SystemRoot"];
+/// Built for coverage, also `LLVM_PROFILE_FILE`, so that the `nuc` a test runs writes its profile
+/// where cargo-llvm-cov reads it, not into the fixture (OPS-coverage-names-unrun-lines).
+#[cfg(coverage)]
+const PASSED: &[&str] = &["PATH", "SystemRoot", "LLVM_PROFILE_FILE"];
 
 /// The keys that keep git from working in a fixture's background, whose files would come and go
 /// while a test takes a snapshot: maintenance and the file-system monitor.

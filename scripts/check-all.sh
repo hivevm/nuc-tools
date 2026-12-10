@@ -250,6 +250,7 @@ run "Red commits sensor self-test" scripts/test-sensor-red-commits.sh
 run "Check runner self-test" scripts/test-check-all.sh
 run "Git hooks self-test" scripts/test-git-hooks.sh
 run "ShellCheck install self-test" scripts/test-install-shellcheck.sh
+run "cargo-llvm-cov install self-test" scripts/test-install-cargo-llvm-cov.sh
 run "Hooks pin self-test" scripts/test-check-hooks.sh
 run "Hooks pin" scripts/check-hooks.sh
 run "Shell lint self-test" scripts/test-check-shell.sh
