@@ -1,9 +1,11 @@
 name: Checks
 
 # Enforces the repository's rules as CI. The checks are bash + coreutils, and only the build,
-# portability, deps, parity, and shell jobs install something, and nuc where a job runs a git hook.
-# The shell job installs the ShellCheck that .devcontainer/install-shellcheck.sh pins, the one the
-# Dev Container lints with, in place of the runner image's own, whose version moves with the image.
+# portability, deps, parity, shell, and sensors jobs install something, and nuc where a job runs a
+# git hook. The shell job installs the ShellCheck that .devcontainer/install-shellcheck.sh pins, the
+# one the Dev Container lints with, in place of the runner image's own, whose version moves with the
+# image. The sensors job installs the cargo-llvm-cov that .devcontainer/install-cargo-llvm-cov.sh
+# pins, with llvm-tools-preview, for the sensor of the lines no test runs.
 # The git hooks hand their work to a released nuc, which each job that runs a hook installs first
 # by release/install-nuc.sh from release/gate/, never a build of this tree
 # (SEC-gates-run-released-nuc).
@@ -15,7 +17,7 @@ name: Checks
 # The sensors report for the reviewer and fail on nothing they count, except the plain rules,
 # which this workflow runs with --require, and the action references, which this project checks
 # with --require sha (SEC-actions-pinned-by-sha); their self-tests fail like any check's. The
-# sensors job checks out the full history because five sensors read it. The review binding sensor
+# sensors job checks out the full history because six sensors read it. The review binding sensor
 # runs in review-binding.yml, the repository settings sensor on a human's instruction
 # (NUC-checks-are-bash §7); this workflow runs the self-test of each.
 #
@@ -140,7 +142,8 @@ jobs:
 
   sensors:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The instrumented test run builds the crate as the build job does, which takes its bound.
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -203,6 +206,23 @@ jobs:
       # The red commits sensor itself runs on a human's instruction, for its cost.
       - name: Self-test the red commits sensor
         run: bash scripts/test-sensor-red-commits.sh
+      # The unrun lines sensor runs the suite instrumented, with the cargo-llvm-cov the Dev
+      # Container pins (OPS-coverage-names-unrun-lines), and with the restriction lifted that the
+      # build job lifts for the test of Q-11.
+      - name: Self-test the unrun lines sensor
+        run: bash scripts/test-sensor-unrun-lines.sh
+      - name: Install the pinned cargo-llvm-cov
+        run: |
+          bash .devcontainer/install-cargo-llvm-cov.sh "$RUNNER_TEMP/cargo-llvm-cov"
+          echo "$RUNNER_TEMP/cargo-llvm-cov" >> "$GITHUB_PATH"
+      - name: Check the cargo-llvm-cov version
+        run: bash .devcontainer/install-cargo-llvm-cov.sh --verify
+      - name: Allow the network namespace of the test without network
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Report the lines the change adds under src/ that no test runs
+        run: bash scripts/sensor-unrun-lines.sh "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   shell:
     runs-on: ubuntu-latest
