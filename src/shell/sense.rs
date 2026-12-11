@@ -1191,7 +1191,8 @@ fn review_binding(
             // A file as `-f` finds it, a symbolic link followed. One named in the repository, or
             // by way of a link it carries, is read through the tree, which refuses a link that
             // leads outside before any file there is tested or read; any other is tested here
-            // and read where it lies when the report needs it (API-reads-outside-two-places).
+            // and read where it lies when the report needs it
+            // (API-reads-outside-without-repo-links).
             let hand_off = match named {
                 Some(named) if tree.names_inside(&named) => {
                     if tree.is_file_inside(&named).map_err(hand_off_refusal)? {
@@ -1230,7 +1231,7 @@ enum HandOff {
 
 /// The hand-off named outside the repository, the one file `nuc sense review-binding` tests and
 /// reads there, a symbolic link followed as `-f` and `cat` follow it: `None` where it is no file,
-/// and with `read`, its bytes; without, none (API-reads-outside-two-places).
+/// and with `read`, its bytes; without, none (API-reads-outside-without-repo-links).
 fn read_hand_off(path: &Path, read: bool) -> Result<Option<Vec<u8>>, String> {
     if !path.is_file() {
         return Ok(None);

@@ -151,7 +151,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/functional_core.guarded` names for it, outside the repository, following no symbolic
   link. `shell::sense` reads the one hand-off `nuc sense review-binding` is given outside the
   repository, in a third function that list names
-  ([API-reads-outside-two-places](adr/API-reads-outside-two-places.md)).
+  ([API-reads-outside-without-repo-links](adr/API-reads-outside-without-repo-links.md)).
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
