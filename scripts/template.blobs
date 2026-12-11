@@ -1,14 +1,14 @@
-# Template release v0.12.1
+# Template release v0.12.3
 # The code files of the template at that release, by blob. scripts/check-comment-width.sh leaves
 # out a file while it is unchanged, and its header says how a take-up writes this list anew.
 303761d4f13ba761e7d99a3f86b4e110ce584544 .agents/skills/normalize/remap.sh
 80265856886d776aa4d199ba87d2fbc76a0cf531 .agents/skills/work-tickets/claim.sh
 eee14f7b19e3ba2fc70fac686d5c611ea6ff7bed .github/dependabot.yml
-3367b9afd960631000d92c40cbf5e49d7c8c3b15 .github/workflows/checks.yml
+f3f19aadfb10d1f7614f13445bbd4b942da9d44e .github/workflows/checks.yml
 8f9c7c4aacb5b094f9b5296e79056e71e249dcc2 .github/workflows/review-binding.yml
 3c06020ee0e90c26aaece9afddea2acb58f69d37 scripts/check-all.sh
 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f scripts/check-devcontainer.sh
-b34f4738d65a48a52ef89c4cb4d6a9c4ce86de55 scripts/check-docs.sh
+f8c7f20e29c9e1331705bc7260a5e9aace66e982 scripts/check-docs.sh
 7950cc2ffaab54dd4e26d16e60f293df0261ad93 scripts/check-hooks.sh
 368897db35d39ee45ed739c23ca95d80285e3ac1 scripts/check-shell.sh
 1a6a16e21b83f4e0381b103c018c99c2baced52a scripts/check-traceability.sh
@@ -35,7 +35,7 @@ e091528cd073f3317b0d1eacc11365751342504e scripts/sensor-repo-settings.sh
 e27e88a8650a4607b3abc0065968ed22bbef8258 scripts/sensor-revision-due.sh
 4ed7856524920b2a99bab3637ead4f1cdc1050cd scripts/sensor-tests-kept.sh
 f5b3a37ea08e48035aa72f31834b658e72aa5781 scripts/sensor-work-measures.sh
-991a9e7c96c1115f80dd2c4d708787a3052cf47a scripts/test-check-all.sh
+ea9bb1521e353228a0e53db9b5e38bcb65d3c3cf scripts/test-check-all.sh
 cddfb5cb648d7c60214dcae171e452435578bcfd scripts/test-check-devcontainer.sh
 5cccbcae647280e249eb0b4d402baae0d5743fa0 scripts/test-check-docs.sh
 103a7a241f394ef9a2ad1966de6509ab8e186e9f scripts/test-check-hooks.sh
@@ -57,4 +57,4 @@ b06b3957e645d88ed70476e6717104e3d8fa6191 scripts/test-sensor-repo-settings.sh
 ce18ba9a736dc300e3176d1b220db5781a5c12ce scripts/test-sensor-revision-due.sh
 79b85ac72dac8699f2ae67955242f8b9a38da699 scripts/test-sensor-tests-kept.sh
 7ac9f1dc33ccab5dd8a173f770900571975e4125 scripts/test-sensor-work-measures.sh
-0eb6d1950b6fe827eabff6fa293d0713faa002a0 scripts/test-template-setup.sh
+e6a4cc0c0913bee3dc3d1cb427be0da0fd0ba1c0 scripts/test-template-setup.sh

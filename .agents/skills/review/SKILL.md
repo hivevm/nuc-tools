@@ -136,9 +136,15 @@ How a fix is committed depends on the branch:
 
 - On a `feat/` branch and on a branch that integrates on one, a fix that corrects one commit is
   a fixup of it: `git commit --fixup=<commit>`, its body saying what the finding was. The rework
-  folds it in by `git rebase -i --autosquash`, instead of by hand. It does so at the latest when
-  the `feat/` branch is rebuilt by topic
+  folds it in by `git rebase --autosquash <base>`, instead of by hand. It does so at the latest
+  when the `feat/` branch is rebuilt by topic
   ([Integration branches](../../../CONTRIBUTING.md#integration-branches), steps 4 and 7).
+  - The command needs no editor, so a harness that refuses an interactive flag runs it too. Git
+    accepts `--autosquash` without `-i` from 2.44 on.
+  - Before git 2.44, `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>` folds the same
+    without an editor.
+  - Afterwards `git log --oneline <base>.. --grep='^fixup! '` prints nothing. A fixup it prints
+    was not folded: fold it with the form for git before 2.44.
 - A fix that spans commits is a commit of its own.
 - Every fix on any other branch is a commit of its own, since `main` keeps what it merges.
 
@@ -153,6 +159,23 @@ The fixes come after that commit.
 [`scripts/sensor-review-binding.sh`](../../../scripts/sensor-review-binding.sh) lists them for
 the human who decides the merge, unless a second review sees them first and the line moves.
 After a rework, the pull request's description carries that line.
+
+Before the hand-off goes out, it holds each heading and each field of
+[`.github/PULL_REQUEST_TEMPLATE.md`](../../../.github/PULL_REQUEST_TEMPLATE.md), the four of
+*Doubts* and `Reviewed at:` among them. This loop prints each one the draft lacks:
+
+```bash
+grep -oE '^(## .*|- [A-Za-z. ]+:)' .github/PULL_REQUEST_TEMPLATE.md |
+  while read -r f; do
+    grep -qE -- "^[[:space:]]*([-*][[:space:]]+)?${f#- }" <hand-off> || echo "missing: $f"
+  done
+```
+
+It takes a field only at the start of a line, with or without its list mark, as
+[`scripts/sensor-review-binding.sh`](../../../scripts/sensor-review-binding.sh) takes
+`Reviewed at:`. So a field named in prose, as a commit body gathered into the hand-off may name
+it, does not count. The loop does not read a field's value: the session writes the reviewed
+commit on the `Reviewed at:` line itself, and the sensor refuses the line without it.
 
 The `Measures:` line of the hand-off counts this review among its review rounds. Its tokens
 include the reviewer's session: the implementer runs `nuc measure` after the last round, where the

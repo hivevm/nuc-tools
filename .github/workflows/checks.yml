@@ -93,6 +93,10 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash scripts/check-adr-text.sh "$BASE"
+      # It runs every other self-test again on a moved copy of the tree. A project with a toolchain
+      # job moves this step there, after the toolchain is set up (the catalogue entry Toolchain
+      # of the propose-adr skill). This project's self-tests pass without one, and this job
+      # installs the released nuc that the hooks they run hand their work to, so it stays here.
       - name: Self-test the map script of the normalize skill
         run: bash scripts/test-normalize-remap.sh
       - name: Self-test the readiness script of the pull request into main

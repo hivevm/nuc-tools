@@ -334,6 +334,11 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    with `git rebase -i --autosquash`. `--autosquash` folds in the fixups a review leaves, as the
    `review` skill says. A pull request still open against the `feat/` branch is rebased onto the
    rework.
+   - An agent whose harness refuses an interactive flag folds the fixups with
+     `git rebase --autosquash <base>`, which needs no editor from git 2.44 on. Before git 2.44,
+     `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>` does the same.
+     Then check that `git log --oneline <base>.. --grep='^fixup! '` prints nothing, and fold a
+     fixup it prints with the form for git before 2.44.
 5. After a rework, review the whole branch at its head
    ([`AGENTS.md` §5](AGENTS.md#5-quality-bar--definition-of-done)) and name that commit on the
    `Reviewed at:` line of the pull request of step 6, which
@@ -347,9 +352,9 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    `gh workflow run checks.yml --ref feat/<topic>`. A rework already pushed goes out with
    `git push --force-with-lease`.
 7. Make the pull request ready. First rebuild the branch on `main` as one commit per topic:
-   `git fetch origin`, then `git rebase -i --autosquash origin/main`. A topic that changes ADRs
-   carries them in a commit of ADRs only, before its code. Each topic's message names the work it
-   folds, such as the tickets and the reviewed branches.
+   `git fetch origin`, then `git rebase -i --autosquash origin/main`, or a form of step 4 without
+   an editor. A topic that changes ADRs carries them in a commit of ADRs only, before its code.
+   Each topic's message names the work it folds, such as the tickets and the reviewed branches.
    [`scripts/ready-for-main.sh`](scripts/ready-for-main.sh) then refuses a fixup the rework left,
    and rebases the branch onto the remote's `main` where it lacks it. The rebuild is a rework, so
    the review of step 5 follows; then the push the script names, and `gh pr ready`. What `main`

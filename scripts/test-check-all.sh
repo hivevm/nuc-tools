@@ -346,11 +346,15 @@ mkdir "$work/lock-stale" && echo "$ended" > "$work/lock-stale/pid"
 out="$(locked "$work/lock-stale" "$d")"; rc=$?
 check "a run takes over a lock whose run has ended, says so, and passes" \
   test "$rc" -eq 0 -a -n "$(grep -F "takes over the lock $work/lock-stale of run $ended" <<< "$out")"
-mkdir "$work/lock-own" && echo "$$" > "$work/lock-own/pid"
-start=$SECONDS
-out="$(locked "$work/lock-own" "$d" CHECK_ALL_LOCK_HOLDER=$$)"; rc=$?
+# The run beneath says by its output that it did not wait, never by the clock, which a loaded
+# runner stretches. Its holder lives a few seconds: a run that waited wrongly would say so and then
+# take the lock over, rather than wait for the self-test itself.
+sleep 3 & holder=$!
+mkdir "$work/lock-own" && echo "$holder" > "$work/lock-own/pid"
+out="$(locked "$work/lock-own" "$d" CHECK_ALL_LOCK_HOLDER=$holder)"; rc=$?
 check "a run beneath the holder neither waits nor removes the lock" \
-  test "$rc" -eq 0 -a $((SECONDS - start)) -lt 2 -a -e "$work/lock-own/pid"
+  test "$rc" -eq 0 -a -z "$(grep -F -e "waits for run" -e "takes over" <<< "$out")" -a -e "$work/lock-own/pid"
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
 
 # --- summary -------------------------------------------------------------------------------
 

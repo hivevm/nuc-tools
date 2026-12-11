@@ -121,6 +121,8 @@ The rest of this skill holds as written.
    - For the pull request of a `feat/` branch, the session adds the tokens of the hand-offs the
      branch gathered to those `nuc measure` reports for the `feat/` branch itself.
    - A value nothing measured stands as `-`.
+   - Then the loop of section 5 of [`review`](../review/SKILL.md) lists each heading and field
+     of the pull request template the hand-off lacks. The session fills each before it goes out.
 3. Before it removes a finished worktree, the dispatching session copies the ticket's hand-off
    draft from the worktree's `.scratch/` to `.scratch/<spec>-<NN>-<slug>.md` of the main checkout.
    There the pull request of a `feat/` branch gathers it
