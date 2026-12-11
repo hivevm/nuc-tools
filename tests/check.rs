@@ -52,7 +52,6 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
 #[cfg(unix)]
 #[test]
 fn base_blobs_hashes_no_file_under_a_filter() {
-    use std::os::unix::fs::PermissionsExt;
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
     let fixture = Fixture::project("check-base-filter", config, readme);
@@ -74,12 +73,10 @@ fn base_blobs_hashes_no_file_under_a_filter() {
     );
     let canary = fixture.root().join(".git").join("canary");
     let script = fixture.root().join(".git").join("clean.sh");
-    std::fs::write(
+    support::write_script(
         &script,
-        format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
-    )
-    .expect("written");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        &format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
+    );
     fixture.git(&[
         "config",
         "filter.bait.clean",
