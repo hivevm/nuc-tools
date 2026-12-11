@@ -41,10 +41,12 @@ fn shell_path(path: &Path) -> String {
 fn executable(fixture: &Fixture, path: &str) {
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
+        // Written anew by a child, so that no descriptor of this process stays on the file a hook
+        // runs (`support::write_script`).
         let path = fixture.root().join(path);
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-            .expect("made executable");
+        let text = std::fs::read_to_string(&path).expect("the script reads");
+        std::fs::remove_file(&path).expect("the script is replaced");
+        support::write_script(&path, &text);
     }
     #[cfg(not(unix))]
     let _ = (fixture, path);
