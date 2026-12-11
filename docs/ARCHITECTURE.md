@@ -304,7 +304,11 @@ golden path and the test pattern an agent copies from are named here.
   file-system monitor off in the repository's own configuration, `nuc` run on it as a process under
   a cleared environment whose `HOME` is an empty directory of the test process's own
   ([TEST-fixtures-with-own-home](adr/TEST-fixtures-with-own-home.md)), and its exit code and output
-  asserted; an ADR identifier, a marker, or a section reference a test writes but does not mean
+  asserted. Of the parent's variables it passes `PATH` and `SystemRoot`, and in a build with
+  `cfg(coverage)` `LLVM_PROFILE_FILE` as well, so that the `nuc` a test runs writes its profile
+  where cargo-llvm-cov reads it, not into the fixture
+  ([OPS-coverage-names-unrun-lines](adr/OPS-coverage-names-unrun-lines.md)); an ADR identifier, a
+  marker, or a section reference a test writes but does not mean
   comes from `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
   that reads this repository's own tree takes its root from `tests/support/sources.rs`, which fails
   where the test binary was built from another checkout than the one it runs in. The structural test

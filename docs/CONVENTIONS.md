@@ -32,7 +32,10 @@ skimmed. The design revision drops what prevented nothing
 - **A test of an absence first shows the run it watches** — a test that asserts that nothing was
   run, printed, or written asserts first what the run did: its exit status, the exact answer it
   expects, the path past an early exit. Otherwise a run that never reached `nuc`, a binary
-  missing from the `PATH` or a hook that left before the part under test, passes it.
+  missing from the `PATH` or a hook that left before the part under test, passes it. A sensor that
+  reports nothing holds first that its input names what it judges, and exits 2 where it names
+  none (Q-1). A coverage report written under the physical path of a linked root named no file of
+  the root, and the unrun lines sensor reported it clean until its review.
 - **The shell reads, the rules decide** — the shell reads every file a rule needs once, into the
   inputs, before any rule runs, and a rule gets text, never a path. A rule's tests are then cases
   of text without a repository, and a file `nuc` cannot read ends the run before a rule could
