@@ -1,6 +1,6 @@
 //! git, spawned with a cleared environment into which an allowlist is passed, the repository
 //! named by `-C`, and the keys that would run a command neutralized by `-c`
-//! (SEC-git-cleared-without-lazy-fetch); every diff through [`diff`], with the flags that keep the
+//! (SEC-git-cleared-branch-transport); every diff through [`diff`], with the flags that keep the
 //! repository's diff drivers from running (SEC-repository-commands-neutralized-in-submodules).
 
 use std::env;
@@ -45,14 +45,14 @@ pub const NEUTRALIZED: &[&str] = &[
     "protocol.allow=never",
 ];
 
-/// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-without-lazy-fetch).
+/// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-branch-transport).
 pub const NO_LAZY_FETCH: (u64, u64, u64) = (2, 45, 0);
 
 /// The git command for `args` on the repository at `repo`, ready to spawn. A git that knows
 /// `--no-lazy-fetch` gets it on every call, so that a partial clone fetches no object it lacks
 /// through a transport the repository configures (Q-7, Q-11). An older git runs only on a
 /// repository that names no promisor remote, the one kind of repository that fetches lazily; on
-/// one that does, the run is not decided (SEC-git-cleared-without-lazy-fetch).
+/// one that does, the run is not decided (SEC-git-cleared-branch-transport).
 pub fn command(repo: &Path, args: &[&str]) -> Result<Command, String> {
     let blocks = blocks_lazy_fetch()?;
     if !blocks {
@@ -778,7 +778,7 @@ fn failure(args: &[&str], stderr: &[u8]) -> String {
 /// The blob at the path in the revision, as `git show <rev>:<path>` shows it: none where the
 /// revision's tree has no such path or the path names no blob, such as a directory or a submodule;
 /// not decided where it names a blob the repository lacks, as a partial clone does, since nuc
-/// fetches none (SEC-git-cleared-without-lazy-fetch).
+/// fetches none (SEC-git-cleared-branch-transport).
 pub fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
     let entry = run_bytes(repo, &["ls-tree", "-z", "--full-tree", rev, "--", path])?;
     // '<mode> <type> <object>\t<path>\0', the one entry the path names.

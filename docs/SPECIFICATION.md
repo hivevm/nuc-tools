@@ -208,7 +208,7 @@ maintained.
 - The repositories of the parity corpus stay readable to the harness, each on template release
   v0.5.0 or later.
 - A git CLI is present wherever `nuc` runs, and its output is stable across the versions in use;
-  a git before 2.45.0 does not decide a partial clone (SEC-git-cleared-without-lazy-fetch).
+  a git before 2.45.0 does not decide a partial clone (SEC-git-cleared-branch-transport).
 - `nuc` reads the template release a project carries from the `Template release` line of its
   README, and that line keeps the form the template's rule `docs/template-release` holds.
 - The template switches its hooks and checks over to `nuc` once parity is reached, and keeps its
