@@ -126,7 +126,7 @@ golden path and the test pattern an agent copies from are named here.
   2.45.0 on, and an older git runs only on a repository that names no promisor remote;
   `git::blob_at` reads a blob at a revision, telling a path the commit lacks from an object a
   partial clone lacks, which is not decided
-  ([SEC-git-cleared-without-lazy-fetch](adr/SEC-git-cleared-without-lazy-fetch.md)); and
+  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
   ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md));

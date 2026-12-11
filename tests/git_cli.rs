@@ -1,5 +1,5 @@
 //! git under a cleared environment. Q-9
-//! Verifies: SEC-git-cleared-without-lazy-fetch
+//! Verifies: SEC-git-cleared-branch-transport
 //!
 //! `nuc hook` decides on the repository it runs in as well, and does not decide where git hands it
 //! another git directory.
@@ -659,7 +659,7 @@ mod stand_in {
     /// A git before 2.45.0, which refuses `--no-lazy-fetch` as an unknown option, gets no such
     /// option: it runs on a repository that names no promisor remote, and on one that does, the
     /// run is not decided and names the version `nuc` needs for it.
-    /// Verifies: SEC-git-cleared-without-lazy-fetch
+    /// Verifies: SEC-git-cleared-branch-transport
     #[test]
     fn a_git_without_no_lazy_fetch_runs_only_where_no_object_is_fetched_lazily() {
         let fixture = Fixture::project("old-git", CONFIG, README);

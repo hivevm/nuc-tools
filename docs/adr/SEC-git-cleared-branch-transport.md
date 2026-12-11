@@ -1,6 +1,6 @@
 # SEC-git-cleared-branch-transport: The shell spawns the git CLI with a cleared environment, an allowlist passed through, no lazy fetch, the repository named by `-C`, command-running configuration neutralized, and a transport only for the fetch and push of `nuc branch`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-11
 - **Deciders:** Markus Brigl
 - **Applies to:** every spawn of git in `src/shell/`, the environment and arguments it passes, the list of neutralized configuration keys kept beside its test, the git versions that block the lazy fetch, every read of an object a partial clone may lack, and the transport of the fetch and the push of `nuc branch`

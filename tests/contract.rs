@@ -1337,7 +1337,7 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
 /// repository's configuration names for one runs, not even where it turns the transport back on
 /// (Q-7, Q-11); and an entry whose object the clone lacks is not decided, where reading it as an
 /// absent file would name the entry by its file name (Q-1).
-/// Verifies: SEC-git-cleared-without-lazy-fetch
+/// Verifies: SEC-git-cleared-branch-transport
 #[cfg(unix)]
 #[test]
 fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
@@ -1389,7 +1389,7 @@ fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
 /// `nuc check` reads the README at the merge base with main for `docs/template-release`: where a
 /// partial clone lacks its object, the run is not decided, rather than read as a README the base
 /// does not have (Q-1).
-/// Verifies: SEC-git-cleared-without-lazy-fetch
+/// Verifies: SEC-git-cleared-branch-transport
 #[test]
 fn the_readme_at_the_base_that_a_partial_clone_lacks_is_not_decided() {
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
