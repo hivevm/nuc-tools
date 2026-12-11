@@ -1171,7 +1171,7 @@ fn a_tree_written_into_the_record_by_hand_skips_the_checks() {
 
 /// A tree recorded green is still taken as not clean where the caller's environment names a command
 /// git's status would run that `nuc`'s git does not see, so the checks run.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_driver_of_the_caller_s_environment_runs_the_checks() {
     let fixture = pushing(
@@ -1250,7 +1250,7 @@ fn ran_the_checks(output: &Output) -> bool {
 /// one, its bytes as committed, as a file committed before its filter was set and then touched,
 /// runs the checks, and so does a racily clean one, whose time falls in the index's second, below
 /// it by a fraction; no filter runs in any.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
@@ -1292,7 +1292,7 @@ fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
 /// A checked-out submodule takes the tree as not clean before any git looks into it, whose own
 /// filter would run for a stat-dirty file; a staged change of the gitlink of a submodule that is
 /// not checked out runs the checks too, as the bash's status shows it.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {

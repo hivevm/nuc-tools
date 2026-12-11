@@ -1,7 +1,7 @@
 //! git, spawned with a cleared environment into which an allowlist is passed, the repository
 //! named by `-C`, and the keys that would run a command neutralized by `-c`
 //! (SEC-git-cleared-without-lazy-fetch); every diff through [`diff`], with the flags that keep the
-//! repository's diff drivers from running (SEC-repository-commands-neutralized-or-refused).
+//! repository's diff drivers from running (SEC-repository-commands-neutralized-in-submodules).
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -157,7 +157,7 @@ fn refuse_promisor(repo: &Path) -> Result<(), String> {
 }
 
 /// The variables that hand git configuration on, or move where git reads it: what `git -c` sets,
-/// and the global and system files (SEC-repository-commands-neutralized-or-refused).
+/// and the global and system files (SEC-repository-commands-neutralized-in-submodules).
 const CONFIGURING: &[&str] = &[
     "GIT_CONFIG_PARAMETERS",
     "GIT_CONFIG_COUNT",
@@ -169,7 +169,7 @@ const CONFIGURING: &[&str] = &[
 
 /// Why the caller's environment names a command git would run on a diff, a filtered file, or a
 /// hash of the working tree that `nuc`'s git, under the cleared environment, does not see; none
-/// where it names none (SEC-repository-commands-neutralized-or-refused). Asked once a run.
+/// where it names none (SEC-repository-commands-neutralized-in-submodules). Asked once a run.
 ///
 /// `GIT_EXTERNAL_DIFF` names one wherever it is set. `GIT_ATTR_SOURCE` does as well: it moves the
 /// attributes to a tree, which `nuc` does not read, a wider refusal the ADR allows. For the rest,
@@ -422,7 +422,7 @@ fn attributed_driver(
 }
 
 /// The active filters of the repository: the keys that keep git from running one, and the tracked
-/// paths under one that git would run (SEC-repository-commands-neutralized-or-refused).
+/// paths under one that git would run (SEC-repository-commands-neutralized-in-submodules).
 #[derive(Debug, Default)]
 pub struct Filters {
     pub keys: Vec<String>,
@@ -491,7 +491,7 @@ fn active_filters(root: &Path) -> Result<std::collections::BTreeSet<Vec<u8>>, St
 
 /// Not decided where one of `paths`, tracked or not, is under an active filter, whose driver git
 /// would run to hash it: a check that hashes a file of the working tree to compare its blob is not
-/// decided there (SEC-repository-commands-neutralized-or-refused). Asked before any hash. As for
+/// decided there (SEC-repository-commands-neutralized-in-submodules). Asked before any hash. As for
 /// [`filters`], a value `set` counts where a driver of that name is active.
 pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
     let active = active_filters(root)?;
@@ -536,7 +536,7 @@ pub enum Dirty {
 /// keys that keep it from running a filter on a racily clean entry it hashes; a racily clean one
 /// it names only where the raw bytes differ, so each path's modification time is compared with the
 /// index's in whole seconds, as git compares them where it does not compare finer, which errs
-/// toward counting (SEC-repository-commands-neutralized-or-refused).
+/// toward counting (SEC-repository-commands-neutralized-in-submodules).
 pub fn dirty_filtered(root: &Path, filters: &Filters) -> Result<Option<(Vec<u8>, Dirty)>, String> {
     if filters.paths.is_empty() {
         return Ok(None);
@@ -575,7 +575,22 @@ pub fn dirty_filtered(root: &Path, filters: &Filters) -> Result<Option<(Vec<u8>,
 /// filters (Q-7). One whose path the platform cannot spell counts as checked out, the side that
 /// never passes.
 pub fn checked_out_submodule(root: &Path) -> Result<Option<Vec<u8>>, String> {
+    Ok(checked_out_submodules(root)?
+        .into_iter()
+        .next()
+        .map(|(path, _)| path))
+}
+
+/// A submodule checked out: its path as the index records it, and its directory, none where the
+/// platform cannot spell it.
+pub type CheckedOut = (Vec<u8>, Option<PathBuf>);
+
+/// Each submodule the index records that is checked out, its directory holding a `.git`, in the
+/// index's order, with its directory; none where the platform cannot spell its path, which counts
+/// as checked out, the side that never passes. Asked before any git looks into one.
+pub fn checked_out_submodules(root: &Path) -> Result<Vec<CheckedOut>, String> {
     let staged = run_bytes(root, &["ls-files", "-z", "--stage"])?;
+    let mut checked_out = Vec::new();
     // '<mode> <object> <stage>\t<path>\0' for each entry.
     for entry in staged.split(|&b| b == 0) {
         let Some(tab) = entry.iter().position(|&b| b == b'\t') else {
@@ -587,11 +602,15 @@ pub fn checked_out_submodule(root: &Path) -> Result<Option<Vec<u8>>, String> {
         let path = &entry[tab + 1..];
         let mut dot_git = path.to_vec();
         dot_git.extend(b"/.git");
-        if relative_path(root, &dot_git).is_none_or(|dot_git| dot_git.exists()) {
-            return Ok(Some(path.to_vec()));
+        match relative_path(root, &dot_git) {
+            None => checked_out.push((path.to_vec(), None)),
+            Some(dot_git) if dot_git.exists() => {
+                checked_out.push((path.to_vec(), relative_path(root, path)));
+            }
+            Some(_) => {}
         }
     }
-    Ok(None)
+    Ok(checked_out)
 }
 
 /// The modification time of the file at `path` in whole seconds since the epoch, of the link where
@@ -638,7 +657,7 @@ pub fn run_bytes(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 /// The git commands that show a diff, which the repository's own commands could otherwise produce
-/// (SEC-repository-commands-neutralized-or-refused).
+/// (SEC-repository-commands-neutralized-in-submodules).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Diff {
     /// `git diff`.
@@ -670,7 +689,7 @@ fn diff_args<'a>(config: &[&'a str], command: Diff, args: &[&'a str]) -> Vec<&'a
 /// The standard output of the diff `command` with `args` on `repo` as bytes, under the
 /// configuration keys of `config`, or why it could not be had. Every diff, `diff-tree`, `log -p`,
 /// and `log -G` of nuc starts here, so that each carries the guards
-/// (SEC-repository-commands-neutralized-or-refused).
+/// (SEC-repository-commands-neutralized-in-submodules).
 pub fn diff(repo: &Path, config: &[&str], command: Diff, args: &[&str]) -> Result<Vec<u8>, String> {
     run_bytes(repo, &diff_args(config, command, args))
 }

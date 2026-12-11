@@ -24,7 +24,8 @@ runs as a hook, or CI. What crosses its boundary:
   the check of drafts on `main` reads; and for `nuc hook`, the arguments and the standard input
   git hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and
   the three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness
-  in its directory outside the repository; and for `nuc upgrade`, the template's release tags a
+  in its directory outside the repository; for `nuc sense review-binding`, the hand-off its caller
+  names, wherever it lies; and for `nuc upgrade`, the template's release tags a
   maintainer fetched into `refs/template/`. The tree, the tags, and the transcripts are untrusted
   input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
@@ -78,7 +79,7 @@ golden path and the test pattern an agent copies from are named here.
   a filter is not decided, since git would run the filter's driver (Q-7); so is a file
   `docs/base-blobs` hashes under an active filter, the `NUC-` files of the record, tracked or not,
   and `AGENTS.md`
-  ([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+  ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
   The rules of `scripts/check-devcontainer.sh`, one per rule ID of its keys under `devcontainer/`,
   share one reading of the Dev Container's files in `src/devcontainer.rs`: text without its
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
@@ -128,7 +129,7 @@ golden path and the test pattern an agent copies from are named here.
   ([SEC-git-cleared-without-lazy-fetch](adr/SEC-git-cleared-without-lazy-fetch.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
-  ([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md));
+  ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md));
   and `git::environment_driver` reads, once a run, whether the caller's environment names a filter,
   a diff driver, or an external diff that the cleared git does not see: `nuc check` and every
   sensor are then not decided, and `nuc hook pre-push` runs the checks.
@@ -147,9 +148,10 @@ golden path and the test pattern an agent copies from are named here.
   session, subagent, branch, path, or MCP server; its counting knows no harness, which `Harness`
   hands to the adapter, and it reads nothing.
   `shell::measure` finds the harness's directory and reads its transcripts in the two functions
-  `tests/functional_core.guarded` names for it, the one read outside the repository, following no
-  symbolic link
-  ([API-measure-reads-harness-transcripts](adr/API-measure-reads-harness-transcripts.md)).
+  `tests/functional_core.guarded` names for it, outside the repository, following no symbolic
+  link. `shell::sense` reads the one hand-off `nuc sense review-binding` is given outside the
+  repository, in a third function that list names
+  ([API-reads-outside-two-places](adr/API-reads-outside-two-places.md)).
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
@@ -166,11 +168,12 @@ golden path and the test pattern an agent copies from are named here.
   head ends in the working tree, its untracked files included. Their diffs against the working tree
   run with every filter driver of the repository neutralized and look into no submodule's working
   tree (Q-7,
-  [SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+  [SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
   Where that could change what they report, they refuse: plain-rules a file of rules under a filter
   and a rename a filter could pair otherwise, binding-adrs a path under a filter whose stat differs
   from the index or that is racily clean, its modification time no older than the index's in whole
-  seconds, and any submodule checked out. A path whose hunks decide a report and that the
+  seconds, in the repository or in a submodule checked out, whose status git asks with every filter
+  of each neutralized. A path whose hunks decide a report and that the
   bash's git reads through a textconv driver or a diff command the configuration sets, or through
   `diff.external`, is refused as well: in tests-kept every path its diff does not leave out, in
   plain-rules a file of rules and the path it was renamed from, in binding-adrs a path named with
@@ -179,11 +182,12 @@ golden path and the test pattern an agent copies from are named here.
   tests-kept and, where checks name it, in binding-adrs.
   review-binding asks git what each answer leads it to, as its bash does, so its core asks through
   the trait `review_binding::Repo`, which `shell::sense` answers with git; its diffs compare commits
-  and read no working tree, and its hand-off is a file named from where `nuc` runs that must resolve
-  inside the repository. `shell::sense` reads `nuc.toml` as `nuc check` does, the README's release
-  line, the files of the tree, and git as the bash asks it, and writes the report. A tree whose
-  release has no such sensor is not decided. The template's sensors that need a process other than
-  git or the network are none of them
+  and read no working tree, and its hand-off is a file named from where `nuc` runs. One named in the
+  repository, or by way of a link the repository carries, is read through the tree, which refuses
+  a link that leads outside; one named elsewhere is read where it lies. `shell::sense` reads
+  `nuc.toml` as `nuc check` does, the README's release line, the files of the tree, and git as the
+  bash asks it, and writes the report. A tree whose release has no such sensor is not decided. The
+  template's sensors that need a process other than git or the network are none of them
   ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-by-blob-toml-optional](adr/API-upgrade-by-blob-toml-optional.md)): from the README
@@ -370,7 +374,7 @@ state `nuc` keeps between runs. A tree is clean where git's status, every active
 neutralized, lists nothing, and none of these holds: the caller's environment names a driver, a
 submodule is checked out, asked before any git looks into it, an active filter's name cannot be
 neutralized, or a tracked path under an active filter is stat-dirty or racily clean
-([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
 `nuc hook reference-transaction prepared` reads the updates of a transaction from the standard input
 and, where one touches `refs/heads/main`, asks git once for `main` and `origin/main` and refuses a
 move of `main` to a commit `origin/main` lacks, as the transaction leaves it. It reads `nuc.toml` in

@@ -138,7 +138,7 @@ const PENDING: &str = "checks-pending-tree";
 const RECORD: &str = "checks-green-trees";
 
 /// Whether the working tree at `root` is clean, so that its green record can hold, told without
-/// running a command of the repository (Q-7, SEC-repository-commands-neutralized-or-refused).
+/// running a command of the repository (Q-7, SEC-repository-commands-neutralized-in-submodules).
 /// It is not where the caller's environment names a command git would run that nuc's does not
 /// see; where a submodule is checked out, asked before any git looks into it, whose status would
 /// run its filters; where an active filter's driver cannot be neutralized; or where a tracked path

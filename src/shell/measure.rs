@@ -1,5 +1,5 @@
 //! `nuc measure`: reads a harness's transcripts from one directory outside the repository and
-//! prints the tokens of the Measures line (API-measure-reads-harness-transcripts). The reads
+//! prints the tokens of the Measures line (API-reads-outside-two-places). The reads
 //! outside the repository are `entries` and `read`, which follow no symbolic link and write
 //! nothing; the counting is the library's.
 

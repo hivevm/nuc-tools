@@ -5,6 +5,7 @@
 //! run not decided with the sensor's key (API-command-line-with-sense).
 
 use std::env;
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -133,7 +134,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
 }
 
 /// Not decided, `:environment`, where the caller's environment names a command git would run that
-/// nuc's git does not see (SEC-repository-commands-neutralized-or-refused).
+/// nuc's git does not see (SEC-repository-commands-neutralized-in-submodules).
 fn refuse_environment(sensor: &'static str, root: &Path) -> Result<(), String> {
     let refuse = |message: String| {
         Refusal {
@@ -534,7 +535,7 @@ fn neutralized_filters(root: &Path, sensor: &'static str) -> Result<git::Filters
 }
 
 /// The diff drivers of the repository's configuration, read once a run for the sensor
-/// (SEC-repository-commands-neutralized-or-refused).
+/// (SEC-repository-commands-neutralized-in-submodules).
 fn diff_drivers(root: &Path, sensor: &'static str) -> Result<sense::DiffDrivers, Refusal> {
     let undecided = git_refusal(sensor);
     // `<key> LF <value> NUL` an entry; none, and exit 1, where the configuration has none.
@@ -878,11 +879,11 @@ fn rule_file_added(
 /// and the index as the change has them, where the report reads them; and, for a file named with
 /// checks of its own, the file and its diff. git is asked as the bash of the release asks it, but
 /// never through a textconv driver, an external diff, or a filter of the repository or of a
-/// submodule (Q-7). Where the change ends in the working tree, a submodule checked out is not
-/// decided, since the bash's git may ask its own status; the diffs neutralize every filter driver,
-/// and a path under a filter that is stat-dirty or racily clean is not decided, since the bash's
-/// git hashes it through the filter. A submodule not checked out is read under the repository's own
-/// `ignore` settings, as the bash's git reads it.
+/// submodule (Q-7). Where the change ends in the working tree, the diffs neutralize every filter
+/// driver of the repository and of each submodule checked out, whose status git asks under those
+/// keys, and a path under a filter there that is stat-dirty or racily clean is not decided, since
+/// the bash's git hashes it through the filter. A submodule not checked out is read under the
+/// repository's own `ignore` settings, as the bash's git reads it.
 fn binding_adrs(
     tree: &Tree,
     release: config::Version,
@@ -970,10 +971,7 @@ fn changed_paths(root: &Path, change: &Change) -> Result<(Vec<Vec<u8>>, Vec<Stri
     let sensor = binding_adrs::SENSOR.name;
     let mut keys: Vec<String> = Vec::new();
     if change.worktree {
-        refuse_checked_out_submodule(root)?;
-        let filters = neutralized_filters(root, sensor)?;
-        keys.clone_from(&filters.keys);
-        refuse_filtered_dirty(root, &filters)?;
+        keys = worktree_filter_keys(root, sensor)?;
     }
     let mut config = vec!["core.quotePath=false"];
     config.extend(keys.iter().map(String::as_str));
@@ -995,12 +993,58 @@ fn changed_paths(root: &Path, change: &Change) -> Result<(Vec<Vec<u8>>, Vec<Stri
     Ok((paths, keys))
 }
 
+/// The keys that keep git from running a filter of the repository or of a submodule checked out
+/// below it, nested ones included, as [`git::filters`] reads each; refused where a tracked path
+/// under an active filter of any of them may differ from its index to the bash's git, as
+/// [`refuse_filtered_dirty`] finds it. git hands the keys a diff gets with `-c` to the status it
+/// runs in each submodule checked out, so that the diff decides whether a submodule is dirty
+/// under the effective `ignore` settings, as the bash's git decides it, and runs no filter (Q-7).
+fn worktree_filter_keys(root: &Path, sensor: &'static str) -> Result<Vec<String>, Refusal> {
+    let mut repos: Vec<(PathBuf, git::Filters)> = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(repo) = pending.pop() {
+        let filters = neutralized_filters(&repo, sensor)?;
+        for (path, dir) in git::checked_out_submodules(&repo).map_err(git_refusal(sensor))? {
+            let Some(dir) = dir else {
+                return Err(Refusal {
+                    sensor,
+                    reason: "submodule",
+                    message: format!(
+                        "{}: a submodule checked out whose path this platform cannot spell",
+                        String::from_utf8_lossy(&path)
+                    ),
+                });
+            };
+            pending.push(dir);
+        }
+        repos.push((repo, filters));
+    }
+    let mut keys: Vec<String> = Vec::new();
+    for (_, filters) in &repos {
+        for key in &filters.keys {
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+    }
+    for (repo, filters) in repos {
+        let within = git::Filters {
+            keys: keys.clone(),
+            paths: filters.paths,
+        };
+        let shown = repo.strip_prefix(root).unwrap_or(&repo).to_path_buf();
+        refuse_filtered_dirty(&repo, &shown, &within)?;
+    }
+    Ok(keys)
+}
+
 /// Refused where a tracked path under an active filter may differ from the index to the bash's git,
 /// which hashes it through the filter where nuc's runs none: one stat-dirty or racily clean, as
-/// [`git::dirty_filtered`] finds it (SEC-repository-commands-neutralized-or-refused).
-fn refuse_filtered_dirty(root: &Path, filters: &git::Filters) -> Result<(), Refusal> {
+/// [`git::dirty_filtered`] finds it (SEC-repository-commands-neutralized-in-submodules). `shown` is
+/// the repository's directory below the root, which the message names the path under.
+fn refuse_filtered_dirty(repo: &Path, shown: &Path, filters: &git::Filters) -> Result<(), Refusal> {
     let sensor = binding_adrs::SENSOR.name;
-    let why = match git::dirty_filtered(root, filters).map_err(git_refusal(sensor))? {
+    let why = match git::dirty_filtered(repo, filters).map_err(git_refusal(sensor))? {
         None => return Ok(()),
         Some((path, git::Dirty::Changed)) => (path, "changed in the working tree under a filter"),
         Some((path, git::Dirty::Racy)) => (
@@ -1008,36 +1052,20 @@ fn refuse_filtered_dirty(root: &Path, filters: &git::Filters) -> Result<(), Refu
             "racily clean under a filter, its modification time no older than the index's",
         ),
     };
+    let path = String::from_utf8_lossy(&why.0);
+    let path = if shown.as_os_str().is_empty() {
+        path.into_owned()
+    } else {
+        format!("{}/{path}", shown.display())
+    };
     Err(Refusal {
         sensor,
         reason: "filter",
         message: format!(
-            "{}: {}, so the bash's git reads it through its filter",
-            String::from_utf8_lossy(&why.0),
+            "{path}: {}, so the bash's git reads it through its filter",
             why.1
         ),
     })
-}
-
-/// Refused where the index records a submodule that is checked out, as
-/// [`git::checked_out_submodule`] finds it: whether the bash's git lists it can depend on the
-/// submodule's own working tree, which git reads by running the submodule's status, and so its
-/// filters (Q-7). A submodule that is not checked out is read from the index alone, under the
-/// repository's own `ignore` settings, as the bash's git reads it.
-fn refuse_checked_out_submodule(root: &Path) -> Result<(), Refusal> {
-    let sensor = binding_adrs::SENSOR.name;
-    match git::checked_out_submodule(root).map_err(git_refusal(sensor))? {
-        Some(path) => Err(Refusal {
-            sensor,
-            reason: "submodule",
-            message: format!(
-                "{}: a submodule checked out, whose state the bash's git may read through its own \
-                 status, which runs its filters",
-                String::from_utf8_lossy(&path)
-            ),
-        }),
-        None => Ok(()),
-    }
 }
 
 /// The ADR files as the change has them, as `adr_list` lists them, with their bytes: in the
@@ -1160,15 +1188,26 @@ fn review_binding(
                 })?;
                 Some(caller.join(path))
             };
-            // A file as `-f` finds it, a symbolic link followed; one that resolves outside the
-            // repository is refused before any file there is tested or read.
-            let file = match &named {
-                Some(named) => tree.is_file_inside(named).map_err(hand_off_refusal)?,
-                None => false,
+            // A file as `-f` finds it, a symbolic link followed. One named in the repository, or
+            // by way of a link it carries, is read through the tree, which refuses a link that
+            // leads outside before any file there is tested or read; any other is tested here
+            // and read where it lies when the report needs it (API-reads-outside-two-places).
+            let hand_off = match named {
+                Some(named) if tree.names_inside(&named) => {
+                    if tree.is_file_inside(&named).map_err(hand_off_refusal)? {
+                        Some(HandOff::Inside(named))
+                    } else {
+                        None
+                    }
+                }
+                Some(named) => read_hand_off(&named, false)
+                    .map_err(hand_off_refusal)?
+                    .map(|_| HandOff::Outside(named)),
+                None => None,
             };
-            match named {
-                Some(named) if file => Some(named),
-                _ => return Err(hand_off_refusal(format!("hand-off '{path}' is no file"))),
+            match hand_off {
+                Some(hand_off) => Some(hand_off),
+                None => return Err(hand_off_refusal(format!("hand-off '{path}' is no file"))),
             }
         }
     };
@@ -1180,6 +1219,30 @@ fn review_binding(
     let given = hand_off.is_some();
     let mut repo = ReviewRepo { tree, hand_off };
     review_binding::report(&mut repo, &change.base, &change.head, given, release)
+}
+
+/// The hand-off `--hand-off` names, read when the report needs it: named in the repository, read
+/// through the tree, or outside it, read where it lies.
+enum HandOff {
+    Inside(PathBuf),
+    Outside(PathBuf),
+}
+
+/// The hand-off named outside the repository, the one file `nuc sense review-binding` tests and
+/// reads there, a symbolic link followed as `-f` and `cat` follow it: `None` where it is no file,
+/// and with `read`, its bytes; without, none (API-reads-outside-two-places).
+fn read_hand_off(path: &Path, read: bool) -> Result<Option<Vec<u8>>, String> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    if !read {
+        return Ok(Some(Vec::new()));
+    }
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: unreadable — {e}", path.display())),
+    }
 }
 
 /// A refusal of `review-binding` keyed `file`, for the hand-off.
@@ -1197,7 +1260,7 @@ fn hand_off_refusal(message: String) -> Refusal {
 /// configuration gives it, since the report shows it as the bash's git writes it.
 struct ReviewRepo<'a> {
     tree: &'a Tree,
-    hand_off: Option<PathBuf>,
+    hand_off: Option<HandOff>,
 }
 
 impl ReviewRepo<'_> {
@@ -1341,9 +1404,11 @@ impl review_binding::Repo for ReviewRepo<'_> {
             .hand_off
             .as_ref()
             .expect("read only where one is given");
-        let bytes = self
-            .tree
-            .read_bytes(path)
+        let (read, path) = match path {
+            HandOff::Inside(path) => (self.tree.read_bytes(path), path),
+            HandOff::Outside(path) => (read_hand_off(path, true), path),
+        };
+        let bytes = read
             .map_err(hand_off_refusal)?
             .ok_or_else(|| hand_off_refusal(format!("{}: no longer a file", path.display())))?;
         Ok(reviewable(bytes))

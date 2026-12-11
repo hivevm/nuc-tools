@@ -1,6 +1,6 @@
 # API-measure-reads-harness-transcripts: `nuc measure` reads a harness's transcripts from one directory outside the repository, read-only, through a pure adapter per harness, and prints numbers and names only
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-reads-outside-two-places
 - **Date:** 2026-11-16
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc measure` command and its source, the adapter of each harness it reads, the two functions of `src/shell/` that read outside the repository, the structural test that holds them, and the tests of `nuc measure`

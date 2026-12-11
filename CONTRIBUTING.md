@@ -241,7 +241,7 @@ transcripts of the working tree; its options are in the README's
 the line's `tokens <n>`. A ticket worked in a worktree of its own is measured there, at its own
 hand-off, since each worktree's sessions have a directory of their own. A `feat/` branch's line
 adds up the lines of the tickets it gathered, as
-[API-measure-reads-harness-transcripts](docs/adr/API-measure-reads-harness-transcripts.md)
+[API-reads-outside-two-places](docs/adr/API-reads-outside-two-places.md)
 says. The steps that write a hand-off name it: `work-tickets` for a ticket and for a `feat/`
 branch, and `review` for the rounds of a review.
 

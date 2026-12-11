@@ -457,7 +457,7 @@ mod stand_in {
     /// Every diff of every sensor carries the guards, with a head and on the working tree, and no
     /// command the repository's configuration names runs. The stand-in records each call and runs
     /// the real git, so that a guard missing from a call runs the bait, and the canary is created.
-    /// Verifies: SEC-repository-commands-neutralized-or-refused
+    /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn every_diff_of_every_sensor_carries_the_guards() {
         let (fixture, canary) = baited(true);
@@ -535,7 +535,7 @@ mod stand_in {
     /// binding-adrs reads the change, and each diff of it that may read the working tree carries
     /// the keys that keep git from running the filter: the guard for a file touched after the
     /// check that refuses a stat-dirty one.
-    /// Verifies: SEC-repository-commands-neutralized-or-refused
+    /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn binding_adrs_on_a_clean_tree_neutralizes_the_filter_on_each_diff() {
         let (fixture, canary) = baited(false);
@@ -562,6 +562,100 @@ mod stand_in {
                     diff.windows(2)
                         .any(|pair| pair[0] == "-c" && pair[1] == key),
                     "the diff with {start} lacks -c {key}: {diff:?}"
+                );
+            }
+        }
+    }
+
+    /// On a working tree with a submodule checked out, and one checked out within it, each with a
+    /// filter of its own configuration and its paths older than its index, binding-adrs reads the
+    /// change, and the diff that asks each submodule's status carries the keys that keep git from
+    /// running the filter of either: git hands them to that status, the guard for a file touched
+    /// there after the check.
+    /// Verifies: SEC-repository-commands-neutralized-in-submodules
+    #[test]
+    fn binding_adrs_neutralizes_the_filters_of_nested_submodules_on_the_diff_of_their_status() {
+        let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+        let inner = Fixture::project("stand-in-inner", CONFIG, readme);
+        inner
+            .write(".gitattributes", "*.txt filter=innerbait\n")
+            .write("i.txt", "i\n")
+            .commit("inner");
+        let sub = Fixture::project("stand-in-sub", CONFIG, readme);
+        sub.write(".gitattributes", "*.txt filter=subbait\n")
+            .write("s.txt", "s\n")
+            .commit("sub");
+        let add = |to: &Fixture, from: &Fixture, at: &str| {
+            let url = from.root().to_str().expect("UTF-8");
+            let added = to.git(&[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "-q",
+                "add",
+                url,
+                at,
+            ]);
+            assert!(added.status.success(), "{}", stderr(&added));
+        };
+        add(&sub, &inner, "inner");
+        sub.commit("inner added");
+        let fixture = Fixture::project("stand-in-super", CONFIG, readme);
+        add(&fixture, &sub, "sm");
+        let updated = fixture.git(&[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "-q",
+            "update",
+            "--init",
+            "--recursive",
+        ]);
+        assert!(updated.status.success(), "{}", stderr(&updated));
+        fixture.commit("submodule");
+        let canary = fixture.root().join(".git").join("canary");
+        let script = bait(&fixture.root().join(".git").join("bait.sh"), &canary);
+        for (dir, file, name) in [
+            ("sm", "s.txt", "subbait"),
+            ("sm/inner", "i.txt", "innerbait"),
+        ] {
+            let dir = fixture.root().join(dir);
+            // Older than its index, which takes its stat before the filter is set.
+            set_mtime(
+                &dir.join(file),
+                std::time::SystemTime::now() - std::time::Duration::from_secs(60),
+            );
+            super::support::git_in(&dir, &["update-index", "-q", "--refresh"]);
+            for key in ["clean", "process"] {
+                super::support::git_in(&dir, &["config", &format!("filter.{name}.{key}"), &script]);
+            }
+            super::support::git_in(
+                &dir,
+                &["config", &format!("filter.{name}.required"), "true"],
+            );
+        }
+        fixture.write("README.md", &format!("{readme}\nMore.\n"));
+        let bin = Fixture::new("stand-in-sub-bin");
+        let path = recording_stand_in(bin.root());
+        let output = fixture.nuc_with(
+            &[("PATH", path.as_str())],
+            &["sense", "binding-adrs", "HEAD"],
+        );
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert!(!canary.exists(), "binding-adrs ran a submodule's filter");
+        let calls = calls(bin.root(), "args");
+        let diffs = diffs_checked("binding-adrs [\"HEAD\"]", &calls);
+        let diff = diffs
+            .iter()
+            .find(|call| call.iter().any(|arg| arg == "--name-only"))
+            .unwrap_or_else(|| panic!("no diff with --name-only: {diffs:?}"));
+        for name in ["subbait", "innerbait"] {
+            for key in ["process=", "required=false"] {
+                let key = format!("filter.{name}.{key}");
+                assert!(
+                    diff.windows(2)
+                        .any(|pair| pair[0] == "-c" && pair[1] == key),
+                    "the diff lacks -c {key}: {diff:?}"
                 );
             }
         }
