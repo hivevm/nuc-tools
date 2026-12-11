@@ -278,10 +278,12 @@ fn only_the_helper_that_checks_the_checkout_names_the_build_time_root() {
     assert_eq!(stray_build_time_roots(&fixture), ["tests/new.rs:2"]);
 }
 
-/// The lines of the test sources outside `tests/support/mod.rs` that make a file executable
-/// themselves, named `<path>:<line>`.
+/// The lines of the test sources outside `tests/support/mod.rs` that set an executable mode
+/// themselves, `0o7..` by `from_mode`, named `<path>:<line>`. A copy that keeps the mode of an
+/// executable source is not found by the text; the shims `tests/hooks.rs` copies go through the
+/// helper by hand.
 fn stray_executables(sources: &[(String, String)]) -> Vec<String> {
-    let needle = format!("from_mode(0o{})", 755);
+    let needle = format!("from_mode(0o{}", 7);
     sources
         .iter()
         .filter(|(path, _)| path.starts_with("tests/") && path != "tests/support/mod.rs")
@@ -295,7 +297,7 @@ fn stray_executables(sources: &[(String, String)]) -> Vec<String> {
 }
 
 #[test]
-fn a_test_writes_a_script_it_runs_only_through_the_helper_that_holds_no_descriptor() {
+fn no_test_sets_an_executable_mode_outside_the_helper_that_holds_no_descriptor() {
     let sources = sources_of(&["tests"]);
     assert!(
         sources
