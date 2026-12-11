@@ -2380,7 +2380,7 @@ fn review_binding_reads_the_hand_off_as_the_bash_does() {
 /// A hand-off named in the repository whose link leads outside is not decided, before anything
 /// there is tested, whether the link is the file or a directory above it, and whether it is named
 /// in the repository or reached by a link from outside, to the repository or to the link itself.
-/// Verifies: API-reads-outside-two-places
+/// Verifies: API-reads-outside-without-repo-links
 #[cfg(unix)]
 #[test]
 fn review_binding_refuses_a_hand_off_by_way_of_a_link_the_repository_carries() {
@@ -2428,7 +2428,7 @@ fn review_binding_refuses_a_hand_off_by_way_of_a_link_the_repository_carries() {
 /// template's workflow names one, a symbolic link there followed and a path that leaves the
 /// repository by `..` included; it reports as the same hand-off inside, and is read only where the
 /// report needs it. A path outside that names no file is refused as no file.
-/// Verifies: API-reads-outside-two-places
+/// Verifies: API-reads-outside-without-repo-links
 #[cfg(unix)]
 #[test]
 fn review_binding_reads_a_hand_off_named_outside_the_repository() {
