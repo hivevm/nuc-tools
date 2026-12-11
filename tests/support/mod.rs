@@ -206,6 +206,30 @@ pub fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+/// Writes `text` to `path` as an executable script by way of a child `sh`, so that no thread of
+/// the test binary holds the file open for writing. A test that forks in that moment carries the
+/// descriptor into its child until the child runs its program, and Linux refuses to run a file
+/// that is open for writing (`ETXTBSY`). A rename does not help, since the child holds the file
+/// itself, not its name.
+#[cfg(unix)]
+pub fn write_script(path: &Path, text: &str) {
+    use std::io::Write;
+    let mut child = Command::new("sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("sh runs");
+    child
+        .stdin
+        .take()
+        .expect("the input of sh")
+        .write_all(text.as_bytes())
+        .expect("the script reaches sh");
+    let status = child.wait().expect("sh ends");
+    assert!(status.success(), "{} is written: {status}", path.display());
+}
+
 /// A git repository of its own, removed when it is dropped.
 pub struct Fixture {
     root: PathBuf,

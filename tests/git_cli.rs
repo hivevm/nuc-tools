@@ -129,7 +129,6 @@ fn nuc_hook_decides_on_the_repository_run_in_or_not_at_all() {
 #[cfg(unix)]
 mod stand_in {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
     use std::process::Command;
 
@@ -160,8 +159,7 @@ mod stand_in {
             root.display()
         );
         let git = dir.join("git");
-        fs::write(&git, script).expect("the stand-in is written");
-        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it is executable");
+        crate::support::write_script(&git, &script);
     }
 
     /// What the stand-in wrote to `file`, one list of lines per call.
@@ -259,8 +257,7 @@ mod stand_in {
             "#!/bin/sh\ntouch '{}'\nif [ -n \"$1\" ]; then cat \"$1\"; else cat; fi\nexit 0\n",
             canary.display()
         );
-        fs::write(path, script).expect("the bait is written");
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("it is executable");
+        crate::support::write_script(path, &script);
         path.to_str().expect("UTF-8").to_owned()
     }
 
@@ -404,15 +401,13 @@ mod stand_in {
     fn recording_stand_in(dir: &Path) -> String {
         let d = dir.display();
         let git = dir.join("git");
-        fs::write(
+        crate::support::write_script(
             &git,
-            format!(
+            &format!(
                 "#!/bin/sh\n{{ for arg in \"$@\"; do printf '%s\\n' \"$arg\"; done; printf '%s\\n' '{END}'; }} >> '{d}/args'\nexec '{}' \"$@\"\n",
                 real_git()
             ),
-        )
-        .expect("the stand-in is written");
-        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it is executable");
+        );
         format!("{d}:{}", std::env::var("PATH").unwrap_or_default())
     }
 
@@ -678,15 +673,13 @@ mod stand_in {
         )
         .expect("UTF-8");
         let git = bin.root().join("git");
-        fs::write(
+        crate::support::write_script(
             &git,
-            format!(
+            &format!(
                 "#!/bin/sh\n[ \"$1\" = --version ] && {{ echo 'git version 2.43.0'; exit 0; }}\nfor arg in \"$@\"; do [ \"$arg\" = --no-lazy-fetch ] && {{ echo 'unknown option: --no-lazy-fetch' >&2; exit 129; }}; done\nexec '{}' \"$@\"\n",
                 real.trim()
             ),
-        )
-        .expect("the stand-in is written");
-        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it is executable");
+        );
         let path = format!(
             "{}:{}",
             bin.root().display(),

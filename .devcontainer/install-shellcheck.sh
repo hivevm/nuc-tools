@@ -16,7 +16,7 @@
 #     .devcontainer/install-shellcheck.sh --verify  check that the shellcheck on PATH is this one
 #     .devcontainer/install-shellcheck.sh --version print the pinned version
 # Exit code 0 on success, 1 on a refused archive, a failed download, or another version on PATH,
-# and 2 on an argument it does not read or a machine it has no archive for.
+# and 2 on an argument it does not read or a system or machine it has no archive for.
 #
 # SHELLCHECK_BASE_URL replaces the release page, for the self-test; the checksum still decides.
 #
@@ -58,6 +58,13 @@ esac
 [[ $# -eq 1 ]] || { echo "install-shellcheck: $usage" >&2; exit 2; }
 dir="$1"
 
+# The pinned archives are Linux ones: on macOS, whose Apple machines uname calls arm64 as well,
+# one would install and pass its checksum, then not run.
+system="$(uname -s)"
+if [[ "$system" != Linux ]]; then
+  echo "install-shellcheck: no pinned archive for the system '$system', only for Linux — install ShellCheck from the system's package manager" >&2
+  exit 2
+fi
 arch="$(uname -m)"
 case "$arch" in
   x86_64 | amd64) arch=x86_64; sha="$SHA256_x86_64" ;;

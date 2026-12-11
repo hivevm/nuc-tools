@@ -61,13 +61,11 @@ fn stand_in(fixture: &Fixture, code: &str) -> PathBuf {
     let dir = fixture.root().with_extension("bin");
     std::fs::create_dir_all(&dir).expect("the stand-in's directory");
     let path = dir.join("nuc");
-    std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).expect("the stand-in is written");
+    let script = format!("#!/bin/sh\n{code}\n");
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            .expect("made executable");
-    }
+    support::write_script(&path, &script);
+    #[cfg(not(unix))]
+    std::fs::write(&path, script).expect("the stand-in is written");
     dir
 }
 
@@ -90,6 +88,14 @@ fn shimmed_only(name: &str, hook: &str) -> Fixture {
     let dir = fixture.root().with_extension("hooks");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
+    // Written through a child where the mode is a bit, since git runs the copy at once
+    // (support::write_script); fs::copy would hold it open in this process.
+    #[cfg(unix)]
+    support::write_script(
+        &dir.join(hook),
+        &std::fs::read_to_string(shims().join(hook)).expect("the shim reads"),
+    );
+    #[cfg(not(unix))]
     std::fs::copy(shims().join(hook), dir.join(hook)).expect("the shim is copied");
     fixture.git(&[
         "config",
@@ -1202,7 +1208,6 @@ fn a_driver_of_the_caller_s_environment_runs_the_checks() {
 /// creates the canary returned wherever it runs. Its tree is recorded green.
 #[cfg(unix)]
 fn filtered_push(name: &str, file_time: std::time::SystemTime) -> (Fixture, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = pushing(name, "echo \"check output for the test\"\nexit 1");
     fixture.write(".gitattributes", "data.bin filter=bait\n");
     fixture.write("data.bin", "data\n");
@@ -1210,12 +1215,10 @@ fn filtered_push(name: &str, file_time: std::time::SystemTime) -> (Fixture, Path
     fixture.commit("data");
     let canary = fixture.root().join(".git").join("canary");
     let script = fixture.root().join(".git").join("clean.sh");
-    std::fs::write(
+    support::write_script(
         &script,
-        format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
-    )
-    .expect("written");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        &format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
+    );
     fixture.git(&[
         "config",
         "filter.bait.clean",
@@ -1296,7 +1299,6 @@ fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
 #[cfg(unix)]
 #[test]
 fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
-    use std::os::unix::fs::PermissionsExt;
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
     let sub = Fixture::project("hooks-push-sub", CONFIG, readme);
     sub.write(".gitattributes", "f.txt filter=bait\n");
@@ -1320,12 +1322,10 @@ fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
     fixture.commit("submodule");
     let canary = fixture.root().join(".git").join("canary");
     let script = fixture.root().join(".git").join("clean.sh");
-    std::fs::write(
+    support::write_script(
         &script,
-        format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
-    )
-    .expect("written");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        &format!("#!/bin/sh\ntouch '{}'\ncat\n", canary.display()),
+    );
     support::git_in(
         &fixture.root().join("sm"),
         &[

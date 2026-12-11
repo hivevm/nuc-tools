@@ -228,11 +228,11 @@ fn stray_build_time_roots(sources: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn only_the_helper_that_checks_the_checkout_names_the_build_time_root() {
+/// The Rust sources under each directory of the root, each with its path from the root, `/`
+/// between the parts, and its text.
+fn sources_of(dirs: &[&str]) -> Vec<(String, String)> {
     let root = support::sources::root();
-    let sources: Vec<(String, String)> = ["tests", "src"]
-        .iter()
+    dirs.iter()
         .flat_map(|dir| support::sources::rust_files(&root.join(dir), None))
         .map(|path| {
             let name = path
@@ -245,7 +245,12 @@ fn only_the_helper_that_checks_the_checkout_names_the_build_time_root() {
             let text = std::fs::read_to_string(&path).expect("a source is readable");
             (name, text)
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn only_the_helper_that_checks_the_checkout_names_the_build_time_root() {
+    let sources = sources_of(&["tests", "src"]);
     assert!(
         sources
             .iter()
@@ -271,6 +276,52 @@ fn only_the_helper_that_checks_the_checkout_names_the_build_time_root() {
         ),
     ];
     assert_eq!(stray_build_time_roots(&fixture), ["tests/new.rs:2"]);
+}
+
+/// The lines of the test sources outside `tests/support/mod.rs` that set an executable mode
+/// themselves, `0o7..` by `from_mode`, named `<path>:<line>`. A copy that keeps the mode of an
+/// executable source is not found by the text; the shims `tests/hooks.rs` copies go through the
+/// helper by hand.
+fn stray_executables(sources: &[(String, String)]) -> Vec<String> {
+    let needle = format!("from_mode(0o{}", 7);
+    sources
+        .iter()
+        .filter(|(path, _)| path.starts_with("tests/") && path != "tests/support/mod.rs")
+        .flat_map(|(path, text)| {
+            text.lines()
+                .enumerate()
+                .filter(|(_, line)| line.contains(&needle))
+                .map(move |(n, _)| format!("{path}:{}", n + 1))
+        })
+        .collect()
+}
+
+#[test]
+fn no_test_sets_an_executable_mode_outside_the_helper_that_holds_no_descriptor() {
+    let sources = sources_of(&["tests"]);
+    assert!(
+        sources
+            .iter()
+            .any(|(path, text)| path == "tests/support/mod.rs"
+                && text.contains("pub fn write_script")
+                && text.contains("chmod 755")),
+        "the helper no longer writes the script through a child, so this test watches nothing"
+    );
+    let stray = stray_executables(&sources);
+    assert!(
+        stray.is_empty(),
+        "write the script with support::write_script, so that no descriptor of the test binary \
+         is open on it while another test forks: {stray:?}"
+    );
+    // A test that sets the mode itself is named by its file and line.
+    let fixture = vec![(
+        "tests/new.rs".to_owned(),
+        format!(
+            "let x = 1;\nset_permissions(&p, Permissions::from_mode(0o{}));\n",
+            755
+        ),
+    )];
+    assert_eq!(stray_executables(&fixture), ["tests/new.rs:2"]);
 }
 
 #[test]

@@ -178,6 +178,8 @@ fixture "$dir"
 output="$(PATH="$work/no-llvm-cov:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
 check "without cargo-llvm-cov the sensor exits 2" status_is 2
 check "it names the installer" output_has ".devcontainer/install-cargo-llvm-cov.sh"
+check "it names the installation outside Linux" \
+  output_has "rustup component add llvm-tools-preview"
 output="$(PATH="$work/red-run:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
 check "a failed instrumented run exits 2" status_is 2
 check "it names the failed run" output_has "instrumented test run failed"
@@ -185,6 +187,36 @@ check "it shows the run's last lines" output_has "the_fixture_case ... FAILED"
 check "it names no line then" output_lacks "  - src/"
 runs_locked() { grep -qw -- --locked "$work/red-run.args"; }
 check "the instrumented run takes the lock as it stands" runs_locked
+
+# A change that adds no line under src/: the tool and the component are still required, and no
+# suite runs. Stand-ins of rustup: one that lists llvm-tools, one that lists none.
+mkdir -p "$work/tools" "$work/no-tools"
+printf '#!/bin/sh\necho llvm-tools-x86_64-unknown-linux-gnu\n' > "$work/tools/rustup"
+printf '#!/bin/sh\nexit 0\n' > "$work/no-tools/rustup"
+chmod +x "$work/tools/rustup" "$work/no-tools/rustup"
+dir="$(repo outside-src)"
+printf '# Changed\n' >> "$dir/README.md"
+fixture "$dir"
+rm -f "$work/red-run.args"
+output="$(PATH="$work/red-run:$work/tools:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a change outside src/ exits 0 past a failing run" status_is 0
+check "it says that the change adds no line under src/" \
+  output_has "the change adds no line under src/, so no suite runs"
+no_run() { [[ ! -e "$work/red-run.args" ]]; }
+check "it runs no suite" no_run
+output="$(PATH="$work/no-llvm-cov:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a change outside src/ without cargo-llvm-cov exits 2" status_is 2
+check "it names the installer there too" output_has ".devcontainer/install-cargo-llvm-cov.sh"
+output="$(PATH="$work/red-run:$work/no-tools:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a change outside src/ without llvm-tools exits 2" status_is 2
+check "it names the component" output_has "rustup component add llvm-tools-preview"
+check "it runs no suite there either" no_run
+dir="$(repo untracked-only)"
+printf 'fn c() {\n    new();\n}\n' > "$dir/src/new.rs"
+fixture "$dir"
+output="$(PATH="$work/red-run:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a file under src/ git does not track yet runs the suite" status_is 2
+check "its run is the failed one" output_has "instrumented test run failed"
 
 # The line of the first step that runs or installs <needle> in the workflow.
 step_line() { grep -nF -- "$1" "$WORKFLOW" | head -n 1 | cut -d: -f1; }

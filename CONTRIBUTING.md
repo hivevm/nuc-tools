@@ -28,12 +28,16 @@ Authority runs **specification → accepted ADRs → task**
    ([§5](AGENTS.md#5-quality-bar--definition-of-done)). It runs the same checks CI runs on every
    pull request, and the repository's git hooks run them for you ([Git hooks](#git-hooks)). They
    need bash 4.4 or later and coreutils, already in the Dev Container, and the hooks need `nuc`
-   ([Git hooks](#git-hooks)). Only the shell lint
-   additionally needs [ShellCheck](https://www.shellcheck.net), which the Dev Container installs;
-   elsewhere it skips itself where that is missing, and CI runs it always. On macOS, whose bash
-   is 3.2, install a current one, such as Homebrew's. On Windows they run under Git Bash in a
-   clone made with `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and
-   not copies; links need the Developer Mode of Windows. `ln -s` makes a link there under
+   ([Git hooks](#git-hooks)). Two checks need more, and the Dev Container installs both. The shell
+   lint needs [ShellCheck](https://www.shellcheck.net); elsewhere it skips itself where that is
+   missing, and CI runs it always. The unrun lines sensor needs
+   [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the component
+   `llvm-tools-preview`. Without them the sensor exits 2, so the checks fail and the pre-push hook
+   refuses each push. Outside the container, install cargo-llvm-cov by its own instructions and run
+   `rustup component add llvm-tools-preview`. On macOS, whose bash is 3.2, install a current one,
+   such as Homebrew's. On Windows they run under Git Bash in a clone made with
+   `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and not copies; links
+   need the Developer Mode of Windows. `ln -s` makes a link there under
    `MSYS=winsymlinks:nativestrict`; without such a setting it copies, and the documentation check
    refuses the copy.
 3. **Open a pull request** against `main` and fill in the PR template.

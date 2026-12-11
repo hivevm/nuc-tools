@@ -626,13 +626,10 @@ fn the_anchor_runs_no_textconv_driver_of_the_repository() {
     fixture.write("notes.txt", "n\n");
     let marker = fixture.root().join(".git").join("textconv-ran");
     let script = fixture.root().join(".git").join("conv.sh");
-    std::fs::write(
+    support::write_script(
         &script,
-        format!("#!/bin/sh\ntouch '{}'\ncat \"$1\"\n", marker.display()),
-    )
-    .expect("written");
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        &format!("#!/bin/sh\ntouch '{}'\ncat \"$1\"\n", marker.display()),
+    );
     fixture.git(&[
         "config",
         "diff.conv.textconv",
@@ -793,17 +790,14 @@ fn a_sensor_reads_its_positional_arguments_by_one_rule() {
 /// configuration names.
 #[cfg(unix)]
 fn bait(fixture: &Fixture, name: &str, marker: &std::path::Path) -> String {
-    use std::os::unix::fs::PermissionsExt;
     let script = fixture.root().join(".git").join(name);
-    std::fs::write(
+    support::write_script(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\ntouch '{}'\ncat \"$1\" 2>/dev/null\nexit 0\n",
             marker.display()
         ),
-    )
-    .expect("written");
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    );
     script.to_str().expect("UTF-8").to_owned()
 }
 
@@ -1123,9 +1117,7 @@ fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
         fixture.write("docs/adr/FIX-rule-x.md", adr);
         fixture.commit("rule");
         let strip = fixture.root().join(".git").join("strip.sh");
-        std::fs::write(&strip, "#!/bin/sh\ngrep -v '^JUNK'\n").expect("written");
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&strip, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        support::write_script(&strip, "#!/bin/sh\ngrep -v '^JUNK'\n");
         fixture.git(&[
             "config",
             "filter.strip.clean",
@@ -1824,7 +1816,6 @@ fn an_external_diff_is_not_decided_where_hunks_decide() {
 #[cfg(unix)]
 #[test]
 fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
-    use std::os::unix::fs::PermissionsExt;
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
     let fixture = Fixture::project("sense-hunk-past-awk", CONFIG, readme);
     binding_checks(&fixture, ":");
@@ -1846,17 +1837,15 @@ fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
     let real = String::from_utf8(real.stdout).expect("UTF-8");
     let bin = Fixture::new("sense-hunk-past-awk-bin");
     let git = bin.root().join("git");
-    std::fs::write(
+    support::write_script(
         &git,
-        format!(
+        &format!(
             "#!/bin/sh\nfor arg in \"$@\"; do\n  [ \"$arg\" = -U0 ] || continue\n  \
              '{0}' \"$@\" | sed 's/^@@ -\\([^ ]*\\) +[0-9]*/@@ -\\1 +9007199254740993/'\n  \
              exit 0\ndone\nexec '{0}' \"$@\"\n",
             real.trim()
         ),
-    )
-    .expect("the stand-in is written");
-    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    );
     let path = format!(
         "{}:{}",
         bin.root().display(),
