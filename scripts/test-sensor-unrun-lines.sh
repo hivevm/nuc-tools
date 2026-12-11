@@ -186,6 +186,27 @@ check "it names no line then" output_lacks "  - src/"
 runs_locked() { grep -qw -- --locked "$work/red-run.args"; }
 check "the instrumented run takes the lock as it stands" runs_locked
 
+# A change that adds no line under src/: the tool is still required, and no suite runs.
+dir="$(repo outside-src)"
+printf '# Changed\n' >> "$dir/README.md"
+fixture "$dir"
+rm -f "$work/red-run.args"
+output="$(PATH="$work/red-run:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a change outside src/ exits 0 past a failing run" status_is 0
+check "it says that the change adds no line under src/" \
+  output_has "the change adds no line under src/, so no suite runs"
+no_run() { [[ ! -e "$work/red-run.args" ]]; }
+check "it runs no suite" no_run
+output="$(PATH="$work/no-llvm-cov:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a change outside src/ without cargo-llvm-cov exits 2" status_is 2
+check "it names the installer there too" output_has ".devcontainer/install-cargo-llvm-cov.sh"
+dir="$(repo untracked-only)"
+printf 'fn c() {\n    new();\n}\n' > "$dir/src/new.rs"
+fixture "$dir"
+output="$(PATH="$work/red-run:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
+check "a file under src/ git does not track yet runs the suite" status_is 2
+check "its run is the failed one" output_has "instrumented test run failed"
+
 # The line of the first step that runs or installs <needle> in the workflow.
 step_line() { grep -nF -- "$1" "$WORKFLOW" | head -n 1 | cut -d: -f1; }
 installs_before_sensor() {

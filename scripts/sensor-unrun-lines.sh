@@ -11,7 +11,8 @@
 # The change is the diff from a base to the working tree, which is what the instrumented run
 # measured. Without a base, the merge base of HEAD with origin/main (else main) is used; CI passes
 # the pull request's base. A base of zeros, which a push event reports for a new branch, counts as
-# none.
+# none. A change that adds no line under src/ runs no suite: the sensor says so and exits 0, once
+# it has found cargo-llvm-cov installed.
 #
 # Bash + git + awk, plus cargo-llvm-cov and the component llvm-tools-preview, both installed by
 # .devcontainer/install-cargo-llvm-cov.sh. Usage:
@@ -55,10 +56,34 @@ base="$CHANGE_BASE"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# The lines the change adds under src/, as '<path>:<line>': those the diff adds to the files git
+# tracks, and every line of a file git does not track yet, which the diff leaves out.
+{
+  git -c core.quotePath=false diff -U0 --no-color --no-ext-diff --no-textconv "$base" -- src \
+    | awk '
+        /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
+        /^@@/      { match($0, /\+[0-9]+/); line = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
+        /^\+/      { print file ":" line; line++ }
+      '
+  git -c core.quotePath=false ls-files -z --others --exclude-standard -- src \
+    | while IFS= read -r -d '' file; do
+        # The name reaches awk by the environment, read and written nowhere else.
+        # shellcheck disable=SC2094
+        FILE="$file" awk '{ print ENVIRON["FILE"] ":" NR }' < "$file"
+      done
+} | sort -u > "$tmp/added"
+short_base="$(git rev-parse --short "$base")"
+
 if [[ -z "$lcov" ]]; then
   if ! cargo llvm-cov --version >/dev/null 2>&1; then
     echo "$name: cargo-llvm-cov is not installed, so no line is decided — install it with .devcontainer/install-cargo-llvm-cov.sh <dir> (OPS-coverage-names-unrun-lines)." >&2
     exit 2
+  fi
+  # A change that adds no line under src/ leaves the report nothing to decide, so the suite does
+  # not run for it; the tool is still required above, so that its absence never passes.
+  if [[ ! -s "$tmp/added" ]]; then
+    echo "$name ($short_base..working tree): the change adds no line under src/, so no suite runs."
+    exit 0
   fi
   lcov="$tmp/lcov.info"
   if ! cargo llvm-cov --locked --lcov --output-path "$lcov" >"$tmp/run.log" 2>&1; then
@@ -90,23 +115,6 @@ if [[ ! -s "$tmp/reported" ]]; then
   exit 2
 fi
 
-# The lines the change adds under src/, as '<path>:<line>': those the diff adds to the files git
-# tracks, and every line of a file git does not track yet, which the diff leaves out.
-{
-  git -c core.quotePath=false diff -U0 --no-color --no-ext-diff --no-textconv "$base" -- src \
-    | awk '
-        /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
-        /^@@/      { match($0, /\+[0-9]+/); line = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
-        /^\+/      { print file ":" line; line++ }
-      '
-  git -c core.quotePath=false ls-files -z --others --exclude-standard -- src \
-    | while IFS= read -r -d '' file; do
-        # The name reaches awk by the environment, read and written nowhere else.
-        # shellcheck disable=SC2094
-        FILE="$file" awk '{ print ENVIRON["FILE"] ":" NR }' < "$file"
-      done
-} | sort -u > "$tmp/added"
-
 mapfile -t unrun < <(comm -12 "$tmp/added" "$tmp/unrun" | sort -t: -k1,1 -k2,2n)
 # A Rust file the change adds, new since the base, that the report does not name: no module reaches
 # it, or it holds no code the instrumentation counts. Its lines are not decided, and it is named as
@@ -115,7 +123,6 @@ unreported=()
 while IFS= read -r file; do
   git cat-file -e "$base:$file" 2>/dev/null || unreported+=("$file")
 done < <(sed 's/:[0-9]*$//' "$tmp/added" | grep '\.rs$' | sort -u | comm -23 - "$tmp/reported")
-short_base="$(git rev-parse --short "$base")"
 if ((${#unrun[@]} + ${#unreported[@]} == 0)); then
   echo "$name ($short_base..working tree): no line the change adds under src/ is unrun."
   exit 0
