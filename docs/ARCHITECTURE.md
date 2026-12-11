@@ -276,6 +276,12 @@ golden path and the test pattern an agent copies from are named here.
   - `scripts/check-adr-text.sh` fails on a commit that changes a project ADR, accepted at its
     parent or flipped to accepted, beyond its Status and Date lines, unless the commit message
     carries an `ADR map:` line. The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
+
+  A sensor is this project's own too: `scripts/sensor-unrun-lines.sh` runs the suite under
+  cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
+  of them ([OPS-coverage-names-unrun-lines](adr/OPS-coverage-names-unrun-lines.md)). The Dev
+  Container and the `sensors` job install the cargo-llvm-cov it runs by
+  `.devcontainer/install-cargo-llvm-cov.sh`, which pins it by checksum.
 - **The golden path** — the rule `docs/template-release` of the template's `check-docs.sh`, and
   the pieces it takes through every layer. A new rule copies it:
   1. a module under `src/rules/` with its `RULE_ID`, an `area/name`, and its `RULE`, listed in

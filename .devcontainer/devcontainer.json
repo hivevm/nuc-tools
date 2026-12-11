@@ -42,10 +42,14 @@
   // skips itself locally. cargo-deny and cargo-audit are built at the versions the deps job of
   // checks.yml installs, so scripts/check-deps.sh runs in the pre-push hook as in CI. The gh
   // wrapper gives gh the host's login; CONTRIBUTING.md -> "GitHub access".
+  // .devcontainer/install-cargo-llvm-cov.sh pins, checksum and all, the cargo-llvm-cov the sensor
+  // of the lines no test runs reports with, and adds llvm-tools-preview
+  // (OPS-coverage-names-unrun-lines). It runs after cargo install in one entry, since both have
+  // rustup install the pinned toolchain, and two installs of it at once would collide.
   "postCreateCommand": {
     "gh-host-login": "sudo install -m 0755 .devcontainer/gh-host-login.sh /usr/local/bin/gh",
     "shellcheck": "bash .devcontainer/install-shellcheck.sh /usr/local/bin && bash .devcontainer/install-shellcheck.sh --verify",
-    "cargo-tools": "cargo install --locked cargo-deny@0.20.2 cargo-audit@0.22.2"
+    "cargo-tools": "cargo install --locked cargo-deny@0.20.2 cargo-audit@0.22.2 && bash .devcontainer/install-cargo-llvm-cov.sh /usr/local/bin && bash .devcontainer/install-cargo-llvm-cov.sh --verify"
   },
 
   // DevContainer Features layered on top of the base image. The container intentionally has NO

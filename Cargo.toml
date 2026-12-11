@@ -25,10 +25,15 @@ path = "src/main.rs"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 
+# cargo-llvm-cov builds with cfg(coverage), under which the fixtures pass LLVM_PROFILE_FILE
+# (OPS-coverage-names-unrun-lines).
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
+
 [profile.release]
 codegen-units = 1
 lto = true
 
 [dependencies]
 regex = { version = "1.13.1", default-features = false, features = ["std"] }
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }

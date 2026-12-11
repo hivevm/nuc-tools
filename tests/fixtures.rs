@@ -7,7 +7,9 @@
 //! decoy is untouched. The variables are set on the child, never on this process, whose tests
 //! run side by side. A fixture checks out the bytes it commits, whatever `core.autocrlf` the
 //! system's configuration sets, and whatever line endings the parent's global configuration asks
-//! for, which reaches no fixture.
+//! for, which reaches no fixture. Built without coverage, the cleared environment passes `PATH` and
+//! `SystemRoot` from the parent and nothing else, `LLVM_PROFILE_FILE` included.
+//! Verifies: OPS-coverage-names-unrun-lines
 
 mod support;
 
@@ -74,6 +76,59 @@ fn build_in_child() {
     );
     let files = stdout(&fixture.git(&["ls-files"]));
     assert_eq!(files.trim(), "file.txt");
+}
+
+/// Set in the child of the test of the passed variables, which then reads its cleared environment.
+const PASSED_CHILD: &str = "NUC_FIXTURES_PASSED_CHILD";
+
+#[cfg(not(coverage))]
+#[test]
+fn the_cleared_environment_passes_path_and_system_root_alone() {
+    if env::var_os(PASSED_CHILD).is_some() {
+        read_passed_in_child();
+        return;
+    }
+    let output = Command::new(env::current_exe().expect("the test binary is known"))
+        .args([
+            "--exact",
+            "the_cleared_environment_passes_path_and_system_root_alone",
+        ])
+        .args(["--nocapture", "--test-threads=1"])
+        .env(PASSED_CHILD, "1")
+        .env("LLVM_PROFILE_FILE", "profile-%p.profraw")
+        .output()
+        .expect("the child runs");
+    assert!(
+        output.status.success(),
+        "the child failed:\n{}",
+        support::stderr(&output)
+    );
+    assert!(
+        stdout(&output).contains("1 passed"),
+        "the child ran no test:\n{}",
+        stdout(&output)
+    );
+}
+
+fn read_passed_in_child() {
+    let mut command = Command::new("git");
+    support::cleared(&mut command);
+    let passed: Vec<String> = command
+        .get_envs()
+        .map(|(key, _)| key.to_string_lossy().into_owned())
+        .filter(|key| env::var_os(key).is_some())
+        .filter(|key| key != "HOME" && key != "LC_ALL" && !key.starts_with("GIT_"))
+        .collect();
+    assert!(
+        passed
+            .iter()
+            .all(|key| key == "PATH" || key == "SystemRoot"),
+        "the cleared environment passes {passed:?}"
+    );
+    assert!(
+        passed.iter().any(|key| key == "PATH"),
+        "the cleared environment passes no PATH"
+    );
 }
 
 #[test]
