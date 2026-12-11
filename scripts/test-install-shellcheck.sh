@@ -117,4 +117,16 @@ installs_before_lint() {
 }
 check "the shell job lints, its self-test included, only after the install" installs_before_lint
 
+
+# On macOS, whose Apple machines uname calls arm64 as Linux on ARM may, the Linux archive would
+# install and pass its checksum, then not run: the system is refused before anything is fetched.
+mkdir -p "$work/darwin" "$work/darwin-dir"
+# shellcheck disable=SC2016 # the stand-in's own argument, expanded when it runs
+printf '#!/bin/sh\ncase "$1" in -m) echo arm64 ;; *) echo Darwin ;; esac\n' > "$work/darwin/uname"
+chmod +x "$work/darwin/uname"
+output="$(PATH="$work/darwin:$PATH" bash "$SCRIPT" "$work/darwin-dir" 2>&1)"; status=$?
+check "on macOS it exits 2" status_is 2
+check "it names the system" output_has "'Darwin'"
+installs_nothing() { [[ -z "$(ls -A "$work/darwin-dir")" ]]; }
+check "it installs nothing there" installs_nothing
 summary "ShellCheck install self-test"

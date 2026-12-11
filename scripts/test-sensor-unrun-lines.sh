@@ -178,6 +178,8 @@ fixture "$dir"
 output="$(PATH="$work/no-llvm-cov:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
 check "without cargo-llvm-cov the sensor exits 2" status_is 2
 check "it names the installer" output_has ".devcontainer/install-cargo-llvm-cov.sh"
+check "it names the installation outside Linux" \
+  output_has "rustup component add llvm-tools-preview"
 output="$(PATH="$work/red-run:$PATH" bash "$SENSOR" --root "$dir" 2>&1)"; status=$?
 check "a failed instrumented run exits 2" status_is 2
 check "it names the failed run" output_has "instrumented test run failed"

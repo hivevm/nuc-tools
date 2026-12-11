@@ -76,7 +76,7 @@ short_base="$(git rev-parse --short "$base")"
 
 if [[ -z "$lcov" ]]; then
   if ! cargo llvm-cov --version >/dev/null 2>&1; then
-    echo "$name: cargo-llvm-cov is not installed, so no line is decided — install it with .devcontainer/install-cargo-llvm-cov.sh <dir> (OPS-coverage-names-unrun-lines)." >&2
+    echo "$name: cargo-llvm-cov is not installed, so no line is decided — on Linux, install it with .devcontainer/install-cargo-llvm-cov.sh <dir>; elsewhere, by cargo-llvm-cov's own instructions, with 'rustup component add llvm-tools-preview' (OPS-coverage-names-unrun-lines)." >&2
     exit 2
   fi
   # A change that adds no line under src/ leaves the report nothing to decide, so the suite does
