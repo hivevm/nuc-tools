@@ -556,6 +556,66 @@ bind_gitlink_staged() {
 bind_gitlink() { bind_gitlink_staged "$1"; }
 bind_gitlink_ignored() { bind_gitlink_staged "$1" all; }
 
+# bind_sub <dir> [<ignore>] — on main, a submodule checked out at tools/sub, cloned from a
+# repository in the git directory with a file a.md, its .gitmodules entry ignoring as given, all
+# committed; the working tree changes nothing else.
+bind_sub() {
+  local src="$1/.git/sub-src"
+  bind_main "$1"
+  sp_git "$1" switch -q main
+  git init -q -b main "$src"
+  printf 'a\n' > "$src/a.md"
+  sp_git "$src" add -A
+  sp_git "$src" commit -q -m sub
+  sp_git "$1" -c protocol.file.allow=always submodule -q add "$src" tools/sub
+  [[ -z "${2:-}" ]] || sp_git "$1" config -f .gitmodules submodule.tools/sub.ignore "$2"
+  sp_git "$1" add -A
+  sp_git "$1" commit -q -m submodule
+}
+
+# bind_sub_moved_in <dir> — a commit of the submodule's own on top of the one recorded.
+bind_sub_moved_in() {
+  printf 'b\n' > "$1/tools/sub/b.md"
+  sp_git "$1/tools/sub" add -A
+  sp_git "$1/tools/sub" commit -q -m moved
+}
+
+# A submodule checked out reads as git reads its status, under the effective ignore setting of
+# .gitmodules and the configuration: clean it is no change; an untracked file, a changed file, and
+# a commit of its own each make it one, unless ignore says otherwise.
+bind_sub_clean() { bind_sub "$1"; }
+bind_sub_untracked() { bind_sub "$1"; printf 'n\n' > "$1/tools/sub/new.md"; }
+bind_sub_changed() { bind_sub "$1"; printf 'c\n' >> "$1/tools/sub/a.md"; }
+bind_sub_moved() { bind_sub "$1"; bind_sub_moved_in "$1"; }
+bind_sub_untracked_ignored() { bind_sub "$1" untracked; printf 'n\n' > "$1/tools/sub/new.md"; }
+bind_sub_changed_ignored() { bind_sub "$1" dirty; printf 'c\n' >> "$1/tools/sub/a.md"; }
+bind_sub_moved_ignored() { bind_sub "$1" all; bind_sub_moved_in "$1"; }
+bind_sub_config_ignored() {
+  bind_sub "$1"
+  sp_git "$1" config diff.ignoreSubmodules dirty
+  printf 'c\n' >> "$1/tools/sub/a.md"
+}
+bind_sub_config_overridden() {
+  bind_sub "$1" none
+  sp_git "$1" config diff.ignoreSubmodules all
+  printf 'c\n' >> "$1/tools/sub/a.md"
+}
+
+# A submodule checked out within the submodule, changed there: the outer one is a change.
+bind_sub_nested() {
+  local nested="$1/.git/nested-src"
+  bind_sub "$1"
+  git init -q -b main "$nested"
+  printf 'x\n' > "$nested/x.md"
+  sp_git "$nested" add -A
+  sp_git "$nested" commit -q -m nested
+  sp_git "$1/tools/sub" -c protocol.file.allow=always submodule -q add "$nested" inner
+  sp_git "$1/tools/sub" commit -q -m inner
+  sp_git "$1" add tools/sub
+  sp_git "$1" commit -q -m inner
+  printf 'c\n' >> "$1/tools/sub/inner/x.md"
+}
+
 # rb_note <dir> <name> <text> — a hand-off under notes/, which no commit carries, its text as
 # printf's %b reads it.
 rb_note() {

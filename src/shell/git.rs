@@ -575,7 +575,22 @@ pub fn dirty_filtered(root: &Path, filters: &Filters) -> Result<Option<(Vec<u8>,
 /// filters (Q-7). One whose path the platform cannot spell counts as checked out, the side that
 /// never passes.
 pub fn checked_out_submodule(root: &Path) -> Result<Option<Vec<u8>>, String> {
+    Ok(checked_out_submodules(root)?
+        .into_iter()
+        .next()
+        .map(|(path, _)| path))
+}
+
+/// A submodule checked out: its path as the index records it, and its directory, none where the
+/// platform cannot spell it.
+pub type CheckedOut = (Vec<u8>, Option<PathBuf>);
+
+/// Each submodule the index records that is checked out, its directory holding a `.git`, in the
+/// index's order, with its directory; none where the platform cannot spell its path, which counts
+/// as checked out, the side that never passes. Asked before any git looks into one.
+pub fn checked_out_submodules(root: &Path) -> Result<Vec<CheckedOut>, String> {
     let staged = run_bytes(root, &["ls-files", "-z", "--stage"])?;
+    let mut checked_out = Vec::new();
     // '<mode> <object> <stage>\t<path>\0' for each entry.
     for entry in staged.split(|&b| b == 0) {
         let Some(tab) = entry.iter().position(|&b| b == b'\t') else {
@@ -587,11 +602,15 @@ pub fn checked_out_submodule(root: &Path) -> Result<Option<Vec<u8>>, String> {
         let path = &entry[tab + 1..];
         let mut dot_git = path.to_vec();
         dot_git.extend(b"/.git");
-        if relative_path(root, &dot_git).is_none_or(|dot_git| dot_git.exists()) {
-            return Ok(Some(path.to_vec()));
+        match relative_path(root, &dot_git) {
+            None => checked_out.push((path.to_vec(), None)),
+            Some(dot_git) if dot_git.exists() => {
+                checked_out.push((path.to_vec(), relative_path(root, path)));
+            }
+            Some(_) => {}
         }
     }
-    Ok(None)
+    Ok(checked_out)
 }
 
 /// The modification time of the file at `path` in whole seconds since the epoch, of the link where

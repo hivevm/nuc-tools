@@ -1992,8 +1992,8 @@ fn moved_submodule(name: &str, applies: &str) -> (Fixture, std::path::PathBuf) {
 /// a filter whose stat is unchanged and older than the index reads alike to the bash and to nuc.
 /// One whose stat changed is not decided, whatever its bytes, since the bash's git hashes it
 /// through the filter, as a file committed before its filter was set and then touched. A
-/// submodule checked out is not decided either, whatever its `ignore` setting, since the bash's
-/// git may ask its own status, which runs its filters.
+/// submodule checked out is read through its own status, every filter of its configuration
+/// neutralized, and a path under one of them whose stat changed is not decided alike.
 /// Verifies: SEC-repository-commands-neutralized-or-refused
 #[cfg(unix)]
 #[test]
@@ -2042,10 +2042,13 @@ fn binding_adrs_in_the_working_tree_runs_no_filter() {
         "nuc sense binding-adrs ran the filter of a.png"
     );
 
-    // A submodule whose own configuration names a filter for a file whose stat changed.
+    // A submodule checked out whose own configuration names a filter: clean, then with an untracked
+    // file and a file of its own changed, the diff asks the submodule's status, which runs no
+    // filter; under a filter, a file whose stat changed is not decided.
     let sub = Fixture::project("sense-binding-sub", CONFIG, readme);
     sub.write(".gitattributes", "*.txt filter=bait\n");
     sub.write("f.txt", "a\n");
+    sub.write("g.md", "g\n");
     sub.commit("sub");
     let main = Fixture::project("sense-binding-super", CONFIG, readme);
     let url = sub.root().to_str().expect("UTF-8");
@@ -2062,12 +2065,29 @@ fn binding_adrs_in_the_working_tree_runs_no_filter() {
     main.commit("submodule");
     let marker = main.root().join(".git").join("sub-filter-ran");
     let clean = bait(&main, "clean.sh", &marker);
-    support::git_in(
-        &main.root().join("sm"),
-        &["config", "filter.bait.clean", &clean],
+    let in_sub = main.root().join("sm");
+    // Older than the submodule's index, which takes its stat before any filter is set.
+    set_mtime(
+        &in_sub.join("f.txt"),
+        std::time::SystemTime::now() - std::time::Duration::from_secs(60),
     );
-    stat_changed(&main.root().join("sm/f.txt"));
+    support::git_in(&in_sub, &["update-index", "-q", "--refresh"]);
+    for key in ["clean", "process"] {
+        support::git_in(&in_sub, &["config", &format!("filter.bait.{key}"), &clean]);
+    }
+    support::git_in(&in_sub, &["config", "filter.bait.required", "true"]);
     main.write("README.md", &format!("{readme}\nMore.\n"));
+    for step in ["clean", "untracked", "changed"] {
+        match step {
+            "untracked" => std::fs::write(in_sub.join("new.md"), "new\n").expect("write"),
+            "changed" => std::fs::write(in_sub.join("g.md"), "changed\n").expect("write"),
+            _ => {}
+        }
+        let output = main.nuc(&["sense", "binding-adrs", "HEAD"]);
+        assert_eq!(code(&output), Some(0), "{step}: {}", stderr(&output));
+        assert!(!marker.exists(), "{step}: nuc ran a submodule's filter");
+    }
+    stat_changed(&in_sub.join("f.txt"));
     let output = main.nuc(&["sense", "binding-adrs", "HEAD"]);
     assert!(
         !marker.exists(),
@@ -2075,23 +2095,10 @@ fn binding_adrs_in_the_working_tree_runs_no_filter() {
     );
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
     assert!(
-        stderr(&output)
-            .trim_end()
-            .ends_with("[sense/binding-adrs:submodule]"),
-        "{}",
-        stderr(&output)
-    );
-    // Under the repository's `ignore = all` the bash's git never looks into the submodule, but nuc
-    // refuses a submodule checked out alike, so that no flag of its own overrides that setting.
-    main.git(&["config", "-f", ".gitmodules", "submodule.sm.ignore", "all"]);
-    let output = main.nuc(&["sense", "binding-adrs", "HEAD"]);
-    assert!(
-        !marker.exists(),
-        "nuc sense binding-adrs ran a submodule's filter"
-    );
-    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-    assert!(
-        stderr(&output).contains("a submodule checked out, whose state the bash's git may read"),
+        stderr(&output).contains("sm/f.txt: changed in the working tree under a filter")
+            && stderr(&output)
+                .trim_end()
+                .ends_with("[sense/binding-adrs:filter]"),
         "{}",
         stderr(&output)
     );

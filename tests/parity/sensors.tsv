@@ -96,6 +96,17 @@ binding-adrs	bind_filtered	main
 binding-adrs	bind_gitlink	-
 binding-adrs	bind_gitlink	--sections main
 binding-adrs	bind_gitlink_ignored	-
+binding-adrs	bind_sub_clean	-
+binding-adrs	bind_sub_untracked	-
+binding-adrs	bind_sub_changed	-
+binding-adrs	bind_sub_moved	-
+binding-adrs	bind_sub_untracked_ignored	-
+binding-adrs	bind_sub_changed_ignored	-
+binding-adrs	bind_sub_moved_ignored	-
+binding-adrs	bind_sub_config_ignored	-
+binding-adrs	bind_sub_config_overridden	-
+binding-adrs	bind_sub_nested	-
+binding-adrs	bind_sub_changed	--sections main
 review-binding	tree	-
 review-binding	tree	--hand-off README.md
 review-binding	tree	HEAD HEAD
