@@ -5,6 +5,7 @@
 //! run not decided with the sensor's key (API-command-line-with-sense).
 
 use std::env;
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -1187,15 +1188,26 @@ fn review_binding(
                 })?;
                 Some(caller.join(path))
             };
-            // A file as `-f` finds it, a symbolic link followed; one that resolves outside the
-            // repository is refused before any file there is tested or read.
-            let file = match &named {
-                Some(named) => tree.is_file_inside(named).map_err(hand_off_refusal)?,
-                None => false,
+            // A file as `-f` finds it, a symbolic link followed. One named in the repository, or
+            // by way of a link it carries, is read through the tree, which refuses a link that
+            // leads outside before any file there is tested or read; any other is tested here
+            // and read where it lies when the report needs it (API-reads-outside-two-places).
+            let hand_off = match named {
+                Some(named) if tree.names_inside(&named) => {
+                    if tree.is_file_inside(&named).map_err(hand_off_refusal)? {
+                        Some(HandOff::Inside(named))
+                    } else {
+                        None
+                    }
+                }
+                Some(named) => read_hand_off(&named, false)
+                    .map_err(hand_off_refusal)?
+                    .map(|_| HandOff::Outside(named)),
+                None => None,
             };
-            match named {
-                Some(named) if file => Some(named),
-                _ => return Err(hand_off_refusal(format!("hand-off '{path}' is no file"))),
+            match hand_off {
+                Some(hand_off) => Some(hand_off),
+                None => return Err(hand_off_refusal(format!("hand-off '{path}' is no file"))),
             }
         }
     };
@@ -1207,6 +1219,30 @@ fn review_binding(
     let given = hand_off.is_some();
     let mut repo = ReviewRepo { tree, hand_off };
     review_binding::report(&mut repo, &change.base, &change.head, given, release)
+}
+
+/// The hand-off `--hand-off` names, read when the report needs it: named in the repository, read
+/// through the tree, or outside it, read where it lies.
+enum HandOff {
+    Inside(PathBuf),
+    Outside(PathBuf),
+}
+
+/// The hand-off named outside the repository, the one file `nuc sense review-binding` tests and
+/// reads there, a symbolic link followed as `-f` and `cat` follow it: `None` where it is no file,
+/// and with `read`, its bytes; without, none (API-reads-outside-two-places).
+fn read_hand_off(path: &Path, read: bool) -> Result<Option<Vec<u8>>, String> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    if !read {
+        return Ok(Some(Vec::new()));
+    }
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: unreadable — {e}", path.display())),
+    }
 }
 
 /// A refusal of `review-binding` keyed `file`, for the hand-off.
@@ -1224,7 +1260,7 @@ fn hand_off_refusal(message: String) -> Refusal {
 /// configuration gives it, since the report shows it as the bash's git writes it.
 struct ReviewRepo<'a> {
     tree: &'a Tree,
-    hand_off: Option<PathBuf>,
+    hand_off: Option<HandOff>,
 }
 
 impl ReviewRepo<'_> {
@@ -1368,9 +1404,11 @@ impl review_binding::Repo for ReviewRepo<'_> {
             .hand_off
             .as_ref()
             .expect("read only where one is given");
-        let bytes = self
-            .tree
-            .read_bytes(path)
+        let (read, path) = match path {
+            HandOff::Inside(path) => (self.tree.read_bytes(path), path),
+            HandOff::Outside(path) => (read_hand_off(path, true), path),
+        };
+        let bytes = read
             .map_err(hand_off_refusal)?
             .ok_or_else(|| hand_off_refusal(format!("{}: no longer a file", path.display())))?;
         Ok(reviewable(bytes))

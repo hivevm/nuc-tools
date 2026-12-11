@@ -23,6 +23,9 @@ hook.rs read_merge_side fs::read
 # (API-measure-reads-harness-transcripts).
 measure.rs entries read_dir
 measure.rs read fs::read
+# Reads the one hand-off `nuc sense review-binding --hand-off` names outside the repository
+# (API-reads-outside-two-places).
+sense.rs read_hand_off fs::read
 # Lists the entries below a directory of the working tree at a path nuc upgrade writes, that
 # directory and each above it read as a directory and no link, without following a link below
 # (API-upgrade-by-blob-toml-optional).

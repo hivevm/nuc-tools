@@ -2377,36 +2377,134 @@ fn review_binding_reads_the_hand_off_as_the_bash_does() {
     );
 }
 
-/// A hand-off that resolves outside the repository is not decided, before anything there is
-/// tested and whether the bash would read it or not: nuc reads no file outside the repository
-/// (API-measure-reads-harness-transcripts), where the bash takes any path
-/// (API-sensor-cores-ask-the-shell), a conflict left to the maintainer.
+/// A hand-off named in the repository whose link leads outside is not decided, before anything
+/// there is tested, whether the link is the file or a directory above it, and whether it is named
+/// in the repository or reached by a link from outside, to the repository or to the link itself.
+/// Verifies: API-reads-outside-two-places
 #[cfg(unix)]
 #[test]
-fn review_binding_refuses_a_hand_off_outside_the_repository() {
+fn review_binding_refuses_a_hand_off_by_way_of_a_link_the_repository_carries() {
+    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let fixture = Fixture::project("sense-review-link", CONFIG, readme);
+    let outside = Fixture::new("sense-review-link-file");
+    outside.write("h.md", "Reviewed at: HEAD\n");
+    review_branch(&fixture);
+    let absolute = outside.root().join("h.md");
+    std::os::unix::fs::symlink(&absolute, fixture.root().join("link.md")).expect("a link");
+    std::os::unix::fs::symlink(outside.root(), fixture.root().join("linkdir")).expect("a link");
+    let to_repo = outside.root().join("repo");
+    std::os::unix::fs::symlink(fixture.root(), &to_repo).expect("a link");
+    let through = to_repo.join("linkdir/h.md");
+    let through = through.to_str().expect("UTF-8");
+    // Links outside that lead to the links the repository carries.
+    let to_dir = outside.root().join("to-linkdir");
+    std::os::unix::fs::symlink(fixture.root().join("linkdir"), &to_dir).expect("a link");
+    let to_file = outside.root().join("to-link.md");
+    std::os::unix::fs::symlink(fixture.root().join("link.md"), &to_file).expect("a link");
+    let via_dir = to_dir.join("h.md");
+    let via_dir = via_dir.to_str().expect("UTF-8");
+    let via_file = to_file.to_str().expect("UTF-8");
+    let named = [("link.md", &[][..]), ("link.md", &["HEAD", "HEAD"][..])];
+    let named = named
+        .into_iter()
+        .chain(["linkdir/h.md", through, via_dir, via_file].map(|path| (path, &[][..])));
+    for (path, range) in named {
+        let mut args = vec!["sense", "review-binding", "--hand-off", path];
+        args.extend(range);
+        let output = fixture.nuc(&args);
+        assert_eq!(code(&output), Some(2), "{path}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "");
+        assert!(
+            stderr(&output).trim_end().ends_with(
+                "resolves outside the repository — not decided [sense/review-binding:file]"
+            ),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
+/// A hand-off named outside the repository is read where it lies, as the bash reads it and as the
+/// template's workflow names one, a symbolic link there followed and a path that leaves the
+/// repository by `..` included; it reports as the same hand-off inside, and is read only where the
+/// report needs it. A path outside that names no file is refused as no file.
+/// Verifies: API-reads-outside-two-places
+#[cfg(unix)]
+#[test]
+fn review_binding_reads_a_hand_off_named_outside_the_repository() {
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
     let fixture = Fixture::project("sense-review-outside", CONFIG, readme);
     let outside = Fixture::new("sense-review-outside-file");
     outside.write("h.md", "Reviewed at: HEAD\n");
     review_branch(&fixture);
-    std::os::unix::fs::symlink(outside.root().join("h.md"), fixture.root().join("link.md"))
-        .expect("a link");
+    std::fs::write(fixture.root().join(".git/h.md"), "Reviewed at: HEAD\n").expect("write");
+    let inside = fixture.nuc(&["sense", "review-binding", "--hand-off", ".git/h.md"]);
+    assert_eq!(code(&inside), Some(0), "{}", stderr(&inside));
     let absolute = outside.root().join("h.md");
-    for (path, range) in [
-        ("link.md", &[][..]),
-        (absolute.to_str().expect("UTF-8"), &[]),
-        ("link.md", &["HEAD", "HEAD"]),
+    std::os::unix::fs::symlink(&absolute, outside.root().join("link.md")).expect("a link");
+    std::os::unix::fs::symlink("./h.md", outside.root().join("dot.md")).expect("a link");
+    assert_eq!(outside.root().parent(), fixture.root().parent());
+    let name = outside
+        .root()
+        .file_name()
+        .expect("a name")
+        .to_str()
+        .expect("UTF-8");
+    let up = format!("../{name}/h.md");
+    let from_root = fixture.root().join("..").join(name).join("h.md");
+    for path in [
+        absolute.clone(),
+        outside.root().join("link.md"),
+        outside.root().join("dot.md"),
+        up.into(),
+        from_root,
     ] {
-        let mut args = vec!["sense", "review-binding", "--hand-off", path];
-        args.extend(range);
-        let output = fixture.nuc(&args);
-        assert_eq!(code(&output), Some(2), "{path}: {}", stdout(&output));
-        assert_eq!(stdout(&output), "", "{path}");
+        let path = path.to_str().expect("UTF-8");
+        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", path]);
+        assert_eq!(code(&output), Some(0), "{path}: {}", stderr(&output));
+        assert_eq!(stdout(&output), stdout(&inside), "{path}");
+    }
+
+    // A file outside that cannot be read is refused, not read as empty.
+    let locked = outside.root().join("locked.md");
+    std::fs::write(&locked, "Reviewed at: HEAD\n").expect("write");
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o000))
+        .expect("chmod");
+    if std::fs::read(&locked).is_err() {
+        let locked = locked.to_str().expect("UTF-8");
+        let none = fixture.nuc(&[
+            "sense",
+            "review-binding",
+            "--hand-off",
+            locked,
+            "HEAD",
+            "HEAD",
+        ]);
+        assert_eq!(code(&none), Some(0), "{}", stderr(&none));
+        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", locked]);
+        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
         assert!(
-            stderr(&output).trim_end().ends_with(
-                "resolves outside the repository — not decided [sense/review-binding:file]"
-            ),
-            "{path}: {}",
+            stderr(&output).contains(&format!("{locked}: unreadable"))
+                && stderr(&output)
+                    .trim_end()
+                    .ends_with("[sense/review-binding:file]"),
+            "{}",
+            stderr(&output)
+        );
+    }
+
+    let missing = outside.root().join("none.md");
+    let directory = outside.root().join("dir");
+    std::fs::create_dir(&directory).expect("a directory");
+    for path in [missing, directory] {
+        let path = path.to_str().expect("UTF-8");
+        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", path]);
+        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with(&format!(
+                "hand-off '{path}' is no file — not decided [sense/review-binding:file]"
+            )),
+            "{}",
             stderr(&output)
         );
     }
