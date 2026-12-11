@@ -88,6 +88,14 @@ fn shimmed_only(name: &str, hook: &str) -> Fixture {
     let dir = fixture.root().with_extension("hooks");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
+    // Written through a child where the mode is a bit, since git runs the copy at once
+    // (support::write_script); fs::copy would hold it open in this process.
+    #[cfg(unix)]
+    support::write_script(
+        &dir.join(hook),
+        &std::fs::read_to_string(shims().join(hook)).expect("the shim reads"),
+    );
+    #[cfg(not(unix))]
     std::fs::copy(shims().join(hook), dir.join(hook)).expect("the shim is copied");
     fixture.git(&[
         "config",

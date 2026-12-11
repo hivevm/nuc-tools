@@ -41,8 +41,9 @@ fn shell_path(path: &Path) -> String {
 fn executable(fixture: &Fixture, path: &str) {
     #[cfg(unix)]
     {
-        // Written anew by a child, so that no descriptor of this process stays on the file a hook
-        // runs (`support::write_script`).
+        // Removed, then written anew by a child (`support::write_script`): a child another test
+        // forked may still hold the descriptor `Fixture::write` opened on the old file, which a
+        // rewrite in place would leave busy, so the hook runs a new file instead.
         let path = fixture.root().join(path);
         let text = std::fs::read_to_string(&path).expect("the script reads");
         std::fs::remove_file(&path).expect("the script is replaced");
