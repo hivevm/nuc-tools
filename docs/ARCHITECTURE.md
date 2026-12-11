@@ -79,7 +79,7 @@ golden path and the test pattern an agent copies from are named here.
   a filter is not decided, since git would run the filter's driver (Q-7); so is a file
   `docs/base-blobs` hashes under an active filter, the `NUC-` files of the record, tracked or not,
   and `AGENTS.md`
-  ([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+  ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
   The rules of `scripts/check-devcontainer.sh`, one per rule ID of its keys under `devcontainer/`,
   share one reading of the Dev Container's files in `src/devcontainer.rs`: text without its
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
@@ -129,7 +129,7 @@ golden path and the test pattern an agent copies from are named here.
   ([SEC-git-cleared-without-lazy-fetch](adr/SEC-git-cleared-without-lazy-fetch.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
-  ([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md));
+  ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md));
   and `git::environment_driver` reads, once a run, whether the caller's environment names a filter,
   a diff driver, or an external diff that the cleared git does not see: `nuc check` and every
   sensor are then not decided, and `nuc hook pre-push` runs the checks.
@@ -149,12 +149,9 @@ golden path and the test pattern an agent copies from are named here.
   hands to the adapter, and it reads nothing.
   `shell::measure` finds the harness's directory and reads its transcripts in the two functions
   `tests/functional_core.guarded` names for it, outside the repository, following no symbolic
-  link
-  ([API-measure-reads-harness-transcripts](adr/API-measure-reads-harness-transcripts.md)).
-  `shell::sense` reads the one hand-off `nuc sense review-binding` is given outside the repository,
-  in a third function that list names
-  ([API-reads-outside-two-places](adr/API-reads-outside-two-places.md)), the ADR that would
-  supersede it.
+  link. `shell::sense` reads the one hand-off `nuc sense review-binding` is given outside the
+  repository, in a third function that list names
+  ([API-reads-outside-two-places](adr/API-reads-outside-two-places.md)).
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
@@ -171,7 +168,7 @@ golden path and the test pattern an agent copies from are named here.
   head ends in the working tree, its untracked files included. Their diffs against the working tree
   run with every filter driver of the repository neutralized and look into no submodule's working
   tree (Q-7,
-  [SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+  [SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
   Where that could change what they report, they refuse: plain-rules a file of rules under a filter
   and a rename a filter could pair otherwise, binding-adrs a path under a filter whose stat differs
   from the index or that is racily clean, its modification time no older than the index's in whole
@@ -377,7 +374,7 @@ state `nuc` keeps between runs. A tree is clean where git's status, every active
 neutralized, lists nothing, and none of these holds: the caller's environment names a driver, a
 submodule is checked out, asked before any git looks into it, an active filter's name cannot be
 neutralized, or a tracked path under an active filter is stat-dirty or racily clean
-([SEC-repository-commands-neutralized-or-refused](adr/SEC-repository-commands-neutralized-or-refused.md)).
+([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
 `nuc hook reference-transaction prepared` reads the updates of a transaction from the standard input
 and, where one touches `refs/heads/main`, asks git once for `main` and `origin/main` and refuses a
 move of `main` to a commit `origin/main` lacks, as the transaction leaves it. It reads `nuc.toml` in

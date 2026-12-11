@@ -117,7 +117,7 @@ pub fn positional<'a, 'b>(
 
 /// The reason every sensor refuses with where the caller's environment names a command git would
 /// run on a diff, a filtered file, or a hash of the working tree, which `nuc`'s git does not see
-/// (SEC-repository-commands-neutralized-or-refused).
+/// (SEC-repository-commands-neutralized-in-submodules).
 pub const ENVIRONMENT: &str = "environment";
 
 /// The reason of a sensor that meets a hunk's head whose number, or awk's sum of its numbers, runs
@@ -137,7 +137,7 @@ pub fn hunk_refusal(sensor: &'static str) -> impl Fn(crate::bash::Overflow) -> R
 }
 
 /// The reason of a sensor that refuses a path whose diff the bash's git reads through a driver of
-/// the repository (SEC-repository-commands-neutralized-or-refused).
+/// the repository (SEC-repository-commands-neutralized-in-submodules).
 pub const DRIVER: &str = "driver";
 
 /// What of the configuration changes what the bash's porcelain diff compares, where `nuc`'s,

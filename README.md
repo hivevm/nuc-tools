@@ -156,7 +156,7 @@ minimum holds like a release's.
   `--transcripts` names. It prints nothing of their text but a subagent's type and description and
   the names of tools. It exits 0, or 2 where a transcript does not read as it expects, no request
   was selected, or, for `--finding`, the README cannot be read, with nothing on the standard output
-  ([API-measure-reads-harness-transcripts](docs/adr/API-measure-reads-harness-transcripts.md)).
+  ([API-reads-outside-two-places](docs/adr/API-reads-outside-two-places.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line

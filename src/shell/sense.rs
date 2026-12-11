@@ -134,7 +134,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
 }
 
 /// Not decided, `:environment`, where the caller's environment names a command git would run that
-/// nuc's git does not see (SEC-repository-commands-neutralized-or-refused).
+/// nuc's git does not see (SEC-repository-commands-neutralized-in-submodules).
 fn refuse_environment(sensor: &'static str, root: &Path) -> Result<(), String> {
     let refuse = |message: String| {
         Refusal {
@@ -535,7 +535,7 @@ fn neutralized_filters(root: &Path, sensor: &'static str) -> Result<git::Filters
 }
 
 /// The diff drivers of the repository's configuration, read once a run for the sensor
-/// (SEC-repository-commands-neutralized-or-refused).
+/// (SEC-repository-commands-neutralized-in-submodules).
 fn diff_drivers(root: &Path, sensor: &'static str) -> Result<sense::DiffDrivers, Refusal> {
     let undecided = git_refusal(sensor);
     // `<key> LF <value> NUL` an entry; none, and exit 1, where the configuration has none.
@@ -1040,7 +1040,7 @@ fn worktree_filter_keys(root: &Path, sensor: &'static str) -> Result<Vec<String>
 
 /// Refused where a tracked path under an active filter may differ from the index to the bash's git,
 /// which hashes it through the filter where nuc's runs none: one stat-dirty or racily clean, as
-/// [`git::dirty_filtered`] finds it (SEC-repository-commands-neutralized-or-refused). `shown` is
+/// [`git::dirty_filtered`] finds it (SEC-repository-commands-neutralized-in-submodules). `shown` is
 /// the repository's directory below the root, which the message names the path under.
 fn refuse_filtered_dirty(repo: &Path, shown: &Path, filters: &git::Filters) -> Result<(), Refusal> {
     let sensor = binding_adrs::SENSOR.name;

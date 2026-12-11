@@ -1,5 +1,5 @@
 //! The counting of `nuc measure`: the tokens a harness's sessions read and wrote, as the Measures
-//! line of a hand-off counts them, and where they went (API-measure-reads-harness-transcripts).
+//! line of a hand-off counts them, and where they went (API-reads-outside-two-places).
 //! Pure: the shell reads the transcripts and hands their bytes over, an adapter per harness turns
 //! them into requests and tool outputs, and the counting knows no harness.
 

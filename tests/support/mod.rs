@@ -137,7 +137,7 @@ pub fn rerun_under_a_home(name: &str, gitconfig: &str, files: &[(&str, &str)]) -
 }
 
 /// The variables that hand git configuration on or move where git reads it, which make `nuc` not
-/// decide where they name a driver (SEC-repository-commands-neutralized-or-refused).
+/// decide where they name a driver (SEC-repository-commands-neutralized-in-submodules).
 const GIT_ENVIRONMENT: &[&str] = &[
     "GIT_CONFIG_PARAMETERS",
     "GIT_CONFIG_COUNT",

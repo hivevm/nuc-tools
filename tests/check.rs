@@ -25,7 +25,7 @@ fn a_project_that_keeps_its_rules_passes() {
 
 /// `nuc check` is not decided where the caller's environment names a command git would run that
 /// `nuc`'s git does not see, and decides as without it where the environment names only other keys.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_driver_of_the_caller_s_environment_is_not_decided() {
     let fixture = Fixture::project("check-environment", CONFIG, README);
@@ -48,7 +48,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
 /// `docs/base-blobs` hashes no file under an active filter, whose driver git would run: a `NUC-`
 /// file of the record under one, tracked or not, makes the run not decided, and names it. A filter
 /// attribute whose driver no entry makes active runs nothing, and the rule decides as without it.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn base_blobs_hashes_no_file_under_a_filter() {
@@ -110,7 +110,7 @@ fn base_blobs_hashes_no_file_under_a_filter() {
 /// environment too: an attribute it gives an untracked `NUC-` file, for a filter of the
 /// repository, has the bash's git hash it otherwise, so `nuc check` is not decided. So is an
 /// environment that takes away a filter `nuc`'s git sees, under which the bash's git hashes raw.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_hashed_file_the_caller_s_environment_reads_otherwise_is_not_decided() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
@@ -2248,7 +2248,7 @@ fn a_release_of_the_hooks_beyond_64_bits_is_not_decided() {
     );
 }
 
-/// Verifies: Q-7, SEC-repository-commands-neutralized-or-refused
+/// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_hook_whose_attributes_name_a_filter_is_not_hashed_and_not_decided() {
     let fixture = pinned_hooks("hooks-filter", "0.2.2");
@@ -2274,7 +2274,7 @@ fn a_hook_whose_attributes_name_a_filter_is_not_hashed_and_not_decided() {
 
 /// A hook the index lacks is held to the attributes the caller's environment has git read: one
 /// that puts it under a filter of the repository has the bash's git hash it otherwise.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn an_untracked_hook_the_caller_s_environment_filters_is_not_decided() {
     let fixture = pinned_hooks("hooks-environment", "0.2.2");

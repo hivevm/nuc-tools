@@ -20,7 +20,7 @@ hook.rs read_in_git_dir fs::read
 hook.rs read_merge_side fs::read
 # Read the transcripts of a harness in the one directory outside the repository that `nuc measure`
 # reads, each file and directory taken only where it is no symbolic link
-# (API-measure-reads-harness-transcripts).
+# (API-reads-outside-two-places).
 measure.rs entries read_dir
 measure.rs read fs::read
 # Reads the one hand-off `nuc sense review-binding --hand-off` names outside the repository

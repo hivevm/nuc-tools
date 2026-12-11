@@ -325,7 +325,7 @@ impl Tree {
     /// `--no-filters` would hash other blobs than the bash where line endings are converted. A
     /// file under an active filter, tracked or not, is not decided before any hash, since git
     /// would run the filter's driver to hash it
-    /// (SEC-repository-commands-neutralized-or-refused).
+    /// (SEC-repository-commands-neutralized-in-submodules).
     pub(super) fn read_base(&self) -> Result<rules::docs_base_blobs::Base, String> {
         let dir = self.root.join("docs/adr");
         let record = self.read_adr(&dir, true)?;

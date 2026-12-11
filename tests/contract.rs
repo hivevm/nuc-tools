@@ -617,7 +617,7 @@ fn a_due_revision_names_the_entries_its_changes_touched() {
 /// not read, so the test fails on no flag of nuc's taken away, which the stand-in test of
 /// `tests/git_cli.rs` checks; it fails where a change of nuc's calls would read the path through
 /// it. A shell script is the driver, so the test runs where one can run.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn the_anchor_runs_no_textconv_driver_of_the_repository() {
@@ -651,7 +651,7 @@ fn the_anchor_runs_no_textconv_driver_of_the_repository() {
 /// A textconv driver on the overview has the bash's `git log -G` search what the driver prints, so
 /// the commit that set the date is not decided; a diff command and an external diff, which `log -G`
 /// never runs, leave the report as it is without them.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn the_anchor_under_a_textconv_driver_is_not_decided() {
@@ -812,7 +812,7 @@ fn bait(fixture: &Fixture, name: &str, marker: &std::path::Path) -> String {
 /// takes an added line that starts with `++ ` for the head of a file, so one under a driver is not
 /// decided, on every release. A submodule the change moves under `diff.submodule=diff`, whose own
 /// hunks the bash's git prints, is not decided; under git's default it is read as it is.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn tests_kept_runs_no_driver_of_the_repository() {
@@ -903,7 +903,7 @@ fn stat_changed(path: &std::path::Path) {
 
 /// The diffs of `plain-rules` run no textconv driver and no diff command the repository names on a
 /// path whose hunks decide nothing (Q-7).
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_runs_no_driver_of_the_repository() {
@@ -939,7 +939,7 @@ fn plain_rules_runs_no_driver_of_the_repository() {
 /// A change that ends in the working tree runs no filter the repository names (Q-7): a file of
 /// rules under a filter is not decided, since the bash's git reads it through the filter; and the
 /// diffs leave out a submodule, whose own filter git would run to tell whether it is dirty.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_in_the_working_tree_runs_no_filter() {
@@ -1016,7 +1016,7 @@ fn plain_rules_in_the_working_tree_runs_no_filter() {
 /// A filter on a file outside the rules, as Git LFS names one, whose file's stat changed, runs
 /// neither its clean nor its process command, even where it is required, and the sensor reports on
 /// the rules (Q-7). The parity scenario `plain_filtered` holds the report to the bash's.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_neutralizes_a_filter_outside_the_rules() {
@@ -1055,7 +1055,7 @@ fn plain_rules_neutralizes_a_filter_outside_the_rules() {
 /// The value of the filter attribute read as git reads it: a driver whose name holds `=`, which
 /// `-c` would split there and so neutralize another key, is not decided and does not run; a bare
 /// `filter` on a file of rules names no driver, and the sensor reads the file's bytes as git does.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_reads_the_filter_attribute_as_git_does() {
@@ -1104,7 +1104,7 @@ fn plain_rules_reads_the_filter_attribute_as_git_does() {
 /// cleans, and pair the file of rules otherwise (Q-1, Q-7). Here the bash's git pairs the old ADR
 /// with `z.bin`, so the renamed ADR reads with every line added and `--require` fails on its
 /// "should"; read raw, the ADR pairs with its old self and the gate would pass.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
@@ -1156,7 +1156,7 @@ fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
 /// Git LFS, is no refusal where nothing is deleted, so that no rename can pair otherwise: on a
 /// clean checkout, as CI runs the gate, with the driver configured and without one. The parity
 /// scenario `plain_filtered_added` holds the report to the bash's.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_runs_on_an_adr_added_beside_a_filtered_file() {
@@ -1196,7 +1196,7 @@ fn plain_rules_runs_on_an_adr_added_beside_a_filtered_file() {
 /// `check-attr` prints `set` for a bare `filter` and for a driver named `set` alike: where a driver
 /// of that name is configured, a file of rules under the value is not decided, and the driver does
 /// not run (Q-1, Q-7).
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_refuses_a_rule_file_under_a_driver_named_set() {
@@ -1227,7 +1227,7 @@ fn plain_rules_refuses_a_rule_file_under_a_driver_named_set() {
 /// A driver that no entry gives a command runs nothing and is left as git reads it: one that is
 /// only `required`, on a file whose stat changed, makes nuc's git die as the bash's does, and the
 /// run is not decided, where the bash exits 2 as well.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_leaves_a_driver_without_a_command_to_git() {
@@ -1453,7 +1453,7 @@ fn binding_checks(fixture: &Fixture, b: &str) {
 /// bind the ADR of the other; and no textconv driver or diff command, which sit on a path whose
 /// hunks decide nothing. A submodule named with checks that the change moves under
 /// `diff.submodule=diff`, whose own hunks the bash's git prints, is not decided.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn binding_adrs_runs_no_driver_of_the_repository() {
@@ -1508,7 +1508,7 @@ fn binding_adrs_runs_no_driver_of_the_repository() {
 /// times in whole seconds, so one in the index's second counts, below it by a fraction as well,
 /// where a git that compares finer would read the entry as clean. Where the times are equal to the
 /// nanosecond, git hashes the entry, and runs no filter where nuc neutralized it.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn binding_adrs_counts_a_racily_clean_path_under_a_filter() {
@@ -1609,7 +1609,7 @@ fn refused_by_environment(output: &std::process::Output, sensor: &str, names: &s
 /// the cleared environment, does not see, has every sensor not decide, `:environment`, and names
 /// what configures it: a key of `GIT_CONFIG_PARAMETERS` or of `GIT_CONFIG_COUNT`, and
 /// `GIT_EXTERNAL_DIFF`. A value git cannot read counts as well.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_driver_of_the_caller_s_environment_is_not_decided() {
     let fixture = environment_fixture("sense-environment");
@@ -1653,7 +1653,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
 /// driver with a command, itself or through a macro of the repository; a global configuration that
 /// `XDG_CONFIG_HOME` or `GIT_CONFIG_GLOBAL` moves, itself or through an include; and the tree
 /// `GIT_ATTR_SOURCE` names.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_file_the_caller_s_environment_has_git_read_is_not_decided() {
     let fixture = environment_fixture("sense-environment-file");
@@ -1726,7 +1726,7 @@ fn a_file_the_caller_s_environment_has_git_read_is_not_decided() {
 /// The variables of the caller's git configuration naming only other keys, an attribute that names
 /// no driver with a command, an empty `XDG_CONFIG_HOME`, or the files `nuc`'s git reads anyway,
 /// leave the report as without them.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn an_environment_naming_no_driver_leaves_the_report_alone() {
     let fixture = environment_fixture("sense-environment-none");
@@ -1780,7 +1780,7 @@ fn an_environment_naming_no_driver_leaves_the_report_alone() {
 /// An external diff in the repository's configuration has the bash's git print what it writes for
 /// every path, so `tests-kept`, `plain-rules`, and `binding-adrs` are not decided on a change whose
 /// hunks decide their report, and run no driver.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn an_external_diff_is_not_decided_where_hunks_decide() {
@@ -1883,7 +1883,7 @@ fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
 /// driver prints: a line the change inserts above an old "should" can turn that line into an added
 /// one, which `--require` fails where `nuc`, reading the raw bytes, would pass. The ADR is not
 /// decided, and named, as is one renamed from a path under such a driver.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn plain_rules_refuses_an_adr_under_a_textconv_driver() {
@@ -1994,7 +1994,7 @@ fn moved_submodule(name: &str, applies: &str) -> (Fixture, std::path::PathBuf) {
 /// through the filter, as a file committed before its filter was set and then touched. A
 /// submodule checked out is read through its own status, every filter of its configuration
 /// neutralized, and a path under one of them whose stat changed is not decided alike.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn binding_adrs_in_the_working_tree_runs_no_filter() {
@@ -2222,7 +2222,7 @@ fn review_branch(fixture: &Fixture) -> String {
 /// diff in a submodule (Q-7). A canary: git 2.56 runs none of them for `diff --stat`, the plumbing
 /// `diff-tree`, or `log --format` into a pipe whatever the configuration, so the test fails on no
 /// flag of nuc's taken away; it fails where a git or a change of nuc's calls would start one.
-/// Verifies: SEC-repository-commands-neutralized-or-refused
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
 fn review_binding_runs_no_driver_of_the_repository() {

@@ -457,7 +457,7 @@ mod stand_in {
     /// Every diff of every sensor carries the guards, with a head and on the working tree, and no
     /// command the repository's configuration names runs. The stand-in records each call and runs
     /// the real git, so that a guard missing from a call runs the bait, and the canary is created.
-    /// Verifies: SEC-repository-commands-neutralized-or-refused
+    /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn every_diff_of_every_sensor_carries_the_guards() {
         let (fixture, canary) = baited(true);
@@ -535,7 +535,7 @@ mod stand_in {
     /// binding-adrs reads the change, and each diff of it that may read the working tree carries
     /// the keys that keep git from running the filter: the guard for a file touched after the
     /// check that refuses a stat-dirty one.
-    /// Verifies: SEC-repository-commands-neutralized-or-refused
+    /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn binding_adrs_on_a_clean_tree_neutralizes_the_filter_on_each_diff() {
         let (fixture, canary) = baited(false);
