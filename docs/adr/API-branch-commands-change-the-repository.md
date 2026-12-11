@@ -67,9 +67,10 @@ the repository as the bash does and run no hook.
 - **Release:** a subcommand acts as the script of the release the tree carries, as `nuc sense`
   does. A release without the script is not decided, exit 2, key `[branch/<name>:release]`.
 
-**Out of scope:** which configuration keys a fetch and a push may leave in effect for the transport.
-That is a change of SEC-git-cleared-without-lazy-fetch and needs an ADR that supersedes it. Also
-out of scope: `remap.sh` of the normalize skill, and when the template drops the scripts.
+**Out of scope:** which configuration keys a fetch and a push leave in effect for the transport,
+which [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md)
+decides. Also out of scope: `remap.sh` of the normalize skill, and when the template drops the
+scripts.
 
 ## Latitude
 
@@ -117,8 +118,7 @@ None.
 - Negative: `nuc` writes to the repository and, for the claim, to a remote. A defect now costs a
   state, not a report. The parity harness compares the state, so each case runs on a fixture
   repository with a local bare remote, never on the network.
-- Follow-ups: an ADR that supersedes SEC-git-cleared-without-lazy-fetch for the transport of a fetch
-  and a push. A criterion of the specification for these commands, which the human lands. The
+- Follow-ups: a criterion of the specification for these commands, which the human lands. The
   parity harness's comparison of a repository's state.
 
 ## Enforcement
