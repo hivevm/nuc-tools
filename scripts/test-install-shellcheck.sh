@@ -32,6 +32,15 @@ case "$(uname -m)" in
   aarch64 | arm64) arch=aarch64 ;;
   *) arch=x86_64 ;;
 esac
+
+# The install cases run as on Linux, whatever the host: the pinned archives are Linux ones, and
+# another system is refused, which its own case below shows.
+mkdir -p "$work/linux"
+# shellcheck disable=SC2016 # the stand-in's own arguments, expanded when it runs
+printf '#!/bin/sh\ncase "$1" in -s) echo Linux ;; *) exec %s "$@" ;; esac\n' "$(command -v uname)" \
+  > "$work/linux/uname"
+chmod +x "$work/linux/uname"
+PATH="$work/linux:$PATH"
 mkdir -p "$work/release/v$version" "$work/pack/shellcheck-v$version"
 cat > "$work/pack/shellcheck-v$version/shellcheck" <<EOF
 #!/bin/sh
@@ -117,16 +126,18 @@ installs_before_lint() {
 }
 check "the shell job lints, its self-test included, only after the install" installs_before_lint
 
-
-# On macOS, whose Apple machines uname calls arm64 as Linux on ARM may, the Linux archive would
-# install and pass its checksum, then not run: the system is refused before anything is fetched.
+# On macOS, whose Apple machines uname calls arm64 as it does on Linux for ARM, the Linux archive
+# would install and pass its checksum, then not run: the system is refused before anything is
+# fetched. The release is a missing one, so that a refusal that regressed reaches no network.
 mkdir -p "$work/darwin" "$work/darwin-dir"
 # shellcheck disable=SC2016 # the stand-in's own argument, expanded when it runs
 printf '#!/bin/sh\ncase "$1" in -m) echo arm64 ;; *) echo Darwin ;; esac\n' > "$work/darwin/uname"
 chmod +x "$work/darwin/uname"
-output="$(PATH="$work/darwin:$PATH" bash "$SCRIPT" "$work/darwin-dir" 2>&1)"; status=$?
+output="$(PATH="$work/darwin:$PATH" SHELLCHECK_BASE_URL="file://$work/no-release" \
+  bash "$SCRIPT" "$work/darwin-dir" 2>&1)"; status=$?
 check "on macOS it exits 2" status_is 2
 check "it names the system" output_has "'Darwin'"
 installs_nothing() { [[ -z "$(ls -A "$work/darwin-dir")" ]]; }
 check "it installs nothing there" installs_nothing
+
 summary "ShellCheck install self-test"

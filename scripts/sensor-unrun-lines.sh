@@ -12,7 +12,7 @@
 # measured. Without a base, the merge base of HEAD with origin/main (else main) is used; CI passes
 # the pull request's base. A base of zeros, which a push event reports for a new branch, counts as
 # none. A change that adds no line under src/ runs no suite: the sensor says so and exits 0, once
-# it has found cargo-llvm-cov installed.
+# it has found cargo-llvm-cov installed and rustup lists llvm-tools.
 #
 # Bash + git + awk, plus cargo-llvm-cov and the component llvm-tools-preview, both installed by
 # .devcontainer/install-cargo-llvm-cov.sh. Usage:
@@ -21,8 +21,9 @@
 # does with each fixture. --lcov reads the given lcov report instead of running the suite, for the
 # self-test. Exit code 0 whatever it names, and 2, with the cause and nothing reported, where
 # cargo-llvm-cov is missing, the instrumented run fails, a missing llvm-tools-preview included,
-# the report cannot be read or names no file under src/ of the root, a base does not resolve, or an
-# argument is not read (Q-1). A Rust file the change adds that the report does not name is named
+# rustup lists no llvm-tools where the change adds no line under src/, the report cannot be read
+# or names no file under src/ of the root, a base does not resolve, or an argument is not read
+# (Q-1). A Rust file the change adds that the report does not name is named
 # apart, its lines undecided.
 #
 # Self-test: scripts/test-sensor-unrun-lines.sh
@@ -80,8 +81,13 @@ if [[ -z "$lcov" ]]; then
     exit 2
   fi
   # A change that adds no line under src/ leaves the report nothing to decide, so the suite does
-  # not run for it; the tool is still required above, so that its absence never passes.
+  # not run for it. The tool is still required above, and the component the run would need here,
+  # where no run shows it missing, so that the absence of either never passes.
   if [[ ! -s "$tmp/added" ]]; then
+    if ! grep -q '^llvm-tools' <<<"$(cd "$ROOT" && rustup component list --installed 2>/dev/null)"; then
+      echo "$name: rustup lists no llvm-tools for the pinned toolchain, so no line is decided — run 'rustup component add llvm-tools-preview' (OPS-coverage-names-unrun-lines)." >&2
+      exit 2
+    fi
     echo "$name ($short_base..working tree): the change adds no line under src/, so no suite runs."
     exit 0
   fi
