@@ -99,6 +99,9 @@
 #      count. So does a script under scripts/ that neither list runs, unless check-all.sh names
 #      it on an '# On instruction:' line. A job with a matrix reports one check run per entry, so
 #      CONTRIBUTING.md names it by those, '<job> (<values>)', and never by its bare name.
+#      A step counts as running a script only on a line 'run: bash scripts/<name>.sh': a script
+#      named in a block scalar ('run: |') or on a folded continuation line is not seen, so its
+#      step runs no script here, and its job reads as 'inline' where no other step runs one.
 #   docs/project-layout
 #      Project Layout integrity: every path listed in the 'Project Layout' block of CONTRIBUTING.md
 #      exists, a trailing '/' meaning a directory. The block is written by hand and nothing else
@@ -1060,7 +1063,7 @@ check_check_lists() {  # docs/check-lists
   # job_done — report the job just parsed when none of its steps ran a script.
   job_done() {
     [[ -n "$job" ]] && ((is_gate && job_scripts == 0)) \
-      && add_error "$rel: job '$job' runs no script under scripts/ — the local gate cannot run what it does [docs/check-lists:inline]"
+      && add_error "$rel: job '$job' runs no script under scripts/ on a one-line 'run: bash scripts/<name>.sh' step — the local gate cannot run what it does [docs/check-lists:inline]"
     job=""
   }
   for file in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
@@ -1116,7 +1119,7 @@ check_check_lists() {  # docs/check-lists
   done
   for s in "${all_scripts[@]}"; do
     _contains "$s" "${wf_scripts[@]}" \
-      || add_error "$rel_all: runs '$s', which no job of a workflow runs — CI and the local gate disagree [docs/check-lists:extra]"
+      || add_error "$rel_all: runs '$s', which no job of a workflow runs on a one-line 'run: bash' step — CI and the local gate disagree [docs/check-lists:extra]"
   done
 
   # Every script under scripts/ runs in the two lists, unless the local runner names it on a line
@@ -1129,7 +1132,7 @@ check_check_lists() {  # docs/check-lists
     s="scripts/${name##*/}"
     [[ "$s" == "$rel_all" ]] && continue
     _contains "$s" "${all_scripts[@]}" "${on_instruction[@]}" \
-      || add_error "$s: no workflow and not $rel_all runs it — add it to both lists, or name it on an '# On instruction:' line of $rel_all [docs/check-lists:orphan]"
+      || add_error "$s: no workflow runs it on a one-line 'run: bash' step, and $rel_all does not — add it to both lists, or name it on an '# On instruction:' line of $rel_all [docs/check-lists:orphan]"
   done < <(find "$ROOT/scripts" -maxdepth 1 -type f -name '*.sh' | LC_ALL=C sort)
 
   # The contributing guide: the check names fenced by the 'required-checks' markers, which a

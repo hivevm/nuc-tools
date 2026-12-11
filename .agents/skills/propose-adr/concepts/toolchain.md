@@ -44,6 +44,10 @@ with no `name:` of its own, since the rule `docs/check-lists` holds the required
 job's id. A workflow that publishes, such as a release, is named on a `# Not a gate:` line of
 `scripts/check-all.sh`.
 
+The step of `checks.yml` that runs `scripts/test-normalize-remap.sh` moves from the `docs` job into
+this job, after its toolchain is set up. That self-test runs every other self-test again on a
+moved copy of the tree, the toolchain's among them, and the `docs` job installs no toolchain.
+
 ## Does not fit
 
 - Commands written inline in the workflow: they run in CI and never in the pre-push hook; the

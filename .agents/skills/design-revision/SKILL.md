@@ -31,8 +31,19 @@ revision. One session, one count.
 
 A spec's revision runs the sensor as it begins. Where it says the revision is due, that revision
 takes the directories it lists too: moving the line resets the count, and changes no spec covered
-would otherwise go unrevised. Where it says not yet due, the revision leaves the line as it reads,
-and the count runs on over the changes it did not look at.
+would otherwise go unrevised. Where it says not yet due, the revision leaves the line as it reads.
+The count then runs on over every change since the line, the spec's own changes included. So the
+hand-off of that revision names the spec and its tickets, not their commits: the rebuild before
+the merge into `main` rewrites those, and each topic's message names the tickets it folds
+([`CONTRIBUTING.md`, step 7](../../../CONTRIBUTING.md#integration-branches)).
+
+A revision without a spec reads the hand-offs of the spec revisions since the line. Each is the
+pull request of a commit since the line that deletes a spec's `spec.md`
+([NUC-design-is-revised §1](../../../docs/adr/NUC-design-is-revised.md)). In a project that
+plans in its host's issues, each is the pull request that closed a spec's issue since the line,
+as the host lists it under that issue. It keeps the directories the sensor lists as its scope.
+For a change that names a spec or ticket such a hand-off names, in its message or by the ticket file
+it deletes, it takes over what that revision found and filed, and files none of it again.
 
 ## 2. Survey the modules
 
