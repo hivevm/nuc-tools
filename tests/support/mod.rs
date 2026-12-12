@@ -10,6 +10,7 @@
 // Each test crate includes this module and uses part of it.
 #![allow(dead_code)]
 
+pub mod branch;
 pub mod sources;
 pub mod upgrade;
 

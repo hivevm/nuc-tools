@@ -562,6 +562,56 @@ mod stand_in {
         }
     }
 
+    /// Every call of `nuc branch drop` and of `nuc check` carries each neutralized key,
+    /// `protocol.allow=never` among them; only the fetch of `nuc branch` allows a transport, the
+    /// scheme of the remote's URL alone, `file` for a local path.
+    /// Verifies: SEC-git-cleared-branch-transport
+    #[test]
+    fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
+        let merged =
+            crate::support::branch::Merged::new("stand-in-branch", crate::support::branch::RELEASE);
+        let bin = Fixture::new("stand-in-branch-bin");
+        let path = recording_stand_in(bin.root());
+        for args in [&["check"][..], &["branch", "drop"]] {
+            let output = merged.checkout.nuc_with(&[("PATH", path.as_str())], args);
+            assert_eq!(
+                output.status.code(),
+                Some(0),
+                "{args:?}: {}",
+                stderr(&output)
+            );
+        }
+        let calls = calls(bin.root(), "args");
+        diffs_checked("check, branch drop", &calls);
+        let allowing: Vec<&Vec<String>> = calls
+            .iter()
+            .filter(|call| {
+                call.windows(2).any(|pair| {
+                    pair[0] == "-c"
+                        && pair[1].starts_with("protocol.")
+                        && pair[1] != "protocol.allow=never"
+                })
+            })
+            .collect();
+        assert_eq!(
+            allowing.len(),
+            1,
+            "the calls that allow a transport: {allowing:?}"
+        );
+        let fetch = allowing[0];
+        assert_eq!(command_of(fetch).0, Some("fetch"), "{fetch:?}");
+        let allowed: Vec<&String> = fetch
+            .windows(2)
+            .filter(|pair| pair[0] == "-c" && pair[1].starts_with("protocol."))
+            .map(|pair| &pair[1])
+            .collect();
+        assert_eq!(
+            allowed,
+            ["protocol.allow=never", "protocol.file.allow=always"],
+            "{fetch:?}"
+        );
+    }
+
     /// On a working tree with a submodule checked out, and one checked out within it, each with a
     /// filter of its own configuration and its paths older than its index, binding-adrs reads the
     /// change, and the diff that asks each submodule's status carries the keys that keep git from

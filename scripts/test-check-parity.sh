@@ -3,6 +3,7 @@
 # Self-test of scripts/check-parity.sh.
 # Verifies: TEST-parity-harness TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensor-cores-ask-the-shell
+# Verifies: API-branch-commands-change-the-repository
 #
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
@@ -30,7 +31,11 @@
 # The sensor cases compare a sensor's report byte for byte, fail an exit that differs where
 # tests/parity/sensor-exits.tsv lists no row for the sensor, and pass one it lists; a tree that
 # names no release has its tree rows compared with the sensor of the newest template tree, one that
-# names its release with its own, and both sides run in the tree. The pin cases pass a pin of a
+# names its release with its own, and both sides run in the tree. The branch cases compare the
+# states a subcommand of nuc branch and its script leave line by line, and run the scenarios on a
+# tree that has the script, built once and copied for both sides, with a nuc that runs the script
+# itself, which passes, and one that does nothing, which differs; a tree without the script runs
+# none, and a state that is no scenario exits 2. The pin cases pass a pin of a
 # copied fixture table that the tag of a template tree bears out, and fail one the tag does not, one
 # whose tag cannot be read, and one without a template tree, and exit 2 on a malformed or missing
 # list of pins. The shard cases cut the comparisons, tree by tree in the order of the corpus, into
@@ -57,7 +62,7 @@
 # the scenarios and their coverage, and a run with no other tree fails. The bound of the hooks nuc
 # ports is v0.11.1 by default, and the scenario of the defaults runs on the newest tree left in.
 #
-# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/
+# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/ scripts/drop-merged-branch.sh
 #
 # Usage:
 #     scripts/test-check-parity.sh
@@ -272,6 +277,43 @@ expect pass "a sensor's exit that differs where a row lists it passes" "" \
   sense revision-due v0.12.0 "$work/sense.empty" 1 "$work/sense.empty" 2
 expect fail "a listed exit of one sensor does not hold for another" "which no row of" \
   sense backlog v0.12.0 "$work/sense.empty" 1 "$work/sense.empty" 2
+
+# The branch subcommands (API-branch-commands-change-the-repository): the states compared line by
+# line, and the scenarios built once, copied, and run on both sides.
+# shellcheck disable=SC2317,SC2329 # run through expect
+branch_pair() { bash "$HARNESS" --branch-compare "$@"; }
+printf '== HEAD\nrefs/heads/main\n' > "$work/branch.a"
+cp "$work/branch.a" "$work/branch.same"
+printf '== HEAD\nrefs/heads/feat/work\n' > "$work/branch.other"
+expect pass "a branch state the same from both passes" "" \
+  branch_pair "$work/branch.a" "$work/branch.same"
+expect fail "a branch state that differs in one line is a difference" "the state differs" \
+  branch_pair "$work/branch.a" "$work/branch.other"
+mkdir -p "$work/bt-tree/scripts"
+cp -R "$ROOT/scripts/lib" "$work/bt-tree/scripts/lib"
+cp "$ROOT/scripts/drop-merged-branch.sh" "$work/bt-tree/scripts/"
+printf '# Tree\n\n- **Template release:** v0.12.0\n' > "$work/bt-tree/README.md"
+printf 'drop\tdrop_merged\t-\ndrop\tdrop_dirty\t-\ndrop\tdrop_merged\t--bogus\n' > "$work/bt-table.tsv"
+# A nuc that runs the script itself, and one that does nothing.
+# shellcheck disable=SC2016 # the script is written for the stub, which expands it
+printf '#!/bin/sh\ndir="$4"\nshift 4\nexec bash "%s/bt-tree/scripts/drop-merged-branch.sh" --root "$dir" "$@"\n' \
+  "$work" > "$work/bt-nuc-bash"
+printf '#!/bin/sh\nexit 0\n' > "$work/bt-nuc-idle"
+chmod +x "$work/bt-nuc-bash" "$work/bt-nuc-idle"
+# shellcheck disable=SC2317,SC2329 # run through expect
+branch_runs() { PARITY_BRANCH_TABLE="$work/bt-table.tsv" bash "$HARNESS" --branch-scenarios "$@"; }
+expect pass "a subcommand that leaves the state its script leaves passes" "" \
+  branch_runs "$work/bt-nuc-bash" "$work/bt-tree"
+expect fail "a subcommand that leaves another state is a difference" "branch drop, state drop_merged — the state differs" \
+  branch_runs "$work/bt-nuc-idle" "$work/bt-tree"
+out="$(branch_runs "$work/bt-nuc-bash" "$work/bt-tree" 2>&1)"
+check "the scenarios run on the tree that has the script" grep -qF "3 run(s), the same state" <<< "$out"
+out="$(branch_runs "$work/bt-nuc-bash" "$work" 2>&1)"
+check "a tree without the script runs none" grep -qF "0 run(s)" <<< "$out"
+printf 'drop\tno_such_state\t-\n' > "$work/bt-bad.tsv"
+out="$(PARITY_BRANCH_TABLE="$work/bt-bad.tsv" bash "$HARNESS" --branch-scenarios "$work/bt-nuc-bash" "$work/bt-tree" 2>&1)"; rc=$?
+check "a state that is no scenario exits 2" test "$rc" -eq 2
+check "it names the state" grep -qF "the state 'no_such_state' is no function" <<< "$out"
 
 # The tree rows of a sensor: a tree whose README names no release is compared with the bash sensor
 # of the newest template tree, SENSOR_NEWEST_TREE, as nuc sense reports there as the newest

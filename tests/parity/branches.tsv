@@ -1,0 +1,23 @@
+# The subcommands of nuc branch and the runs that compare them with the scripts they port
+# (API-branch-commands-change-the-repository), read by scripts/lib/branch-parity.sh. One row per
+# run, three fields separated by tabs: the subcommand; the state it runs on, a function of
+# tests/parity/branch-scenarios.sh that builds a fixture repository with a local bare remote on
+# each template tree of the corpus whose release has the script; and its arguments past the
+# repository, separated by spaces, or '-' for none.
+
+drop	drop_merged	-
+drop	drop_pruned	-
+drop	drop_grown	-
+drop	drop_no_local_main	-
+drop	drop_unmerged	-
+drop	drop_late	-
+drop	drop_ahead	-
+drop	drop_on_main	-
+drop	drop_dirty	-
+drop	drop_changed	-
+drop	drop_detached	-
+drop	drop_merging	-
+drop	drop_no_main	-
+drop	drop_no_remote	-
+drop	drop_fetch_fails	-
+drop	drop_merged	--bogus

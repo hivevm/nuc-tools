@@ -1,5 +1,6 @@
 //! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-and-command-plans
 //! Verifies: API-sensor-cores-ask-the-shell
+//! Verifies: ARCH-branch-cores-act-through-shell
 //!
 //! The library outside `src/shell/` names nothing of `functional_core.forbidden`, the list kept
 //! beside this test, and `src/main.rs` does nothing but call the shell. The source is read as
@@ -680,17 +681,32 @@ fn implemented_traits(code: &str) -> Vec<String> {
 /// Verifies: API-sensor-cores-ask-the-shell
 #[test]
 fn a_trait_of_the_sensors_core_is_implemented_only_by_the_shell() {
+    implemented_only_by_the_shell("sense");
+}
+
+/// Each trait the core of `nuc branch` declares, in `src/branch.rs` or under `src/branch/`, is
+/// implemented only in `src/shell/` or in the core's test code: the core asks and acts through it,
+/// and only the shell takes the steps.
+/// Verifies: ARCH-branch-cores-act-through-shell
+#[test]
+fn a_trait_of_the_branch_core_is_implemented_only_by_the_shell() {
+    implemented_only_by_the_shell("branch");
+}
+
+/// Each trait the core `src/<core>.rs` and `src/<core>/` declares, one named `Repo` among them, is
+/// implemented only in `src/shell/`, in a `tests.rs`, or in a `#[cfg(test)]` module.
+fn implemented_only_by_the_shell(core: &str) {
     let src = root().join("src");
-    let mut core = rust_files(&src.join("sense"), None);
-    core.push(src.join("sense.rs"));
+    let mut files = rust_files(&src.join(core), None);
+    files.push(src.join(format!("{core}.rs")));
     let mut traits = Vec::new();
-    for file in &core {
+    for file in &files {
         let source = fs::read_to_string(file).expect("a source is readable");
         traits.extend(declared_traits(&code(&source)));
     }
     assert!(
         traits.iter().any(|t| t == "Repo"),
-        "the test finds no trait of the core: {traits:?}"
+        "the test finds no trait of the core {core}: {traits:?}"
     );
     let shell = src.join("shell");
     let mut misplaced = Vec::new();
@@ -707,7 +723,7 @@ fn a_trait_of_the_sensors_core_is_implemented_only_by_the_shell() {
     }
     assert!(
         misplaced.is_empty(),
-        "a trait of the sensors' core implemented outside the shell: {misplaced:?}"
+        "a trait of the core {core} implemented outside the shell: {misplaced:?}"
     );
 }
 

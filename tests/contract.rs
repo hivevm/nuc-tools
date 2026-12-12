@@ -3108,3 +3108,181 @@ fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
         stderr(&output)
     );
 }
+
+/// The lines `nuc branch drop` prints for a branch dropped, its remote branch named for deletion.
+const DROPPED: &str = "drop-merged-branch: main took up origin/main.\n\
+                       drop-merged-branch: deleted the local feat/work.\n\
+                       drop-merged-branch: done. Next, on instruction: git push origin --delete \
+                       feat/work.\n";
+
+/// A canary script outside the checkout, which appends its arguments to the canary file when
+/// anything runs it, and the canary's path.
+fn branch_canary(merged: &support::branch::Merged) -> (String, std::path::PathBuf) {
+    let canary = merged.remote.root().join("canary-ran");
+    let script = merged.remote.root().join("canary.sh");
+    std::fs::write(
+        &script,
+        format!("#!/bin/sh\necho \"$0 $*\" >> '{}'\n", canary.display()),
+    )
+    .expect("the canary script is written");
+    (format!("sh '{}'", script.display()), canary)
+}
+
+/// `nuc branch drop` fetches the local bare remote over `file`, takes up `origin/main` by a
+/// fast-forward, deletes the merged branch, and names the deletion of the remote's.
+/// Verifies: API-branch-commands-change-the-repository SEC-git-cleared-branch-transport
+#[test]
+fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
+    let merged = support::branch::Merged::new("branch-drop", support::branch::RELEASE);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), DROPPED);
+    assert_eq!(merged.head(), "main");
+    assert_eq!(merged.rev("main"), merged.rev("origin/main"));
+    assert_eq!(merged.rev("refs/heads/feat/work"), None);
+    assert!(merged.rev("refs/remotes/origin/feat/work").is_some());
+}
+
+/// `--repo` names the repository; the script's `--root` and any other argument exit 2.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_takes_repo_and_refuses_root() {
+    let merged = support::branch::Merged::new("branch-root", support::branch::RELEASE);
+    let root = merged.checkout.root().to_str().expect("UTF-8").to_owned();
+    for args in [
+        &["branch", "drop", "--root", root.as_str()][..],
+        &["branch", "drop", "--bogus"],
+        &["branch", "no-such-command"],
+    ] {
+        let output = merged.checkout.nuc(args);
+        assert_eq!(code(&output), Some(2), "{args:?}");
+        assert!(stderr(&output).contains("usage:"), "{}", stderr(&output));
+        assert_eq!(merged.head(), "feat/work", "{args:?}");
+    }
+    let other = support::Fixture::new("branch-elsewhere");
+    let output = other.nuc(&["branch", "drop", "--repo", &root]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), DROPPED);
+}
+
+/// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
+/// is not run.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_runs_no_hook() {
+    let merged = support::branch::Merged::new("branch-hooks", support::branch::RELEASE);
+    let (run, canary) = branch_canary(&merged);
+    #[cfg(unix)]
+    for hook in [
+        "post-checkout",
+        "post-merge",
+        "reference-transaction",
+        "post-index-change",
+        "pre-auto-gc",
+    ] {
+        let path = merged.checkout.root().join(".git/hooks").join(hook);
+        support::write_script(&path, &format!("#!/bin/sh\n{run} {hook}\n"));
+    }
+    #[cfg(not(unix))]
+    let _ = run;
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(merged.head(), "main");
+    assert!(
+        !canary.exists(),
+        "a hook ran: {}",
+        std::fs::read_to_string(&canary).unwrap_or_default()
+    );
+}
+
+/// An active filter on a path the switch to `main` would write is refused after the fetch and
+/// before the switch, and one on a tracked path before any step; `HEAD` and the working tree stay
+/// as they were, and the filter's driver does not run.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_refuses_an_active_filter_before_it_writes() {
+    for tracked in [false, true] {
+        let merged = support::branch::Merged::new("branch-filter", support::branch::RELEASE);
+        let (run, canary) = branch_canary(&merged);
+        let attributes = "*.bin filter=canary\n";
+        if tracked {
+            merged.checkout.write(".gitattributes", attributes);
+            merged.checkout.write("data.bin", "data\n").commit("data");
+        } else {
+            let other = merged.other_dir();
+            std::fs::write(other.join(".gitattributes"), attributes).expect("written");
+            std::fs::write(other.join("data.bin"), "data\n").expect("written");
+            merged.other(&["add", "-A"]);
+            merged.other(&["commit", "-q", "-m", "data"]);
+            merged.other(&["push", "-q", "origin", "main"]);
+        }
+        for key in ["clean", "smudge", "process"] {
+            merged
+                .checkout
+                .git(&["config", &format!("filter.canary.{key}"), &run]);
+        }
+        let before = support::snapshot(merged.checkout.root());
+        let head = merged.rev("HEAD");
+        let output = merged.checkout.nuc(&["branch", "drop"]);
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        assert_eq!(stdout(&output), "");
+        assert!(
+            stderr(&output).trim_end().ends_with("[branch/drop:filter]"),
+            "{}",
+            stderr(&output)
+        );
+        assert!(stderr(&output).contains("data.bin"), "{}", stderr(&output));
+        assert_eq!(merged.head(), "feat/work");
+        assert_eq!(merged.rev("HEAD"), head);
+        let after = support::snapshot(merged.checkout.root());
+        let changed: Vec<_> = support::changed(&before, &after)
+            .into_iter()
+            .filter(|path| !path.starts_with(merged.checkout.root().join(".git")))
+            .collect();
+        assert!(changed.is_empty(), "the working tree changed: {changed:?}");
+        assert!(!canary.exists(), "the filter ran");
+    }
+}
+
+/// A tree whose release has no drop script is not decided.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_refuses_a_release_without_the_script() {
+    let merged = support::branch::Merged::new(
+        "branch-release",
+        "# Fixture\n\n- **Template release:** v0.4.0\n",
+    );
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/drop:release]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.head(), "feat/work");
+}
+
+/// A remote whose URL names a transport other than `https`, `ssh`, and `file` is not decided, and
+/// its command does not run.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_drop_refuses_a_transport_it_does_not_allow() {
+    let merged = support::branch::Merged::new("branch-ext", support::branch::RELEASE);
+    let (run, canary) = branch_canary(&merged);
+    let url = format!("ext::{}", run.replace(' ', "% "));
+    merged.checkout.git(&["remote", "set-url", "origin", &url]);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/drop:transport]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.head(), "feat/work");
+    assert!(!canary.exists(), "the transport's command ran");
+}

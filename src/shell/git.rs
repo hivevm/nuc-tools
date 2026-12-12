@@ -45,6 +45,86 @@ pub const NEUTRALIZED: &[&str] = &[
     "protocol.allow=never",
 ];
 
+/// The variables a fetch or a push of `nuc branch` passes from the parent beside the allowlist, for
+/// the user's SSH agent and, on Windows, the credential helper git for Windows ships
+/// (SEC-git-cleared-branch-transport).
+#[cfg(not(windows))]
+const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK"];
+#[cfg(windows)]
+const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
+
+/// The scheme git's `protocol.<name>.allow` names for the URL of a remote, where it is one a fetch
+/// or a push of `nuc branch` allows: `https`, `ssh` for `ssh://`, its aliases, and the scp-like
+/// `host:path`, and `file` for `file://` and a local path. None for any other scheme and for a
+/// remote helper's `<transport>::<address>` (SEC-git-cleared-branch-transport).
+pub fn transport_scheme(url: &str) -> Option<&'static str> {
+    // `<transport>::<address>` names a remote helper, which git runs.
+    if let Some((helper, _)) = url.split_once("::")
+        && !helper.is_empty()
+        && helper
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    {
+        return None;
+    }
+    if let Some((scheme, _)) = url.split_once("://") {
+        return match scheme {
+            "https" => Some("https"),
+            "ssh" | "git+ssh" | "ssh+git" => Some("ssh"),
+            "file" => Some("file"),
+            _ => None,
+        };
+    }
+    // git reads `host:path` as ssh where no `/` comes before the colon, and a drive letter on
+    // Windows as a local path.
+    match url.split_once(':') {
+        Some((host, _))
+            if !host.contains('/') && !(cfg!(windows) && host.len() == 1) && !host.is_empty() =>
+        {
+            Some("ssh")
+        }
+        _ => Some("file"),
+    }
+}
+
+/// Whether git for `args` on `repo` exits 0, its standard output and error passed on: a step of
+/// `nuc branch` that changes the repository (ARCH-branch-cores-act-through-shell).
+pub fn step(repo: &Path, args: &[&str]) -> Result<bool, String> {
+    passed_on(command(repo, args)?)
+}
+
+/// Whether git for `args` on `repo`, a fetch or a push of `nuc branch`, exits 0, its standard
+/// output and error passed on: the call of [`command`], with the transport of `scheme` alone
+/// allowed and the variables of the user's credentials passed (SEC-git-cleared-branch-transport).
+/// No other call of `nuc` reaches a remote.
+pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
+    passed_on(transport(repo, scheme, args)?)
+}
+
+/// Whether the git command exits 0, run with its standard output and error passed on.
+fn passed_on(mut git: Command) -> Result<bool, String> {
+    let status = git
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status()
+        .map_err(|e| format!("git could not be run ({e}) — install git and put it on the PATH"))?;
+    Ok(status.success())
+}
+
+/// The git command for a fetch or a push of `nuc branch`, as [`transport_step`] runs it.
+fn transport(repo: &Path, scheme: &str, args: &[&str]) -> Result<Command, String> {
+    let allow = format!("protocol.{scheme}.allow=always");
+    let mut all = vec!["-c", allow.as_str()];
+    all.extend(args);
+    let mut git = command(repo, &all)?;
+    for key in TRANSPORT_PASSED {
+        if let Some(value) = env::var_os(key) {
+            git.env(key, value);
+        }
+    }
+    Ok(git)
+}
+
 /// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-branch-transport).
 pub const NO_LAZY_FETCH: (u64, u64, u64) = (2, 45, 0);
 
@@ -518,6 +598,33 @@ pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The first of `paths`, each ended by a NUL, under an active filter, by the attributes of the
+/// working tree or, where `source` names one, of that tree-ish, as `git check-attr --source` reads
+/// them; none where no path is. As for [`filters`], a value `set` counts where a driver of that
+/// name is active.
+pub fn first_filtered(
+    root: &Path,
+    paths: &[u8],
+    source: Option<&str>,
+) -> Result<Option<Vec<u8>>, String> {
+    let active = active_filters(root)?;
+    if active.is_empty() || paths.is_empty() {
+        return Ok(None);
+    }
+    let mut args = vec!["check-attr", "-z", "--stdin"];
+    if let Some(source) = source {
+        args.extend(["--source", source]);
+    }
+    args.push("filter");
+    let attrs = run_bytes_with_input(root, &args, paths)?;
+    // `<path> NUL filter NUL <value> NUL` for each path.
+    let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
+    Ok(fields.chunks(3).find_map(|entry| match entry {
+        [path, _, value] if active.contains(*value) => Some(path.to_vec()),
+        _ => None,
+    }))
 }
 
 /// How a tracked path under an active filter may differ from the index to a git that runs the
