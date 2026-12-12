@@ -37,7 +37,8 @@ Evidence:
 - [ ] Given the source, when `check-attr -z` output is read, then one function of `src/shell/`
   splits it into path, attribute, and value, and the rule for the value `set` stands in one place.
 - [ ] Given the suite, the parity harness, and `tests/git_cli.rs` at the parent commit, when they
-  run on the change, then they pass with no test changed, removed, or weakened.
+  run on the change, then they pass with no test removed or weakened. A unit test moves with the
+  function it tests, such as that of `sense::plain_rules::filter_drivers`, its cases unchanged.
 - [ ] Given `drop::Repo::filtered` and `ready::Repo::filtered`, when a reader reads their doc
   comments, then each names the drivers it counts.
 
