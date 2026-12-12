@@ -226,9 +226,9 @@ golden path and the test pattern an agent copies from are named here.
   checks read the attributes the step applies, and runs no filter driver. Only its fetch reaches a
   remote, with the scheme of the remote's URL alone allowed
   ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). The rebase of
-  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver, and refuses any
-  other merge driver on a path both sides changed, and a signing program the repository's own
-  configuration names
+  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
+  other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
+  each one the branch changed, and a signing program the repository's own configuration names
   ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
