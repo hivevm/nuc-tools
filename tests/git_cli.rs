@@ -562,9 +562,10 @@ mod stand_in {
         }
     }
 
-    /// Every call of `nuc branch drop` and of `nuc check` carries each neutralized key,
-    /// `protocol.allow=never` among them; only the fetch of `nuc branch` allows a transport, the
-    /// scheme of the remote's URL alone, `file` for a local path.
+    /// Every call of `nuc branch ready`, `nuc branch drop`, and `nuc check` carries each
+    /// neutralized key, `protocol.allow=never` among them; only the fetches of `nuc branch` allow
+    /// a transport, the scheme of the remote's URL alone, `file` for a local path. Where the
+    /// configuration defines a hook, every call but the one that lists them turns it off.
     /// Verifies: SEC-git-cleared-branch-transport
     #[test]
     fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
@@ -572,8 +573,20 @@ mod stand_in {
             crate::support::branch::Merged::new("stand-in-branch", crate::support::branch::RELEASE);
         let bin = Fixture::new("stand-in-branch-bin");
         let path = recording_stand_in(bin.root());
-        for args in [&["check"][..], &["branch", "drop"]] {
-            let output = merged.checkout.nuc_with(&[("PATH", path.as_str())], args);
+        let diverged = crate::support::branch::Diverged::new(
+            "stand-in-ready",
+            crate::support::branch::RELEASE,
+            false,
+        );
+        diverged
+            .checkout
+            .git(&["config", "hook.canary.command", "touch canary"]);
+        for (fixture, args) in [
+            (&merged.checkout, &["check"][..]),
+            (&diverged.checkout, &["branch", "ready"]),
+            (&merged.checkout, &["branch", "drop"]),
+        ] {
+            let output = fixture.nuc_with(&[("PATH", path.as_str())], args);
             assert_eq!(
                 output.status.code(),
                 Some(0),
@@ -582,7 +595,33 @@ mod stand_in {
             );
         }
         let calls = calls(bin.root(), "args");
-        diffs_checked("check, branch drop", &calls);
+        diffs_checked("check, branch ready, branch drop", &calls);
+        // `nuc` names the root git gives, which resolves a link on the way: macOS keeps the
+        // temporary directory behind one, `/var` to `/private/var`.
+        let ready_roots = [
+            diverged.checkout.root().display().to_string(),
+            std::fs::canonicalize(diverged.checkout.root())
+                .expect("the root resolves")
+                .display()
+                .to_string(),
+        ];
+        let ready_calls: Vec<&Vec<String>> = calls
+            .iter()
+            .filter(|call| {
+                call.windows(2)
+                    .any(|pair| pair[0] == "-C" && ready_roots.contains(&pair[1]))
+            })
+            .collect();
+        assert!(!ready_calls.is_empty(), "branch ready made no git call");
+        for call in ready_calls {
+            let lists_hooks = call.iter().any(|arg| arg == r"^hook\..*\.command$");
+            assert_eq!(
+                call.windows(2)
+                    .any(|pair| pair[0] == "-c" && pair[1] == "hook.canary.enabled=false"),
+                !lists_hooks,
+                "the call does not turn the configured hook off: {call:?}"
+            );
+        }
         let allowing: Vec<&Vec<String>> = calls
             .iter()
             .filter(|call| {
@@ -595,21 +634,22 @@ mod stand_in {
             .collect();
         assert_eq!(
             allowing.len(),
-            1,
+            2,
             "the calls that allow a transport: {allowing:?}"
         );
-        let fetch = allowing[0];
-        assert_eq!(command_of(fetch).0, Some("fetch"), "{fetch:?}");
-        let allowed: Vec<&String> = fetch
-            .windows(2)
-            .filter(|pair| pair[0] == "-c" && pair[1].starts_with("protocol."))
-            .map(|pair| &pair[1])
-            .collect();
-        assert_eq!(
-            allowed,
-            ["protocol.allow=never", "protocol.file.allow=always"],
-            "{fetch:?}"
-        );
+        for fetch in allowing {
+            assert_eq!(command_of(fetch).0, Some("fetch"), "{fetch:?}");
+            let allowed: Vec<&String> = fetch
+                .windows(2)
+                .filter(|pair| pair[0] == "-c" && pair[1].starts_with("protocol."))
+                .map(|pair| &pair[1])
+                .collect();
+            assert_eq!(
+                allowed,
+                ["protocol.allow=never", "protocol.file.allow=always"],
+                "{fetch:?}"
+            );
+        }
     }
 
     /// On a working tree with a submodule checked out, and one checked out within it, each with a

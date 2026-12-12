@@ -85,3 +85,76 @@ impl Merged {
         String::from_utf8(output).expect("UTF-8").trim().to_owned()
     }
 }
+
+/// The ADR index's driver as the template's contributing guide configures it.
+pub const TEMPLATE_DRIVER: &str = ".githooks/merge-adr-index %O %A %B %S %X %Y";
+
+/// A checkout and its remote, as the readiness script's self-test builds them: `main` with an ADR
+/// index of one row pushed to the bare `origin`, the branch `feat/work` adding a row, and
+/// `origin`'s `main` adding another meanwhile. The index carries the attribute of the template's
+/// driver; the driver's file under `.githooks/` is the test's to write, and the configuration sets
+/// it as the guide says. A note both sides change conflicts where `conflict` says so. The checkout
+/// stays on `feat/work`.
+pub struct Diverged {
+    pub checkout: Fixture,
+    pub remote: Fixture,
+}
+
+impl Diverged {
+    pub fn new(name: &str, readme: &str, conflict: bool) -> Self {
+        let checkout = Fixture::new(name);
+        checkout
+            .write("nuc.toml", NO_RULES)
+            .write("README.md", readme)
+            .write(".gitattributes", "docs/adr/README.md merge=adr-index\n")
+            .write(
+                "docs/adr/README.md",
+                "| ADR |\n|-----|\n| [first](first.md) |\n",
+            )
+            .write("note.md", "note\n")
+            .commit("main");
+        let remote = Fixture::new(&format!("{name}-remote"));
+        let origin = remote.root().join("origin.git");
+        let origin_path = origin.to_str().expect("a UTF-8 path");
+        git_in(
+            remote.root(),
+            &["init", "-q", "--bare", "-b", "main", origin_path],
+        );
+        checkout.git(&["remote", "add", "origin", origin_path]);
+        git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+        checkout.git(&["switch", "-q", "-c", "feat/work"]);
+        let index =
+            |row: &str| format!("| ADR |\n|-----|\n| [first](first.md) |\n| [{row}]({row}.md) |\n");
+        checkout.write("docs/adr/README.md", &index("work"));
+        if conflict {
+            checkout.write("note.md", "branch\n");
+        }
+        checkout.commit("an ADR");
+        checkout.git(&["switch", "-q", "main"]);
+        checkout.write("docs/adr/README.md", &index("second"));
+        if conflict {
+            checkout.write("note.md", "main\n");
+        }
+        checkout.commit("another branch landed");
+        git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+        checkout.git(&["switch", "-q", "feat/work"]);
+        checkout.git(&["config", "merge.adr-index.driver", TEMPLATE_DRIVER]);
+        // The rebase of `nuc` writes commits under its cleared environment, which carries no
+        // identity of the tests'.
+        checkout.git(&["config", "user.name", "Fixture"]);
+        checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+        Self { checkout, remote }
+    }
+
+    /// The branch `HEAD` names, none where it is detached.
+    pub fn head(&self) -> Option<String> {
+        let output = cleared(&mut Command::new("git"))
+            .arg("-C")
+            .arg(self.checkout.root())
+            .args(["symbolic-ref", "--short", "-q", "HEAD"])
+            .output()
+            .expect("git runs");
+        let head = String::from_utf8(output.stdout).expect("UTF-8");
+        Some(head.trim().to_owned()).filter(|head| !head.is_empty())
+    }
+}

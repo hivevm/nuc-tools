@@ -5,18 +5,24 @@
 # Each row of tests/parity/branches.tsv names a subcommand, the git state it runs on, and its
 # arguments. The state is a function of tests/parity/branch-scenarios.sh, which builds a fixture
 # repository with a local bare remote through git, its README carrying the release line of the
-# template tree it runs for. It runs on each template tree of the corpus that holds the script
-# the subcommand ports. The fixture is built once and copied, so that both sides start from the
-# same objects and refs; the copy's remotes are pointed at the copy's own. No other path of the
-# fixture is repointed, so a scenario names no absolute path elsewhere in it, such as an alternate
-# or a submodule's git directory, which both sides would then share.
+# template tree it runs for, BRANCH_TREE, whose files it may copy. It runs on each template tree of
+# the corpus that holds the script the subcommand ports, from the earliest release whose script
+# nuc branch acts as; a tree that names no release counts as the newest. The fixture is built
+# once and copied, so that both sides start from the same objects and refs; the copy's remotes are
+# pointed at the copy's own. No other path of the fixture is repointed, so a scenario names no
+# absolute path elsewhere in it, such as an alternate or a submodule's git directory, which both
+# sides would then share.
 #
 # Both sides run in their copy's checkout, with the environment cleared to PATH, HOME, and
 # LC_ALL=C: the tree's script with '--root <dir>' and the arguments, and 'nuc branch <name> --repo
-# <dir>' with the same arguments. Each side's state is then written down by branch_state:
-# the standard output, the exit status, HEAD, the refs, the index, the working tree, and the
-# remote's refs. The two are compared line by line, and any difference fails. The standard error is
-# not compared: its wording is each side's own.
+# <dir>' with the same arguments; the nuc compared stands first on the PATH of the script and of
+# the fixture's git, for the template's merge driver that calls it. Each side's state is then
+# written down by branch_state: the standard output, the exit status, HEAD, the refs, a rebase or
+# a merge in progress, the index, the working tree, and the remote's refs, each ref by the trees
+# and all but the committer's date of its history, since a rebase writes its commits at each
+# side's own second. The
+# two are compared line by line, and any difference fails. The standard error is not compared:
+# its wording is each side's own.
 #
 # PARITY_BRANCH_TABLE and PARITY_BRANCH_SCENARIOS name other files, for
 # scripts/test-check-parity.sh. BRANCH_JOBS is the number of scenarios that run at once.
@@ -30,12 +36,21 @@ BRANCH_SCENARIOS="${PARITY_BRANCH_SCENARIOS:-$ROOT/tests/parity/branch-scenarios
 # The rows of the table.
 bt_names=() bt_states=() bt_args=()
 
-# branch_script <name> — the script the subcommand ports, relative to a tree.
+# branch_script <name> — the script the subcommand ports, relative to a tree, and the earliest
+# release whose script nuc branch acts as, separated by a space.
 branch_script() {
   case "$1" in
-    drop) echo scripts/drop-merged-branch.sh ;;
+    drop) echo scripts/drop-merged-branch.sh v0.5.0 ;;
+    ready) echo scripts/ready-for-main.sh v0.11.0 ;;
     *) return 1 ;;
   esac
+}
+
+# branch_acts_as <release> <since> — whether nuc branch acts as the script of the release: one at
+# or after the earliest, or none, which nuc reads as the newest.
+branch_acts_as() {
+  [[ -z "$1" ]] && return 0
+  [[ "$(printf '%s\n%s\n' "${2#v}" "${1#v}" | sort -V | head -n 1)" == "${2#v}" ]]
 }
 
 # load_branch_tables — read the subcommands' runs, and source the scenarios.
@@ -64,20 +79,37 @@ load_branch_tables() {
   done
 }
 
+# branch_history <git dir> <rev> — the commits the revision reaches, drawn as a graph, each by its
+# tree, its author and date, its committer, and its message: all but the committer's date, so that
+# two sides whose commits differ only there, as those a rebase writes at another second do, match.
+branch_history() {
+  git --git-dir="$1" log --graph --format='%T %an <%ae> %ad %cn <%ce>%n%B' "$2" --
+}
+
 # branch_state <fixture> <stdout> <exit> — the state a side left, one section per part: what it
-# wrote on the standard output, its exit status, HEAD, the refs, the index, each entry of the
-# working tree that is no directory, a link by its target and a file by its checksum and whether
-# it is executable, and the refs of the remote.
+# wrote on the standard output, its exit status, HEAD, the refs, a rebase or a merge in progress,
+# the index, each entry of the working tree that is no directory, a link by its target and a file
+# by its checksum and whether it is executable, and the refs of the remote. A ref is written with
+# the history it reaches, by tree and subject.
 branch_state() {
-  local repo="$1/repo"
+  local repo="$1/repo" ref git_dir
+  git_dir="$(git -C "$repo" rev-parse --absolute-git-dir)"
   echo "== standard output"
   cat "$2"
   echo "== exit"
   echo "$3"
   echo "== HEAD"
-  git -C "$repo" symbolic-ref -q HEAD || git -C "$repo" rev-parse HEAD
+  git -C "$repo" symbolic-ref -q HEAD || { echo "detached"; branch_history "$git_dir" HEAD; }
   echo "== refs"
-  git -C "$repo" for-each-ref --format='%(objectname) %(refname) %(symref)'
+  git -C "$repo" for-each-ref --format='%(refname) %(symref)' | while IFS=' ' read -r ref _; do
+    echo "$ref"
+    branch_history "$git_dir" "$ref"
+  done
+  echo "== in progress"
+  for ref in rebase-merge rebase-apply MERGE_HEAD; do
+    [[ -e "$git_dir/$ref" ]] && echo "$ref"
+  done
+  [[ -f "$git_dir/rebase-merge/head-name" ]] && cat "$git_dir/rebase-merge/head-name"
   echo "== index"
   git -C "$repo" ls-files -s
   echo "== working tree"
@@ -91,7 +123,10 @@ branch_state() {
     fi
   done)
   echo "== the remote's refs"
-  git -C "$1/origin.git" for-each-ref --format='%(objectname) %(refname) %(symref)'
+  git -C "$1/origin.git" for-each-ref --format='%(refname) %(symref)' | while IFS=' ' read -r ref _; do
+    echo "$ref"
+    branch_history "$1/origin.git" "$ref"
+  done
 }
 
 # branch_compare <label> <bash state> <nuc state>
@@ -119,17 +154,21 @@ branch_copy() {
 # and copied, then both sides run and compared; exit 3 where the fixture could not be built.
 branch_scenario() {
   local nuc="$1" release="$2" i="$3" script="$4" dir="$5" args=() brc nrc rc=0
+  # The tree's merge driver may call nuc, as the template's shim does from v0.12.0 on: the nuc
+  # compared stands first on the PATH of the fixture's git and of the script, alone in a directory
+  # of its own, so that nothing else beside it comes first.
+  local path="${BRANCH_BIN:?}:$PATH"
   local label="${release:-unreleased}, branch ${bt_names[i]}, state ${bt_states[i]}"
   [[ "${bt_args[i]}" == - ]] || read -r -a args <<< "${bt_args[i]}"
   rm -rf "$dir"
   mkdir -p "$dir/bash"
-  if ! { BRANCH_RELEASE="$release" "${bt_states[i]}" "$dir/bash" && branch_copy "$dir/bash" "$dir/nuc"; } \
-    > /dev/null 2>&1; then
+  if ! { PATH="$path" BRANCH_RELEASE="$release" BRANCH_TREE="${script%/scripts/*}" \
+    "${bt_states[i]}" "$dir/bash" && branch_copy "$dir/bash" "$dir/nuc"; } > /dev/null 2>&1; then
     echo "Parity check: $label — the state could not be built" >&2
     rm -rf "$dir"
     return 3
   fi
-  (cd "$dir/bash/repo" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash "$script" \
+  (cd "$dir/bash/repo" && exec env -i PATH="$path" HOME="$HOME" LC_ALL=C bash "$script" \
     --root "$dir/bash/repo" "${args[@]}") > "$dir/bash.out" 2> /dev/null < /dev/null
   brc=$?
   (cd "$dir/nuc/repo" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" branch \
@@ -146,18 +185,23 @@ branch_scenario() {
 # script. Up to BRANCH_JOBS run at once, one by default, each into files of its own; their outputs
 # follow in the order of the trees and the rows, whatever order they end in.
 branch_scenarios() {
-  local nuc="$1" work="$2" tree i script release k=0 j rc=0 n=0 code
+  local nuc="$1" work="$2" tree i script since release k=0 j rc=0 n=0 code
   local dir="$work/branch-scenarios" max="${BRANCH_JOBS:-1}"
   [[ "$max" =~ ^[1-9][0-9]*$ ]] || max=1
   shift 2
   [[ "$nuc" == */* && "$nuc" != /* ]] && nuc="$PWD/$nuc"
-  mkdir -p "$dir"
+  mkdir -p "$dir/bin"
   dir="$(cd "$dir" && pwd)"
+  ln -sf "$nuc" "$dir/bin/nuc"
+  export BRANCH_BIN="$dir/bin"
   for tree in "$@"; do
     release="$(release_of "$tree/README.md")"
     for i in "${!bt_names[@]}"; do
-      script="$tree/$(branch_script "${bt_names[i]}")"
-      [[ -f "$script" ]] || continue
+      read -r script since <<< "$(branch_script "${bt_names[i]}")"
+      script="$tree/$script"
+      if ! [[ -f "$script" ]] || ! branch_acts_as "$release" "$since"; then
+        continue
+      fi
       [[ "$script" == /* ]] || script="$PWD/$script"
       k=$((k + 1))
       while (($(jobs -rp | wc -l) >= max)); do wait -n; done

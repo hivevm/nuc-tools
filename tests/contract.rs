@@ -3259,6 +3259,61 @@ fn branch_drop_refuses_an_active_filter_before_it_writes() {
     }
 }
 
+/// git reads an attributes file the index lacks for a directory whose index has none. `nuc branch
+/// drop` has the switch and the fast-forward read every attribute from `origin/main` alone, so the
+/// file names no filter there. `origin/main` brings a macro that names a filter and the directory,
+/// and the file applies the macro to the path the fast-forward writes. The file is ignored, lies in
+/// an ignored nested repository, or, on Unix, in a directory an ignored symbolic link leads to.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_drop_reads_no_attributes_file_the_index_lacks() {
+    let cases: &[&str] = if cfg!(unix) {
+        &["ignored", "nested", "linked"]
+    } else {
+        &["ignored", "nested"]
+    };
+    for &case in cases {
+        let merged =
+            support::branch::Merged::new(&format!("branch-stray-{case}"), support::branch::RELEASE);
+        let (run, canary) = branch_canary(&merged);
+        let other = merged.other_dir();
+        std::fs::write(other.join(".gitattributes"), "[attr]m filter=canary\n").expect("written");
+        std::fs::create_dir_all(other.join("sub")).expect("created");
+        std::fs::write(other.join("sub/x"), "x\n").expect("written");
+        merged.other(&["add", "-A"]);
+        merged.other(&["commit", "-q", "-m", "a macro"]);
+        merged.other(&["push", "-q", "origin", "main"]);
+        let (written, ignored) = match case {
+            "linked" => ("held/.gitattributes", "sub\nheld/\n"),
+            "nested" => ("sub/.gitattributes", "sub/\n"),
+            _ => ("sub/.gitattributes", "sub/.gitattributes\n"),
+        };
+        merged.checkout.write(written, "x m\n");
+        match case {
+            "nested" => {
+                support::git_in(&merged.checkout.root().join("sub"), &["init", "-q"]);
+            }
+            #[cfg(unix)]
+            "linked" => std::os::unix::fs::symlink("held", merged.checkout.root().join("sub"))
+                .expect("linked"),
+            _ => {}
+        }
+        let exclude = merged.checkout.root().join(".git/info/exclude");
+        let mut excluded = std::fs::read_to_string(&exclude).unwrap_or_default();
+        excluded.push_str(ignored);
+        std::fs::write(&exclude, excluded).expect("written");
+        for key in ["clean", "smudge"] {
+            merged
+                .checkout
+                .git(&["config", &format!("filter.canary.{key}"), &run]);
+        }
+        let output = merged.checkout.nuc(&["branch", "drop"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+        assert_eq!(merged.head(), "main", "{case}");
+        assert!(!canary.exists(), "{case}: the filter ran");
+    }
+}
+
 /// A tree whose release has no drop script is not decided.
 /// Verifies: API-branch-commands-change-the-repository
 #[test]
@@ -3399,4 +3454,768 @@ fn branch_drop_fetches_from_the_first_of_two_urls() {
     let output = merged.checkout.nuc(&["branch", "drop"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), DROPPED);
+}
+
+/// A filter driver that only smudges runs as the switch writes a file, so `nuc branch drop`
+/// refuses it as it refuses one that cleans.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_refuses_a_filter_that_only_smudges() {
+    let merged = support::branch::Merged::new("branch-smudge", support::branch::RELEASE);
+    let (run, canary) = branch_canary(&merged);
+    let other = merged.other_dir();
+    std::fs::write(other.join(".gitattributes"), "*.bin filter=canary\n").expect("written");
+    std::fs::write(other.join("data.bin"), "data\n").expect("written");
+    merged.other(&["add", "-A"]);
+    merged.other(&["commit", "-q", "-m", "data"]);
+    merged.other(&["push", "-q", "origin", "main"]);
+    merged
+        .checkout
+        .git(&["config", "filter.canary.smudge", &run]);
+    let head = merged.rev("HEAD");
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).trim_end().ends_with("[branch/drop:filter]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.rev("HEAD"), head);
+    assert!(!canary.exists(), "the filter ran");
+}
+
+/// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
+/// branch that contains `origin/main` already has `nuc branch ready` write nothing, so a tracked
+/// path under such a driver passes, as it passes the script.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
+    let checkout = Fixture::project(
+        "branch-ready-smudge-only",
+        support::branch::NO_RULES,
+        support::branch::RELEASE,
+    );
+    checkout
+        .write(".gitattributes", "*.bin filter=canary\n")
+        .write("data.bin", "data\n")
+        .commit("main");
+    let remote = Fixture::new("branch-ready-smudge-only-remote");
+    let origin = remote.root().join("origin.git");
+    let origin = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin],
+    );
+    checkout.git(&["remote", "add", "origin", origin]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    checkout.write("note.md", "note\n").commit("a note");
+    let canary = remote.root().join("canary-ran");
+    let run = format!("sh -c 'echo ran >> \"{}\"; cat'", canary.display());
+    checkout.git(&["config", "filter.canary.smudge", &run]);
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("feat/work already contains origin/main"),
+        "{}",
+        stdout(&output)
+    );
+    assert!(!canary.exists(), "the filter ran");
+}
+
+/// The switch of `nuc branch drop` reads its attributes from `origin/main` too, not from an
+/// ignored `.gitattributes`: a file only the switch writes keeps the line endings of its blob.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_drop_switches_by_the_attributes_of_origin_main() {
+    let merged = support::branch::Merged::new("branch-switch-attrs", support::branch::RELEASE);
+    let other = merged.other_dir();
+    std::fs::write(other.join("m.txt"), "a\nb\n").expect("written");
+    merged.other(&["add", "-A"]);
+    merged.other(&["commit", "-q", "-m", "m"]);
+    merged.other(&["push", "-q", "origin", "main"]);
+    support::git_in(merged.checkout.root(), &["fetch", "-q", "origin"]);
+    merged
+        .checkout
+        .git(&["branch", "-q", "-f", "main", "origin/main"]);
+    merged
+        .checkout
+        .write(".gitattributes", "m.txt text eol=crlf\n");
+    let exclude = merged.checkout.root().join(".git/info/exclude");
+    let mut excluded = std::fs::read_to_string(&exclude).unwrap_or_default();
+    excluded.push_str(".gitattributes\n");
+    std::fs::write(&exclude, excluded).expect("written");
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let written = std::fs::read(merged.checkout.root().join("m.txt")).expect("m.txt is written");
+    assert_eq!(
+        written, b"a\nb\n",
+        "the switch applied the ignored attributes"
+    );
+}
+
+/// A git before 2.43.0 cannot have a step read its attributes from one commit, so `nuc branch
+/// ready` and `nuc branch drop` refuse before they write, with the key of their own: a git that
+/// says it is 2.42.0, and one that says it is 2.39.5 and lacks `check-attr --source` as that
+/// release does.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[cfg(unix)]
+#[test]
+fn branch_commands_refuse_a_git_without_attr_source() {
+    let real = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join("git"))
+        .find(|path| path.is_file())
+        .expect("git is on the PATH");
+    for (version, lacks_source) in [("2.42.0", false), ("2.39.5", true)] {
+        let bin = support::Fixture::new(&format!("branch-old-git-{version}-bin"));
+        let wrapper = bin.root().join("git");
+        support::write_script(
+            &wrapper,
+            &format!(
+                "#!/bin/sh\n\
+                 if [ \"$1\" = --version ]; then echo 'git version {version}'; exit 0; fi\n\
+                 for arg in \"$@\"; do\n\
+                 if [ {lacks_source} = true ] && [ \"$arg\" = --source ]; then\n\
+                 echo \"error: unknown option 'source'\" >&2; exit 129; fi\n\
+                 done\n\
+                 exec '{}' \"$@\"\n",
+                real.display()
+            ),
+        );
+        let path = std::env::join_paths(std::iter::once(bin.root().to_path_buf()).chain(
+            std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+        ))
+        .expect("a PATH");
+        let path = path.to_str().expect("a UTF-8 PATH");
+
+        let diverged = support::branch::Diverged::new(
+            &format!("branch-old-git-{version}-ready"),
+            support::branch::RELEASE,
+            false,
+        );
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = diverged
+            .checkout
+            .nuc_with(&[("PATH", path)], &["branch", "ready"]);
+        assert_eq!(code(&output), Some(2), "{version}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/ready:driver]"),
+            "{version}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains(&format!("git {version}")),
+            "{version}: {}",
+            stderr(&output)
+        );
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+
+        let merged = support::branch::Merged::new(
+            &format!("branch-old-git-{version}-drop"),
+            support::branch::RELEASE,
+        );
+        let head = merged.rev("HEAD");
+        let output = merged
+            .checkout
+            .nuc_with(&[("PATH", path)], &["branch", "drop"]);
+        assert_eq!(code(&output), Some(2), "{version}: {}", stderr(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with("[branch/drop:filter]"),
+            "{version}: {}",
+            stderr(&output)
+        );
+        assert_eq!(merged.head(), "feat/work");
+        assert_eq!(merged.rev("HEAD"), head);
+    }
+}
+
+/// A canary script outside the checkout of a diverged fixture, and the canary's path.
+fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::PathBuf) {
+    let canary = diverged.remote.root().join("canary-ran");
+    let script = diverged.remote.root().join("canary.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho \"$0 $*\" >> '{}'\nexit 1\n",
+            canary.display()
+        ),
+    )
+    .expect("the canary script is written");
+    (format!("sh '{}'", script.display()), canary)
+}
+
+/// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
+/// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
+/// which the configuration names, writes a canary and is not run.
+/// Verifies: API-branch-commands-change-the-repository SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_rebases_and_merges_the_index_through_nuc() {
+    let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
+    let (run, canary) = ready_canary(&diverged);
+    diverged.checkout.write(
+        ".githooks/merge-adr-index",
+        &format!("#!/bin/sh\n{run} \"$@\"\n"),
+    );
+    #[cfg(unix)]
+    support::write_script(
+        &diverged.checkout.root().join(".githooks/merge-adr-index"),
+        &format!("#!/bin/sh\n{run} \"$@\"\n"),
+    );
+    diverged.checkout.commit("the driver");
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "ready-for-main: feat/work is rebased onto origin/main.\n\
+         ready-for-main: ready. Next, on instruction: review the rebased branch at its head \
+         (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin feat/work, then \
+         gh pr ready.\n"
+    );
+    let index = std::fs::read_to_string(diverged.checkout.root().join("docs/adr/README.md"))
+        .expect("the index is readable");
+    for row in ["first", "second", "work"] {
+        assert!(index.contains(&format!("| [{row}]({row}.md) |")), "{index}");
+    }
+    assert!(!canary.exists(), "the driver of the configuration ran");
+    let merges = diverged
+        .checkout
+        .git(&["rev-list", "--merges", "origin/main..HEAD"])
+        .stdout;
+    assert!(merges.is_empty(), "the take-up is a rebase");
+}
+
+/// A path both sides changed under another merge driver is refused before the rebase; nothing
+/// moves and the driver does not run.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_refuses_another_merge_driver() {
+    let diverged =
+        support::branch::Diverged::new("branch-ready-driver", support::branch::RELEASE, true);
+    let (run, canary) = ready_canary(&diverged);
+    // The attribute stands in the working tree's info file, read on every side.
+    diverged
+        .checkout
+        .write(".git/info/attributes", "note.md merge=custom\n");
+    diverged
+        .checkout
+        .git(&["config", "merge.custom.driver", &format!("{run} %O %A %B")]);
+    let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/ready:driver]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(stderr(&output).contains("note.md"), "{}", stderr(&output));
+    assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+    assert_eq!(diverged.head().as_deref(), Some("feat/work"));
+    assert!(!canary.exists(), "the driver ran");
+}
+
+/// A rebase that conflicts stops as the script's does: exit 1, the rebase in progress.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
+    let diverged =
+        support::branch::Diverged::new("branch-ready-conflict", support::branch::RELEASE, true);
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("ready-for-main: refused — the rebase onto origin/main stopped"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        diverged.checkout.root().join(".git/rebase-merge").is_dir(),
+        "the rebase is not in progress"
+    );
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(1));
+    assert!(
+        stderr(&output).contains("a rebase is in progress"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A hook a rebase would run is not run.
+/// Verifies: API-branch-commands-change-the-repository
+#[cfg(unix)]
+#[test]
+fn branch_ready_runs_no_hook() {
+    let diverged =
+        support::branch::Diverged::new("branch-ready-hooks", support::branch::RELEASE, false);
+    let (run, canary) = ready_canary(&diverged);
+    for hook in [
+        "pre-rebase",
+        "post-rewrite",
+        "post-checkout",
+        "reference-transaction",
+        "prepare-commit-msg",
+        "commit-msg",
+        "post-commit",
+    ] {
+        let path = diverged.checkout.root().join(".git/hooks").join(hook);
+        support::write_script(&path, &format!("#!/bin/sh\n{run} {hook}\n"));
+    }
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        !canary.exists(),
+        "a hook ran: {}",
+        std::fs::read_to_string(&canary).unwrap_or_default()
+    );
+}
+
+/// An active filter on a path the rebase writes, a signer of the repository's own configuration,
+/// and a release before the rebasing script are each refused before the rebase.
+/// Verifies: API-branch-commands-change-the-repository SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
+    for case in ["filter", "sign", "release"] {
+        let readme = if case == "release" {
+            "# Fixture\n\n- **Template release:** v0.10.0\n"
+        } else {
+            support::branch::RELEASE
+        };
+        let diverged =
+            support::branch::Diverged::new(&format!("branch-ready-{case}"), readme, false);
+        let (run, canary) = ready_canary(&diverged);
+        match case {
+            "filter" => {
+                diverged
+                    .checkout
+                    .write(".git/info/attributes", "docs/adr/README.md filter=canary\n");
+                for key in ["clean", "smudge", "process"] {
+                    diverged
+                        .checkout
+                        .git(&["config", &format!("filter.canary.{key}"), &run]);
+                }
+            }
+            "sign" => {
+                diverged.checkout.git(&["config", "gpg.program", &run]);
+                diverged.checkout.git(&["config", "commit.gpgSign", "true"]);
+            }
+            _ => {}
+        }
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = diverged.checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with(&format!("[branch/ready:{case}]")),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(
+            diverged.checkout.git(&["rev-parse", "HEAD"]).stdout,
+            head,
+            "{case}"
+        );
+        assert!(!canary.exists(), "{case}: the canary ran");
+    }
+}
+
+/// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
+/// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
+/// not run by `nuc branch drop` or `nuc branch ready`.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_commands_run_no_hook_the_configuration_defines() {
+    let events = [
+        "post-checkout",
+        "post-merge",
+        "reference-transaction",
+        "pre-rebase",
+        "post-rewrite",
+        "post-index-change",
+        "post-commit",
+    ];
+    let configure = |fixture: &support::Fixture, run: &str| {
+        fixture.git(&["config", "hook.canary.command", run]);
+        for event in events {
+            fixture.git(&["config", "--add", "hook.canary.event", event]);
+        }
+    };
+    let merged = support::branch::Merged::new("branch-config-hook", support::branch::RELEASE);
+    let (run, canary) = branch_canary(&merged);
+    configure(&merged.checkout, &run);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(!canary.exists(), "drop ran a hook of the configuration");
+    let diverged =
+        support::branch::Diverged::new("branch-ready-config-hook", support::branch::RELEASE, false);
+    let (run, canary) = ready_canary(&diverged);
+    configure(&diverged.checkout, &run);
+    let output = diverged.checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(!canary.exists(), "ready ran a hook of the configuration");
+}
+
+/// A merge driver `merge.default` names for every path without a `merge` attribute, and one the
+/// attributes name for a path `origin/main` renamed, are refused before the rebase.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_refuses_a_default_driver_and_one_on_a_renamed_path() {
+    for case in ["default", "renamed"] {
+        // The note both sides change carries no merge attribute, which `merge.default` covers.
+        let diverged = support::branch::Diverged::new(
+            &format!("branch-ready-{case}"),
+            support::branch::RELEASE,
+            case == "default",
+        );
+        let (run, canary) = ready_canary(&diverged);
+        let checkout = &diverged.checkout;
+        if case == "renamed" {
+            // origin/main renames the note and changes it; the branch changes the note.
+            checkout.git(&["switch", "-q", "main"]);
+            checkout.git(&["mv", "note.md", "moved.md"]);
+            checkout.write("moved.md", "note\nmoved\n");
+            checkout.write(
+                ".gitattributes",
+                "docs/adr/README.md merge=adr-index\nmoved.md merge=evil\n",
+            );
+            checkout.commit("rename");
+            support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+            checkout.git(&["switch", "-q", "feat/work"]);
+            checkout.write("note.md", "branch note\n");
+            checkout.commit("note");
+        } else {
+            checkout.git(&["config", "merge.default", "evil"]);
+        }
+        checkout.git(&["config", "merge.evil.driver", &format!("{run} %O %A %B")]);
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/ready:driver]"),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(diverged.head().as_deref(), Some("feat/work"), "{case}");
+        assert!(!canary.exists(), "{case}: the driver ran");
+    }
+}
+
+/// Where the branch and `origin/main` both change attributes, the rebase merges by those of
+/// `origin/main` alone, never by a mix of both sides. Here `origin/main` names a driver for a path
+/// a deeper `.gitattributes` overrides, and the branch deletes that file: only a mix of both would
+/// name the driver.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_merges_by_the_attributes_of_origin_main_alone() {
+    let checkout = Fixture::project(
+        "branch-ready-mixed",
+        support::branch::NO_RULES,
+        support::branch::RELEASE,
+    );
+    checkout
+        .write(".gitattributes", "# root\n")
+        .write("sub/.gitattributes", "x merge=text\n")
+        .write("sub/x", "x\n")
+        .commit("main");
+    let remote = Fixture::new("branch-ready-mixed-remote");
+    let origin = remote.root().join("origin.git");
+    let origin = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin],
+    );
+    checkout.git(&["remote", "add", "origin", origin]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    checkout.git(&["rm", "-q", "sub/.gitattributes"]);
+    checkout.git(&["commit", "-q", "-m", "drop the override"]);
+    checkout.write("sub/x", "x\nbranch\n").commit("change x");
+    checkout.git(&["switch", "-q", "main"]);
+    checkout
+        .write(".gitattributes", "sub/x merge=evil\n")
+        .write("sub/x", "main\nx\n")
+        .commit("name a driver");
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "feat/work"]);
+    let canary = remote.root().join("canary-ran");
+    checkout.git(&[
+        "config",
+        "merge.evil.driver",
+        &format!("echo ran > '{}'; false", canary.display()),
+    ]);
+    checkout.git(&["config", "user.name", "Fixture"]);
+    checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(!canary.exists(), "the driver ran");
+}
+
+/// git reads an attributes file the index does not carry as it stands where the index has none,
+/// or in its place. `nuc branch ready` has the rebase read every attribute from `origin/main`
+/// alone, so the file names no driver there. Only `origin/main` changes attributes, a macro that
+/// names a driver, and the file applies it to a path both sides change. The file is ignored where
+/// the index has none, marked unchanged or outside the sparse checkout where it has one, or
+/// tracked under another spelling, which a file system that ignores case reads as
+/// `.gitattributes`.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_reads_no_attributes_file_the_index_lacks() {
+    for case in ["ignored", "unchanged", "sparse", "spelled"] {
+        let checkout = Fixture::project(
+            &format!("branch-ready-stray-{case}"),
+            support::branch::NO_RULES,
+            support::branch::RELEASE,
+        );
+        checkout.write("sub/x", "x\n");
+        let (stray, tracked) = match case {
+            "unchanged" | "sparse" => ("sub/.gitattributes", true),
+            "spelled" => ("sub/.GitAttributes", true),
+            _ => ("sub/.gitattributes", false),
+        };
+        if tracked {
+            checkout.write(
+                stray,
+                if case == "spelled" {
+                    "x m\n"
+                } else {
+                    "# none\n"
+                },
+            );
+        }
+        checkout.commit("main");
+        let remote = Fixture::new(&format!("branch-ready-stray-{case}-remote"));
+        let origin = remote.root().join("origin.git");
+        let origin = origin.to_str().expect("a UTF-8 path");
+        support::git_in(
+            remote.root(),
+            &["init", "-q", "--bare", "-b", "main", origin],
+        );
+        checkout.git(&["remote", "add", "origin", origin]);
+        support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+        checkout.git(&["switch", "-q", "-c", "feat/work"]);
+        checkout.write("sub/x", "x\nbranch\n").commit("change x");
+        checkout.git(&["switch", "-q", "main"]);
+        checkout
+            .write(".gitattributes", "[attr]m merge=evil\n")
+            .write("sub/x", "main\nx\n")
+            .commit("a macro");
+        support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+        checkout.git(&["switch", "-q", "feat/work"]);
+        match case {
+            "unchanged" => {
+                checkout.git(&["update-index", "--assume-unchanged", stray]);
+            }
+            "sparse" => {
+                checkout.git(&["update-index", "--skip-worktree", stray]);
+            }
+            _ => {}
+        }
+        if case != "spelled" {
+            checkout.write(stray, "x m\n");
+        }
+        if case == "ignored" {
+            let exclude = checkout.root().join(".git/info/exclude");
+            let mut excluded = std::fs::read_to_string(&exclude).unwrap_or_default();
+            excluded.push_str("sub/.gitattributes\n");
+            std::fs::write(&exclude, excluded).expect("written");
+        }
+        let canary = remote.root().join("canary-ran");
+        checkout.git(&[
+            "config",
+            "merge.evil.driver",
+            &format!("echo ran > '{}'; false", canary.display()),
+        ]);
+        checkout.git(&["config", "user.name", "Fixture"]);
+        checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+        assert!(
+            stdout(&output).contains("feat/work is rebased onto origin/main"),
+            "{case}: {}",
+            stdout(&output)
+        );
+        assert!(!canary.exists(), "{case}: the driver ran");
+    }
+}
+
+/// A file the branch adds in a directory `origin/main` renamed stays where the branch put it: the
+/// rebase follows no directory rename, which would write it at a path no check asks. Here the
+/// attributes of `origin/main` name a filter for the path the rename would move it to.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_follows_no_directory_rename() {
+    let checkout = Fixture::project(
+        "branch-ready-renamed-dir",
+        support::branch::NO_RULES,
+        support::branch::RELEASE,
+    );
+    checkout
+        .write("a/f", "f\n")
+        .write("a/sub/f", "f\n")
+        .commit("main");
+    let remote = Fixture::new("branch-ready-renamed-dir-remote");
+    let origin = remote.root().join("origin.git");
+    let origin = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin],
+    );
+    checkout.git(&["remote", "add", "origin", origin]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    checkout.write("a/sub/new", "new\n").commit("add new");
+    checkout.git(&["switch", "-q", "main"]);
+    checkout.git(&["mv", "a", "c"]);
+    checkout
+        .write(".gitattributes", "c/sub/new filter=canary\n")
+        .commit("rename a");
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "feat/work"]);
+    let canary = remote.root().join("canary-ran");
+    let run = format!("sh -c 'echo ran >> \"{}\"; cat'", canary.display());
+    for key in ["clean", "smudge"] {
+        checkout.git(&["config", &format!("filter.canary.{key}"), &run]);
+    }
+    checkout.git(&["config", "user.name", "Fixture"]);
+    checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        checkout.root().join("a/sub/new").is_file(),
+        "the file moved"
+    );
+    assert!(!canary.exists(), "the filter ran");
+}
+
+/// A conflict between a file and a directory has merge-ort move a side to a path of its own
+/// making, which no tree holds and no check asks. The attributes of `origin/main` name a filter for
+/// it, and the rebase stops on the conflict without running the filter: every filter driver is
+/// emptied for the step.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
+    let checkout = Fixture::project(
+        "branch-ready-conflict-path",
+        support::branch::NO_RULES,
+        support::branch::RELEASE,
+    );
+    checkout.write("f", "f\n").commit("main");
+    let remote = Fixture::new("branch-ready-conflict-path-remote");
+    let origin = remote.root().join("origin.git");
+    let origin = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin],
+    );
+    checkout.git(&["remote", "add", "origin", origin]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    checkout.write("d", "d\n").commit("add d");
+    checkout.git(&["switch", "-q", "main"]);
+    checkout
+        .write(".gitattributes", "d~* filter=canary\n")
+        .write("d/x", "x\n")
+        .commit("add d/x");
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "feat/work"]);
+    let canary = remote.root().join("canary-ran");
+    let run = format!("sh -c 'echo ran >> \"{}\"; cat'", canary.display());
+    for key in ["clean", "smudge"] {
+        checkout.git(&["config", &format!("filter.canary.{key}"), &run]);
+    }
+    checkout.git(&["config", "user.name", "Fixture"]);
+    checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("the rebase onto origin/main stopped"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!canary.exists(), "the filter ran");
+}
+
+/// An active filter on a path only the rebase writes is refused before it: one whose attribute
+/// only `origin/main` brings, and one a commit of the branch adds and a later one deletes.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
+    for case in ["brought", "between"] {
+        let diverged = support::branch::Diverged::new(
+            &format!("branch-ready-{case}"),
+            support::branch::RELEASE,
+            false,
+        );
+        let (run, canary) = ready_canary(&diverged);
+        let checkout = &diverged.checkout;
+        if case == "brought" {
+            checkout.git(&["switch", "-q", "main"]);
+            checkout.write(
+                ".gitattributes",
+                "docs/adr/README.md merge=adr-index\n*.bin filter=canary\n",
+            );
+            checkout.write("data.bin", "data\n");
+            checkout.commit("data");
+            support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+            checkout.git(&["switch", "-q", "feat/work"]);
+        } else {
+            checkout.write(".git/info/attributes", "*.bin filter=canary\n");
+            checkout.write("data.bin", "data\n");
+            checkout.commit("add data");
+            checkout.git(&["rm", "-q", "data.bin"]);
+            checkout.git(&["commit", "-q", "-m", "drop data"]);
+        }
+        for key in ["clean", "smudge", "process"] {
+            checkout.git(&["config", &format!("filter.canary.{key}"), &run]);
+        }
+        let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/ready:filter]"),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains("data.bin"),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head, "{case}");
+        assert!(!canary.exists(), "{case}: the filter ran");
+    }
+}
+
+/// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
+/// it starts, rather than stopping in its middle.
+/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_ready_refuses_without_a_committer() {
+    let diverged =
+        support::branch::Diverged::new("branch-ready-ident", support::branch::RELEASE, false);
+    let checkout = &diverged.checkout;
+    checkout.git(&["config", "--unset", "user.email"]);
+    checkout.git(&["config", "user.useConfigOnly", "true"]);
+    let head = diverged.head();
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/ready:identity]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        !checkout.root().join(".git/rebase-merge").exists(),
+        "a rebase started"
+    );
+    assert_eq!(diverged.head(), head, "HEAD moved");
 }
