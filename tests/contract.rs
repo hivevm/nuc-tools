@@ -3656,6 +3656,13 @@ fn claim_fixture(name: &str) -> (Fixture, Fixture, String) {
     (checkout, remote, origin)
 }
 
+/// `text` as a quoted value or subsection of a git configuration file reads it: each backslash and
+/// double quote escaped, since git refuses a file with a backslash it knows no escape of, as in a
+/// Windows path.
+fn config_quoted(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 /// The commit a branch of the remote at `origin` points at, none where it has no such branch.
 fn remote_branch(origin: &str, branch: &str) -> Option<String> {
     let output = support::cleared(&mut std::process::Command::new("git"))
@@ -4013,11 +4020,14 @@ fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
         std::fs::create_dir_all(&elsewhere).expect("the directory is created");
         let home = remote.root().join("home");
         std::fs::create_dir_all(&home).expect("the home is created");
-        let elsewhere = elsewhere.to_str().expect("a UTF-8 path");
+        let elsewhere = config_quoted(elsewhere.to_str().expect("a UTF-8 path"));
+        let quoted = config_quoted(&origin);
         let config = match case {
-            "named" | "prefix" => format!("[url \"{elsewhere}/\"]\n\tpushInsteadOf = {origin}\n"),
+            "named" | "prefix" => {
+                format!("[url \"{elsewhere}/\"]\n\tpushInsteadOf = \"{quoted}\"\n")
+            }
             "empty" => format!("[url \"{elsewhere}\"]\n\tpushInsteadOf =\n"),
-            _ => format!("[url \"{elsewhere}/x\"]\n\tpushInsteadOf = {origin}\n"),
+            _ => format!("[url \"{elsewhere}/x\"]\n\tpushInsteadOf = \"{quoted}\"\n"),
         };
         std::fs::write(home.join(".gitconfig"), config).expect("the configuration is written");
         let target = if case == "named" {
@@ -4109,7 +4119,11 @@ fn branch_claim_refuses_a_url_a_global_rewrite_redirects() {
     std::fs::create_dir_all(&home).expect("the home is created");
     std::fs::write(
         home.join(".gitconfig"),
-        format!("[url \"{origin}\"]\n\tinsteadOf = {decoy}\n"),
+        format!(
+            "[url \"{}\"]\n\tinsteadOf = \"{}\"\n",
+            config_quoted(&origin),
+            config_quoted(decoy)
+        ),
     )
     .expect("the global configuration is written");
     let home = home.to_str().expect("a UTF-8 path");
