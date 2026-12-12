@@ -596,12 +596,20 @@ mod stand_in {
         }
         let calls = calls(bin.root(), "args");
         diffs_checked("check, branch ready, branch drop", &calls);
-        let ready_root = diverged.checkout.root().display().to_string();
+        // `nuc` names the root git gives, which resolves a link on the way: macOS keeps the
+        // temporary directory behind one, `/var` to `/private/var`.
+        let ready_roots = [
+            diverged.checkout.root().display().to_string(),
+            std::fs::canonicalize(diverged.checkout.root())
+                .expect("the root resolves")
+                .display()
+                .to_string(),
+        ];
         let ready_calls: Vec<&Vec<String>> = calls
             .iter()
             .filter(|call| {
                 call.windows(2)
-                    .any(|pair| pair[0] == "-C" && pair[1] == ready_root)
+                    .any(|pair| pair[0] == "-C" && ready_roots.contains(&pair[1]))
             })
             .collect();
         assert!(!ready_calls.is_empty(), "branch ready made no git call");
