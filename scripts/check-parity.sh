@@ -23,9 +23,9 @@
 # tree as pinned first and then its variants, and the n shards take contiguous slices of that
 # sequence of about equal cost. A comparison costs the 'cost' of its tree in the corpus.
 # WHOLE_COST, the seconds of the parts that read all the template's trees at once, the pins of the
-# copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the hook
-# scenarios, and the replay of the take-ups, which run in the last shard alone, n/n, is appended at
-# the end of the sequence.
+# copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the branch
+# scenarios, the hook scenarios, and the replay of the take-ups, which run in the last shard alone,
+# n/n, is appended at the end of the sequence.
 # The deal reads the corpus and the variants alone, so that every shard deals the same, a tree it
 # refuses or cannot fetch included. A slice that starts inside a tree also compares that tree as
 # pinned, since its variants are measured against it, but reports that comparison only where it is
@@ -74,7 +74,10 @@
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
-# (API-sensor-cores-ask-the-shell).
+# (API-sensor-cores-ask-the-shell). The last shard also runs the branch scenarios through
+# scripts/lib/branch-parity.sh (API-branch-commands-change-the-repository): each subcommand of
+# nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
+# the state each leaves.
 #
 # Then the hook scenarios run on the template's trees of the corpus, through
 # scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
@@ -101,12 +104,16 @@
 #     scripts/check-parity.sh --compare <bash output> <bash exit> <nuc output> <nuc exit>
 #     scripts/check-parity.sh --sense-compare <sensor> <release> <bash output> <bash exit>
 #                             <nuc output> <nuc exit>
+#     scripts/check-parity.sh --branch-compare <bash state> <nuc state>
+#     scripts/check-parity.sh --branch-scenarios <nuc> <template tree>...
 # --root names the repository whose corpus, tables, and build it reads, this one by default; the
 # harness changes into it, so a relative path given to an option or in PARITY_TABLE or
 # PARITY_RELEASES is read from that root, not from the directory it was called in.
 # --nuc runs the given binary instead of building one; --no-hooks leaves the hook scenarios out;
 # --hooks runs them alone, on the trees given; --shard runs one of n shares of the comparisons;
-# --compare compares one pair of outputs, and --sense-compare one pair of a sensor's, for
+# --compare compares one pair of outputs, --sense-compare one pair of a sensor's, and
+# --branch-compare one pair of the states a subcommand of nuc branch and its script left, and
+# --branch-scenarios runs the branch scenarios alone with the given nuc on the given trees, for
 # scripts/test-check-parity.sh. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
 # another list of the blobs of the copied fixture tables, PARITY_JOBS the number of comparisons,
@@ -135,7 +142,7 @@ LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/root.sh
 source "$LIB/root.sh"
 # The usage is one line, as enter_root reads which options take a value from it.
-usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit>"
+usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>..."
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
@@ -152,6 +159,8 @@ source "$LIB/hook-parity.sh"
 source "$LIB/take-up-parity.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/sensor-parity.sh
 source "$LIB/sensor-parity.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/branch-parity.sh
+source "$LIB/branch-parity.sh"
 
 # Git hands a hook its repository through variables that would bind the cache's git commands to
 # this repository; they are not the harness's (scripts/lib/selftest.sh does the same).
@@ -337,6 +346,36 @@ compare() {
   echo "Parity check: $label — ${#bash_keys[@]} finding(s) of the ported rules, the same from bash and nuc."
 }
 
+# release_of <README> — the release its first Template release line names, read as check 14 of
+# check-docs.sh reads it: a vX.Y.Z at the start of the value, after one opening bracket or
+# backquote at most, followed by the end, a space, a punctuation mark, or a full stop that ends
+# the sentence; nothing for 'unreleased', a pre-release, or any other value.
+release_of() {
+  local line value num='(0|[1-9][0-9]*)'
+  line="$(grep -m1 -E '^[[:space:]]*([-*] )?\*\*Template release:\*\*' "$1" 2>/dev/null)" || return 0
+  value="${line#*\*\*Template release:\*\*}"
+  value="${value#"${value%%[![:space:]]*}"}"
+  case "$value" in '['* | '`'*) value="${value:1}" ;; esac
+  # shellcheck disable=SC2016 # the backquote is Markdown to match, not a command substitution
+  local re='^(v'"$num"'\.'"$num"'\.'"$num"')($|[][:space:],;:)`]|\.([[:space:]]|$))'
+  [[ "$value" =~ $re ]] && echo "${BASH_REMATCH[1]}"
+}
+
+if [[ "${1:-}" == "--branch-scenarios" ]]; then
+  (($# >= 3)) || die "--branch-scenarios takes <nuc> <template tree>..."
+  load_branch_tables || exit 2
+  branch_work="$(mktemp -d)" || exit 2
+  trap 'rm -rf "$branch_work"' EXIT
+  branch_scenarios "$2" "$branch_work" "${@:3}"
+  exit
+fi
+
+if [[ "${1:-}" == "--branch-compare" ]]; then
+  (($# == 3)) || die "--branch-compare takes <bash state> <nuc state>"
+  branch_compare "pair" "$2" "$3"
+  exit
+fi
+
 if [[ "${1:-}" == "--sense-compare" ]]; then
   (($# == 7)) || die "--sense-compare takes <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit>"
   load_sensor_tables || exit 2
@@ -383,6 +422,7 @@ shard_k="${BASH_REMATCH[1]}" shard_n="${BASH_REMATCH[2]}"
 whole=$((shard_k == shard_n))
 load_table
 load_sensor_tables || exit 2
+load_branch_tables || exit 2
 # The tables of the take-ups, read before any comparison by every shard, so that a malformed table
 # fails each, though only the last replays them.
 take_up_load || exit 2
@@ -497,21 +537,6 @@ stop_jobs() {
 # A run stopped stops its comparisons and what they started.
 trap 'stop_jobs; rm -rf "$work"' EXIT
 cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$@"; }
-
-# release_of <README> — the release its first Template release line names, read as check 14 of
-# check-docs.sh reads it: a vX.Y.Z at the start of the value, after one opening bracket or
-# backquote at most, followed by the end, a space, a punctuation mark, or a full stop that ends
-# the sentence; nothing for 'unreleased', a pre-release, or any other value.
-release_of() {
-  local line value num='(0|[1-9][0-9]*)'
-  line="$(grep -m1 -E '^[[:space:]]*([-*] )?\*\*Template release:\*\*' "$1" 2>/dev/null)" || return 0
-  value="${line#*\*\*Template release:\*\*}"
-  value="${value#"${value%%[![:space:]]*}"}"
-  case "$value" in '['* | '`'*) value="${value:1}" ;; esac
-  # shellcheck disable=SC2016 # the backquote is Markdown to match, not a command substitution
-  local re='^(v'"$num"'\.'"$num"'\.'"$num"')($|[][:space:],;:)`]|\.([[:space:]]|$))'
-  [[ "$value" =~ $re ]] && echo "${BASH_REMATCH[1]}"
-}
 
 # --take-ups: the replay of the take-ups alone (API-upgrade-by-blob-toml-optional).
 if ((take_ups_only)); then
@@ -1020,6 +1045,12 @@ for tree in "${template_trees[@]}"; do tree_dirs+=("${tree#* }"); done
 # The sensor scenarios, on the template's trees of the corpus (API-sensor-cores-ask-the-shell).
 if ((whole)); then
   SENSOR_JOBS="$jobs_max" sensor_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
+fi
+
+# The branch scenarios, on the template's trees of the corpus
+# (API-branch-commands-change-the-repository).
+if ((whole)); then
+  BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
 # The hook scenarios, on the template's trees of the corpus (TEST-hook-scenarios-on-bash-hooks).

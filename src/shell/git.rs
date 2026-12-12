@@ -27,9 +27,12 @@ const SET: &[(&str, &str)] = &[
 /// would start, runs no command the repository's configuration names, such as `core.sshCommand`
 /// (Q-7, Q-11). A diff shows a submodule's change as one line, git's default: `diff.submodule=diff`
 /// or `log` would have it start a git in the submodule, which reads no flag of nuc's diff and
-/// runs the external diff and the textconv drivers the configuration names.
+/// runs the external diff and the textconv drivers the configuration names. A fetch of `nuc branch`
+/// asking for credentials the user's helper does not give would run `core.askPass`, which an
+/// empty value turns off; `GIT_TERMINAL_PROMPT=0` keeps git from asking on the terminal.
 #[cfg(not(windows))]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=/dev/null",
     "diff.submodule=short",
@@ -38,12 +41,153 @@ pub const NEUTRALIZED: &[&str] = &[
 ];
 #[cfg(windows)]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=NUL",
     "diff.submodule=short",
     "log.showSignature=false",
     "protocol.allow=never",
 ];
+
+/// The variables a fetch or a push of `nuc branch` passes from the parent beside the allowlist, for
+/// the user's SSH agent and, on Windows, the credential helper git for Windows ships
+/// (SEC-git-cleared-branch-transport).
+#[cfg(not(windows))]
+const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK"];
+#[cfg(windows)]
+const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
+
+/// The scheme git's `protocol.<name>.allow` names for the URL of a remote, where it is one a fetch
+/// or a push of `nuc branch` allows: `https`, `ssh` for `ssh://`, its aliases, and the scp-like
+/// `host:path`, and `file` for `file://` and a local path. None for any other scheme and for a
+/// remote helper's `<transport>::<address>` (SEC-git-cleared-branch-transport).
+pub fn transport_scheme(url: &str) -> Option<&'static str> {
+    // `<transport>::<address>` names a remote helper, which git runs.
+    if let Some((helper, _)) = url.split_once("::")
+        && !helper.is_empty()
+        && helper
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    {
+        return None;
+    }
+    if let Some((scheme, _)) = url.split_once("://") {
+        return match scheme {
+            "https" => Some("https"),
+            "ssh" | "git+ssh" | "ssh+git" => Some("ssh"),
+            "file" => Some("file"),
+            _ => None,
+        };
+    }
+    // git reads `host:path` as ssh where no `/` comes before the colon, and a drive letter on
+    // Windows as a local path.
+    match url.split_once(':') {
+        Some((host, _))
+            if !host.contains('/') && !(cfg!(windows) && host.len() == 1) && !host.is_empty() =>
+        {
+            Some("ssh")
+        }
+        _ => Some("file"),
+    }
+}
+
+/// Whether git for `args` on `repo` exits 0, its standard output and error passed on: a step of
+/// `nuc branch` that changes the repository (ARCH-branch-cores-act-through-shell).
+pub fn step(repo: &Path, args: &[&str]) -> Result<bool, String> {
+    passed_on(command(repo, &stepped(args))?)
+}
+
+/// The arguments of a step, with the submodules left alone: `submodule.recurse` set by the
+/// repository would have a switch or a merge check out a submodule under its own configuration
+/// (Q-7).
+fn stepped<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut all = vec!["-c", "submodule.recurse=false"];
+    all.extend(args);
+    all
+}
+
+/// Whether git for `args` on `repo`, a fetch or a push of `nuc branch`, exits 0, its standard
+/// output and error passed on: the call of [`command`], with the transport of `scheme` alone
+/// allowed and the variables of the user's credentials passed (SEC-git-cleared-branch-transport).
+/// No other call of `nuc` reaches a remote.
+pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
+    passed_on(transport(repo, scheme, &stepped(args))?)
+}
+
+/// The keys of the configuration that name a command or a program the transport of a remote runs,
+/// or rewrite where it goes, as `git config --get-regexp` matches them, lower-cased.
+const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|remote\..*\.(uploadpack|receivepack|vcs)|url\..*\.(pushinsteadof|insteadof))$";
+
+/// Why the fetch or the push of `nuc branch` through `remote` is not decided, none where it is
+/// (SEC-git-cleared-branch-transport): the repository's own configuration names a credential
+/// helper, an SSH command or variant, an upload or receive pack, a remote helper, or a URL rewrite;
+/// or the remote's URL is rewritten by any configuration. A key of the system or global
+/// configuration is the user's, and stays in effect, also where a global `includeIf` pulls it from
+/// a file in the working tree: the user chose to include it.
+pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, String> {
+    // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
+    let (code, out) = status_and_output(
+        repo,
+        &["config", "--show-scope", "--get-regexp", TRANSPORT_KEYS],
+    )?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    let out = String::from_utf8_lossy(&out);
+    for line in out.lines() {
+        let (scope, rest) = line.split_once('\t').unwrap_or(("", line));
+        let key = rest.split(' ').next().unwrap_or_default();
+        let ours = matches!(scope, "local" | "worktree" | "command");
+        let vcs = key == format!("remote.{remote}.vcs");
+        if ours || vcs {
+            return Ok(Some(format!(
+                "{key}: the {scope} configuration names a command or a rewrite of the transport, \
+                 which nuc does not run; only the system and global configuration's stay in effect"
+            )));
+        }
+    }
+    // The first URL of the remote, the one `remote get-url` and the fetch use; `--get` would give
+    // the last.
+    let url_key = format!("remote.{remote}.url");
+    let configured = probe(repo, &["config", "--get-all", &url_key])?
+        .map(|all| all.lines().next().unwrap_or_default().to_owned());
+    let resolved = probe(repo, &["remote", "get-url", remote])?;
+    if let (Some(configured), Some(resolved)) = (configured, resolved)
+        && configured.trim_end() != resolved.trim_end()
+    {
+        return Ok(Some(format!(
+            "{url_key}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \
+             follow",
+            configured.trim_end(),
+            resolved.trim_end()
+        )));
+    }
+    Ok(None)
+}
+
+/// Whether the git command exits 0, run with its standard output and error passed on.
+fn passed_on(mut git: Command) -> Result<bool, String> {
+    let status = git
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status()
+        .map_err(|e| format!("git could not be run ({e}) — install git and put it on the PATH"))?;
+    Ok(status.success())
+}
+
+/// The git command for a fetch or a push of `nuc branch`, as [`transport_step`] runs it.
+fn transport(repo: &Path, scheme: &str, args: &[&str]) -> Result<Command, String> {
+    let allow = format!("protocol.{scheme}.allow=always");
+    let mut all = vec!["-c", allow.as_str()];
+    all.extend(args);
+    let mut git = command(repo, &all)?;
+    for key in TRANSPORT_PASSED {
+        if let Some(value) = env::var_os(key) {
+            git.env(key, value);
+        }
+    }
+    Ok(git)
+}
 
 /// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-branch-transport).
 pub const NO_LAZY_FETCH: (u64, u64, u64) = (2, 45, 0);
@@ -518,6 +662,33 @@ pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The first of `paths`, each ended by a NUL, under an active filter, by the attributes of the
+/// working tree or, where `source` names one, of that tree-ish, as `git check-attr --source` reads
+/// them; none where no path is. As for [`filters`], a value `set` counts where a driver of that
+/// name is active.
+pub fn first_filtered(
+    root: &Path,
+    paths: &[u8],
+    source: Option<&str>,
+) -> Result<Option<Vec<u8>>, String> {
+    let active = active_filters(root)?;
+    if active.is_empty() || paths.is_empty() {
+        return Ok(None);
+    }
+    let mut args = vec!["check-attr", "-z", "--stdin"];
+    if let Some(source) = source {
+        args.extend(["--source", source]);
+    }
+    args.push("filter");
+    let attrs = run_bytes_with_input(root, &args, paths)?;
+    // `<path> NUL filter NUL <value> NUL` for each path.
+    let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
+    Ok(fields.chunks(3).find_map(|entry| match entry {
+        [path, _, value] if active.contains(*value) => Some(path.to_vec()),
+        _ => None,
+    }))
 }
 
 /// How a tracked path under an active filter may differ from the index to a git that runs the

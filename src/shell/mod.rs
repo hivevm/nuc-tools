@@ -2,6 +2,7 @@
 //! the environment, or prints (ARCH-rules-hooks-and-command-plans). It reads the command line and
 //! the repository, calls the rules, and reports what they return.
 
+mod branch;
 pub mod git;
 mod hook;
 mod measure;
@@ -40,7 +41,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc branch drop [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -80,6 +81,7 @@ fn run() -> ExitCode {
         ["hook", name, rest @ ..] => hook::run(name, rest),
         ["measure", options @ ..] => measure::run(options),
         ["sense", name, options @ ..] => sense::run(name, options),
+        ["branch", name, options @ ..] => branch::run(name, options),
         ["upgrade", rest @ ..] => upgrade::run(rest),
         ["explain", id] => explain(id),
         ["--version"] => {

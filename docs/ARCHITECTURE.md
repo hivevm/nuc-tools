@@ -205,6 +205,19 @@ golden path and the test pattern an agent copies from are named here.
   working tree, naming what it wrote where a write fails after the first. The rules and the plan of
   `src/upgrade.rs` are the third kind of decision beside the rules and the hooks
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
+- **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
+  of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
+  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)).
+  Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
+  the steps in the order its script takes them, and returns the lines of the standard output and
+  how the run ends, done, refused as the script refuses, or not decided with a key
+  `branch/<name>:<reason>`. `shell::branch` reads `nuc.toml` and the README's release line,
+  implements the trait through git, and prints what the core returns; only it takes a step
+  ([ARCH-branch-cores-act-through-shell](adr/ARCH-branch-cores-act-through-shell.md)). Every call
+  runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
+  path under an active filter before the step that would write it. Only its fetch reaches a
+  remote, with the scheme of the remote's URL alone allowed
+  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)).
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh`, from v0.10.0 on
@@ -229,7 +242,13 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)). A
+  ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)).
+  `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
+  it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
+  remote built once for each of the template's trees and copied, so that both sides start alike. It
+  compares the standard output, the exit status, `HEAD`, the refs, the index, the working tree, and
+  the remote's refs
+  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree

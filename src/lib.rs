@@ -3,6 +3,7 @@
 
 pub mod adr;
 pub mod bash;
+pub mod branch;
 pub mod config;
 pub mod devcontainer;
 pub mod finding;
