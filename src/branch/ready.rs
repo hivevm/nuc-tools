@@ -6,7 +6,7 @@
 //! decided. The core asks and acts through [`Repo`], which the shell answers with git, in the order
 //! the script asks (ARCH-branch-cores-act-through-shell).
 
-use super::{Command, End, FILTER, Outcome, Refusal, SUBMODULE};
+use super::{Command, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
 use crate::config::Version;
 
 /// The label that opens each line the script prints.
@@ -15,14 +15,6 @@ const LABEL: &str = "ready-for-main";
 /// The reason the subcommand refuses with where a path the rebase merges carries a merge driver it
 /// does not run (SEC-branch-merges-through-own-driver).
 pub const DRIVER: &str = "driver";
-
-/// The reason the subcommand refuses with where the repository's own configuration names the
-/// program that would sign a commit the rebase writes.
-pub const SIGN: &str = "sign";
-
-/// The reason the subcommand refuses with where git knows no committer for the commits the rebase
-/// writes, under the environment `nuc` passes.
-pub const IDENTITY: &str = "identity";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {

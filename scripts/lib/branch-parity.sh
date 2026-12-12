@@ -40,10 +40,17 @@ bt_names=() bt_states=() bt_args=()
 # release whose script nuc branch acts as, separated by a space.
 branch_script() {
   case "$1" in
+    claim) echo .agents/skills/work-tickets/claim.sh v0.5.0 ;;
     drop) echo scripts/drop-merged-branch.sh v0.5.0 ;;
     ready) echo scripts/ready-for-main.sh v0.11.0 ;;
     *) return 1 ;;
   esac
+}
+
+# branch_root_option <name> — whether the subcommand's script takes '--root <dir>'. The claim
+# script takes none: it runs from the directory it is started in, as the harness starts it.
+branch_root_option() {
+  [[ "$1" != claim ]]
 }
 
 # branch_acts_as <release> <since> — whether nuc branch acts as the script of the release: one at
@@ -82,8 +89,17 @@ load_branch_tables() {
 # branch_history <git dir> <rev> — the commits the revision reaches, drawn as a graph, each by its
 # tree, its author and date, its committer, and its message: all but the committer's date, so that
 # two sides whose commits differ only there, as those a rebase writes at another second do, match.
+# A claim's commit, written by each side at its own second with a nonce of its own, is written
+# with its author's date and its 'Claim-Id:' value masked.
 branch_history() {
-  git --git-dir="$1" log --graph --format='%T %an <%ae> %ad %cn <%ce>%n%B' "$2" --
+  git --git-dir="$1" log --graph --format='%T %an <%ae> %ad %cn <%ce>%n%B' "$2" -- | awk '
+    { line[NR] = $0 }
+    / [0-9a-f]{40} / && !/Claim-Id:/ { head = NR }
+    /Claim-Id: / {
+      sub(/Claim-Id: .*/, "Claim-Id: <nonce>", line[NR])
+      if (head) { sub(/> .* [-+][0-9]{4} /, "> <date> ", line[head]) }
+    }
+    END { for (i = 1; i <= NR; i++) print line[i] }'
 }
 
 # branch_state <fixture> <stdout> <exit> — the state a side left, one section per part: what it
@@ -150,26 +166,27 @@ branch_copy() {
   done < <(git -C "$2/repo" remote)
 }
 
-# branch_scenario <nuc> <release> <row> <script> <dir> — one row on one tree: its fixture built
-# and copied, then both sides run and compared; exit 3 where the fixture could not be built.
+# branch_scenario <nuc> <release> <row> <script> <dir> <tree> — one row on one tree: its fixture
+# built and copied, then both sides run and compared; exit 3 where the fixture could not be built.
 branch_scenario() {
-  local nuc="$1" release="$2" i="$3" script="$4" dir="$5" args=() brc nrc rc=0
+  local nuc="$1" release="$2" i="$3" script="$4" dir="$5" tree="$6" args=() root=() brc nrc rc=0
   # The tree's merge driver may call nuc, as the template's shim does from v0.12.0 on: the nuc
   # compared stands first on the PATH of the fixture's git and of the script, alone in a directory
   # of its own, so that nothing else beside it comes first.
   local path="${BRANCH_BIN:?}:$PATH"
   local label="${release:-unreleased}, branch ${bt_names[i]}, state ${bt_states[i]}"
   [[ "${bt_args[i]}" == - ]] || read -r -a args <<< "${bt_args[i]}"
+  branch_root_option "${bt_names[i]}" && root=(--root "$dir/bash/repo")
   rm -rf "$dir"
   mkdir -p "$dir/bash"
-  if ! { PATH="$path" BRANCH_RELEASE="$release" BRANCH_TREE="${script%/scripts/*}" \
+  if ! { PATH="$path" BRANCH_RELEASE="$release" BRANCH_TREE="$tree" \
     "${bt_states[i]}" "$dir/bash" && branch_copy "$dir/bash" "$dir/nuc"; } > /dev/null 2>&1; then
     echo "Parity check: $label — the state could not be built" >&2
     rm -rf "$dir"
     return 3
   fi
   (cd "$dir/bash/repo" && exec env -i PATH="$path" HOME="$HOME" LC_ALL=C bash "$script" \
-    --root "$dir/bash/repo" "${args[@]}") > "$dir/bash.out" 2> /dev/null < /dev/null
+    "${root[@]}" "${args[@]}") > "$dir/bash.out" 2> /dev/null < /dev/null
   brc=$?
   (cd "$dir/nuc/repo" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" branch \
     "${bt_names[i]}" --repo "$dir/nuc/repo" "${args[@]}") > "$dir/nuc.out" 2> /dev/null < /dev/null
@@ -203,9 +220,10 @@ branch_scenarios() {
         continue
       fi
       [[ "$script" == /* ]] || script="$PWD/$script"
+      [[ "$tree" == /* ]] || tree="$PWD/$tree"
       k=$((k + 1))
       while (($(jobs -rp | wc -l) >= max)); do wait -n; done
-      { branch_scenario "$nuc" "$release" "$i" "$script" "$dir/$k"; echo "$?" > "$dir/$k.rc"; } \
+      { branch_scenario "$nuc" "$release" "$i" "$script" "$dir/$k" "$tree"; echo "$?" > "$dir/$k.rc"; } \
         > "$dir/$k.log" 2> "$dir/$k.err" &
     done
   done

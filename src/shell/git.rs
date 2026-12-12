@@ -29,22 +29,31 @@ const SET: &[(&str, &str)] = &[
 /// or `log` would have it start a git in the submodule, which reads no flag of nuc's diff and
 /// runs the external diff and the textconv drivers the configuration names. A fetch of `nuc branch`
 /// asking for credentials the user's helper does not give would run `core.askPass`, which an
-/// empty value turns off; `GIT_TERMINAL_PROMPT=0` keeps git from asking on the terminal.
+/// empty value turns off; `GIT_TERMINAL_PROMPT=0` keeps git from asking on the terminal. A fetch of
+/// a repository that borrows objects from an alternate would run `core.alternateRefsCommand` to
+/// list the alternate's refs; `true` lists none and prints nothing, where an empty value would run
+/// as a command that fails. A fetch would first fetch the bundles
+/// `fetch.bundleURI` names, from a URL the remote's check never saw, which an empty value turns
+/// off.
 #[cfg(not(windows))]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.alternateRefsCommand=true",
     "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=/dev/null",
     "diff.submodule=short",
+    "fetch.bundleURI=",
     "log.showSignature=false",
     "protocol.allow=never",
 ];
 #[cfg(windows)]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.alternateRefsCommand=true",
     "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=NUL",
     "diff.submodule=short",
+    "fetch.bundleURI=",
     "log.showSignature=false",
     "protocol.allow=never",
 ];
@@ -117,6 +126,16 @@ pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, 
     passed_on(transport(repo, scheme, &stepped(args))?)
 }
 
+/// Whether git for `args` on `repo`, a fetch of `nuc branch` that only asks, exits 0, its standard
+/// output and error discarded: the call of [`transport_step`] otherwise
+/// (SEC-git-cleared-branch-transport).
+pub fn transport_quiet(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
+    let output = transport(repo, scheme, &stepped(args))?
+        .output()
+        .map_err(|e| format!("git could not be run ({e}) — install git and put it on the PATH"))?;
+    Ok(output.status.success())
+}
+
 /// The keys of the configuration that name a command or a program the transport of a remote runs,
 /// or rewrite where it goes, as `git config --get-regexp` matches them, lower-cased.
 const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|remote\..*\.(uploadpack|receivepack|vcs)|url\..*\.(pushinsteadof|insteadof))$";
@@ -157,36 +176,52 @@ pub fn local_key(repo: &Path, pattern: &str) -> Result<Option<String>, String> {
         .map(|(_, key)| key))
 }
 
-/// Why the fetch or the push of `nuc branch` through `remote` is not decided, none where it is
-/// (SEC-git-cleared-branch-transport): the repository's own configuration names a credential
-/// helper, an SSH command or variant, an upload or receive pack, a remote helper, or a URL rewrite;
-/// or the remote's URL is rewritten by any configuration. A key of the system or global
-/// configuration is the user's, and stays in effect, also where a global `includeIf` pulls it from
-/// a file in the working tree: the user chose to include it.
-pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, String> {
+/// The URL the fetch or the push of `nuc branch` through `remote` goes to, as `git ls-remote
+/// --get-url` resolves it; or why it is not decided (SEC-git-cleared-branch-transport): the
+/// repository's own configuration names a credential helper, an SSH command or variant, an upload
+/// or receive pack, a remote helper, or a URL rewrite; or the remote's URL is rewritten by any
+/// configuration. `remote` is a remote's name, or a URL as the claim's remote may be. A key of the
+/// system or global configuration is the user's, and stays in effect, also where a global
+/// `includeIf` pulls it from a file in the working tree: the user chose to include it.
+pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>, String> {
     for (scope, key) in scoped_keys(repo, TRANSPORT_KEYS)? {
         if own_scope(&scope) || key == format!("remote.{remote}.vcs") {
-            return Ok(Some(format!(
+            return Ok(Err(format!(
                 "{key}: the {scope} configuration names a command or a rewrite of the transport, \
                  which nuc does not run; only the system and global configuration's stay in effect"
             )));
         }
     }
+    // A protocol the repository's own configuration allows would undo the `protocol.allow=never`
+    // of every call; nuc's own `-c` keys are of the command's scope.
+    for (scope, key) in scoped_keys(repo, r"^protocol\.(.*\.)?allow$")? {
+        if matches!(scope.as_str(), "local" | "worktree") {
+            return Ok(Err(format!(
+                "{key}: the {scope} configuration allows a transport, which nuc does not take \
+                 from the repository; only the system and global configuration's stay in effect"
+            )));
+        }
+    }
+    // A remote of the configuration by its first URL; one named by its URL, as the claim's may be,
+    // by that URL. `ls-remote --get-url` resolves both, a rewrite applied.
     let url_key = format!("remote.{remote}.url");
     let configured = probe(repo, &["config", "--get-all", &url_key])?
         .map(|all| all.lines().next().unwrap_or_default().to_owned());
-    let resolved = probe(repo, &["remote", "get-url", remote])?;
-    if let (Some(configured), Some(resolved)) = (configured, resolved)
-        && configured.trim_end() != resolved.trim_end()
-    {
-        return Ok(Some(format!(
-            "{url_key}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \
+    let (named, configured) = match configured {
+        Some(url) => (url_key, url),
+        None => (remote.to_owned(), remote.to_owned()),
+    };
+    let resolved = run(repo, &["ls-remote", "--get-url", remote])?;
+    let resolved = resolved.trim_end_matches(['\n', '\r']);
+    if configured.trim_end() != resolved {
+        return Ok(Err(format!(
+            "{named}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \
              follow",
             configured.trim_end(),
-            resolved.trim_end()
+            resolved
         )));
     }
-    Ok(None)
+    Ok(Ok(resolved.to_owned()))
 }
 
 /// Whether the git command exits 0, run with its standard output and error passed on.
@@ -211,6 +246,56 @@ fn transport(repo: &Path, scheme: &str, args: &[&str]) -> Result<Command, String
         }
     }
     Ok(git)
+}
+
+/// Why the push of `nuc branch claim` through `remote` would reach a URL other than `url`, the one
+/// [`transport_url`] resolved and checked, none where it reaches that one alone
+/// (SEC-git-cleared-branch-transport). A remote git knows pushes to each `pushurl`, or else to each
+/// `url`, each rewritten by a `pushInsteadOf`, as `git remote get-url --push --all` lists them; a
+/// URL in place of a remote is rewritten by a `pushInsteadOf` whose prefix it starts with.
+pub fn push_refusal(repo: &Path, remote: &str, url: &str) -> Result<Option<String>, String> {
+    // Every remote git knows, by its url, its pushurl alone, or a file under `.git/remotes/`, has
+    // its push URLs; git ends with exit 2 for a name it knows no remote of, a URL.
+    let (code, out) = status_and_output(repo, &["remote", "get-url", "--push", "--all", remote])?;
+    if code != 0 && code != 2 {
+        return Err(format!("git remote get-url --push --all {remote} failed"));
+    }
+    if code == 0 {
+        let pushes = String::from_utf8_lossy(&out);
+        let pushes: Vec<&str> = pushes.lines().collect();
+        if pushes != [url] {
+            return Ok(Some(format!(
+                "remote.{remote}: the push goes to {}, where nuc checked '{url}' alone; a \
+                 pushurl, a second url, or a pushInsteadOf sends it elsewhere",
+                pushes
+                    .iter()
+                    .map(|push| format!("'{push}'"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+        return Ok(None);
+    }
+    // `<key> LF <value> NUL` for each key, the key alone where it has no value; none, and exit 1,
+    // where none is set. A base may hold a space, so the entries are read by their NULs.
+    let (code, out) = status_and_output(
+        repo,
+        &["config", "-z", "--get-regexp", r"^url\..*\.pushinsteadof$"],
+    )?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    for entry in out.split(|&b| b == 0).filter(|entry| !entry.is_empty()) {
+        let entry = String::from_utf8_lossy(entry);
+        // An empty prefix, or none, is the start of every URL, as git matches it.
+        let (key, prefix) = entry.split_once('\n').unwrap_or((&entry, ""));
+        if remote.starts_with(prefix) {
+            return Ok(Some(format!(
+                "{key}: rewrites the push to '{remote}', which nuc does not follow"
+            )));
+        }
+    }
+    Ok(None)
 }
 
 /// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-branch-transport).

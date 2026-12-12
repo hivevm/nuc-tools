@@ -27,8 +27,8 @@ runs as a hook, or CI. What crosses its boundary:
   in its directory outside the repository; for `nuc sense review-binding`, the hand-off its caller
   names, wherever it lies; for `nuc upgrade`, the template's release tags a
   maintainer fetched into `refs/template/`; and for `nuc branch`, the refs and objects its fetch
-  brings from the remote `origin`. The tree, the tags, the fetched refs, and the transcripts are
-  untrusted input.
+  brings from the remote `origin`, or from the remote the claim names. The tree, the tags, the
+  fetched refs, and the transcripts are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
@@ -37,12 +37,13 @@ runs as a hook, or CI. What crosses its boundary:
   upgrade` writes and deletes files of the working tree, and nothing else: no index, no ref, no
   commit. `nuc branch` prints on the standard output what the script it ports prints there, and
   changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
-  the remote-tracking refs, and it pushes nothing.
+  the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit of its own that
+  creates the ticket's branch there and nothing else.
 - **Beside it:** the template's bash scripts and hooks, the oracle the parity harness compares
   `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which run the
   project's checks where `nuc hook` answers that they run; the release workflow, which
   publishes the binaries the Action installs; the remote `origin` that `nuc branch` fetches
-  from; and `hivevm/features`, which is to take each release
+  from, and the remote a claim pushes to; and `hivevm/features`, which is to take each release
   into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
   nothing here writes.
 
@@ -223,13 +224,17 @@ golden path and the test pattern an agent copies from are named here.
   runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
   path under an active filter before the step that would write it. Each step that writes the
   working tree reads its attributes from one commit, through git's `--attr-source`, so that the
-  checks read the attributes the step applies, and runs no filter driver. Only its fetch reaches a
-  remote, with the scheme of the remote's URL alone allowed
+  checks read the attributes the step applies, and runs no filter driver. Only its fetch and the
+  claim's push reach a remote, with the scheme of the remote's URL alone allowed, and none a
+  protocol the clone's own configuration allows
   ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). The rebase of
   `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
   other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
   each one the branch changed, and a signing program the repository's own configuration names
   ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
+  `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
+  committer git does not know and a signer the clone names where the push is to be signed. Its push
+  goes to the one URL the checks resolved, or is refused.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh`, from v0.10.0 on
@@ -259,8 +264,9 @@ golden path and the test pattern an agent copies from are named here.
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
   remote built once for each of the template's trees whose release the subcommand acts as, and
   copied, so that both sides start alike. It compares the standard output, the exit status,
-  `HEAD`, the refs and the remote's, each by all of its history but the committer's dates, a
-  rebase or a merge in progress, the index, and the working tree
+  `HEAD`, the refs and the remote's, each by all of its history but the committer's dates and,
+  for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
+  index, and the working tree
   ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
@@ -465,6 +471,16 @@ a merge driver other than the template's ADR-index driver, a signer the clone na
 committer git does not know. Each step that writes the working tree reads its attributes from
 `origin/main` and runs no filter driver. The shell prints the lines the core returns, the push
 `ready` names among them; it pushes nothing and keeps no state.
+
+`nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 2
+where the ticket's branch exists here: another session was first. Without a remote it creates the
+branch at `main`. With one, it fetches the remote's `main`, refuses a ticket that is not on it,
+and pushes a commit of its own on top of it under a lease that lets the push through only while
+the branch does not exist there, with no pre-push hook; where the push fails and the branch exists
+there, it ends with exit 2. It then creates the local branch at that commit and prints it. The
+push carries the branch alone: unlike the script's, no tag `push.followTags` would add. The
+remote's own hooks and configuration are the remote's, also for a remote on the same machine,
+and run as they run for the script's push.
 
 A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the

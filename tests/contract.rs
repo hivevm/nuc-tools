@@ -3152,6 +3152,8 @@ fn branch_drop_takes_repo_and_refuses_root() {
     for args in [
         &["branch", "drop", "--root", root.as_str()][..],
         &["branch", "drop", "--bogus"],
+        &["branch", "drop", "extra"],
+        &["branch", "claim", "--root", root.as_str()],
         &["branch", "no-such-command"],
     ] {
         let output = merged.checkout.nuc(args);
@@ -3629,6 +3631,502 @@ fn branch_commands_refuse_a_git_without_attr_source() {
         assert_eq!(merged.head(), "feat/work");
         assert_eq!(merged.rev("HEAD"), head);
     }
+}
+
+/// A repository with a ticket on `main`, pushed to a local bare remote, and an identity of its own,
+/// as the plan frontier's self-test builds it for the claim script; the remote's fixture, which
+/// holds the bare repository, and the remote's path.
+fn claim_fixture(name: &str) -> (Fixture, Fixture, String) {
+    let checkout = Fixture::project(name, support::branch::NO_RULES, support::branch::RELEASE);
+    checkout
+        .write("docs/plan/s/spec.md", "# Spec\n")
+        .write("docs/plan/s/01-first.md", "# Ticket: first\n")
+        .commit("plan");
+    checkout.git(&["config", "user.name", "Fixture"]);
+    checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+    let remote = Fixture::new(&format!("{name}-remote"));
+    let origin = remote.root().join("origin.git");
+    let origin = origin.to_str().expect("a UTF-8 path").to_owned();
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", &origin],
+    );
+    checkout.git(&["remote", "add", "origin", &origin]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    (checkout, remote, origin)
+}
+
+/// The commit a branch of the remote at `origin` points at, none where it has no such branch.
+fn remote_branch(origin: &str, branch: &str) -> Option<String> {
+    let output = support::cleared(&mut std::process::Command::new("git"))
+        .arg("-C")
+        .arg(origin)
+        .args([
+            "rev-parse",
+            "-q",
+            "--verify",
+            &format!("refs/heads/{branch}"),
+        ])
+        .output()
+        .expect("git runs");
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// `nuc branch claim` creates the ticket's branch at `main` and prints it; with a remote, it pushes
+/// a commit of its own on top of the remote's `main` first, which the local branch then points at.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim");
+    let main = checkout.git(&["rev-parse", "main"]).stdout;
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "ticket/s/01-first\n");
+    assert_eq!(
+        checkout.git(&["rev-parse", "ticket/s/01-first"]).stdout,
+        main
+    );
+    assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None);
+
+    checkout.git(&["branch", "-q", "-D", "ticket/s/01-first"]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "ticket/s/01-first\n");
+    let local = String::from_utf8_lossy(&checkout.git(&["rev-parse", "ticket/s/01-first"]).stdout)
+        .trim()
+        .to_owned();
+    assert_eq!(
+        remote_branch(&origin, "ticket/s/01-first"),
+        Some(local.clone())
+    );
+    let message = checkout
+        .git(&["log", "-1", "--format=%s%n%b", &local])
+        .stdout;
+    let message = String::from_utf8_lossy(&message);
+    assert!(
+        message.starts_with("chore: claim docs/plan/s/01-first.md\n"),
+        "{message}"
+    );
+    assert!(message.contains("Claim-Id: "), "{message}");
+    assert_eq!(
+        checkout.git(&["rev-parse", &format!("{local}^")]).stdout,
+        main,
+        "the claim's commit is on the remote's main"
+    );
+}
+
+/// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
+/// does, and the remote holds the one branch the first pushed.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
+    let (first, remote, origin) = claim_fixture("branch-claim-race");
+    let second = remote.root().join("second");
+    support::git_in(
+        remote.root(),
+        &[
+            "clone",
+            "-q",
+            &origin,
+            second.to_str().expect("a UTF-8 path"),
+        ],
+    );
+    support::git_in(&second, &["config", "user.name", "Second"]);
+    support::git_in(&second, &["config", "user.email", "second@example.invalid"]);
+    let output = first.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let claimed = remote_branch(&origin, "ticket/s/01-first").expect("the claim is on the remote");
+    let output = support::nuc_with_parent_env()
+        .current_dir(&second)
+        .args(["branch", "claim", "docs/plan/s/01-first.md", "origin"])
+        .output()
+        .expect("nuc runs");
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("another session was first"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(remote_branch(&origin, "ticket/s/01-first"), Some(claimed));
+    let heads = support::git_in(
+        std::path::Path::new(&origin),
+        &["for-each-ref", "--format=%(refname)", "refs/heads/"],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&heads.stdout),
+        "refs/heads/main\nrefs/heads/ticket/s/01-first\n"
+    );
+}
+
+/// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
+/// configuration defines, as the script's `--no-verify` skips it.
+/// Verifies: API-branch-commands-change-the-repository
+#[cfg(unix)]
+#[test]
+fn branch_claim_runs_no_pre_push_hook() {
+    let (checkout, remote, _origin) = claim_fixture("branch-claim-hook");
+    let canary = remote.root().join("canary-ran");
+    support::write_script(
+        &checkout.root().join(".git/hooks/pre-push"),
+        &format!("#!/bin/sh\necho hook >> '{}'\n", canary.display()),
+    );
+    checkout.git(&["config", "hook.canary.event", "pre-push"]);
+    checkout.git(&[
+        "config",
+        "hook.canary.command",
+        &format!("echo config >> '{}'", canary.display()),
+    ]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        !canary.exists(),
+        "a hook ran: {}",
+        std::fs::read_to_string(&canary).unwrap_or_default()
+    );
+}
+
+/// A claim on a remote writes a commit and pushes it. Without a committer git knows it is not
+/// decided before the commit. Where `push.gpgSign` asks git to sign the push and the remote offers
+/// a certificate, the push would run the program the repository's own configuration names: that is
+/// not decided either. In both, nothing is pushed and the program does not run.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_claim_refuses_without_a_committer_or_with_a_signer() {
+    for (case, reason) in [
+        ("identity", "identity"),
+        ("signer", "sign"),
+        ("bare-key", "sign"),
+    ] {
+        let (checkout, remote, origin) = claim_fixture(&format!("branch-claim-{case}"));
+        let canary = remote.root().join("canary-ran");
+        if case == "identity" {
+            checkout.git(&["config", "--unset", "user.name"]);
+            checkout.git(&["config", "--unset", "user.email"]);
+            checkout.git(&["config", "user.useConfigOnly", "true"]);
+        } else {
+            support::git_in(
+                std::path::Path::new(&origin),
+                &["config", "receive.certNonceSeed", "seed"],
+            );
+            if case == "bare-key" {
+                // A key without a value is true, as git reads it.
+                let config = checkout.root().join(".git/config");
+                let mut text = std::fs::read_to_string(&config).expect("the configuration");
+                text.push_str("[push]\n\tgpgSign\n");
+                std::fs::write(&config, text).expect("the configuration is written");
+            } else {
+                checkout.git(&["config", "push.gpgSign", "true"]);
+            }
+            checkout.git(&[
+                "config",
+                "gpg.program",
+                &format!("sh -c 'echo ran > \"{}\"'", canary.display()),
+            ]);
+        }
+        let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with(&format!("[branch/claim:{reason}]")),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None, "{case}");
+        assert!(!canary.exists(), "{case}: the signer ran");
+    }
+}
+
+/// A signing program the repository's own configuration names, where nothing asks git to sign the
+/// push, runs for no step of the claim, `commit.gpgSign` set or not, and the claim goes through as
+/// the script's does.
+/// Verifies: SEC-branch-merges-through-own-driver
+#[test]
+fn branch_claim_passes_a_signer_nothing_asks_for() {
+    let (checkout, remote, origin) = claim_fixture("branch-claim-idle-signer");
+    let canary = remote.root().join("canary-ran");
+    // commit-tree signs nothing by the configuration, so commit.gpgSign asks for no signature.
+    checkout.git(&["config", "commit.gpgSign", "true"]);
+    checkout.git(&[
+        "config",
+        "gpg.program",
+        &format!("sh -c 'echo ran > \"{}\"'", canary.display()),
+    ]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(remote_branch(&origin, "ticket/s/01-first").is_some());
+    assert!(!canary.exists(), "the signer ran");
+}
+
+/// The script reads an empty remote as none, and no argument past the remote; so does `nuc branch
+/// claim`.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_claim_reads_its_arguments_as_the_script_does() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim-arguments");
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", ""]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None);
+    checkout.git(&["branch", "-q", "-D", "ticket/s/01-first"]);
+    let output = checkout.nuc(&[
+        "branch",
+        "claim",
+        "docs/plan/s/01-first.md",
+        "origin",
+        "extra",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(remote_branch(&origin, "ticket/s/01-first").is_some());
+}
+
+/// A fetch of a repository that borrows objects from an alternate would run the
+/// `core.alternateRefsCommand` the repository's own configuration names to list the alternate's
+/// refs; `nuc branch claim` and `nuc branch drop` fetch without running it.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_fetches_run_no_alternate_refs_command() {
+    let (checkout, remote, _origin) = claim_fixture("branch-claim-alternates");
+    let merged = support::branch::Merged::new("branch-drop-alternates", support::branch::RELEASE);
+    let canary = remote.root().join("canary-ran");
+    let borrowed = remote.root().join("borrowed.git");
+    let borrowed = borrowed.to_str().expect("a UTF-8 path");
+    support::git_in(remote.root(), &["init", "-q", "--bare", borrowed]);
+    for fixture in [&checkout, &merged.checkout] {
+        std::fs::write(
+            fixture.root().join(".git/objects/info/alternates"),
+            format!("{borrowed}/objects\n"),
+        )
+        .expect("the alternate is written");
+        fixture.git(&[
+            "config",
+            "core.alternateRefsCommand",
+            &format!("echo ran >> '{}'; true", canary.display()),
+        ]);
+    }
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "claim: {}", stderr(&output));
+    // A value that ran as a command of its own, such as an empty one, would fail and say so.
+    assert!(
+        !stderr(&output).contains("cannot run"),
+        "{}",
+        stderr(&output)
+    );
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "drop: {}", stderr(&output));
+    assert!(
+        !stderr(&output).contains("cannot run"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!canary.exists(), "the alternate refs command ran");
+}
+
+/// The claim's push goes to every `pushurl` of the remote, or else to every `url`, which the check
+/// of the first URL does not see, also for a remote git knows by a pushurl alone or by a file under
+/// `.git/remotes/`: a remote that would push elsewhere is not decided, and nothing is pushed. A
+/// protocol the repository's own configuration allows, such as `ext::`, whose URL runs a command,
+/// is refused too.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_claim_refuses_a_push_that_goes_elsewhere() {
+    for case in [
+        "pushurl",
+        "second-url",
+        "protocol",
+        "pushurl-only",
+        "remotes-file",
+    ] {
+        let (checkout, remote, origin) = claim_fixture(&format!("branch-claim-{case}"));
+        let elsewhere = remote.root().join("elsewhere.git");
+        let elsewhere = elsewhere.to_str().expect("a UTF-8 path");
+        support::git_in(
+            remote.root(),
+            &["init", "-q", "--bare", "-b", "main", elsewhere],
+        );
+        match case {
+            "pushurl" => {
+                checkout.git(&["config", "remote.origin.pushurl", elsewhere]);
+            }
+            "second-url" => {
+                checkout.git(&["config", "--add", "remote.origin.url", elsewhere]);
+            }
+            "protocol" => {
+                // Allowed alone, `ext::` would let a URL the configuration names later run a
+                // command; the push and the fetch take no protocol from the repository.
+                checkout.git(&["config", "protocol.ext.allow", "always"]);
+            }
+            _ => {
+                // A remote git knows by no url: by a pushurl alone, or by a file under
+                // `.git/remotes/`, whose name the fetch reads as a path, a clone of origin.
+                support::git_in(checkout.root(), &["clone", "-q", "--bare", &origin, "foo"]);
+                if case == "pushurl-only" {
+                    checkout.git(&["config", "remote.foo.pushurl", elsewhere]);
+                } else {
+                    let remotes = checkout.root().join(".git/remotes");
+                    std::fs::create_dir_all(&remotes).expect("the directory is created");
+                    std::fs::write(remotes.join("foo"), format!("URL: foo\nURL: {elsewhere}\n"))
+                        .expect("the remote is written");
+                }
+            }
+        }
+        let target = if case.ends_with("-only") || case == "remotes-file" {
+            "foo"
+        } else {
+            "origin"
+        };
+        let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", target]);
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/claim:transport]"),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None, "{case}");
+        assert_eq!(
+            remote_branch(elsewhere, "ticket/s/01-first"),
+            None,
+            "{case}"
+        );
+    }
+}
+
+/// A `pushInsteadOf` of the user's global configuration sends the claim's push elsewhere than the
+/// fetch went: for a remote of the configuration, and for a URL in place of one, whose prefix may
+/// be empty, which git matches with every URL, or hold a space. Each is not decided, and nothing
+/// is pushed.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
+    for case in ["named", "prefix", "empty", "spaced"] {
+        let (checkout, remote, origin) = claim_fixture(&format!("branch-claim-push-{case}"));
+        let elsewhere = remote.root().join(if case == "spaced" {
+            "else where"
+        } else {
+            "elsewhere"
+        });
+        std::fs::create_dir_all(&elsewhere).expect("the directory is created");
+        let home = remote.root().join("home");
+        std::fs::create_dir_all(&home).expect("the home is created");
+        let elsewhere = elsewhere.to_str().expect("a UTF-8 path");
+        let config = match case {
+            "named" | "prefix" => format!("[url \"{elsewhere}/\"]\n\tpushInsteadOf = {origin}\n"),
+            "empty" => format!("[url \"{elsewhere}\"]\n\tpushInsteadOf =\n"),
+            _ => format!("[url \"{elsewhere}/x\"]\n\tpushInsteadOf = {origin}\n"),
+        };
+        std::fs::write(home.join(".gitconfig"), config).expect("the configuration is written");
+        let target = if case == "named" {
+            "origin"
+        } else {
+            origin.as_str()
+        };
+        let output = checkout.nuc_with(
+            &[("HOME", home.to_str().expect("a UTF-8 path"))],
+            &["branch", "claim", "docs/plan/s/01-first.md", target],
+        );
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/claim:transport]"),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None, "{case}");
+    }
+}
+
+/// The claim pushes the ticket's branch and nothing else: no tag `push.followTags` would add.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_claim_pushes_the_branch_alone() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim-follow-tags");
+    checkout.git(&["tag", "-a", "-m", "a tag", "v9", "main"]);
+    checkout.git(&["config", "push.followTags", "true"]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let refs = support::git_in(
+        std::path::Path::new(&origin),
+        &["for-each-ref", "--format=%(refname)"],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&refs.stdout),
+        "refs/heads/main\nrefs/heads/ticket/s/01-first\n"
+    );
+}
+
+/// A fetch would first fetch the bundles a `fetch.bundleURI` of the repository's own configuration
+/// names, from a URL the remote's check never saw; `nuc branch claim` fetches none.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_claim_fetches_no_bundle() {
+    let (checkout, remote, _origin) = claim_fixture("branch-claim-bundle");
+    let bundle = remote.root().join("main.bundle");
+    let bundle = bundle.to_str().expect("a UTF-8 path");
+    checkout.git(&["bundle", "create", "-q", bundle, "main"]);
+    checkout.git(&["config", "fetch.bundleURI", bundle]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let bundles = checkout.git(&["for-each-ref", "refs/bundles/"]);
+    assert_eq!(
+        String::from_utf8_lossy(&bundles.stdout),
+        "",
+        "a bundle was fetched"
+    );
+}
+
+/// The claim script takes a URL in place of a remote's name, and so does `nuc branch claim`: it
+/// fetches the remote's `main` from it and pushes the claim there.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_claim_claims_on_a_remote_named_by_its_url() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim-url");
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", &origin]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "ticket/s/01-first\n");
+    assert!(remote_branch(&origin, "ticket/s/01-first").is_some());
+}
+
+/// A remote named by its URL, which a `url.<base>.insteadOf` of the user's global configuration
+/// rewrites to another, is refused before the fetch: the transport would go where no check looked.
+/// The repository's own configuration names none, which the refusal of its own keys would catch.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_claim_refuses_a_url_a_global_rewrite_redirects() {
+    let (checkout, remote, origin) = claim_fixture("branch-claim-rewrite");
+    let decoy = remote.root().join("decoy.git");
+    let decoy = decoy.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", decoy],
+    );
+    let home = remote.root().join("home");
+    std::fs::create_dir_all(&home).expect("the home is created");
+    std::fs::write(
+        home.join(".gitconfig"),
+        format!("[url \"{origin}\"]\n\tinsteadOf = {decoy}\n"),
+    )
+    .expect("the global configuration is written");
+    let home = home.to_str().expect("a UTF-8 path");
+    let output = checkout.nuc_with(
+        &[("HOME", home)],
+        &["branch", "claim", "docs/plan/s/01-first.md", decoy],
+    );
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/claim:transport]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(stderr(&output).contains("insteadOf"), "{}", stderr(&output));
+    assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None);
 }
 
 /// A canary script outside the checkout of a diverged fixture, and the canary's path.

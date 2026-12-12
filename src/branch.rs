@@ -5,6 +5,7 @@
 //! the standard output and the end of the run. It reads no file, spawns no process, and prints
 //! nothing.
 
+pub mod claim;
 pub mod drop;
 pub mod ready;
 
@@ -25,7 +26,7 @@ pub struct Command {
 }
 
 /// Every subcommand `nuc branch` knows.
-pub const ALL: &[Command] = &[drop::COMMAND, ready::COMMAND];
+pub const ALL: &[Command] = &[claim::COMMAND, drop::COMMAND, ready::COMMAND];
 
 /// The reason a subcommand refuses with where the tree's release is before the earliest whose
 /// script it acts as: one without the script, or one whose script does what the subcommand does
@@ -46,6 +47,14 @@ pub const TRANSPORT: &str = "transport";
 /// The reason a subcommand refuses with where git answers a question otherwise than the script
 /// reads it.
 pub const GIT: &str = "git";
+
+/// The reason a subcommand refuses with where the repository's own configuration names the
+/// program that would sign a commit it writes.
+pub const SIGN: &str = "sign";
+
+/// The reason a subcommand refuses with where git knows no committer for a commit it writes, under
+/// the environment `nuc` passes.
+pub const IDENTITY: &str = "identity";
 
 /// A subcommand that cannot decide the repository: the reason its key ends in, and why. It ends the
 /// run with exit 2, before the step it guards.
@@ -73,6 +82,8 @@ pub enum End {
     Done,
     /// Refused, or a step stopped, as the script refuses, with its message: exit 1.
     Refused(String),
+    /// Another session was first, as the claim script says, with its message: exit 2.
+    Taken(String),
     /// Not decided, a refusal of `nuc`'s own: exit 2.
     NotDecided(Refusal),
 }
@@ -134,6 +145,7 @@ mod tests {
     fn every_subcommand_is_found_by_its_name() {
         assert!(find("drop").is_some());
         assert!(find("ready").is_some());
-        assert!(find("claim").is_none());
+        assert!(find("claim").is_some());
+        assert!(find("merge").is_none());
     }
 }
