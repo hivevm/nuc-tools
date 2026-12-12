@@ -6,7 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-11-20, due after 50 changes. The revision that took the count
+> **Last design revision:** 2026-12-12, due after 50 changes. The revision that took the count
 > moves the date; the number is this project's to set; a sensor counts the changes outside
 > `docs/` since the commit that set the date and says when the next is due
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
@@ -25,20 +25,24 @@ runs as a hook, or CI. What crosses its boundary:
   git hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and
   the three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness
   in its directory outside the repository; for `nuc sense review-binding`, the hand-off its caller
-  names, wherever it lies; and for `nuc upgrade`, the template's release tags a
-  maintainer fetched into `refs/template/`. The tree, the tags, and the transcripts are untrusted
-  input.
+  names, wherever it lies; for `nuc upgrade`, the template's release tags a
+  maintainer fetched into `refs/template/`; and for `nuc branch`, the refs and objects its fetch
+  brings from the remote `origin`. The tree, the tags, the fetched refs, and the transcripts are
+  untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
   trees in the git directory, and the merge driver writes the merged index over ours, after git
   merged the prose in a scratch directory it makes fresh in the git directory and removes. `nuc
   upgrade` writes and deletes files of the working tree, and nothing else: no index, no ref, no
-  commit.
+  commit. `nuc branch` prints on the standard output what the script it ports prints there, and
+  changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
+  the remote-tracking refs, and it pushes nothing.
 - **Beside it:** the template's bash scripts and hooks, the oracle the parity harness compares
   `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which run the
   project's checks where `nuc hook` answers that they run; the release workflow, which
-  publishes the binaries the Action installs; and `hivevm/features`, which is to take each release
+  publishes the binaries the Action installs; the remote `origin` that `nuc branch` fetches
+  from; and `hivevm/features`, which is to take each release
   into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
   nothing here writes.
 
@@ -123,7 +127,9 @@ golden path and the test pattern an agent copies from are named here.
 - **Shell** — `src/shell/` reads the command line and the repository, runs git under a cleared
   environment in `shell::git`, calls the rules, writes the findings in the format `src/format.rs`
   builds, and sets the exit code. Every call opens with `--no-lazy-fetch` where git knows it, from
-  2.45.0 on, and an older git runs only on a repository that names no promisor remote;
+  2.45.0 on, and an older git runs only on a repository that names no promisor remote; every call
+  also turns off each hook the configuration defines by `hook.<name>.command`, which a git from
+  2.54.0 on runs whatever `core.hooksPath` says (Q-7);
   `git::blob_at` reads a blob at a revision, telling a path the commit lacks from an object a
   partial clone lacks, which is not decided
   ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)); and
@@ -220,9 +226,9 @@ golden path and the test pattern an agent copies from are named here.
   checks read the attributes the step applies, and runs no filter driver. Only its fetch reaches a
   remote, with the scheme of the remote's URL alone allowed
   ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). The rebase of
-  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver, and refuses any
-  other merge driver on a path both sides changed, and a signing program the repository's own
-  configuration names
+  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
+  other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
+  each one the branch changed, and a signing program the repository's own configuration names
   ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
@@ -445,6 +451,20 @@ each file as a new one with the blob's bytes and mode, and splices the release l
 It prints the judgments as findings and exits 1 where there is one, and 0 otherwise; every refusal
 exits 2 with nothing written, and a write that fails after the first names what was written. It
 keeps no state.
+
+`nuc branch drop` and `nuc branch ready` find the root of the working tree, or the one `--repo`
+names, read `nuc.toml` as `nuc check` does and the README's release line, and refuse a release
+whose script they do not act as. The core then asks and steps in its script's order: a detached
+`HEAD`, `main`, a merge or a rebase in progress, and a tree that is not clean are refused as the
+script refuses them, exit 1; a checked-out submodule and a path under an active filter are not
+decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote.
+`drop` refuses a branch `origin/main` lacks, switches to `main`, takes up `origin/main` by a
+fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit `origin/main`
+lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses
+a merge driver other than the template's ADR-index driver, a signer the clone names, and a
+committer git does not know. Each step that writes the working tree reads its attributes from
+`origin/main` and runs no filter driver. The shell prints the lines the core returns, the push
+`ready` names among them; it pushes nothing and keeps no state.
 
 A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
