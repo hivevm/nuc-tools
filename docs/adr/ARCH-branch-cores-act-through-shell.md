@@ -44,10 +44,14 @@ trait, which the shell alone implements.
 - **Core:** the core calls the questions and the steps in the order the script takes them. It
   returns the lines of the standard output and, where it refuses or a step fails, the refusal. It
   reads no file, spawns no process, and prints nothing. It never takes a step after a refusal.
-- **Before the first step:** some refusals come before a write, as
+- **Before the step it guards:** some refusals come before a write, as
   [API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md)
-  decides; the filter and the release are among them. Each is a question the core asks before its
-  first step.
+  decides; the filter and the release are among them. Each is a question the core asks before the
+  step that would write what it guards. The release is asked before every step. A filter is asked
+  before the first step for the paths the index tracks. It is asked again before the first step
+  that writes the working tree, for the paths that step writes, which a fetch may have brought. A
+  refusal after a fetch leaves the remote-tracking refs the fetch moved, as the script's own
+  refusals after its fetch do.
 - **Shell:** the shell implements the trait through `shell::git`, under the guards of
   [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md). It decides nothing of
   the order or the outcome. It prints the lines the core returns, then the refusal, and exits with
