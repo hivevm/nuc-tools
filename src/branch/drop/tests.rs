@@ -126,6 +126,11 @@ fn drop(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
+            assert!(
+                COMMAND.reasons.contains(&refusal.reason),
+                "{} is not among the reasons of the subcommand",
+                refusal.reason
+            );
             Err(refusal)
         }
         _ => Ok(outcome),
@@ -359,5 +364,16 @@ fn a_filter_on_a_path_the_switch_would_write_is_refused_before_the_switch() {
         assert_eq!(refusal.reason, FILTER);
         assert!(refusal.message.starts_with("big.bin: "));
         assert_eq!(steps, ["fetch"]);
+    }
+}
+
+#[test]
+fn the_reasons_name_those_of_the_shell_and_the_release() {
+    for reason in [
+        crate::branch::TRANSPORT,
+        crate::branch::GIT,
+        crate::branch::RELEASE,
+    ] {
+        assert!(COMMAND.reasons.contains(&reason), "{reason}");
     }
 }

@@ -90,7 +90,16 @@ pub fn transport_scheme(url: &str) -> Option<&'static str> {
 /// Whether git for `args` on `repo` exits 0, its standard output and error passed on: a step of
 /// `nuc branch` that changes the repository (ARCH-branch-cores-act-through-shell).
 pub fn step(repo: &Path, args: &[&str]) -> Result<bool, String> {
-    passed_on(command(repo, args)?)
+    passed_on(command(repo, &stepped(args))?)
+}
+
+/// The arguments of a step, with the submodules left alone: `submodule.recurse` set by the
+/// repository would have a switch or a merge check out a submodule under its own configuration
+/// (Q-7).
+fn stepped<'a>(args: &[&'a str]) -> Vec<&'a str> {
+    let mut all = vec!["-c", "submodule.recurse=false"];
+    all.extend(args);
+    all
 }
 
 /// Whether git for `args` on `repo`, a fetch or a push of `nuc branch`, exits 0, its standard
@@ -98,7 +107,54 @@ pub fn step(repo: &Path, args: &[&str]) -> Result<bool, String> {
 /// allowed and the variables of the user's credentials passed (SEC-git-cleared-branch-transport).
 /// No other call of `nuc` reaches a remote.
 pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
-    passed_on(transport(repo, scheme, args)?)
+    passed_on(transport(repo, scheme, &stepped(args))?)
+}
+
+/// The keys of the configuration that name a command or a program the transport of a remote runs,
+/// or rewrite where it goes, as `git config --get-regexp` matches them, lower-cased.
+const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|remote\..*\.(uploadpack|receivepack|vcs)|url\..*\.(pushinsteadof|insteadof))$";
+
+/// Why the fetch or the push of `nuc branch` through `remote` is not decided, none where it is
+/// (SEC-git-cleared-branch-transport): the repository's own configuration names a credential
+/// helper, an SSH command or variant, an upload or receive pack, a remote helper, or a URL rewrite;
+/// or the remote's URL is rewritten by any configuration. A key of the system or global
+/// configuration is the user's, and stays in effect.
+pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, String> {
+    // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
+    let (code, out) = status_and_output(
+        repo,
+        &["config", "--show-scope", "--get-regexp", TRANSPORT_KEYS],
+    )?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    let out = String::from_utf8_lossy(&out);
+    for line in out.lines() {
+        let (scope, rest) = line.split_once('\t').unwrap_or(("", line));
+        let key = rest.split(' ').next().unwrap_or_default();
+        let ours = matches!(scope, "local" | "worktree" | "command");
+        let vcs = key == format!("remote.{remote}.vcs");
+        if ours || vcs {
+            return Ok(Some(format!(
+                "{key}: the {scope} configuration names a command or a rewrite of the transport, \
+                 which nuc does not run; only the system and global configuration's stay in effect"
+            )));
+        }
+    }
+    let url_key = format!("remote.{remote}.url");
+    let configured = probe(repo, &["config", "--get", &url_key])?;
+    let resolved = probe(repo, &["remote", "get-url", remote])?;
+    if let (Some(configured), Some(resolved)) = (configured, resolved)
+        && configured.trim_end() != resolved.trim_end()
+    {
+        return Ok(Some(format!(
+            "{url_key}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \
+             follow",
+            configured.trim_end(),
+            resolved.trim_end()
+        )));
+    }
+    Ok(None)
 }
 
 /// Whether the git command exits 0, run with its standard output and error passed on.

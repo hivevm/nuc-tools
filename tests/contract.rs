@@ -3168,11 +3168,11 @@ fn branch_drop_takes_repo_and_refuses_root() {
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
 /// Verifies: API-branch-commands-change-the-repository
+#[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
     let merged = support::branch::Merged::new("branch-hooks", support::branch::RELEASE);
     let (run, canary) = branch_canary(&merged);
-    #[cfg(unix)]
     for hook in [
         "post-checkout",
         "post-merge",
@@ -3183,8 +3183,6 @@ fn branch_drop_runs_no_hook() {
         let path = merged.checkout.root().join(".git/hooks").join(hook);
         support::write_script(&path, &format!("#!/bin/sh\n{run} {hook}\n"));
     }
-    #[cfg(not(unix))]
-    let _ = run;
     let output = merged.checkout.nuc(&["branch", "drop"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(merged.head(), "main");
@@ -3195,23 +3193,36 @@ fn branch_drop_runs_no_hook() {
     );
 }
 
-/// An active filter on a path the switch to `main` would write is refused after the fetch and
-/// before the switch, and one on a tracked path before any step; `HEAD` and the working tree stay
-/// as they were, and the filter's driver does not run.
+/// An active filter on a path the switch to `main` or the fast-forward would write is refused
+/// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
+/// the working tree stay as they were, and the filter's driver does not run. The fast-forward
+/// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
 /// Verifies: API-branch-commands-change-the-repository
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
-    for tracked in [false, true] {
+    for (case, path) in [
+        ("tracked", "data.bin"),
+        ("brought", "data.bin"),
+        ("rewritten", "work.md"),
+    ] {
         let merged = support::branch::Merged::new("branch-filter", support::branch::RELEASE);
         let (run, canary) = branch_canary(&merged);
-        let attributes = "*.bin filter=canary\n";
-        if tracked {
+        let (attributes, files): (&str, &[(&str, &str)]) = match case {
+            "rewritten" => ("work.md filter=canary\n", &[]),
+            _ => ("*.bin filter=canary\n", &[("data.bin", "data\n")]),
+        };
+        if case == "tracked" {
             merged.checkout.write(".gitattributes", attributes);
-            merged.checkout.write("data.bin", "data\n").commit("data");
+            for (file, text) in files {
+                merged.checkout.write(file, text);
+            }
+            merged.checkout.commit("data");
         } else {
             let other = merged.other_dir();
             std::fs::write(other.join(".gitattributes"), attributes).expect("written");
-            std::fs::write(other.join("data.bin"), "data\n").expect("written");
+            for (file, text) in files {
+                std::fs::write(other.join(file), text).expect("written");
+            }
             merged.other(&["add", "-A"]);
             merged.other(&["commit", "-q", "-m", "data"]);
             merged.other(&["push", "-q", "origin", "main"]);
@@ -3231,7 +3242,11 @@ fn branch_drop_refuses_an_active_filter_before_it_writes() {
             "{}",
             stderr(&output)
         );
-        assert!(stderr(&output).contains("data.bin"), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains(path),
+            "{case}: {}",
+            stderr(&output)
+        );
         assert_eq!(merged.head(), "feat/work");
         assert_eq!(merged.rev("HEAD"), head);
         let after = support::snapshot(merged.checkout.root());
@@ -3240,7 +3255,7 @@ fn branch_drop_refuses_an_active_filter_before_it_writes() {
             .filter(|path| !path.starts_with(merged.checkout.root().join(".git")))
             .collect();
         assert!(changed.is_empty(), "the working tree changed: {changed:?}");
-        assert!(!canary.exists(), "the filter ran");
+        assert!(!canary.exists(), "{case}: the filter ran");
     }
 }
 
@@ -3285,4 +3300,86 @@ fn branch_drop_refuses_a_transport_it_does_not_allow() {
     );
     assert_eq!(merged.head(), "feat/work");
     assert!(!canary.exists(), "the transport's command ran");
+}
+
+/// The repository's own configuration names a command of the transport, or rewrites the remote's
+/// URL: the fetch is not decided, and nothing runs or moves.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_drop_refuses_a_transport_the_repository_directs() {
+    for key in [
+        "remote.origin.uploadpack",
+        "credential.helper",
+        "core.sshCommand",
+        "ssh.variant",
+        "remote.origin.vcs",
+        "url.rewritten.insteadOf",
+    ] {
+        let merged = support::branch::Merged::new("branch-directed", support::branch::RELEASE);
+        let (run, canary) = branch_canary(&merged);
+        let value = match key {
+            "credential.helper" => format!("!{run}"),
+            "url.rewritten.insteadOf" => merged
+                .remote
+                .root()
+                .join("origin.git")
+                .to_str()
+                .expect("UTF-8")
+                .to_owned(),
+            "remote.origin.vcs" => "canary".to_owned(),
+            "ssh.variant" => "simple".to_owned(),
+            _ => run.clone(),
+        };
+        merged.checkout.git(&["config", key, &value]);
+        let origin_main = merged.rev("refs/remotes/origin/main");
+        let output = merged.checkout.nuc(&["branch", "drop"]);
+        assert_eq!(code(&output), Some(2), "{key}: {}", stderr(&output));
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[branch/drop:transport]"),
+            "{key}: {}",
+            stderr(&output)
+        );
+        assert_eq!(merged.head(), "feat/work", "{key}");
+        assert_eq!(
+            merged.rev("refs/remotes/origin/main"),
+            origin_main,
+            "{key}: fetched"
+        );
+        assert!(!canary.exists(), "{key}: the transport's command ran");
+    }
+}
+
+/// A submodule checked out is refused before any step: a status would ask its own git.
+/// Verifies: API-branch-commands-change-the-repository
+#[test]
+fn branch_drop_refuses_a_submodule_checked_out() {
+    let merged = support::branch::Merged::new("branch-submodule", support::branch::RELEASE);
+    let sub =
+        support::Fixture::project("branch-submodule-sub", support::branch::NO_RULES, "# Sub\n");
+    let sub_path = sub.root().to_str().expect("UTF-8");
+    support::git_in(
+        merged.checkout.root(),
+        &[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            sub_path,
+            "vendor/sub",
+        ],
+    );
+    merged.checkout.commit("sub");
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/drop:submodule]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.head(), "feat/work");
 }

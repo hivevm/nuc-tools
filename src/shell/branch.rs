@@ -43,10 +43,13 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     };
     let carried = super::template_release(&tree.root)?;
     branch::release(command, carried).map_err(|refusal| refusal.to_string())?;
-    let outcome = drop::run(&mut DropRepo {
-        root: &tree.root,
-        name: command.name,
-    });
+    let outcome = match command.name {
+        name if name == drop::COMMAND.name => drop::run(&mut DropRepo {
+            root: &tree.root,
+            name,
+        }),
+        _ => return Err(super::usage()),
+    };
     let mut out = io::stdout();
     for line in &outcome.lines {
         writeln!(out, "{line}").map_err(|e| format!("the output could not be written: {e}"))?;
@@ -138,14 +141,18 @@ impl drop::Repo for DropRepo<'_> {
                 .map_err(self.refusal(GIT))?
                 .map(spelled));
         }
+        // Each path one of the steps writes, by the attributes of the working tree and of every
+        // tree a step checks out: a path the switch leaves may still be written by the
+        // fast-forward.
+        let mut paths = Vec::new();
         for target in targets {
-            let paths = self.changed(target)?;
-            for source in [None, Some(*target)] {
-                if let Some(path) =
-                    git::first_filtered(self.root, &paths, source).map_err(self.refusal(GIT))?
-                {
-                    return Ok(Some(spelled(path)));
-                }
+            paths.extend(self.changed(target)?);
+        }
+        for source in std::iter::once(None).chain(targets.iter().copied().map(Some)) {
+            if let Some(path) =
+                git::first_filtered(self.root, &paths, source).map_err(self.refusal(GIT))?
+            {
+                return Ok(Some(spelled(path)));
             }
         }
         Ok(None)
@@ -172,6 +179,9 @@ impl drop::Repo for DropRepo<'_> {
     }
 
     fn fetch(&mut self) -> Result<bool, Refusal> {
+        if let Some(why) = git::transport_refusal(self.root, "origin").map_err(self.refusal(GIT))? {
+            return Err(self.refusal(TRANSPORT)(why));
+        }
         let url =
             git::run(self.root, &["remote", "get-url", "origin"]).map_err(self.refusal(GIT))?;
         let url = url.trim_end_matches(['\n', '\r']);
@@ -181,8 +191,18 @@ impl drop::Repo for DropRepo<'_> {
                  ssh, and file"
             ))
         })?;
-        git::transport_step(self.root, scheme, &["fetch", "-q", "--prune", "origin"])
-            .map_err(self.refusal(GIT))
+        git::transport_step(
+            self.root,
+            scheme,
+            &[
+                "fetch",
+                "-q",
+                "--prune",
+                "--no-recurse-submodules",
+                "origin",
+            ],
+        )
+        .map_err(self.refusal(GIT))
     }
 
     fn switch(&mut self, branch: &str) -> Result<bool, Refusal> {

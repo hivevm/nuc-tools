@@ -7,7 +7,9 @@
 # repository with a local bare remote through git, its README carrying the release line of the
 # template tree it runs for. It runs on each template tree of the corpus that holds the script
 # the subcommand ports. The fixture is built once and copied, so that both sides start from the
-# same objects and refs; the copy's remotes are pointed at the copy's own.
+# same objects and refs; the copy's remotes are pointed at the copy's own. No other path of the
+# fixture is repointed, so a scenario names no absolute path elsewhere in it, such as an alternate
+# or a submodule's git directory, which both sides would then share.
 #
 # Both sides run in their copy's checkout, with the environment cleared to PATH, HOME, and
 # LC_ALL=C: the tree's script with '--root <dir>' and the arguments, and 'nuc branch <name> --repo
@@ -63,8 +65,9 @@ load_branch_tables() {
 }
 
 # branch_state <fixture> <stdout> <exit> — the state a side left, one section per part: what it
-# wrote on the standard output, its exit status, HEAD, the refs, the index, each file of the
-# working tree by its checksum, and the refs of the remote.
+# wrote on the standard output, its exit status, HEAD, the refs, the index, each entry of the
+# working tree that is no directory, a link by its target and a file by its checksum and whether
+# it is executable, and the refs of the remote.
 branch_state() {
   local repo="$1/repo"
   echo "== standard output"
@@ -78,8 +81,14 @@ branch_state() {
   echo "== index"
   git -C "$repo" ls-files -s
   echo "== working tree"
-  (cd "$repo" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do
-    printf '%s %s\n' "$(cksum < "$f")" "$f"
+  (cd "$repo" && find . -path ./.git -prune -o ! -type d -print | LC_ALL=C sort | while IFS= read -r f; do
+    if [[ -L "$f" ]]; then
+      printf 'link %s %s\n' "$(readlink "$f")" "$f"
+    elif [[ -x "$f" ]]; then
+      printf 'exec %s %s\n' "$(cksum < "$f")" "$f"
+    else
+      printf 'file %s %s\n' "$(cksum < "$f")" "$f"
+    fi
   done)
   echo "== the remote's refs"
   git -C "$1/origin.git" for-each-ref --format='%(objectname) %(refname) %(symref)'

@@ -37,8 +37,8 @@ pub trait Repo {
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
     /// The first path under an active filter: among the tracked paths where `targets` is empty,
-    /// else among the paths that differ between `HEAD` and each target, by the attributes of the
-    /// working tree and of the target. None where no path is.
+    /// else among the paths that differ between `HEAD` and any target, by the attributes of the
+    /// working tree and of every target. None where no path is.
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal>;
     /// Whether `git status --porcelain` prints nothing.
     fn clean(&mut self) -> Result<bool, Refusal>;
@@ -48,7 +48,8 @@ pub trait Repo {
     fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal>;
     /// Whether `git merge-base --is-ancestor <ancestor> <rev>` exits 0.
     fn is_ancestor(&mut self, ancestor: &str, rev: &str) -> Result<bool, Refusal>;
-    /// The step `git fetch -q --prune origin`.
+    /// The step `git fetch -q --prune origin`. A transport the repository's own configuration
+    /// directs, or one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
     fn fetch(&mut self) -> Result<bool, Refusal>;
     /// The step `git switch -q <branch>`.
     fn switch(&mut self, branch: &str) -> Result<bool, Refusal>;
