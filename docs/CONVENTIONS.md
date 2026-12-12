@@ -82,7 +82,20 @@ skimmed. The design revision drops what prevented nothing
   - a textconv driver;
   - an external diff;
   - `diff.submodule`;
-  - a checked-out submodule.
+  - a checked-out submodule;
+  - a hook the configuration defines by `hook.<name>.command`;
+  - for a step that writes the working tree, a filter that only smudges;
+  - for a step that merges, a merge driver, `merge.default` included;
+  - for a step that writes a commit, a signing program;
+  - for a fetch or a push, `core.askPass`, a credential helper, `core.sshCommand`, an upload or
+    receive pack, and a URL rewrite in the clone's own configuration.
+
+  For a step that writes the working tree, git reads attributes from more places than a checked
+  tree shows. Examples are an ignored or untracked `.gitattributes`, one in a nested repository, and
+  a flag of the index. The author must have such a step read its attributes from one commit,
+  through `--attr-source`, and have its checks read that commit. For `nuc branch`,
+  SEC-branch-merges-through-own-driver, proposed, decides so. Rounds 3 to 6 of the review of
+  `nuc branch ready` each found one more such place before the step did so.
 
   The test must run the command in every form the port calls it, a range of commits and the working
   tree alike. The list of neutralized keys guards only a key whose name is fixed
