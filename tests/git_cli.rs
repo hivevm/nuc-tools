@@ -396,15 +396,16 @@ mod stand_in {
             .expect("the mtime is set");
     }
 
-    /// A `git` in `dir` that appends the arguments of every call beside itself, each call ended by
-    /// [`END`], and runs the real git with them; and the `PATH` that finds it first.
+    /// A `git` in `dir` that appends the environment and the arguments of every call beside itself,
+    /// each call ended by [`END`], and runs the real git with them; and the `PATH` that finds it
+    /// first.
     fn recording_stand_in(dir: &Path) -> String {
         let d = dir.display();
         let git = dir.join("git");
         crate::support::write_script(
             &git,
             &format!(
-                "#!/bin/sh\n{{ for arg in \"$@\"; do printf '%s\\n' \"$arg\"; done; printf '%s\\n' '{END}'; }} >> '{d}/args'\nexec '{}' \"$@\"\n",
+                "#!/bin/sh\n{{ /usr/bin/env; printf '%s\\n' '{END}'; }} >> '{d}/env'\n{{ for arg in \"$@\"; do printf '%s\\n' \"$arg\"; done; printf '%s\\n' '{END}'; }} >> '{d}/args'\nexec '{}' \"$@\"\n",
                 real_git()
             ),
         );
@@ -562,10 +563,64 @@ mod stand_in {
         }
     }
 
-    /// Every call of `nuc branch ready`, `nuc branch drop`, and `nuc check` carries each
-    /// neutralized key, `protocol.allow=never` among them; only the fetches of `nuc branch` allow
-    /// a transport, the scheme of the remote's URL alone, `file` for a local path. Where the
-    /// configuration defines a hook, every call but the one that lists them turns it off.
+    /// Whether a call allows a transport, a `protocol.<name>.allow` beside `protocol.allow=never`.
+    fn allows(call: &[String]) -> bool {
+        call.windows(2).any(|pair| {
+            pair[0] == "-c" && pair[1].starts_with("protocol.") && pair[1] != "protocol.allow=never"
+        })
+    }
+
+    /// Checks the environment of each call against its arguments: no variable outside the
+    /// allowlist, and `SSH_AUTH_SOCK` beside it on the calls that allow a transport alone.
+    fn transport_environments_checked(envs: &[Vec<String>], calls: &[Vec<String>]) {
+        for (env, call) in envs.iter().zip(calls) {
+            let names: Vec<&str> = env
+                .iter()
+                .map(|line| line.split('=').next().unwrap_or_default())
+                .collect();
+            for name in &names {
+                assert!(
+                    ALLOWED.contains(name)
+                        || SHELL_ADDED.contains(name)
+                        || *name == "SSH_AUTH_SOCK",
+                    "git got '{name}', outside the allowlist, in the call {call:?}"
+                );
+            }
+            assert_eq!(
+                names.contains(&"SSH_AUTH_SOCK"),
+                allows(call),
+                "SSH_AUTH_SOCK is passed to the transport alone: {call:?}"
+            );
+        }
+    }
+
+    /// A repository with a ticket on `main`, pushed to a local bare remote beside it, and an
+    /// identity of its own: what `nuc branch claim` claims on a remote.
+    fn claimable(name: &str) -> Fixture {
+        let checkout = Fixture::project(
+            name,
+            crate::support::branch::NO_RULES,
+            crate::support::branch::RELEASE,
+        );
+        checkout
+            .write("docs/plan/s/01-first.md", "# Ticket: first\n")
+            .commit("plan");
+        checkout.git(&["config", "user.name", "Fixture"]);
+        checkout.git(&["config", "user.email", "fixture@example.invalid"]);
+        let origin = checkout.root().join(".git").join("origin.git");
+        let origin = origin.to_str().expect("a UTF-8 path");
+        checkout.git(&["init", "-q", "--bare", "-b", "main", origin]);
+        checkout.git(&["remote", "add", "origin", origin]);
+        checkout.git(&["push", "-q", "origin", "main"]);
+        checkout
+    }
+
+    /// Every call of `nuc branch ready`, `nuc branch drop`, `nuc branch claim`, and `nuc check`
+    /// carries each neutralized key, `protocol.allow=never` among them; only the fetches and the
+    /// push of `nuc branch` allow a transport, the scheme of the remote's URL alone, `file` for a
+    /// local path, and only they get `SSH_AUTH_SOCK` beside the allowlist. No call gets another
+    /// variable of the parent. Where the configuration defines a hook, every call but the one that
+    /// lists them turns it off.
     /// Verifies: SEC-git-cleared-branch-transport
     #[test]
     fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
@@ -581,12 +636,24 @@ mod stand_in {
         diverged
             .checkout
             .git(&["config", "hook.canary.command", "touch canary"]);
+        let claimable = claimable("stand-in-claim");
         for (fixture, args) in [
             (&merged.checkout, &["check"][..]),
             (&diverged.checkout, &["branch", "ready"]),
             (&merged.checkout, &["branch", "drop"]),
+            (
+                &claimable,
+                &["branch", "claim", "docs/plan/s/01-first.md", "origin"],
+            ),
         ] {
-            let output = fixture.nuc_with(&[("PATH", path.as_str())], args);
+            let output = fixture.nuc_with(
+                &[
+                    ("PATH", path.as_str()),
+                    ("SSH_AUTH_SOCK", "/nonexistent/agent"),
+                    ("CANARY_TOKEN", "do-not-pass"),
+                ],
+                args,
+            );
             assert_eq!(
                 output.status.code(),
                 Some(0),
@@ -594,8 +661,10 @@ mod stand_in {
                 stderr(&output)
             );
         }
+        let envs = calls(bin.root(), "env");
         let calls = calls(bin.root(), "args");
-        diffs_checked("check, branch ready, branch drop", &calls);
+        assert_eq!(envs.len(), calls.len());
+        diffs_checked("check, branch ready, branch drop, branch claim", &calls);
         // `nuc` names the root git gives, which resolves a link on the way: macOS keeps the
         // temporary directory behind one, `/var` to `/private/var`.
         let ready_roots = [
@@ -622,23 +691,15 @@ mod stand_in {
                 "the call does not turn the configured hook off: {call:?}"
             );
         }
-        let allowing: Vec<&Vec<String>> = calls
-            .iter()
-            .filter(|call| {
-                call.windows(2).any(|pair| {
-                    pair[0] == "-c"
-                        && pair[1].starts_with("protocol.")
-                        && pair[1] != "protocol.allow=never"
-                })
-            })
-            .collect();
+        transport_environments_checked(&envs, &calls);
+        let allowing: Vec<&Vec<String>> = calls.iter().filter(|call| allows(call)).collect();
+        let commands: Vec<Option<&str>> = allowing.iter().map(|call| command_of(call).0).collect();
         assert_eq!(
-            allowing.len(),
-            2,
+            commands,
+            [Some("fetch"), Some("fetch"), Some("fetch"), Some("push")],
             "the calls that allow a transport: {allowing:?}"
         );
         for fetch in allowing {
-            assert_eq!(command_of(fetch).0, Some("fetch"), "{fetch:?}");
             let allowed: Vec<&String> = fetch
                 .windows(2)
                 .filter(|pair| pair[0] == "-c" && pair[1].starts_with("protocol."))

@@ -227,7 +227,10 @@ golden path and the test pattern an agent copies from are named here.
   checks read the attributes the step applies, and runs no filter driver. Only its fetch and the
   claim's push reach a remote, with the scheme of the remote's URL alone allowed, and none a
   protocol the clone's own configuration allows
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). The rebase of
+  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). They refuse a
+  proxy or a key under `http.` of the clone's own configuration, which would set the route and the
+  trust of the transport, and start no maintenance
+  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The rebase of
   `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
   other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
   each one the branch changed, and a signing program the repository's own configuration names
