@@ -1,0 +1,52 @@
+# Ticket: The command-line contract names `nuc branch`
+
+## What to build
+
+API-command-line-with-sense holds "every command of `nuc`" to one contract for the standard output
+and the exit codes:
+
+- each finding is one line on the standard output, "and nothing else stands there";
+- 0 without a finding, 1 with findings, 2 when it cannot decide.
+
+It names clauses of their own for `nuc measure` and `nuc sense`, not for `nuc branch`. The accepted
+API-branch-commands-change-the-repository decides otherwise for `nuc branch`, and the code follows
+it:
+
+- the standard output carries the script's lines, not findings;
+- exit 1 means refused or stopped, with no finding (`End::Refused` maps to exit 1 in
+  `src/shell/branch.rs`);
+- a refusal of `nuc`'s own ends in a key `[branch/<name>:<reason>]`, a form the contract's key
+  clause does not list.
+
+Two accepted ADRs now say different things about one command. The hand-off of #134 raised the
+question under *Unsure*. A superseding ADR of API-command-line-with-sense adds a clause for
+`nuc branch`, as API-command-line-with-sense itself added one for `nuc sense` when it superseded
+API-command-line-with-measure. The session runs the `propose-adr` skill, whose second step asks the
+human; this revision could not.
+
+## Acceptance criteria
+
+- [ ] Given the record, when the human reads the proposal, then a proposed ADR supersedes
+  API-command-line-with-sense, carries every clause of it, and adds a `nuc branch` clause for the
+  standard output, the exit codes, and the key `[branch/<name>:<reason>]`.
+- [ ] Given the proposal, when `scripts/check-docs.sh` and `scripts/sensor-plain-rules.sh` run,
+  then both pass, and the index row mirrors the ADR's status and *Applies to*.
+- [ ] Given the human's acceptance, when the change lands, then the `Verifies:` markers move by a
+  map as the `propose-adr` skill's step 5 says, and a test of `tests/contract.rs` cites the new
+  clause.
+
+## Read first
+
+- Touches: `docs/adr/`, `docs/adr/README.md`, `tests/contract.rs`
+- API-command-line-with-sense (in full), API-branch-commands-change-the-repository (*Decision*,
+  *Output and exit*), API-command-line-with-measure (how the last supersession was cut)
+- The `propose-adr` skill
+
+## Blocked by
+
+- None (can start immediately)
+
+## Mode
+
+with the human: a proposed ADR waits for the human's acceptance, and its interrogation asks the
+human (NUC-decisions-are-proposed-then-accepted §3).
