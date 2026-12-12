@@ -3383,3 +3383,20 @@ fn branch_drop_refuses_a_submodule_checked_out() {
     );
     assert_eq!(merged.head(), "feat/work");
 }
+
+/// A remote with two URLs fetches from its first, as git does, and is no rewrite.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_drop_fetches_from_the_first_of_two_urls() {
+    let merged = support::branch::Merged::new("branch-two-urls", support::branch::RELEASE);
+    let second = merged.remote.root().join("second.git");
+    merged.checkout.git(&[
+        "config",
+        "--add",
+        "remote.origin.url",
+        second.to_str().expect("UTF-8"),
+    ]);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), DROPPED);
+}

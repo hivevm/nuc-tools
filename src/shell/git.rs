@@ -27,9 +27,12 @@ const SET: &[(&str, &str)] = &[
 /// would start, runs no command the repository's configuration names, such as `core.sshCommand`
 /// (Q-7, Q-11). A diff shows a submodule's change as one line, git's default: `diff.submodule=diff`
 /// or `log` would have it start a git in the submodule, which reads no flag of nuc's diff and
-/// runs the external diff and the textconv drivers the configuration names.
+/// runs the external diff and the textconv drivers the configuration names. A fetch of `nuc branch`
+/// asking for credentials the user's helper does not give would run `core.askPass`, which an
+/// empty value turns off; `GIT_TERMINAL_PROMPT=0` keeps git from asking on the terminal.
 #[cfg(not(windows))]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=/dev/null",
     "diff.submodule=short",
@@ -38,6 +41,7 @@ pub const NEUTRALIZED: &[&str] = &[
 ];
 #[cfg(windows)]
 pub const NEUTRALIZED: &[&str] = &[
+    "core.askPass=",
     "core.fsmonitor=false",
     "core.hooksPath=NUL",
     "diff.submodule=short",
@@ -118,7 +122,8 @@ const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\
 /// (SEC-git-cleared-branch-transport): the repository's own configuration names a credential
 /// helper, an SSH command or variant, an upload or receive pack, a remote helper, or a URL rewrite;
 /// or the remote's URL is rewritten by any configuration. A key of the system or global
-/// configuration is the user's, and stays in effect.
+/// configuration is the user's, and stays in effect, also where a global `includeIf` pulls it from
+/// a file in the working tree: the user chose to include it.
 pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, String> {
     // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
     let (code, out) = status_and_output(
@@ -141,8 +146,11 @@ pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, St
             )));
         }
     }
+    // The first URL of the remote, the one `remote get-url` and the fetch use; `--get` would give
+    // the last.
     let url_key = format!("remote.{remote}.url");
-    let configured = probe(repo, &["config", "--get", &url_key])?;
+    let configured = probe(repo, &["config", "--get-all", &url_key])?
+        .map(|all| all.lines().next().unwrap_or_default().to_owned());
     let resolved = probe(repo, &["remote", "get-url", remote])?;
     if let (Some(configured), Some(resolved)) = (configured, resolved)
         && configured.trim_end() != resolved.trim_end()
