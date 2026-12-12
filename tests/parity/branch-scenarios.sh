@@ -266,3 +266,63 @@ ready_fetch_fails() {
   ready_repo "$1"
   bp_git "$1/repo" remote set-url origin "$1/missing.git"
 }
+
+# claim_repo <dir> — as the plan frontier's self-test builds it for the claim script: main with a
+# plan of three tickets pushed to origin, the checkout on main, with an identity of its own for
+# the commit a claim on the remote writes.
+claim_repo() {
+  local repo="$1/repo"
+  git init -q --bare -b main "$1/origin.git"
+  git init -q -b main "$repo"
+  git -C "$repo" config user.name t
+  git -C "$repo" config user.email t@example.invalid
+  git -C "$repo" config commit.gpgsign false
+  printf '# Fixture\n\n- **Template release:** %s\n' "${BRANCH_RELEASE:-unreleased}" > "$repo/README.md"
+  printf 'minimum = "0.0.0"\nrules = []\n' > "$repo/nuc.toml"
+  printf 'nuc.toml\n' >> "$repo/.git/info/exclude"
+  mkdir -p "$repo/docs/plan/s"
+  printf '# Spec\n' > "$repo/docs/plan/s/spec.md"
+  printf '# Ticket: first\n' > "$repo/docs/plan/s/01-first.md"
+  printf '# Ticket: plain\n' > "$repo/docs/plan/s/02-plain.md"
+  bp_git "$repo" add -A && bp_git "$repo" commit -q -m main
+  bp_git "$repo" remote add origin "$1/origin.git"
+  bp_git "$repo" push -q origin main
+}
+
+claim_ready() { claim_repo "$1"; }
+
+# A ticket on a branch, not yet on main.
+claim_unplanned() {
+  claim_repo "$1"
+  bp_git "$1/repo" switch -q -c plan
+  printf '# Ticket: later\n' > "$1/repo/docs/plan/s/03-later.md"
+  bp_git "$1/repo" add -A && bp_git "$1/repo" commit -q -m plan
+  bp_git "$1/repo" switch -q main
+}
+
+# The branch exists here already: another session of this repository was first.
+claim_held() {
+  claim_repo "$1"
+  bp_git "$1/repo" branch ticket/s/01-first
+}
+
+# A second clone claimed the ticket on the remote first.
+claim_taken() {
+  claim_repo "$1"
+  git clone -q "$1/origin.git" "$1/other"
+  bp_git "$1/other" push -q origin main:refs/heads/ticket/s/01-first
+}
+
+# No local main to claim from without a remote.
+claim_no_main() {
+  claim_repo "$1"
+  bp_git "$1/repo" switch -q -c work
+  bp_git "$1/repo" branch -q -D main
+}
+
+# A remote whose main lacks the ticket the local main has.
+claim_behind() {
+  claim_repo "$1"
+  printf '# Ticket: local\n' > "$1/repo/docs/plan/s/04-local.md"
+  bp_git "$1/repo" add -A && bp_git "$1/repo" commit -q -m local
+}

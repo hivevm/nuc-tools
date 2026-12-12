@@ -11,21 +11,30 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::branch::ready::DRIVER;
-use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, drop, ready};
+use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, claim, drop, ready};
 use crate::config;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, UNDECIDED, git};
 
-/// `nuc branch <name> [--repo <path>]`: the subcommand on the repository that contains `path`, or
-/// the directory `nuc` runs in. `nuc.toml` is judged before the name, as for `nuc sense` (G-5). The
-/// script's `--root` is refused, as is every other argument.
+/// `nuc branch <name> [<argument>...] [--repo <path>]`: the subcommand on the repository that
+/// contains `path`, or the directory `nuc` runs in. `nuc.toml` is judged before the name, as for
+/// `nuc sense` (G-5). Only `claim` takes arguments, its script's ticket and remote. The script's
+/// `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
-    let repo = match options {
-        [] => None,
-        ["--repo", path] => Some(PathBuf::from(path)),
-        _ => return Err(super::usage()),
-    };
+    let mut repo = None;
+    let mut arguments = Vec::new();
+    let mut rest = options.iter();
+    while let Some(&option) = rest.next() {
+        match option {
+            "--repo" if repo.is_none() => {
+                let path = rest.next().ok_or_else(super::usage)?;
+                repo = Some(PathBuf::from(path));
+            }
+            _ if option.starts_with("--") => return Err(super::usage()),
+            _ => arguments.push(option),
+        }
+    }
     let start = match repo {
         Some(repo) => repo,
         None => {
@@ -48,9 +57,19 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         root: &tree.root,
         name: command.name,
     };
-    let outcome = match command.name {
-        name if name == drop::COMMAND.name => drop::run(&mut repo),
-        name if name == ready::COMMAND.name => ready::run(&mut repo),
+    let outcome = match (command.name, arguments.as_slice()) {
+        (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
+        // The script reads an empty ticket where none is named, and refuses it; an empty remote
+        // as none; and it reads no argument past the remote.
+        (name, arguments) if name == claim::COMMAND.name => {
+            let ticket = arguments.first().copied().unwrap_or_default();
+            let remote = arguments
+                .get(1)
+                .copied()
+                .filter(|remote| !remote.is_empty());
+            claim::run(&mut repo, ticket, remote)
+        }
         _ => return Err(super::usage()),
     };
     let mut out = io::stdout();
@@ -64,6 +83,10 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         End::Refused(message) => {
             eprintln!("{}: refused — {message}", command.label);
             FOUND
+        }
+        End::Taken(message) => {
+            eprintln!("{}: {message}", command.label);
+            UNDECIDED
         }
         End::NotDecided(refusal) => {
             eprintln!("nuc: {refusal}");
@@ -249,21 +272,31 @@ impl BranchRepo<'_> {
         self.succeeds(&["merge-base", "--is-ancestor", ancestor, rev])
     }
 
-    /// The fetch of `origin`, with the arguments past `fetch -q`, through the transport the
-    /// remote's URL names (SEC-git-cleared-branch-transport).
-    fn fetch(&self, args: &[&str]) -> Result<bool, Refusal> {
-        if let Some(why) = git::transport_refusal(self.root, "origin").map_err(self.refusal(GIT))? {
-            return Err(self.refusal(TRANSPORT)(why));
-        }
-        let url =
-            git::run(self.root, &["remote", "get-url", "origin"]).map_err(self.refusal(GIT))?;
-        let url = url.trim_end_matches(['\n', '\r']);
-        let scheme = git::transport_scheme(url).ok_or_else(|| {
+    /// The scheme of the transport git takes to `remote`, a remote's name or a URL; refused where
+    /// [`git::transport_url`] refuses the remote, or where nuc does not allow the scheme
+    /// (SEC-git-cleared-branch-transport).
+    fn remote_scheme(&self, remote: &str) -> Result<&'static str, Refusal> {
+        Ok(self.remote_target(remote)?.0)
+    }
+
+    /// The scheme and the URL of [`BranchRepo::remote_scheme`].
+    fn remote_target(&self, remote: &str) -> Result<(&'static str, String), Refusal> {
+        let url = git::transport_url(self.root, remote)
+            .map_err(self.refusal(GIT))?
+            .map_err(self.refusal(TRANSPORT))?;
+        let scheme = git::transport_scheme(&url).ok_or_else(|| {
             self.refusal(TRANSPORT)(format!(
-                "origin: the URL '{url}' names a transport nuc does not allow; it allows https, \
+                "{remote}: the URL '{url}' names a transport nuc does not allow; it allows https, \
                  ssh, and file"
             ))
         })?;
+        Ok((scheme, url))
+    }
+
+    /// The fetch of `origin`, with the arguments past `fetch -q`, through the transport the
+    /// remote's URL names (SEC-git-cleared-branch-transport).
+    fn fetch(&self, args: &[&str]) -> Result<bool, Refusal> {
+        let scheme = self.remote_scheme("origin")?;
         let mut all = vec!["fetch", "-q"];
         all.extend(args);
         all.extend(["--no-recurse-submodules", "origin"]);
@@ -386,6 +419,131 @@ impl ready::Repo for BranchRepo<'_> {
         // path a directory rename would move it to is one no check asks.
         config.push("merge.directoryRenames=false".to_owned());
         self.writing_step(onto, DRIVER, config, &["rebase", "-q", onto])
+    }
+}
+
+impl claim::Repo for BranchRepo<'_> {
+    fn has_branch(&mut self, branch: &str) -> Result<bool, Refusal> {
+        self.succeeds(&[
+            "show-ref",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ])
+    }
+    fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
+        BranchRepo::commit(self, rev)
+    }
+    fn fetch_main(&mut self, remote: &str) -> Result<bool, Refusal> {
+        let scheme = self.remote_scheme(remote)?;
+        git::transport_step(
+            self.root,
+            scheme,
+            &["fetch", "-q", "--no-recurse-submodules", remote, "main"],
+        )
+        .map_err(self.refusal(GIT))
+    }
+    fn holds(&mut self, commit: &str, path: &str) -> Result<bool, Refusal> {
+        self.succeeds(&["cat-file", "-e", &format!("{commit}:{path}")])
+    }
+    fn identified(&mut self) -> Result<bool, Refusal> {
+        self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
+    }
+    fn signer(&mut self) -> Result<Option<String>, Refusal> {
+        // The push signs a certificate where push.gpgSign asks it, `true` or `if-asked`, and the
+        // remote offers one; commit-tree signs nothing by the configuration. A key without a value
+        // is true, as git reads it, and `git config --get` prints it empty.
+        let Some(value) = git::probe(self.root, &["config", "--get", "push.gpgSign"])
+            .map_err(self.refusal(GIT))?
+        else {
+            return Ok(None);
+        };
+        let value = value.trim().to_ascii_lowercase();
+        if matches!(value.as_str(), "false" | "no" | "off" | "0") {
+            return Ok(None);
+        }
+        git::local_key(self.root, git::SIGNING_KEYS).map_err(self.refusal(GIT))
+    }
+    fn nonce(&mut self) -> String {
+        use std::hash::BuildHasher;
+        // The keys of a RandomState derive from a seed the process draws from the system's random
+        // source, so its hash of nothing is sixteen hexadecimal digits no other run gives, as the
+        // script's eight bytes of /dev/urandom are, without a read of a file outside the
+        // repository.
+        let random = std::collections::hash_map::RandomState::new().hash_one(());
+        format!("{random:016x}")
+    }
+    fn claim_commit(
+        &mut self,
+        base: &str,
+        subject: &str,
+        trailer: &str,
+    ) -> Result<Option<String>, Refusal> {
+        let tree = format!("{base}^{{tree}}");
+        let (code, out) = git::status_and_output(
+            self.root,
+            &[
+                "commit-tree",
+                &tree,
+                "-p",
+                base,
+                "-m",
+                subject,
+                "-m",
+                trailer,
+            ],
+        )
+        .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then(|| {
+            String::from_utf8_lossy(&out)
+                .trim_end_matches(['\n', '\r'])
+                .to_owned()
+        }))
+    }
+    fn push_claim(&mut self, remote: &str, commit: &str, branch: &str) -> Result<bool, Refusal> {
+        let (scheme, url) = self.remote_target(remote)?;
+        if let Some(why) = git::push_refusal(self.root, remote, &url).map_err(self.refusal(GIT))? {
+            return Err(self.refusal(TRANSPORT)(why));
+        }
+        let lease = format!("--force-with-lease=refs/heads/{branch}:");
+        let refspec = format!("{commit}:refs/heads/{branch}");
+        // The branch and nothing else: no tag push.followTags would add, which the script's push
+        // would; and, beside the submodule.recurse=false of every step, which already overrides
+        // push.recurseSubmodules, no submodule, whose own configuration git would run.
+        let mut args = vec![
+            "push",
+            "--quiet",
+            "--no-verify",
+            "--no-follow-tags",
+            "--no-recurse-submodules",
+        ];
+        args.extend([lease.as_str(), remote, refspec.as_str()]);
+        git::transport_step(self.root, scheme, &args).map_err(self.refusal(GIT))
+    }
+    fn remote_has(&mut self, remote: &str, branch: &str) -> Result<bool, Refusal> {
+        let scheme = self.remote_scheme(remote)?;
+        // A fetch of the branch alone, as only a fetch and a push reach a remote. An empty refmap
+        // keeps it from updating a remote-tracking ref, and `--no-tags` from fetching a tag a
+        // tagOpt asks for, so that it changes no ref, as the script's ls-remote does not; it writes
+        // FETCH_HEAD alone.
+        let head = format!("refs/heads/{branch}");
+        git::transport_quiet(
+            self.root,
+            scheme,
+            &[
+                "fetch",
+                "-q",
+                "--refmap=",
+                "--no-tags",
+                "--no-recurse-submodules",
+                remote,
+                &head,
+            ],
+        )
+        .map_err(self.refusal(GIT))
+    }
+    fn create(&mut self, branch: &str, commit: &str) -> Result<bool, Refusal> {
+        self.step(&["branch", branch, commit])
     }
 }
 

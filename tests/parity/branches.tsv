@@ -38,3 +38,17 @@ ready	ready_no_main	-
 ready	ready_no_remote	-
 ready	ready_fetch_fails	-
 ready	ready_ready	--bogus
+claim	claim_ready	docs/plan/s/01-first.md
+claim	claim_ready	docs/plan/s/01-first.md origin
+claim	claim_ready	docs/plan/s/spec.md
+claim	claim_ready	docs/plan/s/1-first.md origin
+claim	claim_ready	-
+claim	claim_unplanned	docs/plan/s/03-later.md
+claim	claim_unplanned	docs/plan/s/03-later.md origin
+claim	claim_held	docs/plan/s/01-first.md
+claim	claim_held	docs/plan/s/01-first.md origin
+claim	claim_taken	docs/plan/s/01-first.md origin
+claim	claim_taken	docs/plan/s/02-plain.md origin
+claim	claim_no_main	docs/plan/s/01-first.md
+claim	claim_behind	docs/plan/s/04-local.md
+claim	claim_behind	docs/plan/s/04-local.md origin
