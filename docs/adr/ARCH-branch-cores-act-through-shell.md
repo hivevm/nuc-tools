@@ -49,9 +49,10 @@ trait, which the shell alone implements.
   decides; the filter and the release are among them. Each is a question the core asks before the
   step that would write what it guards. The release is asked before every step. A filter is asked
   before the first step for the paths the index tracks. It is asked again before the first step
-  that writes the working tree, for the paths that step writes, which a fetch may have brought. A
-  refusal after a fetch leaves the remote-tracking refs the fetch moved, as the script's own
-  refusals after its fetch do.
+  that writes the working tree. Then it covers every path those steps write, by the attributes of
+  each tree they check out. A fetch may have brought them. A write here is a
+  write of a path of the working tree; a fetch writes none. A refusal after a fetch leaves the
+  remote-tracking refs the fetch moved, as the script's own refusals after its fetch do.
 - **Shell:** the shell implements the trait through `shell::git`, under the guards of
   [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md). It decides nothing of
   the order or the outcome. It prints the lines the core returns, then the refusal, and exits with
