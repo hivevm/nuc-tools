@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-12
 - **Deciders:** Markus Brigl
-- **Applies to:** every step of `nuc branch` that merges the content of a path, such as the rebase of `nuc branch ready`, the merge drivers the repository's attributes and configuration name for it, the driver `nuc` passes in their place, the refusal `:driver`, and their tests; every step of `nuc branch` that writes the working tree, for where it reads its attributes
+- **Applies to:** every step of `nuc branch` that merges the content of a path, such as the rebase of `nuc branch ready`, the merge drivers the repository's attributes and configuration name for it, the driver `nuc` passes in their place, the refusal `:driver`, and their tests; every step of `nuc branch` that writes the working tree, for where it reads its attributes; the commit and the push of `nuc branch claim`, for the push's signer and the commit's committer
 
 ## Context
 
@@ -64,10 +64,12 @@ refuse every other merge driver a path it merges would run.
   renamed stays at its own path, rather than move to one no check asks.
 - **Built-in drivers:** `text`, `binary`, `union`, and a driver no configuration gives a command
   run no command, and pass.
-- **The signer:** a step that writes commits would run the program that signs them. Where the
-  repository's own configuration names it, `gpg.program`, `gpg.<format>.program`, or
-  `gpg.ssh.defaultKeyCommand`, the step is not decided: exit 2, key `[branch/<name>:sign]`. The
-  system's and the user's global configuration stay in effect.
+- **The signer:** a step that writes commits, or pushes them under a certificate, would run the
+  program that signs them. Where the repository's own configuration names it, `gpg.program`,
+  `gpg.<format>.program`, or `gpg.ssh.defaultKeyCommand`, the step is not decided: exit 2, key
+  `[branch/<name>:sign]`. The claim, whose commit git signs by no configuration, is not decided
+  only where `push.gpgSign` asks git to sign its push, `if-asked` included. The system's and the
+  user's global configuration stay in effect.
 - **The committer:** `nuc` passes no identity of the environment, so the commits the step writes
   take theirs from the configuration. Where git knows none, `git var GIT_COMMITTER_IDENT`, the step
   is not decided before it writes: exit 2, key `[branch/<name>:identity]`.
@@ -160,3 +162,8 @@ must check the following:
   ready` exits 2 with `[branch/ready:sign]`, and the canary is not created.
 - The configuration sets `user.useConfigOnly` and names no committer. `nuc branch ready` exits 2
   with `[branch/ready:identity]` and leaves `HEAD` as it was.
+- The same holds for the claim of `nuc branch claim` on a remote. Without a committer it exits 2
+  with `[branch/claim:identity]`. Where `push.gpgSign` is on, the remote offers a certificate, and
+  a `gpg.program` of the repository's own configuration writes a canary, it exits 2 with
+  `[branch/claim:sign]`. Nothing is pushed, and the canary is not created. With that program and
+  nothing asking to sign, the claim goes through.
