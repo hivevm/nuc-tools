@@ -91,10 +91,13 @@ pub fn transport_scheme(url: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether git for `args` on `repo` exits 0, its standard output and error passed on: a step of
-/// `nuc branch` that changes the repository (ARCH-branch-cores-act-through-shell).
-pub fn step(repo: &Path, args: &[&str]) -> Result<bool, String> {
-    passed_on(command(repo, &stepped(args))?)
+/// Whether git for `args` on `repo`, each key of `config` set with `-c`, exits 0, its standard
+/// output and error passed on: a step of `nuc branch` that changes the repository
+/// (ARCH-branch-cores-act-through-shell).
+pub fn step(repo: &Path, config: &[&str], args: &[&str]) -> Result<bool, String> {
+    let mut all: Vec<&str> = config.iter().flat_map(|key| ["-c", key]).collect();
+    all.extend(args);
+    passed_on(command(repo, &stepped(&all))?)
 }
 
 /// The arguments of a step, with the submodules left alone: `submodule.recurse` set by the
@@ -118,6 +121,42 @@ pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, 
 /// or rewrite where it goes, as `git config --get-regexp` matches them, lower-cased.
 const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|remote\..*\.(uploadpack|receivepack|vcs)|url\..*\.(pushinsteadof|insteadof))$";
 
+/// The scope and the key of each entry of the configuration whose key `pattern` matches, as
+/// `git config --show-scope --get-regexp` lists them, the key lower-cased.
+fn scoped_keys(repo: &Path, pattern: &str) -> Result<Vec<(String, String)>, String> {
+    // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
+    let (code, out) =
+        status_and_output(repo, &["config", "--show-scope", "--get-regexp", pattern])?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    Ok(String::from_utf8_lossy(&out)
+        .lines()
+        .map(|line| {
+            let (scope, rest) = line.split_once('\t').unwrap_or(("", line));
+            let key = rest.split(' ').next().unwrap_or_default();
+            (scope.to_owned(), key.to_owned())
+        })
+        .collect())
+}
+
+/// Whether a scope is the repository's own configuration rather than the user's or the system's.
+fn own_scope(scope: &str) -> bool {
+    matches!(scope, "local" | "worktree" | "command")
+}
+
+/// The keys that name the program that signs a commit, as `git config --get-regexp` matches them.
+pub const SIGNING_KEYS: &str = r"^(gpg\.program|gpg\..*\.program|gpg\.ssh\.defaultkeycommand)$";
+
+/// The first key `pattern` matches that the repository's own configuration sets, none where none
+/// is; a key of the system or global configuration is the user's.
+pub fn local_key(repo: &Path, pattern: &str) -> Result<Option<String>, String> {
+    Ok(scoped_keys(repo, pattern)?
+        .into_iter()
+        .find(|(scope, _)| own_scope(scope))
+        .map(|(_, key)| key))
+}
+
 /// Why the fetch or the push of `nuc branch` through `remote` is not decided, none where it is
 /// (SEC-git-cleared-branch-transport): the repository's own configuration names a credential
 /// helper, an SSH command or variant, an upload or receive pack, a remote helper, or a URL rewrite;
@@ -125,29 +164,14 @@ const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\
 /// configuration is the user's, and stays in effect, also where a global `includeIf` pulls it from
 /// a file in the working tree: the user chose to include it.
 pub fn transport_refusal(repo: &Path, remote: &str) -> Result<Option<String>, String> {
-    // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
-    let (code, out) = status_and_output(
-        repo,
-        &["config", "--show-scope", "--get-regexp", TRANSPORT_KEYS],
-    )?;
-    if code > 1 {
-        return Err("git config --get-regexp failed".to_owned());
-    }
-    let out = String::from_utf8_lossy(&out);
-    for line in out.lines() {
-        let (scope, rest) = line.split_once('\t').unwrap_or(("", line));
-        let key = rest.split(' ').next().unwrap_or_default();
-        let ours = matches!(scope, "local" | "worktree" | "command");
-        let vcs = key == format!("remote.{remote}.vcs");
-        if ours || vcs {
+    for (scope, key) in scoped_keys(repo, TRANSPORT_KEYS)? {
+        if own_scope(&scope) || key == format!("remote.{remote}.vcs") {
             return Ok(Some(format!(
                 "{key}: the {scope} configuration names a command or a rewrite of the transport, \
                  which nuc does not run; only the system and global configuration's stay in effect"
             )));
         }
     }
-    // The first URL of the remote, the one `remote get-url` and the fetch use; `--get` would give
-    // the last.
     let url_key = format!("remote.{remote}.url");
     let configured = probe(repo, &["config", "--get-all", &url_key])?
         .map(|all| all.lines().next().unwrap_or_default().to_owned());
@@ -203,8 +227,64 @@ pub fn command(repo: &Path, args: &[&str]) -> Result<Command, String> {
         refuse_promisor(repo)?;
     }
     let mut git = bare(repo, blocks);
+    for name in configured_hooks(repo, blocks)? {
+        git.arg("-c").arg(format!("hook.{name}.enabled=false"));
+    }
     git.args(args).stdin(Stdio::null());
     Ok(git)
+}
+
+/// The names of the hooks the configuration defines, `hook.<name>.command`, each of which a git
+/// from 2.54.0 on runs on its events whatever `core.hooksPath` says; every call turns each off
+/// with `hook.<name>.enabled=false` (Q-7). Asked once a run for each repository: no step of `nuc`
+/// writes the configuration, so the names stay those of the first call. A name that holds a `=`,
+/// which `-c` would split there, is not decided, and so is a `git config` that fails otherwise
+/// than by finding no key.
+fn configured_hooks(repo: &Path, blocks: bool) -> Result<Vec<String>, String> {
+    static ASKED: Mutex<Vec<(PathBuf, Vec<String>)>> = Mutex::new(Vec::new());
+    let mut asked = ASKED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, names)) = asked.iter().find(|(known, _)| known == repo) {
+        return Ok(names.clone());
+    }
+    let output = bare(repo, blocks)
+        .args([
+            "config",
+            "-z",
+            "--name-only",
+            "--get-regexp",
+            r"^hook\..*\.command$",
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("git could not be run ({e}) — install git and put it on the PATH"))?;
+    if !matches!(output.status.code(), Some(0 | 1)) {
+        return Err(format!(
+            "git config could not list the hooks the configuration defines: {} — not decided",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let mut names = Vec::new();
+    for key in output.stdout.split(|&b| b == 0) {
+        let Some(name) = key
+            .strip_prefix(b"hook.")
+            .and_then(|rest| rest.strip_suffix(b".command"))
+        else {
+            continue;
+        };
+        let name = String::from_utf8_lossy(name).into_owned();
+        if name.contains('=') {
+            return Err(format!(
+                "hook.{name}.command: a hook whose name nuc cannot turn off — not decided"
+            ));
+        }
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    asked.push((repo.to_path_buf(), names.clone()));
+    Ok(names)
 }
 
 /// git with the cleared environment, the repository, and the neutralized keys, its arguments to
@@ -235,11 +315,112 @@ fn cleared() -> Command {
     git
 }
 
-/// Whether the git on the `PATH` knows `--no-lazy-fetch`, asked once a run: `git --version`, read
-/// as its first three numbers, as git for Windows and Apple's git print them too.
+/// Whether the git on the `PATH` knows `--no-lazy-fetch`.
 fn blocks_lazy_fetch() -> Result<bool, String> {
-    static BLOCKS: OnceLock<Result<bool, String>> = OnceLock::new();
-    BLOCKS
+    Ok(version()? >= NO_LAZY_FETCH)
+}
+
+/// The first release of git whose `--attr-source` a rebase runs under: 2.41.0 brought the option,
+/// and 2.43.0 the fix of merge-ort under it.
+const ATTR_SOURCE: (u64, u64, u64) = (2, 43, 0);
+
+/// Why the git on the `PATH` cannot have a step of `nuc branch` read its attributes from one
+/// commit: a git before [`ATTR_SOURCE`]. None where it can (SEC-branch-merges-through-own-driver).
+pub fn attr_source_lacking() -> Result<Option<String>, String> {
+    let found = version()?;
+    if found >= ATTR_SOURCE {
+        return Ok(None);
+    }
+    let (major, minor, patch) = found;
+    let (at_major, at_minor, at_patch) = ATTR_SOURCE;
+    Ok(Some(format!(
+        "git {major}.{minor}.{patch} reads attributes from the working tree and the index, which \
+         nuc does not check; git {at_major}.{at_minor}.{at_patch} and later read them from one \
+         commit"
+    )))
+}
+
+/// The option that has the step of `nuc branch` read its attributes from the commit `rev` names,
+/// never from the index or the working tree; not decided for a git before [`ATTR_SOURCE`], which
+/// lacks it (SEC-branch-merges-through-own-driver).
+pub fn attr_source(root: &Path, rev: &str) -> Result<String, String> {
+    if let Some(why) = attr_source_lacking()? {
+        return Err(format!("{why} — not decided"));
+    }
+    let oid = run(
+        root,
+        &["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")],
+    )?;
+    Ok(format!(
+        "--attr-source={}",
+        oid.trim_end_matches(['\n', '\r'])
+    ))
+}
+
+/// The filter drivers a step of `nuc branch` may run as it writes or hashes a file: those any
+/// entry of the configuration gives a `clean`, `smudge`, or `process` command that is not empty.
+fn writing_filters(root: &Path) -> Result<std::collections::BTreeSet<Vec<u8>>, String> {
+    // `<key> LF <value> NUL` for each key; none, and exit 1, where the configuration has none.
+    let (code, config) = status_and_output(root, &["config", "-z", "--get-regexp", r"^filter\."])?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    let mut active = std::collections::BTreeSet::new();
+    for entry in config.split(|&b| b == 0).filter(|e| !e.is_empty()) {
+        let Some(at) = entry.iter().position(|&b| b == b'\n') else {
+            continue;
+        };
+        let (key, value) = (&entry[..at], &entry[at + 1..]);
+        let Some(rest) = key.strip_prefix(b"filter.") else {
+            continue;
+        };
+        let Some(dot) = rest.iter().rposition(|&b| b == b'.') else {
+            continue;
+        };
+        let (name, variable) = (&rest[..dot], &rest[dot + 1..]);
+        if matches!(variable, b"clean" | b"smudge" | b"process") && !value.is_empty() {
+            active.insert(name.to_vec());
+        }
+    }
+    Ok(active)
+}
+
+/// The keys a step of `nuc branch` sets so that no filter driver runs, each emptied and not
+/// required: a path the checks before it found under none may still be one only the step names,
+/// such as the path merge-ort moves a side of a conflict to (Q-7). A driver whose name holds a
+/// `=`, which `-c` would split there, or is no UTF-8, is not decided.
+pub fn quiet_filters(root: &Path) -> Result<Vec<String>, String> {
+    let mut keys = Vec::new();
+    for name in writing_filters(root)? {
+        let Some(name) = String::from_utf8(name.clone())
+            .ok()
+            .filter(|name| !name.contains('='))
+        else {
+            return Err(format!(
+                "'{}': a filter driver whose name nuc cannot neutralize — not decided",
+                String::from_utf8_lossy(&name)
+            ));
+        };
+        for key in ["clean=", "smudge=", "process=", "required=false"] {
+            keys.push(format!("filter.{name}.{key}"));
+        }
+    }
+    Ok(keys)
+}
+
+/// The paths of the tree `rev` names, each ended by a NUL.
+pub fn tree_paths(root: &Path, rev: &str) -> Result<Vec<u8>, String> {
+    run_bytes(
+        root,
+        &["ls-tree", "-r", "-z", "--full-tree", "--name-only", rev],
+    )
+}
+
+/// The version of the git on the `PATH`, asked once a run: `git --version`, read as its first
+/// three numbers, as git for Windows and Apple's git print them too.
+fn version() -> Result<(u64, u64, u64), String> {
+    static VERSION: OnceLock<Result<(u64, u64, u64), String>> = OnceLock::new();
+    VERSION
         .get_or_init(|| {
             let mut git = cleared();
             git.arg("--version").stdin(Stdio::null());
@@ -247,9 +428,8 @@ fn blocks_lazy_fetch() -> Result<bool, String> {
                 format!("git could not be run ({e}) — install git and put it on the PATH")
             })?;
             let text = String::from_utf8_lossy(&output.stdout);
-            let version = parse_version(&text)
-                .ok_or_else(|| format!("git --version wrote '{}' — not decided", text.trim()))?;
-            Ok(version >= NO_LAZY_FETCH)
+            parse_version(&text)
+                .ok_or_else(|| format!("git --version wrote '{}' — not decided", text.trim()))
         })
         .clone()
 }
@@ -664,16 +844,22 @@ pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// The first of `paths`, each ended by a NUL, under an active filter, by the attributes of the
-/// working tree or, where `source` names one, of that tree-ish, as `git check-attr --source` reads
-/// them; none where no path is. As for [`filters`], a value `set` counts where a driver of that
-/// name is active.
+/// The first of `paths`, each ended by a NUL, under a filter git may run on it; none where no path
+/// is. Where `source` names a tree-ish, by its attributes, as `git check-attr --source` reads them,
+/// for a step that writes: a driver with a `clean`, `smudge`, or `process` command counts. Without
+/// one, by the attributes of the working tree, for the status that hashes: a driver with a `clean`
+/// or `process` command counts, as [`active_filters`] reads them. As for [`filters`], a value
+/// `set` counts where a driver of that name is active.
 pub fn first_filtered(
     root: &Path,
     paths: &[u8],
     source: Option<&str>,
 ) -> Result<Option<Vec<u8>>, String> {
-    let active = active_filters(root)?;
+    let active = if source.is_some() {
+        writing_filters(root)?
+    } else {
+        active_filters(root)?
+    };
     if active.is_empty() || paths.is_empty() {
         return Ok(None);
     }
@@ -689,6 +875,110 @@ pub fn first_filtered(
         [path, _, value] if active.contains(*value) => Some(path.to_vec()),
         _ => None,
     }))
+}
+
+/// The command the template's contributing guide sets for the ADR-index merge driver
+/// (SEC-branch-merges-through-own-driver).
+pub const TEMPLATE_MERGE_DRIVER: &str = ".githooks/merge-adr-index %O %A %B %S %X %Y";
+
+/// The merge drivers the configuration gives a command, by name, with the command.
+fn merge_drivers(root: &Path) -> Result<std::collections::BTreeMap<Vec<u8>, Vec<u8>>, String> {
+    // `<key> LF <value> NUL` for each key; none, and exit 1, where the configuration has none.
+    let (code, config) = status_and_output(
+        root,
+        &["config", "-z", "--get-regexp", r"^merge\..*\.driver$"],
+    )?;
+    if code > 1 {
+        return Err("git config --get-regexp failed".to_owned());
+    }
+    let mut drivers = std::collections::BTreeMap::new();
+    for entry in config.split(|&b| b == 0) {
+        let Some(newline) = entry.iter().position(|&b| b == b'\n') else {
+            continue;
+        };
+        let (key, command) = (&entry[..newline], &entry[newline + 1..]);
+        let name = key
+            .strip_prefix(b"merge.")
+            .and_then(|rest| rest.strip_suffix(b".driver"));
+        match name {
+            Some(name) if !command.is_empty() => {
+                drivers.insert(name.to_vec(), command.to_vec());
+            }
+            // The last entry of a name decides, an empty one included.
+            Some(name) => {
+                drivers.remove(name);
+            }
+            None => {}
+        }
+    }
+    Ok(drivers)
+}
+
+/// Why one of `paths`, each ended by a NUL, would run a merge driver of the configuration that is
+/// not the template's ADR-index driver, by the attributes of the working tree or of each tree-ish
+/// of `sources`; none where none would (SEC-branch-merges-through-own-driver). A path whose
+/// attributes name no driver gets the one `merge.default` names, as git gives it.
+pub fn foreign_driver(
+    root: &Path,
+    paths: &[u8],
+    sources: &[Option<&str>],
+) -> Result<Option<String>, String> {
+    let drivers = merge_drivers(root)?;
+    if drivers.is_empty() || paths.is_empty() {
+        return Ok(None);
+    }
+    let default = probe(root, &["config", "--get", "merge.default"])?
+        .map(|name| name.trim_end_matches(['\n', '\r']).as_bytes().to_vec());
+    for source in sources {
+        let mut args = vec!["check-attr", "-z", "--stdin"];
+        if let Some(source) = source {
+            args.extend(["--source", source]);
+        }
+        args.push("merge");
+        let attrs = run_bytes_with_input(root, &args, paths)?;
+        // `<path> NUL merge NUL <value> NUL` for each path.
+        let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
+        for entry in fields.chunks(3) {
+            let [path, _, value] = entry else {
+                continue;
+            };
+            let value = match (*value, &default) {
+                (b"unspecified", Some(default)) => default.as_slice(),
+                (value, _) => value,
+            };
+            let Some(command) = drivers.get(value) else {
+                continue;
+            };
+            if value == b"adr-index" && command.as_slice() == TEMPLATE_MERGE_DRIVER.as_bytes() {
+                continue;
+            }
+            return Ok(Some(format!(
+                "{}: its attributes name the merge driver '{}', whose command '{}' git would run",
+                String::from_utf8_lossy(path),
+                String::from_utf8_lossy(value),
+                String::from_utf8_lossy(command)
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// The keys a step that merges sets so that the template's ADR-index driver runs as this `nuc`,
+/// `nuc hook merge-adr-index`, where the configuration sets the template's command for it; none
+/// where it does not (SEC-branch-merges-through-own-driver). The path is quoted for the shell git
+/// runs the driver in.
+pub fn own_merge_driver(root: &Path) -> Result<Vec<String>, String> {
+    let drivers = merge_drivers(root)?;
+    if drivers.get(b"adr-index".as_slice()).map(Vec::as_slice)
+        != Some(TEMPLATE_MERGE_DRIVER.as_bytes())
+    {
+        return Ok(Vec::new());
+    }
+    let exe = env::current_exe().map_err(|e| format!("the path of nuc is unknown: {e}"))?;
+    let exe = exe.to_string_lossy().replace('\'', r"'\''");
+    Ok(vec![format!(
+        "merge.adr-index.driver='{exe}' hook merge-adr-index %O %A %B %S %X %Y"
+    )])
 }
 
 /// How a tracked path under an active filter may differ from the index to a git that runs the
@@ -796,7 +1086,7 @@ fn mtime_secs(path: &Path) -> Option<u64> {
 
 /// The path of the repository's file at `relative`, as git names it; none where the platform cannot
 /// spell it.
-fn relative_path(root: &Path, relative: &[u8]) -> Option<PathBuf> {
+pub fn relative_path(root: &Path, relative: &[u8]) -> Option<PathBuf> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;

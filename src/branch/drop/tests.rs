@@ -10,6 +10,7 @@ struct Fake {
     submodule: Option<&'static str>,
     filtered_tracked: Option<&'static str>,
     filtered_targets: Option<&'static str>,
+    unpinned: Option<&'static str>,
     clean: bool,
     origin: bool,
     fetches: bool,
@@ -31,6 +32,7 @@ impl Default for Fake {
             submodule: None,
             filtered_tracked: None,
             filtered_targets: None,
+            unpinned: None,
             clean: true,
             origin: true,
             fetches: true,
@@ -62,6 +64,9 @@ impl Repo for Fake {
     }
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         Ok(self.submodule.map(str::to_owned))
+    }
+    fn unpinned(&mut self) -> Result<Option<String>, Refusal> {
+        Ok(self.unpinned.map(str::to_owned))
     }
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal> {
         let path = if targets.is_empty() {
@@ -355,15 +360,21 @@ fn a_filter_on_a_tracked_path_or_a_submodule_is_refused_before_any_step() {
 #[test]
 fn a_filter_on_a_path_the_switch_would_write_is_refused_before_the_switch() {
     for main in [true, false] {
-        let (outcome, steps) = drop(Fake {
-            filtered_targets: Some("big.bin"),
-            main,
-            ..Fake::default()
-        });
-        let refusal = outcome.expect_err("not decided");
-        assert_eq!(refusal.reason, FILTER);
-        assert!(refusal.message.starts_with("big.bin: "));
-        assert_eq!(steps, ["fetch"]);
+        for (filtered, unpinned, start) in [
+            (Some("big.bin"), None, "big.bin: "),
+            (None, Some("git 2.42.0 reads"), "git 2.42.0 reads"),
+        ] {
+            let (outcome, steps) = drop(Fake {
+                filtered_targets: filtered,
+                unpinned,
+                main,
+                ..Fake::default()
+            });
+            let refusal = outcome.expect_err("not decided");
+            assert_eq!(refusal.reason, FILTER);
+            assert!(refusal.message.starts_with(start), "{}", refusal.message);
+            assert_eq!(steps, ["fetch"]);
+        }
     }
 }
 

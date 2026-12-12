@@ -6,6 +6,7 @@
 //! nothing.
 
 pub mod drop;
+pub mod ready;
 
 use std::fmt;
 
@@ -24,9 +25,11 @@ pub struct Command {
 }
 
 /// Every subcommand `nuc branch` knows.
-pub const ALL: &[Command] = &[drop::COMMAND];
+pub const ALL: &[Command] = &[drop::COMMAND, ready::COMMAND];
 
-/// The reason every subcommand refuses a tree whose release has no such script with.
+/// The reason a subcommand refuses with where the tree's release is before the earliest whose
+/// script it acts as: one without the script, or one whose script does what the subcommand does
+/// not.
 pub const RELEASE: &str = "release";
 
 /// The reason a subcommand refuses with where an active filter covers a path it would write.
@@ -87,7 +90,8 @@ pub fn find(name: &str) -> Option<&'static Command> {
 }
 
 /// The release a subcommand acts as: the one the README names, or the newest `nuc` knows where it
-/// names none or `unreleased`; refused where that release has no such script.
+/// names none or `unreleased`; refused where that release is before the earliest whose script the
+/// subcommand acts as.
 pub fn release(command: &Command, carried: Option<Carried>) -> Result<Version, Refusal> {
     let newest = *rules::RELEASES.last().expect("nuc knows a release");
     let release = match carried {
@@ -129,6 +133,7 @@ mod tests {
     #[test]
     fn every_subcommand_is_found_by_its_name() {
         assert!(find("drop").is_some());
-        assert!(find("ready").is_none());
+        assert!(find("ready").is_some());
+        assert!(find("claim").is_none());
     }
 }

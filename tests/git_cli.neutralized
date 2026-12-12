@@ -1,7 +1,9 @@
 # The configuration keys every git call of nuc sets with '-c' (SEC-git-cleared-branch-transport),
 # read by tests/git_cli.rs. A key that makes a git command nuc starts using run another command
 # joins the list in the change that starts using that command. The values are those on Linux and
-# macOS, where the test runs.
+# macOS, where the test runs. Besides them, each call but the one that lists them sets
+# hook.<name>.enabled=false for each hook.<name>.command the configuration defines, which the test
+# checks on a hook of its own.
 core.askPass=
 core.fsmonitor=false
 core.hooksPath=/dev/null

@@ -125,3 +125,144 @@ drop_fetch_fails() {
   drop_repo "$1"
   bp_git "$1/repo" remote set-url origin "$1/missing.git"
 }
+
+# ready_id <slug> — the identifier of an ADR of the new form, assembled so that the documentation
+# check reads no reference into this repository.
+ready_id() { printf '%s-%s' OPS "$1"; }
+
+# ready_adr <file> <identifier> — one ADR.
+ready_adr() {
+  { echo "# $2: decision"; echo; echo "- **Status:** 🟡 proposed"
+    echo; echo "## Decision"; echo; echo "We will."; } > "$1"
+}
+
+# ready_repo <dir> [conflict] — as the readiness script's self-test builds it: main with one ADR
+# pushed to origin, the branch feat/work with another, and origin's main gaining a third
+# meanwhile, each adding a row to the ADR index, which the template's merge driver merges. The
+# driver and the attributes are those of the template tree BRANCH_TREE, the driver configured as
+# its contributing guide says. A note both sides change makes the take-up conflict when the second
+# argument is 'conflict'.
+ready_repo() {
+  local repo="$1/repo" first work second
+  first="$(ready_id first)" work="$(ready_id work)" second="$(ready_id second)"
+  git init -q --bare -b main "$1/origin.git"
+  git init -q -b main "$repo"
+  git -C "$repo" config user.name t
+  git -C "$repo" config user.email t@example.invalid
+  git -C "$repo" config commit.gpgsign false
+  git -C "$repo" config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'
+  printf '# Fixture\n\n- **Template release:** %s\n' "${BRANCH_RELEASE:-unreleased}" > "$repo/README.md"
+  printf 'minimum = "0.0.0"\nrules = []\n' > "$repo/nuc.toml"
+  printf 'nuc.toml\n' >> "$repo/.git/info/exclude"
+  mkdir -p "$repo/.githooks" "$repo/docs/adr"
+  cp "${BRANCH_TREE:?}/.gitattributes" "$repo/.gitattributes"
+  cp "$BRANCH_TREE/.githooks/merge-adr-index" "$repo/.githooks/merge-adr-index"
+  ready_adr "$repo/docs/adr/$first.md" "$first"
+  printf '| ADR |\n|-----|\n| [%s](%s.md) |\n' "$first" "$first" > "$repo/docs/adr/README.md"
+  echo "note" > "$repo/note.md"
+  bp_git "$repo" add -A && bp_git "$repo" commit -q -m main
+  bp_git "$repo" remote add origin "$1/origin.git"
+  bp_git "$repo" push -q origin main
+
+  bp_git "$repo" switch -q -c feat/work
+  ready_adr "$repo/docs/adr/$work.md" "$work"
+  echo "| [$work]($work.md) |" >> "$repo/docs/adr/README.md"
+  [[ "${2:-}" == conflict ]] && echo "branch" > "$repo/note.md"
+  bp_git "$repo" add -A && bp_git "$repo" commit -q -m "an ADR"
+
+  bp_git "$repo" switch -q main
+  ready_adr "$repo/docs/adr/$second.md" "$second"
+  echo "| [$second]($second.md) |" >> "$repo/docs/adr/README.md"
+  [[ "${2:-}" == conflict ]] && echo "main" > "$repo/note.md"
+  bp_git "$repo" add -A && bp_git "$repo" commit -q -m "another branch landed"
+  bp_git "$repo" push -q origin main
+  bp_git "$repo" switch -q feat/work
+}
+
+ready_ready() { ready_repo "$1"; }
+
+# Pushed before, and only added to since: a plain push.
+ready_pushed() {
+  ready_repo "$1"
+  bp_git "$1/repo" rebase -q origin/main
+  bp_git "$1/repo" push -q -u origin feat/work
+  bp_commit "$1/repo" note.md more
+}
+
+# Pushed before, then reworked: a push with lease.
+ready_reworked() {
+  ready_repo "$1"
+  bp_git "$1/repo" push -q -u origin feat/work
+}
+
+# Rebased and pushed, then reworked by an amend: a push with lease.
+ready_amended() {
+  ready_repo "$1"
+  bp_git "$1/repo" rebase -q origin/main
+  bp_git "$1/repo" push -q -u origin feat/work
+  bp_git "$1/repo" commit -q --amend -m "an ADR, reworded"
+}
+
+# Already containing origin/main: nothing to do.
+ready_current() {
+  ready_repo "$1"
+  bp_git "$1/repo" rebase -q origin/main
+}
+
+ready_fixup() {
+  ready_repo "$1"
+  echo "fixed" >> "$1/repo/docs/adr/$(ready_id work).md"
+  bp_git "$1/repo" commit -q -a --fixup HEAD
+}
+
+ready_merged() {
+  ready_repo "$1"
+  bp_git "$1/repo" merge -q --no-edit origin/main
+}
+
+ready_conflict() { ready_repo "$1" conflict; }
+
+# A rebase that stopped on the conflict, still in progress.
+ready_rebasing() {
+  ready_repo "$1" conflict
+  ! bp_git "$1/repo" rebase -q origin/main
+}
+
+ready_merging() {
+  ready_repo "$1" conflict
+  ! bp_git "$1/repo" merge -q --no-edit origin/main
+}
+
+ready_on_main() {
+  ready_repo "$1"
+  bp_git "$1/repo" switch -q main
+}
+
+ready_dirty() {
+  ready_repo "$1"
+  echo "stray" > "$1/repo/stray.md"
+}
+
+ready_detached() {
+  ready_repo "$1"
+  bp_git "$1/repo" switch -q --detach
+}
+
+# An origin that has no main: an empty one, and no origin/main left from an earlier fetch.
+ready_no_main() {
+  ready_repo "$1"
+  git init -q --bare -b main "$1/empty.git"
+  bp_git "$1/repo" remote set-url origin "$1/empty.git"
+  bp_git "$1/repo" update-ref -d refs/remotes/origin/main
+}
+
+ready_no_remote() {
+  ready_repo "$1"
+  bp_git "$1/repo" remote remove origin
+}
+
+# An origin whose fetch fails: its path names no repository.
+ready_fetch_fails() {
+  ready_repo "$1"
+  bp_git "$1/repo" remote set-url origin "$1/missing.git"
+}

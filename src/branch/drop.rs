@@ -36,9 +36,10 @@ pub trait Repo {
     fn merging(&mut self) -> Result<bool, Refusal>;
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
-    /// The first path under an active filter: among the tracked paths where `targets` is empty,
-    /// else among the paths that differ between `HEAD` and any target, by the attributes of the
-    /// working tree and of every target. None where no path is.
+    /// The first path under an active filter: among the tracked paths by the attributes of the
+    /// working tree where `targets` is empty, else among the paths of `HEAD` and of every target,
+    /// which the steps write or hash, by the attributes of the last target, which the steps read
+    /// alone. None where no path is.
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal>;
     /// Whether `git status --porcelain` prints nothing.
     fn clean(&mut self) -> Result<bool, Refusal>;
@@ -51,9 +52,14 @@ pub trait Repo {
     /// The step `git fetch -q --prune origin`. A transport the repository's own configuration
     /// directs, or one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
     fn fetch(&mut self) -> Result<bool, Refusal>;
-    /// The step `git switch -q <branch>`.
+    /// Why git cannot have the switch and the fast-forward read their attributes from one commit,
+    /// a git before 2.43.0; none where it can (SEC-branch-merges-through-own-driver).
+    fn unpinned(&mut self) -> Result<Option<String>, Refusal>;
+    /// The step `git switch -q <branch>`, its attributes read from `origin/main` and no filter
+    /// driver run (SEC-branch-merges-through-own-driver).
     fn switch(&mut self, branch: &str) -> Result<bool, Refusal>;
-    /// The step `git merge -q --ff-only <rev>`.
+    /// The step `git merge -q --ff-only <rev>`, its attributes read from `rev` and no filter driver
+    /// run.
     fn fast_forward(&mut self, rev: &str) -> Result<bool, Refusal>;
     /// The step `git branch -q -d <branch>`.
     fn delete(&mut self, branch: &str) -> Result<bool, Refusal>;
@@ -128,12 +134,16 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
         );
     }
     // The switch and the fast-forward write the paths that differ from HEAD to the local main and
-    // on to origin/main: one under an active filter is refused before the first of them.
+    // on to origin/main, and hash any of HEAD, all by the attributes of origin/main: one under an
+    // active filter is refused before the first of them.
     let targets: &[&str] = if has_main {
         &["main", "origin/main"]
     } else {
         &["origin/main"]
     };
+    if let Some(why) = repo.unpinned()? {
+        return Err(refusal(FILTER, why));
+    }
     if let Some(path) = repo.filtered(targets)? {
         return Err(filtered(&path));
     }

@@ -1,0 +1,300 @@
+//! `nuc branch ready`: prepares a branch for its pull request into `main`, as the template's
+//! `scripts/ready-for-main.sh` of the tree's release does. It fetches `origin`, refuses a branch
+//! that carries a fixup or a merge commit `origin/main` lacks, rebases the branch onto
+//! `origin/main` unless it contains it already, and names the push and the readiness command. The
+//! releases from v0.11.0 on rebase; the earlier ones merged, or numbered the ADRs too, and are not
+//! decided. The core asks and acts through [`Repo`], which the shell answers with git, in the order
+//! the script asks (ARCH-branch-cores-act-through-shell).
+
+use super::{Command, End, FILTER, Outcome, Refusal, SUBMODULE};
+use crate::config::Version;
+
+/// The label that opens each line the script prints.
+const LABEL: &str = "ready-for-main";
+
+/// The reason the subcommand refuses with where a path the rebase merges carries a merge driver it
+/// does not run (SEC-branch-merges-through-own-driver).
+pub const DRIVER: &str = "driver";
+
+/// The reason the subcommand refuses with where the repository's own configuration names the
+/// program that would sign a commit the rebase writes.
+pub const SIGN: &str = "sign";
+
+/// The reason the subcommand refuses with where git knows no committer for the commits the rebase
+/// writes, under the environment `nuc` passes.
+pub const IDENTITY: &str = "identity";
+
+/// The subcommand.
+pub const COMMAND: Command = Command {
+    name: "ready",
+    script: "scripts/ready-for-main.sh",
+    label: LABEL,
+    since: Version(0, 11, 0),
+    reasons: &[
+        FILTER,
+        SUBMODULE,
+        DRIVER,
+        IDENTITY,
+        SIGN,
+        super::TRANSPORT,
+        super::GIT,
+        super::RELEASE,
+    ],
+};
+
+/// What the subcommand asks of the repository and the steps it takes in it, each as the script asks
+/// or takes it; the shell answers and acts. A step returns whether git did it.
+pub trait Repo {
+    /// Whether a rebase is in progress: `rebase-merge` or `rebase-apply` in the git directory.
+    fn rebasing(&mut self) -> Result<bool, Refusal>;
+    /// The branch `git symbolic-ref --short -q HEAD` names, none where `HEAD` is detached.
+    fn branch(&mut self) -> Result<Option<String>, Refusal>;
+    /// Whether `git rev-parse -q --verify MERGE_HEAD` names a commit: a merge in progress.
+    fn merging(&mut self) -> Result<bool, Refusal>;
+    /// The path of the first submodule checked out, none where none is.
+    fn submodule(&mut self) -> Result<Option<String>, Refusal>;
+    /// The first tracked path under an active filter, by the attributes of the working tree; none
+    /// where no path is.
+    fn filtered(&mut self) -> Result<Option<String>, Refusal>;
+    /// Why git cannot have the rebase read its attributes from one commit, a git before 2.43.0;
+    /// none where it can (SEC-branch-merges-through-own-driver).
+    fn unpinned(&mut self) -> Result<Option<String>, Refusal>;
+    /// The first path the rebase onto `onto` writes or hashes that is under an active filter: one
+    /// of `HEAD` or of `onto`, or one a commit of the branch since `base` changes, by the
+    /// attributes of `onto`, which the rebase reads alone. None where no path is.
+    fn rewritten(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal>;
+    /// Whether `git status --porcelain` prints nothing.
+    fn clean(&mut self) -> Result<bool, Refusal>;
+    /// Whether `git remote get-url origin` names a remote.
+    fn has_origin(&mut self) -> Result<bool, Refusal>;
+    /// The object `git rev-parse -q --verify <rev>` names, none where it fails.
+    fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal>;
+    /// Whether `git merge-base --is-ancestor <ancestor> <rev>` exits 0.
+    fn is_ancestor(&mut self, ancestor: &str, rev: &str) -> Result<bool, Refusal>;
+    /// The commit `git merge-base <one> <other>` names.
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<String, Refusal>;
+    /// The lines of `git log --format='%h %s' <range>`.
+    fn subjects(&mut self, range: &str) -> Result<Vec<String>, Refusal>;
+    /// The lines of `git log --merges --format='%h %s' <range>`.
+    fn merges(&mut self, range: &str) -> Result<Vec<String>, Refusal>;
+    /// Why a path the rebase onto `onto` merges would run a merge driver the configuration gives a
+    /// command other than the template's ADR-index driver, by the attributes of `onto`, which the
+    /// rebase reads alone; none where none would (SEC-branch-merges-through-own-driver). Every
+    /// path of `HEAD` and of `onto` counts, and every one a commit of the branch since `base`
+    /// changes, a rename's both, so that a merge git pairs by a rename is covered too.
+    fn driven(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal>;
+    /// Whether git knows the committer of a commit the rebase writes, `git var
+    /// GIT_COMMITTER_IDENT`, under the environment `nuc` passes.
+    fn identified(&mut self) -> Result<bool, Refusal>;
+    /// The first key of the repository's own configuration that names the program that signs a
+    /// commit, none where none does.
+    fn signer(&mut self) -> Result<Option<String>, Refusal>;
+    /// The step `git fetch -q origin`. A transport the repository's own configuration directs, or
+    /// one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
+    fn fetch(&mut self) -> Result<bool, Refusal>;
+    /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
+    /// attributes read from `onto`, no filter driver run, and no directory rename followed.
+    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal>;
+}
+
+/// The run, as the script takes it: the lines it prints and how it ends, a refusal of `nuc`'s own
+/// before the step it guards among the ends.
+pub fn run(repo: &mut impl Repo) -> Outcome {
+    let mut lines = Vec::new();
+    let end = steps(repo, &mut lines).unwrap_or_else(End::NotDecided);
+    Outcome { lines, end }
+}
+
+/// Whether a line `<hash> <subject>` names a commit the rework has not folded in.
+fn is_fixup(line: &str) -> bool {
+    let subject = line.split_once(' ').map_or("", |(_, subject)| subject);
+    ["fixup! ", "squash! ", "amend! "]
+        .iter()
+        .any(|prefix| subject.starts_with(prefix))
+}
+
+/// The message of a refusal that lists commits, each on a line of its own below it, indented.
+fn listed(headline: String, commits: &[String]) -> End {
+    let mut message = headline;
+    for commit in commits {
+        message.push_str("\n  ");
+        message.push_str(commit);
+    }
+    End::Refused(message)
+}
+
+/// The steps of the run, the lines they print pushed onto `lines`.
+fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> {
+    let refused = |message: &str| Ok(End::Refused(message.to_owned()));
+    // A stopped rebase detaches HEAD, so it is named before the detached HEAD.
+    if repo.rebasing()? {
+        return refused(
+            "a rebase is in progress; continue it with git rebase --continue, or abort it, then run \
+             this again",
+        );
+    }
+    let Some(branch) = repo.branch()? else {
+        return refused("HEAD is detached; switch to the branch of the pull request into main");
+    };
+    if branch == "main" {
+        return refused(
+            "the checkout is on main; run this on the branch of the pull request into main",
+        );
+    }
+    if repo.merging()? {
+        return refused(
+            "a merge is in progress; conclude it with git commit, or abort it, then run this again",
+        );
+    }
+    // The status would ask a submodule's own git, and hash a file under a filter through its
+    // driver: both are refused before it, as before any write.
+    if let Some(path) = repo.submodule()? {
+        return Err(refusal(
+            SUBMODULE,
+            format!("{path}: a submodule checked out, whose configuration git would run in it"),
+        ));
+    }
+    if let Some(path) = repo.filtered()? {
+        return Err(filtered(&path));
+    }
+    if !repo.clean()? {
+        return refused(
+            "the working tree has changes or untracked files; commit or stash them first",
+        );
+    }
+    if !repo.has_origin()? {
+        return refused(
+            "the repository has no remote origin, whose main the pull request merges into",
+        );
+    }
+    if !repo.fetch()? {
+        return refused("git fetch origin failed");
+    }
+    if repo.commit("origin/main^{commit}")?.is_none() {
+        return refused("origin has no main");
+    }
+
+    // 1. The fixups and the merges, refused before anything else moves.
+    if let Some(end) = unfolded(repo)? {
+        return Ok(end);
+    }
+
+    // 2. The remote's main, taken up.
+    let mut review = "";
+    if repo.is_ancestor("origin/main", "HEAD")? {
+        lines.push(format!("{LABEL}: {branch} already contains origin/main."));
+    } else {
+        guard(repo)?;
+        if !repo.rebase("origin/main")? {
+            return refused(
+                "the rebase onto origin/main stopped; resolve, git add, and git rebase --continue, \
+                 or git rebase --abort, then run this again",
+            );
+        }
+        lines.push(format!("{LABEL}: {branch} is rebased onto origin/main."));
+        review = "review the rebased branch at its head (CONTRIBUTING.md, Integration branches, step \
+                  5), then ";
+    }
+
+    let push = match repo.commit("@{upstream}")? {
+        Some(upstream) if repo.is_ancestor(&upstream, "HEAD")? => "git push".to_owned(),
+        Some(_) => "git push --force-with-lease".to_owned(),
+        None => format!("git push -u origin {branch}"),
+    };
+    lines.push(format!(
+        "{LABEL}: ready. Next, on instruction: {review}{push}, then gh pr ready."
+    ));
+    Ok(End::Done)
+}
+
+/// The refusals of `nuc`'s own before the rebase onto `origin/main`, which writes the paths that
+/// differ from `HEAD` to it and those the branch changed since it left it, and merges those both
+/// sides changed.
+fn guard(repo: &mut impl Repo) -> Result<(), Refusal> {
+    if let Some(why) = repo.unpinned()? {
+        return Err(refusal(DRIVER, why));
+    }
+    let base = repo.merge_base("HEAD", "origin/main")?;
+    if let Some(path) = repo.rewritten(&base, "origin/main")? {
+        return Err(filtered(&path));
+    }
+    if let Some(why) = repo.driven(&base, "origin/main")? {
+        return Err(refusal(DRIVER, why));
+    }
+    if !repo.identified()? {
+        return Err(refusal(
+            IDENTITY,
+            "git knows no committer for the commits the rebase writes; nuc passes no \
+             identity of the environment, so set user.name and user.email in the \
+             configuration"
+                .to_owned(),
+        ));
+    }
+    if let Some(key) = repo.signer()? {
+        return Err(refusal(
+            SIGN,
+            format!(
+                "{key}: the repository's own configuration names the program that signs a \
+                 commit the rebase writes, which nuc does not run"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The refusal of a branch that carries a fixup its rework has not folded in, or a merge commit
+/// `origin/main` lacks; none where it carries neither.
+fn unfolded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
+    // The fixups, folded in before anything else moves.
+    let fixups: Vec<String> = repo
+        .subjects("origin/main..HEAD")?
+        .into_iter()
+        .filter(|line| is_fixup(line))
+        .collect();
+    if !fixups.is_empty() {
+        return Ok(Some(listed(
+            format!(
+                "the branch carries {} fixup(s) its rework has not folded in (CONTRIBUTING.md, \
+                 Integration branches, step 4):",
+                fixups.len()
+            ),
+            &fixups,
+        )));
+    }
+    // A merge on the branch, refused rather than flattened by the rebase below.
+    let merges = repo.merges("origin/main..HEAD")?;
+    if !merges.is_empty() {
+        return Ok(Some(listed(
+            format!(
+                "the branch carries {} merge commit(s) origin/main lacks; rebuild it linearly, one \
+                 commit per topic (NUC-main-only-via-pr §5; CONTRIBUTING.md, Integration \
+                 branches, step 7):",
+                merges.len()
+            ),
+            &merges,
+        )));
+    }
+    Ok(None)
+}
+
+/// A refusal of the subcommand for the reason.
+fn refusal(reason: &'static str, message: String) -> Refusal {
+    Refusal {
+        command: COMMAND.name,
+        reason,
+        message,
+    }
+}
+
+/// The refusal of a path under an active filter, which git would write through its driver.
+fn filtered(path: &str) -> Refusal {
+    refusal(
+        FILTER,
+        format!(
+            "{path}: its attributes name an active filter, whose driver git would run to write it"
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests;

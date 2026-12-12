@@ -215,9 +215,15 @@ golden path and the test pattern an agent copies from are named here.
   implements the trait through git, and prints what the core returns; only it takes a step
   ([ARCH-branch-cores-act-through-shell](adr/ARCH-branch-cores-act-through-shell.md)). Every call
   runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
-  path under an active filter before the step that would write it. Only its fetch reaches a
+  path under an active filter before the step that would write it. Each step that writes the
+  working tree reads its attributes from one commit, through git's `--attr-source`, so that the
+  checks read the attributes the step applies, and runs no filter driver. Only its fetch reaches a
   remote, with the scheme of the remote's URL alone allowed
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)).
+  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). The rebase of
+  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver, and refuses any
+  other merge driver on a path both sides changed, and a signing program the repository's own
+  configuration names
+  ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh`, from v0.10.0 on
@@ -245,9 +251,10 @@ golden path and the test pattern an agent copies from are named here.
   ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)).
   `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
-  remote built once for each of the template's trees and copied, so that both sides start alike. It
-  compares the standard output, the exit status, `HEAD`, the refs, the index, the working tree, and
-  the remote's refs
+  remote built once for each of the template's trees whose release the subcommand acts as, and
+  copied, so that both sides start alike. It compares the standard output, the exit status,
+  `HEAD`, the refs and the remote's, each by all of its history but the committer's dates, a
+  rebase or a merge in progress, the index, and the working tree
   ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
