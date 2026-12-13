@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The git states the subcommands of nuc branch run on (API-branch-commands-change-the-repository),
+# The git states the subcommands of nuc branch run on (API-branch-commands-keep-remote-hooks),
 # sourced by scripts/lib/branch-parity.sh, one for each case of the self-test of the script a
 # subcommand ports. Each function gets a directory and builds in it the fixture: 'repo', the
 # checkout the script runs in, whose README carries the release line BRANCH_RELEASE and whose

@@ -3,7 +3,7 @@
 # Self-test of scripts/check-parity.sh.
 # Verifies: TEST-parity-harness TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensor-cores-ask-the-shell
-# Verifies: API-branch-commands-change-the-repository
+# Verifies: API-branch-commands-keep-remote-hooks
 #
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
@@ -278,7 +278,7 @@ expect pass "a sensor's exit that differs where a row lists it passes" "" \
 expect fail "a listed exit of one sensor does not hold for another" "which no row of" \
   sense backlog v0.12.0 "$work/sense.empty" 1 "$work/sense.empty" 2
 
-# The branch subcommands (API-branch-commands-change-the-repository): the states compared line by
+# The branch subcommands (API-branch-commands-keep-remote-hooks): the states compared line by
 # line, and the scenarios built once, copied, and run on both sides.
 # shellcheck disable=SC2317,SC2329 # run through expect
 branch_pair() { bash "$HARNESS" --branch-compare "$@"; }

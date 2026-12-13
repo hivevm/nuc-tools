@@ -1,5 +1,5 @@
 //! The subcommands of `nuc branch`, each the port of one of the template's git workflow scripts
-//! (API-branch-commands-change-the-repository). Each is a core that asks and acts only through a
+//! (API-branch-commands-keep-remote-hooks). Each is a core that asks and acts only through a
 //! trait of its own, which the shell alone implements (ARCH-branch-cores-act-through-shell): it
 //! calls the questions and the steps in the order its script takes them, and returns the lines of
 //! the standard output and the end of the run. It reads no file, spawns no process, and prints
@@ -41,7 +41,7 @@ pub const FILTER: &str = "filter";
 pub const SUBMODULE: &str = "submodule";
 
 /// The reason a subcommand refuses with where the remote's URL names a transport it does not allow
-/// (SEC-git-cleared-branch-transport).
+/// (SEC-git-transport-on-users-route).
 pub const TRANSPORT: &str = "transport";
 
 /// The reason a subcommand refuses with where git answers a question otherwise than the script

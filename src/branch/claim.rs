@@ -31,7 +31,7 @@ pub trait Repo {
     /// The object `git rev-parse -q --verify <rev>` names, none where it fails.
     fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal>;
     /// The step `git fetch -q <remote> main`. A transport the repository's own configuration
-    /// directs, or one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
+    /// directs, or one nuc does not allow, is a refusal (SEC-git-transport-on-users-route).
     fn fetch_main(&mut self, remote: &str) -> Result<bool, Refusal>;
     /// Whether `git cat-file -e <commit>:<path>` finds the path in the commit.
     fn holds(&mut self, commit: &str, path: &str) -> Result<bool, Refusal>;
@@ -60,7 +60,7 @@ pub trait Repo {
     fn push_claim(&mut self, remote: &str, commit: &str, branch: &str) -> Result<bool, Refusal>;
     /// Whether the remote has the branch, as the script's `git ls-remote --exit-code --heads`
     /// asks: whether `git fetch -q --refmap= <remote> refs/heads/<branch>` finds it, its output
-    /// discarded, since only a fetch and a push reach a remote (SEC-git-cleared-branch-transport).
+    /// discarded, since only a fetch and a push reach a remote (SEC-git-transport-on-users-route).
     fn remote_has(&mut self, remote: &str, branch: &str) -> Result<bool, Refusal>;
     /// The step `git branch <branch> <commit>`.
     fn create(&mut self, branch: &str, commit: &str) -> Result<bool, Refusal>;

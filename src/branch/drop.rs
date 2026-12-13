@@ -50,7 +50,7 @@ pub trait Repo {
     /// Whether `git merge-base --is-ancestor <ancestor> <rev>` exits 0.
     fn is_ancestor(&mut self, ancestor: &str, rev: &str) -> Result<bool, Refusal>;
     /// The step `git fetch -q --prune origin`. A transport the repository's own configuration
-    /// directs, or one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
+    /// directs, or one nuc does not allow, is a refusal (SEC-git-transport-on-users-route).
     fn fetch(&mut self) -> Result<bool, Refusal>;
     /// Why git cannot have the switch and the fast-forward read their attributes from one commit,
     /// a git before 2.43.0; none where it can (SEC-branch-merges-through-own-driver).

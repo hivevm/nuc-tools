@@ -133,7 +133,7 @@ golden path and the test pattern an agent copies from are named here.
   2.54.0 on runs whatever `core.hooksPath` says (Q-7);
   `git::blob_at` reads a blob at a revision, telling a path the commit lacks from an object a
   partial clone lacks, which is not decided
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)); and
+  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
   ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md));
@@ -214,7 +214,7 @@ golden path and the test pattern an agent copies from are named here.
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
-  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)).
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
   Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
   the steps in the order its script takes them, and returns the lines of the standard output and
   how the run ends, done, refused as the script refuses, or not decided with a key
@@ -224,16 +224,18 @@ golden path and the test pattern an agent copies from are named here.
   runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
   path under an active filter before the step that would write it. Each step that writes the
   working tree reads its attributes from one commit, through git's `--attr-source`, so that the
-  checks read the attributes the step applies, and runs no filter driver. Only its fetch and the
-  claim's push reach a remote, with the scheme of the remote's URL alone allowed, and none a
-  protocol the clone's own configuration allows
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). They refuse a
-  proxy or a key under `http.` of the clone's own configuration, which would set the route and the
-  trust of the transport, and start no maintenance
-  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The rebase of
-  `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
-  other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
-  each one the branch changed, and a signing program the repository's own configuration names
+  checks read the attributes the step applies, and runs no filter driver. Only the fetches and the
+  claim's push reach a remote, with the scheme of the remote's URL alone allowed. Before each,
+  `shell::git` refuses a transport the user's configuration does not set alone. From any scope, it
+  refuses a remote helper or a `remote.<name>.vcs`, and a URL that a rewrite, global ones
+  included, turns into another. From the clone's own configuration, it refuses a credential
+  helper, an SSH command or `ssh.variant`, an upload or receive pack, a protocol it allows, and a
+  proxy or a key under `http.`, which would set the route and the trust. No call starts a
+  maintenance ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The
+  rebase of `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It
+  refuses any other merge driver on a path the rebase may merge, every path of `HEAD` and of
+  `origin/main` and each one the branch changed, and a signing program the repository's own
+  configuration names
   ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
@@ -270,7 +272,7 @@ golden path and the test pattern an agent copies from are named here.
   `HEAD`, the refs and the remote's, each by all of its history but the committer's dates and,
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
-  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)). A
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree
@@ -466,7 +468,8 @@ names, read `nuc.toml` as `nuc check` does and the README's release line, and re
 whose script they do not act as. The core then asks and steps in its script's order: a detached
 `HEAD`, `main`, a merge or a rebase in progress, and a tree that is not clean are refused as the
 script refuses them, exit 1; a checked-out submodule and a path under an active filter are not
-decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote.
+decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote;
+a transport the user's configuration does not set alone is not decided, exit 2, before the fetch.
 `drop` refuses a branch `origin/main` lacks, switches to `main`, takes up `origin/main` by a
 fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit `origin/main`
 lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses
@@ -480,10 +483,13 @@ where the ticket's branch exists here: another session was first. Without a remo
 branch at `main`. With one, it fetches the remote's `main`, refuses a ticket that is not on it,
 and pushes a commit of its own on top of it under a lease that lets the push through only while
 the branch does not exist there, with no pre-push hook; where the push fails and the branch exists
-there, it ends with exit 2. It then creates the local branch at that commit and prints it. The
-push carries the branch alone: unlike the script's, no tag `push.followTags` would add. The
-remote's own hooks and configuration are the remote's, also for a remote on the same machine,
-and run as they run for the script's push.
+there, it ends with exit 2. It then creates the local branch at that commit and prints it. A
+transport the user's configuration does not set alone is not decided, exit 2, before the fetch; a
+committer git does not know and a signer the clone names are not decided before the commit; and a
+push that would go elsewhere than the URL the fetch's check resolved is not decided before the
+push. The push carries the branch alone: unlike the script's, no tag `push.followTags` would
+add. The remote's own hooks and configuration are the remote's, also for a remote on the same
+machine, and run as they run for the script's push.
 
 A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the

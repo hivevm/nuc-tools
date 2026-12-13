@@ -17,6 +17,16 @@ missed one bait after another:
 Each bait was added to the tests of the one command whose review found it. No test runs the other
 commands against it.
 
+Added by the revision of 2026-12-13:
+
+- #137, rounds 1 to 4: a `pushurl`, a second `url`, a `pushInsteadOf`, an empty one, a base with a
+  space, a remote under `.git/remotes/`, `core.alternateRefsCommand`, and `fetch.bundleURI`.
+- #138: every key under `http.`, a `remote.<name>.proxy`, and a maintenance task a fetch starts.
+- The transport's bait stands in the tests of `drop` and `claim` alone:
+  `branch_drop_refuses_a_transport_the_repository_directs` and
+  `branch_claim_refuses_a_push_the_repository_directs` each hold a list of their own, and no
+  contract test runs `nuc branch ready` against a transport the clone's own configuration directs.
+
 One fixture builds a repository that holds each bait of the convention's list and of the places
 git reads attributes from, each driver writing a canary file. One table names each command of
 `nuc` with the arguments and the git state that reach its git calls. A test runs every row
@@ -39,8 +49,8 @@ a module the overview does not name.
 ## Read first
 
 - Touches: `tests/isolation.rs`, `tests/support/`, `tests/git_cli.rs`, `docs/CONVENTIONS.md`
-- SEC-repository-commands-neutralized-in-submodules, SEC-git-cleared-branch-transport,
-  SEC-branch-merges-through-own-driver (proposed), TEST-fixtures-with-own-home
+- SEC-repository-commands-neutralized-in-submodules, SEC-git-transport-on-users-route,
+  SEC-branch-merges-through-own-driver, TEST-fixtures-with-own-home
 - Q-7 of `docs/SPECIFICATION.md`
 - `docs/CONVENTIONS.md`: "A git command a port adds is tried against the repository's own
   commands" and "A test of an absence first shows the run it watches"

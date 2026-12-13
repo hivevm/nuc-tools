@@ -1337,7 +1337,7 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
 /// repository's configuration names for one runs, not even where it turns the transport back on
 /// (Q-7, Q-11); and an entry whose object the clone lacks is not decided, where reading it as an
 /// absent file would name the entry by its file name (Q-1).
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[cfg(unix)]
 #[test]
 fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
@@ -1389,7 +1389,7 @@ fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
 /// `nuc check` reads the README at the merge base with main for `docs/template-release`: where a
 /// partial clone lacks its object, the run is not decided, rather than read as a README the base
 /// does not have (Q-1).
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn the_readme_at_the_base_that_a_partial_clone_lacks_is_not_decided() {
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
@@ -3130,7 +3130,7 @@ fn branch_canary(merged: &support::branch::Merged) -> (String, std::path::PathBu
 
 /// `nuc branch drop` fetches the local bare remote over `file`, takes up `origin/main` by a
 /// fast-forward, deletes the merged branch, and names the deletion of the remote's.
-/// Verifies: API-branch-commands-change-the-repository SEC-git-cleared-branch-transport
+/// Verifies: API-branch-commands-keep-remote-hooks SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
     let merged = support::branch::Merged::new("branch-drop", support::branch::RELEASE);
@@ -3144,7 +3144,7 @@ fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
 }
 
 /// `--repo` names the repository; the script's `--root` and any other argument exit 2.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_drop_takes_repo_and_refuses_root() {
     let merged = support::branch::Merged::new("branch-root", support::branch::RELEASE);
@@ -3169,7 +3169,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -3199,7 +3199,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -3317,7 +3317,7 @@ fn branch_drop_reads_no_attributes_file_the_index_lacks() {
 }
 
 /// A tree whose release has no drop script is not decided.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_drop_refuses_a_release_without_the_script() {
     let merged = support::branch::Merged::new(
@@ -3339,7 +3339,7 @@ fn branch_drop_refuses_a_release_without_the_script() {
 
 /// A remote whose URL names a transport other than `https`, `ssh`, and `file` is not decided, and
 /// its command does not run.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_refuses_a_transport_it_does_not_allow() {
     let merged = support::branch::Merged::new("branch-ext", support::branch::RELEASE);
@@ -3362,7 +3362,7 @@ fn branch_drop_refuses_a_transport_it_does_not_allow() {
 /// The repository's own configuration names a command of the transport, rewrites the remote's
 /// URL, or sets the transport's route or trust: the fetch is not decided, and nothing runs or
 /// moves.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_refuses_a_transport_the_repository_directs() {
     for key in [
@@ -3420,7 +3420,7 @@ fn branch_drop_refuses_a_transport_the_repository_directs() {
 }
 
 /// A submodule checked out is refused before any step: a status would ask its own git.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_drop_refuses_a_submodule_checked_out() {
     let merged = support::branch::Merged::new("branch-submodule", support::branch::RELEASE);
@@ -3453,7 +3453,7 @@ fn branch_drop_refuses_a_submodule_checked_out() {
 }
 
 /// A remote with two URLs fetches from its first, as git does, and is no rewrite.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_fetches_from_the_first_of_two_urls() {
     let merged = support::branch::Merged::new("branch-two-urls", support::branch::RELEASE);
@@ -3471,7 +3471,7 @@ fn branch_drop_fetches_from_the_first_of_two_urls() {
 
 /// A filter driver that only smudges runs as the switch writes a file, so `nuc branch drop`
 /// refuses it as it refuses one that cleans.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_drop_refuses_a_filter_that_only_smudges() {
     let merged = support::branch::Merged::new("branch-smudge", support::branch::RELEASE);
@@ -3500,7 +3500,7 @@ fn branch_drop_refuses_a_filter_that_only_smudges() {
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
 /// branch that contains `origin/main` already has `nuc branch ready` write nothing, so a tracked
 /// path under such a driver passes, as it passes the script.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
     let checkout = Fixture::project(
@@ -3695,7 +3695,7 @@ fn remote_branch(origin: &str, branch: &str) -> Option<String> {
 
 /// `nuc branch claim` creates the ticket's branch at `main` and prints it; with a remote, it pushes
 /// a commit of its own on top of the remote's `main` first, which the local branch then points at.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim");
@@ -3738,7 +3738,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
 /// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -3782,7 +3782,7 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -3882,7 +3882,7 @@ fn branch_claim_passes_a_signer_nothing_asks_for() {
 
 /// The script reads an empty remote as none, and no argument past the remote; so does `nuc branch
 /// claim`.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_claim_reads_its_arguments_as_the_script_does() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-arguments");
@@ -3904,7 +3904,7 @@ fn branch_claim_reads_its_arguments_as_the_script_does() {
 /// A fetch of a repository that borrows objects from an alternate would run the
 /// `core.alternateRefsCommand` the repository's own configuration names to list the alternate's
 /// refs; `nuc branch claim` and `nuc branch drop` fetch without running it.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_fetches_run_no_alternate_refs_command() {
     let (checkout, remote, _origin) = claim_fixture("branch-claim-alternates");
@@ -3948,7 +3948,7 @@ fn branch_fetches_run_no_alternate_refs_command() {
 /// `.git/remotes/`: a remote that would push elsewhere is not decided, and nothing is pushed. A
 /// protocol the repository's own configuration allows, such as `ext::`, whose URL runs a command,
 /// is refused too.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_claim_refuses_a_push_that_goes_elsewhere() {
     for case in [
@@ -4018,7 +4018,7 @@ fn branch_claim_refuses_a_push_that_goes_elsewhere() {
 /// fetch went: for a remote of the configuration, and for a URL in place of one, whose prefix may
 /// be empty, which git matches with every URL, or hold a space. Each is not decided, and nothing
 /// is pushed.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
     for case in ["named", "prefix", "empty", "spaced"] {
@@ -4063,7 +4063,7 @@ fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
 }
 
 /// The claim pushes the ticket's branch and nothing else: no tag `push.followTags` would add.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_claim_pushes_the_branch_alone() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-follow-tags");
@@ -4083,7 +4083,7 @@ fn branch_claim_pushes_the_branch_alone() {
 
 /// A fetch would first fetch the bundles a `fetch.bundleURI` of the repository's own configuration
 /// names, from a URL the remote's check never saw; `nuc branch claim` fetches none.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_claim_fetches_no_bundle() {
     let (checkout, remote, _origin) = claim_fixture("branch-claim-bundle");
@@ -4103,7 +4103,7 @@ fn branch_claim_fetches_no_bundle() {
 
 /// The claim script takes a URL in place of a remote's name, and so does `nuc branch claim`: it
 /// fetches the remote's `main` from it and pushes the claim there.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_claim_claims_on_a_remote_named_by_its_url() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-url");
@@ -4116,7 +4116,7 @@ fn branch_claim_claims_on_a_remote_named_by_its_url() {
 /// A remote named by its URL, which a `url.<base>.insteadOf` of the user's global configuration
 /// rewrites to another, is refused before the fetch: the transport would go where no check looked.
 /// The repository's own configuration names none, which the refusal of its own keys would catch.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_claim_refuses_a_url_a_global_rewrite_redirects() {
     let (checkout, remote, origin) = claim_fixture("branch-claim-rewrite");
@@ -4157,7 +4157,7 @@ fn branch_claim_refuses_a_url_a_global_rewrite_redirects() {
 /// A fetch and a merge would start `git maintenance run --auto`, which runs each task the
 /// configuration enables; a commit-graph task forced to run on every maintenance shows whether one
 /// started. No subcommand of `nuc branch` starts one.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_commands_start_no_maintenance() {
     let merged = support::branch::Merged::new("branch-maintenance-drop", support::branch::RELEASE);
@@ -4198,7 +4198,7 @@ fn branch_commands_start_no_maintenance() {
 /// A receive pack runs on the push alone, so its canary shows that the refusal holds before the
 /// push too; an SSH command and a credential helper do not run over `file`, so the exit and the key
 /// decide those.
-/// Verifies: SEC-git-cleared-branch-transport
+/// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn branch_claim_refuses_a_push_the_repository_directs() {
     for key in [
@@ -4262,7 +4262,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-branch-commands-change-the-repository SEC-branch-merges-through-own-driver
+/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-own-driver
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -4331,7 +4331,7 @@ fn branch_ready_refuses_another_merge_driver() {
 }
 
 /// A rebase that conflicts stops as the script's does: exit 1, the rebase in progress.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
     let diverged =
@@ -4357,7 +4357,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -4387,7 +4387,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the rebasing script are each refused before the rebase.
-/// Verifies: API-branch-commands-change-the-repository SEC-branch-merges-through-own-driver
+/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-own-driver
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -4438,7 +4438,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
@@ -4754,7 +4754,7 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
 /// only `origin/main` brings, and one a commit of the branch adds and a later one deletes.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     for case in ["brought", "between"] {
@@ -4807,7 +4807,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
 
 /// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
 /// it starts, rather than stopping in its middle.
-/// Verifies: API-branch-commands-change-the-repository
+/// Verifies: API-branch-commands-keep-remote-hooks
 /// Verifies: SEC-branch-merges-through-own-driver
 #[test]
 fn branch_ready_refuses_without_a_committer() {

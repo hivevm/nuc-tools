@@ -1,6 +1,6 @@
 # SEC-branch-merges-through-own-driver: A merge of `nuc branch` runs `nuc` itself as the template's ADR-index driver and refuses every other merge driver
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-12
 - **Deciders:** Markus Brigl
 - **Applies to:** every step of `nuc branch` that merges the content of a path, such as the rebase of `nuc branch ready`, the merge drivers the repository's attributes and configuration name for it, the driver `nuc` passes in their place, the refusal `:driver`, and their tests; every step of `nuc branch` that writes the working tree, for where it reads its attributes; the commit and the push of `nuc branch claim`, for the push's signer and the commit's committer

@@ -320,7 +320,7 @@ fn read_and_cite(
 type Blobs = BTreeMap<String, Vec<u8>>;
 
 /// The bytes of each blob, read by one `git cat-file --batch` before the first write, so that a
-/// blob the clone lacks refuses the run with nothing written (SEC-git-cleared-branch-transport).
+/// blob the clone lacks refuses the run with nothing written (SEC-git-transport-on-users-route).
 fn read_blobs(root: &Path, objects: &BTreeSet<&str>) -> Result<Blobs, String> {
     let mut input = Vec::new();
     for object in objects {

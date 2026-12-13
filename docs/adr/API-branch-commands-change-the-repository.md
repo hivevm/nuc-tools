@@ -1,6 +1,6 @@
 # API-branch-commands-change-the-repository: `nuc branch ready`, `drop`, and `claim` port the template's git workflow scripts, change the repository as the bash does, and run no hook
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-branch-commands-keep-remote-hooks
 - **Date:** 2026-12-11
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc branch` command and its subcommands `ready`, `drop`, and `claim`, their source in the shell and in the core, the git calls through which they fetch, rebase, switch, merge, create, delete, or push a branch, their exit codes against the bash's, and their comparison in the parity harness

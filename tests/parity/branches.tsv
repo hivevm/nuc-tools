@@ -1,5 +1,5 @@
 # The subcommands of nuc branch and the runs that compare them with the scripts they port
-# (API-branch-commands-change-the-repository), read by scripts/lib/branch-parity.sh. One row per
+# (API-branch-commands-keep-remote-hooks), read by scripts/lib/branch-parity.sh. One row per
 # run, three fields separated by tabs: the subcommand; the state it runs on, a function of
 # tests/parity/branch-scenarios.sh that builds a fixture repository with a local bare remote on
 # each template tree of the corpus whose release has the script; and its arguments past the

@@ -36,6 +36,12 @@ skimmed. The design revision drops what prevented nothing
   reports nothing holds first that its input names what it judges, and exits 2 where it names
   none (Q-1). A coverage report written under the physical path of a linked root named no file of
   the root, and the unrun lines sensor reported it clean until its review.
+- **A path a test writes into a git configuration file carries no bare backslash** — the test
+  writes it with forward slashes, as most tests do, or as a quoted value or subsection with each
+  backslash and double quote escaped, as `config_quoted` of `tests/contract.rs` does. git refuses
+  the whole file for a backslash it knows no escape of, as a Windows path holds, and only CI's
+  Windows job sees it: the tests of `nuc branch claim` on a global URL rewrite were red there
+  alone until they quoted their paths.
 - **The shell reads, the rules decide** — the shell reads every file a rule needs once, into the
   inputs, before any rule runs, and a rule gets text, never a path. A rule's tests are then cases
   of text without a repository, and a file `nuc` cannot read ends the run before a rule could
@@ -87,19 +93,24 @@ skimmed. The design revision drops what prevented nothing
   - for a step that writes the working tree, a filter that only smudges;
   - for a step that merges, a merge driver, `merge.default` included;
   - for a step that writes a commit, a signing program;
-  - for a fetch or a push, `core.askPass`, a credential helper, `core.sshCommand`, an upload or
-    receive pack, and a URL rewrite in the clone's own configuration.
+  - for a fetch or a push, in the clone's own configuration: `core.askPass`, a credential helper,
+    `core.sshCommand`, an upload or receive pack, a URL rewrite, a proxy or a key under `http.`,
+    `core.alternateRefsCommand`, `fetch.bundleURI`, and a maintenance task the fetch would start;
+  - for a push, each place that says where it goes: a `pushurl`, a second `url`, a
+    `pushInsteadOf`, an empty one included, and a remote under `.git/remotes/`.
+
+  Rounds 1 to 4 of the review of `nuc branch claim` each found one more of the last two kinds.
 
   For a step that writes the working tree, git reads attributes from more places than a checked
   tree shows. Examples are an ignored or untracked `.gitattributes`, one in a nested repository, and
   a flag of the index. The author must have such a step read its attributes from one commit,
   through `--attr-source`, and have its checks read that commit. For `nuc branch`,
-  SEC-branch-merges-through-own-driver, proposed, decides so. Rounds 3 to 6 of the review of
+  SEC-branch-merges-through-own-driver decides so. Rounds 3 to 6 of the review of
   `nuc branch ready` each found one more such place before the step did so.
 
   The test must run the command in every form the port calls it, a range of commits and the working
   tree alike. The list of neutralized keys guards only a key whose name is fixed
-  (SEC-git-cleared-branch-transport). A driver's name changes from repository to repository, so
+  (SEC-git-transport-on-users-route). A driver's name changes from repository to repository, so
   only such a test sees a command run under it (Q-7). For a sensor, the stand-in test of
   `tests/git_cli.rs` is that test for everything but a checked-out submodule. The author of a port
   must add each form of a sensor the port adds to the runs of that test.
