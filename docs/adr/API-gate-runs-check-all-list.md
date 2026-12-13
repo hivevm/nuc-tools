@@ -76,7 +76,7 @@ bash.
      for the carried release. Otherwise it runs the script as bash.
    - A sensor has no rule ID. `nuc gate` runs a sensor in-process where `nuc sense` ports it with
      the arguments of the `run` line. `nuc.toml` turns nothing on for it.
-   - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.5.0,
+   - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.11.0,
      `nuc gate` runs that script as bash instead. Its self-test runs with it.
    - Every other refusal of `nuc check` or `nuc sense` is a check that cannot run, and it fails
      (clause 8). Such are a `nuc.toml` that is unreadable, a minimum above the running `nuc`, and
