@@ -55,10 +55,12 @@ Only a normalization renumbers them
 ([NUC-decisions-cite-tests §1](adr/NUC-decisions-cite-tests.md)).
 
 1. **G-1** — When a derived project runs `nuc check`, it reports the same findings as the bash
-   checks of the template release the project carries report on the same tree, or refuses a tree
-   the bash would read otherwise than by its bytes (Q-1).
+   checks of the template release the project carries report on the same tree, from v0.11.0 on,
+   or refuses a tree the bash would read otherwise than by its bytes, or a tree of an earlier
+   release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
-   which refuses or passes exactly as the bash hook of that release does.
+   which refuses or passes exactly as the bash hook of that release does, and as that of v0.11.0
+   on a tree of an earlier release.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -75,8 +77,8 @@ Only a normalization renumbers them
    counts them, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
    git, it prints the report the bash sensor of the release the project carries prints on the
-   same tree, byte for byte, or stops with exit 2 where it cannot decide, configuration of the
-   caller's environment that names no command aside.
+   same tree, byte for byte, from v0.11.0 on, or stops with exit 2 where it cannot decide or the
+   release is earlier, configuration of the caller's environment that names no command aside.
 10. **G-11** — When a user or a shim runs `nuc gate`, it runs the list of the runner the tree
     carries, and passes or fails on it as that runner does on the same tree, a self-test it leaves
     to CI aside; it runs the checks `nuc.toml` declares too, and fails where one of them fails; and
@@ -233,7 +235,11 @@ maintained.
 - The bash scripts of each template release stay runnable as the parity oracle, on Linux with
   bash 4.4 or later and the GNU tools, for as long as parity is measured.
 - The repositories of the parity corpus stay readable to the harness, each on template release
-  v0.5.0 or later.
+  v0.11.0 or later.
+- Projects run the checks, sensors, and hooks of `nuc` from template release v0.12.0 on. A
+  project on an earlier release runs the template's own bash scripts; its one use of `nuc` is
+  `nuc upgrade`, which takes up v0.12.0 from v0.9.0 to v0.11.1. `nuc check`, `nuc sense`, and
+  `nuc branch` decide a tree of v0.11.0 or later and refuse an earlier one (Q-1).
 - A git CLI is present wherever `nuc` runs, and its output is stable across the versions in use;
   a git before 2.45.0 does not decide a partial clone (SEC-git-transport-on-users-route).
 - `nuc` reads the template release a project carries from the `Template release` line of its
