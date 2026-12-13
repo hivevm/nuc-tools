@@ -1,6 +1,7 @@
-//! Check 4 of the template's `scripts/check-docs.sh` at v0.5.0: every section reference names a
-//! numbered `## N.` section of `AGENTS.md`, whose sections run 1..N; in Markdown it is a link to
-//! the section's anchor. Superseded and rejected ADRs are not read.
+//! Check 4 of the template's `scripts/check-docs.sh`: every section reference names a numbered
+//! `## N.` section of `AGENTS.md`, whose sections run 1..N; in Markdown it is a link to the
+//! section's anchor. A clause citation of an ADR is none, and superseded and rejected ADRs are not
+//! read.
 
 use super::{Input, Inputs, Rule};
 use crate::adr::{self, show};
@@ -25,10 +26,10 @@ pub const RULE: Rule = Rule {
               headings run 1..N in order: the section sign and a number in Markdown, YAML, \
               shell scripts, and the git hooks, and 'AGENTS.md, section N' in every text file \
               but Markdown. In Markdown a section is cited as a link to its anchor, so that a \
-              renumbering breaks the link instead of leaving the number pointing elsewhere. From \
-              template release v0.9.0 on, a clause citation of an ADR, its identifier and the \
-              section signs after it, is no section reference.",
-    reads: &[Input::Adr, Input::TextFiles, Input::Agents, Input::Release],
+              renumbering breaks the link instead of leaving the number pointing elsewhere. A \
+              clause citation of an ADR, its identifier and the section signs after it, is no \
+              section reference.",
+    reads: &[Input::Adr, Input::TextFiles, Input::Agents],
     check: |inputs| check(inputs).into(),
 };
 
@@ -104,22 +105,10 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         )));
     }
     let slugs = section_slugs(agents, &valid);
-    // From template release v0.9.0 on, a clause citation of an ADR is no section reference, and
-    // the record is named by category.
-    let named = inputs.carries_at_least(super::CATEGORY_IDENTIFIERS);
+    // A clause citation of an ADR is no section reference, and the record is named by category.
     let categories = adr::categories(inputs.adr.get("README.md").map(Vec::as_slice));
-    let clauses = |line: Vec<u8>| {
-        if named {
-            adr::clauses_out(&line, &categories)
-        } else {
-            line
-        }
-    };
-    let inactive = if named {
-        adr::named_inactive_paths(&inputs.adr)
-    } else {
-        adr::inactive_paths(&inputs.adr)
-    };
+    let clauses = |line: Vec<u8>| adr::clauses_out(&line, &categories);
+    let inactive = adr::named_inactive_paths(&inputs.adr);
     for (file, text) in &inputs.text_files {
         if inactive.contains(file.as_str()) {
             continue;
@@ -490,14 +479,13 @@ mod tests {
     }
 
     #[test]
-    fn a_clause_citation_and_a_named_inactive_adr_are_read_from_v0_9_0_on_only() {
+    fn a_clause_citation_and_a_named_inactive_adr_are_not_read() {
         let cited = format!("see {} \u{a7}9\n", crate::testing::cat_id("SEC", "x-rule"));
         let old = format!("docs/adr/{}.md", crate::testing::cat_id("SEC", "old-rule"));
         let superseded = "# Old\n\n- **Status:** \u{26aa} superseded\n\n\u{a7}9 here\n";
-        let at = |release| {
+        let found = {
             let mut inputs = Inputs {
                 agents: Some(AGENTS.as_bytes().to_vec()),
-                release,
                 ..Inputs::default()
             };
             inputs.adr.insert(
@@ -518,14 +506,6 @@ mod tests {
                 .map(|f| (f.reason, f.file))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            at(Some(crate::config::Version(0, 8, 1))),
-            [
-                ("unmatched", old.clone()),
-                ("unmatched", "notes.md".to_owned()),
-                ("unmatched", "scripts/a.sh".to_owned()),
-            ]
-        );
-        assert_eq!(at(None), []);
+        assert_eq!(found, []);
     }
 }

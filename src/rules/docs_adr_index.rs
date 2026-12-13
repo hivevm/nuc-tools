@@ -1,10 +1,10 @@
-//! Check 1 of the template's `scripts/check-docs.sh` at v0.5.0: every ADR and draft is listed once
+//! Check 1 of the template's `scripts/check-docs.sh`: every ADR is listed once
 //! in the index `docs/adr/README.md`, every row names a file that exists, the status and the
 //! *Applies to* the row shows are the file's, and a row sits in the table its status belongs to.
 
 use std::collections::BTreeSet;
 
-use super::{CATEGORY_IDENTIFIERS, Input, Inputs, Rule};
+use super::{Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -32,10 +32,9 @@ pub const RULE: Rule = Rule {
               exists. A superseded or rejected row sits below the 'Superseded and rejected' \
               heading, an accepted or proposed one above it. The index routes a reader from a \
               change to the ADRs that bind it, so a row that misstates what its ADR governs, or \
-              stands in the wrong table, misroutes them. From template release v0.9.0 on, a row \
-              links '<CAT>-<slug>.md' of its own identifier, and the index lists no ADR of the \
-              base.",
-    reads: &[Input::Adr, Input::Release],
+              stands in the wrong table, misroutes them. A row links '<CAT>-<slug>.md' of its own \
+              identifier, and the index lists no ADR of the base.",
+    reads: &[Input::Adr],
     check: |inputs| check(inputs).into(),
 };
 
@@ -61,10 +60,9 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
     }
 }
 
-/// The file each row of the index links, as the shell resolves them for the rule; `named` from
-/// template release v0.9.0 on, whose rows name ADRs by category.
-pub fn targets(index: &[u8], named: bool) -> Vec<String> {
-    rows(index, named).into_iter().map(|row| row.file).collect()
+/// The file each row of the index links, as the shell resolves them for the rule.
+pub fn targets(index: &[u8]) -> Vec<String> {
+    rows(index).into_iter().map(|row| row.file).collect()
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
@@ -76,12 +74,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             "ADR index not found: docs/adr/README.md".to_owned(),
         )];
     };
-    let named = inputs.carries_at_least(CATEGORY_IDENTIFIERS);
-    let rows = rows(index, named);
-    let mut found: Vec<Finding> = rows
-        .iter()
-        .flat_map(|row| row_findings(row, named))
-        .collect();
+    let rows = rows(index);
+    let mut found: Vec<Finding> = rows.iter().flat_map(row_findings).collect();
     let mut seen = BTreeSet::new();
     for row in &rows {
         if !seen.insert(row.file.as_str()) {
@@ -91,16 +85,12 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             )));
         }
     }
-    // The files of the record, named by category from v0.9.0 on, the base left out: a numbered
-    // file is no ADR of that record, which docs/adr-identifiers reports.
-    let names = if named {
-        adr::category_names(&inputs.adr)
-            .into_iter()
-            .filter(|name| !name.starts_with("NUC-"))
-            .collect::<BTreeSet<_>>()
-    } else {
-        adr::adr_names(&inputs.adr).into_iter().collect()
-    };
+    // The files of the record, named by category, the base left out: a numbered file is no ADR
+    // of the record, which docs/adr-identifiers reports.
+    let names = adr::category_names(&inputs.adr)
+        .into_iter()
+        .filter(|name| !name.starts_with("NUC-"))
+        .collect::<BTreeSet<_>>();
     for name in names {
         if !seen.contains(name) {
             found.push(finding(
@@ -119,7 +109,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 }
 
 /// The rows of the index, as the bash's row pattern finds them in the lines `read` reads.
-fn rows(index: &[u8], named: bool) -> Vec<Row> {
+fn rows(index: &[u8]) -> Vec<Row> {
     let mut archive = false;
     let mut rows = Vec::new();
     for (i, line) in bash::read_lines(index).into_iter().enumerate() {
@@ -127,7 +117,7 @@ fn rows(index: &[u8], named: bool) -> Vec<Row> {
             archive = true;
             continue;
         }
-        let Some((key, target)) = row_link(line, named) else {
+        let Some((key, target)) = row_link(line) else {
             continue;
         };
         let cells: Vec<&[u8]> = line.split(|&b| b == b'|').collect();
@@ -157,24 +147,16 @@ fn is_archive_heading(line: &[u8]) -> bool {
     hashes > 0 && spaces > 0 && &words[..end] == b"Superseded and rejected"
 }
 
-/// The key and the link target of a row `| [<key>](<target>)`: the key four digits or a draft, or
-/// from template release v0.9.0 on, `named`, letters, a hyphen, and more, as
-/// `\[([A-Za-z]+-[^]]+)\]` reads it.
-fn row_link(line: &[u8], named: bool) -> Option<(&[u8], &[u8])> {
+/// The key and the link target of a row `| [<key>](<target>)`: the key letters, a hyphen, and more,
+/// as `\[([A-Za-z]+-[^]]+)\]` reads it.
+fn row_link(line: &[u8]) -> Option<(&[u8], &[u8])> {
     let rest = line.strip_prefix(b"|")?;
     let rest = &rest[rest.iter().take_while(|&&b| bash::is_space(b)).count()..];
     let rest = rest.strip_prefix(b"[")?;
     let close = rest.iter().position(|&b| b == b']')?;
     let key = &rest[..close];
-    let is_number = key.len() == 4 && key.iter().all(u8::is_ascii_digit);
-    let is_draft = key.len() > b"draft-".len() && key.starts_with(b"draft-");
     let letters = key.iter().take_while(|b| b.is_ascii_alphabetic()).count();
-    let is_named = letters > 0 && key.get(letters) == Some(&b'-') && key.len() > letters + 1;
-    if !(if named {
-        is_named
-    } else {
-        is_number || is_draft
-    }) {
+    if !(letters > 0 && key.get(letters) == Some(&b'-') && key.len() > letters + 1) {
         return None;
     }
     let target = rest[close + 1..].strip_prefix(b"(")?;
@@ -182,54 +164,30 @@ fn row_link(line: &[u8], named: bool) -> Option<(&[u8], &[u8])> {
     (end > 0).then(|| (key, &target[..end]))
 }
 
-/// What the row itself gets wrong: the file it links, and the table it sits in; from template
-/// release v0.9.0 on, `named`, a row of the base and a link to another file than `<id>.md`.
-fn row_findings(row: &Row, named: bool) -> Vec<Finding> {
+/// What the row itself gets wrong: a row of the base, a link to another file than `<id>.md`, and
+/// the table it sits in.
+fn row_findings(row: &Row) -> Vec<Finding> {
     let mut found = Vec::new();
     let line = Some(row.line);
     let key = &row.key;
-    if named {
-        if key.starts_with("NUC-") {
-            found.push(finding(
-                "base",
-                INDEX,
-                line,
-                format!(
-                    "ADR index: lists {key}, an ADR of the base — the index links the base in one \
-                     line and lists no NUC- ADR (NUC-adrs-are-named-by-category §5)"
-                ),
-            ));
-        }
-        if row.file != format!("{key}.md") {
-            found.push(finding(
-                "link",
-                INDEX,
-                line,
-                format!(
-                    "ADR index: row for {key} links to '{}', not to '{key}.md'",
-                    row.file
-                ),
-            ));
-        }
-    } else if key.starts_with("draft-") {
-        if row.file != format!("{key}.md") {
-            found.push(finding(
-                "link",
-                INDEX,
-                line,
-                format!(
-                    "ADR index: row for {key} links to '{}', not to '{key}.md'",
-                    row.file
-                ),
-            ));
-        }
-    } else if !row.file.starts_with(&format!("{key}-")) {
+    if key.starts_with("NUC-") {
+        found.push(finding(
+            "base",
+            INDEX,
+            line,
+            format!(
+                "ADR index: lists {key}, an ADR of the base — the index links the base in one \
+                 line and lists no NUC- ADR (NUC-adrs-are-named-by-category §5)"
+            ),
+        ));
+    }
+    if row.file != format!("{key}.md") {
         found.push(finding(
             "link",
             INDEX,
             line,
             format!(
-                "ADR index: row for {key} links to '{}', which does not start with '{key}-'",
+                "ADR index: row for {key} links to '{}', not to '{key}.md'",
                 row.file
             ),
         ));
@@ -319,29 +277,31 @@ fn file_findings(file: Option<&[u8]>, row: &Row) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::adr_id;
+    use crate::testing::cat_id;
+
+    const HEAD: &str = "| ADR | Title | Applies to | Status |\n|---|---|---|---|\n";
+
+    /// The identifier of `a-rule` of the category SEC, and its file name.
+    fn a() -> (String, String) {
+        let id = cat_id("SEC", "a-rule");
+        let file = format!("{id}.md");
+        (id, file)
+    }
 
     fn adr_file(status: &str, applies: &str) -> Vec<u8> {
-        format!(
-            "# {}: T\n\n- **Status:** {status}\n- **Applies to:** {applies}\n\n## Context\n",
-            adr_id(1)
-        )
-        .into_bytes()
+        let (id, _) = a();
+        format!("# {id}: T\n\n- **Status:** {status}\n- **Applies to:** {applies}\n\n## Context\n")
+            .into_bytes()
     }
 
     /// The inputs of an index and the ADR files, each a target too, as the shell resolves them.
-    fn dir(index: &str, files: &[(&str, Vec<u8>)]) -> Inputs {
-        let mut inputs = Inputs {
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
+    fn dir(index: &[u8], files: &[(&str, Vec<u8>)]) -> Inputs {
+        let mut inputs = Inputs::default();
         for (name, text) in files {
             inputs.adr.insert((*name).to_owned(), text.clone());
         }
-        inputs
-            .adr
-            .insert("README.md".to_owned(), index.as_bytes().to_vec());
-        for target in targets(index.as_bytes(), false) {
+        inputs.adr.insert("README.md".to_owned(), index.to_vec());
+        for target in targets(index) {
             let text = files
                 .iter()
                 .find(|(n, _)| *n == target)
@@ -351,17 +311,15 @@ mod tests {
         inputs
     }
 
-    const HEAD: &str = "| ADR | Title | Applies to | Status |\n|---|---|---|---|\n";
+    /// The index of one row of `a-rule` of the category SEC, its link target, Applies to, and
+    /// status as given.
+    fn row(target: &str, applies: &str, status: &str) -> String {
+        let (id, _) = a();
+        format!("{HEAD}| [{id}]({target}) | T | {applies} | {status} |\n")
+    }
 
     fn messages(inputs: &Inputs) -> Vec<String> {
         check(inputs).into_iter().map(|f| f.message).collect()
-    }
-
-    #[test]
-    fn an_index_that_matches_its_files_passes() {
-        let index = format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🟢 accepted |\n");
-        let files = [("0001-a.md", adr_file("🟢 accepted", "every commit"))];
-        assert_eq!(messages(&dir(&index, &files)), Vec::<String>::new());
     }
 
     #[test]
@@ -373,166 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn each_disagreement_fails_with_the_bash_message() {
-        let a = ("0001-a.md", adr_file("🟢 accepted", "every commit"));
-        type Case<'a> = (String, Vec<(&'a str, Vec<u8>)>, &'a str);
-        let cases: [Case; 9] = [
-            (
-                HEAD.to_owned(),
-                vec![a.clone()],
-                "file '0001-a.md' exists but is not listed",
-            ),
-            (
-                format!(
-                    "{HEAD}| [0001](0001-a.md) | T | every commit | 🟢 |\n| [0001](0001-a.md) | T | every commit | 🟢 |\n"
-                ),
-                vec![a.clone()],
-                "lists '0001-a.md' twice",
-            ),
-            (
-                format!("{HEAD}| [0002](0002-b.md) | T | x | 🟢 |\n"),
-                vec![],
-                "lists '0002-b.md', but no such ADR file exists",
-            ),
-            (
-                format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🟡 |\n"),
-                vec![a.clone()],
-                "status for '0001-a.md' is 🟡 in the index but 🟢 in the file",
-            ),
-            (
-                format!("{HEAD}| [0001](0001-a.md) | T | other | 🟢 |\n"),
-                vec![a.clone()],
-                "'Applies to' for '0001-a.md' is 'other' in the index but 'every commit'",
-            ),
-            (
-                format!("{HEAD}| [0001](0002-a.md) | T | x | 🟢 |\n"),
-                vec![],
-                "row for 0001 links to '0002-a.md', which does not start with '0001-'",
-            ),
-            (
-                format!("{HEAD}| [draft-x](draft-y.md) | T | x | 🟡 |\n"),
-                vec![],
-                "row for draft-x links to 'draft-y.md', not to 'draft-x.md'",
-            ),
-            (
-                format!("{HEAD}| [0001](0001-a.md) | T | every commit | ⚪ |\n"),
-                vec![(
-                    "0001-a.md",
-                    adr_file(&format!("⚪ superseded by {}", adr_id(2)), "every commit"),
-                )],
-                "is ⚪ but sits above",
-            ),
-            (
-                format!(
-                    "{HEAD}\n### Superseded and rejected\n\n{HEAD}| [0001](0001-a.md) | T | every commit | 🟢 |\n"
-                ),
-                vec![a.clone()],
-                "is 🟢 but sits below",
-            ),
-        ];
-        for (index, files, needle) in cases {
-            let found = messages(&dir(&index, &files));
-            assert!(
-                found.iter().any(|m| m.contains(needle)),
-                "{needle}: {found:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_rejected_row_above_the_archive_heading_fails() {
-        let index = format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🔴 rejected |\n");
-        let files = [("0001-a.md", adr_file("🔴 rejected", "every commit"))];
-        assert_eq!(
-            messages(&dir(&index, &files)),
-            [
-                "ADR index: row for 0001 is 🔴 but sits above the 'Superseded and rejected' heading — move it there, a session reads the first table as binding"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_proposed_row_under_the_archive_heading_fails() {
-        let index = format!(
-            "## Superseded and rejected\n\n{HEAD}| [0001](0001-a.md) | T | every commit | 🟡 proposed |\n"
-        );
-        let files = [("0001-a.md", adr_file("🟡 proposed", "every commit"))];
-        assert_eq!(
-            messages(&dir(&index, &files)),
-            [
-                "ADR index: row for 0001 is 🟡 but sits below the 'Superseded and rejected' heading — move it up, a binding decision there is never read"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_file_without_status_or_applies_fails_at_the_file() {
-        let index = format!("{HEAD}| [0001](0001-a.md) | T | x | 🟢 |\n");
-        let heading = format!("# {}: T\n", adr_id(1)).into_bytes();
-        let found = check(&dir(&index, &[("0001-a.md", heading)]));
-        let files: Vec<&str> = found.iter().map(|f| f.file.as_str()).collect();
-        assert_eq!(files, ["docs/adr/0001-a.md", "docs/adr/0001-a.md"]);
-    }
-
-    #[test]
-    fn the_cell_is_split_at_pipes_and_trimmed_and_a_link_anchor_is_dropped() {
-        let index =
-            format!("{HEAD}|  [0001](0001-a.md#context) | T |  every commit\t | 🟢 accepted |\n");
-        let files = [("0001-a.md", adr_file("🟢 accepted", "every commit"))];
-        assert_eq!(messages(&dir(&index, &files)), Vec::<String>::new());
-    }
-
-    #[test]
-    fn an_unterminated_last_row_is_not_read_as_bash_s_read_drops_it() {
-        let index = format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🟢 accepted |");
-        let files = [("0001-a.md", adr_file("🟢 accepted", "every commit"))];
-        assert_eq!(
-            messages(&dir(&index, &files)),
-            ["ADR index: file '0001-a.md' exists but is not listed in the index"]
-        );
-    }
-
-    #[test]
-    fn bytes_that_are_no_utf8_compare_as_themselves() {
-        let index = [
-            HEAD.as_bytes(),
-            b"| [0001](0001-a.md) | T | caf\xe9 | \xf0\x9f\x9f\xa2 |\n",
-        ]
-        .concat();
-        let file = b"- **Status:** \xf0\x9f\x9f\xa2 accepted\n- **Applies to:** caf\xe8\n".to_vec();
-        let mut inputs = Inputs {
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        inputs.adr.insert("README.md".to_owned(), index);
-        inputs.adr.insert("0001-a.md".to_owned(), file.clone());
-        inputs
-            .adr_targets
-            .insert("0001-a.md".to_owned(), Some(file));
-        let found = messages(&inputs);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].starts_with("ADR index: 'Applies to' for '0001-a.md'"));
-    }
-
-    #[test]
-    fn a_target_with_a_nul_byte_is_binary_to_grep_and_names_no_field() {
-        let index = format!("{HEAD}| [0001](0001-a.txt) | T | x | 🟢 |\n");
-        let mut inputs = dir(&index, &[]);
-        let binary = b"- **Status:** \xf0\x9f\x9f\xa2\n\0".to_vec();
-        inputs
-            .adr_targets
-            .insert("0001-a.txt".to_owned(), Some(binary));
-        let found = messages(&inputs);
-        assert!(
-            found
-                .iter()
-                .any(|m| m == "no '**Status:**' line with a status emoji found"),
-            "{found:?}"
-        );
-    }
-
-    #[test]
-    fn from_v0_9_0_a_numbered_file_is_no_adr_the_index_lists() {
+    fn a_numbered_file_is_no_adr_the_index_lists() {
         let mut inputs = Inputs::default();
         let head = "| ADR | Title | Applies to | Status |\n|-----|-------|------------|--------|\n";
         inputs
@@ -542,5 +341,79 @@ mod tests {
             .adr
             .insert("0001-old.md".to_owned(), b"# old\n".to_vec());
         assert_eq!(messages(&inputs), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_status_and_the_applies_to_of_a_row_are_its_file_s() {
+        let (_, file) = a();
+        let files = [(file.as_str(), adr_file("🟢 accepted", "every commit"))];
+        let index = row(&file, "every commit", "🟢 accepted");
+        assert_eq!(
+            messages(&dir(index.as_bytes(), &files)),
+            Vec::<String>::new()
+        );
+        let index = row(&file, "other", "🟡 proposed");
+        assert_eq!(
+            messages(&dir(index.as_bytes(), &files)),
+            [
+                format!("ADR index: status for '{file}' is 🟡 in the index but 🟢 in the file"),
+                format!(
+                    "ADR index: 'Applies to' for '{file}' is 'other' in the index but 'every \
+                     commit' in the file"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_file_without_status_or_applies_fails_at_the_file() {
+        let (id, file) = a();
+        let index = row(&file, "x", "🟢");
+        let heading = format!("# {id}: T\n").into_bytes();
+        let found: Vec<(&str, String)> = check(&dir(index.as_bytes(), &[(&file, heading)]))
+            .into_iter()
+            .map(|f| (f.reason, f.file))
+            .collect();
+        let path = format!("docs/adr/{file}");
+        assert_eq!(found, [("nostatus", path.clone()), ("noapplies", path)]);
+    }
+
+    #[test]
+    fn the_cell_is_split_at_pipes_and_trimmed_and_a_link_anchor_is_dropped() {
+        let (id, file) = a();
+        let index =
+            format!("{HEAD}|  [{id}]({file}#context) | T |  every commit\t | 🟢 accepted |\n");
+        let files = [(file.as_str(), adr_file("🟢 accepted", "every commit"))];
+        assert_eq!(
+            messages(&dir(index.as_bytes(), &files)),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn an_unterminated_last_row_is_not_read_as_bash_s_read_drops_it() {
+        let (_, file) = a();
+        let index = row(&file, "every commit", "🟢 accepted");
+        let index = index.strip_suffix('\n').expect("a row ends in a newline");
+        let files = [(file.as_str(), adr_file("🟢 accepted", "every commit"))];
+        assert_eq!(
+            messages(&dir(index.as_bytes(), &files)),
+            [format!(
+                "ADR index: file '{file}' exists but is not listed in the index"
+            )]
+        );
+    }
+
+    #[test]
+    fn a_target_with_a_nul_byte_is_binary_to_grep_and_names_no_field() {
+        let (_, file) = a();
+        let index = row(&file, "every commit", "🟢");
+        let mut binary = adr_file("🟢 accepted", "every commit");
+        binary.push(0);
+        let reasons: Vec<&str> = check(&dir(index.as_bytes(), &[(&file, binary)]))
+            .into_iter()
+            .map(|f| f.reason)
+            .collect();
+        assert_eq!(reasons, ["nostatus", "noapplies"]);
     }
 }

@@ -2,7 +2,6 @@
 //! need, each resolved through [`Tree::resolve`], which refuses one outside the repository.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::env;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf, Prefix};
@@ -280,9 +279,9 @@ impl Tree {
     /// The files of the directory the bash reads for the record: each ADR file of its own, as
     /// `find -type f` lists it, and the index and the template wherever they resolve, as `-f`
     /// and `grep` do; empty when the directory does not exist. A directory that resolves outside
-    /// the repository is not listed, and not decided. From template release v0.9.0 on, `named` by
-    /// category, the files named `<CAT>-<slug>` and the numbered files it refuses are its own too.
-    pub(super) fn read_adr(&self, dir: &Path, named: bool) -> Result<adr::Dir, String> {
+    /// the repository is not listed, and not decided. Its own files are those named `<CAT>-<slug>`
+    /// and the numbered files the record refuses.
+    pub(super) fn read_adr(&self, dir: &Path) -> Result<adr::Dir, String> {
         let entries = match self.resolve(dir, || outside(dir))?.and_then(fs::read_dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(adr::Dir::new()),
@@ -299,8 +298,7 @@ impl Tree {
                 ));
             };
             let own_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-            let ours = adr::is_adr_name(&name)
-                || (named && (adr::is_category_name(&name) || adr::is_numbered_name(&name)));
+            let ours = adr::is_category_name(&name) || adr::is_numbered_name(&name);
             let wanted = (own_file && ours)
                 || ((name == "README.md" || name == "template.md") && path.is_file());
             let bytes = if wanted {
@@ -328,7 +326,7 @@ impl Tree {
     /// (SEC-repository-commands-neutralized-in-submodules).
     pub(super) fn read_base(&self) -> Result<rules::docs_base_blobs::Base, String> {
         let dir = self.root.join("docs/adr");
-        let record = self.read_adr(&dir, true)?;
+        let record = self.read_adr(&dir)?;
         let mut names: Vec<String> = adr::category_names(&record)
             .into_iter()
             .filter(|name| name.starts_with("NUC-"))
@@ -390,14 +388,13 @@ impl Tree {
     pub(super) fn read_adr_targets(
         &self,
         adr: &adr::Dir,
-        named: bool,
     ) -> Result<BTreeMap<String, Option<Vec<u8>>>, String> {
         let Some(index) = adr.get("README.md") else {
             return Ok(BTreeMap::new());
         };
         let base = self.root.join("docs/adr");
         let mut targets = BTreeMap::new();
-        for target in rules::docs_adr_index::targets(index, named) {
+        for target in rules::docs_adr_index::targets(index) {
             let path = base.join(&target);
             let resolved = self.resolve(&path, || {
                 format!(
@@ -602,19 +599,14 @@ impl Tree {
         &self,
         text_files: &BTreeMap<String, Vec<u8>>,
         adr: &adr::Dir,
-        named: bool,
     ) -> Result<BTreeMap<String, rules::docs_links::Resolved>, String> {
-        let inactive = if named {
-            adr::named_inactive_paths(adr)
-        } else {
-            adr::inactive_paths(adr)
-        };
+        let inactive = adr::named_inactive_paths(adr);
         let read = text_files
             .iter()
             .filter(|(file, _)| file.ends_with(".md") && !inactive.contains(file.as_str()));
         let mut resolved: BTreeMap<String, rules::docs_links::Resolved> = BTreeMap::new();
         for (file, text) in read {
-            for target in markdown::relative_targets(file, text, markdown::placeholder(named)) {
+            for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
                 let Some(path) = target.path else { continue };
                 let named = target.target.split(|&b| b == b'#').next().unwrap_or(&[]);
                 if std::str::from_utf8(named).is_err() {
@@ -974,44 +966,9 @@ impl Tree {
         Ok(!current.is_empty())
     }
 
-    /// What CI says about the change, from the variables the bash reads, and the drafts as
-    /// `find docs/adr -maxdepth 1 -type f -name 'draft-*.md'` lists them: regular files only,
-    /// and none when `docs/adr` is itself a symbolic link, which `find` does not follow. A
-    /// variable that is no UTF-8 is not decided.
-    pub(super) fn read_landing(&self) -> Result<rules::docs_no_draft_on_main::Landing, String> {
-        let var = |key: &str| match env::var(key) {
-            Ok(value) => Ok(Some(value)),
-            Err(env::VarError::NotPresent) => Ok(None),
-            Err(env::VarError::NotUnicode(_)) => {
-                Err(format!("{key}: holds no UTF-8 — not decided"))
-            }
-        };
-        let dir = self.root.join("docs/adr");
-        let is_dir = fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
-        let mut drafts = Vec::new();
-        if is_dir {
-            for name in self.list(&dir)? {
-                let regular = fs::symlink_metadata(dir.join(&name)).is_ok_and(|m| m.is_file());
-                if regular && name.starts_with("draft-") && name.ends_with(".md") {
-                    drafts.push(name);
-                }
-            }
-        }
-        Ok(rules::docs_no_draft_on_main::Landing {
-            base_ref: var("GITHUB_BASE_REF")?,
-            actions: var("GITHUB_ACTIONS")?.as_deref() == Some("true"),
-            ref_name: var("GITHUB_REF_NAME")?,
-            draft_pull_request: var("PULL_REQUEST_DRAFT")?.as_deref() == Some("true"),
-            drafts,
-        })
-    }
-
     /// What check 11 tests: each skill and what stands at its pointer, and each entry of the
     /// pointer directory, resolved as `cd -P` resolves it.
-    pub(super) fn read_skills(
-        &self,
-        named: bool,
-    ) -> Result<rules::docs_skill_pointers::Skills, String> {
+    pub(super) fn read_skills(&self) -> Result<rules::docs_skill_pointers::Skills, String> {
         let skills = self.root.join(".agents/skills");
         let pointers = self.root.join(".claude/skills");
         let has_skill = |name: &str| skills.join(name).join("SKILL.md").is_file();
@@ -1025,8 +982,8 @@ impl Tree {
                 Ok(_) => rules::docs_skill_pointers::Pointer::Other,
                 Err(_) => rules::docs_skill_pointers::Pointer::Missing,
             };
-            // From template release v0.9.0 on, the front matter of each skill is read.
-            if named && let Some(text) = self.read_bytes(&skills.join(&name).join("SKILL.md"))? {
+            // The front matter of each skill is read.
+            if let Some(text) = self.read_bytes(&skills.join(&name).join("SKILL.md"))? {
                 found.texts.insert(name.clone(), text);
             }
             found.skills.push((name, pointer));

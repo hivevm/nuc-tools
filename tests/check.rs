@@ -310,7 +310,7 @@ fn an_unknown_rule_id_refuses_and_names_how_to_update() {
 #[test]
 fn a_known_rule_that_is_not_listed_reports_nothing() {
     let config = "minimum = \"0.0.0\"\nrules = []\n";
-    let fixture = Fixture::project("off", config, "no release line\n");
+    let fixture = Fixture::project("off", config, README);
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
@@ -911,8 +911,11 @@ fn a_rule_checks_a_tree_as_the_release_it_carries() {
     }
 }
 
+/// `devcontainer/nuc` reads the release, since its check changed at v0.12.0; the record's rules
+/// check every release `nuc` decides alike and read none (API-releases-decided-from-v0-11 §6).
 #[test]
 fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"devcontainer/nuc\"]\n";
     for (name, line, why) in [
         (
             "release-none",
@@ -930,9 +933,44 @@ fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
             "v0.10.0 is before v0.11.0",
         ),
     ] {
-        let output = flipped_early(name, line).nuc(&["check"]);
+        let fixture = Fixture::project(name, config, &format!("# Fixture\n\n{line}\n"));
+        let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(2), "{line}: {}", stdout(&output));
         assert!(stderr(&output).contains(why), "{line}: {}", stderr(&output));
+    }
+}
+
+/// A README whose line names no release is not decided whichever rules are turned on, a rule of
+/// the record that reads no release among them, unless `docs/template-release` is on and fails the
+/// run on it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on() {
+    for (name, line) in [
+        ("unplaced-none", "No release line."),
+        ("unplaced-bad", "- **Template release:** soon"),
+    ] {
+        let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-header\"]\n";
+        let fixture = Fixture::project(name, config, &format!("# Fixture\n\n{line}\n"));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{line}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{line}");
+        assert!(
+            stderr(&output).contains("README.md: no Template release line names the release"),
+            "{line}: {}",
+            stderr(&output)
+        );
+        fixture.write(
+            "nuc.toml",
+            "minimum = \"0.0.0\"\nrules = [\"docs/adr-header\", \"docs/template-release\"]\n",
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{line}: {}", stderr(&output));
+        assert!(
+            stdout(&output).contains("docs/template-release"),
+            "{line}: {}",
+            stdout(&output)
+        );
     }
 }
 
@@ -1527,7 +1565,7 @@ fn the_identity_is_checked_once_the_setup_file_is_gone() {
 
 #[test]
 fn an_adr_holding_the_unit_separator_is_not_decided() {
-    let config = "minimum = \"0.0.0\"\nrules = [\"docs/inherited-adrs\"]\n";
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-header\"]\n";
     let fixture = Fixture::project("unit-separator", config, README);
     fixture.write(
         "docs/adr/0001-a.md",

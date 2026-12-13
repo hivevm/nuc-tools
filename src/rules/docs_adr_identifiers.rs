@@ -1,10 +1,9 @@
 //! The check `docs/adr-identifiers` of the template's `scripts/check-docs.sh` from v0.9.0 on: an
 //! ADR is named `<CAT>-<slug>`, its category fixed or in the category list of the index, its
 //! heading opens with its identifier, no numbered ADR file is left, and no ADR takes the
-//! identifier of one the first-parent history deleted. A tree of an earlier release has no such
-//! check, and this rule reports nothing there.
+//! identifier of one the first-parent history deleted.
 
-use super::{CATEGORY_IDENTIFIERS, Input, Inputs, Rule};
+use super::{Input, Inputs, Rule};
 use crate::adr;
 use crate::finding::Finding;
 use std::collections::BTreeMap;
@@ -22,7 +21,7 @@ pub const RULE: Rule = Rule {
               '# <CAT>-<slug>:'. No numbered ADR file is left from before the migration, and no \
               ADR takes the identifier of one the first-parent history deleted, since commits and \
               code cite an identifier for good: a successor takes a new slug.",
-    reads: &[Input::Adr, Input::Release, Input::History],
+    reads: &[Input::Adr, Input::History],
     check: |inputs| check(inputs).into(),
 };
 
@@ -78,9 +77,6 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(CATEGORY_IDENTIFIERS) {
-        return Vec::new();
-    }
     let mut found: Vec<Finding> = inputs
         .adr
         .keys()
@@ -89,14 +85,9 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             finding(
                 "numbered",
                 name,
-                if inputs.carries_at_least(super::TEMPLATE_FINDINGS) {
-                    "a numbered ADR, a form no check reads — migrate the record with the \
-                     normalize skill of a v0.9 release, which maps it to '<CAT>-<slug>'"
-                } else {
-                    "a numbered ADR, a form no check reads — map it to '<CAT>-<slug>' with \
-                     .agents/skills/normalize/remap.sh, as the normalize skill's migration says"
-                }
-                .to_string(),
+                "a numbered ADR, a form no check reads — migrate the record with the \
+                 normalize skill of a v0.9 release, which maps it to '<CAT>-<slug>'"
+                    .to_string(),
             )
         })
         .collect();
@@ -166,7 +157,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::testing::cat_id;
 
     fn dir(files: &[(String, String)]) -> adr::Dir {
@@ -239,16 +229,6 @@ mod tests {
                 ),
             ]
         );
-    }
-
-    #[test]
-    fn a_tree_before_v0_9_0_has_no_such_check() {
-        let inputs = Inputs {
-            adr: dir(&[("0001-old.md".to_owned(), "# old\n".to_owned())]),
-            release: Some(Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        assert!(check(&inputs).is_empty());
     }
 
     #[test]

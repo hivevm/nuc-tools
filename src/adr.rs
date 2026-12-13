@@ -460,30 +460,6 @@ pub fn slug_length(text: &[u8]) -> usize {
     end
 }
 
-/// Every ADR reference of the bytes, in order, as `grep -o` and a loop over `=~` find them:
-/// leftmost first, each the longest, the search going on after it. Each is the position and the
-/// reference, `ADR-NNNN` or `ADR-draft-<slug>`.
-pub fn references(text: &[u8]) -> Vec<(usize, &[u8])> {
-    let mut found = Vec::new();
-    let mut i = 0;
-    while let Some(at) = find(&text[i..], b"ADR-") {
-        let start = i + at;
-        match reference_at(&text[start..]) {
-            Some(length) => {
-                found.push((start, &text[start..start + length]));
-                i = start + length;
-            }
-            None => i = start + 1,
-        }
-    }
-    found
-}
-
-/// The key after `ADR-` of a reference: its number, or `draft-<slug>`.
-pub fn reference_key(reference: &[u8]) -> &[u8] {
-    reference.strip_prefix(b"ADR-").unwrap_or(reference)
-}
-
 /// The paths of the ADRs whose status line carries ⚪ or 🔴, which the bash's reference checks
 /// pass over.
 pub fn inactive_paths(dir: &Dir) -> BTreeSet<String> {
@@ -495,15 +471,6 @@ pub fn inactive_paths(dir: &Dir) -> BTreeSet<String> {
         })
         .map(|(name, _)| format!("docs/adr/{name}"))
         .collect()
-}
-
-/// The first file of the record for each key, as the bash fills ADR_BY_KEY.
-pub fn by_key(dir: &Dir) -> BTreeMap<&str, &str> {
-    let mut keys = BTreeMap::new();
-    for name in adr_names(dir) {
-        keys.entry(key_of(name)).or_insert(name);
-    }
-    keys
 }
 
 /// The bytes as text for a message, a byte that is no UTF-8 shown as U+FFFD.

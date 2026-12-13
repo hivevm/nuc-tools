@@ -170,18 +170,18 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     if needs(Input::Toml) {
         inputs.toml = Some(config);
     }
-    if needs(Input::Release) {
-        let reported = selected
-            .iter()
-            .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
-        match carried_release(carried, reported)? {
-            Some(release) => inputs.release = release,
-            None => unplaced = true,
-        }
+    // A README whose line names no release is not decided whatever rules are turned on, unless
+    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    let reported = selected
+        .iter()
+        .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
+    match carried_release(carried, reported)? {
+        Some(release) => inputs.release = release,
+        None => unplaced = needs(Input::Release),
     }
     read_guides(&tree, &mut inputs, unplaced, &needs)?;
     if needs(Input::Adr) {
-        read_record(&tree, carried.as_ref(), &mut inputs)?;
+        read_record(&tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
         unspelled = read_text(
@@ -203,7 +203,7 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         inputs.check_lists = tree.read_check_lists()?;
     }
     if needs(Input::Skills) {
-        inputs.skills = tree.read_skills(named_record(carried.as_ref()))?;
+        inputs.skills = tree.read_skills()?;
     }
     if needs(Input::SetupFile) {
         inputs.setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
@@ -211,12 +211,9 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     if needs(Input::Generated) {
         inputs.generated = generated(&tree, &inputs.text_files)?;
     }
-    if needs(Input::Landing) {
-        inputs.landing = tree.read_landing()?;
-    }
     read_by_git(&tree, &mut inputs, &needs, carried.as_ref())?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs, carried.as_ref())?;
+    read_traceability(&tree, &mut inputs, &needs)?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
@@ -442,12 +439,12 @@ fn uncited(message: &str) -> String {
     out
 }
 
-/// The template release the tree carries, as its README's line names it, for the rules whose bash
-/// check changed between releases: none for `unreleased`, checked as the newest release. A README
-/// that names none is not decided, unless the rule `reported` on, the Template release rule, fails
-/// the run on it: then a rule reports only what it reports on every release
-/// (API-releases-decided-from-v0-11). The outer none is that case, a release the README does not
-/// name.
+/// The template release the tree carries, as its README's line names it: none for `unreleased`,
+/// checked as the newest release. A README that names none is not decided, whatever rules are
+/// turned on, unless the rule `reported` on, the Template release rule, fails the run on it: then a
+/// rule that reads the release reports only what it reports on every release
+/// (API-releases-decided-from-v0-11 §9). The outer none is that case, a release the README does
+/// not name.
 fn carried_release(
     carried: Option<Carried>,
     reported: bool,
@@ -457,7 +454,7 @@ fn carried_release(
         None if reported => Ok(None),
         Some(Carried::Release(release)) => Ok(Some(Some(release))),
         None => Err(
-            "README.md: no Template release line names the release the tree carries, which a rule turned on checks by — not decided"
+            "README.md: no Template release line names the release the tree carries — not decided"
                 .to_owned(),
         ),
     }
@@ -479,19 +476,17 @@ fn read_text(
     let text = tree.read_text_files(&pinned)?;
     inputs.text_files = text.files;
     if links {
-        inputs.link_targets =
-            tree.read_link_targets(&inputs.text_files, &inputs.adr, named_record(carried))?;
+        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr)?;
     }
     Ok(text.unspelled)
 }
 
-/// What the rules of the area `traceability` read: the specification, the markers, and, from
-/// template release v0.9.0 on, where the bash checks them, the sensors.
+/// What the rules of the area `traceability` read: the specification, the markers, and the
+/// sensors.
 fn read_traceability(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    carried: Option<&rules::Carried>,
 ) -> Result<(), String> {
     if needs(Input::Specification) {
         inputs.specification = tree.read_specification()?;
@@ -499,7 +494,7 @@ fn read_traceability(
     if needs(Input::Markers) {
         inputs.markers = tree.read_markers()?;
     }
-    if needs(Input::Sensors) && named_record(carried) {
+    if needs(Input::Sensors) {
         inputs.sensors = tree.read_sensors()?;
     }
     Ok(())
@@ -579,11 +574,11 @@ fn read_by_git(
     needs: &dyn Fn(Input) -> bool,
     carried: Option<&rules::Carried>,
 ) -> Result<(), String> {
-    if needs(Input::Base) && named_record(carried) {
+    if needs(Input::Base) {
         inputs.base = tree.read_base()?;
     }
     if needs(Input::History) {
-        inputs.history = read_history(&tree.root, carried)?;
+        inputs.history = read_history(&tree.root)?;
     }
     if needs(Input::ReleaseBase) {
         inputs.release_base = read_release_base(&tree.root)?;
@@ -653,15 +648,6 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(None)
 }
 
-/// Whether the record is named by category: from template release v0.9.0 on, and for
-/// `unreleased` or none.
-fn named_record(carried: Option<&rules::Carried>) -> bool {
-    match carried {
-        Some(rules::Carried::Release(release)) => *release >= rules::CATEGORY_IDENTIFIERS,
-        _ => true,
-    }
-}
-
 /// Whether the blob list pins the hooks, from template release v0.12.0 on, and for `unreleased` or
 /// a README that names none, as the newest release (NUC-hooks-run-nuc §2): the files it pins are
 /// left out of the text files, and the list and the hooks' blobs are read for the rules of
@@ -673,33 +659,19 @@ fn hooks_pinned(carried: Option<&rules::Carried>) -> bool {
     }
 }
 
-/// The files of the record and the targets of its index, named as `named_record` says.
-fn read_record(
-    tree: &Tree,
-    carried: Option<&rules::Carried>,
-    inputs: &mut Inputs,
-) -> Result<(), String> {
-    let named = named_record(carried);
-    inputs.adr = tree.read_adr(&tree.root.join("docs/adr"), named)?;
-    inputs.adr_targets = tree.read_adr_targets(&inputs.adr, named)?;
+/// The files of the record and the targets of its index.
+fn read_record(tree: &Tree, inputs: &mut Inputs) -> Result<(), String> {
+    inputs.adr = tree.read_adr(&tree.root.join("docs/adr"))?;
+    inputs.adr_targets = tree.read_adr_targets(&inputs.adr)?;
     Ok(())
 }
 
 /// The ADR files the first-parent history deleted, read by the `git log` the bash runs; none
-/// without a commit, or on a tree of a release before v0.9.0. A git that cannot read the history,
+/// without a commit. A git that cannot read the history,
 /// as one before 2.31 rejects `--diff-merges`, is the rule's finding, not a refusal, as in the
 /// bash; its standard error stays out of the list.
-fn read_history(
-    root: &Path,
-    carried: Option<&rules::Carried>,
-) -> Result<rules::docs_adr_identifiers::History, String> {
+fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, String> {
     use rules::docs_adr_identifiers::{History, LOG, deleted};
-    // The history matters from template release v0.9.0 on, and for `unreleased` or none.
-    if let Some(rules::Carried::Release(release)) = carried
-        && *release < rules::CATEGORY_IDENTIFIERS
-    {
-        return Ok(History::default());
-    }
     if git::probe(root, &["rev-parse", "-q", "--verify", "HEAD^{commit}"])?.is_none() {
         return Ok(History::default());
     }

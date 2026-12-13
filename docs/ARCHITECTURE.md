@@ -19,16 +19,15 @@ than anywhere else, and none beats one that has stopped being true.
 `nuc` runs in a working tree of a derived project, from a human's shell, a reference shim git
 runs as a hook, or CI. What crosses its boundary:
 
-- **In:** the command line; the files of the working tree, each resolved inside it; what git
-  answers about the tree, git run as a process; the variables CI sets for a pull request, which
-  the check of drafts on `main` reads; and for `nuc hook`, the arguments and the standard input
-  git hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and
-  the three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness
-  in its directory outside the repository; for `nuc sense review-binding`, the hand-off its caller
-  names, wherever it lies; for `nuc upgrade`, the template's release tags a
-  maintainer fetched into `refs/template/`; and for `nuc branch`, the refs and objects its fetch
-  brings from the remote `origin`, or from the remote the claim names. The tree, the tags, the
-  fetched refs, and the transcripts are untrusted input.
+- **In:** the command line; the files of the working tree, each resolved inside it; what git answers
+  about the tree, git run as a process; for `nuc hook`, the arguments and the standard input git
+  hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and the
+  three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
+  directory outside the repository; for `nuc sense review-binding`, the hand-off its caller names,
+  wherever it lies; for `nuc upgrade`, the template's release tags a maintainer fetched into
+  `refs/template/`; and for `nuc branch`, the refs and objects its fetch brings from the remote
+  `origin`, or from the remote the claim names. The tree, the tags, the fetched refs, and the
+  transcripts are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
@@ -71,10 +70,13 @@ golden path and the test pattern an agent copies from are named here.
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
   through `src/glob.rs`. A rule whose bash check changed between template releases reads the
   release the tree carries and checks as that release does (API-version-coupling-hook-defaults).
-  Since v0.9.0 named the ADRs by category and slug, that is most rules of `docs/` and
-  `traceability/`. The thresholds the rules share stand in `src/rules/mod.rs`, `rules::RELEASES`
-  among them; a threshold only one rule reads stands in its module, as in `docs/adr-supersessions`,
-  `docs/check-lists`, and `docs/template-identity`; those of the hooks stand in `src/hook.rs`.
+  The rules of the decision record check every release `nuc` decides alike and read no release.
+  The three rules the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and
+  `docs/no-draft-on-main`, read nothing and report nothing; their IDs stay known, since the
+  `nuc.toml` of v0.12.0 lists them (API-releases-decided-from-v0-11). The thresholds the rules
+  share stand in `src/rules/mod.rs`, `rules::RELEASES` among them; a threshold only one rule reads
+  stands in its module, as in `docs/check-lists` and `docs/template-identity`; those of the hooks
+  stand in `src/hook.rs`.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
@@ -92,8 +94,10 @@ golden path and the test pattern an agent copies from are named here.
   with a NUL byte is not decided. Before v0.8.0 the bash pipes `devcontainer.json` into `grep -q`
   for the socket, so a match in one longer than a pipe holds is not decided either.
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category, through
-  pairs of functions, and each rule, and the shell for the inputs, chooses one by the release; a
-  sensor passes whether its release names the ADRs by category, by the release its bash changed.
+  pairs of functions. The rules of the record, and the shell for their inputs, read the record
+  named by category alone; a rule of `traceability/` still chooses a form by the release,
+  `docs/prose-width` reads the inactive ADRs by the numbered names, and a sensor passes whether
+  its release names the ADRs by category, by the release its bash changed.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although

@@ -76,8 +76,6 @@ pub struct Inputs {
     /// The Markdown files with a line over 100 bytes that git's attributes mark
     /// `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
-    /// What CI says about the change, and the drafts of the record.
-    pub landing: docs_no_draft_on_main::Landing,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -193,8 +191,6 @@ pub enum Input {
     Identity,
     /// The Markdown files git's attributes mark generated.
     Generated,
-    /// The environment CI sets for the change, and the draft files of `docs/adr/`.
-    Landing,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
