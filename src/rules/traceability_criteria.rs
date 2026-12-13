@@ -61,8 +61,8 @@ fn finding(reason: &'static str, line: Option<usize>, message: String) -> Findin
 mod tests {
     use super::*;
 
-    /// The specification of the bash self-test's fixtures: the goals given, one quality goal
-    /// unless another is given, and a section after them.
+    /// A specification with the goals given, one quality goal unless another is given, and a
+    /// section after them.
     fn spec(goals: &[&str], quality: &str) -> Vec<u8> {
         let mut text = String::from("# Specification\n\n## Goals / Success Criteria\n\n");
         for goal in goals {
@@ -85,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cases_of_the_bash_self_test_report_as_it_does() {
+    fn the_criteria_of_both_sections_are_listed_and_what_is_wrong_with_them_reported() {
         assert!(messages(&spec(&["**G-1** — it works."], Q1)).is_empty());
         assert!(
             messages(&spec(

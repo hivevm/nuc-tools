@@ -169,14 +169,8 @@ pub fn title(text: &[u8]) -> Option<&[u8]> {
         .find(|line| line.starts_with(b"# "))
 }
 
-/// What follows `ADR-` in the identifier of the ADR file: its number, or `draft-<slug>`.
-pub fn key_of(name: &str) -> &str {
-    // The key is a prefix of the name, ended at an ASCII byte.
-    &name[..key_of_bytes(name.as_bytes()).len()]
-}
-
-/// [`key_of`] on the bytes of the name: a draft's name without `.md`, else what precedes its
-/// first hyphen.
+/// What follows `ADR-` in the identifier of the ADR file, by the bytes of its name: a draft's name
+/// without `.md`, else what precedes its first hyphen.
 pub fn key_of_bytes(name: &[u8]) -> &[u8] {
     if name.starts_with(b"draft-") {
         name.strip_suffix(b".md").unwrap_or(name)
@@ -432,32 +426,6 @@ pub fn names_in_force(status: &[u8]) -> bool {
 fn continues(line: &[u8]) -> bool {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
     spaces > 0 && spaces < line.len()
-}
-
-/// The length of the ADR reference that starts at the bytes, as `ADR-([0-9]{4}|draft-<slug>)`
-/// matches there, longest first: four digits, or `draft-` and the longest slug.
-pub fn reference_at(text: &[u8]) -> Option<usize> {
-    let rest = text.strip_prefix(b"ADR-")?;
-    if rest.len() >= 4 && rest[..4].iter().all(u8::is_ascii_digit) {
-        return Some(8);
-    }
-    let slug = rest.strip_prefix(b"draft-")?;
-    let length = slug_length(slug);
-    (length > 0).then_some(b"ADR-draft-".len() + length)
-}
-
-/// The length of the longest slug at the start of the bytes: lower case letters and digits in
-/// runs joined by single hyphens.
-pub fn slug_length(text: &[u8]) -> usize {
-    let word = |b: &u8| b.is_ascii_lowercase() || b.is_ascii_digit();
-    let mut end = text.iter().take_while(|b| word(b)).count();
-    if end == 0 {
-        return 0;
-    }
-    while text.get(end) == Some(&b'-') && text.get(end + 1).is_some_and(word) {
-        end += 1 + text[end + 1..].iter().take_while(|b| word(b)).count();
-    }
-    end
 }
 
 /// The paths of the ADRs whose status line carries ⚪ or 🔴, which the bash's reference checks
@@ -943,8 +911,6 @@ mod tests {
 
     #[test]
     fn the_identifier_is_the_name_by_category_and_adr_and_its_key_before() {
-        assert_eq!(key_of("0007-a-b.md"), "0007");
-        assert_eq!(key_of("draft-a-b.md"), "draft-a-b");
         assert_eq!(key_of_bytes(b"x\xff-a.md"), b"x\xff");
         assert_eq!(file_name(b"docs/adr/0007-a.md"), b"0007-a.md");
         assert_eq!(file_name(b"a"), b"a");
@@ -1023,10 +989,6 @@ mod tests {
                 "draft-.md",
                 "draft-x.md"
             ]
-        );
-        assert_eq!(
-            (key_of("0001-a.md"), key_of("draft-x.md")),
-            ("0001", "draft-x")
         );
     }
 

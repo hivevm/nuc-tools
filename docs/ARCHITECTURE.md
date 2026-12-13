@@ -68,15 +68,14 @@ golden path and the test pattern an agent copies from are named here.
   rules of the area `traceability` share one reading of the criteria of the specification and of the
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
-  through `src/glob.rs`. A rule whose bash check changed between template releases reads the
-  release the tree carries and checks as that release does (API-version-coupling-hook-defaults).
-  The rules of the decision record check every release `nuc` decides alike and read no release.
-  The three rules the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and
-  `docs/no-draft-on-main`, read nothing and report nothing; their IDs stay known, since the
-  `nuc.toml` of v0.12.0 lists them (API-releases-decided-from-v0-11). The thresholds the rules
-  share stand in `src/rules/mod.rs`, `rules::RELEASES` among them; a threshold only one rule reads
-  stands in its module, as in `docs/check-lists` and `docs/template-identity`; those of the hooks
-  stand in `src/hook.rs`.
+  through `src/glob.rs`. A rule whose bash check changed from v0.11.0 on reads the release the
+  tree carries and checks as that release does: `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`,
+  each at v0.12.0. Every other rule checks every release `nuc` decides alike and reads no release
+  (API-releases-decided-from-v0-11). The three rules the numbered record retired,
+  `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read nothing and
+  report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
+  (API-releases-decided-from-v0-11). The releases the rules check by stand in `src/rules/mod.rs`,
+  `rules::RELEASES`; those of the hooks stand in `src/hook.rs`.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
@@ -91,13 +90,12 @@ golden path and the test pattern an agent copies from are named here.
   share one reading of the Dev Container's files in `src/devcontainer.rs`: text without its
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
   key up to the next one, as the bash's awk reads them, never as JSON. A file of the Dev Container
-  with a NUL byte is not decided. Before v0.8.0 the bash pipes `devcontainer.json` into `grep -q`
-  for the socket, so a match in one longer than a pipe holds is not decided either.
+  with a NUL byte is not decided.
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category, through
-  pairs of functions. The rules of the record, and the shell for their inputs, read the record
-  named by category alone; a rule of `traceability/` still chooses a form by the release,
-  `docs/prose-width` reads the inactive ADRs by the numbered names, and a sensor passes whether
-  its release names the ADRs by category, by the release its bash changed.
+  pairs of functions. The rules of the record and of `traceability/`, and the shell for their
+  inputs, read the record named by category alone; `docs/prose-width` reads the inactive ADRs by
+  the numbered names, and a sensor passes whether its release names the ADRs by category, by the
+  release its bash changed.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although

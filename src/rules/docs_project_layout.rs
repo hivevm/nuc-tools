@@ -1,7 +1,6 @@
 //! Check 10 of the template's `scripts/check-docs.sh`: every path the `Project Layout` block of
-//! `CONTRIBUTING.md` (`README.md` before v0.7.0) lists exists, a trailing `/` meaning a
-//! directory and a `*` a pattern that matches, and every tracked top-level part of the tree is
-//! named, by itself or by a path under it.
+//! `CONTRIBUTING.md` lists exists, a trailing `/` meaning a directory and a `*` a pattern that
+//! matches, and every tracked top-level part of the tree is named, by itself or by a path under it.
 
 use super::{Input, Inputs, Outcome, Rule, read_lines};
 use crate::bash::is_space;
@@ -19,19 +18,13 @@ pub const RULE: Rule = Rule {
         "missing",
         "unnamed",
     ],
-    explain: "Every path the 'Project Layout' block of CONTRIBUTING.md (README.md before template \
-              release v0.7.0) lists exists, a trailing '/' meaning a directory and a '*' a \
-              pattern that matches at least one file; docs/plan/ may be absent, since open work \
-              lives there only while there is some. The block is written by hand and nothing \
-              else tells a reader that a line of it has gone stale. Every tracked top-level file \
-              and directory is named, by itself or by a path under it; below the top level the \
-              block is a tour, not a listing.",
-    reads: &[
-        Input::Readme,
-        Input::Contributing,
-        Input::Layout,
-        Input::Release,
-    ],
+    explain: "Every path the 'Project Layout' block of CONTRIBUTING.md lists exists, a trailing \
+              '/' meaning a directory and a '*' a pattern that matches at least one file; \
+              docs/plan/ may be absent, since open work lives there only while there is some. \
+              The block is written by hand and nothing else tells a reader that a line of it has \
+              gone stale. Every tracked top-level file and directory is named, by itself or by a \
+              path under it; below the top level the block is a tour, not a listing.",
+    reads: &[Input::Contributing, Input::Layout],
     check,
 };
 
@@ -47,6 +40,9 @@ pub struct Layout {
     /// The parts of `top_level` whose bytes are no UTF-8, which a finding cannot spell.
     pub unspelled: std::collections::BTreeSet<String>,
 }
+
+/// The guide that holds the Project Layout block.
+const GUIDE: &str = "CONTRIBUTING.md";
 
 /// The directory open work lives in only while there is some.
 const PLAN: &str = "docs/plan/";
@@ -103,11 +99,10 @@ pub fn is_pattern(path: &str) -> bool {
 /// The findings of the rule, or its refusal where one would name a top-level part whose name is
 /// no UTF-8, which `nuc` cannot spell as the bash does (Q-1).
 fn check(inputs: &Inputs) -> Outcome {
-    let (guide, text) = inputs.guide();
-    let Some(text) = text else {
+    let Some(text) = inputs.contributing.as_deref() else {
         return vec![finding(
             "absent",
-            guide,
+            GUIDE,
             "not found — the Project Layout block cannot be checked".to_owned(),
         )]
         .into();
@@ -116,7 +111,7 @@ fn check(inputs: &Inputs) -> Outcome {
     if paths.is_empty() {
         return vec![finding(
             "empty",
-            guide,
+            GUIDE,
             "no paths found under '## Project Layout' — the inventory is unverifiable".to_owned(),
         )]
         .into();
@@ -137,7 +132,7 @@ fn check(inputs: &Inputs) -> Outcome {
         if !there {
             found.push(finding(
                 reason,
-                guide,
+                GUIDE,
                 format!("Project Layout lists '{path}', {message}"),
             ));
         }
@@ -153,12 +148,12 @@ fn check(inputs: &Inputs) -> Outcome {
             if inputs.layout.unspelled.contains(top) {
                 return Outcome {
                     refusal: Some(format!(
-                        "{guide}: {message}, whose name is no UTF-8 — not decided"
+                        "{GUIDE}: {message}, whose name is no UTF-8 — not decided"
                     )),
                     ..Outcome::default()
                 };
             }
-            found.push(finding("unnamed", guide, message));
+            found.push(finding("unnamed", GUIDE, message));
         }
     }
     found.into()
@@ -247,13 +242,11 @@ mod tests {
         );
     }
 
-    /// Verifies: API-version-coupling-hook-defaults
     #[test]
-    fn before_v0_7_0_the_readme_holds_the_block_and_from_it_the_contributing_guide() {
-        let inputs = |release| Inputs {
+    fn the_contributing_guide_holds_the_block_and_the_readme_does_not() {
+        let inputs = Inputs {
             readme: Some(LAYOUT.to_owned()),
             contributing: Some("# Contributing\n".to_owned()),
-            release: Some(release),
             layout: super::Layout {
                 found: [("README.md", true), ("src/", true), ("scripts/*.sh", true)]
                     .iter()
@@ -264,22 +257,30 @@ mod tests {
             },
             ..Inputs::default()
         };
-        let reported = |release| -> Vec<String> {
-            check(&inputs(release))
-                .findings
-                .into_iter()
-                .map(|f| format!("{}: {}", f.file, f.message))
-                .collect()
-        };
+        let reported: Vec<String> = check(&inputs)
+            .findings
+            .into_iter()
+            .map(|f| format!("{}: {}", f.file, f.message))
+            .collect();
         assert_eq!(
-            reported(crate::config::Version(0, 6, 2)),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            reported(super::super::CONTRIBUTING_GUIDE),
+            reported,
             [
                 "CONTRIBUTING.md: no paths found under '## Project Layout' — the inventory is unverifiable"
             ]
+        );
+        // A README that holds the block stands in for no missing guide.
+        let without = Inputs {
+            contributing: None,
+            ..inputs
+        };
+        let reported: Vec<String> = check(&without)
+            .findings
+            .into_iter()
+            .map(|f| format!("{}: {}", f.file, f.message))
+            .collect();
+        assert_eq!(
+            reported,
+            ["CONTRIBUTING.md: not found — the Project Layout block cannot be checked"]
         );
     }
 }

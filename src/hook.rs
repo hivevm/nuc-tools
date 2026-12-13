@@ -15,6 +15,10 @@ pub const DOCS_BEFORE_COMMIT: Version = Version(0, 9, 0);
 /// merge on one, and `pre-commit` the conclusion of one.
 pub const FEAT_FAST_FORWARD: Version = Version(0, 11, 0);
 
+/// The release from which the guide `pre-push` names in its notice on drafts is `CONTRIBUTING.md`,
+/// the README before.
+const CONTRIBUTING_GUIDE: Version = Version(0, 7, 0);
+
 /// Whether a tree that carries `release`, none for the newest, decides as `since` or later.
 fn at_least(release: Option<Version>, since: Version) -> bool {
     release.is_none_or(|release| release >= since)
@@ -335,7 +339,7 @@ pub struct PushAnswer {
 /// checks passed on before; otherwise the full check, where there is one to run.
 pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
     let mut notices = Vec::new();
-    let guide = if crate::rules::guide_is_contributing(state.release) {
+    let guide = if at_least(state.release, CONTRIBUTING_GUIDE) {
         "CONTRIBUTING.md"
     } else {
         "README"

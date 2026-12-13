@@ -1,12 +1,12 @@
-//! The rule `devcontainer/mount-path` of the template's `scripts/check-devcontainer.sh` from
-//! release v0.7.0 on: `workspaceFolder` and the target of `workspaceMount` of
+//! The rule `devcontainer/mount-path` of the template's `scripts/check-devcontainer.sh`:
+//! `workspaceFolder` and the target of `workspaceMount` of
 //! `.devcontainer/devcontainer.json`, where the file sets them, are
 //! `/workspaces/${localWorkspaceFolderBasename}`, the default of Dev Containers
 //! (NUC-container-hides-host-daemon §5). Each value is the text from its top-level key to the next
 //! one; the target is one of the mount's comma-separated options, under any of its names.
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::devcontainer::{self, CONFIG, MOUNT_PATH};
+use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "devcontainer/mount-path";
@@ -17,8 +17,8 @@ pub const RULE: Rule = Rule {
     explain: "workspaceFolder and the target of workspaceMount in .devcontainer/devcontainer.json, \
               where the file sets them, are '/workspaces/${localWorkspaceFolderBasename}', the \
               default of Dev Containers: a path every project shares gives every project one agent \
-              memory. From template release v0.7.0 on.",
-    reads: &[Input::Devcontainer, Input::Release],
+              memory.",
+    reads: &[Input::Devcontainer],
     check,
 };
 
@@ -52,10 +52,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(config) = inputs.devcontainer.config.as_deref() else {
         return Outcome::default();
     };
-    if !devcontainer::binds(inputs) || !inputs.carries_at_least(MOUNT_PATH) {
-        return Outcome::default();
-    }
-    let cited = devcontainer::cite(inputs, 5);
+    let cited = devcontainer::cite(5);
     let mut findings = Vec::new();
     let value = devcontainer::top_level_value(config, b"workspaceFolder");
     let folder = crate::bash::substituted(&value);
@@ -87,7 +84,6 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::devcontainer::fixture::Tree;
 
     fn keys(tree: &Tree) -> Vec<String> {
@@ -153,23 +149,5 @@ mod tests {
         assert!(!mount_own(
             b":type=bind,target=/workspaces/${localWorkspaceFolderBasename}}"
         ));
-    }
-
-    #[test]
-    fn a_release_before_v0_7_0_has_no_such_check_and_one_before_v0_9_0_cites_adr_0004() {
-        let mut tree = Tree::base();
-        tree.extra(r#""workspaceFolder": "/workspace","#);
-        tree.release = Some(Version(0, 6, 2));
-        assert!(keys(&tree).is_empty());
-        tree.release = Some(Version(0, 7, 0));
-        assert_eq!(
-            keys(&tree),
-            [format!(
-                ".devcontainer/devcontainer.json: workspaceFolder is not \
-                 '/workspaces/${{localWorkspaceFolderBasename}}' — a path every project shares \
-                 gives every project one agent memory ({}) [folder]",
-                crate::testing::adr_id(4)
-            )]
-        );
     }
 }

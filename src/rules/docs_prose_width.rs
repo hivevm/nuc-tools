@@ -317,9 +317,10 @@ mod tests {
         );
     }
 
-    /// The cases of check 15 in the template's `scripts/test-check-docs.sh` the others leave out.
+    /// A line of 100 characters passes though a dash makes it longer in bytes, a fence of four
+    /// backquotes holds one of three, and neither a long link nor a list label spares a wide line.
     #[test]
-    fn the_remaining_cases_of_the_bash_self_test() {
+    fn characters_a_nested_fence_a_long_link_and_a_label_are_read_as_the_bash_reads_them() {
         let words = |n: usize| "word ".repeat(n).chars().take(n).collect::<String>();
         assert_eq!(
             found("README.md", &format!("{} — {}\n", words(48), words(49))),

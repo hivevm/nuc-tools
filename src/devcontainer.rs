@@ -3,12 +3,10 @@
 //! their full-line `//` comments dropped, the keys of a `features` object found by the depth of
 //! its braces, the value of a top-level key read to the next one, and `.vscode/settings.json`
 //! flattened. The rules `devcontainer/*`, one per rule ID of the bash, share the reading here, so
-//! that no rule module calls another. The bash's readings are the same from release v0.5.0, the
-//! earliest `nuc` ports, to v0.12.0; what changed between them is what its rules check, and what
-//! their messages cite.
+//! that no rule module calls another. The bash's readings are the same from release v0.11.0, the
+//! earliest `nuc` decides, to v0.12.0, which adds the rule `devcontainer/nuc`.
 
-use crate::config::Version;
-use crate::rules::{CATEGORY_IDENTIFIERS, Inputs};
+use crate::rules::Inputs;
 
 /// The definition of the Dev Container, from the root of the repository.
 pub const CONFIG: &str = ".devcontainer/devcontainer.json";
@@ -16,20 +14,6 @@ pub const CONFIG: &str = ".devcontainer/devcontainer.json";
 pub const LOCK: &str = ".devcontainer/devcontainer-lock.json";
 /// The settings of VS Code.
 pub const SETTINGS: &str = ".vscode/settings.json";
-
-/// The release from which the bash checks the path the project is mounted under.
-pub const MOUNT_PATH: Version = Version(0, 7, 0);
-
-/// The release from which the bash reads `devcontainer.json` and the settings from a here-string,
-/// where earlier releases pipe them into `grep -q`: under `pipefail`, a `grep -q` that matches and
-/// exits before the pipe is drained fails the pipeline. Only the socket's pipe can be cut so: the
-/// settings reach grep flattened to one line, which it reads to its end before it can match.
-pub const HERE_STRINGS: Version = Version(0, 8, 0);
-
-/// What a pipe holds before its writer waits for the reader: Linux's default, 64 KiB. A text that
-/// fits reached `grep -q` whole in every run tried, so in practice it is decided; a longer one may
-/// be cut off. The bound is no exact one: where grep's buffers fall decides.
-const PIPE: usize = 64 * 1024;
 
 /// What the shell reads of the Dev Container for the rules: whether `.devcontainer/` and
 /// `.vscode/` are directories, as `-d` finds them, and the bytes of each file where it is a file,
@@ -43,41 +27,22 @@ pub struct Devcontainer {
     pub settings: Option<Vec<u8>>,
 }
 
-/// Whether the Dev Container binds the tree checked as `inputs`' release: from v0.9.0 on, only
-/// where `.devcontainer/` exists (NUC-container-hides-host-daemon §1); before, always, so that a
-/// tree without it lacks its definition.
+/// Whether the Dev Container binds the tree: only where `.devcontainer/` exists
+/// (NUC-container-hides-host-daemon §1).
 pub fn binds(inputs: &Inputs) -> bool {
-    inputs.devcontainer.dir || !inputs.carries_at_least(CATEGORY_IDENTIFIERS)
+    inputs.devcontainer.dir
 }
 
-/// Whether the settings of VS Code bind the tree: from v0.9.0 on, only where `.devcontainer/` and
-/// `.vscode/` both exist, since the bash ends as unbound without `.devcontainer/` before it looks
-/// at the settings (§1, §4); before, always.
+/// Whether the settings of VS Code bind the tree: only where `.devcontainer/` and `.vscode/` both
+/// exist, since the bash ends as unbound without `.devcontainer/` before it looks at the settings
+/// (§1, §4).
 pub fn settings_bind(inputs: &Inputs) -> bool {
-    binds(inputs) && (inputs.devcontainer.vscode || !inputs.carries_at_least(CATEGORY_IDENTIFIERS))
+    binds(inputs) && inputs.devcontainer.vscode
 }
 
-/// The citation that ends a message of clause `section` of the decision: its `NUC-` ADR from
-/// v0.9.0 on, and the template's ADR-0004 before.
-pub fn cite(inputs: &Inputs, section: u8) -> String {
-    if inputs.carries_at_least(CATEGORY_IDENTIFIERS) {
-        format!("(NUC-container-hides-host-daemon \u{a7}{section})")
-    } else {
-        format!("({}-0004)", "ADR")
-    }
-}
-
-/// Why a match of `grep -q` on the text of `path` is not decided: the release pipes the text into
-/// it, and the text is longer than a pipe holds, so the pipeline fails or not depending on when
-/// `grep` exits. None where the release reads a here-string or the text fits.
-pub fn cut_off(inputs: &Inputs, path: &str, lines: &[&[u8]]) -> Option<String> {
-    let written: usize = lines.iter().map(|line| line.len() + 1).sum();
-    (!inputs.carries_at_least(HERE_STRINGS) && written > PIPE).then(|| {
-        format!(
-            "{path}: matches, and is longer than a pipe holds, which the bash of this release \
-             reads through a pipe that grep -q may cut off — not decided"
-        )
-    })
+/// The citation that ends a message of clause `section` of the decision.
+pub fn cite(section: u8) -> String {
+    format!("(NUC-container-hides-host-daemon \u{a7}{section})")
 }
 
 /// The lines of the text without its full-line `//` comments, as `grep -vE '^[[:space:]]*//'`

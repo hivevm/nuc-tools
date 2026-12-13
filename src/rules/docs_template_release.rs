@@ -1,5 +1,6 @@
 //! Check 14 of the template's `scripts/check-docs.sh`: `README.md` carries a
-//! `**Template release:**` line naming a `vX.Y.Z` tag or `unreleased` (ADR-0005 of the template).
+//! `**Template release:**` line naming a `vX.Y.Z` tag or `unreleased`
+//! (NUC-releases-are-semver-tags).
 
 use super::{Carried, Input, Inputs, Rule};
 use crate::adr;
@@ -16,11 +17,9 @@ pub const RULE: Rule = Rule {
               '**Template release:**' line: a 'vX.Y.Z' tag, or 'unreleased'. Tags do not travel \
               with GitHub's template mechanism, so the line is the one thing that tells a derived \
               project which release it carries; a release moves it, and a project that takes a \
-              release up moves it. A finding cites NUC-releases-are-semver-tags, or ADR-0005 where \
-              the record still holds that numbered file of the releases before v0.9.0. From \
-              v0.10.0 on, a change that moves the line, against the merge base with origin/main \
-              or else main, fails while a NUC- ADR is proposed: a release carries only accepted \
-              NUC- ADRs.",
+              release up moves it. A change that moves the line, against the merge base with \
+              origin/main or else main, fails while a NUC- ADR is proposed: a release carries only \
+              accepted NUC- ADRs.",
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
     check: |inputs| check(inputs).into(),
 };
@@ -28,24 +27,17 @@ pub const RULE: Rule = Rule {
 const README: &str = "README.md";
 const LABEL: &str = "**Template release:**";
 
-/// The ADR on releases of a record named by category, from template release v0.9.0 on.
+/// The ADR on releases.
 const RELEASES_ADR: &str = "NUC-releases-are-semver-tags";
 
-/// The citation of a finding, `line` or `version`, as the bash of the tree's release words it. A
-/// line that names no release does not tell which release that is: the citation is the newest
-/// release's, NUC-releases-are-semver-tags, unless the record still holds the numbered ADR on
-/// releases, `0005-*.md`, which releases before v0.9.0 cite as `ADR-0005`.
-fn citation(inputs: &Inputs, reason: &str) -> String {
-    if inputs.adr.keys().any(|name| name.starts_with("0005-")) {
-        format!("({}-0005)", "ADR")
+/// The citation of a finding, `line` or `version`, as the bash words it.
+fn citation(reason: &str) -> String {
+    let clauses = if reason == "version" {
+        "§1, §4"
     } else {
-        let clauses = if reason == "version" {
-            "§1, §4"
-        } else {
-            "§4"
-        };
-        format!("({RELEASES_ADR} {clauses})")
-    }
+        "§4"
+    };
+    format!("({RELEASES_ADR} {clauses})")
 }
 
 /// The finding for the README, if it lacks the line or the line names no release. Without a
@@ -78,22 +70,17 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         reason,
         file: README.to_owned(),
         line,
-        message: format!("{message} {}", citation(inputs, reason)),
+        message: format!("{message} {}", citation(reason)),
     }]
 }
 
-/// The findings of a change that moves the release line while a `NUC-` ADR is proposed, from
-/// template release v0.10.0 on: one at each proposed `NUC-` ADR, where the README at the merge base
-/// with `main` names another release than the README now, or none. The release is the one the line
-/// names now, read here rather than by the shell, which refuses a release before the earliest
-/// ported one: this rule checks a line of any release, and only this part waits for v0.10.0.
+/// The findings of a change that moves the release line while a `NUC-` ADR is proposed: one at
+/// each proposed `NUC-` ADR, where the README at the merge base with `main` names another release
+/// than the README now, or none. A line whose tag `carried` cannot place, as one past the range
+/// of a version, reports nothing here, where the bash compares the line as text: a known gap,
+/// `docs/backlog/unplaceable-release-tag-passes.md`.
 fn moved(inputs: &Inputs, readme: &str) -> Vec<Finding> {
-    let from_v0_10 = match carried(readme) {
-        Some(Carried::Unreleased) => true,
-        Some(Carried::Release(release)) => release >= super::TEMPLATE_FINDINGS,
-        None => false,
-    };
-    if !from_v0_10 {
+    if carried(readme).is_none() {
         return Vec::new();
     }
     let (Some(now), Some(base)) = (release_of(readme), inputs.release_base.as_deref()) else {
@@ -243,8 +230,8 @@ mod tests {
         format!("# Project\n\n## Template\n\n{line}\n")
     }
 
-    /// The cases of check 14 in the template's `scripts/test-check-docs.sh`, and the forms its
-    /// pattern admits beside them.
+    /// A line that names a release or `unreleased` passes in each form the pattern admits: a list
+    /// marker or none, a link or backquotes, and text after the tag.
     #[test]
     fn a_release_or_unreleased_passes() {
         for line in [
@@ -306,27 +293,11 @@ mod tests {
     }
 
     #[test]
-    fn a_finding_cites_the_adr_on_releases_the_record_holds() {
-        let messages = |adr: &[&str], line: &str| -> Vec<String> {
-            check(&Inputs {
-                readme: Some(readme(line)),
-                adr: adr
-                    .iter()
-                    .map(|name| ((*name).to_owned(), Vec::new()))
-                    .collect(),
-                ..Inputs::default()
-            })
-            .into_iter()
-            .map(|f| f.message)
-            .collect()
-        };
-        let named = format!("{RELEASES_ADR}.md");
-        let old = format!("({}-0005)", "ADR");
-        assert!(messages(&["0005-x.md"], "")[0].ends_with(&old));
-        assert!(messages(&["0005-x.md"], "- **Template release:** latest")[0].ends_with(&old));
-        assert!(messages(&[&named], "")[0].ends_with(&format!("({RELEASES_ADR} §4)")));
+    fn a_finding_cites_the_adr_on_releases() {
+        let message = |line: &str| findings(&readme(line))[0].message.clone();
+        assert!(message("").ends_with(&format!("({RELEASES_ADR} §4)")));
         assert!(
-            messages(&[&named], "- **Template release:** latest")[0]
+            message("- **Template release:** latest")
                 .ends_with(&format!("({RELEASES_ADR} §1, §4)"))
         );
     }
@@ -385,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn from_v0_10_0_a_moved_line_fails_at_each_proposed_nuc_adr() {
+    fn a_moved_line_fails_at_each_proposed_nuc_adr() {
         let nuc =
             |status: &str| format!("# {RELEASES_ADR}: x\n\n- **Status:** {status}\n").into_bytes();
         let moved = |now: &str, base: Option<&str>, status: &str| -> Vec<String> {
@@ -406,12 +377,12 @@ mod tests {
             .map(|f| format!("{}: {}", f.file, f.message))
             .collect()
         };
-        let base = Some("- **Template release:** v0.9.1");
+        let base = Some("- **Template release:** v0.11.1");
         assert_eq!(
-            moved("v0.10.0", base, "🟡 proposed"),
+            moved("v0.12.0", base, "🟡 proposed"),
             [format!(
                 "docs/adr/{RELEASES_ADR}.md: proposed, and the change moves the Template release \
-                 line from v0.9.1 to v0.10.0 — a release carries only accepted NUC- ADRs \
+                 line from v0.11.1 to v0.12.0 — a release carries only accepted NUC- ADRs \
                  ({RELEASES_ADR} §8)"
             )]
         );
@@ -423,10 +394,17 @@ mod tests {
             moved("unreleased", Some("No line."), "🟡 proposed")[0]
                 .contains("from none to unreleased")
         );
-        // The line as it was, an accepted base, no merge base, and a release before v0.10.0.
-        assert!(moved("v0.9.1", base, "🟡 proposed").is_empty());
-        assert!(moved("v0.10.0", base, "🟢 accepted").is_empty());
-        assert!(moved("v0.10.0", None, "🟡 proposed").is_empty());
-        assert!(moved("v0.9.2", base, "🟡 proposed").is_empty());
+        // The line as it was, an accepted base, and no merge base.
+        assert!(moved("v0.11.1", base, "🟡 proposed").is_empty());
+        assert!(moved("v0.12.0", base, "🟢 accepted").is_empty());
+        assert!(moved("v0.12.0", None, "🟡 proposed").is_empty());
+        // A tag the line names and nuc cannot place, as one past the range of a version, reports
+        // no moved line; the bash would (docs/backlog/unplaceable-release-tag-passes.md).
+        let unplaced = "v99999999999999999999.0.0";
+        assert_eq!(
+            carried(&readme(&format!("- **Template release:** {unplaced}"))),
+            None
+        );
+        assert!(moved(unplaced, base, "🟡 proposed").is_empty());
     }
 }

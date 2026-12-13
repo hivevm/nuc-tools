@@ -2,12 +2,9 @@
 //! `.vscode/settings.json` pins the container-management extension to the host side,
 //! `"ms-azuretools.vscode-containers": ["ui"]` inside the `remote.extensionKind` object
 //! (NUC-container-hides-host-daemon §4). The file is read flattened, its full-line comments,
-//! spaces, tabs, and newlines dropped, from the key up to the first closing brace. From release
-//! v0.9.0 on only a tree with both `.devcontainer/` and `.vscode/` is held to it, since the bash
-//! passes a tree without `.devcontainer/` as unbound before it looks at the settings; before, every
-//! tree, with a Dev Container or not. Before release v0.8.0 the bash pipes the file through
-//! `tr -d` into `grep -q`; the flattened text is one line, which grep reads to its end before it
-//! can match, so the pipe is drained and the result holds on a file of any length.
+//! spaces, tabs, and newlines dropped, from the key up to the first closing brace. Only a tree with
+//! both `.devcontainer/` and `.vscode/` is held to it, since the bash passes a tree without
+//! `.devcontainer/` as unbound before it looks at the settings.
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, SETTINGS};
@@ -21,9 +18,8 @@ pub const RULE: Rule = Rule {
     explain: "In a tree with .devcontainer/ and .vscode/, .vscode/settings.json pins the container-management \
               extension to the host side: '\"ms-azuretools.vscode-containers\": [\"ui\"]' inside \
               the 'remote.extensionKind' object. Without it the extension runs in the container \
-              and asks for the host's socket. Before template release v0.9.0, every tree is held \
-              to it.",
-    reads: &[Input::Devcontainer, Input::VscodeSettings, Input::Release],
+              and asks for the host's socket.",
+    reads: &[Input::Devcontainer, Input::VscodeSettings],
     check,
 };
 
@@ -54,7 +50,7 @@ fn check(inputs: &Inputs) -> Outcome {
     if !devcontainer::settings_bind(inputs) {
         return Outcome::default();
     }
-    let cited = devcontainer::cite(inputs, 4);
+    let cited = devcontainer::cite(4);
     let Some(settings) = inputs.devcontainer.settings.as_deref() else {
         return vec![finding(
             "absent",
@@ -86,7 +82,6 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::devcontainer::fixture::Tree;
 
     fn keys(tree: &Tree) -> Vec<String> {
@@ -133,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn vs_code_without_its_settings_is_absent_and_no_vs_code_binds_nothing_from_v0_9_0_on() {
+    fn vs_code_without_its_settings_is_absent_and_no_vs_code_binds_nothing() {
         // check-devcontainer.txt: VS Code without its settings file
         let mut tree = Tree::base();
         tree.files.settings = None;
@@ -148,42 +143,26 @@ mod tests {
         // binds nothing
         tree.files.vscode = false;
         assert!(keys(&tree).is_empty());
-        tree.release = Some(Version(0, 8, 1));
-        assert_eq!(
-            keys(&tree),
-            [format!(
-                ".vscode/settings.json: not found — it pins the container-management extension \
-                 to the host side ({}) [absent]",
-                crate::testing::adr_id(4)
-            )]
-        );
     }
 
     #[test]
-    fn no_dev_container_binds_no_settings_from_v0_9_0_on_and_every_tree_before() {
+    fn no_dev_container_binds_no_settings() {
         // check-devcontainer.txt: a project without a Dev Container
         let mut tree = Tree::base();
         tree.files.dir = false;
         tree.files.config = None;
         tree.files.lock = None;
         tree.settings(r#"{ "ms-azuretools.vscode-containers": ["workspace"] }"#);
-        tree.release = Some(Version(0, 9, 0));
         assert!(keys(&tree).is_empty());
-        tree.release = Some(Version(0, 8, 1));
-        assert_eq!(keys(&tree).len(), 1);
-        assert!(keys(&tree)[0].ends_with("[unpinned]"));
     }
 
     #[test]
-    fn long_settings_are_decided_on_every_release() {
+    fn long_settings_are_decided() {
         let mut tree = Tree::base();
         let pad = format!("\"pad\": \"{}\",", "z".repeat(70_000));
         tree.settings(&format!(
             "{{ \"ms-azuretools.vscode-containers\": [\"ui\"] }},\n  {pad}"
         ));
-        assert!(keys(&tree).is_empty());
-        // Before v0.8.0 grep reads the one flattened line to its end, so it drains the pipe.
-        tree.release = Some(Version(0, 7, 0));
         assert_eq!(check(&tree.inputs()), Outcome::default());
         tree.settings(&format!("{{}},\n  {pad}"));
         assert_eq!(keys(&tree).len(), 1);

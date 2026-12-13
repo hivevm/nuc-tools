@@ -44,8 +44,8 @@ pub mod traceability_sensor_tests;
 pub struct Inputs {
     /// The text of `README.md` at the root, if the file exists.
     pub readme: Option<String>,
-    /// The text of `CONTRIBUTING.md` at the root, if the file exists: from template release
-    /// v0.7.0 on, it holds the required checks and the Project Layout.
+    /// The text of `CONTRIBUTING.md` at the root, if the file exists: it holds the required checks
+    /// and the Project Layout.
     pub contributing: Option<String>,
     /// The files of `docs/adr/` the bash reads, by name: the ADRs, the index, and the template.
     pub adr: crate::adr::Dir,
@@ -113,16 +113,6 @@ impl Inputs {
     pub fn carries_at_least(&self, release: Version) -> bool {
         self.release.is_none_or(|carried| carried >= release)
     }
-
-    /// The file that holds the required checks and the Project Layout on the release the tree is
-    /// checked as, by its name, and its text if it exists.
-    pub fn guide(&self) -> (&'static str, Option<&str>) {
-        if guide_is_contributing(self.release) {
-            ("CONTRIBUTING.md", self.contributing.as_deref())
-        } else {
-            ("README.md", self.readme.as_deref())
-        }
-    }
 }
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
@@ -135,24 +125,6 @@ pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS];
 /// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and
 /// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
 pub const HOOK_PINS: Version = Version(0, 12, 0);
-
-/// The release from which a derived project sends its findings about the template by hand, the
-/// release line moves only over accepted `NUC-` ADRs, and each rule key of `scripts/check-docs.sh`
-/// an ADR names is one its header lists.
-pub const TEMPLATE_FINDINGS: Version = Version(0, 10, 0);
-
-/// The release from which an ADR is named `<CAT>-<slug>` by category, its file name its
-/// identifier, and the record no longer knows numbers, drafts, or inherited ADRs.
-pub const CATEGORY_IDENTIFIERS: Version = Version(0, 9, 0);
-
-/// The release from which the required checks and the Project Layout stand in `CONTRIBUTING.md`.
-pub const CONTRIBUTING_GUIDE: Version = Version(0, 7, 0);
-
-/// Whether the guide of a tree checked as `release` is `CONTRIBUTING.md` rather than the README:
-/// from [`CONTRIBUTING_GUIDE`] on, and for none, the newest release.
-pub fn guide_is_contributing(release: Option<Version>) -> bool {
-    release.is_none_or(|release| release >= CONTRIBUTING_GUIDE)
-}
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -327,14 +299,6 @@ pub fn find(id: &str) -> Option<&'static Rule> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_guide_is_contributing_from_its_release_on_and_where_none_is_placed() {
-        assert!(!guide_is_contributing(Some(Version(0, 6, 1))));
-        assert!(guide_is_contributing(Some(CONTRIBUTING_GUIDE)));
-        assert!(guide_is_contributing(Some(Version(0, 8, 0))));
-        assert!(guide_is_contributing(None));
-    }
 
     #[test]
     fn an_outcome_refuses_a_finding_of_another_rule_and_its_own_refusal_comes_first() {

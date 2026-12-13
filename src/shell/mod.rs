@@ -179,7 +179,7 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         Some(release) => inputs.release = release,
         None => unplaced = needs(Input::Release),
     }
-    read_guides(&tree, &mut inputs, unplaced, &needs)?;
+    read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
         read_record(&tree, &mut inputs)?;
     }
@@ -319,28 +319,18 @@ fn generated(
         .collect())
 }
 
-/// The guide that holds the required checks and the Project Layout, the README before v0.7.0 and
-/// `CONTRIBUTING.md` from it on, and the paths of its layout: only the one the bash of the carried
-/// release reads is read, and both where the release is not placed.
-fn read_guides(
+/// The guide `CONTRIBUTING.md`, which holds the required checks and the Project Layout, and the
+/// paths of its layout.
+fn read_guide(
     tree: &Tree,
     inputs: &mut Inputs,
-    unplaced: bool,
     needs: &dyn Fn(Input) -> bool,
 ) -> Result<(), String> {
-    let guide_is_contributing = rules::guide_is_contributing(inputs.release);
-    if needs(Input::Contributing) && (unplaced || guide_is_contributing) {
+    if needs(Input::Contributing) {
         inputs.contributing = tree.read_checked(&tree.root.join("CONTRIBUTING.md"))?;
     }
     if needs(Input::Layout) {
-        let readme = inputs
-            .readme
-            .as_deref()
-            .filter(|_| unplaced || !guide_is_contributing);
-        inputs.layout = tree.read_layout(&[
-            ("README.md", readme),
-            ("CONTRIBUTING.md", inputs.contributing.as_deref()),
-        ])?;
+        inputs.layout = tree.read_layout(inputs.contributing.as_deref())?;
     }
     Ok(())
 }
@@ -370,10 +360,11 @@ fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
 /// reports on every release it knows, which no release could take back. A finding is the same on
-/// two releases when only its citations differ, as `uncited` strips them: the citation groups
-/// wherever they stand in the message, since a later release cites a renamed ADR, and the two
-/// guides the Dev Container's git settings cite before v0.9.0. The message is the newest
-/// release's.
+/// two releases when only its citations differ, as `uncited` strips them: the citation groups with
+/// a section sign wherever they stand in the message, since a later release may cite a renamed
+/// ADR. The message is the newest release's. Today `uncited` and the comparison decide nothing:
+/// the rules that read the release, `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`, return
+/// early below v0.12.0. They are kept for a later release at which a check changes its wording.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()
@@ -411,11 +402,9 @@ fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     }
 }
 
-/// A message without its citations: each group ` (ADR-NNNN)`, each group with a section sign such
-/// as ` (<ADR> \u{a7}N)`, and each of the guides the Dev Container's git settings cite before
-/// v0.9.0, ` (README, Git hooks)` and ` (CONTRIBUTING.md, Git hooks)`, wherever it stands; every
-/// other group stays. It holds by a convention of the rules: such a group is a fixed citation, and
-/// what tells two findings apart stands outside it.
+/// A message without its citations: each group with a section sign such as ` (<ADR> \u{a7}N)`,
+/// wherever it stands; every other group stays. It holds by a convention of the rules: such a group
+/// is a fixed citation, and what tells two findings apart stands outside it.
 fn uncited(message: &str) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
@@ -423,12 +412,7 @@ fn uncited(message: &str) -> String {
         let Some(close) = rest[open + 2..].find(')').map(|at| open + 2 + at) else {
             break;
         };
-        let cited = &rest[open + 2..close];
-        let numbered = cited
-            .strip_prefix("ADR-")
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        let guide = matches!(cited, "README, Git hooks" | "CONTRIBUTING.md, Git hooks");
-        if numbered || guide || cited.contains('\u{a7}') {
+        if rest[open + 2..close].contains('\u{a7}') {
             out.push_str(&rest[..open]);
         } else {
             out.push_str(&rest[..=close]);
@@ -739,7 +723,10 @@ mod tests {
                     cat_id("SEC", "y-rule"),
                 )
             } else {
-                ("(ADR-0003)".to_owned(), "ADR-0099".to_owned())
+                (
+                    format!("({} \u{a7}2)", cat_id("NUC", "x-z")),
+                    cat_id("SEC", "z-rule"),
+                )
             };
             vec![
                 at("stray", 1, &format!("is stray {cited}")),
@@ -763,42 +750,18 @@ mod tests {
             kept,
             [format!("is stray ({} \u{a7}6)", cat_id("NUC", "x-y"))]
         );
-        assert_eq!(uncited("no (ADR-0003)"), "no");
-        assert_eq!(uncited("no (see a.md)"), "no (see a.md)");
-        assert_eq!(uncited("no (ADR-x)"), "no (ADR-x)");
-        // A citation inside the message, and the guides of the Dev Container's git settings.
         assert_eq!(
-            uncited(&format!("a ({}); b", crate::testing::adr_id(4))),
-            uncited(&format!("a ({} \u{a7}2); b", cat_id("NUC", "x-y")))
+            uncited(&format!("no ({} \u{a7}3)", cat_id("NUC", "x-y"))),
+            "no"
         );
-        assert_eq!(uncited("a (README, Git hooks)"), "a");
-        assert_eq!(uncited("a (CONTRIBUTING.md, Git hooks)"), "a");
+        assert_eq!(uncited("no (see a.md)"), "no (see a.md)");
+        assert_eq!(uncited("no (ADR-0003)"), "no (ADR-0003)");
+        // A citation inside the message.
+        assert_eq!(
+            uncited(&format!("a ({} \u{a7}2); b", cat_id("NUC", "x-y"))),
+            "a; b"
+        );
         assert_eq!(uncited("a (b) c (d"), "a (b) c (d");
-    }
-
-    #[test]
-    fn the_dev_container_findings_every_release_words_otherwise_are_kept_without_a_release_line() {
-        let mut tree = crate::devcontainer::fixture::Tree::base();
-        tree.post = None;
-        tree.extra("\"runArgs\": [\"/var/run/docker.sock\"],");
-        let inputs = tree.inputs();
-        let kept = |id| {
-            let rule = rules::find(id).expect("a rule of nuc");
-            on_every_release(rule, &inputs).findings.len()
-        };
-        assert_eq!(kept("devcontainer/git-settings"), 4);
-        assert_eq!(kept("devcontainer/socket"), 1);
-        // The definition's message cites its ADR as a group on every release `nuc` decides, so
-        // the finding every release reports is kept.
-        tree.files.config = None;
-        let inputs = tree.inputs();
-        let definition = rules::find("devcontainer/definition").expect("a rule of nuc");
-        let earliest = Inputs {
-            release: Some(EARLIEST_RELEASE),
-            ..inputs.clone()
-        };
-        assert_eq!((definition.check)(&earliest).findings.len(), 1);
-        assert_eq!(on_every_release(definition, &inputs).findings.len(), 1);
     }
 
     #[test]

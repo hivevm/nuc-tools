@@ -1368,7 +1368,7 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
 
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
-fn from_v0_7_0_the_lists_stand_in_the_contributing_guide() {
+fn the_lists_stand_in_the_contributing_guide() {
     let fixture = Fixture::project(
         "guide-0.7",
         "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\", \"docs/project-layout\"]\n",
@@ -1429,7 +1429,7 @@ fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
 
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
-fn an_unplaced_tree_keeps_only_the_check_list_findings_every_release_reports() {
+fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
     let fixture = Fixture::project(
         "lists-unplaced",
         "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/check-lists\"]\n",
@@ -1445,8 +1445,8 @@ fn an_unplaced_tree_keeps_only_the_check_list_findings_every_release_reports() {
     );
     fixture.write("scripts/check-docs.sh", "true\n");
     fixture.write("scripts/extra.sh", "true\n");
-    // Both guides lack the markers: every release from v0.11.0 on reads CONTRIBUTING.md, so its
-    // finding is one every release reports.
+    // The guide lacks the markers: the rule reads no release and reports its findings beside
+    // the release rule's.
     fixture.write("CONTRIBUTING.md", "# Contributing\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(

@@ -13,7 +13,10 @@ use std::collections::BTreeMap;
 use super::{Refusal, Sensor};
 use crate::bash;
 use crate::config::Version;
-use crate::rules::CATEGORY_IDENTIFIERS;
+
+/// The release from which an ADR is named `<CAT>-<slug>` by category, its file name its
+/// identifier.
+const CATEGORY_IDENTIFIERS: Version = Version(0, 9, 0);
 
 /// The sensor, which the template has carried from its first release, alike up to `ORDINALS`.
 pub const SENSOR: Sensor = Sensor {

@@ -19,11 +19,6 @@ pub fn adr_id(n: u32) -> String {
     id(&format!("{n:04}"))
 }
 
-/// The identifier of the draft `<slug>`, `ADR-draft-<slug>`.
-pub fn draft_id(slug: &str) -> String {
-    id(&format!("draft-{slug}"))
-}
-
 /// The word that opens a marker, `Verifies:`.
 pub fn verifies() -> String {
     format!("{}:", "Verifies")
