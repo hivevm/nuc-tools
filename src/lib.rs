@@ -8,6 +8,7 @@ pub mod config;
 pub mod devcontainer;
 pub mod finding;
 pub mod format;
+pub mod gate;
 pub mod glob;
 pub mod hook;
 pub mod markdown;

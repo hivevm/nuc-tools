@@ -135,6 +135,18 @@ minimum holds like a release's.
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
+- `nuc gate [--verbose]` runs the list of `scripts/check-all.sh`, its `run` lines in their order
+  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs
+  `scripts/check-docs.sh` in-process as the `docs/` rules of `nuc check`, where `nuc.toml` turns
+  on every one of them, and skips its self-test, which CI runs. The findings stand on the standard
+  output as `nuc check` writes them. Each check's line, the slowest check, and the summary stand on
+  the standard error; with `--verbose`, all each check printed. It exits 0 when every check
+  passes, 1 when one fails, and 2 where it cannot decide: an unknown argument, no
+  `scripts/check-all.sh`, a `run` line it cannot read, or a line it would run as bash, which this
+  release does not do yet. Such a line is one of a script it does not port, or of the
+  documentation check where `nuc.toml` leaves a `docs/` rule off or `nuc check` cannot place the
+  template release of the tree, as one before v0.5.0 or without a README. It executes nothing but
+  git.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures

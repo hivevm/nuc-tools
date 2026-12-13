@@ -492,6 +492,14 @@ fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
 
 /// The script a `run "<label>" <script>` line of `check-all.sh` runs.
 fn run_line_script(line: &[u8]) -> Option<&[u8]> {
+    run_line(line).map(|(_, script, _)| script)
+}
+
+/// A `run "<label>" <script>` line of `check-all.sh` as this rule reads it,
+/// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
+/// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list
+/// through it (API-gate-runs-check-all-list §1).
+pub fn run_line(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
     let rest = line[spaces..].strip_prefix(b"run")?;
     let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
@@ -500,12 +508,14 @@ fn run_line_script(line: &[u8]) -> Option<&[u8]> {
     }
     let rest = rest[spaces..].strip_prefix(b"\"")?;
     let close = rest.iter().position(|&b| b == b'"')?;
+    let label = &rest[..close];
     let rest = &rest[close + 1..];
     let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
     if spaces == 0 {
         return None;
     }
-    script_at(&rest[spaces..], false)
+    let script = script_at(&rest[spaces..], false)?;
+    Some((label, script, &rest[spaces + script.len()..]))
 }
 
 /// The text after `^#[[:space:]]*<label>[[:space:]]*`.

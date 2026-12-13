@@ -3,6 +3,7 @@
 //! the repository, calls the rules, and reports what they return.
 
 mod branch;
+mod gate;
 pub mod git;
 mod hook;
 mod measure;
@@ -41,7 +42,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--verbose] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -82,6 +83,7 @@ fn run() -> ExitCode {
         ["measure", options @ ..] => measure::run(options),
         ["sense", name, options @ ..] => sense::run(name, options),
         ["branch", name, options @ ..] => branch::run(name, options),
+        ["gate", options @ ..] => gate::run(options),
         ["upgrade", rest @ ..] => upgrade::run(rest),
         ["explain", id] => explain(id),
         ["--version"] => {
@@ -138,6 +140,49 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
+    let checked = checked(root, |_| true)?;
+    print!("{}", checked.document(format));
+    eprintln!("{}", checked.summary());
+    Ok(if checked.findings.is_empty() {
+        PASSED
+    } else {
+        FOUND
+    })
+}
+
+/// What a run of `nuc check` decided: the rules it ran, their findings, and their notes.
+struct Checked {
+    rules: Vec<&'static rules::Rule>,
+    findings: Vec<Finding>,
+    notes: Vec<String>,
+}
+
+impl Checked {
+    /// The findings in `format`, as `nuc check` writes them on the standard output.
+    fn document(&self, format: Format) -> String {
+        let rules: Vec<_> = self
+            .rules
+            .iter()
+            .map(|rule| (rule.id, rule.explain))
+            .collect();
+        let report = format::Report {
+            findings: &self.findings,
+            notes: &self.notes,
+            rules: &rules,
+            version: env!("CARGO_PKG_VERSION"),
+        };
+        format::document(format, &report)
+    }
+
+    /// The closing line of the run, as `nuc check` writes it on the standard error.
+    fn summary(&self) -> String {
+        summary(self.rules.len(), self.findings.len(), &self.notes)
+    }
+}
+
+/// The rules `nuc.toml` turns on that `only` keeps, run over the repository at `root`, or why
+/// the run is not decided. `nuc check` keeps every rule; `nuc gate` the rules of one check.
+fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     let tree = Tree::new(root)?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
@@ -149,7 +194,8 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     // A command the caller's environment configures, which the bash's git runs and nuc's does not
     // see (SEC-repository-commands-neutralized-in-submodules).
     git::refuse_environment(&tree.root)?;
-    let selected = config::select(&config, rules::ALL);
+    let mut selected = config::select(&config, rules::ALL);
+    selected.retain(|rule| only(rule.id));
     // Only what a rule turned on reads: an input no rule needs can neither refuse nor cost.
     let needs = |input: Input| selected.iter().any(|rule| rule.reads.contains(&input));
     let mut inputs = Inputs::default();
@@ -225,19 +271,11 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
             finding.file
         ));
     }
-    let rules: Vec<_> = selected
-        .iter()
-        .map(|rule| (rule.id, rule.explain))
-        .collect();
-    let report = format::Report {
-        findings: &findings,
-        notes: &notes,
-        rules: &rules,
-        version: env!("CARGO_PKG_VERSION"),
-    };
-    print!("{}", format::document(format, &report));
-    eprintln!("{}", summary(selected.len(), findings.len(), &notes));
-    Ok(if findings.is_empty() { PASSED } else { FOUND })
+    Ok(Checked {
+        rules: selected,
+        findings,
+        notes,
+    })
 }
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not

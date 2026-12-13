@@ -4868,3 +4868,330 @@ fn branch_ready_refuses_without_a_committer() {
     );
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
+
+/// The rule IDs of the area `docs/`, the rules of `nuc check` the documentation check maps to.
+fn docs_rules() -> Vec<&'static str> {
+    nuc::rules::ALL
+        .iter()
+        .map(|rule| rule.id)
+        .filter(|id| id.starts_with("docs/"))
+        .collect()
+}
+
+/// A tree every `docs/` rule passes, whose runner lists the documentation check and its
+/// self-test, each a stub that would write the canary `canary-<script>` at the root if it ran, and
+/// whose `nuc.toml` turns on the `docs/` rules but `off`, committed.
+fn gate_fixture(name: &str, off: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    let rules: Vec<String> = docs_rules()
+        .into_iter()
+        .filter(|id| *id != off)
+        .map(|id| format!("\"{id}\""))
+        .collect();
+
+    let table = "| ADR | Title | Applies to | Status |\n|-----|-------|------------|--------|\n";
+    let mut rows = String::new();
+    for role in ["harness", "toolchain"] {
+        let id = format!("OPS-fixture-{role}");
+        fixture.write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: decision\n\n- **Status:** 🟢 accepted\n- **Role:** {role}\n- **Applies to:** everything\n"
+            ),
+        );
+        rows.push_str(&format!(
+            "| [{id}]({id}.md) | Decision | everything | 🟢 accepted |\n"
+        ));
+    }
+    fixture
+        .write(
+            "nuc.toml",
+            &format!("minimum = \"0.0.0\"\nrules = [{}]\n", rules.join(", ")),
+        )
+        .write(
+            "AGENTS.md",
+            "# Agent Guide\n\n## 1. Principles\n\nBe simple.\n\n## 2. Rules\n\nFollow them.\n",
+        )
+        .write(
+            "README.md",
+            "# Fixture\n\n## Template\n\n- **Template release:** unreleased\n",
+        )
+        .write(
+            "CONTRIBUTING.md",
+            "# Contributing\n\n## Project Layout\n\n```\n\
+             README.md             # for those who use it\n\
+             CONTRIBUTING.md       # this file\n\
+             AGENTS.md             # the rule file\n\
+             nuc.toml              # the rules\n\
+             docs/adr/             # decisions\n\
+             scripts/              # the checks\n\
+             .github/              # the workflows\n\
+             ```\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n\
+             <!-- required-checks end -->\n",
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/test-check-docs.sh\n      \
+             - run: bash scripts/check-docs.sh\n",
+        )
+        .write(
+            "scripts/check-all.sh",
+            "#!/usr/bin/env bash\nrun \"Documentation self-test\" scripts/test-check-docs.sh\n\
+             run \"Documentation consistency\" scripts/check-docs.sh\n",
+        )
+        .write(
+            "docs/adr/template.md",
+            "# <CAT>-<slug>: title\n\n- **Status:** 🟡 proposed\n\n*Complete the header and delete this paragraph.*\n",
+        )
+        .write(
+            "docs/adr/README.md",
+            &format!(
+                "# ADRs\n\n### Categories\n\n- **NUC** — the template.\n\n### Binding\n\n\
+                 {table}{rows}### Superseded and rejected\n\n{table}"
+            ),
+        )
+        ;
+    stub(&fixture, "check-docs");
+    stub(&fixture, "test-check-docs");
+    fixture.commit("Initial commit");
+    fixture
+}
+
+/// A stub `scripts/<name>.sh` that, run by bash or spawned directly, writes the canary
+/// `canary-<name>` at the root, by its own path, whatever directory it runs in; executable where
+/// the platform has the bit.
+fn stub(fixture: &Fixture, name: &str) {
+    let text = format!("#!/bin/sh\necho ran > \"$(dirname \"$0\")/../canary-{name}\"\n");
+    let path = format!("scripts/{name}.sh");
+    #[cfg(unix)]
+    support::write_script(&fixture.root().join(&path), &text);
+    #[cfg(not(unix))]
+    fixture.write(&path, &text);
+}
+
+/// The output with each count of whole seconds, `<n> s`, written `N s`, since no test decides
+/// how long a check runs.
+fn untimed(text: &str) -> String {
+    regex::Regex::new(r"[0-9]+ s([;).])")
+        .expect("a valid pattern")
+        .replace_all(text, "N s$1")
+        .into_owned()
+}
+
+/// Whether a stub of the fixture's runner ran: a canary it would write stands at the root.
+fn ran(fixture: &Fixture) -> Vec<String> {
+    ["check-docs", "test-check-docs", "other"]
+        .into_iter()
+        .filter(|script| fixture.root().join(format!("canary-{script}")).exists())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `nuc gate` runs the runner's list: the documentation check in-process, where `nuc.toml` turns
+/// on every `docs/` rule, and its self-test skipped with CI named; each check's line and the
+/// summary on the standard error, nothing on the standard output of a green tree.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_runs_the_documentation_check_in_process_and_leaves_its_self_test_to_ci() {
+    let fixture = gate_fixture("gate-green", "");
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    let rules = docs_rules().len();
+    assert!(
+        err.contains(
+            "ok: Documentation self-test — skipped — nuc gate runs scripts/check-docs.sh \
+             in-process; CI runs it\n"
+        ),
+        "{err}"
+    );
+    assert!(
+        err.contains(&format!(
+            "ok: Documentation consistency (N s) — nuc check passed ({rules} rules).\n"
+        )),
+        "{err}"
+    );
+    assert!(
+        err.contains("Slowest: Documentation consistency, N s; the run took N s.\n"),
+        "{err}"
+    );
+    assert!(err.ends_with("All checks passed.\n"), "{err}");
+    assert!(
+        err.find("Documentation self-test") < err.find("Documentation consistency"),
+        "the order of the list: {err}"
+    );
+}
+
+/// A finding of an in-process check stands on the standard output in the line form of `nuc
+/// check`, and the check stands under the failed ones on the standard error.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
+    let fixture = gate_fixture("gate-broken", "");
+    fixture.write(
+        "AGENTS.md",
+        "# Agent Guide\n\n## 1. Principles\n\nBe simple, [gone](gone.md).\n\n## 2. Rules\n\nFollow them.\n",
+    );
+    fixture.commit("A broken link");
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(
+        stdout(&output),
+        "AGENTS.md:5: docs/links: broken relative link -> 'gone.md' [docs/links:broken]\n",
+        "{err}"
+    );
+    assert!(
+        err.contains("\n==> Documentation consistency (N s)\nnuc check: 1 finding(s).\n"),
+        "{err}"
+    );
+    assert!(
+        err.ends_with("FAILED:\n  - Documentation consistency\n"),
+        "{err}"
+    );
+}
+
+/// A check whose rules `nuc.toml` does not all turn on runs as bash, which this `nuc gate` does
+/// not do yet: the run is not decided and names the line, and nothing runs.
+/// Verifies: API-gate-runs-check-all-list, Q-6
+#[test]
+fn gate_runs_no_check_in_process_whose_rules_are_not_all_turned_on() {
+    let fixture = gate_fixture("gate-rule-off", "docs/links");
+    let output = fixture.nuc(&["gate"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert_eq!(stdout(&output), "");
+    assert!(
+        err.contains(
+            "scripts/check-all.sh:2: 'run \"Documentation self-test\" scripts/test-check-docs.sh' \
+             runs as bash, since nuc.toml leaves the rule 'docs/links' of scripts/check-docs.sh \
+             off"
+        ),
+        "{err}"
+    );
+    assert!(err.trim_end().ends_with("not decided"), "{err}");
+    assert!(!err.contains("ok:"), "a check ran: {err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// `--verbose` shows all each check printed; an unknown argument exits 2 with the usage.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
+    let fixture = gate_fixture("gate-verbose", "");
+    let output = fixture.nuc(&["gate", "--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    let rules = docs_rules().len();
+    assert!(
+        err.starts_with(&format!(
+            "\n==> Documentation self-test\nskipped — nuc gate runs scripts/check-docs.sh \
+             in-process; CI runs it\n\n==> Documentation consistency (N s)\nnuc check passed \
+             ({rules} rules).\n"
+        )),
+        "{err}"
+    );
+    assert!(!err.contains("ok:"), "{err}");
+    for args in [&["gate", "--bogus"][..], &["gate", "--verbose", "x"]] {
+        let output = fixture.nuc(args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.starts_with("nuc: usage: nuc gate [--verbose]"), "{err}");
+        assert_eq!(stdout(&output), "");
+    }
+}
+
+/// A tree whose template release `nuc check` cannot place, one before v0.5.0 or without a README,
+/// runs the documentation check as bash, which this `nuc gate` does not do yet: the run is not
+/// decided, names the line, and runs nothing.
+/// Verifies: API-gate-runs-check-all-list, Q-1
+#[test]
+fn gate_on_a_tree_nuc_check_cannot_decide_runs_the_check_as_bash_and_is_not_decided() {
+    let fixture = gate_fixture("gate-unplaced", "");
+    for readme in [
+        Some("# Fixture\n\n## Template\n\n- **Template release:** v0.4.0\n"),
+        None,
+    ] {
+        match readme {
+            Some(text) => {
+                fixture.write("README.md", text);
+            }
+            None => std::fs::remove_file(fixture.root().join("README.md")).expect("removed"),
+        }
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{readme:?}: {err}");
+        assert!(
+            err.contains(
+                "scripts/check-all.sh:2: 'run \"Documentation self-test\" \
+                 scripts/test-check-docs.sh' runs as bash, since nuc check cannot place the \
+                 template release the tree carries"
+            ),
+            "{readme:?}: {err}"
+        );
+        assert!(!err.contains("ok:"), "a check ran: {err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// Without a runner, and with a `run` line it cannot read, `nuc gate` is not decided and names
+/// the cause.
+/// Verifies: API-gate-runs-check-all-list, Q-1
+#[test]
+fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
+    let fixture = gate_fixture("gate-unreadable", "");
+    let runner = fixture.root().join("scripts/check-all.sh");
+    std::fs::remove_file(&runner).expect("the runner is removed");
+    let output = fixture.nuc(&["gate"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("scripts/check-all.sh: not found"),
+        "{}",
+        stderr(&output)
+    );
+    for (line, cause) in [
+        ("run \"Docs\" scripts/check-docs.sh \"$x\"\n", "cannot read"),
+        ("run \"Docs $x\" scripts/check-docs.sh\n", "cannot read"),
+        ("run Docs scripts/check-docs.sh\n", "cannot read"),
+        (
+            "run \"Docs\" scripts/check-docs.sh; touch x\n",
+            "cannot read",
+        ),
+        ("run \"Docs\" scripts/check-docs.sh", "no newline"),
+        ("echo none\n", "no 'run <label> <script>' line"),
+    ] {
+        fixture.write("scripts/check-all.sh", line);
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{line}: {err}");
+        assert!(err.contains("scripts/check-all.sh"), "{line}: {err}");
+        assert!(err.contains(cause), "{line}: {err}");
+        assert!(err.trim_end().ends_with("not decided"), "{line}: {err}");
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// `nuc gate` executes no script of the runner's list it runs in-process or leaves to CI, and,
+/// with no bash path yet, no other one either: no canary of a stub is created.
+/// Verifies: API-gate-runs-check-all-list, Q-7
+#[test]
+fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
+    let fixture = gate_fixture("gate-canary", "");
+    let output = fixture.nuc(&["gate"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+    stub(&fixture, "other");
+    fixture.write(
+        "scripts/check-all.sh",
+        "run \"Documentation consistency\" scripts/check-docs.sh\nrun \"Other\" scripts/other.sh\n",
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains("scripts/check-all.sh:2: 'run \"Other\" scripts/other.sh' runs as bash"),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}

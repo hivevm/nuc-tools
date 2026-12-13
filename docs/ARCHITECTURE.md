@@ -25,9 +25,10 @@ runs as a hook, or CI. What crosses its boundary:
   three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
   directory outside the repository; for `nuc sense review-binding`, the hand-off its caller names,
   wherever it lies; for `nuc upgrade`, the template's release tags a maintainer fetched into
-  `refs/template/`; and for `nuc branch`, the refs and objects its fetch brings from the remote
-  `origin`, or from the remote the claim names. The tree, the tags, the fetched refs, and the
-  transcripts are untrusted input.
+  `refs/template/`; for `nuc branch`, the refs and objects its fetch brings from the remote
+  `origin`, or from the remote the claim names; and for `nuc gate`, the list of
+  `scripts/check-all.sh`. The tree, the tags, the fetched refs, and the transcripts are untrusted
+  input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
@@ -243,6 +244,19 @@ golden path and the test pattern an agent copies from are named here.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
+- **Gate** — `src/gate.rs` decides `nuc gate`
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)): its list, the `run` lines
+  of `scripts/check-all.sh` read through `docs_check_lists::run_line`, the reading of the rule
+  `docs/check-lists`, a line the bash would run otherwise than so read refused as not decided; its
+  plan, from the table `PORTED` of the scripts it runs in-process, each mapped to an area of the
+  rules of `nuc check`, `scripts/check-docs.sh` to `docs/` so far; and the report of a run on the
+  standard error, worded as the runner words it. A script runs in-process where `nuc check` can
+  place the release the tree carries and `nuc.toml` turns on every rule it maps to, and the
+  self-test of a script a line runs in-process is skipped with CI named. Every other
+  line would run as bash, which this `nuc gate` does not do yet: the first ends the run not
+  decided before any check runs. `shell::gate` reads the runner and `nuc.toml` through the `Tree`,
+  runs each check of the plan in-process, one after another, through the run `nuc check` makes,
+  and prints its findings on the standard output. It executes nothing but git.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
