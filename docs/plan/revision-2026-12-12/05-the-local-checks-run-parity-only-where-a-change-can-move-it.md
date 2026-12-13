@@ -14,6 +14,11 @@
 - several changes touched nothing the comparison reads, and still waited on it: #127 (784 s) and
   #133 changed only `docs/`, and #128 took up a template release without a line under `src/`.
 
+Added by the revision of 2026-12-13: the runs of `nuc branch claim` (#137) took 900 s and 980 s,
+Parity 896 s and 973 s; those of the transport (#138) 812 s and 864 s, Parity 810 s and 863 s;
+the acceptance of the ADRs of `nuc branch` on this revision's branch, whose lines under `src/` and
+`tests/` change only citations in comments, 887 s, Parity 886 s. Parity failed in none of them.
+
 The comparison reads the `nuc` built from `src/`, the harness under `scripts/check-parity.sh` and
 `scripts/lib/`, and the tables and pins under `tests/parity/` and `tests/tables.blobs`. A change
 outside those paths cannot change its result. CI runs it in six shards on every pull request

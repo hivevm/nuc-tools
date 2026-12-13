@@ -2,11 +2,12 @@
 
 ## What to build
 
-`nuc branch drop` and `nuc branch ready` landed in #134 and #135. The spec
-`docs/plan/nuc-branch/spec.md` names "G-10, once the maintainer lands it in the specification" as
-the goal it serves. `docs/SPECIFICATION.md` has no G-10, so no `Verifies:` marker can cite the
-goal the commands serve. The draft stood only in a session's scratch file. This ticket carries it,
-for the human to land, change, or decline. The specification is the human's
+`nuc branch drop` and `nuc branch ready` landed in #134 and #135, `nuc branch claim` in #137. The
+spec `docs/plan/nuc-branch/spec.md` named "G-10, once the maintainer lands it in the
+specification" as the goal it served; the revision of 2026-12-13 closed it, and this ticket now
+carries what it said of the goal. `docs/SPECIFICATION.md` has no G-10, so no `Verifies:` marker
+can cite the goal the commands serve. The draft stood only in a session's scratch file. This ticket
+carries it, for the human to land, change, or decline. The specification is the human's
 (NUC-documents-are-fixed §2).
 
 The draft, under *Goals / Success Criteria*, after G-9:
@@ -25,10 +26,30 @@ bullet, for the human to take or leave:
 > human explicitly instructs it; the one push it makes is the claim of a ticket, which a harness
 > ADR may grant as a standing instruction; sensors only read.
 
+Added by the revision of 2026-12-13: since #137, `nuc branch claim <ticket> <remote>` pushes, and
+two criteria no longer say what the tests decide.
+
+- Q-8 reads "across the test suite, no file outside the repository and its git directory is
+  created or changed", and the specification says "The system shall never write outside the
+  repository and its git directory (Q-8)". The claim's push writes the remote's refs and objects,
+  and the contract tests of `tests/contract.rs` assert the branch on a local bare remote outside
+  the fixture's repository. A draft, for the human to take or leave:
+
+  > **Q-8** — Writes stay inside: across the test suite, no file outside the repository and its
+  > git directory is created or changed, but for the refs and objects the push of
+  > `nuc branch claim` hands the remote it names.
+
+- Q-7 reads "fixtures carrying content that would run if interpreted leave a canary file uncreated
+  after every command". API-branch-commands-keep-remote-hooks decides that the hooks of a remote on
+  the same machine run on the claim's push, as they run for the script's. No test shows them
+  running, and none shows Q-7 broken; the draft of G-10 names "runs no hook" for the repository
+  `nuc` runs in alone. The human decides whether Q-7 names the remote's repository as outside it.
+
 Q-11 needs no change: these commands are not checks, hooks, or take-ups.
 
 The accepted ADRs the change would move: API-branch-commands-keep-remote-hooks and
-SEC-git-transport-on-users-route, whose basis would then cite G-10. The supersession of
+SEC-git-transport-on-users-route, whose basis would then cite G-10, and for Q-7 and Q-8
+API-branch-commands-keep-remote-hooks again. The supersession of
 API-command-line-with-sense is ticket 03 of this revision.
 
 ## Acceptance criteria
@@ -37,13 +58,14 @@ API-command-line-with-sense is ticket 03 of this revision.
   human's words, or this ticket records that the human declined it.
 - [ ] Given G-10 landed, when `scripts/check-traceability.sh` runs, then a test of
   `tests/contract.rs` or the parity harness cites G-10 by a `Verifies:` marker.
-- [ ] Given G-10 landed, when a reader reads `docs/plan/nuc-branch/spec.md`, then its *Goals
-  served* names G-10 without the condition.
+- [ ] Given the drafts of Q-7 and Q-8, when the human decides them, then
+  `docs/SPECIFICATION.md` carries each in the human's words, or this ticket records that the human
+  declined it.
 
 ## Read first
 
-- Touches: `docs/SPECIFICATION.md`, `docs/plan/nuc-branch/spec.md`, `tests/contract.rs`
-- `docs/SPECIFICATION.md`: *Goals / Success Criteria*, *Non-Goals*
+- Touches: `docs/SPECIFICATION.md`, `tests/contract.rs`
+- `docs/SPECIFICATION.md`: *Goals / Success Criteria*, *Non-Goals*, Q-7, Q-8
 - API-branch-commands-keep-remote-hooks, SEC-git-transport-on-users-route
 
 ## Blocked by
