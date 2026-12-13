@@ -3359,8 +3359,9 @@ fn branch_drop_refuses_a_transport_it_does_not_allow() {
     assert!(!canary.exists(), "the transport's command ran");
 }
 
-/// The repository's own configuration names a command of the transport, or rewrites the remote's
-/// URL: the fetch is not decided, and nothing runs or moves.
+/// The repository's own configuration names a command of the transport, rewrites the remote's
+/// URL, or sets the transport's route or trust: the fetch is not decided, and nothing runs or
+/// moves.
 /// Verifies: SEC-git-cleared-branch-transport
 #[test]
 fn branch_drop_refuses_a_transport_the_repository_directs() {
@@ -3371,6 +3372,12 @@ fn branch_drop_refuses_a_transport_the_repository_directs() {
         "ssh.variant",
         "remote.origin.vcs",
         "url.rewritten.insteadOf",
+        "http.proxy",
+        "http.https://example.invalid/.proxy",
+        "remote.origin.proxy",
+        "http.curloptResolve",
+        "http.sslVerify",
+        "http.sslCAInfo",
     ] {
         let merged = support::branch::Merged::new("branch-directed", support::branch::RELEASE);
         let (run, canary) = branch_canary(&merged);
@@ -3385,6 +3392,10 @@ fn branch_drop_refuses_a_transport_the_repository_directs() {
                 .to_owned(),
             "remote.origin.vcs" => "canary".to_owned(),
             "ssh.variant" => "simple".to_owned(),
+            "http.curloptResolve" => "example.invalid:443:127.0.0.1".to_owned(),
+            "http.sslVerify" => "false".to_owned(),
+            "http.sslCAInfo" => "ca.pem".to_owned(),
+            key if key.ends_with("proxy") => "http://127.0.0.1:9".to_owned(),
             _ => run.clone(),
         };
         merged.checkout.git(&["config", key, &value]);
@@ -4141,6 +4152,96 @@ fn branch_claim_refuses_a_url_a_global_rewrite_redirects() {
     );
     assert!(stderr(&output).contains("insteadOf"), "{}", stderr(&output));
     assert_eq!(remote_branch(&origin, "ticket/s/01-first"), None);
+}
+
+/// A fetch and a merge would start `git maintenance run --auto`, which runs each task the
+/// configuration enables; a commit-graph task forced to run on every maintenance shows whether one
+/// started. No subcommand of `nuc branch` starts one.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_commands_start_no_maintenance() {
+    let merged = support::branch::Merged::new("branch-maintenance-drop", support::branch::RELEASE);
+    let diverged =
+        support::branch::Diverged::new("branch-maintenance-ready", support::branch::RELEASE, false);
+    let (claimable, _remote, _origin) = claim_fixture("branch-maintenance-claim");
+    for (fixture, args) in [
+        (&merged.checkout, &["branch", "drop"][..]),
+        (&diverged.checkout, &["branch", "ready"]),
+        (
+            &claimable,
+            &["branch", "claim", "docs/plan/s/01-first.md", "origin"],
+        ),
+    ] {
+        // The fixture turns maintenance off in each repository; the test turns it back on.
+        for (key, value) in [
+            ("maintenance.auto", "true"),
+            ("maintenance.commit-graph.enabled", "true"),
+            ("maintenance.commit-graph.auto", "-1"),
+            ("maintenance.autoDetach", "false"),
+        ] {
+            fixture.git(&["config", key, value]);
+        }
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(0), "{args:?}: {}", stderr(&output));
+        let info = fixture.root().join(".git/objects/info");
+        for graph in ["commit-graph", "commit-graphs"] {
+            assert!(
+                !info.join(graph).exists(),
+                "{args:?}: a maintenance wrote {graph}"
+            );
+        }
+    }
+}
+
+/// The clone's own configuration names a command of the push's transport, or sets its route or
+/// trust: the claim is not decided, names the key, and runs nothing; no branch reaches the remote.
+/// A receive pack runs on the push alone, so its canary shows that the refusal holds before the
+/// push too; an SSH command and a credential helper do not run over `file`, so the exit and the key
+/// decide those.
+/// Verifies: SEC-git-cleared-branch-transport
+#[test]
+fn branch_claim_refuses_a_push_the_repository_directs() {
+    for key in [
+        "core.sshCommand",
+        "credential.helper",
+        "remote.origin.receivepack",
+        "remote.origin.proxy",
+        "http.sslVerify",
+    ] {
+        let (checkout, remote, origin) = claim_fixture("branch-claim-directed");
+        let canary = remote.root().join("canary-ran");
+        let script = remote.root().join("canary.sh");
+        std::fs::write(
+            &script,
+            format!("#!/bin/sh\necho \"$0 $*\" >> '{}'\n", canary.display()),
+        )
+        .expect("the canary script is written");
+        let run = format!("sh '{}'", script.display());
+        let value = match key {
+            "credential.helper" => format!("!{run}"),
+            "remote.origin.proxy" => "http://127.0.0.1:9".to_owned(),
+            "http.sslVerify" => "false".to_owned(),
+            _ => run,
+        };
+        checkout.git(&["config", key, &value]);
+        let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+        assert_eq!(code(&output), Some(2), "{key}: {}", stderr(&output));
+        let message = stderr(&output);
+        assert!(
+            message.trim_end().ends_with("[branch/claim:transport]"),
+            "{key}: {message}"
+        );
+        assert!(
+            message.contains(&key.to_ascii_lowercase()),
+            "{key}: {message}"
+        );
+        assert_eq!(
+            remote_branch(&origin, "ticket/s/01-first"),
+            None,
+            "{key}: pushed"
+        );
+        assert!(!canary.exists(), "{key}: the transport's command ran");
+    }
 }
 
 /// A canary script outside the checkout of a diverged fixture, and the canary's path.

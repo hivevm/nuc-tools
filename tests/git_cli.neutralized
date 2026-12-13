@@ -10,5 +10,7 @@ core.fsmonitor=false
 core.hooksPath=/dev/null
 diff.submodule=short
 fetch.bundleURI=
+gc.auto=0
 log.showSignature=false
+maintenance.auto=false
 protocol.allow=never

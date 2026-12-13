@@ -34,7 +34,10 @@ const SET: &[(&str, &str)] = &[
 /// list the alternate's refs; `true` lists none and prints nothing, where an empty value would run
 /// as a command that fails. A fetch would first fetch the bundles
 /// `fetch.bundleURI` names, from a URL the remote's check never saw, which an empty value turns
-/// off.
+/// off. A fetch and a merge of `nuc branch` would start `git maintenance run --auto`, which runs
+/// the tasks the configuration enables and by default detaches, outliving `nuc`;
+/// `maintenance.auto=false` starts none, and `gc.auto=0` keeps a git before 2.29, which starts
+/// `git gc --auto` instead, from collecting.
 #[cfg(not(windows))]
 pub const NEUTRALIZED: &[&str] = &[
     "core.alternateRefsCommand=true",
@@ -43,7 +46,9 @@ pub const NEUTRALIZED: &[&str] = &[
     "core.hooksPath=/dev/null",
     "diff.submodule=short",
     "fetch.bundleURI=",
+    "gc.auto=0",
     "log.showSignature=false",
+    "maintenance.auto=false",
     "protocol.allow=never",
 ];
 #[cfg(windows)]
@@ -54,7 +59,9 @@ pub const NEUTRALIZED: &[&str] = &[
     "core.hooksPath=NUL",
     "diff.submodule=short",
     "fetch.bundleURI=",
+    "gc.auto=0",
     "log.showSignature=false",
+    "maintenance.auto=false",
     "protocol.allow=never",
 ];
 
@@ -137,8 +144,9 @@ pub fn transport_quiet(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool,
 }
 
 /// The keys of the configuration that name a command or a program the transport of a remote runs,
-/// or rewrite where it goes, as `git config --get-regexp` matches them, lower-cased.
-const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|remote\..*\.(uploadpack|receivepack|vcs)|url\..*\.(pushinsteadof|insteadof))$";
+/// rewrite where it goes, or set its route and the servers it trusts, every key under `http.` among
+/// them, as `git config --get-regexp` matches them, lower-cased.
+const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|http\..*|remote\..*\.(uploadpack|receivepack|vcs|proxy)|url\..*\.(pushinsteadof|insteadof))$";
 
 /// The scope and the key of each entry of the configuration whose key `pattern` matches, as
 /// `git config --show-scope --get-regexp` lists them, the key lower-cased.
@@ -179,7 +187,8 @@ pub fn local_key(repo: &Path, pattern: &str) -> Result<Option<String>, String> {
 /// The URL the fetch or the push of `nuc branch` through `remote` goes to, as `git ls-remote
 /// --get-url` resolves it; or why it is not decided (SEC-git-cleared-branch-transport): the
 /// repository's own configuration names a credential helper, an SSH command or variant, an upload
-/// or receive pack, a remote helper, or a URL rewrite; or the remote's URL is rewritten by any
+/// or receive pack, a remote helper, a URL rewrite, a proxy, or a key under `http.`, which sets
+/// the route and the trust of an HTTPS transport; or the remote's URL is rewritten by any
 /// configuration. `remote` is a remote's name, or a URL as the claim's remote may be. A key of the
 /// system or global configuration is the user's, and stays in effect, also where a global
 /// `includeIf` pulls it from a file in the working tree: the user chose to include it.
@@ -187,8 +196,9 @@ pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>
     for (scope, key) in scoped_keys(repo, TRANSPORT_KEYS)? {
         if own_scope(&scope) || key == format!("remote.{remote}.vcs") {
             return Ok(Err(format!(
-                "{key}: the {scope} configuration names a command or a rewrite of the transport, \
-                 which nuc does not run; only the system and global configuration's stay in effect"
+                "{key}: the {scope} configuration names a command, a rewrite, or a route of the \
+                 transport, which nuc does not take; only the system and global configuration's \
+                 stay in effect"
             )));
         }
     }
