@@ -66,7 +66,7 @@
     "ghcr.io/devcontainers/features/rust:1": {},
     // nuc, released and checksum-verified, the binary the git hooks under .githooks/ hand their
     // work to (NUC-hooks-run-nuc §4, §5). The lock pins the release; no gate runs a build of this
-    // tree (SEC-gates-run-released-nuc).
+    // tree (SEC-gates-switch-per-check).
     "ghcr.io/hivevm/features/nuc:0": {}
   },
 

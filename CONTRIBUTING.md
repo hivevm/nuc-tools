@@ -273,7 +273,7 @@ A hook needs `nuc` on the `PATH`, no older than the `minimum` of [`nuc.toml`](nu
 `nuc` by its Feature. CI installs it by `release/install-nuc.sh` from the `SHA256SUMS` and
 `VERSION` committed under `release/gate/`, not by this repository's Action, whose SHA pin would
 move to a source commit
-([SEC-gates-run-released-nuc](docs/adr/SEC-gates-run-released-nuc.md)). Outside the Dev Container,
+([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md)). Outside the Dev Container,
 install a release from the [releases](https://github.com/hivevm/nuc-tools/releases) before the
 first commit, never a build of this tree. A hook runs the `nuc` that comes first on the `PATH`.
 Without it, or with one too old, every hook refuses in a key, such as `[shim/pre-commit:missing]`

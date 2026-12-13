@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Gates check for this repository (SEC-gates-run-released-nuc).
+# Gates check for this repository (SEC-gates-switch-per-check).
 #
 # This repository builds the tool that derived projects run as their gates; its own gates never
 # run the 'nuc' built from the change they judge. The checks stay the template's bash, and the

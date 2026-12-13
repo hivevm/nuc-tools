@@ -22,7 +22,7 @@ ported check, a failing bash check, and a `nuc.toml` that keeps a rule off.
 
 - Touches: `scripts/check-parity.sh`, `scripts/test-check-parity.sh`, `scripts/lib/`,
   `tests/parity/`, `.github/workflows/checks.yml` (its shard costs)
-- TEST-parity-corpus-from-v0-11, API-gate-runs-check-all-list §10, SEC-gates-run-released-nuc §5
+- TEST-parity-corpus-from-v0-11, API-gate-runs-check-all-list §10, SEC-gates-switch-per-check §5
 - The golden path: the sensor scenarios and the branch scenarios of the harness
 
 ## Blocked by

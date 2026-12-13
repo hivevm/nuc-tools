@@ -27,7 +27,7 @@ the branch carries. The contributor who commits or pushes on a branch already ru
 branch's scripts say. `nuc gate` moves that execution from the shim into `nuc`. It adds no actor
 and no boundary: the trust is the contributor's in the branch they work on. CI runs no `nuc gate`.
 It runs each script as a step of its own, and
-[SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) keeps a gate off `nuc` there.
+[SEC-gates-switch-per-check §5](SEC-gates-switch-per-check.md) keeps a gate off `nuc` there.
 
 A shell would add one more interpreter of repository content: quoting, expansion, and redirection
 the declared text could use to do what no reviewer reads as a check. An argument vector, spawned
@@ -90,7 +90,7 @@ on the call of a user or a shim. It executes the scripts of
    it today.
    - No gate runs `nuc gate` in CI. No job of `checks.yml` runs it as a check of the change.
    - The parity harness and the tests run the `nuc gate` being built on fixtures, as
-     [SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) lets them run the build. Its
+     [SEC-gates-switch-per-check §5](SEC-gates-switch-per-check.md) lets them run the build. Its
      proposed successor [SEC-gates-switch-per-check](SEC-gates-switch-per-check.md) keeps that
      clause.
 8. **The fourth list.** Each declared check must stand as the `run` of a step of a job of
@@ -129,7 +129,7 @@ None.
 - **Trust only checks under a path `nuc` pins, such as `scripts/`.** A path pins nothing: a branch
   that changes a declared check changes the script as easily.
 - **Run the declared checks in CI by `nuc gate`.** One list for both, but CI would judge a change
-  by repository content run through `nuc`, which SEC-gates-run-released-nuc §5 keeps off.
+  by repository content run through `nuc`, which SEC-gates-switch-per-check §5 keeps off.
 - **A list compared with `scripts/check-all.sh` in place of `checks.yml`.** `scripts/check-all.sh`
   runs scripts only. A declared check that is no script has no line there to match.
 

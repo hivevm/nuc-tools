@@ -21,7 +21,7 @@ overview names it.
 
 - Touches: `.githooks/`, `nuc.toml`, `release/gate/`, `.devcontainer/devcontainer-lock.json`,
   `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `README.md`
-- The successor of SEC-gates-run-released-nuc, NUC-hooks-run-nuc, API-gate-runs-check-all-list §9,
+- The successor of SEC-gates-switch-per-check, NUC-hooks-run-nuc, API-gate-runs-check-all-list §9,
   OPS-feature-in-hivevm-features, OPS-nuc-version-by-change
 - The steps of a release in `CONTRIBUTING.md`
 
@@ -29,7 +29,7 @@ overview names it.
 
 - docs/plan/nuc-gate/07-declared-checks.md
 - docs/plan/nuc-gate/09-shims-run-gate.md
-- docs/plan/nuc-gate/04-superseding-adrs.md (the successor of SEC-gates-run-released-nuc accepted)
+- docs/plan/nuc-gate/04-superseding-adrs.md (the successor of SEC-gates-switch-per-check accepted)
 
 ## Mode
 

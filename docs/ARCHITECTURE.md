@@ -315,7 +315,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-all.sh` runs, and the hooks under `.githooks/`. The hooks are the reference shims
   of the release that `.githooks/nuc.blobs` pins, and the template's `scripts/check-hooks.sh`
   fails on a hook that differs from its blob. The hooks run a released `nuc`, never the one being
-  built ([SEC-gates-run-released-nuc](adr/SEC-gates-run-released-nuc.md)). In CI each job that
+  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)). In CI each job that
   runs a hook installs it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one
   release committed under `release/gate/`. The Dev Container installs it by the Feature
   `ghcr.io/hivevm/features/nuc`, which its lock pins. Two checks are this project's own:

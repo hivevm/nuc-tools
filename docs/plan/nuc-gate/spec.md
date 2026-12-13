@@ -210,7 +210,7 @@ Bind this work, as the binding-ADRs sensor lists them for the runner, the hooks,
 file of `nuc`, the parity harness, and the shell:
 
 - NUC-checks-are-bash, NUC-hooks-run-nuc, NUC-main-only-via-pr;
-- SEC-gates-run-released-nuc, SEC-git-transport-on-users-route,
+- SEC-gates-switch-per-check, SEC-git-transport-on-users-route,
   SEC-repository-commands-neutralized-in-submodules, SEC-actions-pinned-by-sha,
   SEC-no-stored-secrets;
 - API-hook-contract-keyed-shims, API-command-line-with-sense, API-config-refusals-keyed,
@@ -234,5 +234,5 @@ Superseding ADRs due before the switch, proposed by ticket 04:
 
 - of API-hook-contract-keyed-shims: what the shim runs on 3 and 4;
 - of API-command-line-with-sense: the keys of the configuration file for the declared checks;
-- of SEC-gates-run-released-nuc: its first clause holds a narrowing back until a released `nuc`
+- of SEC-gates-switch-per-check: its first clause holds a narrowing back until a released `nuc`
   reaches parity for every check the gates run, which a partial switch does not wait for.
