@@ -15,9 +15,15 @@ that decides it. The line of `nuc branch` names what keeps a repository on the b
 the closed spec `docs/plan/nuc-branch/spec.md` listed as out of scope:
 
 - a remote whose URL is of a scheme other than `https`, `ssh`, and `file`;
-- a clone whose own configuration names a credential helper, an SSH command, an upload or receive
-  pack, a URL rewrite, a protocol it allows, a proxy, or a key under `http.`, as a clone that
+- a remote reached through a remote helper or a `remote.<name>.vcs`, and a URL a rewrite of any
+  scope turns into another;
+- a clone whose own configuration names a credential helper, an SSH command or `ssh.variant`, an
+  upload or receive pack, a protocol it allows, a proxy, or a key under `http.`, as a clone that
   `actions/checkout` made does with `http.<url>.extraheader`;
+- for the claim's push: a `pushurl`, a second `url`, a `pushInsteadOf`, or a remote under
+  `.git/remotes/`, which would send the push elsewhere than the fetch;
+- a committer git does not know, and a signing program the clone's own configuration names;
+- a merge driver other than the template's ADR-index driver on a path the rebase may merge;
 - a path the command would write under an active filter, and a checked-out submodule.
 
 A test holds the README to the usage line, as `tests/overview.rs` holds the overview to the

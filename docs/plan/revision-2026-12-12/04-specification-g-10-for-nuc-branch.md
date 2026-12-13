@@ -26,7 +26,7 @@ bullet, for the human to take or leave:
 > human explicitly instructs it; the one push it makes is the claim of a ticket, which a harness
 > ADR may grant as a standing instruction; sensors only read.
 
-Added by the revision of 2026-12-13: since #137, `nuc branch claim <ticket> <remote>` pushes, and
+Added by the revision of 2026-12-13: since #137, `nuc branch claim` with a remote pushes, and
 two criteria no longer say what the tests decide.
 
 - Q-8 reads "across the test suite, no file outside the repository and its git directory is

@@ -36,11 +36,12 @@ skimmed. The design revision drops what prevented nothing
   reports nothing holds first that its input names what it judges, and exits 2 where it names
   none (Q-1). A coverage report written under the physical path of a linked root named no file of
   the root, and the unrun lines sensor reported it clean until its review.
-- **A path a test writes into a git configuration file is quoted** — the test writes it as a
-  quoted value or subsection, each backslash and double quote escaped, as `config_quoted` of
-  `tests/contract.rs` does. git refuses the whole file for a backslash it knows no escape of, as a
-  Windows path holds, and only CI's Windows job sees it: the tests of `nuc branch claim` on a
-  global URL rewrite were red there alone until they quoted their paths.
+- **A path a test writes into a git configuration file carries no bare backslash** — the test
+  writes it with forward slashes, as most tests do, or as a quoted value or subsection with each
+  backslash and double quote escaped, as `config_quoted` of `tests/contract.rs` does. git refuses
+  the whole file for a backslash it knows no escape of, as a Windows path holds, and only CI's
+  Windows job sees it: the tests of `nuc branch claim` on a global URL rewrite were red there
+  alone until they quoted their paths.
 - **The shell reads, the rules decide** — the shell reads every file a rule needs once, into the
   inputs, before any rule runs, and a rule gets text, never a path. A rule's tests are then cases
   of text without a repository, and a file `nuc` cannot read ends the run before a rule could
