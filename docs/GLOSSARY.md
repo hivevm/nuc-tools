@@ -43,7 +43,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **variant** — An edit to a copy of a corpus tree, listed in `tests/parity/variants.tsv` with the
   trees it is for, that makes a ported rule fire, so that the parity harness compares bash and
   `nuc` on a finding and not only on a clean tree
-  ([TEST-parity-harness](adr/TEST-parity-harness.md)).
+  ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
   ([NUC-base-is-fixed §2](adr/NUC-base-is-fixed.md)). Not the base of a diff or a rebase in git,

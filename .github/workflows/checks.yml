@@ -23,8 +23,8 @@ name: Checks
 #
 # The build job runs the toolchain's build, test, and lint, and the deps job the dependency audit
 # (OPS-rust-stable-behind-scripts); the parity job builds nuc for the parity harness
-# (TEST-parity-harness). The portability job runs the same build on Linux arm64, macOS, and
-# Windows, each a required check run (Q-4, OPS-rust-stable-behind-scripts).
+# (TEST-parity-corpus-from-v0-11). The portability job runs the same build on Linux arm64, macOS,
+# and Windows, each a required check run (Q-4, OPS-rust-stable-behind-scripts).
 #
 # Every job is bounded by a timeout — a hung step would otherwise occupy a runner until the
 # platform's own six-hour limit — and every checkout runs with 'persist-credentials: false': the
@@ -353,9 +353,9 @@ jobs:
       - name: Audit the dependencies
         run: bash scripts/check-deps.sh
 
-  # The parity harness (TEST-parity-harness, Q-2): the bash checks of each repository of the
-  # corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds nuc
-  # with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the
+  # The parity harness (TEST-parity-corpus-from-v0-11, Q-2): the bash checks of each repository of
+  # the corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds
+  # nuc with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the
   # processor, about 40 minutes on one runner, so each entry of the matrix makes one shard of them,
   # one required check run per entry, a contiguous slice of the comparisons of about equal cost by
   # the costs of the corpus; together they report every comparison once. The last shard also runs

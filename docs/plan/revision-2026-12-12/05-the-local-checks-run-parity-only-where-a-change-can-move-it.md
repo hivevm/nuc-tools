@@ -22,13 +22,14 @@ the acceptance of the ADRs of `nuc branch` on this revision's branch, whose line
 The comparison reads the `nuc` built from `src/`, the harness under `scripts/check-parity.sh` and
 `scripts/lib/`, and the tables and pins under `tests/parity/` and `tests/tables.blobs`. A change
 outside those paths cannot change its result. CI runs it in six shards on every pull request
-(TEST-parity-harness).
+(TEST-parity-corpus-from-v0-11).
 
 The run outside CI says that it leaves the comparison out, and why, where a change touches none of
 those paths. CI still runs it on every pull request. NUC-checks-are-bash §6 gives `--changed` that
-form for self-tests by their `# Inputs:` line, not for a check. TEST-parity-harness says the
-comparison runs "from `scripts/check-all.sh`". So the session first asks the human whether this
-needs a superseding ADR of TEST-parity-harness, and proposes it through `propose-adr` where it does.
+form for self-tests by their `# Inputs:` line, not for a check. TEST-parity-corpus-from-v0-11 says
+the comparison runs "from `scripts/check-all.sh`". So the session first asks the human whether
+this needs a superseding ADR of TEST-parity-corpus-from-v0-11, and proposes it through
+`propose-adr` where it does.
 
 ## Acceptance criteria
 
@@ -45,8 +46,8 @@ needs a superseding ADR of TEST-parity-harness, and proposes it through `propose
 ## Read first
 
 - Touches: `scripts/check-all.sh`, `scripts/test-check-all.sh`, `scripts/check-parity.sh`
-- TEST-parity-harness, NUC-checks-are-bash §5 and §6, OPS-coverage-names-unrun-lines (how the
-  unrun lines sensor leaves out a change outside `src/`)
+- TEST-parity-corpus-from-v0-11, NUC-checks-are-bash §5 and §6, OPS-coverage-names-unrun-lines (how
+  the unrun lines sensor leaves out a change outside `src/`)
 - `CONTRIBUTING.md`: *Git hooks*
 
 ## Blocked by
