@@ -102,7 +102,6 @@ mod tests {
                             runs in the container and asks for the socket \
                             (NUC-container-hides-host-daemon \u{a7}4) [unpinned]";
 
-    // bash: the container-management extension not pinned to the host
     #[test]
     fn the_extension_pinned_to_the_host_passes_and_on_the_workspace_is_unpinned() {
         assert!(keys(&Tree::base()).is_empty());
@@ -115,7 +114,6 @@ mod tests {
         assert!(keys(&tree).is_empty());
     }
 
-    // bash: the pair under a key other than remote.extensionKind
     #[test]
     fn the_pair_under_another_key_is_unpinned() {
         // check-devcontainer.txt: the pair under a key other than remote.extensionKind

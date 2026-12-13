@@ -108,7 +108,6 @@ mod tests {
         tree
     }
 
-    // bash: no postStartCommand at all
     #[test]
     fn no_post_start_command_lacks_every_setting() {
         // check-devcontainer.txt: no postStartCommand at all
@@ -123,8 +122,6 @@ mod tests {
         );
     }
 
-    // bash: the git settings in a postStartCommand string pass
-    // bash: a brace or bracket in an entry before the git settings
     #[test]
     fn the_settings_pass_as_a_string_and_with_braces_before_them() {
         // check-devcontainer.txt: the git settings in a postStartCommand string pass
@@ -148,8 +145,6 @@ mod tests {
         assert!(keys(&with_post(Some(&post))).is_empty());
     }
 
-    // bash: a postStartCommand without 'git config $setting'
-    // bash: the merge driver without the arguments git passes it
     #[test]
     fn each_setting_left_out_is_reported_alone() {
         // check-devcontainer.txt: a postStartCommand without 'git config core.hooksPath .githooks'
@@ -171,7 +166,6 @@ mod tests {
         }
     }
 
-    // bash: the git settings in another command than postStartCommand
     #[test]
     fn the_settings_in_another_command_than_post_start_command_are_absent() {
         // check-devcontainer.txt: the git settings in another command than postStartCommand

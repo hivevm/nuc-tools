@@ -77,7 +77,6 @@ mod tests {
         );
     }
 
-    // bash: no Dev Container at all
     #[test]
     fn no_dev_container_binds_nothing_from_v0_9_0_on_and_lacks_its_definition_before() {
         let mut tree = Tree::base();

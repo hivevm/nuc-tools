@@ -100,7 +100,6 @@ mod tests {
 
     const OWN_FOLDER: &str = r#""workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}","#;
 
-    // bash: a workspaceFolder every project shares
     #[test]
     fn a_workspace_folder_every_project_shares_is_reported() {
         // check-devcontainer.txt: a workspaceFolder every project shares
@@ -115,8 +114,6 @@ mod tests {
         );
     }
 
-    // bash: a project mounted under a path of its own
-    // bash: a mount whose target comes last, under another of its names
     #[test]
     fn a_project_mounted_under_a_path_of_its_own_passes() {
         // check-devcontainer.txt: a project mounted under a path of its own
@@ -133,7 +130,6 @@ mod tests {
         assert!(keys(&tree).is_empty());
     }
 
-    // bash: a workspaceMount that targets a path every project shares
     #[test]
     fn a_workspace_mount_that_targets_a_shared_path_is_reported() {
         // check-devcontainer.txt: a workspaceMount that targets a path every project shares

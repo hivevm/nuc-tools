@@ -334,10 +334,10 @@ golden path and the test pattern an agent copies from are named here.
   the pieces it takes through every layer. A new rule copies it:
   1. a module under `src/rules/` with its `RULE_ID`, an `area/name`, and its `RULE`, listed in
      `rules::ALL`, its ID in `tests/contract.rule-ids` and its keys in `tests/contract.rule-keys`,
-     which keep them from then on, its unit tests the cases of the bash self-test of the check it
-     ports, each named in a `// bash:` comment and given its rule in `tests/bash_cases.tsv`, which
-     `tests/bash_cases.rs` holds to the comments, and from template release v0.9.1 the cases of the
-     fixture tables, which `tests/tables.rs` runs;
+     which keep them from then on, the cases of the template's fixture tables, which
+     `tests/tables.rs` runs, and, where its check's self-test keeps its cases inline, its unit tests
+     copy them, each named in a `// bash:` comment and given its rule in `tests/bash_cases.tsv`,
+     which `tests/bash_cases.rs` holds to the comments;
   2. what it needs to read, an `Input` the rule names in its `reads`, a field of the inputs, its
      type in the rule's module unless several rules read it, and the shell's reading of it;
   3. its rows in the normalization table of the parity harness, one per bash message;

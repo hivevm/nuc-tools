@@ -126,7 +126,6 @@ mod tests {
             "# {}: A\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-10-31\n\n## Context\n\nThe **Date:** field is named in the body.\n",
             adr_id(1)
         );
-        // bash: a header field quoted in the body of an ADR
         assert_eq!(messages(&text), Vec::<String>::new());
     }
 
@@ -168,7 +167,6 @@ mod tests {
         assert_eq!(messages("- **Status:** accepted\n"), Vec::<String>::new());
     }
 
-    // bash: a header field that is no list item
     #[test]
     fn a_field_in_another_form_fails_at_its_line() {
         let text = format!("# {}\n\n**Status:** 🟢 accepted\n", adr_id(1));

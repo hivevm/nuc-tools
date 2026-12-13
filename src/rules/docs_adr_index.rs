@@ -382,7 +382,6 @@ mod tests {
                 vec![a.clone()],
                 "file '0001-a.md' exists but is not listed",
             ),
-            // bash: a row both sides of a union merge kept
             (
                 format!(
                     "{HEAD}| [0001](0001-a.md) | T | every commit | 🟢 |\n| [0001](0001-a.md) | T | every commit | 🟢 |\n"
@@ -395,7 +394,6 @@ mod tests {
                 vec![],
                 "lists '0002-b.md', but no such ADR file exists",
             ),
-            // bash: an index status that disagrees with the ADR
             (
                 format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🟡 |\n"),
                 vec![a.clone()],
@@ -441,7 +439,6 @@ mod tests {
         }
     }
 
-    // bash: a rejected row with no archive heading above it
     #[test]
     fn a_rejected_row_above_the_archive_heading_fails() {
         let index = format!("{HEAD}| [0001](0001-a.md) | T | every commit | 🔴 rejected |\n");
@@ -454,7 +451,6 @@ mod tests {
         );
     }
 
-    // bash: a proposed row under the archive heading
     #[test]
     fn a_proposed_row_under_the_archive_heading_fails() {
         let index = format!(

@@ -96,8 +96,6 @@ mod tests {
     const MOUNT: &str =
         "\"mounts\": [\"source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind\"],";
 
-    // bash: a host socket mount
-    // bash: a host socket passed as a run argument
     #[test]
     fn a_host_socket_mount_is_reported_once() {
         // check-devcontainer.txt: a host socket mount
@@ -122,8 +120,6 @@ mod tests {
         assert!(keys(&tree).is_empty());
     }
 
-    // bash: a Feature that mounts the socket
-    // bash: an engine inside the container talks to no host engine and is the project's choice
     #[test]
     fn a_feature_that_mounts_the_socket_is_reported_and_one_inside_the_container_is_not() {
         // check-devcontainer.txt: a Feature that mounts the socket
@@ -145,7 +141,6 @@ mod tests {
         assert_eq!(tree.nuc.as_deref(), Some(NUC));
     }
 
-    // bash: a features block on one line, with a string-valued Feature, is read like any other
     #[test]
     fn a_features_block_on_one_line_is_read_like_any_other() {
         let mut tree = Tree::base();
@@ -175,7 +170,6 @@ mod tests {
         );
     }
 
-    // bash: a host socket mount in a config longer than a pipe holds
     #[test]
     fn a_long_config_with_a_socket_is_reported_from_v0_8_0_on_and_not_decided_before() {
         // check-devcontainer.txt: a host socket mount in a config longer than a pipe holds

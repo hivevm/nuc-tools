@@ -51,8 +51,9 @@ skimmed. The design revision drops what prevented nothing
   `tests/functional_core.rs`.
 - **A port copies the bash, quirks included** — a rule reports what its bash check reports on
   inputs the corpus lacks as well, its exemptions and oddities with it: only the first Template
-  release line counts, and a missing README is the finding of another rule. How its unit tests
-  copy the cases of the bash self-test is stated in `tests/bash_cases.rs`. Where the bash result
+  release line counts, and a missing README is the finding of another rule. The template's own
+  cases hold it: those of its fixture tables through `tests/tables.rs`, and those of a self-test
+  that keeps them inline through the unit tests `tests/bash_cases.rs` holds. Where the bash result
   depends on more than the input, as grep's on a file with a NUL byte, `nuc` refuses instead of
   guessing. The author of a port, a hook's included, must try it on the bytes the bash reads
   otherwise than Rust, in a file, in what git answers, and in what git hands a hook on its standard

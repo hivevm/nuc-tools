@@ -119,7 +119,6 @@ mod tests {
         tree
     }
 
-    // bash: a container without a socket, pinned and locked, passes
     #[test]
     fn a_feature_on_its_major_tag_alone_is_pinned() {
         // check-devcontainer.txt: a container without a socket, pinned and locked, passes
@@ -132,9 +131,6 @@ mod tests {
         }
     }
 
-    // bash: a Feature on a mutable tag
-    // bash: a Feature without a tag
-    // bash: a Feature on a full version instead of the major tag
     #[test]
     fn a_feature_on_a_mutable_tag_untagged_or_on_a_full_version_is_reported() {
         // check-devcontainer.txt: a Feature on a mutable tag
@@ -164,9 +160,6 @@ mod tests {
         assert!(keys(&tree)[0].contains("'ghcr.io/hivevm/features/nuc:0.2.2'"));
     }
 
-    // bash: no lock committed
-    // bash: a Feature the lock does not resolve
-    // bash: a lock entry for a Feature no longer added
     #[test]
     fn the_lock_is_absent_or_lacks_a_feature_or_lists_one_no_longer_added() {
         // check-devcontainer.txt: no lock committed

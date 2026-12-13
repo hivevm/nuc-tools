@@ -24,6 +24,10 @@ links-anchor	docs/links	README.md	sed	$s/$/\n\nSee [the rules](AGENTS.md#no-such
 # would be broken. The line is wide, so docs/prose-width fires on it as well.
 links-line-anchor-arithmetic	docs/links	README.md	sed	$s/$/\n\nSee [the missing file](missing-variant.md), [a](README.md#L011-L10), and [b](README.md#L1-L18446744073709551617)./
 section-refs-bare	docs/section-refs	README.md	sed	$s/$/\n\nSee §3 of the agents file./
+# A reference in words to a section AGENTS.md lacks, in a script and in JSON, its comma written as
+# \x2c, so that this file carries no reference the check reads.
+section-refs-words-v12	docs/section-refs	scripts/check-all.sh	sed	$s/$/\n# Required by AGENTS.md\x2c section 9./	nuc-v0-12-0
+section-refs-words-json-v12	docs/section-refs	parity-variant.json	write	{ "note": "AGENTS.md\x2c section 9" }	nuc-v0-12-0
 
 # docs/check-lists, docs/project-layout, docs/skill-pointers: checks 9, 10, and 11 of check-docs.sh.
 check-lists-job-unnamed	docs/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    steps:\n      - run: bash scripts\/check-docs.sh/
@@ -38,6 +42,8 @@ prose-width-101	docs/prose-width	README.md	sed	$s/$/\n\nword word word word word
 
 # traceability/criteria: part 1 of check-traceability.sh.
 criteria-no-identifier	traceability/criteria	docs/SPECIFICATION.md	sed	s/^([0-9]+\.|[-*+]) \*\*G-1\*\*/\1 G-1/
+criteria-twice-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^2\. \*\*G-2\*\*/2. **G-1**/	nuc-v0-12-0
+criteria-wrong-section-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^- \*\*Q-2\*\*/- **G-3**/	nuc-v0-12-0
 
 # traceability/citations: part 3 of check-traceability.sh. The markers are written with \x3a for
 # the colon and \x2d for the hyphen of ADR-, so that this file carries no marker or reference the
