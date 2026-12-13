@@ -39,6 +39,9 @@ two criteria no longer say what the tests decide.
   > git directory is created or changed, but for the refs and objects the push of
   > `nuc branch claim` hands the remote it names.
 
+  Landed with the change of the specification for `nuc gate` (docs/plan/nuc-gate), which took this
+  clause into Q-8 beside the lock of `nuc gate`; the Q-8 half of the criterion below is met.
+
 - Q-7 reads "fixtures carrying content that would run if interpreted leave a canary file uncreated
   after every command". API-branch-commands-keep-remote-hooks decides that the hooks of a remote on
   the same machine run on the claim's push, as they run for the script's. No test shows them
