@@ -90,7 +90,9 @@ on the call of a user or a shim. It executes the scripts of
    it today.
    - No gate runs `nuc gate` in CI. No job of `checks.yml` runs it as a check of the change.
    - The parity harness and the tests run the `nuc gate` being built on fixtures, as
-     [SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) lets them run the build.
+     [SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) lets them run the build. Its
+     proposed successor [SEC-gates-switch-per-check](SEC-gates-switch-per-check.md) keeps that
+     clause.
 8. **The fourth list.** Each declared check must stand as the `run` of a step of a job of
    `checks.yml`, with the same program and arguments. A rule of `nuc` fails where one does not.
    - A `run` matches where it is one line whose words, split at spaces, equal the vector.
@@ -102,8 +104,8 @@ on the call of a user or a shim. It executes the scripts of
 
 **Out of scope:**
 
-- the keys and the syntax that declare a check in `nuc.toml`, which a superseding ADR of the
-  contract of `nuc.toml` decides;
+- the keys and the syntax that declare a check in `nuc.toml`, which the proposed
+  [API-command-line-declares-checks](API-command-line-declares-checks.md) decides;
 - the wording of the specification's change, which is the maintainer's;
 - a sandbox for a declared check, such as a namespace without network.
 
@@ -166,8 +168,8 @@ None.
   that limit.
 - Negative: a declared check and its step in `checks.yml` are two places for one command, held
   together by a rule.
-- Follow-ups: the superseding ADR of the contract of `nuc.toml`; the specification's change of
-  Q-7, Q-8, Q-10, Q-11, and the constraint; whether a later declared check gets a sandbox.
+- Follow-ups: the acceptance of API-command-line-declares-checks and SEC-gates-switch-per-check;
+  whether a later declared check gets a sandbox.
 
 ## Enforcement
 

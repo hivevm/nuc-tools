@@ -43,14 +43,17 @@ still binds every script.
 as [NUC-checks-are-bash §6](NUC-checks-are-bash.md) decides. Its pin of the shims stays as it is.
 
 Three decisions in force stand in the way of the switch, and each needs a superseding ADR before
-the hooks switch:
+the hooks switch. [API-hook-contract-runs-gate](API-hook-contract-runs-gate.md),
+[API-command-line-declares-checks](API-command-line-declares-checks.md), and
+[SEC-gates-switch-per-check](SEC-gates-switch-per-check.md) are proposed as those successors:
 
 - [SEC-gates-run-released-nuc §1](SEC-gates-run-released-nuc.md) holds the narrowing ADR back
   until a released `nuc` reaches parity for every check the gates run. This ADR switches the
   ported checks alone.
 - [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md) names what the shim runs on 3
   and 4.
-- [API-command-line-with-sense](API-command-line-with-sense.md) fixes `nuc.toml` to two keys, which
+- [API-command-line-with-sense](API-command-line-with-sense.md), succeeded by
+  API-command-line-declares-checks, fixes `nuc.toml` to two keys, which
   the declared checks of [SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md)
   widen.
 
@@ -91,7 +94,9 @@ bash.
    skipped, with CI as the place that runs it. CI must still run every self-test. The self-test of
    the git hooks still runs locally, since it tests the shims that run on every commit.
 5. **Options.** `nuc gate` takes `--changed` and `--verbose`, each as `scripts/check-all.sh` reads
-   it. `--changed` reads the `# Inputs:` line of each self-test it runs as bash.
+   it. `--changed` reads the `# Inputs:` line of each self-test it runs as bash. It also takes
+   `--only <label>`, which runs one check by its label, as
+   [API-hook-contract-runs-gate](API-hook-contract-runs-gate.md) decides.
 6. **Job control and lock.** `nuc gate` runs as many checks at once as `NUC_GATE_JOBS` names, by
    default as many as the machine has processors. It holds a lock while it runs, and a second run
    waits for it.
@@ -100,15 +105,20 @@ bash.
    - A run started beneath the holder inherits `NUC_GATE_LOCK_HOLDER` and takes no lock.
    - `nuc gate` reads none of the variables `CHECK_ALL_` of the runner.
 7. **Output.** Each finding of a check `nuc gate` runs in-process stands on the standard output, in
-   the line form of API-command-line-with-sense. Everything else stands on the standard error: each
-   check's line in the order of the list, the slowest check, and the summary. With `--verbose`,
-   the whole output of each check stands there as well. The runner prints these lines on the
-   standard output. `nuc gate` moves them on purpose, since its standard output carries findings
-   alone.
+   the line form of [API-command-line-declares-checks](API-command-line-declares-checks.md).
+   Everything else stands on the standard error: each check's line in the order of the list, the
+   slowest check, and the summary. With `--verbose`, the whole output of each check stands there
+   as well. The runner prints these lines on the standard output. `nuc gate` moves them on
+   purpose, since its standard output carries findings alone.
 8. **Exit codes.** `nuc gate` exits 0 when every check passes, 1 when one of them fails, and 2 when
-   it cannot decide. It cannot decide on an unknown argument, on a job count that is no number
-   from 1 up, and without a readable `scripts/check-all.sh`. A check that cannot run is a check
-   that fails.
+   it cannot decide. It cannot decide in these cases:
+   - an unknown argument;
+   - a job count that is no number from 1 up;
+   - no readable `scripts/check-all.sh`;
+   - an `--only` label that no check or two checks carry;
+   - a declared label equal to the label of a line of the runner's list.
+
+   A check that cannot run is a check that fails.
 9. **The hooks.** What the shims run, and when the hooks of this repository switch, the
    superseding ADRs of the Context decide. CI keeps each script as a step of its own.
 10. **Parity.** The parity harness must compare `nuc gate` with `scripts/check-all.sh` of each
