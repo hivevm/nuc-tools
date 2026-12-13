@@ -132,12 +132,14 @@ url = "https://github.com/hivevm/nuc-tools.git"
 commit = "c86f4fad4887618d06a34956bfed4883d13d39a7"
 cost = 8.25
 
-# A derived repository on template release v0.6.1, at a fixed commit of its main.
+# A derived repository on template release v0.11.0, at a fixed commit of its main. Its cost was
+# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
+# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
 [[repository]]
 name = "nectar"
 url = "https://github.com/hivevm/nectar.git"
-commit = "4892160534f5b8f22dd51b980b7275429c9ef9d0"
-cost = 0.57
+commit = "d0f21529f51fa12e02260c8f4098f4289f8a13d1"
+cost = 6.15
 
 # This repository on template release v0.7.0, at a fixed commit of its main after the port of
 # the hooks and the regrouping of its history, whose open tickets stand in docs/plan/: the one
@@ -148,16 +150,21 @@ url = "https://github.com/hivevm/nuc-tools.git"
 commit = "637631932668c2fbf736b3cd20cce2f2b210501b"
 cost = 0.86
 
-# A derived repository on template release v0.6.1, at a fixed commit of its main.
+# A derived repository on template release v0.11.0, at a fixed commit of its main. Its cost was
+# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
+# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
 [[repository]]
 name = "ocelli"
 url = "https://github.com/hivevm/ocelli.git"
-commit = "0657ed0f9823d1d8ef2e678a616f8683214bea7c"
-cost = 1.27
+commit = "c21c8a894e7f397bd9a186c80ef6c7526a3f9505"
+cost = 7.91
 
-# A derived repository on template release v0.6.1, at a fixed commit of its main.
+# A derived repository on template release v0.11.1, at a fixed commit of its main. For its cost,
+# no variant names it: it is compared as pinned and on the variants for every tree. Its cost was
+# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
+# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
 [[repository]]
 name = "opamp-fleet"
 url = "https://github.com/mbrigl/opamp-fleet.git"
-commit = "2188e86e4b53030c18861ac9c4d86a03ae36325a"
-cost = 3.96
+commit = "d5d89a6fa23052bff9e3f98c2f9aecef23f31772"
+cost = 18.57
