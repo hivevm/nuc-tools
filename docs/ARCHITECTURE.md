@@ -133,7 +133,7 @@ golden path and the test pattern an agent copies from are named here.
   2.54.0 on runs whatever `core.hooksPath` says (Q-7);
   `git::blob_at` reads a blob at a revision, telling a path the commit lacks from an object a
   partial clone lacks, which is not decided
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)); and
+  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
   ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md));
@@ -214,7 +214,7 @@ golden path and the test pattern an agent copies from are named here.
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
-  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)).
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
   Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
   the steps in the order its script takes them, and returns the lines of the standard output and
   how the run ends, done, refused as the script refuses, or not decided with a key
@@ -227,7 +227,7 @@ golden path and the test pattern an agent copies from are named here.
   checks read the attributes the step applies, and runs no filter driver. Only its fetch and the
   claim's push reach a remote, with the scheme of the remote's URL alone allowed, and none a
   protocol the clone's own configuration allows
-  ([SEC-git-cleared-branch-transport](adr/SEC-git-cleared-branch-transport.md)). They refuse a
+  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). They refuse a
   proxy or a key under `http.` of the clone's own configuration, which would set the route and the
   trust of the transport, and start no maintenance
   ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The rebase of
@@ -270,7 +270,7 @@ golden path and the test pattern an agent copies from are named here.
   `HEAD`, the refs and the remote's, each by all of its history but the committer's dates and,
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
-  ([API-branch-commands-change-the-repository](adr/API-branch-commands-change-the-repository.md)). A
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree

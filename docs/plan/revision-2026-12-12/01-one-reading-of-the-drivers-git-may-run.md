@@ -46,7 +46,7 @@ Evidence:
 
 - Touches: `src/shell/git.rs`, `src/shell/sense.rs`, `src/shell/branch.rs`,
   `src/sense/plain_rules.rs`, `src/branch/drop.rs`, `src/branch/ready.rs`
-- SEC-repository-commands-neutralized-in-submodules, SEC-git-cleared-branch-transport,
+- SEC-repository-commands-neutralized-in-submodules, SEC-git-transport-on-users-route,
   SEC-branch-merges-through-own-driver (proposed), API-sensor-cores-ask-the-shell
 - `docs/CONVENTIONS.md`: "A git command a port adds is tried against the repository's own
   commands"

@@ -1,5 +1,5 @@
 //! git under a cleared environment. Q-9
-//! Verifies: SEC-git-cleared-branch-transport
+//! Verifies: SEC-git-transport-on-users-route
 //!
 //! `nuc hook` decides on the repository it runs in as well, and does not decide where git hands it
 //! another git directory.
@@ -621,7 +621,7 @@ mod stand_in {
     /// local path, and only they get `SSH_AUTH_SOCK` beside the allowlist. No call gets another
     /// variable of the parent. Where the configuration defines a hook, every call but the one that
     /// lists them turns it off.
-    /// Verifies: SEC-git-cleared-branch-transport
+    /// Verifies: SEC-git-transport-on-users-route
     #[test]
     fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
         let merged =
@@ -810,7 +810,7 @@ mod stand_in {
     /// A git before 2.45.0, which refuses `--no-lazy-fetch` as an unknown option, gets no such
     /// option: it runs on a repository that names no promisor remote, and on one that does, the
     /// run is not decided and names the version `nuc` needs for it.
-    /// Verifies: SEC-git-cleared-branch-transport
+    /// Verifies: SEC-git-transport-on-users-route
     #[test]
     fn a_git_without_no_lazy_fetch_runs_only_where_no_object_is_fetched_lazily() {
         let fixture = Fixture::project("old-git", CONFIG, README);

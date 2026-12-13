@@ -75,7 +75,7 @@
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
 # (API-sensor-cores-ask-the-shell). The last shard also runs the branch scenarios through
-# scripts/lib/branch-parity.sh (API-branch-commands-change-the-repository): each subcommand of
+# scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
 #
@@ -1048,7 +1048,7 @@ if ((whole)); then
 fi
 
 # The branch scenarios, on the template's trees of the corpus
-# (API-branch-commands-change-the-repository).
+# (API-branch-commands-keep-remote-hooks).
 if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi

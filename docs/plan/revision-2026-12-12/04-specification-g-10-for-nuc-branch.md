@@ -27,8 +27,8 @@ bullet, for the human to take or leave:
 
 Q-11 needs no change: these commands are not checks, hooks, or take-ups.
 
-The accepted ADRs the change would move: API-branch-commands-change-the-repository and
-SEC-git-cleared-branch-transport, whose basis would then cite G-10. The supersession of
+The accepted ADRs the change would move: API-branch-commands-keep-remote-hooks and
+SEC-git-transport-on-users-route, whose basis would then cite G-10. The supersession of
 API-command-line-with-sense is ticket 03 of this revision.
 
 ## Acceptance criteria
@@ -44,7 +44,7 @@ API-command-line-with-sense is ticket 03 of this revision.
 
 - Touches: `docs/SPECIFICATION.md`, `docs/plan/nuc-branch/spec.md`, `tests/contract.rs`
 - `docs/SPECIFICATION.md`: *Goals / Success Criteria*, *Non-Goals*
-- API-branch-commands-change-the-repository, SEC-git-cleared-branch-transport
+- API-branch-commands-keep-remote-hooks, SEC-git-transport-on-users-route
 
 ## Blocked by
 

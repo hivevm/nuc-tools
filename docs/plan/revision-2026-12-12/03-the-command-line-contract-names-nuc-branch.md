@@ -9,7 +9,7 @@ and the exit codes:
 - 0 without a finding, 1 with findings, 2 when it cannot decide.
 
 It names clauses of their own for `nuc measure` and `nuc sense`, not for `nuc branch`. The accepted
-API-branch-commands-change-the-repository decides otherwise for `nuc branch`, and the code follows
+API-branch-commands-keep-remote-hooks decides otherwise for `nuc branch`, and the code follows
 it:
 
 - the standard output carries the script's lines, not findings;
@@ -38,7 +38,7 @@ human; this revision could not.
 ## Read first
 
 - Touches: `docs/adr/`, `docs/adr/README.md`, `tests/contract.rs`
-- API-command-line-with-sense (in full), API-branch-commands-change-the-repository (*Decision*,
+- API-command-line-with-sense (in full), API-branch-commands-keep-remote-hooks (*Decision*,
   *Output and exit*), API-command-line-with-measure (how the last supersession was cut)
 - The `propose-adr` skill
 

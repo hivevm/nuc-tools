@@ -1,10 +1,10 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-branch-commands-change-the-repository). The shell
+//! the tree's release changes the repository (API-branch-commands-keep-remote-hooks). The shell
 //! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
 //! subcommand's core and takes its steps through git, and then prints the lines the core returns,
 //! the refusal on the standard error, and exits with the code the core decides
 //! (ARCH-branch-cores-act-through-shell). Every git call runs with the hooks path at the null
-//! device; only the fetch reaches a remote (SEC-git-cleared-branch-transport).
+//! device; only the fetch reaches a remote (SEC-git-transport-on-users-route).
 
 use std::env;
 use std::io::{self, Write};
@@ -274,7 +274,7 @@ impl BranchRepo<'_> {
 
     /// The scheme of the transport git takes to `remote`, a remote's name or a URL; refused where
     /// [`git::transport_url`] refuses the remote, or where nuc does not allow the scheme
-    /// (SEC-git-cleared-branch-transport).
+    /// (SEC-git-transport-on-users-route).
     fn remote_scheme(&self, remote: &str) -> Result<&'static str, Refusal> {
         Ok(self.remote_target(remote)?.0)
     }
@@ -294,7 +294,7 @@ impl BranchRepo<'_> {
     }
 
     /// The fetch of `origin`, with the arguments past `fetch -q`, through the transport the
-    /// remote's URL names (SEC-git-cleared-branch-transport).
+    /// remote's URL names (SEC-git-transport-on-users-route).
     fn fetch(&self, args: &[&str]) -> Result<bool, Refusal> {
         let scheme = self.remote_scheme("origin")?;
         let mut all = vec!["fetch", "-q"];

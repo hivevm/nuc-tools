@@ -1,6 +1,6 @@
 //! git, spawned with a cleared environment into which an allowlist is passed, the repository
 //! named by `-C`, and the keys that would run a command neutralized by `-c`
-//! (SEC-git-cleared-branch-transport); every diff through [`diff`], with the flags that keep the
+//! (SEC-git-transport-on-users-route); every diff through [`diff`], with the flags that keep the
 //! repository's diff drivers from running (SEC-repository-commands-neutralized-in-submodules).
 
 use std::env;
@@ -67,7 +67,7 @@ pub const NEUTRALIZED: &[&str] = &[
 
 /// The variables a fetch or a push of `nuc branch` passes from the parent beside the allowlist, for
 /// the user's SSH agent and, on Windows, the credential helper git for Windows ships
-/// (SEC-git-cleared-branch-transport).
+/// (SEC-git-transport-on-users-route).
 #[cfg(not(windows))]
 const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK"];
 #[cfg(windows)]
@@ -76,7 +76,7 @@ const TRANSPORT_PASSED: &[&str] = &["SSH_AUTH_SOCK", "USERPROFILE", "APPDATA", "
 /// The scheme git's `protocol.<name>.allow` names for the URL of a remote, where it is one a fetch
 /// or a push of `nuc branch` allows: `https`, `ssh` for `ssh://`, its aliases, and the scp-like
 /// `host:path`, and `file` for `file://` and a local path. None for any other scheme and for a
-/// remote helper's `<transport>::<address>` (SEC-git-cleared-branch-transport).
+/// remote helper's `<transport>::<address>` (SEC-git-transport-on-users-route).
 pub fn transport_scheme(url: &str) -> Option<&'static str> {
     // `<transport>::<address>` names a remote helper, which git runs.
     if let Some((helper, _)) = url.split_once("::")
@@ -127,7 +127,7 @@ fn stepped<'a>(args: &[&'a str]) -> Vec<&'a str> {
 
 /// Whether git for `args` on `repo`, a fetch or a push of `nuc branch`, exits 0, its standard
 /// output and error passed on: the call of [`command`], with the transport of `scheme` alone
-/// allowed and the variables of the user's credentials passed (SEC-git-cleared-branch-transport).
+/// allowed and the variables of the user's credentials passed (SEC-git-transport-on-users-route).
 /// No other call of `nuc` reaches a remote.
 pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
     passed_on(transport(repo, scheme, &stepped(args))?)
@@ -135,7 +135,7 @@ pub fn transport_step(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, 
 
 /// Whether git for `args` on `repo`, a fetch of `nuc branch` that only asks, exits 0, its standard
 /// output and error discarded: the call of [`transport_step`] otherwise
-/// (SEC-git-cleared-branch-transport).
+/// (SEC-git-transport-on-users-route).
 pub fn transport_quiet(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool, String> {
     let output = transport(repo, scheme, &stepped(args))?
         .output()
@@ -185,7 +185,7 @@ pub fn local_key(repo: &Path, pattern: &str) -> Result<Option<String>, String> {
 }
 
 /// The URL the fetch or the push of `nuc branch` through `remote` goes to, as `git ls-remote
-/// --get-url` resolves it; or why it is not decided (SEC-git-cleared-branch-transport): the
+/// --get-url` resolves it; or why it is not decided (SEC-git-transport-on-users-route): the
 /// repository's own configuration names a credential helper, an SSH command or variant, an upload
 /// or receive pack, a remote helper, a URL rewrite, a proxy, or a key under `http.`, which sets
 /// the route and the trust of an HTTPS transport; or the remote's URL is rewritten by any
@@ -260,7 +260,7 @@ fn transport(repo: &Path, scheme: &str, args: &[&str]) -> Result<Command, String
 
 /// Why the push of `nuc branch claim` through `remote` would reach a URL other than `url`, the one
 /// [`transport_url`] resolved and checked, none where it reaches that one alone
-/// (SEC-git-cleared-branch-transport). A remote git knows pushes to each `pushurl`, or else to each
+/// (SEC-git-transport-on-users-route). A remote git knows pushes to each `pushurl`, or else to each
 /// `url`, each rewritten by a `pushInsteadOf`, as `git remote get-url --push --all` lists them; a
 /// URL in place of a remote is rewritten by a `pushInsteadOf` whose prefix it starts with.
 pub fn push_refusal(repo: &Path, remote: &str, url: &str) -> Result<Option<String>, String> {
@@ -308,14 +308,14 @@ pub fn push_refusal(repo: &Path, remote: &str, url: &str) -> Result<Option<Strin
     Ok(None)
 }
 
-/// The earliest git that knows `--no-lazy-fetch` (SEC-git-cleared-branch-transport).
+/// The earliest git that knows `--no-lazy-fetch` (SEC-git-transport-on-users-route).
 pub const NO_LAZY_FETCH: (u64, u64, u64) = (2, 45, 0);
 
 /// The git command for `args` on the repository at `repo`, ready to spawn. A git that knows
 /// `--no-lazy-fetch` gets it on every call, so that a partial clone fetches no object it lacks
 /// through a transport the repository configures (Q-7, Q-11). An older git runs only on a
 /// repository that names no promisor remote, the one kind of repository that fetches lazily; on
-/// one that does, the run is not decided (SEC-git-cleared-branch-transport).
+/// one that does, the run is not decided (SEC-git-transport-on-users-route).
 pub fn command(repo: &Path, args: &[&str]) -> Result<Command, String> {
     let blocks = blocks_lazy_fetch()?;
     if !blocks {
@@ -1334,7 +1334,7 @@ fn failure(args: &[&str], stderr: &[u8]) -> String {
 /// The blob at the path in the revision, as `git show <rev>:<path>` shows it: none where the
 /// revision's tree has no such path or the path names no blob, such as a directory or a submodule;
 /// not decided where it names a blob the repository lacks, as a partial clone does, since nuc
-/// fetches none (SEC-git-cleared-branch-transport).
+/// fetches none (SEC-git-transport-on-users-route).
 pub fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
     let entry = run_bytes(repo, &["ls-tree", "-z", "--full-tree", rev, "--", path])?;
     // '<mode> <type> <object>\t<path>\0', the one entry the path names.

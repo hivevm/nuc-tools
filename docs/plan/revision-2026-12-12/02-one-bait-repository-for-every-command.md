@@ -39,7 +39,7 @@ a module the overview does not name.
 ## Read first
 
 - Touches: `tests/isolation.rs`, `tests/support/`, `tests/git_cli.rs`, `docs/CONVENTIONS.md`
-- SEC-repository-commands-neutralized-in-submodules, SEC-git-cleared-branch-transport,
+- SEC-repository-commands-neutralized-in-submodules, SEC-git-transport-on-users-route,
   SEC-branch-merges-through-own-driver (proposed), TEST-fixtures-with-own-home
 - Q-7 of `docs/SPECIFICATION.md`
 - `docs/CONVENTIONS.md`: "A git command a port adds is tried against the repository's own

@@ -22,7 +22,7 @@ Greenfield in `nuc`: no command changes refs, and no git call of `nuc` reaches a
 stay:
 
 - Every other git call keeps the cleared environment, the neutralized keys, and
-  `protocol.allow=never`; the tests of SEC-git-cleared-branch-transport pin them (the stand-in git
+  `protocol.allow=never`; the tests of SEC-git-transport-on-users-route pin them (the stand-in git
   of the git CLI tests, the decoy repository, the partial clone whose ssh command must not run).
 - The bash scripts and their self-tests stay as they are; the comparison runs against them.
 - The usage line and the exit codes of every command, as API-command-line-with-sense decides.
@@ -65,7 +65,7 @@ stay:
 ## Implementation decisions
 
 - One command group `branch` with three subcommands, each the port of one script, named and
-  argued as API-branch-commands-change-the-repository decides; `--repo` in place of `--root`.
+  argued as API-branch-commands-keep-remote-hooks decides; `--repo` in place of `--root`.
 - The decisions are pure: from the git state the shell gathered, a subcommand's core decides
   whether to refuse and which git steps to take, in order. The shell gathers the state, carries
   out the steps under the cleared environment, and stops at the first that fails. A decision that
@@ -73,7 +73,7 @@ stay:
   as the sensors' cores do.
 - Which release's script a subcommand acts as is read from the README's release line, as for
   `nuc sense`; a release without the script is not decided.
-- The transport clause of SEC-git-cleared-branch-transport applies to the fetch and the push alone:
+- The transport clause of SEC-git-transport-on-users-route applies to the fetch and the push alone:
   the scheme of the remote's URL allowed, the user's credential helper and SSH command kept, the
   clone's own refused, `SSH_AUTH_SOCK` passed.
 - A refusal of `nuc`'s own is keyed `[branch/<name>:<reason>]`.
@@ -86,8 +86,8 @@ stay:
 
 - The contract tests of `nuc` at the process seam, as the tests of `nuc sense` do: a fixture
   repository, `nuc branch` run as a process under a cleared environment, its exit code, output,
-  and the repository's state asserted. They cite API-branch-commands-change-the-repository and,
-  for the transport, SEC-git-cleared-branch-transport.
+  and the repository's state asserted. They cite API-branch-commands-keep-remote-hooks and,
+  for the transport, SEC-git-transport-on-users-route.
 - The canary hook and the canary filter of the existing isolation tests, copied for the hooks and
   the filters a subcommand would run.
 - The parity harness's scenarios, copied from the sensor scenarios, each building its fixture and
@@ -107,8 +107,8 @@ stay:
 
 ## ADR impact
 
-- Binding: API-branch-commands-change-the-repository (accepted by the maintainer on 2026-12-11,
-  proposed in the tree until its first test lands), SEC-git-cleared-branch-transport,
+- Binding: API-branch-commands-keep-remote-hooks (accepted by the maintainer on 2026-12-11,
+  proposed in the tree until its first test lands), SEC-git-transport-on-users-route,
   SEC-repository-commands-neutralized-in-submodules, ARCH-rules-hooks-and-command-plans,
   API-sensor-cores-ask-the-shell, API-command-line-with-sense, TEST-parity-harness,
   TEST-fixtures-with-own-home, NUC-main-only-via-pr, NUC-checks-are-bash.

@@ -82,7 +82,7 @@ pub trait Repo {
     /// commit, none where none does.
     fn signer(&mut self) -> Result<Option<String>, Refusal>;
     /// The step `git fetch -q origin`. A transport the repository's own configuration directs, or
-    /// one nuc does not allow, is a refusal (SEC-git-cleared-branch-transport).
+    /// one nuc does not allow, is a refusal (SEC-git-transport-on-users-route).
     fn fetch(&mut self) -> Result<bool, Refusal>;
     /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
     /// attributes read from `onto`, no filter driver run, and no directory rename followed.

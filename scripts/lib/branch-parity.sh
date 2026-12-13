@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The comparison of the subcommands of nuc branch (API-branch-commands-change-the-repository),
+# The comparison of the subcommands of nuc branch (API-branch-commands-keep-remote-hooks),
 # sourced by scripts/check-parity.sh.
 #
 # Each row of tests/parity/branches.tsv names a subcommand, the git state it runs on, and its

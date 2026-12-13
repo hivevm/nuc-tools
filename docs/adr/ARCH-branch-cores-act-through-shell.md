@@ -1,6 +1,6 @@
 # ARCH-branch-cores-act-through-shell: Each subcommand of `nuc branch` is a core that asks and acts only through a trait it declares and the shell alone implements
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-11
 - **Deciders:** Markus Brigl
 - **Applies to:** the core module of `nuc branch` and its submodules, the trait each declares, the shell's implementation of it, their tests, and the structural test that holds them
