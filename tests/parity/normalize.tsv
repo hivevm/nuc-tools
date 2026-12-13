@@ -28,11 +28,6 @@
 ^[^ :]+: no '\*\*Status:\*\*' line with a status emoji found$	docs/adr-index	-	+docs/adr/
 ^[^ :]+: no '\*\*Applies to:\*\*' line naming what the decision constrains$	docs/adr-index	-	+docs/adr/
 
-# check-docs.sh, check 2: the ADR numbering.
-^ADR numbering: expected '[0-9]{4}-\*\.md' at position [0-9]+, found 	docs/adr-numbering	-	=docs/adr
-^[^ :]+: heading says '.*', but the filename says ADR-	docs/adr-numbering	-	+docs/adr/
-^[^ :]+: a draft's slug is lower case letters and digits joined by single hyphens$	docs/adr-numbering	-	+docs/adr/
-
 # check-docs.sh, check 7: the ADR headers; the stray field names its line, the others none.
 ^[^ :]+:[0-9]+: a header field not written as the list item 	docs/adr-header	line	+docs/adr/
 ^[^ :]+: status line carries [0-9]+ status emoji	docs/adr-header	line	+docs/adr/
@@ -88,9 +83,6 @@
 ^\.claude/skills/[^:]+: (is a copy of the skill|no pointer|is not a symlink into|dangles|points at )	docs/skill-pointers	-
 ^\.agents/skills/[^:]+/SKILL\.md: no front matter an agent reads — 	docs/skill-pointers	-
 
-# check-docs.sh, check 12: the inherited ADRs decided.
-^[^ :]+: inherited from the template and (not decided by this project|still proposed after setup) — 	docs/inherited-adrs	-	+docs/adr/
-
 # check-docs.sh, check 13: the template's identity replaced.
 ^README\.md: (the title is still the template's|the intro still explains the template's name|the Why NUC section still presents the template|the Overview is still the scaffold's sentence|the Usage section is still TODO|a badge still points at the template's repository|a Build, Test, Lint, or Run command is still TODO)	docs/template-identity	-
 ^\.devcontainer/devcontainer\.json: the Dev Container still carries the template's name$	docs/template-identity	-
@@ -102,9 +94,6 @@
 
 # check-docs.sh, check 15: the prose width.
 ^[^:]+:[0-9]+: [0-9]+ columns — wrap the prose at 100 \(a link that does not fit stands on a line of its own\)$	docs/prose-width	line
-
-# check-docs.sh, check 16: no draft on main.
-^[^ :]+: a draft lands on main — give it its number first with scripts/number-adrs\.sh \(ADR-0002\)$	docs/no-draft-on-main	-	+docs/adr/
 
 # check-traceability.sh, part 1: the criteria of the specification.
 ^docs/SPECIFICATION\.md: not found — the criteria cannot be read$	traceability/criteria	-

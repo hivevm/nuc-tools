@@ -8,7 +8,7 @@
 
 mod support;
 
-use support::{CONFIG, Fixture, README, id, mark, stderr, stdout};
+use support::{CONFIG, Fixture, README, cat_id, id, mark, stderr, stdout};
 
 fn code(output: &std::process::Output) -> Option<i32> {
     output.status.code()
@@ -398,7 +398,7 @@ fn an_unknown_command_refuses_with_the_usage() {
 #[test]
 fn a_readme_that_is_no_utf8_is_read_byte_by_byte() {
     let fixture = Fixture::project("latin-1", CONFIG, README);
-    let bytes = b"Caf\xe9\n\n- **Template release:** v0.5.0\n";
+    let bytes = b"Caf\xe9\n\n- **Template release:** v0.11.0\n";
     std::fs::write(fixture.root().join("README.md"), bytes).expect("written");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
@@ -407,7 +407,7 @@ fn a_readme_that_is_no_utf8_is_read_byte_by_byte() {
 #[test]
 fn a_readme_with_a_nul_byte_is_not_decided() {
     let fixture = Fixture::project("nul", CONFIG, README);
-    let bytes = b"- **Template release:** v0.5.0\n\0\n";
+    let bytes = b"- **Template release:** v0.11.0\n\0\n";
     std::fs::write(fixture.root().join("README.md"), bytes).expect("written");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2));
@@ -438,33 +438,36 @@ fn an_adr_with_a_nul_byte_is_not_decided_and_names_the_file() {
 
 #[test]
 fn the_rules_of_the_record_report_end_to_end() {
-    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-index\", \"docs/adr-numbering\", \"docs/adr-header\"]\n";
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-index\", \"docs/adr-header\"]\n";
     let fixture = Fixture::project("adr-record", config, README);
-    fixture.write("docs/adr/README.md", "| ADR | Title | Applies to | Status |\n|---|---|---|---|\n| [0001](0001-a.md) | A | every commit | 🟢 accepted |\n");
+    let (a, c) = (cat_id("SEC", "a"), cat_id("SEC", "c"));
     fixture.write(
-        "docs/adr/0001-a.md",
+        "docs/adr/README.md",
         &format!(
-            "# {}: A\n\n- **Status:** 🟢 proposed\n- **Applies to:** every commit\n",
-            id("0001")
+            "| ADR | Title | Applies to | Status |\n|---|---|---|---|\n| [{a}]({a}.md) | A | every commit | 🟢 accepted |\n"
         ),
     );
     fixture.write(
-        "docs/adr/0003-c.md",
-        &format!(
-            "# {}: C\n\n- **Status:** 🟢 accepted\n- **Applies to:** x\n",
-            id("0003")
-        ),
+        &format!("docs/adr/{a}.md"),
+        &format!("# {a}: A\n\n- **Status:** 🟢 proposed\n- **Applies to:** every commit\n"),
+    );
+    fixture.write(
+        &format!("docs/adr/{c}.md"),
+        &format!("# {c}: C\n\n- **Status:** 🟢 accepted\n- **Applies to:** x\n"),
     );
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     for line in [
-        "docs/adr/README.md: docs/adr-index: ADR index: file '0003-c.md' exists but is not listed in the index",
-        "docs/adr: docs/adr-numbering: ADR numbering: expected '0002-*.md' at position 2, found '0003-c.md'",
-        "docs/adr/0001-a.md: docs/adr-header: status line reads '🟢 proposed', but 🟢 means 'accepted'",
+        format!(
+            "docs/adr/README.md: docs/adr-index: ADR index: file '{c}.md' exists but is not listed in the index"
+        ),
+        format!(
+            "docs/adr/{a}.md: docs/adr-header: status line reads '🟢 proposed', but 🟢 means 'accepted'"
+        ),
     ] {
         assert!(
-            out.lines().any(|l| l.starts_with(line)),
+            out.lines().any(|l| l.starts_with(&line)),
             "missing {line}:\n{out}"
         );
     }
@@ -472,26 +475,24 @@ fn the_rules_of_the_record_report_end_to_end() {
 
 /// A project whose nuc.toml turns on the rules of the record, with the index and one ADR.
 fn record(name: &str, row_target: &str) -> Fixture {
-    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-index\", \"docs/adr-numbering\", \"docs/adr-header\"]\n";
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-index\", \"docs/adr-header\"]\n";
     let fixture = Fixture::project(name, config, README);
-    let row = format!("| [0001]({row_target}) | A | every commit | 🟢 accepted |\n");
+    let a = cat_id("SEC", "a");
+    let row = format!("| [{a}]({row_target}) | A | every commit | 🟢 accepted |\n");
     fixture.write(
         "docs/adr/README.md",
         &format!("| ADR | Title | Applies to | Status |\n|---|---|---|---|\n{row}"),
     );
     fixture.write(
-        "docs/adr/0001-a.md",
-        &format!(
-            "# {}: A\n\n- **Status:** 🟢 accepted\n- **Applies to:** every commit\n",
-            id("0001")
-        ),
+        &format!("docs/adr/{a}.md"),
+        &format!("# {a}: A\n\n- **Status:** 🟢 accepted\n- **Applies to:** every commit\n"),
     );
     fixture
 }
 
 #[test]
 fn a_binary_file_beside_the_adrs_is_not_read() {
-    let fixture = record("adr-png", "0001-a.md");
+    let fixture = record("adr-png", &format!("{}.md", cat_id("SEC", "a")));
     std::fs::write(
         fixture.root().join("docs/adr/diagram.png"),
         b"\x89PNG\r\n\x1a\n\0\0",
@@ -509,11 +510,15 @@ fn a_binary_file_beside_the_adrs_is_not_read() {
 
 #[test]
 fn a_row_target_resolves_as_the_bash_s_file_test_resolves_it() {
-    let fixture = record("adr-dot", "./0001-a.md");
+    let a = cat_id("SEC", "a");
+    let fixture = record("adr-dot", &format!("./{a}.md"));
     let output = fixture.nuc(&["check"]);
     let out = stdout(&output);
     assert!(!out.contains("no such ADR file exists"), "{out}");
-    assert!(out.contains("row for 0001 links to './0001-a.md'"), "{out}");
+    assert!(
+        out.contains(&format!("row for {a} links to './{a}.md'")),
+        "{out}"
+    );
 }
 
 /// Verifies: Q-12
@@ -549,7 +554,7 @@ fn references(name: &str) -> Fixture {
 
 /// A reference to an ADR that does not exist.
 fn missing_reference() -> String {
-    format!("See {}.\n", id("0099"))
+    format!("See {}.\n", cat_id("SEC", "y-rule"))
 }
 
 #[test]
@@ -687,7 +692,10 @@ fn a_repository_without_a_text_file_is_not_decided() {
     // Nothing tracked, and everything new ignored, nuc.toml and the README included.
     let fixture = Fixture::new("no-text");
     // The rule reads the release, so the README names one, and only the empty list is refused.
-    fixture.write("README.md", "# No text\n\n- **Template release:** v0.5.0\n");
+    fixture.write(
+        "README.md",
+        "# No text\n\n- **Template release:** v0.11.0\n",
+    );
     fixture.write(
         "nuc.toml",
         "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n",
@@ -805,12 +813,10 @@ fn links_the_bash_reads_no_file_for_are_decided_without_one() {
     let fixture = Fixture::project("links-unread", config, README);
     // A superseded ADR is not read; an anchor that names no lines is not checked in a file
     // that is no Markdown, so neither file outside is read.
+    let a = cat_id("SEC", "a");
     fixture.write(
-        "docs/adr/0001-a.md",
-        &format!(
-            "# {}\n\n- **Status:** ⚪ superseded\n\n[x](../../{up_md}#L1)\n",
-            id("0001")
-        ),
+        &format!("docs/adr/{a}.md"),
+        &format!("# {a}\n\n- **Status:** ⚪ superseded\n\n[x](../../{up_md}#L1)\n"),
     );
     fixture.write("docs/x.md", &format!("[t](../{up_txt}#main)\n"));
     let output = fixture.nuc(&["check"]);
@@ -880,21 +886,13 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-version-coupling-hook-defaults API-releases-decided-from-v0-11
 #[test]
 fn a_rule_checks_a_tree_as_the_release_it_carries() {
-    let old = flipped_early("release-0.5", "- **Template release:** v0.5.1");
-    let output = old.nuc(&["check"]);
-    assert_eq!(
-        code(&output),
-        Some(0),
-        "{}{}",
-        stdout(&output),
-        stderr(&output)
-    );
-    // A later release, and 'unreleased', is checked as the newest release nuc knows, whose record
-    // is named by category from v0.9.0 on: a numbered ADR is then no concern of the rule.
+    // A tree of v0.11.0, the earliest release nuc decides, a later release, and 'unreleased' are
+    // each checked by the record named by category: a numbered ADR is no concern of the rule.
     for (name, line) in [
+        ("release-0.11", "- **Template release:** v0.11.0"),
         (
             "release-later",
             "- **Template release:** [v9.0.0](https://example.invalid)",
@@ -907,22 +905,6 @@ fn a_rule_checks_a_tree_as_the_release_it_carries() {
         assert_eq!(code(&output), Some(1), "{line}: {}", stderr(&output));
         assert!(
             stdout(&output).contains("[docs/adr-supersessions:unaccepted]"),
-            "{line}: {}",
-            stdout(&output)
-        );
-    }
-    // A record named by category on a release before v0.9.0 is read as numbered: no finding.
-    let output =
-        named_flipped_early("release-0.8-named", "- **Template release:** v0.8.1").nuc(&["check"]);
-    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
-    for (name, line) in [
-        ("release-0.6", "- **Template release:** v0.6.0"),
-        ("release-0.8", "- **Template release:** v0.8.1"),
-    ] {
-        let output = flipped_early(name, line).nuc(&["check"]);
-        assert_eq!(code(&output), Some(1), "{line}: {}", stderr(&output));
-        assert!(
-            stdout(&output).contains("docs/adr/0001-a.md: docs/adr-supersessions: superseded by"),
             "{line}: {}",
             stdout(&output)
         );
@@ -944,8 +926,8 @@ fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
         ),
         (
             "release-early",
-            "- **Template release:** v0.4.0",
-            "v0.4.0 is before v0.5.0",
+            "- **Template release:** v0.10.0",
+            "v0.10.0 is before v0.11.0",
         ),
     ] {
         let output = flipped_early(name, line).nuc(&["check"]);
@@ -954,11 +936,36 @@ fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
     }
 }
 
+/// A tree before v0.11.0 is not decided whichever rules are turned on: with a rule that reads the
+/// release, and with only rules that do not read it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn a_tree_before_v0_11_0_is_refused_whichever_rules_are_turned_on() {
+    for rules in ["docs/adr-supersessions", "docs/template-release"] {
+        let fixture = named_flipped_early(
+            &format!("floor-{}", rules.replace('/', "-")),
+            "- **Template release:** v0.10.0",
+        );
+        fixture.write(
+            "nuc.toml",
+            &format!("minimum = \"0.0.0\"\nrules = [\"{rules}\"]\n"),
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{rules}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{rules}");
+        let err = stderr(&output);
+        assert!(
+            err.contains("template release v0.10.0 is before v0.11.0, the earliest"),
+            "{rules}: {err}"
+        );
+    }
+}
+
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
 fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_reports_what_every_release_does()
  {
-    let fixture = flipped_early("release-reported", "No release line.");
+    let fixture = named_flipped_early("release-reported", "No release line.");
     fixture.write(
         "nuc.toml",
         "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/adr-supersessions\"]\n",
@@ -970,8 +977,8 @@ fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_rep
         out.contains("README.md: docs/template-release: no"),
         "{out}"
     );
-    // Only v0.6.0 fails an ADR flipped early, so the finding is not one every release reports.
-    assert!(!out.contains("docs/adr-supersessions"), "{out}");
+    // Every release from v0.11.0 on fails an ADR flipped early, so the finding is kept.
+    assert!(out.contains("[docs/adr-supersessions:unaccepted]"), "{out}");
 }
 
 #[test]
@@ -1024,17 +1031,15 @@ fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citat
 fn from_v0_10_0_a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let line = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
-    for (base, now, expected) in [
-        (
-            "v0.9.1",
-            "v0.10.0",
+    let moved = |base: &str, now: &str| {
+        format!(
             "docs/adr/NUC-releases-are-semver-tags.md: docs/template-release: proposed, and the \
-             change moves the Template release line from v0.9.1 to v0.10.0 — a release carries \
+             change moves the Template release line from {base} to {now} — a release carries \
              only accepted NUC- ADRs (NUC-releases-are-semver-tags §8) \
-             [docs/template-release:proposed]\n",
-        ),
-        ("v0.9.0", "v0.9.1", ""),
-    ] {
+             [docs/template-release:proposed]\n"
+        )
+    };
+    for (base, now) in [("v0.11.0", "v0.11.1"), ("v0.11.1", "v0.12.0")] {
         let fixture = Fixture::project(&format!("release-moved-{now}"), config, &line(base));
         fixture.write(
             "docs/adr/NUC-releases-are-semver-tags.md",
@@ -1044,7 +1049,12 @@ fn from_v0_10_0_a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fai
         fixture.git(&["switch", "-q", "-c", "work"]);
         fixture.write("README.md", &line(now));
         let output = fixture.nuc(&["check"]);
-        assert_eq!(stdout(&output), expected, "{now}: {}", stderr(&output));
+        assert_eq!(
+            stdout(&output),
+            moved(base, now),
+            "{now}: {}",
+            stderr(&output)
+        );
     }
 }
 
@@ -1054,7 +1064,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let line = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
     let moved = |name: &str| {
-        let fixture = Fixture::project(name, config, &line("v0.9.1"));
+        let fixture = Fixture::project(name, config, &line("v0.11.0"));
         fixture.write(
             "docs/adr/NUC-releases-are-semver-tags.md",
             "# NUC-releases-are-semver-tags: x\n\n- **Status:** 🟡 proposed\n",
@@ -1065,7 +1075,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let remote = moved("release-base-origin");
     remote.commit("base");
     remote.git(&["switch", "-q", "-c", "work"]);
-    remote.write("README.md", &line("v0.10.0"));
+    remote.write("README.md", &line("v0.11.1"));
     remote.commit("move");
     remote.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     let output = remote.nuc(&["check"]);
@@ -1074,7 +1084,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let alone = moved("release-base-none");
     alone.commit("base");
     alone.git(&["branch", "-q", "-m", "other"]);
-    alone.write("README.md", &line("v0.10.0"));
+    alone.write("README.md", &line("v0.11.1"));
     let output = alone.nuc(&["check"]);
     assert_eq!(stdout(&output), "", "{}", stderr(&output));
     // A merge base without README.md names no release.
@@ -1082,10 +1092,10 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     std::fs::remove_file(bare.root().join("README.md")).expect("removed");
     bare.commit("base");
     bare.git(&["switch", "-q", "-c", "work"]);
-    bare.write("README.md", &line("v0.10.0"));
+    bare.write("README.md", &line("v0.11.1"));
     let output = bare.nuc(&["check"]);
     assert!(
-        stdout(&output).contains("moves the Template release line from none to v0.10.0"),
+        stdout(&output).contains("moves the Template release line from none to v0.11.1"),
         "{}",
         stdout(&output)
     );
@@ -1099,8 +1109,6 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
     fixture.write("scripts/lib/b.sh", "# sourced\n");
     fixture.git(&["add", "-A"]);
     fixture.git(&["update-index", "--chmod=-x", "--", "scripts/a.sh"]);
-    let readme = "# Fixture\n\n- **Template release:** v0.10.0\n";
-    fixture.write("README.md", readme);
     let output = fixture.nuc(&["check"]);
     assert_eq!(
         stdout(&output),
@@ -1118,8 +1126,13 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
 fn skills(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/skill-pointers\"]\n";
     let fixture = Fixture::project(name, config, README);
-    fixture.write(".agents/skills/review/SKILL.md", "# Review\n");
+    fixture.write(".agents/skills/review/SKILL.md", &skill("review"));
     fixture
+}
+
+/// A skill with the front matter an agent reads.
+fn skill(name: &str) -> String {
+    format!("---\nname: {name}\ndescription: a skill\n---\n\n# Skill\n")
 }
 
 #[test]
@@ -1138,7 +1151,7 @@ fn a_skill_pointer_that_is_a_copy_or_missing_fails_as_for_the_bash() {
         out.lines().collect::<Vec<_>>(),
         [
             ".claude/skills/review: docs/skill-pointers: is a copy of the skill, not a symlink — a second source drifts; replace it: rm -r .claude/skills/review && ln -s ../../.agents/skills/review .claude/skills/review [docs/skill-pointers:copy]",
-            ".claude/skills/stray: docs/skill-pointers: is not a symlink into .agents/skills/ — a skill lives there, where every agent reads it, and is pointed at from here (ADR-0003) [docs/skill-pointers:stray]",
+            ".claude/skills/stray: docs/skill-pointers: is not a symlink into .agents/skills/ — a skill lives there, where every agent reads it, and is pointed at from here (NUC-procedures-are-skills §6) [docs/skill-pointers:stray]",
         ]
     );
 }
@@ -1148,7 +1161,7 @@ fn a_skill_pointer_that_is_a_copy_or_missing_fails_as_for_the_bash() {
 fn a_skill_pointer_that_resolves_passes_and_one_that_dangles_or_strays_fails() {
     use std::os::unix::fs::symlink;
     let fixture = skills("skills-links");
-    fixture.write(".agents/skills/other/SKILL.md", "# Other\n");
+    fixture.write(".agents/skills/other/SKILL.md", &skill("other"));
     let pointers = fixture.root().join(".claude/skills");
     std::fs::create_dir_all(&pointers).expect("created");
     symlink("../../.agents/skills/review", pointers.join("review")).expect("linked");
@@ -1169,10 +1182,11 @@ fn a_skill_pointer_that_resolves_passes_and_one_that_dangles_or_strays_fails() {
 #[test]
 fn the_project_layout_is_checked_against_the_tree_and_what_git_tracks() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/project-layout\"]\n";
-    let readme = format!(
-        "{README}\n## Project Layout\n\n```text\nREADME.md\nnuc.toml\nsrc/\nsrc/*.rs   the code\ndocs/*.txt\ngone/\n```\n"
+    let fixture = Fixture::project("layout", config, README);
+    fixture.write(
+        "CONTRIBUTING.md",
+        "# Contributing\n\n## Project Layout\n\n```text\nREADME.md\nCONTRIBUTING.md\nnuc.toml\nsrc/\nsrc/*.rs   the code\ndocs/*.txt\ngone/\n```\n",
     );
-    let fixture = Fixture::project("layout", config, &readme);
     fixture.write("src/lib.rs", "\n");
     fixture.write("extra.txt", "x\n");
     fixture.git(&["add", "-A"]);
@@ -1180,9 +1194,9 @@ fn the_project_layout_is_checked_against_the_tree_and_what_git_tracks() {
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            "README.md: docs/project-layout: Project Layout lists 'docs/*.txt', which matches nothing in this repository [docs/project-layout:unmatched]",
-            "README.md: docs/project-layout: Project Layout lists 'gone/', which is not a directory of this repository [docs/project-layout:notdir]",
-            "README.md: docs/project-layout: Project Layout does not name 'extra.txt', a top-level part of this repository [docs/project-layout:unnamed]",
+            "CONTRIBUTING.md: docs/project-layout: Project Layout lists 'docs/*.txt', which matches nothing in this repository [docs/project-layout:unmatched]",
+            "CONTRIBUTING.md: docs/project-layout: Project Layout lists 'gone/', which is not a directory of this repository [docs/project-layout:notdir]",
+            "CONTRIBUTING.md: docs/project-layout: Project Layout does not name 'extra.txt', a top-level part of this repository [docs/project-layout:unnamed]",
         ],
         "{}",
         stderr(&output)
@@ -1195,11 +1209,13 @@ fn only(name: &str, rule: &str, readme: &str) -> Fixture {
     Fixture::project(name, &config, readme)
 }
 
-const LISTS_README: &str = "# Fixture\n\n- **Template release:** v0.6.0\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
+const LISTS_GUIDE: &str =
+    "# Contributing\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
 
 #[test]
 fn the_check_lists_are_read_as_the_bash_globs_and_find_list_them() {
-    let fixture = only("lists", "docs/check-lists", LISTS_README);
+    let fixture = only("lists", "docs/check-lists", README);
+    fixture.write("CONTRIBUTING.md", LISTS_GUIDE);
     fixture.write(
         ".github/workflows/checks.yml",
         "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
@@ -1230,17 +1246,24 @@ fn the_check_lists_are_read_as_the_bash_globs_and_find_list_them() {
     );
 }
 
-const LAYOUT_README: &str = "# Fixture\n\n- **Template release:** v0.6.2\n\n## Project Layout\n\n```\nREADME.md\nnuc.toml\ndocs/plan/\n*.toml\n";
+const LAYOUT_GUIDE: &str = "# Contributing\n\n## Project Layout\n\n```\nREADME.md\nCONTRIBUTING.md\nnuc.toml\ndocs/plan/\n*.toml\n";
+
+/// A project with only the Project Layout rule on, and the guide given.
+fn layout(name: &str, guide: &str) -> Fixture {
+    let fixture = only(name, "docs/project-layout", README);
+    fixture.write("CONTRIBUTING.md", guide);
+    fixture
+}
 
 #[test]
 fn an_absolute_layout_path_names_a_path_under_the_root_as_for_the_bash() {
-    let readme = format!("{LAYOUT_README}/etc/\n/etc/hostname\n```\n");
-    let output = only("layout-absolute", "docs/project-layout", &readme).nuc(&["check"]);
+    let guide = format!("{LAYOUT_GUIDE}/etc/\n/etc/hostname\n```\n");
+    let output = layout("layout-absolute", &guide).nuc(&["check"]);
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            "README.md: docs/project-layout: Project Layout lists '/etc/', which is not a directory of this repository [docs/project-layout:notdir]",
-            "README.md: docs/project-layout: Project Layout lists '/etc/hostname', which does not exist [docs/project-layout:missing]",
+            "CONTRIBUTING.md: docs/project-layout: Project Layout lists '/etc/', which is not a directory of this repository [docs/project-layout:notdir]",
+            "CONTRIBUTING.md: docs/project-layout: Project Layout lists '/etc/hostname', which does not exist [docs/project-layout:missing]",
         ],
         "{}",
         stderr(&output)
@@ -1251,8 +1274,10 @@ fn an_absolute_layout_path_names_a_path_under_the_root_as_for_the_bash() {
 #[test]
 fn a_tracked_path_that_is_no_utf8_is_cut_as_check_10_cuts_it() {
     use std::os::unix::ffi::OsStrExt;
-    let readme = "# Fixture\n\n- **Template release:** v0.6.2\n\n## Project Layout\n\n```\nREADME.md\nnuc.toml\nsrc/\n```\n";
-    let fixture = only("layout-bytes", "docs/project-layout", readme);
+    let fixture = layout(
+        "layout-bytes",
+        "# Contributing\n\n## Project Layout\n\n```\nREADME.md\nCONTRIBUTING.md\nnuc.toml\nsrc/\n```\n",
+    );
     fixture.git(&["config", "core.quotePath", "false"]);
     let deep = fixture
         .root()
@@ -1292,8 +1317,8 @@ fn a_tracked_path_that_is_no_utf8_is_cut_as_check_10_cuts_it() {
 
 #[test]
 fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
-    let readme = format!("{LAYOUT_README}```\n");
-    let output = only("layout-pass", "docs/project-layout", &readme).nuc(&["check"]);
+    let guide = format!("{LAYOUT_GUIDE}```\n");
+    let output = layout("layout-pass", &guide).nuc(&["check"]);
     assert_eq!(
         code(&output),
         Some(0),
@@ -1306,11 +1331,10 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
 fn from_v0_7_0_the_lists_stand_in_the_contributing_guide() {
-    let readme = "# Fixture\n\n- **Template release:** v0.7.0\n";
     let fixture = Fixture::project(
         "guide-0.7",
         "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\", \"docs/project-layout\"]\n",
-        readme,
+        README,
     );
     fixture.write(
         ".github/workflows/checks.yml",
@@ -1350,11 +1374,10 @@ fn from_v0_7_0_the_lists_stand_in_the_contributing_guide() {
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
 fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
-    let readme = format!("{LAYOUT_README}```\n");
-    let fixture = only("guide-unread", "docs/project-layout", &readme);
+    let fixture = layout("guide-unread", &format!("{LAYOUT_GUIDE}```\n"));
     fixture.write(
-        "CONTRIBUTING.md",
-        "# Contributing\n\n## Project Layout\n\n```\n../*\n```\n",
+        "README.md",
+        &format!("{README}\n## Project Layout\n\n```\n../*\n```\n"),
     );
     let output = fixture.nuc(&["check"]);
     assert_eq!(
@@ -1384,14 +1407,15 @@ fn an_unplaced_tree_keeps_only_the_check_list_findings_every_release_reports() {
     );
     fixture.write("scripts/check-docs.sh", "true\n");
     fixture.write("scripts/extra.sh", "true\n");
-    // Both guides lack the markers: the finding names README.md on v0.5.0 and v0.6.0 and
-    // CONTRIBUTING.md on v0.7.0, so no release takes it for every release.
+    // Both guides lack the markers: every release from v0.11.0 on reads CONTRIBUTING.md, so its
+    // finding is one every release reports.
     fixture.write("CONTRIBUTING.md", "# Contributing\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
             "scripts/extra.sh: docs/check-lists: no workflow and not scripts/check-all.sh runs it — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]",
+            "CONTRIBUTING.md: docs/check-lists: no job names between the 'required-checks' markers — the required status checks are unverifiable [docs/check-lists:unnamed]",
             "README.md: docs/template-release: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (NUC-releases-are-semver-tags §4) [docs/template-release:line]",
         ],
         "{}",
@@ -1410,8 +1434,8 @@ fn a_layout_pattern_outside_the_repository_or_with_a_class_is_not_decided() {
             "uses a bracket nuc does not read",
         ),
     ] {
-        let readme = format!("{LAYOUT_README}{pattern}\n```\n");
-        let output = only(name, "docs/project-layout", &readme).nuc(&["check"]);
+        let guide = format!("{LAYOUT_GUIDE}{pattern}\n```\n");
+        let output = layout(name, &guide).nuc(&["check"]);
         assert_eq!(code(&output), Some(2), "{pattern}: {}", stdout(&output));
         assert!(
             stderr(&output).contains(why),
@@ -1429,7 +1453,7 @@ fn a_repository_without_skills_passes_and_one_with_pointers_only_fails() {
     pointers.write(".claude/skills/lonely/SKILL.md", "# Lonely\n");
     assert_eq!(
         stdout(&pointers.nuc(&["check"])).trim_end(),
-        ".claude/skills/lonely: docs/skill-pointers: is not a symlink into .agents/skills/ — a skill lives there, where every agent reads it, and is pointed at from here (ADR-0003) [docs/skill-pointers:stray]"
+        ".claude/skills/lonely: docs/skill-pointers: is not a symlink into .agents/skills/ — a skill lives there, where every agent reads it, and is pointed at from here (NUC-procedures-are-skills §6) [docs/skill-pointers:stray]"
     );
 }
 
@@ -1477,18 +1501,13 @@ fn a_record_directory_outside_the_repository_is_not_listed() {
 
 /// Verifies: API-version-coupling-hook-defaults
 #[test]
-fn the_inherited_adrs_and_the_identity_are_checked_once_the_setup_file_is_gone() {
-    let config =
-        "minimum = \"0.0.0\"\nrules = [\"docs/inherited-adrs\", \"docs/template-identity\"]\n";
+fn the_identity_is_checked_once_the_setup_file_is_gone() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
     let readme = format!(
         "# NUC — an Agentic Fixture\n\n{}",
         &README["# Fixture\n\n".len()..]
     );
     let fixture = Fixture::project("identity", config, &readme);
-    fixture.write(
-        "docs/adr/0001-a.md",
-        "# A\n\n- **Status:** 🟢 accepted\n- **Deciders:** NUC maintainer\n- **Applies to:** x\n",
-    );
     fixture.write("TEMPLATE-SETUP.md", "# Template setup\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
@@ -1497,8 +1516,9 @@ fn the_inherited_adrs_and_the_identity_are_checked_once_the_setup_file_is_gone()
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            "docs/adr/0001-a.md: docs/inherited-adrs: inherited from the template and not decided by this project — add your name to Deciders and accept it, or supersede it (docs/adr/README.md) [docs/inherited-adrs:undecided]",
             "README.md: docs/template-identity: the title is still the template's; give the project its name [docs/template-identity:title]",
+            "docs/adr/: docs/template-identity: no accepted ADR fills the role harness — one carries '- **Role:** harness' (NUC-base-is-fixed §3) [docs/template-identity:unfilled]",
+            "docs/adr/: docs/template-identity: no accepted ADR fills the role toolchain — one carries '- **Role:** toolchain' (NUC-base-is-fixed §3) [docs/template-identity:unfilled]",
         ],
         "{}",
         stderr(&output)
@@ -1518,33 +1538,19 @@ fn an_adr_holding_the_unit_separator_is_not_decided() {
     assert!(stderr(&output).contains("0x1F"), "{}", stderr(&output));
 }
 
+/// A badge of a repository whose name begins with the template's is the project's own.
 /// Verifies: API-version-coupling-hook-defaults G-1
 #[test]
-fn a_derived_badge_is_the_template_s_on_a_tree_before_v0_6_1() {
+fn a_derived_badge_named_after_the_template_is_the_project_s_own() {
     let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";
-    for (release, expected) in [
-        (
-            "v0.6.0",
-            vec![
-                "README.md: docs/template-identity: a badge still points at the template's repository; repoint or delete it [docs/template-identity:badge]",
-            ],
-        ),
-        ("v0.6.1", vec![]),
-    ] {
-        let readme = format!("# Fixture\n\n{badge}\n\n- **Template release:** {release}\n");
-        let fixture = only(
-            &format!("identity-badge-{release}"),
-            "docs/template-identity",
-            &readme,
-        );
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(
-            stdout(&output).lines().collect::<Vec<_>>(),
-            expected,
-            "{release}: {}",
-            stderr(&output)
-        );
-    }
+    let readme = format!("# Fixture\n\n{badge}\n\n- **Template release:** v0.11.0\n");
+    let fixture = only("identity-badge", "docs/template-identity", &readme);
+    let output = fixture.nuc(&["check"]);
+    assert!(
+        !stdout(&output).contains("[docs/template-identity:badge]"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 #[test]
@@ -1655,49 +1661,6 @@ fn a_rule_s_refusal_ends_the_run_before_the_findings_of_another_are_printed() {
     );
 }
 
-#[test]
-fn a_draft_fails_where_ci_says_a_ready_change_lands_on_main() {
-    let fixture = only("no-draft", "docs/no-draft-on-main", README);
-    fixture.write("docs/adr/draft-next.md", "# Next\n");
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(
-        "draft-next.md",
-        fixture.root().join("docs/adr/draft-link.md"),
-    )
-    .expect("linked");
-    let ready = [("GITHUB_BASE_REF", "main"), ("PULL_REQUEST_DRAFT", "false")];
-    let output = fixture.nuc_with(&ready, &["check"]);
-    assert_eq!(
-        stdout(&output).trim_end(),
-        "docs/adr/draft-next.md: docs/no-draft-on-main: a draft lands on main — give it its number first with scripts/number-adrs.sh (ADR-0002) [docs/no-draft-on-main:draft]",
-        "{}",
-        stderr(&output)
-    );
-    for vars in [
-        &[("GITHUB_BASE_REF", "main"), ("PULL_REQUEST_DRAFT", "true")][..],
-        &[("GITHUB_BASE_REF", "feat/topic")][..],
-        &[][..],
-    ] {
-        let output = fixture.nuc_with(vars, &["check"]);
-        assert_eq!(code(&output), Some(0), "{vars:?}: {}", stdout(&output));
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_draft_whose_name_holds_a_newline_is_not_decided() {
-    let fixture = only("no-draft-newline", "docs/no-draft-on-main", README);
-    fixture.write("docs/adr/draft-a\nb.md", "# A\n");
-    let ready = [("GITHUB_BASE_REF", "main"), ("PULL_REQUEST_DRAFT", "false")];
-    let output = fixture.nuc_with(&ready, &["check"]);
-    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-    assert!(
-        stderr(&output).contains("holds a newline"),
-        "{}",
-        stderr(&output)
-    );
-}
-
 const TRACEABILITY: &str = "minimum = \"0.0.0\"\nrules = [\"traceability/criteria\"]\n";
 
 #[test]
@@ -1757,17 +1720,12 @@ fn the_criteria_rule_is_explained() {
 
 /// Verifies: NUC-checks-are-bash
 #[test]
-fn a_sensor_without_its_self_test_fails_from_v0_9_0_on_only() {
+fn a_sensor_without_its_self_test_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
-    for (release, expected) in [
-        (
-            "v0.9.0",
-            "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
-             scripts/test-sensor-a.sh — each sensor runs after one that cites NUC-checks-are-bash \
-             [traceability/sensor-tests:absent]\n",
-        ),
-        ("v0.8.1", ""),
-    ] {
+    let expected = "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
+                    scripts/test-sensor-a.sh — each sensor runs after one that cites \
+                    NUC-checks-are-bash [traceability/sensor-tests:absent]\n";
+    for release in ["v0.11.0", "unreleased"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sensor-tests-{release}"), config, &readme);
         fixture.write(
@@ -1869,16 +1827,14 @@ fn the_criteria_without_a_test_are_named_in_the_summary_and_never_fail_the_run()
         stderr(&output),
         "nuc check passed (1 rules); 2 criteria without a test: G-1 Q-1.\n"
     );
+    let decision = cat_id("SEC", "decision");
     fixture.write(
-        "docs/adr/0001-decision.md",
-        &format!("# {}: decision\n\n- **Status:** 🟢 accepted\n", id("0001")),
+        &format!("docs/adr/{decision}.md"),
+        &format!("# {decision}: decision\n\n- **Status:** 🟢 accepted\n"),
     );
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    let expected = format!(
-        "docs/adr/0001-decision.md: traceability/coverage: {} is accepted",
-        id("0001")
-    );
+    let expected = format!("docs/adr/{decision}.md: traceability/coverage: {decision} is accepted");
     assert!(
         stdout(&output).starts_with(&expected),
         "{}",
@@ -1891,33 +1847,20 @@ fn the_criteria_without_a_test_are_named_in_the_summary_and_never_fail_the_run()
 }
 
 /// The rules the record of template release v0.9.0 retired stay known, so that a `nuc.toml` that
-/// lists them is read, and report nothing on a tree of that release or later; on v0.8.1 they
-/// report as before.
+/// lists them is read, and report nothing on a tree of a release `nuc` decides.
 #[test]
 fn the_retired_rules_report_nothing_from_v0_9_0_on() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-numbering\", \"docs/no-draft-on-main\", \
                   \"docs/inherited-adrs\"]\n";
-    let fixture = Fixture::project(
-        "retired-rules",
-        config,
-        "# X\n\n- **Template release:** v0.9.0\n",
-    );
+    let fixture = Fixture::project("retired-rules", config, README);
     fixture
         .write("docs/adr/0002-gap.md", "# ADR-0002: a gap\n")
-        .commit("A numbered ADR with a gap before it");
-    let output = fixture.nuc(&["check"]);
+        .write("docs/adr/draft-next.md", "# Next\n")
+        .commit("A numbered ADR with a gap before it, and a draft");
+    let ready = [("GITHUB_BASE_REF", "main"), ("PULL_REQUEST_DRAFT", "false")];
+    let output = fixture.nuc_with(&ready, &["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
-    fixture
-        .write("README.md", "# X\n\n- **Template release:** v0.8.1\n")
-        .commit("Back to v0.8.1");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    assert!(
-        stdout(&output).contains("[docs/adr-numbering:gap]"),
-        "{}",
-        stdout(&output)
-    );
 }
 
 /// The five hooks a blob list pins.
@@ -2339,46 +2282,19 @@ fn devcontainer(name: &str, release: &str) -> Fixture {
 
 /// Verifies: NUC-container-hides-host-daemon
 #[test]
-fn a_tree_without_a_dev_container_is_bound_by_the_release_it_carries() {
+fn a_tree_without_a_dev_container_is_bound_by_nothing() {
     // check-devcontainer.txt: a project without a Dev Container or VS Code settings
     let output = devcontainer("devcontainer-unbound", "v0.12.0").nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
     assert!(stderr(&output).contains("nuc check passed (7 rules)"));
-    // Before v0.9.0, every tree has a Dev Container and VS Code settings to check.
-    let output = devcontainer("devcontainer-bound", "v0.8.1").nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    let adr = support::id("0004");
-    assert_eq!(
-        stdout(&output),
-        format!(
-            ".devcontainer/devcontainer.json: devcontainer/definition: not found — the Dev \
-             Container {adr} governs has nothing to check [devcontainer/definition:absent]\n\
-             .vscode/settings.json: devcontainer/settings: not found — it pins the \
-             container-management extension to the host side ({adr}) \
-             [devcontainer/settings:absent]\n"
-        )
-    );
-    // Unpinned settings without .devcontainer/ bind nothing from v0.9.0 on, and fail before.
-    let fixture = devcontainer("devcontainer-settings-unbound", "v0.9.0");
+    // Unpinned settings without .devcontainer/ bind nothing on any release nuc decides.
+    let fixture = devcontainer("devcontainer-settings-unbound", "v0.11.0");
     fixture.write(
         ".vscode/settings.json",
         "{ \"remote.extensionKind\": { \"ms-azuretools.vscode-containers\": [\"workspace\"] } }\n",
     );
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
-    fixture.write("README.md", "# Fixture\n\n- **Template release:** v0.8.1\n");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    let found = stdout(&output);
-    assert_eq!(found.lines().count(), 2, "{found}");
-    assert!(
-        found.contains("[devcontainer/definition:absent]"),
-        "{found}"
-    );
-    assert!(
-        found.contains("[devcontainer/settings:unpinned]"),
-        "{found}"
-    );
 }
 
 /// Verifies: NUC-container-hides-host-daemon NUC-hooks-run-nuc

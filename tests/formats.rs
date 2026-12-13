@@ -10,7 +10,7 @@ mod support;
 
 use std::process::Output;
 
-use support::{CONFIG, Fixture, README, id, mark, stderr, stdout};
+use support::{CONFIG, Fixture, README, cat_id, id, mark, stderr, stdout};
 
 fn code(output: &Output) -> Option<i32> {
     output.status.code()
@@ -326,8 +326,11 @@ fn the_notes_reach_the_json_in_the_order_of_the_summary_and_stay_out_of_the_sari
         )
         .write("tests/t.txt", &mark("G-2"))
         .write(
-            "docs/adr/0001-decision.md",
-            &format!("# {}: decision\n\n- **Status:** 🟢 accepted\n", id("0001")),
+            &format!("docs/adr/{}.md", cat_id("SEC", "decision")),
+            &format!(
+                "# {}: decision\n\n- **Status:** 🟢 accepted\n",
+                cat_id("SEC", "decision")
+            ),
         )
         .commit("A criterion and an accepted decision without a test");
     let text = fixture.nuc(&["check"]);

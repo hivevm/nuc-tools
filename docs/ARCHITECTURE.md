@@ -243,7 +243,7 @@ golden path and the test pattern an agent copies from are named here.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh`, from v0.10.0 on
-  `check-shell.sh`, and from v0.12.0 on `check-hooks.sh`, all on template release v0.5.0 or later,
+  `check-shell.sh`, and from v0.12.0 on `check-hooks.sh`, all on template release v0.11.0 or later,
   and `nuc` on the same tree and on each variant of `tests/parity/variants.tsv` that is for it, both
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
@@ -385,15 +385,16 @@ a file generated, the variables CI sets, the specification, the files that carry
 marker, the sensors and their self-tests, the rule keys of `scripts/check-docs.sh`, the blobs of the
 base, the modes git's index holds for the scripts and skills, from v0.12.0 on the blob list of the
 hooks and each hook's blob, and through git the README at the
-merge base with `main` and, from v0.9.0 on, the ADR files the first-parent history deleted. It runs
+merge base with `main` and the ADR files the first-parent history deleted. It runs
 each selected rule on what it read and carries out every outcome alike: it prints the findings on
 the standard output, as lines, or as the JSON document or the SARIF log `src/format.rs` builds from
 them for `--format json` or `sarif`, and exits 0 without a finding and 1 with one; the summary on
 the standard error carries the rules' notes, as the criteria no marker cites, which change no exit
 code. Every cause it can name that keeps it from deciding ends the run with exit 2 and a message on
 the standard error: before any rule runs for what it reads, a missing README, which names no
-release, an input that resolves outside the repository, one the bash would read otherwise, a release
-a rule that checks by it cannot place; after the rules run, before any finding is printed, for a
+release, a release before v0.11.0, whatever rules are turned on, an input that resolves outside the
+repository, one the bash would read otherwise, a release a rule that checks by it cannot place;
+after the rules run, before any finding is printed, for a
 rule's own refusal, for a finding a rule reports under another rule's ID, and for a finding that
 names a path of no UTF-8. A panic ends it with exit 101, non-zero as well (Q-1). Nothing is written
 and no state is kept between runs.

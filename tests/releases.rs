@@ -1,5 +1,5 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-version-coupling-hook-defaults
+//! Verifies: API-version-coupling-hook-defaults API-releases-decided-from-v0-11
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
@@ -98,7 +98,8 @@ fn rows(table: &str) -> Vec<Row<'_>> {
                 fields.len()
             );
             let changed = match fields[3] {
-                "-" => Vec::new(),
+                // A check the template dropped before the earliest pinned release changed at none.
+                "-" | "gone" => Vec::new(),
                 list => list.split(',').collect(),
             };
             Row {
@@ -236,7 +237,9 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
                 ));
             }
         }
-        for release in sensor.changes {
+        // A change at or before the earliest release `nuc` decides shows on no tree it decides.
+        let decided = sensor.changes.iter().filter(|&&r| r > rules::RELEASES[0]);
+        for release in decided {
             if !reported.contains(release) {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at which the row says its report did \
@@ -257,13 +260,13 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
 
 #[test]
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
-    let table = "sense/revision-due\ts\t-\tv0.6.2,v0.8.0\nsense/nothing\ts\t-\t-\n";
+    let table = "sense/plain-rules\ts\t-\tv0.12.0\nsense/nothing\ts\t-\t-\n";
     let found = sensor_disagreements(table).join("\n");
     assert!(
-        found.contains("v0.8.0, which the sensor does not report by"),
+        found.contains("v0.12.0, which the sensor does not report by"),
         "{found}"
     );
-    assert!(found.contains("reports by v0.9.0"), "{found}");
+    assert!(found.contains("reports by v0.11.1"), "{found}");
     assert!(
         found.contains("sense/nothing: a row of no sensor"),
         "{found}"

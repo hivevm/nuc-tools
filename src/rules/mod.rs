@@ -128,17 +128,9 @@ impl Inputs {
 }
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
-/// a tree as the latest of them at or before the release it carries.
-pub const RELEASES: &[Version] = &[
-    Version(0, 5, 0),
-    Version(0, 6, 0),
-    Version(0, 6, 1),
-    Version(0, 7, 0),
-    crate::devcontainer::HERE_STRINGS,
-    CATEGORY_IDENTIFIERS,
-    TEMPLATE_FINDINGS,
-    HOOK_PINS,
-];
+/// a tree as the latest of them at or before the release it carries. The first is the earliest
+/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
+pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the

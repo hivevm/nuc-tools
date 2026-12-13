@@ -163,6 +163,7 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         .ok_or("README.md: not found — the tree names no template release — not decided")?;
     // The release its Template release line names, read once, for every use of it.
     let carried = rules::docs_template_release::carried(&readme);
+    refuse_before_earliest(carried)?;
     if needs(Input::Readme) {
         inputs.readme = Some(readme);
     }
@@ -356,8 +357,19 @@ fn template_release(root: &Path) -> Result<Option<Carried>, String> {
     Ok(readme.and_then(|readme| rules::docs_template_release::carried(&readme)))
 }
 
-/// The earliest template release whose bash checks the rules port.
+/// The earliest template release `nuc check` decides, whose bash checks the rules port.
 const EARLIEST_RELEASE: Version = rules::RELEASES[0];
+
+/// A tree whose README names a release before the earliest is not decided, whatever rules are
+/// turned on (API-releases-decided-from-v0-11 §5).
+fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
+    match carried {
+        Some(Carried::Release(release)) if release < EARLIEST_RELEASE => Err(format!(
+            "README.md: template release v{release} is before v{EARLIEST_RELEASE}, the earliest whose checks this nuc ports — not decided"
+        )),
+        _ => Ok(()),
+    }
+}
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
 /// reports on every release it knows, which no release could take back. A finding is the same on
@@ -431,11 +443,11 @@ fn uncited(message: &str) -> String {
 }
 
 /// The template release the tree carries, as its README's line names it, for the rules whose bash
-/// check changed between releases: none for `unreleased`, checked as the newest release. A release
-/// before the earliest is not decided; so is a README that names none, unless the rule `reported`
-/// on, the Template release rule, fails the run on it: then a rule reports only what it reports on
-/// every release (API-version-coupling-hook-defaults). The outer none is that case, a release the
-/// README does not name.
+/// check changed between releases: none for `unreleased`, checked as the newest release. A README
+/// that names none is not decided, unless the rule `reported` on, the Template release rule, fails
+/// the run on it: then a rule reports only what it reports on every release
+/// (API-releases-decided-from-v0-11). The outer none is that case, a release the README does not
+/// name.
 fn carried_release(
     carried: Option<Carried>,
     reported: bool,
@@ -443,10 +455,7 @@ fn carried_release(
     match carried {
         Some(Carried::Unreleased) => Ok(Some(None)),
         None if reported => Ok(None),
-        Some(Carried::Release(release)) if release >= EARLIEST_RELEASE => Ok(Some(Some(release))),
-        Some(Carried::Release(release)) => Err(format!(
-            "README.md: template release v{release} is before v{EARLIEST_RELEASE}, the earliest whose checks this nuc ports — not decided"
-        )),
+        Some(Carried::Release(release)) => Ok(Some(Some(release))),
         None => Err(
             "README.md: no Template release line names the release the tree carries, which a rule turned on checks by — not decided"
                 .to_owned(),
@@ -750,7 +759,8 @@ mod tests {
                 line: Some(line),
                 message: message.to_owned(),
             };
-            let named = inputs.carries_at_least(rules::CATEGORY_IDENTIFIERS);
+            // A rule whose messages change at the newest release `nuc` knows.
+            let named = inputs.carries_at_least(rules::HOOK_PINS);
             let (cited, other) = if named {
                 (
                     format!("({} \u{a7}6)", cat_id("NUC", "x-y")),
@@ -806,9 +816,8 @@ mod tests {
         };
         assert_eq!(kept("devcontainer/git-settings"), 4);
         assert_eq!(kept("devcontainer/socket"), 1);
-        // A known gap: before v0.9.0 the definition's message writes its ADR inline, not as a
-        // citation group, so `uncited` cannot equate it with the later one, and the finding drops
-        // out although every release reports it.
+        // The definition's message cites its ADR as a group on every release `nuc` decides, so
+        // the finding every release reports is kept.
         tree.files.config = None;
         let inputs = tree.inputs();
         let definition = rules::find("devcontainer/definition").expect("a rule of nuc");
@@ -817,7 +826,7 @@ mod tests {
             ..inputs.clone()
         };
         assert_eq!((definition.check)(&earliest).findings.len(), 1);
-        assert!(on_every_release(definition, &inputs).findings.is_empty());
+        assert_eq!(on_every_release(definition, &inputs).findings.len(), 1);
     }
 
     #[test]

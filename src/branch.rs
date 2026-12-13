@@ -109,14 +109,17 @@ pub fn release(command: &Command, carried: Option<Carried>) -> Result<Version, R
         Some(Carried::Release(release)) => release,
         Some(Carried::Unreleased) | None => newest,
     };
-    if release < command.since {
+    // A command whose own start is earlier refuses below the earliest release `nuc` decides
+    // (API-releases-decided-from-v0-11 §5).
+    let since = command.since.max(rules::RELEASES[0]);
+    if release < since {
         return Err(Refusal {
             command: command.name,
             reason: RELEASE,
             message: format!(
-                "the tree carries template release v{release}, before v{}, the earliest whose {} \
+                "the tree carries template release v{release}, before v{since}, the earliest whose {} \
                  nuc acts as",
-                command.since, command.script
+                command.script
             ),
         });
     }
@@ -129,8 +132,9 @@ mod tests {
 
     #[test]
     fn a_release_before_the_script_is_refused_and_none_acts_as_the_newest() {
-        let early = Carried::Release(Version(0, 4, 0));
-        let refusal = release(&drop::COMMAND, Some(early)).expect_err("before v0.5.0");
+        let early = Carried::Release(Version(0, 10, 0));
+        let refusal = release(&drop::COMMAND, Some(early)).expect_err("before v0.11.0");
+        assert!(refusal.message.contains("before v0.11.0"), "{refusal}");
         assert_eq!(refusal.reason, RELEASE);
         assert!(refusal.to_string().ends_with("[branch/drop:release]"));
         let newest = *rules::RELEASES.last().expect("a release");

@@ -387,6 +387,8 @@ fn pre_commit_answers_4_from_v0_9_0_on_a_commit_that_concludes_no_merge_and_0_be
         (None, 4),
         (Some("v0.8.1"), 0),
         (Some("v0.6.1"), 0),
+        // Decided as v0.5.0 by the hooks' own earliest release, not by that of `nuc check`.
+        (Some("v0.4.0"), 0),
     ] {
         let fixture = shimmed(&format!("hooks-answer-docs-{}", readme.unwrap_or("none")));
         fixture.git(&["switch", "-q", "-c", "feature"]);

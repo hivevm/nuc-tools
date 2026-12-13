@@ -6,7 +6,7 @@
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
 # each repository by URL and commit, fetched into an ignored cache under .scratch/parity/; a
 # cache that cannot be filled fails the harness, never skips the repository (Q-1). A tree whose
-# README names a template release before v0.5.0, or none, is refused and never compared.
+# README names a template release before v0.11.0, or none, is refused and never compared.
 #
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
@@ -38,7 +38,7 @@
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
 #      ready (CI_ENV): scripts/check-docs.sh and scripts/check-traceability.sh (BASH_CHECKS),
 #      whose findings are their '  - ' lines; scripts/check-hooks.sh where the tree has it, from
-#      v0.12.0 on, and scripts/check-devcontainer.sh where it has it, from v0.5.0 on, whose
+#      v0.12.0 on, and scripts/check-devcontainer.sh where it has it, whose
 #      findings are their '  - ' lines too; and scripts/check-shell.sh where it has
 #      the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
 #      shell/.
@@ -400,7 +400,7 @@ hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
 # The earliest template release a tree of the corpus may carry.
-FLOOR=v0.5.0
+FLOOR=v0.11.0
 while (($#)); do
   case "$1" in
     --corpus) corpus="${2:-}"; shift 2 || die "--corpus takes a file" ;;
@@ -479,8 +479,10 @@ while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r r_rule r_script r_function r_changed _ <<< "$row"
   [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" == scripts/*.sh \
-    && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*)$ && "$r_changed" =~ ^(-|v[0-9.]+(,v[0-9.]+)*)$ ]] \
-    || die "$RELEASES: a row needs a rule ID, a script under scripts/, a function or '-', and releases or '-': '$row'"
+    && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*)$ && "$r_changed" =~ ^(-|gone|v[0-9.]+(,v[0-9.]+)*)$ ]] \
+    || die "$RELEASES: a row needs a rule ID, a script under scripts/, a function or '-', and releases, '-', or 'gone': '$row'"
+  [[ "$r_changed" != gone || "$r_function" != - ]] \
+    || die "$RELEASES: a row whose check is gone names its function, not '-': '$row'"
   release_rows+=("$r_rule $r_script $r_function $r_changed")
 done < "$RELEASES" || die "$RELEASES: unreadable"
 
@@ -623,7 +625,7 @@ run_pair() {
     ((bash_rc)) || bash_rc=$rc
   done
   # check-hooks.sh of a tree that has it, from v0.12.0 on, and check-devcontainer.sh, which every
-  # release from v0.5.0 on has: their findings are their '  - ' lines, as those of check-docs.sh
+  # release from v0.11.0 on has: their findings are their '  - ' lines, as those of check-docs.sh
   # are, and each fails only with one.
   for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
@@ -1018,6 +1020,17 @@ if ((whole && ${#template_trees[@]} >= 2)); then
         listed+=("$t_release")
       fi
     done
+    # A row marked 'gone' names a check the template dropped before the earliest tree of the
+    # corpus: no tree may have its function, and nothing of it is compared.
+    if [[ "$r_changed" == gone ]]; then
+      if ((present)); then
+        echo "Parity check: $r_rule — ${RELEASES#"$ROOT/"} marks its check gone, but a tree of the template in the corpus has $r_function in $r_script" >&2
+        failed=1
+      else
+        echo "Parity check: $r_rule — its check is gone before the earliest tree of the corpus, and nothing of it is compared"
+      fi
+      continue
+    fi
     # A function no tree has is compared nowhere: only a row whose check comes at a release ahead
     # of the corpus may name one, so that a mistyped function or script is no silent pass (Q-1).
     if ((!present)) && ((${#ahead[@]} == 0)); then

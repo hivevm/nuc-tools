@@ -82,14 +82,17 @@ pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Ref
         Some(Carried::Release(release)) => release,
         Some(Carried::Unreleased) | None => newest,
     };
-    if release < sensor.since {
+    // A sensor whose own start is earlier refuses below the earliest release `nuc` decides
+    // (API-releases-decided-from-v0-11 §5).
+    let since = sensor.since.max(rules::RELEASES[0]);
+    if release < since {
         return Err(Refusal {
             sensor: sensor.name,
             reason: RELEASE,
             message: format!(
-                "the tree carries template release v{release}, before v{}, the earliest whose \
+                "the tree carries template release v{release}, before v{since}, the earliest whose \
                  sensor-{}.sh nuc reports as",
-                sensor.since, sensor.name
+                sensor.name
             ),
         });
     }
@@ -274,9 +277,12 @@ mod tests {
             release(sensor, Some(Carried::Unreleased)),
             Ok(*rules::RELEASES.last().unwrap())
         );
+        // A sensor older than the earliest release `nuc` decides refuses below it.
+        let refusal = release(sensor, Some(Carried::Release(Version(0, 10, 0)))).unwrap_err();
+        assert!(refusal.to_string().contains("before v0.11.0"));
         assert_eq!(
-            release(sensor, Some(Carried::Release(Version(0, 6, 1)))),
-            Ok(Version(0, 6, 1))
+            release(sensor, Some(Carried::Release(Version(0, 11, 0)))),
+            Ok(Version(0, 11, 0))
         );
         // The backlog comes at v0.8.0: a tree of v0.7.0 has none to report as.
         let refusal =

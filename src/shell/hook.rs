@@ -329,13 +329,17 @@ fn drafts(dir: &Path, object: &str) -> usize {
         .unwrap_or(0)
 }
 
+/// The earliest release a hook decides as, its own until the hooks decide from the earliest
+/// release `nuc check` decides (API-version-coupling-hook-defaults).
+const EARLIEST_RELEASE: config::Version = config::Version(0, 5, 0);
+
 /// The release a hook decides as, read from the README's release line: none, the newest, where
 /// the repository has no work tree, the README cannot be read, or its line names no release; a
 /// release before v0.5.0 as v0.5.0. A hook refuses nothing for the release
 /// (API-version-coupling-hook-defaults).
 fn release(root: Option<&Path>) -> Option<config::Version> {
     match super::template_release(root?).ok()? {
-        Some(rules::Carried::Release(release)) => Some(release.max(rules::RELEASES[0])),
+        Some(rules::Carried::Release(release)) => Some(release.max(EARLIEST_RELEASE)),
         _ => None,
     }
 }

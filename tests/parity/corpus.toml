@@ -1,94 +1,14 @@
-# The corpus of the parity harness (TEST-parity-harness), read by
-# scripts/check-parity.sh: each repository by URL and commit, on template release v0.5.0 or later,
-# run with the bash checks it carries and with nuc. A pull request moves a pin. The format is one
-# '[[repository]]' table per entry with the three keys below, each a string on a line of its own,
-# and the key 'cost', a number on a line of its own: the seconds one comparison of the tree takes,
-# its run alone divided by its comparisons, the tree as pinned and each variant for it. It is
-# measured on a runner of CI, ubuntu-latest, with PARITY_JOBS=4, the jobs the parity job runs on
-# that runner's four processors, on a corpus of the one entry with --no-hooks and an empty
-# PARITY_TABLE_BLOBS, its cache filled by a run before: the mean of two runs, which lay within 2%
-# of each other. The shards of the harness
-# cut the comparisons into slices of about equal cost by it; a tree without it is dealt at the
-# largest cost of the corpus.
-
-# The template at the commit of its release v0.5.0.
-[[repository]]
-name = "nuc"
-url = "https://github.com/hivevm/nuc.git"
-commit = "1bc9c65fe48e893aaf4e3b49f1bc803c0c753a98"
-cost = 0.48
-
-# The template at the commit of its release v0.6.0, where check 8 flips an old ADR on the
-# acceptance of its successor: the rules that check by the release check it as v0.6.0.
-[[repository]]
-name = "nuc-v0-6-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "f9d3c56b9bc238c975ee4d1b4f5a9bb4cfdc8f33"
-cost = 0.48
-
-# The template at the commit of its release v0.6.1, whose check-docs.sh ends the template's name
-# in a badge, so that a derived repository named after it keeps its own badges.
-[[repository]]
-name = "nuc-v0-6-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "1f5a07c7e1959a52e45ff249a07db7c32bf4939c"
-cost = 0.41
-
-# The template at the commit of its release v0.6.2, whose sensor-revision-due.sh reads an ordinal
-# after the date (API-sensor-cores-ask-the-shell). No cost measured yet: dealt at the largest.
-[[repository]]
-name = "nuc-v0-6-2"
-url = "https://github.com/hivevm/nuc.git"
-commit = "4979b9bc250205507e3ed9a91ee7b6ecbbe42214"
-
-# The template at the commit of its release v0.7.0, whose check-docs.sh reads the required checks
-# and the Project Layout from CONTRIBUTING.md: the rules that check by the release check it as
-# v0.7.0.
-[[repository]]
-name = "nuc-v0-7-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "8ff4cf46bb887cd9471ff05a457a16bb83cc0f42"
-cost = 0.50
-
-# The template at the commit of its release v0.8.0, whose sensors gain the backlog and the plain
-# rules (API-sensor-cores-ask-the-shell). No cost measured yet: dealt at the largest.
-[[repository]]
-name = "nuc-v0-8-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "4d0501e9969eac49a29ecdf1aced5e784001debe"
-
-# The template at the commit of its release v0.8.1, whose check-docs.sh reads the ADR patterns
-# from scripts/lib/adr.sh: every rule checks it as v0.7.0.
-[[repository]]
-name = "nuc-v0-8-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "2129a9dc34f33b463584c45ea699cee6ba22f0f6"
-cost = 0.64
-
-# The template at the commit of its release v0.9.0, whose record names each ADR by category and
-# slug: the rules that check by the release check it as v0.9.0.
-[[repository]]
-name = "nuc-v0-9-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "06a19f6cfa9cc7c96fbefc57267ea785fda0129d"
-cost = 1.07
-
-# The template at the commit of its release v0.9.1, whose checks end each finding in its key and
-# count a line's width in code points whatever the locale: every rule checks it as v0.9.0.
-[[repository]]
-name = "nuc-v0-9-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "0a19dabc467be930c838cae7a3b3df24320397e5"
-cost = 0.90
-
-# The template at the commit of its release v0.10.0, whose check-docs.sh holds the release line to
-# the accepted NUC- ADRs and refuses an issue the template opens, and whose check-shell.sh holds
-# the mode of a script: the rules that check by the release check it as v0.10.0.
-[[repository]]
-name = "nuc-v0-10-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "ba51afe2be37bfa8143de8d289d0cabb7ed8dd9e"
-cost = 7.33
+# The corpus of the parity harness (TEST-parity-harness), read by scripts/check-parity.sh: each
+# repository by URL and commit, on template release v0.11.0 or later, run with the bash checks it
+# carries and with nuc. A pull request moves a pin. The format is one '[[repository]]' table per
+# entry with the three keys below, each a string on a line of its own, and the key 'cost', a
+# number on a line of its own: the seconds one comparison of the tree takes, its run alone divided
+# by its comparisons, the tree as pinned and each variant for it. It is measured on a runner of
+# CI, ubuntu-latest, with PARITY_JOBS=4, the jobs the parity job runs on that runner's four
+# processors, on a corpus of the one entry with --no-hooks and an empty PARITY_TABLE_BLOBS, its
+# cache filled by a run before: the mean of two runs, which lay within 2% of each other. The
+# shards of the harness cut the comparisons into slices of about equal cost by it; a tree without
+# it is dealt at the largest cost of the corpus.
 
 # The template at the commit of its release v0.11.0, whose checks change only in their comments
 # and the root they read: every rule checks it as v0.10.0.
@@ -140,15 +60,6 @@ name = "nectar"
 url = "https://github.com/hivevm/nectar.git"
 commit = "d0f21529f51fa12e02260c8f4098f4289f8a13d1"
 cost = 6.15
-
-# This repository on template release v0.7.0, at a fixed commit of its main after the port of
-# the hooks and the regrouping of its history, whose open tickets stand in docs/plan/: the one
-# derived tree on that release.
-[[repository]]
-name = "nuc-tools"
-url = "https://github.com/hivevm/nuc-tools.git"
-commit = "637631932668c2fbf736b3cd20cce2f2b210501b"
-cost = 0.86
 
 # A derived repository on template release v0.11.0, at a fixed commit of its main. Its cost was
 # measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
