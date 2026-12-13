@@ -224,13 +224,13 @@ golden path and the test pattern an agent copies from are named here.
   runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
   path under an active filter before the step that would write it. Each step that writes the
   working tree reads its attributes from one commit, through git's `--attr-source`, so that the
-  checks read the attributes the step applies, and runs no filter driver. Only its fetch and the
-  claim's push reach a remote, with the scheme of the remote's URL alone allowed, and none a
-  protocol the clone's own configuration allows
-  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). They refuse a
-  proxy or a key under `http.` of the clone's own configuration, which would set the route and the
-  trust of the transport, and start no maintenance
-  ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The rebase of
+  checks read the attributes the step applies, and runs no filter driver. Only the fetches and the
+  claim's push reach a remote, with the scheme of the remote's URL alone allowed. Before each,
+  `shell::git` refuses what the clone's own configuration says about the transport: a credential
+  helper, an SSH command, an upload or receive pack, a URL rewrite, a protocol it allows, and a
+  proxy or a key under `http.`, which would set the route and the trust. No call starts a
+  maintenance ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)). The
+  rebase of
   `nuc branch ready` runs `nuc` itself as the template's ADR-index merge driver. It refuses any
   other merge driver on a path the rebase may merge, every path of `HEAD` and of `origin/main` and
   each one the branch changed, and a signing program the repository's own configuration names
@@ -466,7 +466,8 @@ names, read `nuc.toml` as `nuc check` does and the README's release line, and re
 whose script they do not act as. The core then asks and steps in its script's order: a detached
 `HEAD`, `main`, a merge or a rebase in progress, and a tree that is not clean are refused as the
 script refuses them, exit 1; a checked-out submodule and a path under an active filter are not
-decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote.
+decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote;
+a transport the clone's own configuration directs is not decided, exit 2, before the fetch.
 `drop` refuses a branch `origin/main` lacks, switches to `main`, takes up `origin/main` by a
 fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit `origin/main`
 lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses
@@ -480,10 +481,13 @@ where the ticket's branch exists here: another session was first. Without a remo
 branch at `main`. With one, it fetches the remote's `main`, refuses a ticket that is not on it,
 and pushes a commit of its own on top of it under a lease that lets the push through only while
 the branch does not exist there, with no pre-push hook; where the push fails and the branch exists
-there, it ends with exit 2. It then creates the local branch at that commit and prints it. The
-push carries the branch alone: unlike the script's, no tag `push.followTags` would add. The
-remote's own hooks and configuration are the remote's, also for a remote on the same machine,
-and run as they run for the script's push.
+there, it ends with exit 2. It then creates the local branch at that commit and prints it. A
+transport the clone's own configuration directs is not decided, exit 2, before the fetch; a
+committer git does not know and a signer the clone names are not decided before the commit; and a
+push that would go elsewhere than the URL the fetch's check resolved is not decided before the
+push. The push carries the branch alone: unlike the script's, no tag `push.followTags` would
+add. The remote's own hooks and configuration are the remote's, also for a remote on the same
+machine, and run as they run for the script's push.
 
 A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
