@@ -1,38 +1,11 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
 //! the bash hook of the release does (API-hook-contract-keyed-shims). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
-//! runs. Each decides as the release the tree carries, none as the newest
-//! (API-version-coupling-hook-defaults).
+//! runs. The hooks of every release from v0.11.0 on decide alike, so none of them reads the release
+//! the tree carries, and a tree of an earlier release is decided as v0.11.0
+//! (API-releases-decided-from-v0-11 §11).
 
-use crate::config::Version;
 use crate::finding::Finding;
-
-/// The release from which `pre-commit` has `scripts/check-docs.sh` run on a commit that concludes
-/// no merge, `pre-push` gives no notice on draft ADRs, and the refusals cite the `NUC-` ADRs.
-pub const DOCS_BEFORE_COMMIT: Version = Version(0, 9, 0);
-
-/// The release from which a `feat/` branch carries no merge commit: `pre-merge-commit` refuses a
-/// merge on one, and `pre-commit` the conclusion of one.
-pub const FEAT_FAST_FORWARD: Version = Version(0, 11, 0);
-
-/// The release from which the guide `pre-push` names in its notice on drafts is `CONTRIBUTING.md`,
-/// the README before.
-const CONTRIBUTING_GUIDE: Version = Version(0, 7, 0);
-
-/// Whether a tree that carries `release`, none for the newest, decides as `since` or later.
-fn at_least(release: Option<Version>, since: Version) -> bool {
-    release.is_none_or(|release| release >= since)
-}
-
-/// The citation of the rule that changes reach main through a pull request, as the release words
-/// it: the section of `AGENTS.md` before v0.9.0, the clauses of NUC-main-only-via-pr from then.
-fn main_only(release: Option<Version>, clauses: &str) -> String {
-    if at_least(release, DOCS_BEFORE_COMMIT) {
-        format!("NUC-main-only-via-pr {clauses}")
-    } else {
-        "AGENTS.md, section 6".to_owned()
-    }
-}
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -70,7 +43,7 @@ pub const MERGE_ON_MAIN: HookRule = HookRule {
               refuses a merge while the checkout is on main",
 };
 
-/// The documentation check on a commit that concludes no merge, from template release v0.9.0.
+/// The documentation check on a commit that concludes no merge.
 pub const COMMIT_DOCS: HookRule = HookRule {
     id: "hook/commit-docs",
     reasons: &[],
@@ -80,7 +53,7 @@ pub const COMMIT_DOCS: HookRule = HookRule {
               v0.9.0 on.",
 };
 
-/// The refusal of the commit that concludes a merge on a `feat/` branch, from v0.11.0.
+/// The refusal of the commit that concludes a merge on a `feat/` branch.
 pub const CONCLUDED_MERGE_ON_FEAT: HookRule = HookRule {
     id: "hook/concluded-merge-on-feat",
     reasons: &["feat"],
@@ -89,7 +62,7 @@ pub const CONCLUDED_MERGE_ON_FEAT: HookRule = HookRule {
               that concludes a merge that stopped on one. From template release v0.11.0 on.",
 };
 
-/// The refusal of a merge on a `feat/` branch, from v0.11.0.
+/// The refusal of a merge on a `feat/` branch.
 pub const MERGE_ON_FEAT: HookRule = HookRule {
     id: "hook/merge-on-feat",
     reasons: &["feat"],
@@ -183,8 +156,6 @@ pub struct Commit {
     /// Whether it has `scripts/check-docs.sh` as a file in it, which `pre-commit` has run on a
     /// commit that concludes no merge.
     pub docs_script: bool,
-    /// The release the tree carries, none for the newest.
-    pub release: Option<Version>,
 }
 
 /// The refusal of a merge, or of its conclusion, on the `feat/` branch the checkout is on.
@@ -203,31 +174,24 @@ fn on_feat(rule: &HookRule, branch: &str) -> Answer {
     })
 }
 
-/// `pre-merge-commit`: refuse a merge on `main`, and from v0.11.0 on a `feat/` branch; on any
-/// other branch, the merge only after the documentation check, where there is one to run.
+/// `pre-merge-commit`: refuse a merge on `main` and on a `feat/` branch; on any other branch, the
+/// merge only after the documentation check, where there is one to run.
 pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
     let branch = state.branch.as_deref();
     if branch == Some("main") && on(&MERGE_ON_MAIN) {
-        let into = if at_least(state.release, FEAT_FAST_FORWARD) {
-            "rebase the branch onto a feat/ branch"
-        } else {
-            "merge into a feat/ branch"
-        };
         return Answer::Refuse(Finding {
             rule: MERGE_ON_MAIN.id,
             reason: "main",
             file: "refs/heads/main".to_owned(),
             line: None,
-            message: format!(
-                "the checkout is on 'main', and changes reach main through a pull request ({}). \
-                 git merge --abort, then {into}, or take up the remote's main: git merge \
-                 --ff-only origin/main",
-                main_only(state.release, "§1, §4")
-            ),
+            message: "the checkout is on 'main', and changes reach main through a pull request \
+                      (NUC-main-only-via-pr §1, §4). git merge --abort, then rebase the branch \
+                      onto a feat/ branch, or take up the remote's main: git merge --ff-only \
+                      origin/main"
+                .to_owned(),
         });
     }
     if let Some(feat) = branch.filter(|branch| branch.starts_with("feat/"))
-        && at_least(state.release, FEAT_FAST_FORWARD)
         && on(&MERGE_ON_FEAT)
     {
         return on_feat(&MERGE_ON_FEAT, feat);
@@ -238,10 +202,10 @@ pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answe
     Answer::Pass
 }
 
-/// `pre-commit`: refuse a commit on `main`; from v0.11.0, refuse the commit that concludes a merge
-/// on a `feat/` branch; on any other branch, the commit that concludes a conflicted merge only
-/// after the full check, and from v0.9.0 every other commit only after the documentation check,
-/// where there is one to run. `on` says which hook rules are turned on.
+/// `pre-commit`: refuse a commit on `main`, and the commit that concludes a merge on a `feat/`
+/// branch; on any other branch, the commit that concludes a conflicted merge only after the full
+/// check, and every other commit only after the documentation check, where there is one to run.
+/// `on` says which hook rules are turned on.
 pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
     let branch = state.branch.as_deref();
     if branch == Some("main") && on(&COMMIT_ON_MAIN) {
@@ -250,16 +214,13 @@ pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
             reason: "main",
             file: "refs/heads/main".to_owned(),
             line: None,
-            message: format!(
-                "the checkout is on 'main', and changes reach main through a pull request ({}). \
-                 Create a branch first: git switch -c <name>",
-                main_only(state.release, "§1, §4")
-            ),
+            message: "the checkout is on 'main', and changes reach main through a pull request \
+                      (NUC-main-only-via-pr §1, §4). Create a branch first: git switch -c <name>"
+                .to_owned(),
         });
     }
     if state.merging {
         if let Some(feat) = branch.filter(|branch| branch.starts_with("feat/"))
-            && at_least(state.release, FEAT_FAST_FORWARD)
             && on(&CONCLUDED_MERGE_ON_FEAT)
         {
             return on_feat(&CONCLUDED_MERGE_ON_FEAT, feat);
@@ -269,7 +230,7 @@ pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
         }
         return Answer::Pass;
     }
-    if at_least(state.release, DOCS_BEFORE_COMMIT) && state.docs_script && on(&COMMIT_DOCS) {
+    if state.docs_script && on(&COMMIT_DOCS) {
         return Answer::RunDocs;
     }
     Answer::Pass
@@ -311,14 +272,8 @@ pub fn pushed_refs(input: &str) -> Result<Vec<PushedRef>, String> {
 /// The git state `pre-push` decides on.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Push {
-    /// Each ref the push sends, with the count of the draft ADRs its object carries, none for a
-    /// deletion.
-    pub refs: Vec<(String, Option<usize>)>,
-    /// The release the tree carries, none for the newest: the draft notice is given before
-    /// v0.9.0 alone, and names `CONTRIBUTING.md` from v0.7.0 on, the README before. The shell
-    /// reads it only where a ref goes to main or carries draft ADRs, and leaves it none
-    /// elsewhere, so a decision on any other push reads no release from it.
-    pub release: Option<Version>,
+    /// Each ref the push sends.
+    pub refs: Vec<PushedRef>,
     /// The tree of `HEAD` where the working tree is clean, none otherwise or without a work tree.
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
@@ -334,44 +289,36 @@ pub struct PushAnswer {
     pub answer: Answer,
 }
 
-/// `pre-push`: refuse a push to the remote's `main`; pass one that only deletes; before v0.9.0,
-/// tell each ref that carries draft ADRs where they take their numbers; pass a clean tree the
-/// checks passed on before; otherwise the full check, where there is one to run.
+/// `pre-push`: refuse a push to the remote's `main`; pass one that only deletes; pass a clean tree
+/// the checks passed on before; otherwise the full check, where there is one to run.
 pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
-    let mut notices = Vec::new();
-    let guide = if at_least(state.release, CONTRIBUTING_GUIDE) {
-        "CONTRIBUTING.md"
-    } else {
-        "README"
-    };
-    let drafts_noticed = !at_least(state.release, DOCS_BEFORE_COMMIT);
-    for (remote_ref, drafts) in &state.refs {
-        if remote_ref == "refs/heads/main" && on(&PUSH_TO_MAIN) {
-            let answer = Answer::Refuse(Finding {
-                rule: PUSH_TO_MAIN.id,
-                reason: "main",
-                file: "refs/heads/main".to_owned(),
-                line: None,
-                message: format!(
-                    "changes reach main through a pull request, not a push ({}). Push a branch \
-                     of its own and open one: gh pr create --base main",
-                    main_only(state.release, "§4")
-                ),
-            });
-            return PushAnswer { notices, answer };
-        }
-        if let Some(drafts @ 1..) = drafts
-            && drafts_noticed
-        {
-            let branch = remote_ref.strip_prefix("refs/heads/").unwrap_or(remote_ref);
-            notices.push(format!(
-                "pre-push: {branch} carries {drafts} draft ADR(s); they take their numbers on the \
-                 branch of the pull request into main, by scripts/ready-for-main.sh ({guide}, \
-                 Integration branches, step 7)."
-            ));
-        }
+    if state
+        .refs
+        .iter()
+        .any(|pushed| pushed.remote_ref == "refs/heads/main")
+        && on(&PUSH_TO_MAIN)
+    {
+        let answer = Answer::Refuse(Finding {
+            rule: PUSH_TO_MAIN.id,
+            reason: "main",
+            file: "refs/heads/main".to_owned(),
+            line: None,
+            message: "changes reach main through a pull request, not a push \
+                      (NUC-main-only-via-pr §4). Push a branch of its own and open one: gh pr \
+                      create --base main"
+                .to_owned(),
+        });
+        return PushAnswer {
+            notices: Vec::new(),
+            answer,
+        };
     }
-    let answer = if !state.refs.is_empty() && state.refs.iter().all(|(_, d)| d.is_none()) {
+    let mut notices = Vec::new();
+    let only_deletes = state
+        .refs
+        .iter()
+        .all(|pushed| pushed.local_object.is_none());
+    let answer = if !state.refs.is_empty() && only_deletes {
         Answer::Pass
     } else if state.tree.is_some() && state.recorded {
         notices.push("pre-push: the checks passed on this tree before; not run again.".to_owned());
@@ -463,14 +410,12 @@ pub fn remote_main(updates: &[RefUpdate], before: Option<String>) -> Option<Stri
 
 /// `reference-transaction` in the `prepared` state: refuse a move of `main` to a commit the
 /// remote's main lacks, `has(commit)` saying whether it is one `origin/main` has; with the hint
-/// for a `main` already ahead where `has(current)` says it is not, and the citation of the release
-/// `release()` reads, asked only for a refusal.
+/// for a `main` already ahead where `has(current)` says it is not.
 pub fn reference_transaction(
     moves: &[&str],
     current: Option<&str>,
     has: &dyn Fn(&str) -> bool,
     on: &dyn Fn(&HookRule) -> bool,
-    release: &dyn Fn() -> Option<Version>,
 ) -> Answer {
     if !on(&MAIN_MOVES) || moves.iter().all(|new| has(new)) {
         return Answer::Pass;
@@ -488,8 +433,7 @@ pub fn reference_transaction(
         line: None,
         message: format!(
             "main moves only to what origin/main has, and changes reach it through a pull request \
-             ({}). {hint}",
-            main_only(release(), "§4")
+             (NUC-main-only-via-pr §4). {hint}"
         ),
     })
 }
@@ -536,28 +480,15 @@ pub fn takes_union(prose_merged: Option<&[u8]>, union: Option<&[u8]>) -> bool {
 mod tests {
     use super::*;
 
-    /// The state of a commit on a tree of v0.8.1, whose hooks run no documentation check on a
-    /// commit and refuse no merge on a feat/ branch.
+    /// The state of a commit in a work tree that has `scripts/check-docs.sh`.
     fn state(branch: Option<&str>, merging: bool, check_script: bool) -> Commit {
         Commit {
             branch: branch.map(str::to_owned),
             merging,
             check_script,
             docs_script: true,
-            release: Some(Version(0, 8, 1)),
         }
     }
-
-    fn on(release: Option<Version>, branch: Option<&str>, merging: bool) -> Commit {
-        Commit {
-            release,
-            ..state(branch, merging, true)
-        }
-    }
-
-    const V9: Option<Version> = Some(Version(0, 9, 0));
-    const V10: Option<Version> = Some(Version(0, 10, 0));
-    const V11: Option<Version> = Some(Version(0, 11, 0));
 
     fn all(_: &HookRule) -> bool {
         true
@@ -575,24 +506,45 @@ mod tests {
         };
         assert_eq!(finding.rule, "hook/commit-on-main");
         assert_eq!(finding.file, "refs/heads/main");
-        assert!(finding.message.contains("git switch -c <name>"));
+        assert!(finding.message.contains(
+            "through a pull request (NUC-main-only-via-pr §1, §4). Create a branch first: git \
+             switch -c <name>"
+        ));
     }
 
-    // The bash cases: "a commit on a branch", "a commit on a detached HEAD is not on main".
+    // The bash cases: "a commit on a branch", "a commit on a detached HEAD is not on main", and
+    // from v0.9.0 a commit off main that concludes no merge runs the documentation check.
     #[test]
-    fn a_commit_on_a_branch_or_a_detached_head_passes() {
+    fn a_commit_that_concludes_no_merge_off_main_runs_the_documentation_check() {
+        for branch in [Some("feature"), Some("feat/x"), None] {
+            assert_eq!(
+                pre_commit(&state(branch, false, true), &all),
+                Answer::RunDocs,
+                "{branch:?}"
+            );
+            assert_eq!(
+                pre_commit(&state(branch, false, false), &all),
+                Answer::RunDocs,
+                "{branch:?}: the docs check runs without check-all.sh"
+            );
+        }
+        let without = Commit {
+            docs_script: false,
+            ..state(Some("feature"), false, true)
+        };
+        assert_eq!(pre_commit(&without, &all), Answer::Pass);
+        let only_main = |rule: &HookRule| rule.id == COMMIT_ON_MAIN.id;
         assert_eq!(
-            pre_commit(&state(Some("feature"), false, true), &all),
+            pre_commit(&state(Some("feature"), false, true), &only_main),
             Answer::Pass
         );
-        assert_eq!(pre_commit(&state(None, false, true), &all), Answer::Pass);
     }
 
     // The bash cases: "concluding a conflicted merge …" on a branch and on main.
     #[test]
     fn a_concluded_merge_runs_the_check_on_a_branch_and_is_refused_on_main() {
         assert_eq!(
-            pre_commit(&state(Some("feat/x"), true, true), &all),
+            pre_commit(&state(Some("topic"), true, true), &all),
             Answer::RunCheck
         );
         assert_eq!(pre_commit(&state(None, true, true), &all), Answer::RunCheck);
@@ -605,7 +557,7 @@ mod tests {
     #[test]
     fn without_a_check_script_a_concluded_merge_passes() {
         assert_eq!(
-            pre_commit(&state(Some("feat/x"), true, false), &all),
+            pre_commit(&state(Some("topic"), true, false), &all),
             Answer::Pass
         );
     }
@@ -620,8 +572,13 @@ mod tests {
         };
         assert_eq!(finding.rule, "hook/merge-on-main");
         assert_eq!(finding.file, "refs/heads/main");
+        assert!(finding.message.contains(
+            "through a pull request (NUC-main-only-via-pr §1, §4). git merge --abort, then rebase \
+             the branch onto a feat/ branch, or take up the remote's main: git merge --ff-only \
+             origin/main"
+        ));
         assert_eq!(
-            pre_merge_commit(&state(Some("feat/x"), false, true), &all),
+            pre_merge_commit(&state(Some("topic"), false, true), &all),
             Answer::RunCheck
         );
         assert_eq!(
@@ -629,7 +586,7 @@ mod tests {
             Answer::RunCheck
         );
         assert_eq!(
-            pre_merge_commit(&state(Some("feat/x"), false, false), &all),
+            pre_merge_commit(&state(Some("topic"), false, false), &all),
             Answer::Pass
         );
         assert_eq!(
@@ -638,78 +595,37 @@ mod tests {
         );
     }
 
-    // The bash of v0.9.0: a commit off main that concludes no merge runs the documentation check.
-    #[test]
-    fn from_v0_9_0_a_commit_that_concludes_no_merge_runs_the_documentation_check() {
-        for release in [V9, V10, V11, None] {
-            assert_eq!(
-                pre_commit(&on(release, Some("x"), false), &all),
-                Answer::RunDocs
-            );
-            assert_eq!(pre_commit(&on(release, None, false), &all), Answer::RunDocs);
-            assert_eq!(
-                pre_commit(&on(release, Some("x"), true), &all),
-                Answer::RunCheck
-            );
-        }
-        assert_eq!(
-            pre_commit(&state(Some("x"), false, true), &all),
-            Answer::Pass
-        );
-        let without = Commit {
-            docs_script: false,
-            ..on(V9, Some("x"), false)
-        };
-        assert_eq!(pre_commit(&without, &all), Answer::Pass);
-        let only_main = |rule: &HookRule| rule.id == COMMIT_ON_MAIN.id;
-        assert_eq!(
-            pre_commit(&on(V9, Some("x"), false), &only_main),
-            Answer::Pass
-        );
-    }
-
     // The bash of v0.11.0: a feat/ branch carries no merge commit.
     #[test]
-    fn from_v0_11_0_a_merge_on_a_feat_branch_and_its_conclusion_are_refused() {
-        for release in [V11, None] {
-            let Answer::Refuse(merge) = pre_merge_commit(&on(release, Some("feat/x"), false), &all)
-            else {
-                panic!("a merge on feat/x passed");
-            };
-            assert_eq!((merge.rule, merge.reason), ("hook/merge-on-feat", "feat"));
-            assert_eq!(merge.file, "refs/heads/feat/x");
-            assert!(
-                merge
-                    .message
-                    .contains("git rebase feat/x <branch>, then git switch feat/x")
-            );
-            let Answer::Refuse(concluded) = pre_commit(&on(release, Some("feat/x"), true), &all)
-            else {
-                panic!("the conclusion of a merge on feat/x passed");
-            };
-            assert_eq!(concluded.rule, "hook/concluded-merge-on-feat");
-            assert_eq!(concluded.file, "refs/heads/feat/x");
-        }
-        assert_eq!(
-            pre_merge_commit(&on(V10, Some("feat/x"), false), &all),
-            Answer::RunCheck
+    fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused() {
+        let Answer::Refuse(merge) = pre_merge_commit(&state(Some("feat/x"), false, true), &all)
+        else {
+            panic!("a merge on feat/x passed");
+        };
+        assert_eq!((merge.rule, merge.reason), ("hook/merge-on-feat", "feat"));
+        assert_eq!(merge.file, "refs/heads/feat/x");
+        assert!(
+            merge
+                .message
+                .contains("git rebase feat/x <branch>, then git switch feat/x")
         );
+        let Answer::Refuse(concluded) = pre_commit(&state(Some("feat/x"), true, true), &all) else {
+            panic!("the conclusion of a merge on feat/x passed");
+        };
+        assert_eq!(concluded.rule, "hook/concluded-merge-on-feat");
+        assert_eq!(concluded.file, "refs/heads/feat/x");
         assert_eq!(
-            pre_commit(&on(V10, Some("feat/x"), true), &all),
-            Answer::RunCheck
-        );
-        assert_eq!(
-            pre_merge_commit(&on(V11, Some("feature"), false), &all),
+            pre_merge_commit(&state(Some("feature"), false, true), &all),
             Answer::RunCheck
         );
         let off =
             |rule: &HookRule| rule.id != MERGE_ON_FEAT.id && rule.id != CONCLUDED_MERGE_ON_FEAT.id;
         assert_eq!(
-            pre_merge_commit(&on(V11, Some("feat/x"), false), &off),
+            pre_merge_commit(&state(Some("feat/x"), false, true), &off),
             Answer::RunCheck
         );
         assert_eq!(
-            pre_commit(&on(V11, Some("feat/x"), true), &off),
+            pre_commit(&state(Some("feat/x"), true, true), &off),
             Answer::RunCheck
         );
     }
@@ -730,10 +646,16 @@ mod tests {
     const ZERO: &str = "0000000000000000000000000000000000000000";
     const ONE: &str = "1111111111111111111111111111111111111111";
 
-    fn push(refs: &[(&str, Option<usize>)]) -> Push {
+    /// A push of each ref, of an object or, for `false`, of its deletion.
+    fn push(refs: &[(&str, bool)]) -> Push {
         Push {
-            refs: refs.iter().map(|(r, d)| ((*r).to_owned(), *d)).collect(),
-            release: Some(Version(0, 8, 1)),
+            refs: refs
+                .iter()
+                .map(|(remote_ref, sends)| PushedRef {
+                    local_object: sends.then(|| ONE.to_owned()),
+                    remote_ref: (*remote_ref).to_owned(),
+                })
+                .collect(),
             tree: Some("t".to_owned()),
             recorded: false,
             check_script: true,
@@ -763,14 +685,26 @@ mod tests {
     // checks are red".
     #[test]
     fn a_push_to_main_is_refused_a_deletion_included() {
-        for drafts in [Some(0), None] {
-            let out = pre_push(&push(&[("refs/heads/main", drafts)]), &all);
+        for sends in [true, false] {
+            let out = pre_push(
+                &push(&[("refs/heads/a", true), ("refs/heads/main", sends)]),
+                &all,
+            );
             let Answer::Refuse(finding) = out.answer else {
                 panic!("a push to main passed");
             };
             assert_eq!(finding.rule, "hook/push-to-main");
             assert_eq!(finding.file, "refs/heads/main");
+            assert!(finding.message.contains(
+                "not a push (NUC-main-only-via-pr §4). Push a branch of its own and open one: gh \
+                 pr create --base main"
+            ));
         }
+        let off = |rule: &HookRule| rule.id != PUSH_TO_MAIN.id;
+        assert_eq!(
+            pre_push(&push(&[("refs/heads/main", true)]), &off).answer,
+            Answer::RunCheck
+        );
     }
 
     // The bash cases: "a deletion of a branch while the checks are red", "a deletion together with
@@ -778,12 +712,12 @@ mod tests {
     #[test]
     fn a_push_that_only_deletes_passes_and_one_that_sends_runs_the_checks() {
         assert_eq!(
-            pre_push(&push(&[("refs/heads/a", None)]), &all).answer,
+            pre_push(&push(&[("refs/heads/a", false)]), &all).answer,
             Answer::Pass
         );
         assert_eq!(
             pre_push(
-                &push(&[("refs/heads/a", None), ("refs/heads/b", Some(0))]),
+                &push(&[("refs/heads/a", false), ("refs/heads/b", true)]),
                 &all
             )
             .answer,
@@ -792,83 +726,11 @@ mod tests {
         assert_eq!(pre_push(&push(&[]), &all).answer, Answer::RunCheck);
     }
 
-    #[test]
-    fn the_draft_notice_counts_per_ref_in_the_wording_of_the_release() {
-        let mut state = push(&[
-            ("refs/heads/feature", Some(2)),
-            ("refs/heads/main", Some(1)),
-        ]);
-        let out = pre_push(&state, &all);
-        assert_eq!(
-            out.notices.len(),
-            1,
-            "a notice after the refusal: {:?}",
-            out.notices
-        );
-        assert!(out.notices[0].starts_with("pre-push: feature carries 2 draft ADR(s);"));
-        assert!(out.notices[0].ends_with("(CONTRIBUTING.md, Integration branches, step 7)."));
-        state.release = Some(Version(0, 6, 1));
-        state.refs.pop();
-        let out = pre_push(&state, &all);
-        assert!(out.notices[0].ends_with("(README, Integration branches, step 7)."));
-    }
-
-    // The bash of v0.9.0 dropped the notice on drafts.
-    #[test]
-    fn from_v0_9_0_a_push_gives_no_notice_on_drafts() {
-        for release in [V9, V11, None] {
-            let mut state = push(&[("refs/heads/feature", Some(2))]);
-            state.release = release;
-            let out = pre_push(&state, &all);
-            assert!(out.notices.is_empty(), "{release:?}: {:?}", out.notices);
-            assert_eq!(out.answer, Answer::RunCheck);
-        }
-    }
-
-    #[test]
-    fn a_refusal_cites_the_rule_as_the_release_words_it() {
-        let cite = |answer: Answer| match answer {
-            Answer::Refuse(finding) => finding.message,
-            other => panic!("not refused: {other:?}"),
-        };
-        assert!(
-            cite(pre_commit(&state(Some("main"), false, true), &all))
-                .contains("(AGENTS.md, section 6)")
-        );
-        assert!(
-            cite(pre_commit(&on(V9, Some("main"), false), &all))
-                .contains("(NUC-main-only-via-pr §1, §4)")
-        );
-        let mut to_main = push(&[("refs/heads/main", Some(0))]);
-        assert!(cite(pre_push(&to_main, &all).answer).contains("(AGENTS.md, section 6)"));
-        to_main.release = None;
-        assert!(cite(pre_push(&to_main, &all).answer).contains("(NUC-main-only-via-pr §4)"));
-        let merge = |release| cite(pre_merge_commit(&on(release, Some("main"), false), &all));
-        assert!(merge(V10).contains(
-            "(NUC-main-only-via-pr §1, §4). git merge --abort, then merge into a feat/ branch,"
-        ));
-        assert!(
-            merge(V11).contains("git merge --abort, then rebase the branch onto a feat/ branch,")
-        );
-        let has = |commit: &str| commit == ONE;
-        let moved = |release| {
-            cite(reference_transaction(
-                &[TWO],
-                Some(ONE),
-                &has,
-                &all,
-                &|| release,
-            ))
-        };
-        assert!(moved(Some(Version(0, 8, 1))).contains("(AGENTS.md, section 6)"));
-        assert!(moved(V9).contains("(NUC-main-only-via-pr §4)"));
-    }
-
     // The bash cases: "a reworked branch on a tree that passed before …", "the same tree with an
     // untracked file is checked again", "a new tree is checked again".
     #[test]
     fn a_recorded_clean_tree_skips_the_checks() {
-        let mut state = push(&[("refs/heads/a", Some(0))]);
+        let mut state = push(&[("refs/heads/a", true)]);
         state.recorded = true;
         let out = pre_push(&state, &none);
         assert_eq!(out.answer, Answer::Pass);
@@ -956,13 +818,11 @@ mod tests {
     #[test]
     fn a_move_to_a_commit_origin_main_lacks_is_refused_with_its_hint() {
         let has = |commit: &str| commit == ONE;
-        let newest = || None;
         assert_eq!(
-            reference_transaction(&[ONE], Some(ONE), &has, &all, &newest),
+            reference_transaction(&[ONE], Some(ONE), &has, &all),
             Answer::Pass
         );
-        let Answer::Refuse(finding) = reference_transaction(&[TWO], Some(ONE), &has, &all, &newest)
-        else {
+        let Answer::Refuse(finding) = reference_transaction(&[TWO], Some(ONE), &has, &all) else {
             panic!("a move to a local commit passed");
         };
         assert_eq!(finding.rule, "hook/main-moves");
@@ -970,10 +830,14 @@ mod tests {
         assert!(
             finding
                 .message
+                .contains("through a pull request (NUC-main-only-via-pr §4). ")
+        );
+        assert!(
+            finding
+                .message
                 .ends_with("Take up the remote's main: git merge --ff-only origin/main")
         );
-        let Answer::Refuse(ahead) = reference_transaction(&[TWO], Some(TWO), &has, &all, &newest)
-        else {
+        let Answer::Refuse(ahead) = reference_transaction(&[TWO], Some(TWO), &has, &all) else {
             panic!("a main ahead moved");
         };
         assert!(
@@ -982,7 +846,7 @@ mod tests {
                 .contains("git switch -c feat/<topic> main, then git branch -f main origin/main")
         );
         assert_eq!(
-            reference_transaction(&[TWO], None, &has, &none, &newest),
+            reference_transaction(&[TWO], None, &has, &none),
             Answer::Pass
         );
     }

@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::hook::{self, Answer, HookRule};
-use crate::rules;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -79,7 +78,6 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
         merging: git::probe(&dir, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])?.is_some(),
         check_script: has(script),
         docs_script: has("scripts/check-docs.sh"),
-        release: release(root.as_deref()),
     };
     carry_out(decide(&state, &is_on(&on)))
 }
@@ -191,14 +189,6 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     let pushed = hook::pushed_refs(&read_stdin()?)?;
     let root = work_tree(&dir)?;
     let on = turned_on(root.as_deref())?;
-    let mut refs = Vec::new();
-    for pushed in &pushed {
-        let drafts = pushed
-            .local_object
-            .as_deref()
-            .map(|object| drafts(&dir, object));
-        refs.push((pushed.remote_ref.clone(), drafts));
-    }
     let tree = match &root {
         Some(root) if clean(root)? => {
             git::probe(&dir, &["rev-parse", "-q", "--verify", "HEAD^{tree}"])?
@@ -210,14 +200,8 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(tree) => read_in_git_dir(&green)?.is_some_and(|text| hook::holds(&text, tree)),
         None => false,
     };
-    // The README is read only for a refusal or a notice, where a ref goes to main or carries
-    // draft ADRs.
-    let read = refs
-        .iter()
-        .any(|(to, drafts)| to == "refs/heads/main" || matches!(drafts, Some(1..)));
     let state = hook::Push {
-        release: if read { release(root.as_deref()) } else { None },
-        refs,
+        refs: pushed,
         tree,
         recorded,
         // A test of existence, which reads nothing (Q-12).
@@ -309,39 +293,7 @@ fn reference_transaction(args: &[&str]) -> Result<u8, String> {
         current.as_deref(),
         &has,
         &is_on(&on),
-        &|| release(Some(&dir)),
     ))
-}
-
-/// The count of draft ADRs the object carries, as the bash counts the names `git ls-tree` lists:
-/// none where git cannot list them, since the notice decides nothing.
-fn drafts(dir: &Path, object: &str) -> usize {
-    git::run(dir, &["ls-tree", "--name-only", object, "docs/adr/"])
-        .map(|names| {
-            names
-                .lines()
-                .filter(|name| {
-                    name.strip_prefix("docs/adr/draft-")
-                        .is_some_and(|rest| rest.ends_with(".md"))
-                })
-                .count()
-        })
-        .unwrap_or(0)
-}
-
-/// The earliest release a hook decides as, its own until the hooks decide from the earliest
-/// release `nuc check` decides (API-version-coupling-hook-defaults).
-const EARLIEST_RELEASE: config::Version = config::Version(0, 5, 0);
-
-/// The release a hook decides as, read from the README's release line: none, the newest, where
-/// the repository has no work tree, the README cannot be read, or its line names no release; a
-/// release before v0.5.0 as v0.5.0. A hook refuses nothing for the release
-/// (API-version-coupling-hook-defaults).
-fn release(root: Option<&Path>) -> Option<config::Version> {
-    match super::template_release(root?).ok()? {
-        Some(rules::Carried::Release(release)) => Some(release.max(EARLIEST_RELEASE)),
-        _ => None,
-    }
 }
 
 /// The run of the shim that calls `nuc hook pre-push` and then its `--record`, as the shim names

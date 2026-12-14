@@ -35,16 +35,16 @@ v0.11.0, the floor.
 
 ## Acceptance criteria
 
-- [ ] Given the proposed successor of the hook contract that has the shims run `nuc gate`, as its
+- [x] Given the proposed successor of the hook contract that has the shims run `nuc gate`, as its
   pull request revised it, when this ticket starts, then it names no answer of `pre-commit` by a
   release before v0.9.0, and no test of one.
-- [ ] Given a fixture whose README names v0.8.1, when `nuc hook pre-commit` runs on a commit off
+- [x] Given a fixture whose README names v0.8.1, when `nuc hook pre-commit` runs on a commit off
   `main` that concludes no merge, then it answers 4, as on v0.11.0.
-- [ ] Given the same fixture, when `nuc hook pre-merge-commit` runs on a `feat/` branch, then it
+- [x] Given the same fixture, when `nuc hook pre-merge-commit` runs on a `feat/` branch, then it
   decides as on v0.11.0.
 - [ ] Given the change, when the human accepts API-releases-decided-from-v0-11, then no
   `Verifies:` marker outside `docs/adr/` cites API-version-coupling-hook-defaults.
-- [ ] Given the change, when `scripts/check-parity.sh` runs the hook scenarios, then they pass on
+- [x] Given the change, when `scripts/check-parity.sh` runs the hook scenarios, then they pass on
   the template's trees of v0.11.0 and v0.11.1.
 
 ## Read first
@@ -73,3 +73,14 @@ what a hook answers, which every commit of every project runs, and the hook cont
 decides; DEV-one-agent-one-ticket allows no unattended work. The stop: when the successor of the
 hook contract still names the answer 0 before v0.9.0, the session writes that here and hands off
 before any change to the code.
+
+## Where it stands
+
+The hooks decide every tree as v0.11.0 or later, and criteria 1, 2, 3, and 5 hold. The successor
+of the hook contract at 3fd9dcf names no answer 0 before v0.9.0, so the stop did not trigger.
+Criterion 4 waits for the human to accept API-releases-decided-from-v0-11. The ticket file stays
+until then. The 11 cases of `tests/tables.cases` pending on this file are cases of
+`docs/template-release` and `docs/base-blobs` on READMEs of releases before v0.11.0, which `nuc
+check` refuses. The change that accepts the ADR flips them to `decided by
+API-releases-decided-from-v0-11`, moves the citations of API-version-coupling-hook-defaults, and
+deletes this file.

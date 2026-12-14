@@ -75,7 +75,7 @@ golden path and the test pattern an agent copies from are named here.
   `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read nothing and
   report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
   (API-releases-decided-from-v0-11). The releases the rules check by stand in `src/rules/mod.rs`,
-  `rules::RELEASES`; those of the hooks stand in `src/hook.rs`.
+  `rules::RELEASES`. The hooks read no release.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
@@ -120,9 +120,9 @@ golden path and the test pattern an agent copies from are named here.
   `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and run the project's check where it
   answers 3, and the documentation check where `pre-commit` answers 4; each refusal of a shim's
   own ends in its key, `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-keyed-shims](adr/API-hook-contract-keyed-shims.md)). Each decides as the
-  release the tree carries, and as the newest release `nuc` knows where the README names none. A
-  hook's function returns an answer, not a rule's outcome
+  ([API-hook-contract-keyed-shims](adr/API-hook-contract-keyed-shims.md)). The hooks of every
+  release from v0.11.0 on decide alike, so none reads the README's release, and a tree of an
+  earlier release is decided as v0.11.0. A hook's function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
   `pre-commit`, `pre-merge-commit`, `pre-push`, `reference-transaction`, and the merge driver of the
   ADR index are ported; `tests/bench/hook-latency.sh` measures `reference-transaction` against Q-5
@@ -408,26 +408,24 @@ and no state is kept between runs.
 `nuc hook pre-commit` runs in the directory git runs the hook in. Without `nuc.toml` every `hook/`
 rule is on; with one, it is read as `nuc check` reads it and its list governs. Where git hands it a
 git directory other than the one it finds from there, it does not decide. It asks git for the branch
-and `MERGE_HEAD`, tests whether `scripts/check-all.sh` and `scripts/check-docs.sh` exist, reads the
-release of the README, and exits 1 with a finding at `refs/heads/main` on `main`; from v0.11.0, 1 as
-well on the commit that concludes a merge on a `feat/` branch; 3 on the commit that concludes any
-other merge where the check runs; from v0.9.0, 4 on any other commit where `scripts/check-docs.sh`
-exists; and 0 otherwise. The shim runs the check on 3 and the documentation check on 4, with git's
-local variables unset, and refuses on red.
-`nuc hook pre-merge-commit` refuses a merge on `main`, from v0.11.0 one on a `feat/` branch as well,
+and `MERGE_HEAD`, tests whether `scripts/check-all.sh` and `scripts/check-docs.sh` exist, and
+exits 1 with a finding at `refs/heads/main` on `main`; 1 as well on the commit that concludes a
+merge on a `feat/` branch; 3 on the commit that concludes any other merge where the check runs; 4 on
+any other commit where `scripts/check-docs.sh` exists; and 0 otherwise. The shim runs the check on
+3 and the documentation check on 4, with git's local variables unset, and refuses on red.
+`nuc hook pre-merge-commit` refuses a merge on `main`, and one on a `feat/` branch as well,
 and answers 3 on any other merge whose work tree has `scripts/check-docs.sh`, where its rule is on;
 its shim runs that check.
 `nuc hook pre-push` reads git's refs from the standard input, refuses a push to the remote's `main`,
-passes one that only deletes, writes the draft notice in the wording of the README's release on a
-tree before v0.9.0, and passes a clean tree that `checks-green-trees` of the common git directory
-holds. Otherwise it writes the tree of a clean `HEAD` to `checks-pending-tree` of the worktree's git
-directory, with the run its shim names in `NUC_HOOK_RUN`, and answers 3; its shim runs the checks
-and, on green, calls `nuc hook pre-push --record`, which moves that tree into the record and keeps
-the last 50, and records nothing where another run's push replaced it. These two files are the only
-state `nuc` keeps between runs. A tree is clean where git's status, every active filter
-neutralized, lists nothing, and none of these holds: the caller's environment names a driver, a
-submodule is checked out, asked before any git looks into it, an active filter's name cannot be
-neutralized, or a tracked path under an active filter is stat-dirty or racily clean
+passes one that only deletes, and passes a clean tree that `checks-green-trees` of the common git
+directory holds. Otherwise it writes the tree of a clean `HEAD` to `checks-pending-tree` of the
+worktree's git directory, with the run its shim names in `NUC_HOOK_RUN`, and answers 3; its shim
+runs the checks and, on green, calls `nuc hook pre-push --record`, which moves that tree into the
+record and keeps the last 50, and records nothing where another run's push replaced it. These two
+files are the only state `nuc` keeps between runs. A tree is clean where git's status, every
+active filter neutralized, lists nothing, and none of these holds: the caller's environment names a
+driver, a submodule is checked out, asked before any git looks into it, an active filter's name
+cannot be neutralized, or a tracked path under an active filter is stat-dirty or racily clean
 ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
 `nuc hook reference-transaction prepared` reads the updates of a transaction from the standard input
 and, where one touches `refs/heads/main`, asks git once for `main` and `origin/main` and refuses a
