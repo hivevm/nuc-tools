@@ -122,22 +122,23 @@ fn placed(tree: &Tree) -> Placed {
     }
 }
 
-/// The blob of each script of the list that `nuc gate` ports, as git would store the file, or why
-/// it has none (API-gate-runs-check-all-list §2).
+/// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
+/// ports and the libraries of the template's scripts, as git would store the file, or why it has
+/// none (API-gate-runs-check-all-list §2). One `git check-attr` and one `git hash-object` hash
+/// them all.
 fn blobs(tree: &Tree, list: &[gate::Line]) -> gate::Blobs {
-    let mut blobs = gate::Blobs::new();
-    for line in list {
-        let script = &line.script;
-        if blobs.contains_key(script) || !gate::PORTED.iter().any(|(s, _)| s == script) {
-            continue;
-        }
-        let blob = if tree.root.join(script).is_file() {
-            tree.hash_file(script)
-                .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
-        } else {
-            Err("it is no file".to_owned())
-        };
-        blobs.insert(script.clone(), blob);
+    let files = gate::to_hash(list);
+    let (present, absent): (Vec<&str>, Vec<&str>) = files
+        .iter()
+        .map(String::as_str)
+        .partition(|file| tree.path(file).is_file());
+    let mut blobs: gate::Blobs = absent
+        .into_iter()
+        .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
+        .collect();
+    for (file, blob) in present.iter().zip(tree.hash_files(&present)) {
+        let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
+        blobs.insert((*file).to_owned(), blob);
     }
     blobs
 }

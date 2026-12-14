@@ -760,9 +760,21 @@ fn configured(
 /// the files `nuc check` hashes, which the index may lack (SEC-repository-commands-neutralized-or-
 /// refused).
 pub fn refuse_attributes_under_caller(repo: &Path, paths: &[&str]) -> Result<(), String> {
+    match attributed_under_caller(repo, paths)? {
+        Some((_, refusal)) => Err(refusal),
+        None => Ok(()),
+    }
+}
+
+/// The first of `paths` that [`refuse_attributes_under_caller`] refuses, with its refusal; none
+/// where it refuses none.
+pub fn attributed_under_caller(
+    repo: &Path,
+    paths: &[&str],
+) -> Result<Option<(Vec<u8>, String)>, String> {
     let carried = carried();
     if carried.is_empty() || paths.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let ours = configured(repo, &[])?
         .ok_or_else(|| "git config could not read nuc's own configuration".to_owned())?;
@@ -776,14 +788,16 @@ pub fn refuse_attributes_under_caller(repo: &Path, paths: &[&str]) -> Result<(),
         input.extend_from_slice(path.as_bytes());
         input.push(0);
     }
-    match attributed_driver(repo, &carried, &ours, &theirs, &input)? {
-        Some(path) => Err(format!(
-            "{}: the caller's environment gives it another attribute for a filter or a diff \
-             driver, so the bash's git hashes it otherwise — not decided",
-            String::from_utf8_lossy(&path)
-        )),
-        None => Ok(()),
-    }
+    Ok(
+        attributed_driver(repo, &carried, &ours, &theirs, &input)?.map(|path| {
+            let refusal = format!(
+                "{}: the caller's environment gives it another attribute for a filter or a diff \
+                 driver, so the bash's git hashes it otherwise — not decided",
+                String::from_utf8_lossy(&path)
+            );
+            (path, refusal)
+        }),
+    )
 }
 
 /// The first of the NUL-ended `paths` whose `filter` or `diff` attribute git tells otherwise under

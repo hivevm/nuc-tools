@@ -494,47 +494,126 @@ impl Tree {
     /// The blob of each hook of the five that is a file under `.githooks/`, as `-f` finds it, by
     /// its name, as `scripts/check-hooks.sh` hashes it from the root: `git hash-object` converts
     /// the line endings and applies the attributes as git would to store the file, so the blob
-    /// holds under `core.autocrlf`; none where git cannot hash it. A hook that resolves outside
-    /// the repository is not decided, and neither is one whose attributes name a filter: git
-    /// would run its driver, a command of the repository's, to hash it (Q-7).
+    /// holds under `core.autocrlf`; none where git cannot hash it. The first hook, in the order of
+    /// the five, that [`Tree::hash_files`] refuses is not decided.
     pub(super) fn read_hook_blobs(&self) -> Result<BTreeMap<String, Option<String>>, String> {
-        let mut blobs = BTreeMap::new();
+        let mut hooks = Vec::new();
         for hook in crate::pin::PINNED_HOOKS {
             let relative = format!(".githooks/{hook}");
-            if !self.root.join(&relative).is_file() {
-                continue;
+            if self.path(&relative).is_file() {
+                hooks.push((hook, relative));
             }
-            blobs.insert(hook.to_owned(), self.hash_file(&relative)?);
+        }
+        let relatives: Vec<&str> = hooks
+            .iter()
+            .map(|(_, relative)| relative.as_str())
+            .collect();
+        let mut blobs = BTreeMap::new();
+        for ((hook, _), blob) in hooks.iter().zip(self.hash_files(&relatives)) {
+            blobs.insert((*hook).to_owned(), blob?);
         }
         Ok(blobs)
     }
 
-    /// The blob git would store for the file at `relative`, from the root, as `git hash-object`
-    /// hashes it there; none where git cannot hash it. A file that resolves outside the
-    /// repository is not decided, and neither is one whose attributes name a filter: git would
-    /// run its driver, a command of the repository's, to hash it (Q-7). The caller has found the
-    /// file.
-    pub(super) fn hash_file(&self, relative: &str) -> Result<Option<String>, String> {
-        let path = self.root.join(relative);
-        self.resolve(&path, || outside(&path))?
-            .map_err(|e| format!("{}: unreadable — {e}", path.display()))?;
+    /// The file at `relative`, `/` between its parts, under the root, joined part by part, so that
+    /// it shows with the platform's separator.
+    pub(super) fn path(&self, relative: &str) -> PathBuf {
+        relative
+            .split('/')
+            .fold(self.root.clone(), |path, part| path.join(part))
+    }
+
+    /// The blob git would store for each file of `relatives`, from the root, in their order, as
+    /// `git hash-object` hashes it there; none where git cannot hash it. A file that resolves
+    /// outside the repository is not decided, and neither is one whose attributes name a filter:
+    /// git would run its driver, a command of the repository's, to hash it (Q-7). Nor is one the
+    /// caller's environment gives another attribute, nor any file after it, which git did not
+    /// tell. One `git check-attr` and one `git hash-object` serve every file. The caller has found
+    /// each file.
+    pub(super) fn hash_files(&self, relatives: &[&str]) -> Vec<Result<Option<String>, String>> {
+        let mut hashed: Vec<Result<Option<String>, String>> = relatives
+            .iter()
+            .map(|relative| {
+                let path = self.path(relative);
+                self.resolve(&path, || outside(&path))?
+                    .map_err(|e| format!("{}: unreadable — {e}", path.display()))?;
+                Ok(None)
+            })
+            .collect();
         // Every value but unspecified and unset is refused, `set` and a driver whose command
         // the configuration lacks included: git runs no command for those, but telling them
         // apart would mean reading git's configuration for each driver. Refusing is never a
         // pass (Q-1), while hashing with a driver would run a command of the repository (Q-7).
-        let filter = git::run(&self.root, &["check-attr", "filter", "--", relative])?;
-        if !filter.lines().all(|line| {
-            line.ends_with(": filter: unspecified") || line.ends_with(": filter: unset")
-        }) {
-            return Err(format!(
-                "{relative}: its attributes name a filter, whose driver git would run to hash \
-                 it — not decided"
-            ));
+        let open = |hashed: &[Result<Option<String>, String>]| -> Vec<usize> {
+            (0..relatives.len())
+                .filter(|&i| hashed[i].is_ok())
+                .collect()
+        };
+        let checked = open(&hashed);
+        if checked.is_empty() {
+            return hashed;
         }
-        git::refuse_attributes_under_caller(&self.root, &[relative])?;
-        let (code, out) = git::status_and_output(&self.root, &["hash-object", "--", relative])?;
-        let blob = String::from_utf8_lossy(&out).trim_end().to_owned();
-        Ok((code == 0).then_some(blob))
+        let mut args = vec!["check-attr", "-z", "filter", "--"];
+        args.extend(checked.iter().map(|&i| relatives[i]));
+        match git::run_bytes(&self.root, &args) {
+            // `<path> NUL filter NUL <value> NUL` for each path, in their order.
+            Ok(attrs) => {
+                let values: Vec<&[u8]> = attrs.split(|&b| b == 0).skip(2).step_by(3).collect();
+                for (n, &i) in checked.iter().enumerate() {
+                    if !matches!(values.get(n), Some(&(b"unspecified" | b"unset"))) {
+                        hashed[i] = Err(format!(
+                            "{}: its attributes name a filter, whose driver git would run to hash \
+                             it — not decided",
+                            relatives[i]
+                        ));
+                    }
+                }
+            }
+            Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
+        }
+        let checked = open(&hashed);
+        let paths: Vec<&str> = checked.iter().map(|&i| relatives[i]).collect();
+        match git::attributed_under_caller(&self.root, &paths) {
+            Ok(None) => {}
+            Ok(Some((path, refusal))) => {
+                // Git tells the first such path; those after it go untold, and are refused too.
+                let first = paths.iter().position(|p| p.as_bytes() == path).unwrap_or(0);
+                checked[first..]
+                    .iter()
+                    .for_each(|&i| hashed[i] = Err(refusal.clone()));
+            }
+            Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
+        }
+        let checked = open(&hashed);
+        if checked.is_empty() {
+            return hashed;
+        }
+        let hash = |paths: &[&str]| -> Result<Option<Vec<String>>, String> {
+            let mut args = vec!["hash-object", "--"];
+            args.extend(paths);
+            let (code, out) = git::status_and_output(&self.root, &args)?;
+            let blobs: Vec<String> = String::from_utf8_lossy(&out)
+                .lines()
+                .map(str::to_owned)
+                .collect();
+            Ok((code == 0 && blobs.len() == paths.len()).then_some(blobs))
+        };
+        let paths: Vec<&str> = checked.iter().map(|&i| relatives[i]).collect();
+        match hash(&paths) {
+            Ok(Some(blobs)) => {
+                for (&i, blob) in checked.iter().zip(blobs) {
+                    hashed[i] = Ok(Some(blob));
+                }
+            }
+            // Git stops at the first file it cannot hash: each is hashed alone then.
+            Ok(None) => {
+                for (&i, path) in checked.iter().zip(paths) {
+                    hashed[i] = hash(&[path]).map(|blobs| blobs.and_then(|mut b| b.pop()));
+                }
+            }
+            Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
+        }
+        hashed
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as

@@ -112,15 +112,20 @@ pub const PORTED: &[(&str, Port)] = &[
     ),
 ];
 
-/// The blob of each script of `PORTED` at each template release `nuc` decides, from v0.11.0 to the
-/// newest it knows (API-gate-runs-check-all-list §2): `<release> <blob> <file>` a line, the file
-/// named as in the template's `scripts/`. `scripts/check-parity.sh` holds each to the template's
-/// tag.
+/// The blob of each script of `PORTED`, and of each library under `scripts/lib/` such a script
+/// sources, at each template release from v0.11.0 to the newest `nuc` knows
+/// (API-gate-runs-check-all-list §2): `<release> <blob> <file> [<library>...]` a line, each named
+/// as in the template's `scripts/`; after the file, the libraries the template's file of that
+/// release sources. `scripts/check-parity.sh` holds each to the template's tag.
 const BLOBS: &str = include_str!("gate.blobs");
 
-/// The lines of the blob list: each release, its blob, and the script, comments and blank lines
-/// left out. A line that does not read so is none of them, which the test of the list refuses.
-fn blob_lines() -> impl Iterator<Item = (Version, &'static str, String)> {
+/// A line of the blob list: its release, its blob, its file, and the libraries that file sources,
+/// each by its path from the root.
+type BlobLine = (Version, &'static str, String, Vec<String>);
+
+/// The lines of the blob list, comments and blank lines left out. A line that does not read so is
+/// none of them, which the test of the list refuses.
+fn blob_lines() -> impl Iterator<Item = BlobLine> {
     BLOBS
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -129,32 +134,70 @@ fn blob_lines() -> impl Iterator<Item = (Version, &'static str, String)> {
             let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
             let blob = fields.next()?;
             let file = fields.next()?;
-            fields
-                .next()
-                .is_none()
-                .then(|| (release, blob, format!("scripts/{file}")))
+            let sources = fields.map(|library| format!("scripts/{library}")).collect();
+            Some((release, blob, format!("scripts/{file}"), sources))
         })
 }
 
-/// The template's blob of `script` at `release`, none where `nuc` carries none: a release it does
-/// not know, or one whose script lacks the file.
-pub fn template_blob(release: Version, script: &str) -> Option<&'static str> {
+/// The template's blob of `file`, a script or a library, at `release`, none where `nuc` carries
+/// none: a release it does not know, or one whose `scripts/` lacks the file.
+pub fn template_blob(release: Version, file: &str) -> Option<&'static str> {
     blob_lines()
-        .find(|(at, _, file)| *at == release && file == script)
-        .map(|(_, blob, _)| blob)
+        .find(|(at, _, named, _)| *at == release && named == file)
+        .map(|(_, blob, _, _)| blob)
+}
+
+/// The template's files of `script` at `release`, each with its blob: the script, then each
+/// library it sources, directly or through another library, once. None where `nuc` carries no
+/// blob of one of them at that release.
+pub fn template_files(release: Version, script: &str) -> Option<Vec<(String, &'static str)>> {
+    let mut files = vec![script.to_owned()];
+    let mut found = Vec::new();
+    while let Some(file) = files.get(found.len()).cloned() {
+        let (_, blob, _, sources) =
+            blob_lines().find(|(at, _, named, _)| *at == release && *named == file)?;
+        found.push((file, blob));
+        for library in sources {
+            if !files.contains(&library) {
+                files.push(library);
+            }
+        }
+    }
+    Some(found)
 }
 
 /// The newest template release `nuc` knows, the newest of the blob list: `nuc gate` places a tree
 /// that names `unreleased`, or no release, at it.
 pub fn newest() -> Version {
     blob_lines()
-        .map(|(release, _, _)| release)
+        .map(|(release, _, _, _)| release)
         .max()
         .expect("the blob list names a release")
 }
 
-/// The blob git would store for each ported script of the list, by its path, as the shell hashed
-/// it, or why it has none: no file, or one git cannot hash without running a command.
+/// The files the shell hashes for the plan of `list`: each script of the list that `nuc gate`
+/// ports, and each library the blob list names at any release; none where the list names no
+/// ported script.
+pub fn to_hash(list: &[Line]) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for line in list {
+        if ported(&line.script).is_some() && !files.contains(&line.script) {
+            files.push(line.script.clone());
+        }
+    }
+    if files.is_empty() {
+        return files;
+    }
+    for (_, _, file, _) in blob_lines() {
+        if ported(&file).is_none() && !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
+/// The blob git would store for each file of [`to_hash`], by its path, as the shell hashed it, or
+/// why it has none: no file, or one git cannot hash without running a command.
 pub type Blobs = BTreeMap<String, Result<String, String>>;
 
 /// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
@@ -399,19 +442,31 @@ fn in_process(
             (How::Sense(name, line.args.clone()), release)
         }
     };
-    let Some(template) = template_blob(release, script) else {
+    let Some(files) = template_files(release, script) else {
         return Err(format!(
             "nuc carries no blob of {script} of template release v{release}"
         ));
     };
-    match blobs.get(script) {
-        Some(Ok(blob)) if blob == template => Ok(how),
-        Some(Ok(_)) => Err(format!(
-            "{script} is not the template's script of release v{release}, by its blob"
-        )),
-        Some(Err(why)) => Err(format!("{script} has no blob to compare: {why}")),
-        None => Err(format!("{script} has no blob to compare")),
+    for (file, template) in files {
+        let hashed = blobs.get(&file).map_or(Err("it was not hashed"), |blob| {
+            blob.as_ref().map_err(String::as_str)
+        });
+        let (named, kind) = if file == script {
+            (file, "script")
+        } else {
+            (format!("{file}, which {script} sources,"), "library")
+        };
+        match hashed {
+            Ok(blob) if blob == template => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{named} is not the template's {kind} of release v{release}, by its blob"
+                ));
+            }
+            Err(why) => return Err(format!("{named} has no blob to compare: {why}")),
+        }
     }
+    Ok(how)
 }
 
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
@@ -573,15 +628,14 @@ mod tests {
 
     const NEWEST: Placed = Placed::At(HOOK_PINS);
 
-    /// The template's blob of every ported script at `release`, as a tree that carries each
-    /// unchanged; none for a script that release lacks.
+    /// The template's blob of every ported script at `release`, and of each library it sources,
+    /// as a tree that carries each unchanged; none for a script that release lacks.
     fn kept(release: Version) -> Blobs {
         PORTED
             .iter()
-            .filter_map(|(script, _)| {
-                let blob = template_blob(release, script)?;
-                Some(((*script).to_owned(), Ok(blob.to_owned())))
-            })
+            .filter_map(|(script, _)| template_files(release, script))
+            .flatten()
+            .map(|(file, blob)| (file, Ok(blob.to_owned())))
             .collect()
     }
 
@@ -898,9 +952,11 @@ mod tests {
         );
     }
 
-    /// The blob list reads whole: each line a release, a blob of 40 hex digits, and a script of
-    /// the table. Each release from v0.11.0 to the newest has a blob of every sensor, and of each
-    /// check whose script has a rule there, and of no other; the newest is no earlier than the last
+    /// The blob list reads whole: each line a release, a blob of 40 hex digits, a script of the
+    /// table or a library under `scripts/lib/`, and the libraries it sources, each with a line of
+    /// its own at that release. Each release from v0.11.0 to the newest has a blob of every sensor,
+    /// and of each check whose script has a rule there, and of no other script; a library has a
+    /// line only where a file of that release sources it. The newest is no earlier than the last
     /// release a ported check changed at.
     /// Verifies: API-gate-runs-check-all-list
     #[test]
@@ -910,18 +966,44 @@ mod tests {
             .filter(|line| !line.is_empty() && !line.starts_with('#'))
             .collect();
         assert_eq!(blob_lines().count(), lines.len(), "a line does not read");
-        let mut releases: Vec<Version> = blob_lines().map(|(release, _, _)| release).collect();
+        let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
         releases.dedup();
         assert_eq!(releases.first(), Some(&EARLIEST));
         assert!(newest() >= *RELEASES.last().expect("a release"));
-        for (release, blob, script) in blob_lines() {
+        let library = |file: &str| {
+            file.strip_prefix("scripts/lib/")
+                .and_then(|name| name.strip_suffix(".sh"))
+                .is_some_and(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                })
+        };
+        for (release, blob, file, sources) in blob_lines() {
             assert!(
                 blob.len() == 40 && blob.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
                 "{blob}"
             );
-            assert!(ported(&script).is_some(), "{script}: not in the table");
-            let same = blob_lines().filter(|(r, _, s)| *r == release && *s == script);
-            assert_eq!(same.count(), 1, "v{release} {script}: named twice");
+            assert!(
+                ported(&file).is_some() || library(&file),
+                "{file}: neither in the table nor a library"
+            );
+            let same = blob_lines().filter(|(r, _, f, _)| *r == release && *f == file);
+            assert_eq!(same.count(), 1, "v{release} {file}: named twice");
+            for source in &sources {
+                assert!(library(source), "v{release} {file}: {source} is no library");
+                assert!(
+                    template_blob(release, source).is_some(),
+                    "v{release} {file}: {source} has no line"
+                );
+            }
+            if library(&file) {
+                assert!(
+                    blob_lines().any(|(r, _, _, s)| r == release && s.contains(&file)),
+                    "v{release} {file}: no file sources it"
+                );
+            }
         }
         for release in releases {
             for (script, port) in PORTED {
@@ -936,6 +1018,44 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The files of a script are the script and each library it sources, once, a library sourced
+    /// through another one included.
+    #[test]
+    fn a_script_s_files_are_it_and_each_library_it_sources() {
+        let files: Vec<String> = template_files(HOOK_PINS, "scripts/check-docs.sh")
+            .expect("carried")
+            .into_iter()
+            .map(|(file, _)| file)
+            .collect();
+        assert_eq!(
+            files,
+            [
+                "scripts/check-docs.sh",
+                "scripts/lib/bash.sh",
+                "scripts/lib/adr.sh",
+                "scripts/lib/check.sh",
+                "scripts/lib/git.sh",
+                "scripts/lib/pin.sh",
+                "scripts/lib/root.sh",
+            ]
+        );
+        assert_eq!(
+            template_files(Version(9, 0, 0), "scripts/check-docs.sh"),
+            None
+        );
+        let list = read_list(LIST).expect("readable");
+        let hashed = to_hash(&list);
+        assert!(
+            hashed.starts_with(&["scripts/check-docs.sh".to_owned()]),
+            "{hashed:?}"
+        );
+        assert!(
+            hashed.contains(&"scripts/lib/ticket.sh".to_owned()),
+            "{hashed:?}"
+        );
+        assert_eq!(to_hash(&list[..0]), Vec::<String>::new());
     }
 
     #[test]
@@ -958,6 +1078,36 @@ mod tests {
                     "scripts/check-docs.sh is not the template's script of release v0.12.3, by \
                      its blob"
                 ),
+            "{refusal}"
+        );
+        // A library the project changed, and one it lacks: the script is the template's.
+        for (library, why) in [
+            (
+                Ok("0".repeat(40)),
+                "is not the template's library of release v0.12.3, by its blob",
+            ),
+            (
+                Err("it is no file".to_owned()),
+                "has no blob to compare: it is no file",
+            ),
+        ] {
+            let mut changed = blobs.clone();
+            changed.insert("scripts/lib/adr.sh".to_owned(), library);
+            let refusal = super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &changed)
+                .expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
+                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources, {why}"
+                )),
+                "{refusal}"
+            );
+        }
+        let mut unhashed = blobs.clone();
+        unhashed.remove("scripts/lib/root.sh");
+        let refusal = super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &unhashed)
+            .expect_err("as bash");
+        assert!(
+            refusal.contains("has no blob to compare: it was not hashed"),
             "{refusal}"
         );
         blobs.insert(

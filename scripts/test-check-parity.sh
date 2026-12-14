@@ -667,6 +667,13 @@ expect fail "a finding of devcontainer/lock worded as another release is a diffe
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
+# A script that sources a library, and one whose source line the harness cannot read.
+mkdir -p "$src/scripts/lib" && echo ': a library' > "$src/scripts/lib/a.sh"
+# shellcheck disable=SC2016 # the scripts are the fixture's
+printf '%s\n' '#!/usr/bin/env bash' '# source lib/b.sh, a comment' \
+  'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' > "$src/scripts/sourcing.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' '. "$LIB/a.sh"' > "$src/scripts/odd.sh"
 git -C "$src" add -A
 git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tables
 git -C "$src" tag v9.9.9
@@ -695,6 +702,25 @@ gated() { PARITY_GATE_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
 expect pass "a pin of a script nuc gate runs that the template's tag bears out" "" gated "$work/gate-good" "$tables"
 expect fail "a pin of a script nuc gate runs that the template's tag does not bear out" \
   "check-docs.sh is not the blob v9.9.9 holds at scripts/check-docs.sh" gated "$work/gate-other" "$tables"
+# The libraries a script sources, each with a pin of its own.
+# pin_of <file> [<library>...] — the line of the gate's list that pins scripts/<file> at v9.9.9.
+pin_of() { printf 'v9.9.9 %s %s\n' "$(git -C "$src" rev-parse "v9.9.9:scripts/$1")" "$*"; }
+{ pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources"
+expect pass "a script whose line names each library it sources" "" gated "$work/gate-sources" "$tables"
+{ pin_of sourcing.sh; pin_of lib/a.sh; } > "$work/gate-sources-lacking"
+expect fail "a script whose line lacks a library it sources" \
+  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  gated "$work/gate-sources-lacking" "$tables"
+{ pin_of sourcing.sh lib/a.sh lib/b.sh; pin_of lib/a.sh; } > "$work/gate-sources-extra"
+expect fail "a script whose line names a library it does not source" \
+  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'lib/a.sh lib/b.sh'" \
+  gated "$work/gate-sources-extra" "$tables"
+pin_of odd.sh > "$work/gate-sources-odd"
+expect fail "a script whose source line the harness cannot read" \
+  "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
+printf 'v9.9.9 %s check-docs.sh docs/x.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-not-lib"
+expect fail "a library that is not under lib/" "is not '<release> <blob> <file> [<library>...]'" \
+  gated "$work/gate-not-lib" "$tables"
 
 source_repo trace-fails "" 'echo "Traceability check FAILED:"; exit 1' > /dev/null
 expect fail "a script that fails without a finding fails the harness, though the other passes" \

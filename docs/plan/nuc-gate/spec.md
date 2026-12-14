@@ -124,10 +124,11 @@ and every project pays for the template's own tests.
 - **A check in-process.** It runs in-process only where the configuration file turns on every rule
   its bash script of the carried release has. A sensor needs no rule; it runs in-process where `nuc
   sense` ports it with the line's arguments. Either runs in-process only where the tree's script is
-  the template's of the carried release, by its blob, which `nuc` carries per release. A script the
-  project changed runs as bash, and its self-test with it. A README without a release line places
-  only the documentation check, whose rule reports the line. Where `nuc check` or `nuc sense` cannot
-  place the release of the tree, such as one before v0.11.0, the script runs as bash, and its
+  the template's of the carried release, by its blob, which `nuc` carries per release, and so is
+  each library under `scripts/lib/` that script sources. A script the project changed, or one whose
+  library it changed, runs as bash, and its self-test with it. A README without a release line
+  places only the documentation check, whose rule reports the line. Where `nuc check` or `nuc sense`
+  cannot place the release of the tree, such as one before v0.11.0, the script runs as bash, and its
   self-test with it. Every other refusal, such as an unreadable configuration file, fails the check;
   nothing falls back to bash for it.
 - **The self-tests skipped.** The self-test of a script pairs with it by name. A self-test whose

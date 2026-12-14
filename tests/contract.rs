@@ -4974,31 +4974,46 @@ fn gate_release(release: &str) -> nuc::config::Version {
         .unwrap_or_else(nuc::gate::newest)
 }
 
-/// Writes the template's `script` of `release` into the fixture, byte for byte, where a copy this
-/// repository holds is the blob `nuc` carries for it: the script of this repository's own
-/// `scripts/`, or a copy under `tests/gate/` named `<name>.<release>`. False, with nothing
-/// written, where `nuc` carries no blob of the script at that release. The script is excluded in
-/// `.git/info/exclude`, so that no rule reads it as a file of the tree: it cites the template's
-/// ADRs and sections, which the fixture lacks, while `nuc gate` hashes it all the same.
+/// Writes the template's `script` of `release` into the fixture, byte for byte, and each library
+/// under `scripts/lib/` it sources, where a copy this repository holds is the blob `nuc` carries
+/// for it: the file of this repository's own `scripts/`, or a copy under `tests/gate/` named
+/// `<name>.<release>`, `lib-<name>` for a library. False, with nothing written, where `nuc` carries
+/// no blob of the script at that release. Each file is excluded in `.git/info/exclude`, so that no
+/// rule reads it as a file of the tree: it cites the template's ADRs and sections, which the
+/// fixture lacks, while `nuc gate` hashes it all the same.
 fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Version) -> bool {
-    let Some(blob) = nuc::gate::template_blob(release, script) else {
+    let Some(files) = nuc::gate::template_files(release, script) else {
         return false;
     };
-    let name = script
-        .strip_prefix("scripts/")
+    for (file, blob) in files {
+        template_copy(fixture, &file, blob, release);
+    }
+    true
+}
+
+/// The name of the copies of the template's `file` under `tests/gate/`: `<name>` for
+/// `scripts/<name>.sh`, `lib-<name>` for `scripts/lib/<name>.sh`.
+fn copy_name(file: &str) -> String {
+    file.strip_prefix("scripts/")
         .and_then(|s| s.strip_suffix(".sh"))
-        .expect("a script");
+        .expect("a file under scripts/")
+        .replace('/', "-")
+}
+
+/// Writes the copy of the template's `file` whose blob is `blob` into the fixture, excluded.
+fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::config::Version) {
+    let name = copy_name(file);
     let root = support::sources::root();
-    let mut candidates = vec![root.join(script)];
+    let mut candidates = vec![root.join(file)];
     for entry in std::fs::read_dir(root.join("tests/gate")).expect("tests/gate/ is read") {
         let path = entry.expect("an entry").path();
-        let file = path
+        let copy = path
             .file_name()
             .expect("a name")
             .to_string_lossy()
             .into_owned();
-        if file
-            .strip_prefix(name)
+        if copy
+            .strip_prefix(&name)
             .is_some_and(|rest| rest.starts_with('.'))
         {
             candidates.push(path);
@@ -5006,25 +5021,25 @@ fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Versio
     }
     for candidate in candidates {
         let text = std::fs::read_to_string(&candidate).expect("a copy is read");
-        fixture.write(script, &text);
-        let hashed = fixture.git(&["hash-object", "--", script]);
+        fixture.write(file, &text);
+        let hashed = fixture.git(&["hash-object", "--", file]);
         if stdout(&hashed).trim() == blob {
             let exclude = fixture.root().join(".git/info/exclude");
             let mut text = std::fs::read_to_string(&exclude).unwrap_or_default();
-            text.push_str(&format!("/{script}\n"));
+            text.push_str(&format!("/{file}\n"));
             std::fs::create_dir_all(exclude.parent().expect("a parent")).expect("directories");
             std::fs::write(&exclude, text).expect("the exclude is written");
-            return true;
+            return;
         }
     }
     panic!(
-        "{script}: no copy is the blob {blob} nuc carries for template release v{release}; copy it \
+        "{file}: no copy is the blob {blob} nuc carries for template release v{release}; copy it \
          from the template's tag into tests/gate/{name}.v<release>, never edit it"
     );
 }
 
-/// The copies under `tests/gate/` are each a blob `nuc` carries for its script, so that a copy
-/// edited by hand, or one of a release `nuc` drops, fails here.
+/// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, so
+/// that a copy edited by hand, or one of a release `nuc` drops, fails here.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
 fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
@@ -5042,7 +5057,11 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
             .and_then(|r| nuc::config::Version::parse(&r))
             .unwrap_or_else(|| panic!("{file}: not <name>.v<major>-<minor>-<patch>"));
         let output = support::git_in(&dir, &["hash-object", "--", &file]);
-        let script = format!("scripts/{name}.sh");
+        let script = match name.strip_prefix("lib-") {
+            Some(library) => format!("scripts/lib/{library}.sh"),
+            None => format!("scripts/{name}.sh"),
+        };
+        assert_eq!(copy_name(&script), name);
         assert_eq!(
             Some(stdout(&output).trim()),
             nuc::gate::template_blob(release, &script),
@@ -5273,7 +5292,10 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
 }
 
 /// `nuc gate` executes no script of the runner's list it runs in-process or leaves to CI, and,
-/// with no bash path yet, no other one either: no canary of a stub is created.
+/// with no bash path yet, no other one either. Where `bash` and `sh` first on the `PATH` write a
+/// canary, with git still reachable, the run that checks the template's `check-docs.sh` in-process
+/// leaves no canary: neither the script nor its self-test, a stub, ran by either. The `PATH` part
+/// is for Unix alone: Windows finds a program by its `.exe`, which a stub script is not.
 /// Verifies: API-gate-runs-check-all-list, Q-7
 #[test]
 fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
@@ -5281,6 +5303,37 @@ fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
     let output = fixture.nuc(&["gate"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(ran(&fixture), Vec::<String>::new());
+    #[cfg(unix)]
+    {
+        let bin = Fixture::new("gate-canary-bin");
+        for shell in ["bash", "sh"] {
+            let canary = fixture.root().join(format!("canary-{shell}"));
+            support::write_script(
+                &bin.root().join(shell),
+                &format!("#!/bin/sh\necho ran > '{}'\nexit 1\n", canary.display()),
+            );
+        }
+        let path = std::env::join_paths(std::iter::once(bin.root().to_path_buf()).chain(
+            std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+        ))
+        .expect("a PATH");
+        let output = fixture.nuc_with(&[("PATH", path.to_str().expect("UTF-8"))], &["gate"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+        // The stubs are what that PATH runs as `bash` and `sh`, and each writes its canary.
+        for shell in ["bash", "sh"] {
+            std::process::Command::new(shell)
+                .env("PATH", &path)
+                .arg("scripts/check-docs.sh")
+                .current_dir(fixture.root())
+                .status()
+                .expect("the stub runs");
+        }
+        assert_eq!(ran(&fixture), ["bash", "sh"]);
+        for shell in ["bash", "sh"] {
+            std::fs::remove_file(fixture.root().join(format!("canary-{shell}"))).expect("removed");
+        }
+    }
     stub(&fixture, "other");
     fixture.write(
         "scripts/check-all.sh",
@@ -5774,7 +5827,8 @@ fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
 
 /// A ported script the project changed is not the template's: `nuc gate` runs it as bash, which
 /// this `nuc gate` does not do yet, and its self-test with it, so the run exits 2 naming the first
-/// of them. A check and a sensor alike; with the template's script back, both run in-process.
+/// of them. A check and a sensor alike, before the change in-process. So it is where the script is
+/// the template's but a library it sources is changed or gone.
 /// Verifies: API-gate-runs-check-all-list, Q-1
 #[test]
 fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
@@ -5811,6 +5865,73 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
                 "scripts/check-all.sh:2: '{}' runs as bash, since {script} is not the template's \
                  script of release v0.12.3, by its blob",
                 lines[0]
+            )),
+            "{script}: {err}"
+        );
+        // The template's script, a library it sources changed, and then gone.
+        fixture.write(script, &template);
+        let library = "scripts/lib/root.sh";
+        let kept = std::fs::read_to_string(fixture.root().join(library)).expect("read");
+        fixture.write(
+            library,
+            &format!("{kept}# A helper of the project's own.\n"),
+        );
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{}' runs as bash, since {library}, which {script} \
+                 sources, is not the template's library of release v0.12.3, by its blob",
+                lines[0]
+            )),
+            "{script}: {err}"
+        );
+        // The template's library, under an attribute that names a filter git would run.
+        fixture.write(library, &kept);
+        fixture.write(".gitattributes", &format!("/{library} filter=project\n"));
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "since {library}, which {script} sources, has no blob to compare: {library}: its \
+                 attributes name a filter"
+            )),
+            "{script}: {err}"
+        );
+        std::fs::remove_file(fixture.root().join(".gitattributes")).expect("removed");
+        // A library git cannot read: the other files keep their blobs, as each is then hashed
+        // alone, and this one has none. Where the user reads it all the same, as root does, the
+        // case decides nothing and is left out.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let path = fixture.root().join(library);
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000))
+                .expect("the mode is set");
+            if std::fs::read(&path).is_err() {
+                let output = fixture.nuc(&["gate"]);
+                let err = stderr(&output);
+                assert_eq!(code(&output), Some(2), "{script}: {err}");
+                assert!(
+                    err.contains(&format!(
+                        "since {library}, which {script} sources, has no blob to compare: git \
+                         cannot hash it"
+                    )),
+                    "{script}: {err}"
+                );
+            }
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))
+                .expect("the mode is set");
+        }
+        std::fs::remove_file(fixture.root().join(library)).expect("removed");
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "since {library}, which {script} sources, has no blob to compare: it is no file"
             )),
             "{script}: {err}"
         );

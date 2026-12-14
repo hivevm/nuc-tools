@@ -819,22 +819,33 @@ if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
 fi
 
-# check_blobs <list> <dir> — the pins of a list of blobs of the template's files: each line
-# '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of the
-# template, which a repository of its own in the cache fetches from the corpus's template where it
-# lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
-# that release need be pinned. TABLE_BLOBS pins the copies of the template's fixture tables under
-# scripts/fixtures/ (TEST-template-tables-alone), and GATE_BLOBS the template's scripts that
-# nuc gate runs in-process under scripts/ (API-gate-runs-check-all-list).
+# check_blobs <list> <dir> [sources] — the pins of a list of blobs of the template's files: each
+# line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of
+# the template, which a repository of its own in the cache fetches from the corpus's template where
+# it lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
+# that release need be pinned. With sources, a file may be a library, 'lib/<name>', and its line
+# names after it the libraries the file at the tag sources, 'lib/<name>' each, in the order of its
+# source lines: a library it sources that the line lacks fails, as does one the line names that it
+# does not source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
+# (TEST-template-tables-alone), and GATE_BLOBS, with sources, the template's scripts that nuc gate
+# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list).
 check_blobs() {
-  local list="$1" dir="$2" line release blob file extra at tags="$cache/.tables"
+  local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
+  local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name
+  local sourced='^[[:space:]]*(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"[[:space:]]*$'
+  [[ -n "$sources" ]] && form='^(lib/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
     read -r release blob file extra <<< "$line"
     if ! [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$blob" =~ ^[0-9a-f]{40}$ \
-      && "$file" =~ ^[A-Za-z0-9._-]+$ && -z "$extra" ]]; then
-      echo "Parity check: $list — the line '$line' is not '<release> <blob> <file>'" >&2
+      && "$file" =~ $form && "$extra" =~ $libs ]]; then
+      if [[ -n "$sources" ]]; then
+        echo "Parity check: $list — the line '$line' is not '<release> <blob> <file> [<library>...]'" >&2
+      else
+        echo "Parity check: $list — the line '$line' is not '<release> <blob> <file>'" >&2
+      fi
       exit 2
     fi
     if [[ -z "$template_url" ]]; then
@@ -853,12 +864,34 @@ check_blobs() {
     if [[ "$at" != "$blob" ]]; then
       echo "Parity check: $list — $file is not the blob $release holds at $dir/$file (${at:-none there})" >&2
       failed=1
+      continue
+    fi
+    [[ -n "$sources" ]] || continue
+    if ! text="$(cgit "$tags" cat-file blob "$at" 2> /dev/null)"; then
+      echo "Parity check: $list — $dir/$file of $release cannot be read" >&2
+      failed=1
+      continue
+    fi
+    got=""
+    while IFS= read -r src; do
+      if ! [[ "$src" =~ $sourced ]]; then
+        echo "Parity check: $list — $file of $release has a source line the harness cannot read: $src" >&2
+        failed=1
+        continue 2
+      fi
+      name="${BASH_REMATCH[2]}"
+      [[ "$file" == */* ]] && name="${file%/*}/$name"
+      got+="${got:+ }$name"
+    done < <(grep -E '^[[:space:]]*(source|\.)[[:space:]]' <<< "$text")
+    if [[ "$got" != "$extra" ]]; then
+      echo "Parity check: $list — $file of $release sources '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
+      failed=1
     fi
   done < "$list"
 }
 if ((whole)); then
   check_blobs "$TABLE_BLOBS" scripts/fixtures
-  check_blobs "$GATE_BLOBS" scripts
+  check_blobs "$GATE_BLOBS" scripts sources
 fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant
