@@ -535,8 +535,9 @@ pub fn plan(
         .collect()
 }
 
-/// What a self-test skipped in changed mode shows, as the runner words it.
-pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main; CI runs it";
+/// What a self-test skipped in changed mode prints, as the runner's `echo` writes it.
+pub const UNCHANGED: &str =
+    "skipped — neither it nor its inputs changed against main; CI runs it\n";
 
 /// Whether `script` is a self-test, as the runner's glob `scripts/test-*.sh` matches it: the
 /// one kind of script changed mode may skip.
@@ -585,16 +586,17 @@ pub fn needs_run(
     })
 }
 
-/// What a skipped self-test shows, for why it is skipped.
+/// What a skipped self-test prints, for why it is skipped, a line as the runner's `echo` writes.
 pub fn skipped(why: &str) -> String {
-    format!("skipped — {why}; CI runs it")
+    format!("skipped — {why}; CI runs it\n")
 }
 
 /// The report of a run on the standard error, as the runner words it: each check's line in the
 /// order of the list, its last line where it passed, or all it printed where it failed or the run
 /// is `verbose`; the slowest check and the seconds of the run; and that all checks passed, or
 /// which failed. Whether one failed comes with it. What a check printed stands in it byte for
-/// byte, each line ending at a line feed as `grep` reads it (Q-10).
+/// byte, each line ending at a line feed as `grep` reads it (Q-10). All it printed follows its
+/// header unchanged, with no line feed added, as the runner's `cat` passes it on.
 pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
     let mut out = Vec::new();
     let mut failed = Vec::new();
@@ -616,9 +618,6 @@ pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
         if verbose || matches!(run.verdict, Verdict::Failed(_)) {
             out.extend_from_slice(format!("\n==> {}{took_s}\n", run.label).as_bytes());
             out.extend_from_slice(printed);
-            if !printed.is_empty() && !printed.ends_with(b"\n") {
-                out.push(b'\n');
-            }
             continue;
         }
         let lines: Vec<&[u8]> = printed
@@ -868,13 +867,19 @@ mod tests {
         assert_eq!(
             text,
             "ok: Self-test — skipped — nuc gate runs scripts/a.sh in-process; CI runs it\n\
-             ok: A (2 s) — last\n\n==> B (1 s)\nwhy\n\n\
+             ok: A (2 s) — last\n\n==> B (1 s)\nwhy\n\
              Slowest: A, 2 s; the run took 3 s.\nFAILED:\n  - B\n"
         );
         let (text, failed) = report(&runs[..2], 2, true);
         let text = String::from_utf8(text).expect("UTF-8");
         assert!(!failed);
-        assert!(text.starts_with("\n==> Self-test\nskipped"), "{text}");
+        assert!(
+            text.starts_with(
+                "\n==> Self-test\nskipped — nuc gate runs scripts/a.sh in-process; CI runs it\n\
+                 \n==> A (2 s)\nfirst\nlast\n\n\n"
+            ),
+            "{text}"
+        );
         assert!(text.ends_with("All checks passed.\n"), "{text}");
     }
 

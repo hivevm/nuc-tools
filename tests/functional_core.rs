@@ -1281,67 +1281,166 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert_eq!(resolved_only(&gate), Ok(1), "src/shell/gate.rs");
 }
 
-/// How many processes the source starts, each the program it resolved: `Err` names a start of a
-/// program that is no binding of what `resolve` returned, such as a literal or a constant, which
-/// the platform's own search would find, or a literal a shell reads as its command, `-c` or `/c`.
-/// A program is resolved where `Command::new` takes a lowercase name, bound by `let Some(<name>)`
-/// from `resolve(` or from the field `found`, and every value of `found` is what `resolve(`
-/// returned.
+/// How many processes the source starts, each the program it resolved, read on its code with
+/// comments and literals dropped. `Err` names the first start or value that breaks the rule:
+/// - `Command::new` takes something other than a name, or `&` and a name, such as a literal, a
+///   constant, or a path built in place;
+/// - the function that starts the name binds it otherwise than once, by
+///   `let Some(<name>) = resolve(..) else` or `let Some(<name>) = &self.found else`, before the
+///   start: every other mention there is a use, followed by `.`, so a shadowing `let`, an
+///   assignment, or a closure's parameter is refused;
+/// - the field `found` stands other than as its type `found: Option<`, as `found: resolve(..)`
+///   that ends the field's value, or read through `&self.found`: a shorthand, a `let found`, or an
+///   assignment is refused;
+/// - a string literal reads `-c` or `/c`, which a shell reads as its command.
 fn resolved_only(source: &str) -> Result<usize, String> {
+    let code = code(source);
+    let line = |at: usize| {
+        code[at..]
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_owned()
+    };
     let mut started = 0;
-    for (at, _) in source.match_indices("Command::new(") {
-        let line = source[at..].lines().next().unwrap_or_default();
-        let rest = &source[at + "Command::new(".len()..];
+    for (at, _) in code.match_indices("Command::new(") {
+        let rest = &code[at + "Command::new(".len()..];
         let program = rest[..rest.find(')').unwrap_or(rest.len())].trim();
-        let name = program.trim_start_matches('&');
-        let lowercase = !name.is_empty()
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-            && !name.as_bytes()[0].is_ascii_digit();
-        let bound = [
-            format!("let Some({name}) = &self.found"),
-            format!("let Some({name}) = resolve("),
-        ];
-        if !lowercase
-            || !bound
-                .iter()
-                .any(|binding| source.contains(binding.as_str()))
-        {
+        let name = program.strip_prefix('&').unwrap_or(program).trim();
+        let function = words(&code[..at], "fn").last().copied().unwrap_or(0);
+        if !is_name(name) || !bound_once(&code[function..at], name) {
             return Err(format!(
-                "starts a program that is no binding of what resolve returned: {line}"
+                "starts a program that is no binding of what resolve returned: {}",
+                line(at)
             ));
         }
         started += 1;
     }
-    for (at, _) in source.match_indices("found: ") {
-        let value = &source[at + "found: ".len()..];
-        if !(value.starts_with("Option<") || value.starts_with("resolve(")) {
+    for at in words(&code, "found") {
+        let value = &code[at + "found".len()..];
+        let read = code[..at].ends_with("&self.");
+        let typed = value.starts_with(": Option<");
+        let resolved = value
+            .strip_prefix(": ")
+            .and_then(|value| after_call(value, "resolve("))
+            .is_some_and(|after| after.trim_start().starts_with([',', '}']));
+        if !(read || typed || resolved) {
             return Err(format!(
                 "sets found to what resolve did not return: {}",
-                source[at..].lines().next().unwrap_or_default()
+                line(at)
             ));
         }
     }
-    for literal in ["\"-c\"", "\"/c\"", "\"/C\""] {
-        if source.contains(literal) {
+    for literal in string_literals(source) {
+        if ["-c", "/c", "/C"].contains(&literal.as_str()) {
             return Err(format!(
-                "passes {literal}, which a shell reads as its command"
+                "passes \"{literal}\", which a shell reads as its command"
             ));
         }
     }
     Ok(started)
 }
 
+/// Whether `name` is a binding's name: lowercase letters, digits, and `_`, not led by a digit.
+fn is_name(name: &str) -> bool {
+    name.bytes().next().is_some_and(|b| !b.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Whether the function's code up to a start binds `name` once, to what `resolve` returned, and
+/// otherwise only uses it, each mention followed by `.`.
+fn bound_once(function: &str, name: &str) -> bool {
+    let mut bound = 0;
+    for at in words(function, name) {
+        let after = &function[at + name.len()..];
+        let binding = function[..at].ends_with("let Some(")
+            && after.strip_prefix(") = ").is_some_and(|value| {
+                after_call(value, "resolve(")
+                    .or_else(|| value.strip_prefix("&self.found"))
+                    .is_some_and(|after| after.starts_with(" else"))
+            });
+        if binding {
+            bound += 1;
+        } else if !after.starts_with('.') {
+            return false;
+        }
+    }
+    bound == 1
+}
+
+/// The code after a call `call...)` that `code` starts with, its parentheses balanced.
+fn after_call<'a>(code: &'a str, call: &str) -> Option<&'a str> {
+    let mut depth = 1;
+    let args = code.strip_prefix(call)?;
+    for (at, c) in args.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth == 1 => return Some(&args[at + 1..]),
+            ')' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The byte offsets where `word` stands in `code` as a whole identifier.
+fn words(code: &str, word: &str) -> Vec<usize> {
+    code.match_indices(word)
+        .map(|(at, _)| at)
+        .filter(|&at| {
+            !code[..at].chars().next_back().is_some_and(is_ident)
+                && !code[at + word.len()..].chars().next().is_some_and(is_ident)
+        })
+        .collect()
+}
+
+/// The text of each string literal of the source, outside comments, without its prefix, its
+/// hashes, and its quotes; escapes are left as written.
+fn string_literals(source: &str) -> Vec<String> {
+    let chars: Vec<char> = source.chars().collect();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some(end) = skip_comment(&chars, i).or_else(|| skip_char(&chars, i)) {
+            i = end;
+        } else if let Some(end) = skip_string(&chars, i) {
+            let literal: String = chars[i..end].iter().collect();
+            let open = literal.find('"').unwrap_or(0);
+            let close = literal.rfind('"').unwrap_or(literal.len());
+            found.push(literal[open + 1..close.max(open + 1)].to_owned());
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    found
+}
+
 #[test]
 fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
-    let resolved = "found: resolve(BASH),\nlet Some(bash) = &self.found else {};\n";
+    let field = "struct Bash { found: Option<PathBuf> }\n\
+                 fn new() -> Bash { Bash { found: resolve(BASH), } }\n";
+    let run = "fn run(&self) {\nlet Some(bash) = &self.found else { return };\n\
+               let shown = bash.display();\n";
+    let resolved = format!("{field}{run}");
     assert_eq!(
-        resolved_only(&format!("{resolved}Command::new(bash).arg(&path)")),
+        resolved_only(&format!("{resolved}Command::new(bash).arg(&path) }}")),
         Ok(1)
     );
     assert_eq!(
-        resolved_only("let Some(program) = resolve(name) else {};\nCommand::new(&program)"),
+        resolved_only(
+            "fn f() { let Some(program) = resolve(name) else { return };\nCommand::new(&program) }"
+        ),
+        Ok(1)
+    );
+    // A comment or a string literal that reads like code is no start, no value, and no shell.
+    let prose = "// the bash found: none, Command::new(BASH), \"-c\"\n\
+                 /* let bash = BASH; */ fn m() { e(\"bash not found: {x}\", '\"'); }\n";
+    assert_eq!(
+        resolved_only(&format!("{prose}{resolved}Command::new(bash) }}")),
         Ok(1)
     );
     for start in [
@@ -1351,17 +1450,29 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         "Command::new(&program)",
         "Command::new(Path::new(bash))",
         "Command::new(&bash).args([\"-c\", line])",
-        "Command::new(bash).arg(\"/c\")",
+        "Command::new(bash).arg(r#\"/c\"#)",
+        // A shadowing binding, an assignment, and a closure's parameter.
+        "let bash = BASH;\nCommand::new(bash)",
+        "let bash: &str = BASH;\nCommand::new(&bash)",
+        "bash = Path::new(BASH);\nCommand::new(bash)",
+        "[BASH].map(|bash| Command::new(bash))",
+        // A binding in another function.
+        "}\nfn other(bash: &Path) { Command::new(bash)",
     ] {
-        let source = format!("{resolved}{start}");
+        let source = format!("{resolved}{start} }}");
         assert!(resolved_only(&source).is_err(), "not found in: {source}");
     }
-    let unresolved = "found: Some(PathBuf::from(BASH)),\nlet Some(bash) = &self.found else {};\n\
-                      Command::new(bash)";
-    assert!(
-        resolved_only(unresolved).is_err(),
-        "not found in: {unresolved}"
-    );
+    for value in [
+        "fn new() -> Bash { Bash { found: Some(PathBuf::from(BASH)) } }",
+        "fn new() -> Bash { Bash { found: resolve(BASH).or(Some(PathBuf::from(BASH))) } }",
+        "fn new() -> Bash { let found = Some(PathBuf::from(BASH)); Bash { found } }",
+        "fn set(b: &mut Bash) { b.found = Some(PathBuf::from(BASH)); }",
+        "fn set(&mut self) { self.found = Some(PathBuf::from(BASH)); }",
+        "fn set(&mut self) { std::mem::swap(&mut self.found, &mut other); }",
+    ] {
+        let source = format!("{resolved}Command::new(bash) }}\n{value}");
+        assert!(resolved_only(&source).is_err(), "not found in: {source}");
+    }
 }
 
 #[test]

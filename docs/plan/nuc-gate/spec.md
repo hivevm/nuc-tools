@@ -235,11 +235,12 @@ Proposed with this plan, before implementation:
   over the absolute entries of the `PATH`, and each declared check stands in the checks workflow. It
   extends NUC-checks-are-bash §5, and waits on the specification's change of Q-7.
 
-Narrowed in the text of a proposed ADR, the accepted one left unedited:
+Superseded by a proposed ADR, proposed with ticket 05:
 
-- ARCH-rules-need-only-git, by SEC-gate-runs-declared-commands §1: the shell module of `nuc gate`
-  starts bash, the one process other than git that `src/` starts. Running a script whole as bash
-  ports no rule, so its decision stands. Its *Enforcement*'s "only git" reads with this exception.
+- ARCH-rules-need-only-git, by ARCH-rules-git-gate-runs-bash. It restates the decision unchanged
+  and adds the one exception: the shell module of `nuc gate` starts bash and the programs of the
+  declared checks, resolved as SEC-gate-runs-declared-commands §3 decides. Until its acceptance,
+  the tests cite ARCH-rules-need-only-git.
 
 Superseding ADRs due before the switch, proposed by ticket 04:
 
