@@ -108,6 +108,30 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
     Some(rest)
 }
 
+/// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
+/// one value for `action-refs`, an optional `--require` and the positional arguments for
+/// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
+/// for `tests-kept`, and none for the rest. `nuc gate` runs a sensor in-process only where it does
+/// (API-gate-runs-check-all-list §2); `--root`, which the bash takes, is no such argument.
+pub fn takes(name: &str, args: &[&str]) -> bool {
+    match name {
+        "action-refs" => match args {
+            [] => true,
+            ["--require", value] => !value.starts_with('-'),
+            _ => false,
+        },
+        "plain-rules" => {
+            let rest = args.strip_prefix(&["--require"][..]).unwrap_or(args);
+            positional(rest, 2).is_some()
+        }
+        "binding-adrs" => binding_adrs::parse(args).is_some(),
+        "review-binding" => review_binding::parse(args).is_some(),
+        "tests-kept" => positional(args, 2).is_some(),
+        "backlog" | "plan-frontier" | "revision-due" => args.is_empty(),
+        _ => false,
+    }
+}
+
 /// The reason every sensor refuses with where the caller's environment names a command git would
 /// run on a diff, a filtered file, or a hash of the working tree, which `nuc`'s git does not see
 /// (SEC-repository-commands-neutralized-in-submodules).
@@ -298,5 +322,31 @@ mod tests {
         assert_eq!(positional(&[], 0), Some(&[][..]));
         assert_eq!(positional(&["a", "b", "--x"], 2), None);
         assert_eq!(positional(&["-x"], 2), None);
+    }
+
+    #[test]
+    fn a_sensor_takes_the_arguments_its_shell_reads_and_every_sensor_is_named() {
+        for (name, args, takes) in [
+            ("action-refs", &[][..], true),
+            ("action-refs", &["--require", "sha"], true),
+            ("action-refs", &["--require", "-x"], false),
+            ("action-refs", &["--require"], false),
+            ("plain-rules", &["--require"], true),
+            ("plain-rules", &["--require", "main", "HEAD"], true),
+            ("plain-rules", &["main", "--require"], false),
+            ("binding-adrs", &["--sections"], true),
+            ("review-binding", &[], true),
+            ("review-binding", &["--root", "."], false),
+            ("tests-kept", &["main", "HEAD"], true),
+            ("tests-kept", &["a", "b", "c"], false),
+            ("backlog", &[], true),
+            ("backlog", &["x"], false),
+            ("repo-settings", &[], false),
+        ] {
+            assert_eq!(super::takes(name, args), takes, "{name} {args:?}");
+        }
+        for sensor in ALL {
+            assert!(super::takes(sensor.name, &[]), "{}", sensor.name);
+        }
     }
 }

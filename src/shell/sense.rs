@@ -47,6 +47,28 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
+    let sensed = sensed(root, name, args)?;
+    write_report(&sensed.report)?;
+    if let Some(failed) = &sensed.failed {
+        // What failed stands on the standard error, where the bash writes it, and the run exits
+        // 1, as a check with findings does.
+        let _ = io::stderr().write_all(failed);
+        return Ok(FOUND);
+    }
+    Ok(PASSED)
+}
+
+/// What a sensor reported: its report, the bash's standard output, and, where its `--require`
+/// failed, what it writes on the standard error, which may be nothing.
+pub(super) struct Sensed {
+    pub(super) report: Vec<u8>,
+    pub(super) failed: Option<Vec<u8>>,
+}
+
+/// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
+/// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
+/// through it (API-gate-runs-check-all-list §2).
+pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
@@ -67,6 +89,10 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let carried = super::template_release(&tree.root)?;
     let release = sense::release(sensor, carried).map_err(|refusal| refusal.to_string())?;
     refuse_environment(sensor.name, &tree.root)?;
+    let passed = |report| Sensed {
+        report,
+        failed: None,
+    };
     if sensor.name == action_refs::SENSOR.name {
         let require = match args {
             [] => None,
@@ -81,38 +107,32 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
             _ => return Err(super::usage()),
         };
         let outcome = action_refs(&tree, require).map_err(|refusal| refusal.to_string())?;
-        write_report(&outcome.report)?;
-        return Ok(match outcome.failed {
-            Some(failed) => {
-                // The references outside the decided form stand on the standard error, where the
-                // bash writes them, and the run exits 1, as a check with findings does.
-                let _ = io::stderr().write_all(&failed);
-                FOUND
-            }
-            None => PASSED,
+        return Ok(Sensed {
+            report: outcome.report,
+            failed: outcome.failed,
         });
     }
     if sensor.name == binding_adrs::SENSOR.name {
         let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
         let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        write_report(&report)?;
-        return Ok(PASSED);
+        return Ok(passed(report));
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
         let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        write_report(&report)?;
-        return Ok(PASSED);
+        return Ok(passed(report));
     }
     if sensor.name == plain_rules::SENSOR.name {
         let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
         let positional = sense::positional(rest, 2).ok_or_else(super::usage)?;
         let args = [flag, positional].concat();
         let outcome = plain_rules(&tree, release, &args).map_err(|refusal| refusal.to_string())?;
-        write_report(&outcome.report)?;
         // A failed `--require` writes its report on the standard output, as the bash does, and
-        // exits 1.
-        return Ok(if outcome.failed { FOUND } else { PASSED });
+        // nothing on the standard error.
+        return Ok(Sensed {
+            report: outcome.report,
+            failed: outcome.failed.then(Vec::new),
+        });
     }
     let report = match (sensor.name, args) {
         ("backlog", []) => backlog(&tree),
@@ -125,8 +145,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         _ => return Err(super::usage()),
     }
     .map_err(|refusal| refusal.to_string())?;
-    write_report(&report)?;
-    Ok(PASSED)
+    Ok(passed(report))
 }
 
 /// Not decided, `:environment`, where the caller's environment names a command git would run that

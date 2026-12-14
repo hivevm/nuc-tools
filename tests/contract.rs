@@ -4869,13 +4869,20 @@ fn branch_ready_refuses_without_a_committer() {
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
 
-/// The rule IDs of the area `docs/`, the rules of `nuc check` the documentation check maps to.
-fn docs_rules() -> Vec<&'static str> {
-    nuc::rules::ALL
+/// The rules of `nuc check` the table of `nuc gate` maps a script to, on every release.
+fn table_rules(script: &str) -> Vec<&'static str> {
+    match nuc::gate::PORTED
         .iter()
-        .map(|rule| rule.id)
-        .filter(|id| id.starts_with("docs/"))
-        .collect()
+        .find(|(ported, _)| *ported == script)
+    {
+        Some((_, nuc::gate::Port::Rules(table))) => table.iter().map(|(id, _)| *id).collect(),
+        _ => panic!("{script} maps to no rules"),
+    }
+}
+
+/// The rules of `nuc check` the documentation check maps to.
+fn docs_rules() -> Vec<&'static str> {
+    table_rules("scripts/check-docs.sh")
 }
 
 /// A tree every `docs/` rule passes, whose runner lists the documentation check and its
@@ -4978,13 +4985,19 @@ fn untimed(text: &str) -> String {
         .into_owned()
 }
 
-/// Whether a stub of the fixture's runner ran: a canary it would write stands at the root.
+/// The stubs of the fixture's runner that ran: each canary `canary-<name>` that stands at the
+/// root.
 fn ran(fixture: &Fixture) -> Vec<String> {
-    ["check-docs", "test-check-docs", "other"]
-        .into_iter()
-        .filter(|script| fixture.root().join(format!("canary-{script}")).exists())
-        .map(str::to_owned)
-        .collect()
+    let mut ran: Vec<String> = std::fs::read_dir(fixture.root())
+        .expect("the root is readable")
+        .filter_map(|entry| {
+            let name = entry.expect("an entry").file_name();
+            let name = name.to_string_lossy();
+            name.strip_prefix("canary-").map(str::to_owned)
+        })
+        .collect();
+    ran.sort();
+    ran
 }
 
 /// `nuc gate` runs the runner's list: the documentation check in-process, where `nuc.toml` turns
@@ -5194,4 +5207,404 @@ fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
         "{err}"
     );
     assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A tree whose `nuc.toml` turns on `rules`, whose README carries `release`, and whose runner
+/// holds `lines`, each script of it a stub that writes its canary if it runs, committed.
+fn gate_tree(name: &str, release: &str, rules: &[&str], lines: &[&str]) -> Fixture {
+    let quoted: Vec<String> = rules.iter().map(|id| format!("\"{id}\"")).collect();
+    let fixture = Fixture::project(
+        name,
+        &format!("minimum = \"0.0.0\"\nrules = [{}]\n", quoted.join(", ")),
+        &format!("# Fixture\n\n## Template\n\n- **Template release:** {release}\n"),
+    );
+    let mut runner = String::from("#!/usr/bin/env bash\n");
+    for line in lines {
+        runner.push_str(line);
+        runner.push('\n');
+    }
+    fixture.write("scripts/check-all.sh", &runner);
+    for line in lines {
+        let script = line
+            .split_whitespace()
+            .find_map(|word| word.strip_prefix("scripts/"))
+            .and_then(|script| script.strip_suffix(".sh"))
+            .expect("a script");
+        stub(&fixture, script);
+    }
+    fixture.commit("The runner");
+    fixture
+}
+
+/// Every mapped rule of the table of `nuc gate`.
+fn every_mapped_rule() -> Vec<&'static str> {
+    nuc::gate::PORTED
+        .iter()
+        .filter_map(|(_, port)| match port {
+            nuc::gate::Port::Rules(table) => Some(table.iter().map(|(id, _)| *id)),
+            nuc::gate::Port::Sensor(_) => None,
+        })
+        .flatten()
+        .collect()
+}
+
+/// `nuc gate` runs each script of its table in-process, the checks as their rules and the sensors
+/// with the arguments of this repository's runner, and shows each self-test as skipped with CI
+/// named: those of the scripts it runs in-process, and those of the runner and of the two branch
+/// scripts, which `nuc gate` and `nuc branch` port. Nothing runs as bash.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
+    let mut lines = Vec::new();
+    let mut in_process = Vec::new();
+    let mut skipped = Vec::new();
+    for (script, port) in nuc::gate::PORTED {
+        let name = script
+            .strip_prefix("scripts/")
+            .and_then(|s| s.strip_suffix(".sh"))
+            .expect("a script");
+        let args = match port {
+            nuc::gate::Port::Sensor("plain-rules") => " --require",
+            nuc::gate::Port::Sensor("action-refs") => " --require sha",
+            _ => "",
+        };
+        lines.push(format!("run \"Self-test {name}\" scripts/test-{name}.sh"));
+        lines.push(format!("run \"Run {name}\" {script}{args}"));
+        skipped.push((
+            format!("Self-test {name}"),
+            format!("nuc gate runs {script} in-process"),
+        ));
+        in_process.push(format!("Run {name}"));
+    }
+    for (name, command) in [
+        ("check-all", "nuc gate"),
+        ("ready-for-main", "nuc branch ready"),
+        ("drop-merged-branch", "nuc branch drop"),
+    ] {
+        lines.push(format!("run \"Self-test {name}\" scripts/test-{name}.sh"));
+        skipped.push((
+            format!("Self-test {name}"),
+            format!("{command} ports scripts/{name}.sh"),
+        ));
+    }
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let fixture = gate_tree("gate-every", "unreleased", &every_mapped_rule(), &lines);
+    let output = fixture.nuc(&["gate", "--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_ne!(code(&output), Some(2), "{err}");
+    assert!(!err.contains("runs as bash"), "{err}");
+    for label in &in_process {
+        assert!(
+            err.contains(&format!("\n==> {label} (N s)\n")),
+            "{label}: {err}"
+        );
+    }
+    for (label, why) in &skipped {
+        assert!(
+            err.contains(&format!("\n==> {label}\nskipped — {why}; CI runs it\n")),
+            "{label}: {err}"
+        );
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A sensor's line with `--require sha` is a check: where a reference is on no SHA, it fails and
+/// shows all it printed, the references on a major tag among them, as the runner shows a failed
+/// check. Without `--require`, the sensor passes and shows its first line, the headline of
+/// `nuc sense`, and how many more lines it has.
+/// Verifies: API-gate-runs-check-all-list, SEC-actions-pinned-by-sha
+#[test]
+fn gate_fails_a_required_sha_and_shows_a_sensor_by_its_headline() {
+    let fixture = gate_tree(
+        "gate-action-refs",
+        "v0.12.0",
+        &["docs/template-release"],
+        &[
+            "run \"Action references sensor\" scripts/sensor-action-refs.sh",
+            "run \"Action references check\" scripts/sensor-action-refs.sh --require sha",
+        ],
+    );
+    fixture.write(
+        ".github/workflows/ci.yml",
+        "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n",
+    );
+    fixture.commit("A workflow on a major tag");
+    let sensed = stdout(&fixture.nuc(&["sense", "action-refs"]));
+    let shown: Vec<&str> = sensed.lines().filter(|l| !l.trim().is_empty()).collect();
+    let more = match shown.len() - 1 {
+        0 => String::new(),
+        1 => " (+1 line; --verbose shows them)".to_owned(),
+        n => format!(" (+{n} lines; --verbose shows them)"),
+    };
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    assert!(
+        err.starts_with(&format!(
+            "sensor: Action references sensor (N s) — {}{more}\n\n==> Action references check \
+             (N s)\n",
+            shown[0]
+        )),
+        "{err}"
+    );
+    assert!(
+        err.contains("is on a major tag, not on a commit SHA"),
+        "{err}"
+    );
+    assert!(
+        err.ends_with("FAILED:\n  - Action references check\n"),
+        "{err}"
+    );
+    fixture.write(
+        "scripts/check-all.sh",
+        "run \"Action references sensor\" scripts/sensor-action-refs.sh\n",
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(err.ends_with("All checks passed.\n"), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// The runner's line of the review-binding sensor passes no hand-off: `nuc gate` shows the report
+/// `nuc sense review-binding` gives without one, which is the bash's.
+/// Verifies: API-gate-runs-check-all-list, API-sensor-cores-ask-the-shell
+#[test]
+fn gate_shows_the_review_binding_report_without_a_hand_off() {
+    let fixture = gate_tree(
+        "gate-review-binding",
+        "v0.12.0",
+        &["docs/template-release"],
+        &["run \"Review binding sensor\" scripts/sensor-review-binding.sh"],
+    );
+    review_branch(&fixture);
+    let sensed = fixture.nuc(&["sense", "review-binding"]);
+    assert_eq!(code(&sensed), Some(0), "{}", stderr(&sensed));
+    let report = stdout(&sensed);
+    assert!(report.lines().count() > 1, "{report}");
+    let output = fixture.nuc(&["gate", "--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(&format!("\n==> Review binding sensor (N s)\n{report}\n")),
+        "{err}"
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    let first = report.lines().next().expect("a headline");
+    assert!(
+        err.starts_with(&format!("sensor: Review binding sensor (N s) — {first} (+")),
+        "{err}"
+    );
+}
+
+/// The Dev Container check of v0.11.1 has no rule `devcontainer/nuc`, which the table names from
+/// v0.12.0 on: on such a tree, `nuc gate` runs the check in-process without it turned on, and
+/// reports nothing of it. On a tree of v0.12.0 the same `nuc.toml` leaves the check to the bash.
+/// The hooks pin check has no rule before v0.12.0, so its line runs as bash there.
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+#[test]
+fn gate_runs_a_check_in_process_without_a_rule_its_release_lacks() {
+    let mut rules = table_rules("scripts/check-devcontainer.sh");
+    rules.retain(|id| *id != "devcontainer/nuc");
+    let lines = [
+        "run \"Dev Container self-test\" scripts/test-check-devcontainer.sh",
+        "run \"Dev Container\" scripts/check-devcontainer.sh",
+    ];
+    let fixture = gate_tree("gate-release-lacks", "v0.11.1", &rules, &lines);
+    let output = fixture.nuc(&["gate", "--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_ne!(code(&output), Some(2), "{err}");
+    assert!(err.contains("\n==> Dev Container (N s)\n"), "{err}");
+    assert!(
+        !stdout(&output).contains("devcontainer/nuc"),
+        "{}",
+        stdout(&output)
+    );
+    assert!(
+        err.contains("\n==> Dev Container self-test\nskipped — nuc gate runs scripts/check-devcontainer.sh in-process; CI runs it\n"),
+        "{err}"
+    );
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n## Template\n\n- **Template release:** v0.12.0\n",
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "nuc.toml leaves the rule 'devcontainer/nuc' of scripts/check-devcontainer.sh off"
+        ),
+        "{err}"
+    );
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n## Template\n\n- **Template release:** v0.11.1\n",
+    );
+    fixture.write(
+        "scripts/check-all.sh",
+        "run \"Hooks pin\" scripts/check-hooks.sh\n",
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "scripts/check-all.sh:1: 'run \"Hooks pin\" scripts/check-hooks.sh' runs as bash, since \
+             scripts/check-hooks.sh of template release v0.11.1, which the tree carries, has no \
+             rule nuc ports"
+        ),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// On a tree before v0.11.0, which `nuc check` and `nuc sense` cannot place, neither a check nor a
+/// sensor runs in-process: each would run as bash, which this `nuc gate` does not do yet, and the
+/// run exits 2 naming the line. Without a README, `nuc sense` reports as the newest release where
+/// `nuc check` refuses: the sensor runs in-process there, and the check does not.
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+#[test]
+fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() {
+    for (line, why) in [
+        (
+            "run \"Traceability\" scripts/check-traceability.sh",
+            "nuc check cannot place the template release the tree carries, which \
+             scripts/check-traceability.sh checks as",
+        ),
+        (
+            "run \"Backlog sensor\" scripts/sensor-backlog.sh",
+            "nuc sense cannot place the template release the tree carries, which \
+             scripts/sensor-backlog.sh reports as",
+        ),
+        (
+            "run \"Action references check\" scripts/sensor-action-refs.sh --require sha",
+            "nuc sense cannot place the template release the tree carries, which \
+             scripts/sensor-action-refs.sh reports as",
+        ),
+    ] {
+        let fixture = gate_tree(
+            "gate-before",
+            "v0.10.0",
+            &table_rules("scripts/check-traceability.sh"),
+            &[line],
+        );
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{line}: {err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{line}' runs as bash, since {why}"
+            )),
+            "{line}: {err}"
+        );
+        assert!(err.trim_end().ends_with("not decided"), "{err}");
+        assert_eq!(stdout(&output), "");
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+        std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
+        let output = fixture.nuc(&["gate"]);
+        let err = untimed(&stderr(&output));
+        if line.contains("check-traceability") {
+            assert_eq!(code(&output), Some(2), "{line}: {err}");
+            assert!(err.contains("nuc check cannot place"), "{line}: {err}");
+        } else {
+            assert_ne!(code(&output), Some(2), "{line}: {err}");
+            assert!(!err.contains("runs as bash"), "{line}: {err}");
+        }
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// A script with one mapped rule turned off runs as bash, which this `nuc gate` does not do yet:
+/// the run exits 2 naming the line, whichever check it is.
+/// Verifies: API-gate-runs-check-all-list, Q-6
+#[test]
+fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
+    for script in [
+        "scripts/check-traceability.sh",
+        "scripts/check-devcontainer.sh",
+        "scripts/check-hooks.sh",
+    ] {
+        let mut rules = table_rules(script);
+        let off = rules.remove(rules.len() - 1);
+        let line = format!("run \"Check\" {script}");
+        let fixture = gate_tree("gate-one-off", "v0.12.0", &rules, &[&line]);
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{line}' runs as bash, since nuc.toml leaves the rule \
+                 '{off}' of {script} off"
+            )),
+            "{script}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor in-process with the
+/// refusal of `nuc.toml`, and the run exits 1: nothing runs as bash for it.
+/// Verifies: API-gate-runs-check-all-list, API-config-refusals-keyed
+#[test]
+fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
+    let mut rules = docs_rules();
+    rules.push("docs/no-such-rule");
+    let fixture = gate_tree(
+        "gate-unknown-rule",
+        "v0.12.0",
+        &rules,
+        &[
+            "run \"Documentation consistency\" scripts/check-docs.sh",
+            "run \"Backlog sensor\" scripts/sensor-backlog.sh",
+        ],
+    );
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(!err.contains("runs as bash"), "{err}");
+    for label in ["Documentation consistency", "Backlog sensor"] {
+        let block = format!("\n==> {label} (N s)\nnuc: ");
+        let at = err.find(&block).unwrap_or_else(|| panic!("{label}: {err}"));
+        let refusal = err[at + block.len()..].lines().next().expect("a refusal");
+        assert!(refusal.ends_with("[config/toml:unknown]"), "{label}: {err}");
+    }
+    assert!(
+        err.ends_with("FAILED:\n  - Documentation consistency\n  - Backlog sensor\n"),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// The shell lint and its self-test never run in-process, even with `shell/mode` turned on: they
+/// run as bash, which this `nuc gate` does not do yet, and the run exits 2 naming the line.
+/// Verifies: API-gate-runs-check-all-list, ARCH-rules-need-only-git
+#[test]
+fn gate_never_runs_the_shell_lint_in_process() {
+    for (line, script) in [
+        (
+            "run \"Shell lint\" scripts/check-shell.sh",
+            "scripts/check-shell.sh",
+        ),
+        (
+            "run \"Shell lint self-test\" scripts/test-check-shell.sh",
+            "scripts/test-check-shell.sh",
+        ),
+    ] {
+        let fixture = gate_tree("gate-shell", "v0.12.0", &["shell/mode"], &[line]);
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{line}' runs as bash, since nuc gate runs {script} \
+                 in-process nowhere"
+            )),
+            "{err}"
+        );
+        assert!(!err.contains("==>") && !err.contains("ok:"), "{err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
 }

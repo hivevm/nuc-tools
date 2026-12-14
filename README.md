@@ -136,17 +136,20 @@ minimum holds like a release's.
   ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--verbose]` runs the list of `scripts/check-all.sh`, its `run` lines in their order
-  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs
-  `scripts/check-docs.sh` in-process as the `docs/` rules of `nuc check`, where `nuc.toml` turns
-  on every one of them, and skips its self-test, which CI runs. The findings stand on the standard
-  output as `nuc check` writes them. Each check's line, the slowest check, and the summary stand on
-  the standard error; with `--verbose`, all each check printed. It exits 0 when every check
-  passes, 1 when one fails, and 2 where it cannot decide: an unknown argument, no
-  `scripts/check-all.sh`, a `run` line it cannot read, or a line it would run as bash, which this
-  release does not do yet. Such a line is one of a script it does not port, or of the
-  documentation check where `nuc.toml` leaves a `docs/` rule off or `nuc check` cannot place the
-  template release of the tree, as one before v0.11.0 or without a README. It executes nothing but
-  git.
+  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs the
+  documentation, traceability, Dev Container, and hooks pin checks in-process as their rules of
+  `nuc check`, where `nuc.toml` turns on every rule the check's script of the tree's template
+  release has, and the eight sensors of `nuc sense` with the line's arguments. It skips the
+  self-test of each, and those of the runner and of the two branch scripts, which CI runs. The
+  findings stand on the standard output as `nuc check` writes them. Each check's line, the slowest
+  check, and the summary stand on the standard error, a sensor by its first line; with
+  `--verbose`, all each check printed. It exits 0 when every check passes, 1 when one fails, a
+  check whose `nuc.toml` cannot be read among them, and 2 where it cannot decide: an unknown
+  argument, no `scripts/check-all.sh`, a `run` line it cannot read, or a line it would run as
+  bash, which this release does not do yet. Such a line is one of a script it does not port, such
+  as the shell lint; of a check where `nuc.toml` leaves a rule off or `nuc check` cannot place the
+  template release of the tree, as one before v0.11.0 or without a README; or of a sensor on a
+  tree before v0.11.0. It executes nothing but git.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures

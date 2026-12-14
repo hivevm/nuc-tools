@@ -113,7 +113,8 @@ and every project pays for the template's own tests.
   the declared checks (API-gate-runs-check-all-list §1).
 - **The mapping.** Each script of the list maps to how `nuc gate` runs it: in-process as `nuc
   check` rules or a `nuc sense` sensor, as bash, or not at all where its self-test goes to CI. The
-  table of every script stands in ticket 02, which builds it. In short:
+  table `PORTED` of `src/gate.rs`, which ticket 02 built, names each script run in-process. In
+  short:
   - in-process: the documentation, traceability, Dev Container, and hook-pin checks, and the
     eight sensors that need only git;
   - their self-tests, and those of the runner and of the readiness and drop scripts, go to CI;

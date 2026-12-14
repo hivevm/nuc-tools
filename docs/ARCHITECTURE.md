@@ -248,15 +248,18 @@ golden path and the test pattern an agent copies from are named here.
   ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)): its list, the `run` lines
   of `scripts/check-all.sh` read through `docs_check_lists::run_line`, the reading of the rule
   `docs/check-lists`, a line the bash would run otherwise than so read refused as not decided; its
-  plan, from the table `PORTED` of the scripts it runs in-process, each mapped to an area of the
-  rules of `nuc check`, `scripts/check-docs.sh` to `docs/` so far; and the report of a run on the
-  standard error, worded as the runner words it. A script runs in-process where `nuc check` can
-  place the release the tree carries and `nuc.toml` turns on every rule it maps to, and the
-  self-test of a script a line runs in-process is skipped with CI named. Every other
-  line would run as bash, which this `nuc gate` does not do yet: the first ends the run not
-  decided before any check runs. `shell::gate` reads the runner and `nuc.toml` through the `Tree`,
-  runs each check of the plan in-process, one after another, through the run `nuc check` makes,
-  and prints its findings on the standard output. It executes nothing but git.
+  plan, from the table `PORTED` of the scripts it runs in-process, each check mapped to its rules
+  with the template release from which its script has each, and each sensor to its name in `nuc
+  sense`; and the report of a run on the standard error, worded as the runner words it. A check runs
+  in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
+  rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
+  not needed, and `sense::takes` accepts the line's arguments. The self-test of a script a line runs
+  in-process is skipped with CI named, and so are those of the runner and of the two branch scripts.
+  Every other line would run as bash, which this `nuc gate` does not do yet: the first ends the run
+  not decided before any check runs. `shell::gate` reads the runner and `nuc.toml` through the
+  `Tree`, runs each check of the plan in-process, one after another, through the run `nuc check`
+  makes or the one `shell::sense::sensed` makes for `nuc sense`, and prints the findings on the
+  standard output. It executes nothing but git.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,

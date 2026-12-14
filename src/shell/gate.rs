@@ -1,18 +1,18 @@
 //! `nuc gate` (API-gate-runs-check-all-list): reads the runner's list and `nuc.toml`, has the core
-//! plan the run, runs each check of the plan in-process, one after another, prints the findings on
-//! the standard output and the core's report on the standard error, and exits 0, 1, or 2. It
-//! executes nothing but git.
+//! plan the run, runs each check of the plan in-process, one after another, as `nuc check` rules
+//! or a `nuc sense` sensor, prints the findings on the standard output and the core's report on the
+//! standard error, and exits 0, 1, or 2. It executes nothing but git.
 
 use std::env;
 use std::time::Instant;
 
 use crate::config;
 use crate::format::Format;
-use crate::gate::{self, How, Ran, Verdict};
+use crate::gate::{self, How, Placed, Ran, Verdict};
 use crate::rules;
 
 use super::tree::Tree;
-use super::{FOUND, PASSED, git, running};
+use super::{FOUND, PASSED, git, running, sense};
 
 /// `nuc gate [--verbose]` in the repository `nuc` runs in.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
@@ -45,7 +45,28 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let mut runs = Vec::new();
     for check in plan {
         let (seconds, verdict) = match check.how {
-            How::Skipped(script) => (None, Verdict::Skipped(gate::skipped(&script))),
+            How::Skipped(why) => (None, Verdict::Skipped(gate::skipped(&why))),
+            How::Sense(name, args) => {
+                let start = Instant::now();
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                // The report is no finding: it stands in the check's output alone, with what a
+                // failed `--require` writes on the standard error after it, as the runner holds
+                // both.
+                let verdict = match sense::sensed(root.clone(), name, &args) {
+                    Ok(sense::Sensed { report, failed }) => {
+                        let mut printed = String::from_utf8_lossy(&report).into_owned();
+                        match failed {
+                            Some(failed) => {
+                                printed.push_str(&String::from_utf8_lossy(&failed));
+                                Verdict::Failed(printed)
+                            }
+                            None => Verdict::Passed(printed),
+                        }
+                    }
+                    Err(why) => Verdict::Failed(format!("nuc: {why}\n")),
+                };
+                (Some(start.elapsed().as_secs()), verdict)
+            }
             How::InProcess(rules) => {
                 let start = Instant::now();
                 let verdict = match super::checked(root.clone(), |id| rules.contains(&id)) {
@@ -67,6 +88,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             label: check.label,
             seconds,
             verdict,
+            sensor: check.sensor,
         });
     }
     let (report, failed) = gate::report(&runs, started.elapsed().as_secs(), verbose);
@@ -74,18 +96,22 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     Ok(if failed { FOUND } else { PASSED })
 }
 
-/// Whether `nuc check` can place the template release the tree carries: a README, and no release
-/// before the earliest whose checks this `nuc` ports. A README without a release line is placed,
-/// since every `docs/` rule is on where the documentation check runs in-process, the Template
-/// release rule among them, and the rules then report what every release reports. A README that
-/// cannot be read is placed, and the check in-process fails on it.
-fn placed(tree: &Tree) -> bool {
+/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the newest
+/// release `nuc` knows where the README names none or `unreleased`, as `nuc sense` reports for it,
+/// and the rules then report what every release reports; nowhere for `nuc check` without a
+/// README; and nowhere before the earliest release whose checks this `nuc` ports. A README that
+/// cannot be read is placed at the newest release, and the check in-process fails on it.
+fn placed(tree: &Tree) -> Placed {
+    let newest = *rules::RELEASES.last().expect("nuc knows a release");
     match tree.read_checked(&tree.root.join("README.md")) {
-        Ok(None) => false,
-        Ok(Some(readme)) => !matches!(
-            rules::docs_template_release::carried(&readme),
-            Some(rules::Carried::Release(release)) if release < super::EARLIEST_RELEASE
-        ),
-        Err(_) => true,
+        Ok(None) => Placed::NoReadme,
+        Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
+            Some(rules::Carried::Release(release)) if release < super::EARLIEST_RELEASE => {
+                Placed::Before
+            }
+            Some(rules::Carried::Release(release)) => Placed::At(release),
+            Some(rules::Carried::Unreleased) | None => Placed::At(newest),
+        },
+        Err(_) => Placed::At(newest),
     }
 }
