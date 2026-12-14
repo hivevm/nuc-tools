@@ -118,6 +118,16 @@ bash.
    - `NUC_GATE_LOCK` may name another place. That place is the user's own choice.
    - A run started beneath the holder inherits `NUC_GATE_LOCK_HOLDER` and takes no lock.
    - `nuc gate` reads none of the variables `CHECK_ALL_` of the runner.
+   - The lock is released when its run ends. `nuc gate` must not delete the file it locks.
+     Deleting it lets a second run lock a new file while the first holds the old one. Windows
+     refuses the delete.
+   - `nuc gate` must not handle a signal. A stop works without it:
+     - Ctrl-C in a terminal reaches `nuc gate` and its scripts at once, as one foreground process
+       group.
+     - The operating system releases the lock when `nuc gate` ends, however it ends.
+     - The next run takes over the `pid` file a run left behind, and says so.
+   - A TERM sent to `nuc gate` alone, such as by `kill <pid>` or `timeout`, leaves its running
+     scripts running. A forced end on Windows does the same.
 7. **Output.** Each finding of a check `nuc gate` runs in-process stands on the standard output, in
    the line form of [API-command-line-declares-checks](API-command-line-declares-checks.md).
    Everything else stands on the standard error: each check's line in the order of the list, the
@@ -198,6 +208,12 @@ None.
 - **Move the self-tests of the ported scripts out of `scripts/check-all.sh`.** The rule of the
   three lists needs each script the workflows run in `scripts/check-all.sh`. Skipping them in
   `nuc gate` keeps the list whole and still spares the local gate.
+- **Catch TERM, INT, and HUP through FFI (`signal` and `kill`), and stop each script as the
+  runner's trap does.** It closes the gap of a TERM to `nuc gate` alone. But it puts `unsafe` and a
+  foreign block into `src/`. A crate such as `libc` or `signal-hook` reaches a process, which
+  [OPS-crates-pass-deny-and-audit §1](OPS-crates-pass-deny-and-audit.md) refuses. A handler set
+  by `signal` also catches a signal ignored at the start, as under `nohup`. The runner's trap
+  leaves such a signal ignored, so that run goes on.
 - **Compare by the existing parity harness alone.** It compares each rule, not the runner. The
   selection by `--changed`, the skips, and the exit code are the runner's, and only a comparison
   of the runner holds them.
@@ -209,6 +225,8 @@ None.
 - [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md) and
   [TEST-hook-scenarios-on-bash-hooks](TEST-hook-scenarios-on-bash-hooks.md): how this repository
   holds a port to its bash.
+- POSIX, *Shell Command Language*, `trap`: a signal ignored on entry to a non-interactive shell
+  cannot be trapped or reset.
 - `scripts/check-all.sh` of template release v0.12.3: its options, its lock, its job control, and
   its summary lines, which `nuc gate` follows.
 
@@ -242,6 +260,10 @@ None.
   this repository's build and parity among them.
 - Negative: a run of `scripts/check-all.sh` and a run of `nuc gate` no longer exclude each other.
   Their locks lie in different places, so both may run at once and overload the machine.
+- Negative: the lock is per repository, where the runner's lock is per user and machine. Two
+  clones, or two repositories, run their gates at once and may overload the machine.
+- Negative: `nuc gate` handles no signal. A TERM sent to it alone, as `timeout` sends, ends it
+  and leaves its running scripts running.
 - Negative: `nuc gate` prints its check lines and its summary on the standard error, where the
   runner prints them on the standard output. A caller that reads the runner's standard output
   reads the standard error of `nuc gate`.

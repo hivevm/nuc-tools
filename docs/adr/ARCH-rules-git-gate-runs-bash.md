@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-14
 - **Deciders:** Markus Brigl
-- **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the processes `src/shell/` spawns, and the cases `tests/tables.cases` lists as not ported
+- **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the processes `src/shell/` spawns, `unsafe` and foreign functions in `src/`, and the cases `tests/tables.cases` lists as not ported
 - **Supersedes:** [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md)
 
 ## Context
@@ -68,6 +68,8 @@ to the bash.
    It must start only a program it resolved, as
    [SEC-gate-runs-declared-commands §3](SEC-gate-runs-declared-commands.md) decides. A script that
    `nuc gate` runs whole as bash ports no rule, so the bash keeps deciding it.
+7. **No foreign function.** No module of `src/` may use `unsafe` or declare an `extern` block.
+   A foreign `system`, `execve`, or `posix_spawn` would start a process past clauses 5 and 6.
 
 **Out of scope:**
 
@@ -136,6 +138,9 @@ None.
   - only `src/shell/git.rs` and `src/shell/gate.rs` name `std::process::Command`;
   - `src/shell/git.rs` starts git alone;
   - `src/shell/gate.rs` starts only a name its function binds once to what `resolve` returned.
+- The structural test `tests/functional_core.rs` refuses the word `unsafe` and the word `extern`
+  in the code of every file of `src/` (clause 7). It cites this ADR before its acceptance, since
+  no other ADR states the clause.
 - `tests/tables.rs` checks that each case of `shell/bash-floor` and `shell/root` stands in
   `tests/tables.cases` as not ported (clause 4).
 - `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker from
