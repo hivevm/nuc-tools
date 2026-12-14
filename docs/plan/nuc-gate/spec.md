@@ -123,7 +123,7 @@ and every project pays for the template's own tests.
 - **A check in-process.** It runs in-process only where the configuration file turns on every rule
   its bash script of the carried release has. A sensor needs no rule; it runs in-process where
   `nuc sense` ports it with the line's arguments. Where `nuc check` or `nuc sense` cannot place
-  the release of the tree, such as one before v0.5.0, the script runs as bash, and its self-test
+  the release of the tree, such as one before v0.11.0, the script runs as bash, and its self-test
   with it. Every other refusal, such as an unreadable configuration file, fails the check; nothing
   falls back to bash for it.
 - **The self-tests skipped.** The self-test of a script pairs with it by name. A self-test whose

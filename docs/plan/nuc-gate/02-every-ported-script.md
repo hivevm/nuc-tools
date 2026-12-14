@@ -12,8 +12,8 @@ in-process.
 
 The table names the rules of each check per template release, as its bash script of that release has
 them; `docs/inherited-adrs` and `docs/no-draft-on-main`, for one, are absent from some. Where `nuc
-check` or `nuc sense` cannot place the release of the tree, such as one before v0.5.0, the script is
-not run in-process; from ticket 05 on it runs as bash, and its self-test with it. Every other
+check` or `nuc sense` cannot place the release of the tree, such as one before v0.11.0, the script
+is not run in-process; from ticket 05 on it runs as bash, and its self-test with it. Every other
 refusal, such as an unreadable `nuc.toml`, a minimum above the running `nuc`, or an unknown rule,
 fails the check and falls back to nothing. A self-test pairs with its script as `test-<name>.sh`
 with `<name>.sh`.
@@ -58,7 +58,7 @@ and the sensor's report without it is what the runner shows.
   runs, then it shows the report the bash shows without one.
 - [ ] Given a tree of a release that lacks a rule the table names for a later one, when `nuc
   gate` runs, then it runs the check in-process without that rule turned on.
-- [ ] Given a tree whose release `nuc check` cannot place, such as one before v0.5.0, when `nuc
+- [ ] Given a tree whose release `nuc check` cannot place, such as one before v0.11.0, when `nuc
   gate` runs, then the script is not run in-process and the run exits 2 naming the line.
 - [ ] Given a script with one mapped rule turned off, when `nuc gate` runs, then that script is not
   run in-process and the run exits 2 naming the line.

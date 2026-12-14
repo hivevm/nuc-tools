@@ -145,7 +145,7 @@ minimum holds like a release's.
   `scripts/check-all.sh`, a `run` line it cannot read, or a line it would run as bash, which this
   release does not do yet. Such a line is one of a script it does not port, or of the
   documentation check where `nuc.toml` leaves a `docs/` rule off or `nuc check` cannot place the
-  template release of the tree, as one before v0.5.0 or without a README. It executes nothing but
+  template release of the tree, as one before v0.11.0 or without a README. It executes nothing but
   git.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]

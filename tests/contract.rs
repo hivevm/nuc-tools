@@ -5110,7 +5110,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
 fn gate_on_a_tree_nuc_check_cannot_decide_runs_the_check_as_bash_and_is_not_decided() {
     let fixture = gate_fixture("gate-unplaced", "");
     for readme in [
-        Some("# Fixture\n\n## Template\n\n- **Template release:** v0.4.0\n"),
+        Some("# Fixture\n\n## Template\n\n- **Template release:** v0.10.0\n"),
         None,
     ] {
         match readme {

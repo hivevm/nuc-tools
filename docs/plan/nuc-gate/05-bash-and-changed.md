@@ -13,7 +13,7 @@ as the runner decides. A check skipped in changed mode shows no time. Still one 
 - [ ] Given a fixture whose runner lists a stub script that passes and one that fails, when `nuc
   gate` runs, then it exits 1, shows the passing one's last line, and names the failing one with
   its whole output.
-- [ ] Given a tree whose release `nuc check` cannot place, such as one before v0.5.0, when `nuc
+- [ ] Given a tree whose release `nuc check` cannot place, such as one before v0.11.0, when `nuc
   gate` runs, then the ported script and its self-test run as bash.
 - [ ] Given a ported script with one mapped rule turned off, when `nuc gate` runs, then the script
   runs as bash and its self-test is not skipped.
