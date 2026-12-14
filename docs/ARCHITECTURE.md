@@ -34,6 +34,7 @@ runs as a hook, or CI. What crosses its boundary:
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
   trees in the git directory, and the merge driver writes the merged index over ours, after git
   merged the prose in a scratch directory it makes fresh in the git directory and removes. `nuc
+  gate` writes its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc
   upgrade` writes and deletes files of the working tree, and nothing else: no index, no ref, no
   commit. `nuc branch` prints on the standard output what the script it ports prints there, and
   changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
@@ -263,9 +264,15 @@ golden path and the test pattern an agent copies from are named here.
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
   its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
   `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
-  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs each check of
-  the plan, one after another: in-process through the run `nuc check` makes or the one
-  `shell::sense::sensed` makes for `nuc sense`, its findings on the standard output, or as bash. It
+  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks
+  of the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process
+  on a thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for
+  `nuc sense`, or as bash; the findings and the report follow the order of the list. While it
+  runs, it holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names,
+  whose file the platform locks and releases when the process ends, with the holder's process id
+  beside it; a run beneath the holder takes none. On Unix it catches TERM, INT, and HUP through
+  the C library's `signal`, sends each script still running a TERM by `kill`, waits for it, and
+  ends by the signal; the structural test holds those two as the only foreign functions. It
   is the one module of `nuc` that spawns a process other than git
   ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root,

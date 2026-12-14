@@ -6566,3 +6566,410 @@ fn gate_fails_a_check_whose_bash_cannot_be_started() {
     );
     assert!(err.ends_with("FAILED:\n  - Stub\n"), "{err}");
 }
+
+/// `nuc gate` on the fixture with bash on its `PATH`, as [`gate`] runs it, and the variables
+/// given.
+fn gate_env(fixture: &Fixture, vars: &[(&str, &str)], args: &[&str]) -> std::process::Output {
+    let mut command = vec!["gate"];
+    command.extend_from_slice(args);
+    let mut all = vec![("PATH", gate_path(fixture))];
+    all.extend(vars.iter().map(|(k, v)| (*k, (*v).to_owned())));
+    let all: Vec<(&str, &str)> = all.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    fixture.nuc_with(&all, &command)
+}
+
+/// The `PATH` of [`gate`] with bash: git alone, then the directory of bash.
+fn gate_path(fixture: &Fixture) -> String {
+    std::env::join_paths([support::git_alone(fixture), bash_dir()])
+        .expect("a PATH")
+        .into_string()
+        .expect("UTF-8")
+}
+
+/// The lock's directory `nuc gate` takes by default: `nuc-gate.lock` in the common git directory,
+/// as git spells it.
+fn default_lock(fixture: &Fixture) -> std::path::PathBuf {
+    let common = stdout(&fixture.git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]));
+    std::path::PathBuf::from(common.trim_end()).join("nuc-gate.lock")
+}
+
+/// A lock held as a run of `nuc gate` holds it: the platform's lock on `lock` in the directory,
+/// and `pid` naming the holder. Dropped, it is released as a run releases it.
+struct HeldLock {
+    dir: std::path::PathBuf,
+    _file: std::fs::File,
+}
+
+impl HeldLock {
+    fn new(dir: &std::path::Path, pid: u32) -> Self {
+        std::fs::create_dir_all(dir).expect("the lock's directory");
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(dir.join("lock"))
+            .expect("the lock's file");
+        file.lock().expect("the lock is taken");
+        std::fs::write(dir.join("pid"), format!("{pid}\n")).expect("the holder");
+        Self {
+            dir: dir.to_path_buf(),
+            _file: file,
+        }
+    }
+}
+
+impl Drop for HeldLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.dir.join("pid"));
+    }
+}
+
+/// `nuc gate` started on the fixture with bash on its `PATH` and the variables given, its standard
+/// error piped and read line by line on a thread: the child and the lines as they come.
+fn gate_started(
+    fixture: &Fixture,
+    vars: &[(&str, &str)],
+) -> (std::process::Child, std::sync::mpsc::Receiver<String>) {
+    use std::io::BufRead;
+    let mut child = support::cleared(&mut std::process::Command::new(support::NUC))
+        .current_dir(fixture.root())
+        .env("PATH", gate_path(fixture))
+        .envs(vars.iter().copied())
+        .arg("gate")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("nuc runs");
+    let err = child.stderr.take().expect("piped");
+    let (send, lines) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::BufReader::new(err).lines() {
+            let Ok(line) = line else { break };
+            if send.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    (child, lines)
+}
+
+/// The lines of the standard error up to and with the first that holds `wanted`, waiting at
+/// most a minute for it; the lines read where it never came.
+fn until(
+    lines: &std::sync::mpsc::Receiver<String>,
+    wanted: &str,
+) -> Result<Vec<String>, Vec<String>> {
+    let mut seen = Vec::new();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+        match lines.recv_timeout(left) {
+            Ok(line) => {
+                let found = line.contains(wanted);
+                seen.push(line);
+                if found {
+                    return Ok(seen);
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    Err(seen)
+}
+
+/// `nuc gate` runs its checks side by side, as many at once as `NUC_GATE_JOBS` says, and shows
+/// them in the order of the list: a first check that waits for the second to have run sees it
+/// with 4 at once, and not with 1, which runs them one after another; the output is the same,
+/// in the order of the list, though the first ends last with 4.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_shows_its_checks_in_the_order_of_the_list_whatever_the_job_count() {
+    let fixture = bash_tree(
+        "gate-jobs",
+        &[
+            (
+                "First",
+                "first",
+                "while ((SECONDS < 3)); do\n  [[ -e marker-second ]] && { : > overlap; break; }\n\
+                 done\necho first\n",
+            ),
+            ("Second", "second", ": > marker-second\necho second\n"),
+            ("Third", "third", "echo third\n"),
+        ],
+    );
+    let mut shown = Vec::new();
+    for jobs in ["4", "1"] {
+        for file in ["overlap", "marker-second"] {
+            let _ = std::fs::remove_file(fixture.root().join(file));
+        }
+        let output = gate_env(&fixture, &[("NUC_GATE_JOBS", jobs)], &[]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{jobs}: {err}");
+        assert_eq!(
+            fixture.root().join("overlap").exists(),
+            jobs == "4",
+            "{jobs}: the first saw the second run beside it"
+        );
+        shown.push(err);
+    }
+    assert_eq!(
+        shown[0],
+        "ok: First (N s) — first\nok: Second (N s) — second\nok: Third (N s) — third\n\n\
+         Slowest: First, N s; the run took N s.\nAll checks passed.\n"
+    );
+    assert_eq!(shown[0], shown[1]);
+}
+
+/// A job count of 0, or one that is no number, is not decided: `nuc gate` exits 2 before it
+/// runs a check or takes the lock. The runner's `CHECK_ALL_JOBS` is none of its variables.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
+    let fixture = bash_tree(
+        "gate-jobs-refused",
+        &[("Stub", "stub", "echo ran > canary-stub\n")],
+    );
+    for jobs in ["0", "four", "-1", "01"] {
+        let output = gate_env(&fixture, &[("NUC_GATE_JOBS", jobs)], &[]);
+        assert_eq!(code(&output), Some(2), "{jobs}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "nuc: NUC_GATE_JOBS is '{jobs}', not a number of checks from 1 up — not decided\n"
+            )
+        );
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+    assert!(!default_lock(&fixture).exists(), "the lock was taken");
+    let output = gate_env(&fixture, &[("CHECK_ALL_JOBS", "0")], &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), ["stub"]);
+}
+
+/// A run waits while another holds the lock, names it and the lock once, runs none of its checks
+/// meanwhile, and runs them once the lock is released, without taking it over; it hands each check
+/// its own process id as `NUC_GATE_LOCK_HOLDER` and removes it from the lock when it ends. A lock
+/// whose run ended without releasing it, here one `NUC_GATE_LOCK` names, is taken over, and the
+/// run says so.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
+    let fixture = bash_tree(
+        "gate-lock",
+        &[(
+            "Stub",
+            "stub",
+            "echo \"${NUC_GATE_LOCK_HOLDER-none}\" > canary-stub\n",
+        )],
+    );
+    let lock = default_lock(&fixture);
+    let held = HeldLock::new(&lock, std::process::id());
+    let (child, lines) = gate_started(&fixture, &[]);
+    let nuc = child.id();
+    let waits = format!(
+        "nuc gate: waits for run {} to end, which holds the lock {}",
+        std::process::id(),
+        lock.display()
+    );
+    let seen = until(&lines, "waits for run");
+    assert_eq!(
+        seen.as_ref().map(|seen| seen.last()),
+        Ok(Some(&waits)),
+        "{seen:?}"
+    );
+    assert_eq!(
+        ran(&fixture),
+        Vec::<String>::new(),
+        "a check ran while it waited"
+    );
+    drop(held);
+    let output = child.wait_with_output().expect("nuc ends");
+    let rest: Vec<String> = lines.iter().collect();
+    assert_eq!(code(&output), Some(0), "{rest:?}");
+    assert!(
+        !rest
+            .iter()
+            .any(|line| line.contains("takes over") || line.contains("waits")),
+        "{rest:?}"
+    );
+    let holder = std::fs::read_to_string(fixture.root().join("canary-stub")).expect("it ran");
+    assert_eq!(holder, format!("{nuc}\n"));
+    assert!(lock.join("lock").is_file() && !lock.join("pid").exists());
+
+    let elsewhere = fixture.root().with_extension("lock");
+    let ended = {
+        let mut git = support::cleared(&mut std::process::Command::new("git"))
+            .arg("--version")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("git runs");
+        git.wait().expect("git ends");
+        git.id()
+    };
+    std::fs::create_dir_all(&elsewhere).expect("the lock named");
+    std::fs::write(elsewhere.join("pid"), format!("{ended}\n")).expect("the ended holder");
+    let named = elsewhere.to_str().expect("UTF-8");
+    let output = gate_env(&fixture, &[("NUC_GATE_LOCK", named)], &[]);
+    let err = stderr(&output);
+    let _ = std::fs::remove_dir_all(&elsewhere);
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(&format!(
+            "nuc gate: takes over the lock {named} of run {ended}, which has ended\n"
+        )),
+        "{err}"
+    );
+    assert!(!err.contains("waits"), "{err}");
+}
+
+/// A run started beneath the holder, with `NUC_GATE_LOCK_HOLDER` inherited, takes no lock: it
+/// neither waits for the held lock nor touches it, and its checks see the holder it inherited.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_beneath_the_holder_takes_no_lock() {
+    let fixture = bash_tree(
+        "gate-beneath",
+        &[(
+            "Stub",
+            "stub",
+            "echo \"${NUC_GATE_LOCK_HOLDER-none}\" > canary-stub\n",
+        )],
+    );
+    let lock = default_lock(&fixture);
+    let pid = std::process::id();
+    // Released once the run ends, or after a while, so that a run that waits wrongly ends and
+    // says so.
+    let held = HeldLock::new(&lock, pid);
+    let (done, end) = std::sync::mpsc::channel::<()>();
+    let releaser = std::thread::spawn(move || {
+        let _ = end.recv_timeout(std::time::Duration::from_secs(20));
+        drop(held);
+    });
+    let output = gate_env(&fixture, &[("NUC_GATE_LOCK_HOLDER", &pid.to_string())], &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        !err.contains("waits") && !err.contains("takes over"),
+        "{err}"
+    );
+    let kept = std::fs::read_to_string(lock.join("pid"));
+    let _ = done.send(());
+    releaser.join().expect("released");
+    assert_eq!(kept.expect("the holder's pid stays"), format!("{pid}\n"));
+    assert_eq!(
+        std::fs::read_to_string(fixture.root().join("canary-stub")).expect("it ran"),
+        format!("{pid}\n")
+    );
+}
+
+/// Given a TERM, `nuc gate` stops each check it started with a TERM, waits for each, as one
+/// that cleans up on TERM has done so when it returns, releases the lock, and ends by the TERM.
+/// Each check writes its process id first, so the test decides by which still runs, not by the
+/// clock. Linux and macOS: Windows has no TERM to send.
+/// Verifies: API-gate-runs-check-all-list
+#[cfg(unix)]
+#[test]
+fn gate_stopped_by_term_stops_its_checks_and_releases_the_lock() {
+    use std::os::unix::process::ExitStatusExt;
+    let check =
+        "echo $$ >> pids\ntrap 'sleep 0.3; : > cleaned-$$; exit 1' TERM\nsleep 30 & wait $!\n";
+    let fixture = bash_tree("gate-term", &[("One", "one", check), ("Two", "two", check)]);
+    let path = format!("{}:/bin:/usr/bin", gate_path(&fixture));
+    let (child, lines) = gate_started(&fixture, &[("NUC_GATE_JOBS", "2"), ("PATH", &path)]);
+    let pids = fixture.root().join("pids");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let started = loop {
+        let text = std::fs::read_to_string(&pids).unwrap_or_default();
+        let started: Vec<String> = text.lines().map(str::to_owned).collect();
+        if started.len() == 2 || std::time::Instant::now() > deadline {
+            break started;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    assert_eq!(started.len(), 2, "both checks run");
+    let alive = |pid: &str| {
+        std::process::Command::new("kill")
+            .args(["-0", pid])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .expect("kill runs")
+            .success()
+    };
+    let lock = default_lock(&fixture);
+    assert!(lock.join("pid").exists(), "the run holds the lock");
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()
+        .expect("kill runs");
+    assert!(sent.success());
+    let output = child.wait_with_output().expect("nuc ends");
+    let err: Vec<String> = lines.iter().collect();
+    assert_eq!(
+        output.status.signal(),
+        Some(15),
+        "{:?} {err:?}",
+        output.status
+    );
+    for pid in &started {
+        assert!(!alive(pid), "check {pid} still runs");
+        assert!(
+            fixture.root().join(format!("cleaned-{pid}")).exists(),
+            "{pid} cleaned up"
+        );
+    }
+    assert!(!lock.join("pid").exists(), "the lock is released");
+    let file = std::fs::File::open(lock.join("lock")).expect("the lock's file");
+    assert!(file.try_lock().is_ok(), "the lock is released");
+}
+
+/// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
+/// directory: its lock lies in the common git directory, and the home and the temporary directory
+/// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-runs-check-all-list, Q-8
+#[test]
+fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
+    let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
+    let outside = fixture.root().with_extension("outside");
+    let (home, temp) = (outside.join("home"), outside.join("temp"));
+    for dir in [&home, &temp] {
+        std::fs::create_dir_all(dir).expect("an empty directory");
+    }
+    let (home_s, temp_s) = (home.to_str().expect("UTF-8"), temp.to_str().expect("UTF-8"));
+    let vars = [
+        ("HOME", home_s),
+        ("TMPDIR", temp_s),
+        ("TMP", temp_s),
+        ("TEMP", temp_s),
+        ("USERPROFILE", home_s),
+    ];
+    let before = support::snapshot(fixture.root());
+    let output = gate_env(&fixture, &vars, &[]);
+    let after = support::snapshot(fixture.root());
+    let lock = default_lock(&fixture);
+    let written = support::changed(&before, &after);
+    let empty = |dir: &std::path::Path| std::fs::read_dir(dir).expect("readable").next().is_none();
+    let (home_empty, temp_empty) = (empty(&home), empty(&temp));
+    let _ = std::fs::remove_dir_all(&outside);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        home_empty && temp_empty,
+        "written in the home or the temporary directory"
+    );
+    let git_dir = fixture.root().join(".git");
+    for path in &written {
+        assert!(
+            path.starts_with(&git_dir) || path.starts_with(&lock),
+            "written outside the git directory: {}",
+            path.display()
+        );
+    }
+    assert!(lock.join("lock").is_file());
+    let usage = stderr(&fixture.nuc(&["gate", "--unknown"]));
+    assert!(
+        usage.contains(
+            "NUC_GATE_LOCK=<dir> names another place, the user's own choice; a run of \
+             scripts/check-all.sh holds a lock of its own, and the two do not wait for each other"
+        ),
+        "{usage}"
+    );
+}

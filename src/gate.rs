@@ -18,8 +18,32 @@ use crate::sense;
 /// The runner whose list `nuc gate` runs.
 pub const RUNNER: &str = "scripts/check-all.sh";
 
-/// The usage of `nuc gate`.
-pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose]";
+/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-check-all-list §6).
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] — NUC_GATE_JOBS=<n> runs at most n \
+                         checks at once, 1 one after another, by default as many as the machine has \
+                         processors; one run holds a lock in the git directory, and another waits \
+                         for it; NUC_GATE_LOCK=<dir> names another place, the user's own choice; a \
+                         run of scripts/check-all.sh holds a lock of its own, and the two do not \
+                         wait for each other";
+
+/// The variable that names how many checks `nuc gate` runs at once.
+pub const JOBS: &str = "NUC_GATE_JOBS";
+
+/// How many checks run at once: the value of `NUC_GATE_JOBS`, a number from 1 up as the runner's
+/// `^[1-9][0-9]*$` reads it, or `processors` where it is unset or empty, as the runner's `${:-}`
+/// takes it. Any other value is not decided.
+pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
+    match value {
+        None | Some("") => Ok(processors.max(1)),
+        Some(value) => value
+            .strip_prefix(|c: char| ('1'..='9').contains(&c))
+            .filter(|rest| rest.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|_| value.parse().ok())
+            .ok_or_else(|| {
+                format!("{JOBS} is '{value}', not a number of checks from 1 up — not decided")
+            }),
+    }
+}
 
 /// The earliest template release `nuc` decides, from which a script of `PORTED` has a rule unless
 /// the table names a later one.
@@ -683,6 +707,34 @@ pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_job_count_is_a_number_from_one_up_or_the_processors() {
+        assert_eq!(jobs(None, 8), Ok(8));
+        assert_eq!(jobs(Some(""), 8), Ok(8));
+        assert_eq!(jobs(None, 0), Ok(1));
+        assert_eq!(jobs(Some("1"), 8), Ok(1));
+        assert_eq!(jobs(Some("40"), 8), Ok(40));
+        for refused in [
+            "0",
+            "01",
+            "-1",
+            "+2",
+            " 2",
+            "2 ",
+            "four",
+            "1.5",
+            "99999999999999999999999",
+        ] {
+            assert_eq!(
+                jobs(Some(refused), 8),
+                Err(format!(
+                    "NUC_GATE_JOBS is '{refused}', not a number of checks from 1 up — not decided"
+                )),
+                "{refused}"
+            );
+        }
+    }
 
     const LIST: &[u8] = b"#!/usr/bin/env bash\nrun() {\n  :\n}\n\
         run \"Documentation self-test\" scripts/test-check-docs.sh\n\

@@ -157,8 +157,17 @@ minimum holds like a release's.
   and the summary stand on the standard error, a sensor by its first line; with `--verbose`, all
   each check printed, byte for byte. It exits 0 when every check passes, 1 when one
   fails, a check whose `nuc.toml` cannot be read among them, and 2 where it cannot decide: an
-  unknown argument, no `scripts/check-all.sh`, or a `run` line it cannot read. It is the one
-  command of `nuc` that executes a script of the repository, and only on the call of a user or a
+  unknown argument, no `scripts/check-all.sh`, a `run` line it cannot read, or a job count that is
+  no number from 1 up. It runs as many checks at once as the machine has processors, or as
+  `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows them in the order of the list. One run
+  holds a lock, `nuc-gate.lock` in the common git directory, and a second waits for it and says so;
+  a lock whose run ended is taken over, and a run beneath the holder, which inherits
+  `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names another place, the user's own
+  choice, where `nuc gate` then writes. It reads none of the runner's `CHECK_ALL_` variables, and
+  a run of `scripts/check-all.sh`, which holds a lock of its own, and one of `nuc gate` do not wait
+  for each other. On Linux and macOS, a TERM, INT, or HUP stops every script it started, waits for
+  them, releases the lock, and ends the run by that signal. It is the one command of `nuc` that
+  executes a script of the repository, and only on the call of a user or a
   shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
