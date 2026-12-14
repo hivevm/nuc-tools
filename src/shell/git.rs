@@ -1339,6 +1339,25 @@ pub fn status_and_output(repo: &Path, args: &[&str]) -> Result<(i32, Vec<u8>), S
     Ok((code, output.stdout))
 }
 
+/// The merge base of the head with the first of the mains that exists and has one, as
+/// `main_merge_base` of the template's `scripts/lib/git.sh` finds it.
+pub fn main_merge_base(root: &Path, head: &str) -> Result<Option<String>, String> {
+    for main in crate::sense::change::MAINS {
+        let commit = format!("{main}^{{commit}}");
+        if probe(root, &["rev-parse", "-q", "--verify", &commit])?.is_none() {
+            continue;
+        }
+        // merge-base exits 1 where there is none, and 128 on a head that does not resolve: the
+        // bash tries the next main either way.
+        let (code, out) = status_and_output(root, &["merge-base", main, head])?;
+        if code == 0 {
+            let base = String::from_utf8_lossy(&out).trim_end().to_owned();
+            return Ok(Some(base));
+        }
+    }
+    Ok(None)
+}
+
 /// Why a git call failed, from what git wrote on its standard error.
 fn failure(args: &[&str], stderr: &[u8]) -> String {
     let stderr = String::from_utf8_lossy(stderr);

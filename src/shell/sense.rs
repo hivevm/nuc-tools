@@ -326,7 +326,7 @@ fn resolve_change(
     let head = given.head.to_owned();
     let base = match given.base {
         Some(base) => Some(base.to_owned()),
-        None => main_merge_base(root, &head).map_err(undecided)?,
+        None => git::main_merge_base(root, &head).map_err(undecided)?,
     };
     let Some(base) = base else {
         return Ok(Err(change::nothing_to_compare(label)));
@@ -351,25 +351,6 @@ fn resolve_change(
         head,
         worktree: given.worktree,
     }))
-}
-
-/// The merge base of the head with the first of the mains that exists and has one, as
-/// `main_merge_base` of the template's `scripts/lib/git.sh` finds it.
-fn main_merge_base(root: &Path, head: &str) -> Result<Option<String>, String> {
-    for main in change::MAINS {
-        let commit = format!("{main}^{{commit}}");
-        if git::probe(root, &["rev-parse", "-q", "--verify", &commit])?.is_none() {
-            continue;
-        }
-        // merge-base exits 1 where there is none, and 128 on a head that does not resolve: the
-        // bash tries the next main either way.
-        let (code, out) = git::status_and_output(root, &["merge-base", main, head])?;
-        if code == 0 {
-            let base = String::from_utf8_lossy(&out).trim_end().to_owned();
-            return Ok(Some(base));
-        }
-    }
-    Ok(None)
 }
 
 /// A refusal of the sensor keyed `git`, for git that could not be run or failed.

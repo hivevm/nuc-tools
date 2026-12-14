@@ -27,8 +27,8 @@ runs as a hook, or CI. What crosses its boundary:
   wherever it lies; for `nuc upgrade`, the template's release tags a maintainer fetched into
   `refs/template/`; for `nuc branch`, the refs and objects its fetch brings from the remote
   `origin`, or from the remote the claim names; and for `nuc gate`, the list of
-  `scripts/check-all.sh`. The tree, the tags, the fetched refs, and the transcripts are untrusted
-  input.
+  `scripts/check-all.sh` and the output and exit code of each script it runs as bash. The tree, the
+  tags, the fetched refs, and the transcripts are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
@@ -259,13 +259,20 @@ golden path and the test pattern an agent copies from are named here.
   sources, is the template's blob of that release, of the list `src/gate.blobs`. That list names the
   libraries of each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
-  runner and of the two branch scripts. Every other line would run as bash, which this `nuc gate`
-  does not do yet: the first ends the run not decided before any check runs. `shell::gate` reads the
-  runner and `nuc.toml` through the `Tree`, hashes each ported script and each library of the list
-  as `git hash-object` stores it, in one `git check-attr` and one `git hash-object`, runs each check
-  of the plan in-process, one after another, through the run `nuc check` makes or the one
-  `shell::sense::sensed` makes for `nuc sense`, and prints the findings on the standard output. It
-  executes nothing but git.
+  runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
+  `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
+  its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
+  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
+  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs each check of
+  the plan, one after another: in-process through the run `nuc check` makes or the one
+  `shell::sense::sensed` makes for `nuc sense`, its findings on the standard output, or as bash. It
+  is the one module of `nuc` that spawns a process other than git
+  ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
+  absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root,
+  without the variables `git rev-parse --local-env-vars` names, its output kept in one pipe. For
+  `--changed` it asks git for the merge base through `git::main_merge_base`, which `nuc sense`
+  shares, and for the changed and untracked paths; where a filter, a checked-out submodule, or the
+  caller's environment would decide a change, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,

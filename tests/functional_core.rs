@@ -1240,13 +1240,19 @@ fn spawns(source: &str) -> Vec<String> {
     violations(source, "std::process::Command\n")
 }
 
-/// Verifies: ARCH-rules-need-only-git
+/// Only two modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, and the
+/// module of `nuc gate` in the shell, `src/shell/gate.rs`, the one place a process other than git
+/// starts. That module starts only the program it resolved, named by no literal, so no shell, `sh
+/// -c` or `cmd /c` among them, and passes no `-c` or `/c` a shell would read as a command.
+/// Verifies: ARCH-rules-need-only-git, SEC-gate-runs-declared-commands
 #[test]
-fn the_one_process_src_starts_is_git_in_its_one_module() {
+fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
+    let shell = src.join("shell");
+    let (git_rs, gate_rs) = (shell.join("git.rs"), shell.join("gate.rs"));
     let found: Vec<String> = rust_files(&src, None)
         .into_iter()
-        .filter(|path| path != &src.join("shell").join("git.rs"))
+        .filter(|path| path != &git_rs && path != &gate_rs)
         .flat_map(|path| {
             let source = fs::read_to_string(&path).expect("a source is readable");
             spawns(&source)
@@ -1256,10 +1262,11 @@ fn the_one_process_src_starts_is_git_in_its_one_module() {
         .collect();
     assert!(
         found.is_empty(),
-        "only src/shell/git.rs starts a process, git (ARCH-rules-need-only-git):\n{}",
+        "only src/shell/git.rs and src/shell/gate.rs start a process \
+         (ARCH-rules-need-only-git, SEC-gate-runs-declared-commands):\n{}",
         found.join("\n")
     );
-    let git = fs::read_to_string(src.join("shell").join("git.rs")).expect("readable");
+    let git = fs::read_to_string(&git_rs).expect("readable");
     assert!(
         !spawns(&git).is_empty(),
         "src/shell/git.rs no longer names Command"
@@ -1269,6 +1276,45 @@ fn the_one_process_src_starts_is_git_in_its_one_module() {
         started > 0 && started == git.matches("Command::new(\"git\")").count(),
         "src/shell/git.rs starts another program than git"
     );
+    let gate = fs::read_to_string(&gate_rs).expect("readable");
+    assert_eq!(resolved_only(&gate), Ok(1), "src/shell/gate.rs");
+}
+
+/// How many processes the source starts, each the program it resolved: `Err` names a start of a
+/// program named by a literal, or a literal a shell reads as its command, `-c` or `/c`.
+fn resolved_only(source: &str) -> Result<usize, String> {
+    let mut started = 0;
+    for (at, _) in source.match_indices("Command::new(") {
+        let program = source[at + "Command::new(".len()..].trim_start();
+        if program.starts_with('"') || program.starts_with("r#\"") || program.starts_with("r\"") {
+            return Err(format!(
+                "starts a program named by a literal: {}",
+                source[at..].lines().next().unwrap_or_default()
+            ));
+        }
+        started += 1;
+    }
+    for literal in ["\"-c\"", "\"/c\"", "\"/C\""] {
+        if source.contains(literal) {
+            return Err(format!(
+                "passes {literal}, which a shell reads as its command"
+            ));
+        }
+    }
+    Ok(started)
+}
+
+#[test]
+fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
+    assert_eq!(resolved_only("Command::new(&bash).arg(&path)"), Ok(1));
+    for source in [
+        "Command::new(\"sh\").arg(x)",
+        "Command::new( r\"cmd\")",
+        "Command::new(&shell).args([\"-c\", line])",
+        "Command::new(&cmd).arg(\"/c\")",
+    ] {
+        assert!(resolved_only(source).is_err(), "not found in: {source}");
+    }
 }
 
 #[test]

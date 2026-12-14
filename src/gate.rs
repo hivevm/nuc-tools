@@ -4,8 +4,9 @@
 //! runner and `nuc.toml`, runs the plan, and prints the report
 //! (ARCH-rules-hooks-and-command-plans).
 //!
-//! This `nuc gate` runs a check in-process or leaves it to CI; a line it would run as bash ends the
-//! run not decided, before any check runs.
+//! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
+//! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
+//! `needs_run` decides.
 
 use std::collections::BTreeMap;
 
@@ -18,7 +19,7 @@ use crate::sense;
 pub const RUNNER: &str = "scripts/check-all.sh";
 
 /// The usage of `nuc gate`.
-pub const USAGE: &str = "usage: nuc gate [--verbose]";
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose]";
 
 /// The earliest template release `nuc` decides, from which a script of `PORTED` has a rule unless
 /// the table names a later one.
@@ -229,6 +230,13 @@ pub enum How {
     Sense(&'static str, Vec<String>),
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
     Skipped(String),
+    /// As bash, `bash` with the script and the line's arguments, for why it does not run
+    /// in-process (API-gate-runs-check-all-list §3).
+    Bash {
+        script: String,
+        args: Vec<String>,
+        why: String,
+    },
 }
 
 /// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
@@ -479,57 +487,96 @@ fn in_process(
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
 /// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
 /// names for that release, and the script's blob, of `blobs`, is the template's of that release;
-/// or skipped as the self-test of a script a line of the list runs in-process, or of one another
-/// command of `nuc` ports. `turned_on` is none where `nuc.toml` cannot be read. Every other line
-/// would run as bash, which this `nuc gate` does not do: the first ends the run not decided, and
-/// names its line.
+/// skipped as the self-test of a script a line of the list runs in-process, or of one another
+/// command of `nuc` ports; and as bash otherwise, with why. `turned_on` is none where `nuc.toml`
+/// cannot be read.
 pub fn plan(
     list: &[Line],
     turned_on: Option<&[String]>,
     placed: Placed,
     blobs: &Blobs,
-) -> Result<Vec<Check>, String> {
+) -> Vec<Check> {
     let runs = |line: &Line| in_process(line, turned_on, placed, blobs);
-    let mut checks = Vec::new();
-    for line in list {
-        let script = line.script.as_str();
-        let how = runs(line).or_else(|why| {
-            let Some(tested) = tested(script) else {
-                return Err(why);
-            };
-            if let Some((_, command)) = PORTED_ELSEWHERE.iter().find(|(s, _)| *s == tested) {
-                return Ok(How::Skipped(format!("{command} ports {tested}")));
-            }
-            if ported(&tested).is_none() {
-                return Err(why);
-            }
-            let mut lines = list.iter().filter(|other| other.script == tested);
-            if lines.clone().any(|other| runs(other).is_ok()) {
-                return Ok(How::Skipped(format!("nuc gate runs {tested} in-process")));
-            }
-            Err(match lines.next() {
-                Some(other) => runs(other).expect_err("no line runs it in-process"),
-                None => format!("no line of the list runs {tested} in-process"),
-            })
-        });
-        match how {
-            Ok(how) => checks.push(Check {
+    let bash = |line: &Line, why: String| How::Bash {
+        script: line.script.clone(),
+        args: line.args.clone(),
+        why,
+    };
+    list.iter()
+        .map(|line| {
+            let script = line.script.as_str();
+            let how = runs(line).unwrap_or_else(|why| {
+                let Some(tested) = tested(script) else {
+                    return bash(line, why);
+                };
+                if let Some((_, command)) = PORTED_ELSEWHERE.iter().find(|(s, _)| *s == tested) {
+                    return How::Skipped(format!("{command} ports {tested}"));
+                }
+                if ported(&tested).is_none() {
+                    return bash(line, why);
+                }
+                let mut lines = list.iter().filter(|other| other.script == tested);
+                if lines.clone().any(|other| runs(other).is_ok()) {
+                    return How::Skipped(format!("nuc gate runs {tested} in-process"));
+                }
+                let why = match lines.next() {
+                    Some(other) => runs(other).expect_err("no line runs it in-process"),
+                    None => format!("no line of the list runs {tested} in-process"),
+                };
+                bash(line, why)
+            });
+            Check {
                 label: line.label.clone(),
                 how,
                 sensor: script.starts_with("scripts/sensor-")
                     && !line.args.iter().any(|arg| arg == "--require"),
-            }),
-            Err(why) => {
-                return Err(format!(
-                    "{RUNNER}:{}: '{}' runs as bash, since {why}, and this nuc runs no line as \
-                     bash — not decided",
-                    line.number,
-                    line.text.trim()
-                ));
             }
-        }
+        })
+        .collect()
+}
+
+/// What a self-test skipped in changed mode shows, as the runner words it.
+pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main; CI runs it";
+
+/// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
+/// `scripts/test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
+/// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
+/// exist, as `exists` tests it from the root; or a path of `changed` is the self-test itself, a
+/// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
+/// runs, and so does an `# Inputs:` line that is no UTF-8: grep takes the one for binary and, in a
+/// UTF-8 locale, suppresses the other, and prints no line the runner could read inputs from.
+pub fn needs_run(
+    script: &str,
+    text: Option<&[u8]>,
+    exists: impl Fn(&[u8]) -> bool,
+    changed: &[Vec<u8>],
+) -> bool {
+    if !(script.starts_with("scripts/test-") && script.ends_with(".sh")) {
+        return true;
     }
-    Ok(checks)
+    let Some(text) = text.filter(|text| !text.contains(&0)) else {
+        return true;
+    };
+    let Some(line) = bash::sed_lines(text).find(|line| line.starts_with(b"# Inputs:")) else {
+        return true;
+    };
+    if std::str::from_utf8(line).is_err() {
+        return true;
+    }
+    let inputs = bash::awk_fields(&line[b"# Inputs:".len()..]);
+    if inputs.is_empty() || !inputs.iter().all(|path| exists(path)) {
+        return true;
+    }
+    changed.iter().any(|c| {
+        c.as_slice() == script.as_bytes()
+            || inputs.iter().any(|path| {
+                if path.ends_with(b"/") {
+                    c.starts_with(path)
+                } else {
+                    c.as_slice() == *path
+                }
+            })
+    })
 }
 
 /// What a skipped self-test shows, for why it is skipped.
@@ -656,7 +703,22 @@ mod tests {
             Placed::At(release) => release,
             _ => newest(),
         };
-        super::plan(list, turned_on, placed, &kept(release))
+        plan_of(list, turned_on, placed, &kept(release))
+    }
+
+    /// The plan, or the label and why of its first line that runs as bash.
+    fn plan_of(
+        list: &[Line],
+        turned_on: Option<&[String]>,
+        placed: Placed,
+        blobs: &Blobs,
+    ) -> Result<Vec<Check>, String> {
+        let plan = super::plan(list, turned_on, placed, blobs);
+        let first = plan.iter().find_map(|check| match &check.how {
+            How::Bash { why, .. } => Some(format!("{}: {why}", check.label)),
+            _ => None,
+        });
+        first.map_or(Ok(plan), Err)
     }
 
     #[test]
@@ -714,7 +776,7 @@ mod tests {
         let off: Vec<String> = on.iter().skip(1).cloned().collect();
         let refusal = planned(&list, Some(&off), NEWEST).expect_err("as bash");
         assert!(
-            refusal.starts_with("scripts/check-all.sh:5: ") && refusal.contains(&on[0]),
+            refusal.starts_with("Documentation self-test: ") && refusal.contains(&on[0]),
             "{refusal}"
         );
     }
@@ -751,7 +813,7 @@ mod tests {
         let list = read_list(LIST).expect("readable");
         let refusal = planned(&list, Some(&on), Placed::NoReadme).expect_err("as bash");
         assert!(
-            refusal.starts_with("scripts/check-all.sh:5: ")
+            refusal.starts_with("Documentation self-test: ")
                 && refusal.contains("cannot place the template release"),
             "{refusal}"
         );
@@ -1081,9 +1143,9 @@ mod tests {
         let list = read_list(LIST).expect("readable");
         let on = docs_on();
         let mut blobs = kept(Version(0, 12, 3));
-        assert!(super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).is_ok());
+        assert!(plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).is_ok());
         // The blob of v0.12.0 on a tree of v0.12.3: the script changed in between.
-        let refusal = super::plan(
+        let refusal = plan_of(
             &list,
             Some(&on),
             Placed::At(Version(0, 12, 3)),
@@ -1091,7 +1153,7 @@ mod tests {
         )
         .expect_err("as bash");
         assert!(
-            refusal.starts_with("scripts/check-all.sh:5: ")
+            refusal.starts_with("Documentation self-test: ")
                 && refusal.contains(
                     "scripts/check-docs.sh is not the template's script of release v0.12.3, by \
                      its blob"
@@ -1111,7 +1173,7 @@ mod tests {
         ] {
             let mut changed = blobs.clone();
             changed.insert("scripts/lib/adr.sh".to_owned(), library);
-            let refusal = super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &changed)
+            let refusal = plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &changed)
                 .expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
@@ -1122,7 +1184,7 @@ mod tests {
         }
         let mut unhashed = blobs.clone();
         unhashed.remove("scripts/lib/root.sh");
-        let refusal = super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &unhashed)
+        let refusal = plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &unhashed)
             .expect_err("as bash");
         assert!(
             refusal.contains("has no blob to compare: it was not hashed"),
@@ -1133,19 +1195,74 @@ mod tests {
             Err("it is no file".to_owned()),
         );
         let refusal =
-            super::plan(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).expect_err("bash");
+            plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).expect_err("bash");
         assert!(
             refusal.contains("has no blob to compare: it is no file"),
             "{refusal}"
         );
-        let refusal = super::plan(&list, Some(&on), Placed::At(Version(9, 0, 0)), &blobs)
-            .expect_err("as bash");
+        let refusal =
+            plan_of(&list, Some(&on), Placed::At(Version(9, 0, 0)), &blobs).expect_err("as bash");
         assert!(
             refusal.contains(
                 "nuc carries no blob of scripts/check-docs.sh of template release v9.0.0"
             ),
             "{refusal}"
         );
+    }
+
+    /// A line the plan runs as bash carries its script, its arguments, and why.
+    #[test]
+    fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
+        let list = read_list(b"run \"S\" scripts/check-shell.sh --x a=b\n").expect("readable");
+        let plan = super::plan(&list, None, NEWEST, &Blobs::new());
+        assert_eq!(
+            plan[0].how,
+            How::Bash {
+                script: "scripts/check-shell.sh".to_owned(),
+                args: vec!["--x".to_owned(), "a=b".to_owned()],
+                why: "nuc gate runs scripts/check-shell.sh in-process nowhere".to_owned(),
+            }
+        );
+    }
+
+    /// `needs_run` decides as the runner's: a check always runs; a self-test without its text,
+    /// with a NUL byte, without an `# Inputs:` line, with an empty one, one that is no UTF-8, or
+    /// naming a path that does not exist runs; otherwise it runs only where a changed path is the
+    /// self-test, a file it names, or lies under a directory it names with a trailing `/`, not
+    /// under a name it merely starts. The first `# Inputs:` line counts, its words split at spaces,
+    /// tabs, and nothing else.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
+        let test = "scripts/test-x.sh";
+        let exists = |path: &[u8]| path != b"gone/" && path != b"a\r";
+        let changed = |paths: &[&str]| -> Vec<Vec<u8>> {
+            paths.iter().map(|path| path.as_bytes().to_vec()).collect()
+        };
+        let runs = |script: &str, text: Option<&[u8]>, paths: &[&str]| {
+            needs_run(script, text, exists, &changed(paths))
+        };
+        let inputs: &[u8] = b"#!/bin/sh\n# Inputs: src/a.sh\tlib/\n# Inputs: other.sh\n";
+        assert!(runs("scripts/check-x.sh", Some(inputs), &[]));
+        assert!(runs(test, None, &[]));
+        assert!(runs(test, Some(b"#!/bin/sh\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs:  \n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: src/a.sh gone/\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: a\r\n"), &[]));
+        assert!(runs(test, Some(b"\0# Inputs: src/a.sh\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: src/\xff.sh\n"), &[]));
+        assert!(!runs(test, Some(inputs), &[]));
+        assert!(!runs(
+            test,
+            Some(inputs),
+            &["other.sh", "library.sh", "src/a.sh.bak"]
+        ));
+        assert!(runs(test, Some(inputs), &["src/a.sh"]));
+        assert!(runs(test, Some(inputs), &["lib/deep/b.sh"]));
+        assert!(runs(test, Some(inputs), &[test]));
+        // The last line without its newline is read, as grep reads it.
+        assert!(runs(test, Some(b"# Inputs: src/a.sh"), &["src/a.sh"]));
+        assert!(!runs(test, Some(b"# Inputs: src/a.sh"), &[]));
     }
 
     #[test]

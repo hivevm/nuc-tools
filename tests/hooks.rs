@@ -897,42 +897,9 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
     }
 }
 
-/// A directory that holds git and no bash: git's exec path where it does, else, on Unix, one with
-/// a link to the git on the `PATH`.
-fn git_alone(beside: &Fixture) -> PathBuf {
-    let exec = cleared(&mut Command::new("git"))
-        .arg("--exec-path")
-        .output()
-        .expect("git runs");
-    let exec = PathBuf::from(stdout(&exec).trim_end());
-    let has = |dir: &Path, name: &str| {
-        dir.join(name).exists() || dir.join(format!("{name}.exe")).exists()
-    };
-    if has(&exec, "git") && !has(&exec, "bash") {
-        return exec;
-    }
-    #[cfg(unix)]
-    {
-        let dir = beside.root().with_extension("git");
-        std::fs::create_dir_all(&dir).expect("the directory of git");
-        let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-            .map(|dir| dir.join("git"))
-            .find(|git| git.is_file())
-            .expect("git is on the PATH");
-        let _ = std::fs::remove_file(dir.join("git"));
-        std::os::unix::fs::symlink(git, dir.join("git")).expect("git linked");
-        dir
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = beside;
-        panic!("git's exec path {} holds no git, or a bash", exec.display());
-    }
-}
-
 /// git with `args` in the fixture, its hooks run, with a `PATH` of `first` and git alone.
 fn git_without_bash(fixture: &Fixture, first: &Path, args: &[&str]) -> Output {
-    let dirs = [first.to_path_buf(), git_alone(fixture)];
+    let dirs = [first.to_path_buf(), support::git_alone(fixture)];
     for dir in &dirs {
         for bash in ["bash", "bash.exe"] {
             assert!(!dir.join(bash).exists(), "{} holds a bash", dir.display());
