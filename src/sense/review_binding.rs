@@ -186,10 +186,9 @@ fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
 
-/// The finding of a binding under its label, `what` naming the commits; none for a review at the
-/// tip.
-fn finding(label: &[u8], binding: &Binding, what: &str) -> Option<Vec<u8>> {
-    let mut out = label.to_vec();
+/// The finding of the hand-off's binding; none for a review at the tip.
+fn finding(binding: &Binding) -> Option<Vec<u8>> {
+    let mut out = b"the hand-off".to_vec();
     match binding {
         Binding::AtTip => return None,
         Binding::Unnamed => out.extend_from_slice(
@@ -198,7 +197,7 @@ fn finding(label: &[u8], binding: &Binding, what: &str) -> Option<Vec<u8>> {
         Binding::Elsewhere(word) => {
             out.extend_from_slice(b": reviewed at '");
             out.extend_from_slice(word);
-            out.extend_from_slice(format!("', which is no commit of {what}").as_bytes());
+            out.extend_from_slice(b"', which is no commit of the branch since the base");
         }
         Binding::After {
             count,
@@ -373,11 +372,7 @@ pub fn report(
                 below(findings.len(), &mixed)
             )
         } else {
-            findings.extend(finding(
-                b"the hand-off",
-                &binding,
-                "the branch since the base",
-            ));
+            findings.extend(finding(&binding));
             format!(
                 "{LABEL}: {commits} since {since}, bound only by the hand-off{}.\n",
                 below(findings.len(), &mixed)

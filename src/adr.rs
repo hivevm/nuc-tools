@@ -31,7 +31,7 @@ const NAMED_FIELDS: &[&str] = &[
 pub type Dir = BTreeMap<String, Vec<u8>>;
 
 /// The patterns of an ADR file's name in the numbered record, before template release v0.9.0, as
-/// `find -name` and git's `:(glob)` pathspecs match them: numbered, and the drafts. No pattern
+/// `find -name` matches them: numbered, and the drafts. No pattern
 /// starts with a wildcard, so the rule of `src/glob.rs` for a leading `.`, bash's, and `find`'s
 /// agree on them.
 pub const NUMBERED_PATTERNS: &[&str] = &["[0-9][0-9][0-9][0-9]-*.md", "draft-*.md"];

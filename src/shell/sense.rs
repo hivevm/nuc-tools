@@ -1033,7 +1033,7 @@ fn adrs_of(tree: &Tree, change: &Change) -> Result<Vec<binding_adrs::Adr>, Refus
     let paths: Vec<String> = if change.worktree {
         let dir = tree.root.join(binding_adrs::DIR);
         let names = tree
-            .regular_files(&dir, &|name| binding_adrs::is_adr_name(name))
+            .regular_files(&dir, &|name| crate::adr::is_category_name(name))
             .map_err(|message| Refusal {
                 sensor,
                 reason: "file",

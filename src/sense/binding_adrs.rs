@@ -113,11 +113,6 @@ pub fn reads_adrs(listing: &Listing, sections: bool) -> bool {
     paths || sections
 }
 
-/// Whether the name is that of an ADR file, as `adr_files` matches it.
-pub fn is_adr_name(name: &str) -> bool {
-    adr::is_category_name(name)
-}
-
 /// Of the lines `git ls-tree -r --name-only` lists under `docs/adr/` at a head, those
 /// `ADR_FILE_RE` matches, as git quotes them: a name git quotes matches none.
 pub fn listed_adrs(ls_tree: &[u8]) -> Vec<Vec<u8>> {

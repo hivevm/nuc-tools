@@ -217,8 +217,8 @@ fn ads_head_listing_matches_the_pattern_and_no_quoted_name() {
         .map(|p| String::from_utf8(p).unwrap())
         .collect();
     assert_eq!(listed, ["docs/adr/draft-b.md", "docs/adr/Ab-c-d.md"]);
-    assert!(!is_adr_name("0001-a.md"));
-    assert!(is_adr_name("a1-x.md"));
+    assert!(!adr::is_category_name("0001-a.md"));
+    assert!(adr::is_category_name("a1-x.md"));
 }
 
 #[test]
