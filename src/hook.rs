@@ -21,8 +21,8 @@ pub const COMMIT_ON_MAIN: HookRule = HookRule {
     id: "hook/commit-on-main",
     reasons: &["main"],
     explain: "a commit lands on a branch, never on main, and changes reach main through a pull \
-              request (AGENTS.md, section 6); the pre-commit hook refuses a commit while the \
-              checkout is on main",
+              request (NUC-main-only-via-pr §1, §4); the pre-commit hook refuses a commit while \
+              the checkout is on main",
 };
 
 /// The full check, with `--changed`, on the commit that concludes a conflicted merge.
@@ -39,8 +39,8 @@ pub const MERGE_ON_MAIN: HookRule = HookRule {
     id: "hook/merge-on-main",
     reasons: &["main"],
     explain: "changes reach main through a pull request, and the local main only takes up the \
-              remote's by a fast-forward (AGENTS.md, section 6); the pre-merge-commit hook \
-              refuses a merge while the checkout is on main",
+              remote's by a fast-forward (NUC-main-only-via-pr §1, §4); the pre-merge-commit \
+              hook refuses a merge while the checkout is on main",
 };
 
 /// The documentation check on a commit that concludes no merge.
@@ -83,8 +83,8 @@ pub const MERGE_DOCS: HookRule = HookRule {
 pub const PUSH_TO_MAIN: HookRule = HookRule {
     id: "hook/push-to-main",
     reasons: &["main"],
-    explain: "changes reach main through a pull request, not a push (AGENTS.md, section 6); the \
-              pre-push hook refuses any push to the remote's main, its deletion included",
+    explain: "changes reach main through a pull request, not a push (NUC-main-only-via-pr §4); \
+              the pre-push hook refuses any push to the remote's main, its deletion included",
 };
 
 /// The full check, with `--changed`, before a push.
@@ -102,9 +102,9 @@ pub const MAIN_MOVES: HookRule = HookRule {
     id: "hook/main-moves",
     reasons: &["main"],
     explain: "changes reach main through a pull request, and the local main only takes up the \
-              remote's (AGENTS.md, section 6); the reference-transaction hook refuses any update \
-              of main to a commit origin/main lacks, as a fast-forward to a local branch, a \
-              cherry-pick, a reset, or git branch -f would make it",
+              remote's (NUC-main-only-via-pr §4); the reference-transaction hook refuses any \
+              update of main to a commit origin/main lacks, as a fast-forward to a local branch, \
+              a cherry-pick, a reset, or git branch -f would make it",
 };
 
 /// Every hook rule this `nuc` knows, all of them on where the repository has no `nuc.toml`
@@ -512,7 +512,7 @@ mod tests {
     }
 
     // The bash cases: "a commit on a branch", "a commit on a detached HEAD is not on main", and
-    // from v0.9.0 a commit off main that concludes no merge runs the documentation check.
+    // a commit off main that concludes no merge runs the documentation check.
     #[test]
     fn a_commit_that_concludes_no_merge_off_main_runs_the_documentation_check() {
         for branch in [Some("feature"), Some("feat/x"), None] {
@@ -848,6 +848,31 @@ mod tests {
             reference_transaction(&[TWO], None, &has, &none),
             Answer::Pass
         );
+    }
+
+    #[test]
+    fn the_explain_text_of_a_refusal_of_main_cites_what_the_refusal_cites() {
+        let has = |commit: &str| commit == ONE;
+        let refusals = [
+            pre_commit(&state(Some("main"), false, true), &all),
+            pre_merge_commit(&state(Some("main"), false, true), &all),
+            pre_push(&push(&[("refs/heads/main", true)]), &all).answer,
+            reference_transaction(&[TWO], Some(ONE), &has, &all),
+        ];
+        for refusal in refusals {
+            let Answer::Refuse(finding) = refusal else {
+                panic!("a change of main passed: {refusal:?}");
+            };
+            let start = finding.message.find("(NUC-").expect("the refusal cites");
+            let end = start + finding.message[start..].find(')').expect("closed");
+            let citation = &finding.message[start..=end];
+            let rule = find(finding.rule).expect("a hook rule");
+            assert!(
+                rule.explain.contains(citation),
+                "{}: {citation} is not in its explain text",
+                rule.id
+            );
+        }
     }
 
     #[test]

@@ -1213,8 +1213,14 @@ printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_nowhere
 expect pass "a function no tree has, whose check comes at a release ahead of the corpus, passes" "" \
   run_releases "$changed" "$work/r-ahead.tsv"
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_nowhere\tgone\n' > "$work/r-gone.tsv"
-expect pass "a check marked gone, whose function no tree has, is not compared" "" \
-  run_releases "$changed" "$work/r-gone.tsv"
+out="$(run_releases "$changed" "$work/r-gone.tsv" 2>&1)"; rc=$?
+if ((rc == 0)) && [[ "$out" == *"docs/template-release — its check is gone before the earliest tree of the corpus, and nothing of it is compared"* ]]; then
+  passed=$((passed + 1))
+else
+  failed=$((failed + 1))
+  echo "FAIL: a check marked gone, whose function no tree has, passes and says nothing of it is compared (exit $rc)" >&2
+  while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
+fi
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_template_release\tgone\n' \
   > "$work/r-gone-present.tsv"
 expect fail "a check marked gone whose function a tree has fails" "marks its check gone, but a tree" \
