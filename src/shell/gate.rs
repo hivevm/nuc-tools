@@ -2,11 +2,12 @@
 //! plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
 //! or as bash, prints the findings on the standard output and the core's report on the standard
-//! error, both in the order of the list, and exits 0, 1, or 2. It handles no signal: Ctrl-C
-//! reaches its scripts through the foreground process group, and the operating system releases the
-//! lock however the run ends (API-gate-runs-check-all-list §6). It is the one module of `nuc` that
-//! spawns a process other than git: the bash it finds on an absolute entry of the `PATH`, with the
-//! script and the line's arguments, never through a shell (SEC-gate-runs-declared-commands).
+//! error, both in the order of the list, and exits 0, 1, or 2. It installs no signal handler:
+//! Ctrl-C reaches its scripts through the foreground process group, and the operating system
+//! releases the lock however the run ends (API-gate-runs-check-all-list §6). It is the one module
+//! of `nuc` that spawns a process other than git: the bash it finds on an absolute entry of the
+//! `PATH`, with the script and the line's arguments, never through a shell
+//! (SEC-gate-runs-declared-commands).
 
 use std::env;
 use std::ffi::OsString;
@@ -145,16 +146,24 @@ impl Jobs<'_> {
             while i < running.len() {
                 if ended(&mut running[i].3) {
                     let (n, check, start, job) = running.swap_remove(i);
-                    let (findings, verdict) = match job {
-                        Job::Bash(started) => (Vec::new(), started.finish()),
-                        Job::InProcess(thread) => thread.join().unwrap_or_else(|_| {
-                            (
-                                Vec::new(),
-                                Verdict::Failed(b"nuc: the check in-process panicked\n".to_vec()),
-                            )
-                        }),
+                    let (findings, verdict, took) = match job {
+                        Job::Bash(started) => {
+                            let (verdict, at) = started.finish();
+                            (Vec::new(), verdict, at - start)
+                        }
+                        Job::InProcess(thread) => {
+                            let (findings, verdict) = thread.join().unwrap_or_else(|_| {
+                                (
+                                    Vec::new(),
+                                    Verdict::Failed(
+                                        b"nuc: the check in-process panicked\n".to_vec(),
+                                    ),
+                                )
+                            });
+                            (findings, verdict, start.elapsed())
+                        }
                     };
-                    done[n] = Some((findings, ran(check, Some(start), verdict)));
+                    done[n] = Some((findings, ran(check, Some(took), verdict)));
                 } else {
                     i += 1;
                 }
@@ -177,7 +186,8 @@ impl Jobs<'_> {
                         free -= 1;
                     }
                     Err((timed, verdict)) => {
-                        done[n] = Some((Vec::new(), ran(check, timed.then_some(start), verdict)));
+                        let took = timed.then(|| start.elapsed());
+                        done[n] = Some((Vec::new(), ran(check, took, verdict)));
                     }
                 }
             }
@@ -243,11 +253,12 @@ fn runs(job: &mut Job) -> bool {
     }
 }
 
-/// How the check ran, with the whole seconds since `start`, none where it did not run.
-fn ran(check: gate::Check, start: Option<Instant>, verdict: Verdict) -> Ran {
+/// How the check ran, with the whole seconds it `took`, none where it did not run. A script's time
+/// ends when it exits, not when the rest of its output has been awaited, as the runner times it.
+fn ran(check: gate::Check, took: Option<Duration>, verdict: Verdict) -> Ran {
     Ran {
         label: check.label,
-        seconds: start.map(|start| start.elapsed().as_secs()),
+        seconds: took.map(|took| took.as_secs()),
         verdict,
         sensor: check.sensor,
     }
@@ -460,9 +471,9 @@ impl Started {
         })
     }
 
-    /// The verdict of the script that exited: passed where it exited 0, else failed, with what it
-    /// printed.
-    fn finish(self) -> Verdict {
+    /// The verdict of the script that exited, passed where it exited 0, else failed, with what it
+    /// printed, and the instant it exited.
+    fn finish(self) -> (Verdict, Instant) {
         // The bytes as the script wrote them, passed on unchanged (Q-10).
         let printed = std::mem::take(
             &mut *self
@@ -470,14 +481,17 @@ impl Started {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
         );
-        match self.exited {
-            Some((Ok(status), _)) if status.success() => Verdict::Passed(printed),
-            Some((Ok(_), _)) => Verdict::Failed(printed),
-            Some((Err(e), _)) => {
+        let (status, at) = self
+            .exited
+            .expect("a script is finished once it has exited");
+        let verdict = match status {
+            Ok(status) if status.success() => Verdict::Passed(printed),
+            Ok(_) => Verdict::Failed(printed),
+            Err(e) => {
                 Verdict::Failed(format!("nuc: the script could not be awaited: {e}\n").into())
             }
-            None => unreachable!("a script is finished once it has exited"),
-        }
+        };
+        (verdict, at)
     }
 }
 

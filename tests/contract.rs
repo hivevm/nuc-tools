@@ -6855,15 +6855,17 @@ fn gate_beneath_the_holder_takes_no_lock() {
     );
 }
 
-/// `nuc gate` handles no signal. Killed mid-run, it leaves its `pid` file, and the operating
-/// system releases its lock: the next run takes the lock over at once, names the killed run, and
-/// passes. The check writes its process id first, so the test kills `nuc` while it runs, not by the
-/// clock. Linux and macOS: the check's `sleep` comes from `/bin`.
+/// `nuc gate` installs no signal handler. Killed mid-run, it leaves its `pid` file, and the
+/// operating system releases its lock: the next run takes the lock over at once, names the killed
+/// run, and passes. The check writes its process id first, under a temporary name it then moves, so
+/// the test kills `nuc` while it runs, not by the clock, and reads a whole id. Linux and macOS: the
+/// check's `mv` and `sleep` come from `/bin`.
 /// Verifies: API-gate-runs-check-all-list
 #[cfg(unix)]
 #[test]
 fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
-    let check = "[[ -e hold ]] || exit 0\necho $$ > started\nexec sleep 30\n";
+    let check = "[[ -e hold ]] || exit 0\necho $$ > started.tmp\nmv started.tmp started\n\
+                 exec sleep 30\n";
     let fixture = bash_tree("gate-killed", &[("Hold", "hold", check)]);
     std::fs::write(fixture.root().join("hold"), "").expect("the check holds");
     let path = format!("{}:/bin:/usr/bin", gate_path(&fixture));
@@ -6878,7 +6880,8 @@ fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
     let lock = default_lock(&fixture);
     child.kill().expect("nuc is killed");
     child.wait().expect("nuc ends");
-    // The check outlives nuc, the gap of a run ended by a signal to nuc alone.
+    // The check outlives nuc, the gap of a run ended by a signal to nuc alone; it is silent, so no
+    // SIGPIPE ends it.
     let _ = std::process::Command::new("kill")
         .args(["-KILL", script.trim_end()])
         .status();
