@@ -1,4 +1,4 @@
-# ARCH-rules-git-gate-runs-bash: `nuc` ports no bash rule whose decision needs a process other than git and leaves such a rule to the bash, which `nuc gate` alone starts besides git
+# ARCH-rules-git-gate-runs-bash: `nuc` ports no bash rule whose decision needs a process other than git and leaves such a rule to the bash; besides git, `nuc gate` alone starts bash and the declared checks' programs
 
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-14
@@ -58,8 +58,8 @@ to the bash.
    rule's name or another. Such a reading can decide otherwise than the bash (Q-2).
 4. **The tables.** Each case of a rule left to the bash must stand in `tests/tables.cases` as not
    ported. Its reason names this ADR ([TEST-template-table-cases](TEST-template-table-cases.md)).
-5. **Git alone for every port.** Each rule `nuc` ports runs in-process. To decide it, the shell
-   starts no process but git, and only `src/shell/git.rs` starts git.
+5. **Git alone for every port.** Where `nuc` decides a rule it ports, it decides it in-process.
+   The shell then starts no process but git, and only `src/shell/git.rs` starts git.
 6. **The one exception.** The shell module of `nuc gate`, `src/shell/gate.rs`, is the one other
    place in `src/` that starts a process. It may start two kinds of program:
    - bash, for each line of `scripts/check-all.sh` that `nuc gate` does not run in-process;
@@ -94,8 +94,11 @@ None.
   `enter_root`, run nothing. It would decide otherwise than the bash where a script sources the
   floor through another file, or sets its root by its own means (Q-2). A finding of `nuc`
   would then be one the bash does not report.
-- **ShellCheck spawned from `nuc`** — one tool for the whole check, but a process beside git that
-  the constraints do not name. Its findings move with its version, which `nuc` does not pin.
+- **ShellCheck spawned from a rule of `nuc`** — one tool for the whole check, but a process beside
+  git that no rule of `nuc` may start. Its findings move with its version, which `nuc` does not pin.
+  A project may still declare `shellcheck` as a check in `nuc.toml`
+  ([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md)). That runs it as a
+  check, not as a port.
 - **Leaving the gap unrecorded** — nothing to write, but a later session would port the rules,
   taking the gap for unfinished work.
 - **A note in the text of SEC-gate-runs-declared-commands, this decision's old record left as it
@@ -135,5 +138,8 @@ None.
   - `src/shell/gate.rs` starts only a name its function binds once to what `resolve` returned.
 - `tests/tables.rs` checks that each case of `shell/bash-floor` and `shell/root` stands in
   `tests/tables.cases` as not ported (clause 4).
-- Each of these tests cites this ADR with a `Verifies:` marker from its acceptance on. Until then,
-  each cites [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md).
+- `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker from
+  its acceptance on. Until then, they cite [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md).
+- `tests/tables.rs` carries the `Verifies:` marker of
+  [TEST-template-tables-alone](TEST-template-tables-alone.md). It cites the record of this
+  decision in prose alone, as the reasons in `tests/tables.cases` do.

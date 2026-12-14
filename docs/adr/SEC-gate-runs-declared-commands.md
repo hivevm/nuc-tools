@@ -9,7 +9,8 @@
 ## Context
 
 Q-7 forbids `nuc` to execute repository content, and *Threats* names it among what the system
-must never do. The constraints name the git CLI as the only runtime dependency. Every command of
+must never do. The constraints name the git CLI as the runtime dependency of `nuc`. Besides git,
+they let `nuc gate` alone spawn bash and the programs of the declared checks. Every command of
 `nuc` keeps both today: it spawns git alone, with command-running configuration neutralized
 ([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md),
 [SEC-repository-commands-neutralized-in-submodules](SEC-repository-commands-neutralized-in-submodules.md)).
@@ -58,9 +59,9 @@ on the call of a user or a shim. It executes the scripts of
 `scripts/check-all.sh` it does not run in-process and the checks `nuc.toml` declares.
 
 1. **One command.** `nuc gate` is the only command of `nuc` that spawns a process other than git.
-   Every other command spawns git alone and executes no repository content. The proposed
-   successor [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) of
-   [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md) records this exception for `src/`.
+   Every other command spawns git alone and executes no repository content.
+   [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md), which supersedes
+   [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md), records this exception for `src/`.
 2. **What it executes.** `nuc gate` executes two things:
    - each `run` line of `scripts/check-all.sh` it does not run in-process, as `bash`, the script,
      and the line's arguments;
