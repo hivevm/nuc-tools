@@ -121,13 +121,14 @@ bash.
    - The lock is released when its run ends. `nuc gate` must not delete the file it locks.
      Deleting it lets a second run lock a new file while the first holds the old one. Windows
      refuses the delete.
-   - `nuc gate` must not handle a signal. A stop works without it:
+   - `nuc gate` must install no signal handler. A stop works without it:
      - Ctrl-C in a terminal reaches `nuc gate` and its scripts at once, as one foreground process
        group.
      - The operating system releases the lock when `nuc gate` ends, however it ends.
      - The next run takes over the `pid` file a run left behind, and says so.
-   - A TERM sent to `nuc gate` alone, such as by `kill <pid>` or `timeout`, leaves its running
-     scripts running. A forced end on Windows does the same.
+   - A TERM sent to `nuc gate` alone, such as by `kill <pid>` or `timeout --foreground`, ends it
+     alone. A forced end on Windows does the same.
+   - On Unix, a script left running dies of SIGPIPE at its next write. A silent script runs on.
 7. **Output.** Each finding of a check `nuc gate` runs in-process stands on the standard output, in
    the line form of [API-command-line-declares-checks](API-command-line-declares-checks.md).
    Everything else stands on the standard error: each check's line in the order of the list, the
@@ -262,8 +263,9 @@ None.
   Their locks lie in different places, so both may run at once and overload the machine.
 - Negative: the lock is per repository, where the runner's lock is per user and machine. Two
   clones, or two repositories, run their gates at once and may overload the machine.
-- Negative: `nuc gate` handles no signal. A TERM sent to it alone, as `timeout` sends, ends it
-  and leaves its running scripts running.
+- Negative: `nuc gate` installs no signal handler. A TERM sent to it alone, as `kill <pid>` or
+  `timeout --foreground` sends, ends it alone. A script it left running dies at its next write,
+  of SIGPIPE, and a silent one runs on.
 - Negative: `nuc gate` prints its check lines and its summary on the standard error, where the
   runner prints them on the standard output. A caller that reads the runner's standard output
   reads the standard error of `nuc gate`.

@@ -141,6 +141,8 @@ None.
 - The structural test `tests/functional_core.rs` refuses the word `unsafe` and the word `extern`
   in the code of every file of `src/` (clause 7). It cites this ADR before its acceptance, since
   no other ADR states the clause.
+- `Cargo.toml` sets the lint `unsafe_code` to `forbid`, so the compiler refuses `unsafe` as well
+  (clause 7).
 - `tests/tables.rs` checks that each case of `shell/bash-floor` and `shell/root` stands in
   `tests/tables.cases` as not ported (clause 4).
 - `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker from
