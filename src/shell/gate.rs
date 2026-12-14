@@ -41,7 +41,12 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         .flatten()
         .and_then(|text| config::read(&text, running()).ok())
         .map(|config| config.rules);
-    let plan = gate::plan(&list, turned_on.as_deref(), placed(&tree))?;
+    let plan = gate::plan(
+        &list,
+        turned_on.as_deref(),
+        placed(&tree),
+        &blobs(&tree, &list),
+    )?;
     let mut runs = Vec::new();
     for check in plan {
         let (seconds, verdict) = match check.how {
@@ -96,13 +101,13 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     Ok(if failed { FOUND } else { PASSED })
 }
 
-/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the newest
-/// release `nuc` knows where the README names none or `unreleased`, as `nuc sense` reports for it,
-/// and the rules then report what every release reports; nowhere for `nuc check` without a
-/// README; and nowhere before the earliest release whose checks this `nuc` ports. A README that
-/// cannot be read is placed at the newest release, and the check in-process fails on it.
+/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the
+/// newest release `nuc` knows where it names `unreleased`, as `nuc sense` reports for it; for a
+/// README that names no release, only where `docs/template-release` reports the line; nowhere for
+/// `nuc check` without a README; and nowhere before the earliest release whose checks this `nuc`
+/// ports. A README that cannot be read is placed at the newest release, and the check in-process
+/// fails on it.
 fn placed(tree: &Tree) -> Placed {
-    let newest = *rules::RELEASES.last().expect("nuc knows a release");
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(None) => Placed::NoReadme,
         Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
@@ -110,8 +115,29 @@ fn placed(tree: &Tree) -> Placed {
                 Placed::Before
             }
             Some(rules::Carried::Release(release)) => Placed::At(release),
-            Some(rules::Carried::Unreleased) | None => Placed::At(newest),
+            Some(rules::Carried::Unreleased) => Placed::At(gate::newest()),
+            None => Placed::NoLine,
         },
-        Err(_) => Placed::At(newest),
+        Err(_) => Placed::At(gate::newest()),
     }
+}
+
+/// The blob of each script of the list that `nuc gate` ports, as git would store the file, or why
+/// it has none (API-gate-runs-check-all-list §2).
+fn blobs(tree: &Tree, list: &[gate::Line]) -> gate::Blobs {
+    let mut blobs = gate::Blobs::new();
+    for line in list {
+        let script = &line.script;
+        if blobs.contains_key(script) || !gate::PORTED.iter().any(|(s, _)| s == script) {
+            continue;
+        }
+        let blob = if tree.root.join(script).is_file() {
+            tree.hash_file(script)
+                .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
+        } else {
+            Err("it is no file".to_owned())
+        };
+        blobs.insert(script.clone(), blob);
+    }
+    blobs
 }

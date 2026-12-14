@@ -544,7 +544,7 @@ grep -E $'^#|\tdocs/template-release\t' "$ROOT/tests/parity/normalize.tsv" > "$w
 # No pin of a copied fixture table, but where a case gives one: the fixtures' corpora hold no tag of
 # a template release.
 : > "$work/no-blobs"
-export PARITY_TABLE_BLOBS="$work/no-blobs"
+export PARITY_TABLE_BLOBS="$work/no-blobs" PARITY_GATE_BLOBS="$work/no-blobs"
 
 # run <corpus> <nuc> [variants] — the harness on the corpus, with the default variant unless given.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -684,6 +684,17 @@ expect fail "a pin the template's tag does not bear out" "t.txt is not the blob 
 expect fail "a pin whose tag cannot be read" "the tag v9.9.8 cannot be read" pinned "$work/blobs-no-tag" "$tables"
 expect fail "a pin without a tree of the template in the corpus" "no tree of the template in the corpus" \
   pinned "$work/blobs-good" "$c"
+# The pins of the scripts nuc gate runs in-process (API-gate-runs-check-all-list), read from the
+# same tag at scripts/.
+printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
+printf 'v9.9.9 %s check-docs.sh\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/gate-other"
+# gated <blobs> <corpus> — the harness on the corpus, the pins of nuc gate's scripts those of
+# the file.
+# shellcheck disable=SC2317,SC2329 # run through expect
+gated() { PARITY_GATE_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
+expect pass "a pin of a script nuc gate runs that the template's tag bears out" "" gated "$work/gate-good" "$tables"
+expect fail "a pin of a script nuc gate runs that the template's tag does not bear out" \
+  "check-docs.sh is not the blob v9.9.9 holds at scripts/check-docs.sh" gated "$work/gate-other" "$tables"
 
 source_repo trace-fails "" 'echo "Traceability check FAILED:"; exit 1' > /dev/null
 expect fail "a script that fails without a finding fails the harness, though the other passes" \

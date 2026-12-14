@@ -253,13 +253,17 @@ golden path and the test pattern an agent copies from are named here.
   sense`; and the report of a run on the standard error, worded as the runner words it. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
-  not needed, and `sense::takes` accepts the line's arguments. The self-test of a script a line runs
+  not needed, and `sense::takes` accepts the line's arguments. A README without a release line
+  places only a check whose rules include `docs/template-release`. Either runs in-process only where
+  the tree's script is the template's blob of that release, of the list `src/gate.blobs`, which
+  `scripts/check-parity.sh` holds to the template's tags. The self-test of a script a line runs
   in-process is skipped with CI named, and so are those of the runner and of the two branch scripts.
   Every other line would run as bash, which this `nuc gate` does not do yet: the first ends the run
   not decided before any check runs. `shell::gate` reads the runner and `nuc.toml` through the
-  `Tree`, runs each check of the plan in-process, one after another, through the run `nuc check`
-  makes or the one `shell::sense::sensed` makes for `nuc sense`, and prints the findings on the
-  standard output. It executes nothing but git.
+  `Tree`, hashes each ported script as `git hash-object` stores it, runs each check of the plan
+  in-process, one after another, through the run `nuc check` makes or the one `shell::sense::sensed`
+  makes for `nuc sense`, and prints the findings on the standard output. It executes nothing but
+  git.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,

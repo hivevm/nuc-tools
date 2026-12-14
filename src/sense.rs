@@ -109,7 +109,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 }
 
 /// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
-/// one value for `action-refs`, an optional `--require` and the positional arguments for
+/// `major-tag` or `sha` for `action-refs`, an optional `--require` and the positional arguments for
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, and none for the rest. `nuc gate` runs a sensor in-process only where it does
 /// (API-gate-runs-check-all-list §2); `--root`, which the bash takes, is no such argument.
@@ -117,7 +117,7 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
         "action-refs" => match args {
             [] => true,
-            ["--require", value] => !value.starts_with('-'),
+            ["--require", value] => action_refs::Form::parse(value).is_some(),
             _ => false,
         },
         "plain-rules" => {
@@ -125,7 +125,8 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
             positional(rest, 2).is_some()
         }
         "binding-adrs" => binding_adrs::parse(args).is_some(),
-        "review-binding" => review_binding::parse(args).is_some(),
+        // A hand-off without a value names no file, which `nuc sense` always refuses.
+        "review-binding" => review_binding::parse(args).is_some_and(|a| a.hand_off != Some("")),
         "tests-kept" => positional(args, 2).is_some(),
         "backlog" | "plan-frontier" | "revision-due" => args.is_empty(),
         _ => false,
@@ -330,6 +331,7 @@ mod tests {
             ("action-refs", &[][..], true),
             ("action-refs", &["--require", "sha"], true),
             ("action-refs", &["--require", "-x"], false),
+            ("action-refs", &["--require", "tag"], false),
             ("action-refs", &["--require"], false),
             ("plain-rules", &["--require"], true),
             ("plain-rules", &["--require", "main", "HEAD"], true),
@@ -337,6 +339,7 @@ mod tests {
             ("binding-adrs", &["--sections"], true),
             ("review-binding", &[], true),
             ("review-binding", &["--root", "."], false),
+            ("review-binding", &["--hand-off"], false),
             ("tests-kept", &["main", "HEAD"], true),
             ("tests-kept", &["a", "b", "c"], false),
             ("backlog", &[], true),

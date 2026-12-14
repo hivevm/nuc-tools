@@ -4885,9 +4885,10 @@ fn docs_rules() -> Vec<&'static str> {
     table_rules("scripts/check-docs.sh")
 }
 
-/// A tree every `docs/` rule passes, whose runner lists the documentation check and its
-/// self-test, each a stub that would write the canary `canary-<script>` at the root if it ran, and
-/// whose `nuc.toml` turns on the `docs/` rules but `off`, committed.
+/// A tree every `docs/` rule passes, whose runner lists the documentation check, the template's
+/// script of the newest release, and its self-test, a stub that would write the canary
+/// `canary-<script>` at the root if it ran, and whose `nuc.toml` turns on the `docs/` rules but
+/// `off`, committed.
 fn gate_fixture(name: &str, off: &str) -> Fixture {
     let fixture = Fixture::new(name);
     let rules: Vec<String> = docs_rules()
@@ -4958,10 +4959,96 @@ fn gate_fixture(name: &str, off: &str) -> Fixture {
             ),
         )
         ;
-    stub(&fixture, "check-docs");
+    template_script(&fixture, "scripts/check-docs.sh", nuc::gate::newest());
     stub(&fixture, "test-check-docs");
     fixture.commit("Initial commit");
     fixture
+}
+
+/// The template release a README's release value places `nuc gate` at, for the blobs of its
+/// scripts: the release it names, or the newest `nuc` knows for `unreleased`.
+fn gate_release(release: &str) -> nuc::config::Version {
+    release
+        .strip_prefix('v')
+        .and_then(nuc::config::Version::parse)
+        .unwrap_or_else(nuc::gate::newest)
+}
+
+/// Writes the template's `script` of `release` into the fixture, byte for byte, where a copy this
+/// repository holds is the blob `nuc` carries for it: the script of this repository's own
+/// `scripts/`, or a copy under `tests/gate/` named `<name>.<release>`. False, with nothing
+/// written, where `nuc` carries no blob of the script at that release. The script is excluded in
+/// `.git/info/exclude`, so that no rule reads it as a file of the tree: it cites the template's
+/// ADRs and sections, which the fixture lacks, while `nuc gate` hashes it all the same.
+fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Version) -> bool {
+    let Some(blob) = nuc::gate::template_blob(release, script) else {
+        return false;
+    };
+    let name = script
+        .strip_prefix("scripts/")
+        .and_then(|s| s.strip_suffix(".sh"))
+        .expect("a script");
+    let root = support::sources::root();
+    let mut candidates = vec![root.join(script)];
+    for entry in std::fs::read_dir(root.join("tests/gate")).expect("tests/gate/ is read") {
+        let path = entry.expect("an entry").path();
+        let file = path
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        if file
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with('.'))
+        {
+            candidates.push(path);
+        }
+    }
+    for candidate in candidates {
+        let text = std::fs::read_to_string(&candidate).expect("a copy is read");
+        fixture.write(script, &text);
+        let hashed = fixture.git(&["hash-object", "--", script]);
+        if stdout(&hashed).trim() == blob {
+            let exclude = fixture.root().join(".git/info/exclude");
+            let mut text = std::fs::read_to_string(&exclude).unwrap_or_default();
+            text.push_str(&format!("/{script}\n"));
+            std::fs::create_dir_all(exclude.parent().expect("a parent")).expect("directories");
+            std::fs::write(&exclude, text).expect("the exclude is written");
+            return true;
+        }
+    }
+    panic!(
+        "{script}: no copy is the blob {blob} nuc carries for template release v{release}; copy it \
+         from the template's tag into tests/gate/{name}.v<release>, never edit it"
+    );
+}
+
+/// The copies under `tests/gate/` are each a blob `nuc` carries for its script, so that a copy
+/// edited by hand, or one of a release `nuc` drops, fails here.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
+    let dir = support::sources::root().join("tests/gate");
+    for entry in std::fs::read_dir(&dir).expect("tests/gate/ is read") {
+        let file = entry
+            .expect("an entry")
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        let (name, release) = file.split_once('.').expect("<name>.<release>");
+        let release = release
+            .strip_prefix('v')
+            .map(|r| r.replace('-', "."))
+            .and_then(|r| nuc::config::Version::parse(&r))
+            .unwrap_or_else(|| panic!("{file}: not <name>.v<major>-<minor>-<patch>"));
+        let output = support::git_in(&dir, &["hash-object", "--", &file]);
+        let script = format!("scripts/{name}.sh");
+        assert_eq!(
+            Some(stdout(&output).trim()),
+            nuc::gate::template_blob(release, &script),
+            "tests/gate/{file} is not the blob nuc carries for {script} of v{release}"
+        );
+    }
 }
 
 /// A stub `scripts/<name>.sh` that, run by bash or spawned directly, writes the canary
@@ -5210,7 +5297,8 @@ fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
 }
 
 /// A tree whose `nuc.toml` turns on `rules`, whose README carries `release`, and whose runner
-/// holds `lines`, each script of it a stub that writes its canary if it runs, committed.
+/// holds `lines`, committed: each ported script the template's of that release, and every other a
+/// stub that writes its canary if it runs.
 fn gate_tree(name: &str, release: &str, rules: &[&str], lines: &[&str]) -> Fixture {
     let quoted: Vec<String> = rules.iter().map(|id| format!("\"{id}\"")).collect();
     let fixture = Fixture::project(
@@ -5230,7 +5318,15 @@ fn gate_tree(name: &str, release: &str, rules: &[&str], lines: &[&str]) -> Fixtu
             .find_map(|word| word.strip_prefix("scripts/"))
             .and_then(|script| script.strip_suffix(".sh"))
             .expect("a script");
-        stub(&fixture, script);
+        // A ported script is the template's of the release, where nuc carries its blob; every
+        // other is a stub, and so is a ported one of a release nuc carries none for.
+        if !template_script(
+            &fixture,
+            &format!("scripts/{script}.sh"),
+            gate_release(release),
+        ) {
+            stub(&fixture, script);
+        }
     }
     fixture.commit("The runner");
     fixture
@@ -5504,6 +5600,12 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         assert_eq!(stdout(&output), "");
         assert_eq!(ran(&fixture), Vec::<String>::new());
         std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
+        // Without a README, the tree's scripts compare with the newest release's.
+        let script = line
+            .split_whitespace()
+            .find(|word| word.starts_with("scripts/"))
+            .expect("a script");
+        template_script(&fixture, script, nuc::gate::newest());
         let output = fixture.nuc(&["gate"]);
         let err = untimed(&stderr(&output));
         if line.contains("check-traceability") {
@@ -5554,7 +5656,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     rules.push("docs/no-such-rule");
     let fixture = gate_tree(
         "gate-unknown-rule",
-        "v0.12.0",
+        "v0.12.3",
         &rules,
         &[
             "run \"Documentation consistency\" scripts/check-docs.sh",
@@ -5607,4 +5709,166 @@ fn gate_never_runs_the_shell_lint_in_process() {
         assert!(!err.contains("==>") && !err.contains("ok:"), "{err}");
         assert_eq!(ran(&fixture), Vec::<String>::new());
     }
+}
+
+/// `sense::takes`, which decides whether `nuc gate` runs a sensor's line in-process, accepts
+/// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
+/// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
+/// `nuc sense` takes for every command and no runner's line passes, is left out.
+/// Verifies: API-gate-runs-check-all-list, API-sensor-cores-ask-the-shell
+#[test]
+fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
+    let fixture = project("sense-takes", README, LINE);
+    fixture
+        .write("hand-off.md", "# Hand-off\n")
+        .commit("A hand-off");
+    // The values of --require name commits as well, so that a sensor that reads one as a base
+    // decides it rather than refusing a revision.
+    for tag in ["sha", "major-tag", "tag"] {
+        fixture.git(&["tag", tag]);
+    }
+    let shapes: &[&[&str]] = &[
+        &[],
+        &["--root", "."],
+        &["--unknown"],
+        &["-x"],
+        &["HEAD"],
+        &["HEAD", "HEAD"],
+        &["HEAD", "HEAD", "HEAD"],
+        &["HEAD", "--require"],
+        &["--require"],
+        &["--require", "sha"],
+        &["--require", "major-tag"],
+        &["--require", "tag"],
+        &["--require", "-x"],
+        &["--require", "HEAD", "HEAD"],
+        &["--require", "sha", "HEAD"],
+        &["--sections"],
+        &["--sections", "HEAD", "HEAD"],
+        &["--path", "README.md"],
+        &["--path", "README.md", "HEAD"],
+        &["--path"],
+        &["--path", ""],
+        &["--sections", "--root", "."],
+        &["--hand-off", "hand-off.md"],
+        &["--hand-off", "hand-off.md", "HEAD", "HEAD"],
+        &["--hand-off"],
+    ];
+    for sensor in nuc::sense::ALL {
+        for args in shapes {
+            let takes = nuc::sense::takes(sensor.name, args);
+            let mut command = vec!["sense", sensor.name];
+            command.extend_from_slice(args);
+            let output = fixture.nuc(&command);
+            assert_eq!(
+                code(&output) != Some(2),
+                takes,
+                "nuc sense {} {args:?}: takes {takes}, exit {:?}: {}",
+                sensor.name,
+                code(&output),
+                stderr(&output)
+            );
+        }
+    }
+}
+
+/// A ported script the project changed is not the template's: `nuc gate` runs it as bash, which
+/// this `nuc gate` does not do yet, and its self-test with it, so the run exits 2 naming the first
+/// of them. A check and a sensor alike; with the template's script back, both run in-process.
+/// Verifies: API-gate-runs-check-all-list, Q-1
+#[test]
+fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
+    for (script, rules) in [
+        (
+            "scripts/check-traceability.sh",
+            table_rules("scripts/check-traceability.sh"),
+        ),
+        ("scripts/sensor-tests-kept.sh", vec![]),
+    ] {
+        let name = script
+            .strip_prefix("scripts/")
+            .and_then(|s| s.strip_suffix(".sh"))
+            .expect("a script");
+        let lines = [
+            format!("run \"Self-test\" scripts/test-{name}.sh"),
+            format!("run \"Script\" {script}"),
+        ];
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let fixture = gate_tree("gate-changed", "v0.12.3", &rules, &lines);
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_ne!(code(&output), Some(2), "{script}: {err}");
+        let template = std::fs::read_to_string(fixture.root().join(script)).expect("read");
+        fixture.write(
+            script,
+            &format!("{template}# A rule of the project's own.\n"),
+        );
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{}' runs as bash, since {script} is not the template's \
+                 script of release v0.12.3, by its blob",
+                lines[0]
+            )),
+            "{script}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// A README without a release line places the tree only for the documentation check, whose rule
+/// `docs/template-release` reports the line: it fails in-process. The traceability, Dev Container,
+/// and hooks pin checks, whose rules lack that one, do not fail with "not decided": each runs as
+/// bash, which this `nuc gate` does not do yet, and the run exits 2 naming the line. A sensor
+/// reports as the newest release.
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+#[test]
+fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
+    for script in [
+        "scripts/check-traceability.sh",
+        "scripts/check-devcontainer.sh",
+        "scripts/check-hooks.sh",
+    ] {
+        let line = format!("run \"Check\" {script}");
+        let fixture = gate_tree("gate-no-line", "unreleased", &every_mapped_rule(), &[&line]);
+        fixture.write("README.md", "# Fixture\n\nNo release line.\n");
+        let output = fixture.nuc(&["gate"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{script}: {err}");
+        assert!(
+            err.contains(&format!(
+                "scripts/check-all.sh:2: '{line}' runs as bash, since README.md names no template \
+                 release, so nuc check places the tree only for docs/template-release, which \
+                 {script} lacks"
+            )),
+            "{script}: {err}"
+        );
+        assert!(!err.contains("FAILED"), "{script}: {err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+    let fixture = gate_tree(
+        "gate-no-line-docs",
+        "unreleased",
+        &every_mapped_rule(),
+        &[
+            "run \"Documentation consistency\" scripts/check-docs.sh",
+            "run \"Backlog sensor\" scripts/sensor-backlog.sh",
+        ],
+    );
+    fixture.write("README.md", "# Fixture\n\nNo release line.\n");
+    let output = fixture.nuc(&["gate"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(
+        stdout(&output).contains("[docs/template-release:"),
+        "{}",
+        stdout(&output)
+    );
+    assert!(err.contains("sensor: Backlog sensor (N s)"), "{err}");
+    assert!(
+        err.ends_with("FAILED:\n  - Documentation consistency\n"),
+        "{err}"
+    );
 }

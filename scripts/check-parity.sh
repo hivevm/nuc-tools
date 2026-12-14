@@ -70,7 +70,9 @@
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
-# (TEST-template-tables-alone).
+# (TEST-template-tables-alone). So is each blob of src/gate.blobs, the template's scripts that nuc
+# gate runs in-process, to the blob its release's tag has at scripts/
+# (API-gate-runs-check-all-list).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -116,17 +118,18 @@
 # --branch-scenarios runs the branch scenarios alone with the given nuc on the given trees, for
 # scripts/test-check-parity.sh. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
-# another list of the blobs of the copied fixture tables, PARITY_JOBS the number of comparisons,
+# another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
+# blobs of the scripts nuc gate runs in-process, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
 # last shard alone runs.
 # Exit code 0 when every repository and variant agrees, 1 on a difference, a refused tree, a
 # variant that fits no tree or does not fire, a cache that cannot be filled, a pin of a copied
-# table the template's tag does not bear out, or a take-up that differs or cannot be replayed, 2 on
-# a missing or malformed list of pins, a malformed corpus, table, variants file, or table of the
-# take-ups, a cost of a tree that is no number of seconds above 0, a
-# PARITY_JOBS that is no number of jobs, a PARITY_WHOLE_COST that is none, a shard that is not
-# <k>/<n> with 1 <= k <= n, a deal of the comparisons that does not come out whole, a root that
-# does not exist, or an argument it does not read.
+# table or of a script nuc gate runs in-process that the template's tag does not bear out, or a
+# take-up that differs or cannot be replayed, 2 on a missing or malformed list of pins, a malformed
+# corpus, table, variants file, or table of the take-ups, a cost of a tree that is no number of
+# seconds above 0, a PARITY_JOBS that is no number of jobs, a PARITY_WHOLE_COST that is none, a
+# shard that is not <k>/<n> with 1 <= k <= n, a deal of the comparisons that does not come out
+# whole, a root that does not exist, or an argument it does not read.
 
 set -uo pipefail
 
@@ -147,6 +150,7 @@ enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
 TABLE_BLOBS="${PARITY_TABLE_BLOBS:-$ROOT/tests/tables.blobs}"
+GATE_BLOBS="${PARITY_GATE_BLOBS:-$ROOT/src/gate.blobs}"
 RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
 
 # shellcheck source-path=SCRIPTDIR source=lib/check.sh
@@ -815,42 +819,47 @@ if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
 fi
 
-# check_table_blobs — the pins of the copies of the template's fixture tables
-# (TEST-template-tables-alone): each line '<release> <blob> <file>' of TABLE_BLOBS names the
-# blob of scripts/fixtures/<file> at the release's tag of the template, which a repository of its
-# own in the cache fetches from the corpus's template where it lacks the tag. A tag it cannot read
-# fails, and so does a blob the tag does not hold; no tree of that release need be pinned.
-check_table_blobs() {
-  local line release blob file extra at tags="$cache/.tables"
-  [[ -f "$TABLE_BLOBS" ]] || { echo "Parity check: $TABLE_BLOBS — not found" >&2; exit 2; }
+# check_blobs <list> <dir> — the pins of a list of blobs of the template's files: each line
+# '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of the
+# template, which a repository of its own in the cache fetches from the corpus's template where it
+# lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
+# that release need be pinned. TABLE_BLOBS pins the copies of the template's fixture tables under
+# scripts/fixtures/ (TEST-template-tables-alone), and GATE_BLOBS the template's scripts that
+# nuc gate runs in-process under scripts/ (API-gate-runs-check-all-list).
+check_blobs() {
+  local list="$1" dir="$2" line release blob file extra at tags="$cache/.tables"
+  [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
     read -r release blob file extra <<< "$line"
     if ! [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$blob" =~ ^[0-9a-f]{40}$ \
       && "$file" =~ ^[A-Za-z0-9._-]+$ && -z "$extra" ]]; then
-      echo "Parity check: $TABLE_BLOBS — the line '$line' is not '<release> <blob> <file>'" >&2
+      echo "Parity check: $list — the line '$line' is not '<release> <blob> <file>'" >&2
       exit 2
     fi
     if [[ -z "$template_url" ]]; then
-      echo "Parity check: $TABLE_BLOBS — no tree of the template in the corpus to read $release from" >&2
+      echo "Parity check: $list — no tree of the template in the corpus to read $release from" >&2
       failed=1
       return
     fi
     if ! cgit "$tags" rev-parse -q --verify "refs/tags/$release" > /dev/null 2>&1 \
       && ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
         && cgit "$tags" fetch -q --depth 1 "$template_url" "refs/tags/$release:refs/tags/$release"; } 2> /dev/null; then
-      echo "Parity check: $TABLE_BLOBS — the tag $release cannot be read from $template_url" >&2
+      echo "Parity check: $list — the tag $release cannot be read from $template_url" >&2
       failed=1
       continue
     fi
-    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:scripts/fixtures/$file" 2> /dev/null)"
+    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:$dir/$file" 2> /dev/null)"
     if [[ "$at" != "$blob" ]]; then
-      echo "Parity check: $TABLE_BLOBS — $file is not the blob $release holds at scripts/fixtures/$file (${at:-none there})" >&2
+      echo "Parity check: $list — $file is not the blob $release holds at $dir/$file (${at:-none there})" >&2
       failed=1
     fi
-  done < "$TABLE_BLOBS"
+  done < "$list"
 }
-((whole)) && check_table_blobs
+if ((whole)); then
+  check_blobs "$TABLE_BLOBS" scripts/fixtures
+  check_blobs "$GATE_BLOBS" scripts
+fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant
 # applied, in a directory of its own, never on the cache; fails on a difference, on an edit that

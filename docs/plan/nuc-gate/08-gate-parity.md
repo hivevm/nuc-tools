@@ -4,10 +4,12 @@
 
 A table of gate scenarios in the parity harness. Each scenario builds a fixture repository on each
 template tree of the corpus, with the runner of that release and stubs or the real ported scripts,
-and runs the runner and `nuc gate` on it. It compares the exit code and each check's result: pass,
+and runs the runner and `nuc gate` on it. A stub of a ported script is not the template's blob, so
+`nuc gate` runs it as bash. It compares the exit code and each check's result: pass,
 fail, or skipped. A self-test `nuc gate` leaves to CI counts as agreeing where the runner runs it
 green. Wording, order, and timings are left out. Scenarios cover `--changed` on and off, a failing
-ported check, a failing bash check, and a `nuc.toml` that keeps a rule off.
+ported check, a failing bash check, a `nuc.toml` that keeps a rule off, and a ported script the
+project changed.
 
 ## Acceptance criteria
 

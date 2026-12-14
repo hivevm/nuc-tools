@@ -17,6 +17,11 @@ as the runner decides. A check skipped in changed mode shows no time. Still one 
   gate` runs, then the ported script and its self-test run as bash.
 - [ ] Given a ported script with one mapped rule turned off, when `nuc gate` runs, then the script
   runs as bash and its self-test is not skipped.
+- [ ] Given a ported script the project changed, so that its blob is not the template's of the
+  carried release, when `nuc gate` runs, then the script runs as bash and its self-test is not
+  skipped.
+- [ ] Given a README without a release line, when `nuc gate` runs, then every ported check but the
+  documentation check runs as bash.
 - [ ] Given `--changed` on a branch that changed one self-test's input, when `nuc gate` runs, then
   only that self-test of those run as bash runs; on `main`, and without a merge base, every one
   runs.

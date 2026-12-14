@@ -500,33 +500,41 @@ impl Tree {
     pub(super) fn read_hook_blobs(&self) -> Result<BTreeMap<String, Option<String>>, String> {
         let mut blobs = BTreeMap::new();
         for hook in crate::pin::PINNED_HOOKS {
-            let path = self.root.join(".githooks").join(hook);
-            if !path.is_file() {
+            let relative = format!(".githooks/{hook}");
+            if !self.root.join(&relative).is_file() {
                 continue;
             }
-            self.resolve(&path, || outside(&path))?
-                .map_err(|e| format!("{}: unreadable — {e}", path.display()))?;
-            let relative = format!(".githooks/{hook}");
-            // Every value but unspecified and unset is refused, `set` and a driver whose command
-            // the configuration lacks included: git runs no command for those, but telling them
-            // apart would mean reading git's configuration for each driver. Refusing is never a
-            // pass (Q-1), while hashing with a driver would run a command of the repository (Q-7).
-            let filter = git::run(&self.root, &["check-attr", "filter", "--", &relative])?;
-            if !filter.lines().all(|line| {
-                line.ends_with(": filter: unspecified") || line.ends_with(": filter: unset")
-            }) {
-                return Err(format!(
-                    "{relative}: its attributes name a filter, whose driver git would run to hash \
-                     it — not decided"
-                ));
-            }
-            git::refuse_attributes_under_caller(&self.root, &[&relative])?;
-            let (code, out) =
-                git::status_and_output(&self.root, &["hash-object", "--", &relative])?;
-            let blob = String::from_utf8_lossy(&out).trim_end().to_owned();
-            blobs.insert(hook.to_owned(), (code == 0).then_some(blob));
+            blobs.insert(hook.to_owned(), self.hash_file(&relative)?);
         }
         Ok(blobs)
+    }
+
+    /// The blob git would store for the file at `relative`, from the root, as `git hash-object`
+    /// hashes it there; none where git cannot hash it. A file that resolves outside the
+    /// repository is not decided, and neither is one whose attributes name a filter: git would
+    /// run its driver, a command of the repository's, to hash it (Q-7). The caller has found the
+    /// file.
+    pub(super) fn hash_file(&self, relative: &str) -> Result<Option<String>, String> {
+        let path = self.root.join(relative);
+        self.resolve(&path, || outside(&path))?
+            .map_err(|e| format!("{}: unreadable — {e}", path.display()))?;
+        // Every value but unspecified and unset is refused, `set` and a driver whose command
+        // the configuration lacks included: git runs no command for those, but telling them
+        // apart would mean reading git's configuration for each driver. Refusing is never a
+        // pass (Q-1), while hashing with a driver would run a command of the repository (Q-7).
+        let filter = git::run(&self.root, &["check-attr", "filter", "--", relative])?;
+        if !filter.lines().all(|line| {
+            line.ends_with(": filter: unspecified") || line.ends_with(": filter: unset")
+        }) {
+            return Err(format!(
+                "{relative}: its attributes name a filter, whose driver git would run to hash \
+                 it — not decided"
+            ));
+        }
+        git::refuse_attributes_under_caller(&self.root, &[relative])?;
+        let (code, out) = git::status_and_output(&self.root, &["hash-object", "--", relative])?;
+        let blob = String::from_utf8_lossy(&out).trim_end().to_owned();
+        Ok((code == 0).then_some(blob))
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as

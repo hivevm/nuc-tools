@@ -1,0 +1,77 @@
+# The blob of each script nuc gate runs in-process, at each template release nuc decides, from
+# v0.11.0 to the newest it knows, read by src/gate.rs (API-gate-runs-check-all-list §2): nuc gate
+# runs a script in-process only where the tree's file is this blob of the release it carries.
+# '<release> <blob> <file>' a line, the file named as in the template's scripts/; a release whose
+# script lacks the file has no line for it. scripts/check-parity.sh holds each line to the blob the
+# template's tag of its release has at scripts/<file>.
+
+v0.11.0 cbf9edf8841460a9ec0799bee982897836bf895f check-docs.sh
+v0.11.0 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.11.0 680f319543824d0853993403f6d1403f54f85373 check-devcontainer.sh
+v0.11.0 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.11.0 9fbb1d1d590cdcf177ec4ed43308ab40bc4a40ad sensor-binding-adrs.sh
+v0.11.0 7b719edab6cec2fb8155f47df8ee834c3e71eb95 sensor-plain-rules.sh
+v0.11.0 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.11.0 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.11.0 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.11.0 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.11.0 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
+v0.11.1 c681e5849f06abf42ddd868daed6b5ed685c31c5 check-docs.sh
+v0.11.1 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.11.1 680f319543824d0853993403f6d1403f54f85373 check-devcontainer.sh
+v0.11.1 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.11.1 ff43394c4dc000029e208261101da0655ebc21cd sensor-binding-adrs.sh
+v0.11.1 a6f8f04ff61ba2b607446fcfefc8230c3c48a30c sensor-plain-rules.sh
+v0.11.1 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.11.1 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.11.1 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.11.1 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.11.1 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
+v0.12.0 b34f4738d65a48a52ef89c4cb4d6a9c4ce86de55 check-docs.sh
+v0.12.0 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.12.0 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh
+v0.12.0 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh
+v0.12.0 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.12.0 ff43394c4dc000029e208261101da0655ebc21cd sensor-binding-adrs.sh
+v0.12.0 a6f8f04ff61ba2b607446fcfefc8230c3c48a30c sensor-plain-rules.sh
+v0.12.0 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.12.0 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.12.0 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.12.0 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.12.0 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
+v0.12.1 b34f4738d65a48a52ef89c4cb4d6a9c4ce86de55 check-docs.sh
+v0.12.1 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.12.1 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh
+v0.12.1 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh
+v0.12.1 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.12.1 ff43394c4dc000029e208261101da0655ebc21cd sensor-binding-adrs.sh
+v0.12.1 a6f8f04ff61ba2b607446fcfefc8230c3c48a30c sensor-plain-rules.sh
+v0.12.1 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.12.1 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.12.1 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.12.1 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.12.1 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
+v0.12.2 f8c7f20e29c9e1331705bc7260a5e9aace66e982 check-docs.sh
+v0.12.2 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.12.2 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh
+v0.12.2 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh
+v0.12.2 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.12.2 ff43394c4dc000029e208261101da0655ebc21cd sensor-binding-adrs.sh
+v0.12.2 a6f8f04ff61ba2b607446fcfefc8230c3c48a30c sensor-plain-rules.sh
+v0.12.2 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.12.2 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.12.2 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.12.2 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.12.2 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
+v0.12.3 f8c7f20e29c9e1331705bc7260a5e9aace66e982 check-docs.sh
+v0.12.3 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh
+v0.12.3 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh
+v0.12.3 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh
+v0.12.3 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh
+v0.12.3 ff43394c4dc000029e208261101da0655ebc21cd sensor-binding-adrs.sh
+v0.12.3 a6f8f04ff61ba2b607446fcfefc8230c3c48a30c sensor-plain-rules.sh
+v0.12.3 e27e88a8650a4607b3abc0065968ed22bbef8258 sensor-revision-due.sh
+v0.12.3 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh
+v0.12.3 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh
+v0.12.3 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh
+v0.12.3 17fd2b3a8d6247d8bf36cd612a9a6a9bf75495ad sensor-review-binding.sh
