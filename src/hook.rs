@@ -49,8 +49,7 @@ pub const COMMIT_DOCS: HookRule = HookRule {
     reasons: &[],
     explain: "the checks pass before a commit, so the pre-commit hook has scripts/check-docs.sh \
               run on every commit off main that concludes no merge, and refuses it while the \
-              documentation check is red; it reads the working tree. From template release \
-              v0.9.0 on.",
+              documentation check is red; it reads the working tree.",
 };
 
 /// The refusal of the commit that concludes a merge on a `feat/` branch.
@@ -59,7 +58,7 @@ pub const CONCLUDED_MERGE_ON_FEAT: HookRule = HookRule {
     reasons: &["feat"],
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-commit hook refuses the commit \
-              that concludes a merge that stopped on one. From template release v0.11.0 on.",
+              that concludes a merge that stopped on one.",
 };
 
 /// The refusal of a merge on a `feat/` branch.
@@ -68,7 +67,7 @@ pub const MERGE_ON_FEAT: HookRule = HookRule {
     reasons: &["feat"],
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-merge-commit hook refuses a \
-              merge while the checkout is on one. From template release v0.11.0 on.",
+              merge while the checkout is on one.",
 };
 
 /// The documentation check on the tree of a merge into any other branch.

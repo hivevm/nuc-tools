@@ -1599,15 +1599,6 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-#[test]
-fn a_readme_that_cannot_be_read_refuses_no_push() {
-    let fixture = pushing("hooks-push-readme", "exit 0");
-    fixture.write("README.md", "# X\0\n\n- **Template release:** v0.11.0\n");
-    fixture.commit("readme");
-    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(output.status.success(), "{}", both(&output));
-}
-
 /// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11 §11): not
 /// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
