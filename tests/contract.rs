@@ -6191,9 +6191,10 @@ fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
 }
 
 /// What a script run as bash prints reaches the standard error byte for byte, bytes that are no
-/// UTF-8 among them, as the runner's `cat` passes them on: the last line of one that passes, its
-/// carriage return kept, as the runner's command substitution strips line feeds alone, and all of
-/// one that fails.
+/// UTF-8 among them. All of a failing one's output follows, as the runner's `cat` passes it on. Of
+/// a passing one, the last line that is not blank follows, its carriage return kept. That is the
+/// line the runner's `grep -v` and `tail` pick in the C locale. Its command substitution strips
+/// line feeds alone.
 /// Verifies: API-gate-runs-check-all-list, Q-10
 #[test]
 fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_them() {

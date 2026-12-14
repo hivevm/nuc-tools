@@ -1241,10 +1241,15 @@ fn spawns(source: &str) -> Vec<String> {
 }
 
 /// Only two modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, and the
-/// module of `nuc gate` in the shell, `src/shell/gate.rs`, the one place a process other than git
-/// starts. That module starts only the binding of the program it resolved, never a literal or a
-/// constant the platform's own search would find. So it starts no shell, `sh -c` or `cmd /c`
-/// among them, and passes no `-c` or `/c` a shell would read as a command.
+/// module of `nuc gate` in the shell, `src/shell/gate.rs`. The test reads their text, not a syntax
+/// tree. It holds the rule against a slip, and proves nothing against a start written to evade it.
+/// In the gate's module it decides what `resolved_only` names:
+/// - `Command` stands only in a `use` or as `Command::new(`;
+/// - each start takes a name bound to what `resolve(BASH)` returned;
+/// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
+///
+/// It does not see a start or an option the text does not spell. A macro, a function of another
+/// module, or an option built by `concat!` or an escape passes it.
 /// Verifies: ARCH-rules-need-only-git, SEC-gate-runs-declared-commands
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
@@ -1292,7 +1297,13 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
 /// - the field `found` stands other than as its type `found: Option<`, as `found: resolve(..)`
 ///   that ends the field's value, or read through `&self.found`: a shorthand, a `let found`, or an
 ///   assignment is refused;
-/// - a string literal reads `-c` or `/c`, which a shell reads as its command.
+/// - `Command` stands other than as `Command::new(` or in a line that starts with `use`, followed
+///   by `,`, `}`, or `;`: a path passed as a function, such as `map(Command::new)`, or an alias by
+///   `as` or `type` is refused;
+/// - `resolve` stands other than as its definition or as `resolve(BASH)`, and `BASH` other than
+///   there or as its one definition `BASH_DEFINED`: `resolve("sh")` is refused;
+/// - a string literal is a shell's command option: `/c`, `/C`, or `-` and letters among them `c`,
+///   such as `-c`, `-ec`, or `-lc`.
 fn resolved_only(source: &str) -> Result<usize, String> {
     let code = code(source);
     let line = |at: usize| {
@@ -1303,6 +1314,38 @@ fn resolved_only(source: &str) -> Result<usize, String> {
             .trim_end()
             .to_owned()
     };
+    for at in words(&code, "Command") {
+        let after = &code[at + "Command".len()..];
+        let start = code[..at].rfind('\n').map_or(0, |n| n + 1);
+        let imported =
+            code[start..].trim_start().starts_with("use ") && after.starts_with([',', '}', ';']);
+        if !(after.starts_with("::new(") || imported) {
+            return Err(format!(
+                "names Command otherwise than to start a program: {}",
+                line(start).trim_start()
+            ));
+        }
+    }
+    for at in words(&code, "resolve") {
+        let defined = code[..at].ends_with("fn ");
+        if !(defined || code[at..].starts_with("resolve(BASH)")) {
+            return Err(format!("resolves another program than bash: {}", line(at)));
+        }
+    }
+    let mut defined = 0;
+    for at in words(&code, "BASH") {
+        if code[..at].ends_with("const ") {
+            defined += 1;
+        } else if !(code[..at].ends_with("resolve(") && code[at..].starts_with("BASH)")) {
+            return Err(format!(
+                "names BASH otherwise than to resolve it: {}",
+                line(at)
+            ));
+        }
+    }
+    if defined != 1 || !source.contains(BASH_DEFINED) {
+        return Err(format!("defines BASH otherwise than as {BASH_DEFINED}"));
+    }
     let mut started = 0;
     for (at, _) in code.match_indices("Command::new(") {
         let rest = &code[at + "Command::new(".len()..];
@@ -1333,7 +1376,10 @@ fn resolved_only(source: &str) -> Result<usize, String> {
         }
     }
     for literal in string_literals(source) {
-        if ["-c", "/c", "/C"].contains(&literal.as_str()) {
+        let cluster = literal.strip_prefix('-').is_some_and(|options| {
+            options.contains('c') && options.bytes().all(|b| b.is_ascii_alphabetic())
+        });
+        if cluster || ["/c", "/C"].contains(&literal.as_str()) {
             return Err(format!(
                 "passes \"{literal}\", which a shell reads as its command"
             ));
@@ -1341,6 +1387,9 @@ fn resolved_only(source: &str) -> Result<usize, String> {
     }
     Ok(started)
 }
+
+/// The one definition of the constant the gate's module resolves bash by.
+const BASH_DEFINED: &str = r#"const BASH: &str = if cfg!(windows) { "bash.exe" } else { "bash" };"#;
 
 /// Whether `name` is a binding's name: lowercase letters, digits, and `_`, not led by a digit.
 fn is_name(name: &str) -> bool {
@@ -1421,8 +1470,12 @@ fn string_literals(source: &str) -> Vec<String> {
 
 #[test]
 fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
-    let field = "struct Bash { found: Option<PathBuf> }\n\
-                 fn new() -> Bash { Bash { found: resolve(BASH), } }\n";
+    let field = format!(
+        "use std::process::{{Command, Stdio}};\n{BASH_DEFINED}\n\
+         struct Bash {{ found: Option<PathBuf> }}\n\
+         fn new() -> Bash {{ Bash {{ found: resolve(BASH), }} }}\n\
+         fn resolve(name: &str) -> Option<PathBuf> {{ None }}\n"
+    );
     let run = "fn run(&self) {\nlet Some(bash) = &self.found else { return };\n\
                let shown = bash.display();\n";
     let resolved = format!("{field}{run}");
@@ -1431,9 +1484,11 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         Ok(1)
     );
     assert_eq!(
-        resolved_only(
-            "fn f() { let Some(program) = resolve(name) else { return };\nCommand::new(&program) }"
-        ),
+        resolved_only(&format!(
+            "{BASH_DEFINED}\n\
+                 fn f() {{ let Some(program) = resolve(BASH) else {{ return }};\n\
+                 Command::new(&program).args([\"-e\", \"--changed\", \"-C\"]) }}"
+        )),
         Ok(1)
     );
     // A comment or a string literal that reads like code is no start, no value, and no shell.
@@ -1458,6 +1513,19 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         "[BASH].map(|bash| Command::new(bash))",
         // A binding in another function.
         "}\nfn other(bash: &Path) { Command::new(bash)",
+        // A shell's command option in a cluster, and cmd's in either case.
+        "Command::new(bash).args([\"-ec\", line])",
+        "Command::new(bash).arg(\"-lc\")",
+        "Command::new(bash).arg(\"/C\")",
+        // Another program resolved, or a name other than BASH.
+        "let Some(sh) = resolve(\"sh\") else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(name) else { return };\nCommand::new(sh)",
+        "let _ = [BASH].iter().map(|p| resolve(p));\nCommand::new(bash)",
+        // Command passed as a function, or aliased.
+        "[BASH].into_iter().map(Command::new)",
+        "std::process::Command::new (bash)",
+        "use std::process::Command as Cm;\nCm::new(bash)",
+        "type Cm = Command;\nCm::new(bash)",
     ] {
         let source = format!("{resolved}{start} }}");
         assert!(resolved_only(&source).is_err(), "not found in: {source}");
@@ -1469,10 +1537,15 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         "fn set(b: &mut Bash) { b.found = Some(PathBuf::from(BASH)); }",
         "fn set(&mut self) { self.found = Some(PathBuf::from(BASH)); }",
         "fn set(&mut self) { std::mem::swap(&mut self.found, &mut other); }",
+        // BASH defined a second time, in a scope of its own.
+        "fn f() { const BASH: &str = \"sh\"; }",
     ] {
         let source = format!("{resolved}Command::new(bash) }}\n{value}");
         assert!(resolved_only(&source).is_err(), "not found in: {source}");
     }
+    let source = format!("{resolved}Command::new(bash) }}")
+        .replace(BASH_DEFINED, "const BASH: &str = \"sh\";");
+    assert!(resolved_only(&source).is_err(), "not found in: {source}");
 }
 
 #[test]
