@@ -35,7 +35,7 @@ replaces. One check at a time, no lock, no `--changed`.
   `src/rules/docs_check_lists.rs` (how the list is read), `src/config.rs`, `tests/contract.rs`,
   `tests/functional_core.*`, `docs/ARCHITECTURE.md`, `README.md` (the commands)
 - API-gate-runs-check-all-list, ARCH-rules-hooks-and-command-plans, API-command-line-with-sense,
-  API-version-coupling-hook-defaults, NUC-checks-are-bash §6
+  API-releases-decided-from-v0-11, NUC-checks-are-bash §6
 - The runner itself, `scripts/check-all.sh`, read whole: its output and exit codes are the target
 - The golden path: `nuc sense` from its shell to its core; `nuc check` for running rules
 - The seam: the process seam of the contract tests on fixture repositories

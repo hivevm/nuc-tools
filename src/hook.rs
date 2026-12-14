@@ -108,7 +108,7 @@ pub const MAIN_MOVES: HookRule = HookRule {
 };
 
 /// Every hook rule this `nuc` knows, all of them on where the repository has no `nuc.toml`
-/// (API-version-coupling-hook-defaults).
+/// (API-releases-decided-from-v0-11).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,

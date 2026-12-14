@@ -59,7 +59,7 @@
 # trees of the corpus that are the template's, those that still carry TEMPLATE-SETUP.md, in the
 # order of their releases. A change the table does not list, or one it lists that the trees do not
 # show, fails the harness and names the rule; tests/releases.rs holds the rules to the table
-# (API-version-coupling-hook-defaults). A tree whose script lacks the function has no such check,
+# (API-releases-decided-from-v0-11). A tree whose script lacks the function has no such check,
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is

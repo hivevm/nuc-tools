@@ -1,5 +1,5 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
-//! Verifies: API-version-coupling-hook-defaults OPS-rust-stable-behind-scripts
+//! Verifies: API-releases-decided-from-v0-11 OPS-rust-stable-behind-scripts
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -886,7 +886,7 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-version-coupling-hook-defaults API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn a_rule_checks_a_tree_as_the_release_it_carries() {
     // A tree of v0.11.0, the earliest release nuc decides, a later release, and 'unreleased' are
@@ -999,7 +999,7 @@ fn a_tree_before_v0_11_0_is_refused_whichever_rules_are_turned_on() {
     }
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_reports_what_every_release_does()
  {
@@ -1031,7 +1031,7 @@ fn without_a_readme_a_rule_that_checks_by_the_release_is_not_decided() {
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn without_a_readme_no_rule_set_is_decided() {
     for rules in ["docs/template-release", "docs/prose-width"] {
@@ -1048,7 +1048,7 @@ fn without_a_readme_no_rule_set_is_decided() {
     }
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citation_moved() {
     let config =
@@ -1366,7 +1366,7 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
     );
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn the_lists_stand_in_the_contributing_guide() {
     let fixture = Fixture::project(
@@ -1409,7 +1409,7 @@ fn the_lists_stand_in_the_contributing_guide() {
     );
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     let fixture = layout("guide-unread", &format!("{LAYOUT_GUIDE}```\n"));
@@ -1427,7 +1427,7 @@ fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     );
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
     let fixture = Fixture::project(
@@ -1537,7 +1537,7 @@ fn a_record_directory_outside_the_repository_is_not_listed() {
     );
 }
 
-/// Verifies: API-version-coupling-hook-defaults
+/// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn the_identity_is_checked_once_the_setup_file_is_gone() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -1577,7 +1577,7 @@ fn an_adr_holding_the_unit_separator_is_not_decided() {
 }
 
 /// A badge of a repository whose name begins with the template's is the project's own.
-/// Verifies: API-version-coupling-hook-defaults G-1
+/// Verifies: API-releases-decided-from-v0-11 G-1
 #[test]
 fn a_derived_badge_named_after_the_template_is_the_project_s_own() {
     let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";

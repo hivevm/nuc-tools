@@ -103,7 +103,7 @@ golden path and the test pattern an agent copies from are named here.
   names the releases the reason covers, or `-` for all.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
-  ([API-version-coupling-hook-defaults](adr/API-version-coupling-hook-defaults.md)), each refusal
+  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)), each refusal
   ending in its key `[config/toml:<reason>]`
   ([API-config-refusals-keyed](adr/API-config-refusals-keyed.md)). It holds the
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the

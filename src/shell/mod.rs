@@ -157,7 +157,7 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
     // A tree without a README names no release, so no rule can say which bash it checks as,
-    // whatever rules are turned on (API-version-coupling-hook-defaults).
+    // whatever rules are turned on (API-releases-decided-from-v0-11).
     let readme = tree
         .read_checked(&tree.root.join("README.md"))?
         .ok_or("README.md: not found — the tree names no template release — not decided")?;

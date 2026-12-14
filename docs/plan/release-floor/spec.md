@@ -134,7 +134,7 @@ at v0.11.0. The plan of `nuc gate` is not changed by this work; this spec names 
 
 ## ADR impact
 
-- Bind this work: TEST-parity-corpus-from-v0-11, API-version-coupling-hook-defaults,
+- Bind this work: TEST-parity-corpus-from-v0-11, API-releases-decided-from-v0-11,
   TEST-template-tables-alone, TEST-hook-scenarios-on-bash-hooks, API-hook-contract-keyed-shims,
   API-sensor-cores-ask-the-shell, API-branch-commands-keep-remote-hooks,
   ARCH-rules-hooks-and-command-plans, TEST-copies-keep-old-identifiers,
