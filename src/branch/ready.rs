@@ -7,7 +7,6 @@
 //! the script asks (ARCH-branch-cores-act-through-shell).
 
 use super::{Command, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
-use crate::config::Version;
 
 /// The label that opens each line the script prints.
 const LABEL: &str = "ready-for-main";
@@ -21,7 +20,6 @@ pub const COMMAND: Command = Command {
     name: "ready",
     script: "scripts/ready-for-main.sh",
     label: LABEL,
-    since: Version(0, 11, 0),
     reasons: &[
         FILTER,
         SUBMODULE,

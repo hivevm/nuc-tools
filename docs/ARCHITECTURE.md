@@ -91,16 +91,14 @@ golden path and the test pattern an agent copies from are named here.
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
   key up to the next one, as the bash's awk reads them, never as JSON. A file of the Dev Container
   with a NUL byte is not decided.
-  `src/adr.rs` reads the record in each of its two forms, numbered and named by category, through
-  pairs of functions. The rules of the record and of `traceability/`, and the shell for their
-  inputs, read the record named by category alone; `docs/prose-width` reads the inactive ADRs by
-  the numbered names, and a sensor passes whether its release names the ADRs by category, by the
-  release its bash changed.
+  `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
+  rules of the record and of `traceability/`, and the shell for their inputs, read the record named
+  by category alone; `docs/prose-width` alone reads the inactive ADRs by the numbered names.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
-  its bash changed, as `docs/template-release` does, gives its reason there, after a field that
-  names the releases the reason covers, or `-` for all.
+  its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
+  reason there, after a field that names the releases the reason covers, or `-` for all.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)), each refusal
@@ -247,8 +245,8 @@ golden path and the test pattern an agent copies from are named here.
   goes to the one URL the checks resolved, or is refused.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
-  corpus, `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh`, from v0.10.0 on
-  `check-shell.sh`, and from v0.12.0 on `check-hooks.sh`, all on template release v0.11.0 or later,
+  corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
+  and from v0.12.0 on `check-hooks.sh`, all on template release v0.11.0 or later,
   and `nuc` on the same tree and on each variant of `tests/parity/variants.tsv` that is for it, both
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
@@ -387,7 +385,7 @@ others: `README.md` and the release it carries, `CONTRIBUTING.md`, the record un
 text files git lists, from v0.12.0 on without the hooks `.githooks/nuc.blobs` pins, the targets of
 relative links, `AGENTS.md`, the workflows and scripts, the
 Project Layout's paths, the skills and their pointers, the identity files, the attributes that mark
-a file generated, the variables CI sets, the specification, the files that carry a `Verifies:`
+a file generated, the specification, the files that carry a `Verifies:`
 marker, the sensors and their self-tests, the rule keys of `scripts/check-docs.sh`, the blobs of the
 base, the modes git's index holds for the scripts and skills, from v0.12.0 on the blob list of the
 hooks and each hook's blob, and through git the README at the

@@ -336,8 +336,9 @@ fn read_guide(
 }
 
 /// The Template release the README at `root` names, read through the tree as every command reads
-/// the repository; none where the README is missing or its line names no release. `nuc hook` and
-/// `nuc measure` ask it alike; each decides what a refusal of the read means for it.
+/// the repository; none where the README is missing or its line names no release. `nuc branch`,
+/// `nuc measure`, and `nuc sense` ask it alike; each decides what a refusal of the read means for
+/// it.
 fn template_release(root: &Path) -> Result<Option<Carried>, String> {
     let tree = Tree::new(root.to_path_buf())?;
     let readme = tree.read_checked(&root.join("README.md"))?;

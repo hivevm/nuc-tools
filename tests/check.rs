@@ -886,9 +886,11 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
     fixture
 }
 
+/// A rule of the record checks every release `nuc` decides alike, by the record named by category
+/// alone.
 /// Verifies: API-releases-decided-from-v0-11
 #[test]
-fn a_rule_checks_a_tree_as_the_release_it_carries() {
+fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() {
     // A tree of v0.11.0, the earliest release nuc decides, a later release, and 'unreleased' are
     // each checked by the record named by category: a numbered ADR is no concern of the rule.
     for (name, line) in [

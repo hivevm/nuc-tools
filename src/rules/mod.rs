@@ -152,8 +152,8 @@ pub enum Input {
     Release,
     /// The workflows, `scripts/check-all.sh`, and the scripts under `scripts/`.
     CheckLists,
-    /// The paths of the Project Layout, in `README.md` and in `CONTRIBUTING.md`, tested, and the
-    /// tracked top-level parts.
+    /// The paths of the Project Layout, in `CONTRIBUTING.md`, tested, and the tracked top-level
+    /// parts.
     Layout,
     /// The skills and their pointers.
     Skills,

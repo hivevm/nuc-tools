@@ -10,16 +10,16 @@
 # shards of the harness cut the comparisons into slices of about equal cost by it; a tree without
 # it is dealt at the largest cost of the corpus.
 
-# The template at the commit of its release v0.11.0, whose checks change only in their comments
-# and the root they read: every rule checks it as v0.10.0.
+# The template at the commit of its release v0.11.0, whose checks differ from those of v0.10.0
+# only in their comments and the root they read: every rule checks it as v0.11.0.
 [[repository]]
 name = "nuc-v0-11-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "d48b23f90d61c4230a85e2a3c78d5421764f8b56"
 cost = 5.79
 
-# The template at the commit of its release v0.11.1, whose checks change only in their comments:
-# every rule checks it as v0.10.0.
+# The template at the commit of its release v0.11.1, whose checks differ from those of v0.11.0
+# only in their comments: every rule checks it as v0.11.0.
 [[repository]]
 name = "nuc-v0-11-1"
 url = "https://github.com/hivevm/nuc.git"

@@ -15,13 +15,12 @@ use crate::config::Version;
 use crate::rules::{self, Carried};
 
 /// A subcommand `nuc branch` knows: its name, the script it ports, the label that opens each line
-/// the script prints, the earliest release whose script it acts as, and the reasons of its
-/// refusals, each the end of a key `branch/<name>:<reason>`.
+/// the script prints, and the reasons of its refusals, each the end of a key
+/// `branch/<name>:<reason>`.
 pub struct Command {
     pub name: &'static str,
     pub script: &'static str,
     pub label: &'static str,
-    pub since: Version,
     pub reasons: &'static [&'static str],
 }
 
@@ -109,9 +108,9 @@ pub fn release(command: &Command, carried: Option<Carried>) -> Result<Version, R
         Some(Carried::Release(release)) => release,
         Some(Carried::Unreleased) | None => newest,
     };
-    // A command whose own start is earlier refuses below the earliest release `nuc` decides
+    // Every subcommand refuses below the earliest release `nuc` decides
     // (API-releases-decided-from-v0-11 §5).
-    let since = command.since.max(rules::RELEASES[0]);
+    let since = rules::RELEASES[0];
     if release < since {
         return Err(Refusal {
             command: command.name,
