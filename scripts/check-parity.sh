@@ -98,6 +98,13 @@
 # 'cargo build --locked'; the harness is a test of the build, as scripts/check-build.sh is
 # (SEC-gates-switch-per-check).
 #
+# Run as scripts/check-all.sh runs it, with no option but --root, and outside CI, the harness
+# leaves the comparison out where the change against the merge base with main is documentation
+# alone: each path that differs in the working tree, or that git does not track, is under docs/ or
+# a file *.md at the top but README.md. It says so and passes, as nothing it reads moved. On main,
+# without a merge base, with no path changed, under CI, or with PARITY_ALWAYS set to any value, it
+# runs.
+#
 # Pure bash + coreutils/git/awk, and cargo for the build. Usage:
 #     scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>]
 #                             [--variants <file>] [--no-hooks] [--shard <k>/<n>]
@@ -121,15 +128,16 @@
 # another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
 # blobs of the scripts nuc gate runs in-process, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
-# last shard alone runs.
-# Exit code 0 when every repository and variant agrees, 1 on a difference, a refused tree, a
-# variant that fits no tree or does not fire, a cache that cannot be filled, a pin of a copied
-# table or of a script nuc gate runs in-process that the template's tag does not bear out, or a
-# take-up that differs or cannot be replayed, 2 on a missing or malformed list of pins, a malformed
-# corpus, table, variants file, or table of the take-ups, a cost of a tree that is no number of
-# seconds above 0, a PARITY_JOBS that is no number of jobs, a PARITY_WHOLE_COST that is none, a
-# shard that is not <k>/<n> with 1 <= k <= n, a deal of the comparisons that does not come out
-# whole, a root that does not exist, or an argument it does not read.
+# last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
+# Exit code 0 when every repository and variant agrees, or when a change that is documentation
+# alone leaves the comparison out, 1 on a difference, a refused tree, a variant that fits no tree
+# or does not fire, a cache that cannot be filled, a pin of a copied table or of a script nuc gate
+# runs in-process that the template's tag does not bear out, or a take-up that differs or cannot
+# be replayed, 2 on a missing or malformed list of pins, a malformed corpus, table, variants file,
+# or table of the take-ups, a cost of a tree that is no number of seconds above 0, a PARITY_JOBS
+# that is no number of jobs, a PARITY_WHOLE_COST that is none, a shard that is not <k>/<n> with
+# 1 <= k <= n, a deal of the comparisons that does not come out whole, a root that does not exist,
+# or an argument it does not read.
 
 set -uo pipefail
 
@@ -165,6 +173,8 @@ source "$LIB/take-up-parity.sh"
 source "$LIB/sensor-parity.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/branch-parity.sh
 source "$LIB/branch-parity.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/git.sh
+source "$LIB/git.sh"
 
 # Git hands a hook its repository through variables that would bind the cache's git commands to
 # this repository; they are not the harness's (scripts/lib/selftest.sh does the same).
@@ -392,6 +402,45 @@ if [[ "${1:-}" == "--compare" ]]; then
   load_table
   compare "pair" "$2" "$3" "$4" "$5"
   exit
+fi
+
+# docs_only — whether the change is documentation alone: the paths that differ between the merge
+# base of HEAD with origin/main, else main, and the working tree, and those git does not track and
+# does not ignore, read as scripts/check-all.sh reads them for --changed, are at least one, and
+# each is under docs/ or a file *.md at the top but README.md. Sets DOCS_ONLY to their number.
+# Fails on main, without a merge base, and where git fails, so that the comparison runs.
+docs_only() {
+  local base path
+  local -a paths
+  [[ "$(git symbolic-ref --short -q HEAD 2>/dev/null)" != main ]] || return 1
+  base="$(main_merge_base HEAD)" || return 1
+  # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
+  # the process substitution so, and wait returns its status.
+  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --)
+  wait "$!" || return 1
+  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard)
+  wait "$!" || return 1
+  ((${#paths[@]})) || return 1
+  for path in "${paths[@]}"; do
+    case "$path" in
+      docs/*) ;;
+      README.md | */*) return 1 ;;
+      *.md) ;;
+      *) return 1 ;;
+    esac
+  done
+  DOCS_ONLY="${#paths[@]}"
+}
+
+# The run scripts/check-all.sh makes, the harness given no option but --root, outside CI: the
+# comparison reads the nuc built from src/, the harness, its tables and pins under tests/, and the
+# corpus by URL and commit, and no documentation of this repository. A change that is
+# documentation alone cannot move its result, so the run leaves the comparison out, says so, and
+# passes. CI runs it on every pull request, every shard; CI or PARITY_ALWAYS set to any value runs
+# it here too.
+if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
+  echo "Parity: skipped — the change is documentation alone, $DOCS_ONLY path(s) under docs/ or *.md at the top but README.md, which the comparison does not read; CI runs it, and so does PARITY_ALWAYS=1 here"
+  exit 0
 fi
 
 corpus="$ROOT/tests/parity/corpus.toml" cache="$ROOT/.scratch/parity" nuc=""

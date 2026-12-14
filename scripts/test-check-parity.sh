@@ -5,6 +5,14 @@
 # Verifies: API-sensor-cores-ask-the-shell
 # Verifies: API-branch-commands-keep-remote-hooks
 #
+# The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
+# outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
+# no ASCII among them, committed or not, leaves the comparison out, names why, and passes; under
+# CI, with PARITY_ALWAYS, with an option, on main, without a merge base, with no path changed, and
+# with a change to src/, tests/parity/, tests/tables.blobs, the harness, its libraries, the Cargo
+# files, README.md, a *.md below the top outside docs/, or a file removed under src/, the run goes
+# on to read its table.
+#
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
 # writes that is no finding fail; pairs that agree pass, a check not ported yet included.
@@ -149,6 +157,73 @@ else
   echo "FAIL: a root given as a first argument (expected exit 2 naming it, exit $rc)" >&2
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
 fi
+
+# --- cases: the run of scripts/check-all.sh on a change that is documentation alone ---------
+
+# local_repo <name> — a repository whose main holds docs/a.md, src/lib.rs, and README.md, on a
+# branch 'work' off main, printed as its path.
+local_repo() {
+  local dir="$work/local-$1"
+  mkdir -p "$dir/docs" "$dir/src"
+  echo a > "$dir/docs/a.md"; echo b > "$dir/src/lib.rs"; echo r > "$dir/README.md"
+  git -C "$dir" init -q -b main
+  git -C "$dir" add -A
+  git -C "$dir" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m base
+  git -C "$dir" switch -q -c work
+  echo "$dir"
+}
+# local_run <dir> [args...] — the harness on the repository, as scripts/check-all.sh runs it
+# outside CI, with the assignments of WITH, such as CI=true, in its environment.
+# shellcheck disable=SC2086,SC2317,SC2329 # WITH holds one assignment per word; run through check
+local_run() { local dir="$1"; shift; env -u CI -u PARITY_ALWAYS ${WITH:-} bash "$HARNESS" --root "$dir" "$@"; }
+# skips <paths> <dir> [args...] — the run passes and names the comparison left out, its paths
+# counted, and who runs it.
+# shellcheck disable=SC2317,SC2329 # run through check
+skips() {
+  local n="$1" out; shift
+  out="$(local_run "$@" 2>&1)" \
+    && [[ "$out" == "Parity: skipped — the change is documentation alone, $n path(s) under docs/ "*"; CI runs it"* ]]
+}
+# compares <dir> [args...] — the run goes on to the comparison: it reads its table, which the
+# repository lacks, and fails on it.
+# shellcheck disable=SC2317,SC2329 # run through check
+compares() {
+  local out rc
+  out="$(local_run "$@" 2>&1)"; rc=$?
+  ((rc != 0)) && [[ "$out" == *"normalize.tsv: unreadable"* && "$out" != *skipped* ]]
+}
+
+d="$(local_repo docs)"
+echo changed >> "$d/docs/a.md"
+mkdir -p "$d/docs/new dir"; echo n > "$d/docs/new dir/ä b.md"; echo n > "$d/NOTES.md"
+check "a change to docs/ and a *.md at the top leaves the comparison out, outside CI" skips 3 "$d"
+git -C "$d" add -A
+git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m docs
+check "a committed change to docs/ leaves the comparison out" skips 3 "$d"
+WITH=CI=true check "under CI, a change to docs/ alone runs the comparison" compares "$d"
+WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison on a change to docs/ alone" compares "$d"
+check "an option, as CI's --shard, runs the comparison on a change to docs/ alone" compares "$d" --no-hooks
+git -C "$d" switch -q main
+echo changed >> "$d/docs/a.md"
+check "on main, a change to docs/ runs the comparison" compares "$d"
+
+for path in src/lib.rs src/new.rs tests/parity/corpus.toml tests/tables.blobs \
+  scripts/check-parity.sh scripts/lib/git.sh Cargo.toml Cargo.lock README.md tests/parity/x.md \
+  docs.md/x; do
+  d="$(local_repo "path-${path//[\/.]/-}")"
+  echo changed >> "$d/docs/a.md"
+  mkdir -p "$d/$(dirname "$path")"; echo changed >> "$d/$path"
+  check "a change to $path beside docs/ runs the comparison" compares "$d"
+done
+d="$(local_repo removed)"
+git -C "$d" rm -q src/lib.rs
+check "a file removed under src/ runs the comparison" compares "$d"
+d="$(local_repo none)"
+check "a branch that changes nothing runs the comparison" compares "$d"
+d="$(local_repo unrelated)"
+git -C "$d" switch -q --orphan lone
+mkdir -p "$d/docs"; echo n > "$d/docs/b.md"
+check "a branch without a merge base with main runs the comparison" compares "$d"
 
 # --- cases: one pair ----------------------------------------------------------------------
 

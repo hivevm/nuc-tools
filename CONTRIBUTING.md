@@ -299,8 +299,11 @@ append conflicts.
 | `pre-push` | a push to the remote's `main`, a deletion included; any other push while `scripts/check-all.sh --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
 
 With `--changed`, the self-tests of what the branch left untouched since `main` are skipped; CI runs
-every one before anything reaches `main`. A bypass is a deliberate act, not a default;
-[NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
+every one before anything reaches `main`. Outside CI, the parity harness leaves its comparison out
+of a change that is documentation alone, as [`scripts/check-parity.sh`](scripts/check-parity.sh)
+says; `PARITY_ALWAYS=1` runs it, and CI runs every shard on every pull request. A bypass is a
+deliberate act, not a default; [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says
+when an agent may. Each refusal
 says what to do instead.
 [`scripts/test-git-hooks.sh`](scripts/test-git-hooks.sh) exercises every row, and asserts
 each refusal by its key.
