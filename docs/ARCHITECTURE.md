@@ -98,7 +98,8 @@ golden path and the test pattern an agent copies from are named here.
   key of a step of `checks.yml`, one line of the same words, read by the columns of the lines: a
   job's `steps:`, the items at the column of its first, and their own keys, every deeper line
   skipped; a step whose shell or directory a key of its own, a job's `defaults:` or Windows
-  `runs-on:`, or the workflow's `defaults:` may set matches nothing. `nuc gate` decides the same
+  `runs-on:`, or the workflow's `defaults:` may set matches nothing, and a `runs-on:` whose value
+  stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The

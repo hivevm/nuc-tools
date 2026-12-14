@@ -13,12 +13,13 @@
 //! content of `with:` and `env:` never make a step. A `run` whose value goes on, on a line
 //! indented deeper, matches nothing. Neither does a step whose words may run otherwise than from
 //! the root without a shell between: one that sets its own `shell:` or `working-directory:`, one of
-//! a job with `defaults:` or a `runs-on:` that names Windows, whose default shell is `pwsh`, and
-//! every step of a workflow with `defaults:`. A `runs-on:` an expression such as
-//! `${{ matrix.os }}` decides is not read, and its steps match. A `\r` before a line's end is
-//! dropped.
-//! `nuc gate` decides the same through [`unmatched`] before it runs the declared checks. `nuc` has
-//! no bash check of this kind, so the rule decides every template release alike.
+//! a job with `defaults:` or a `runs-on:` that names Windows, whose default shell is `pwsh`, or
+//! with a `runs-on:` whose value stands on deeper lines, which is not read and is taken as
+//! Windows, and every step of a workflow with `defaults:`. A `runs-on:` an expression such as
+//! `${{ matrix.os }}` decides is not read, and its steps match. A BOM before the first line and a
+//! `\r` before a line's end are dropped. `nuc gate` decides the same through [`unmatched`]
+//! before it runs the declared checks. `nuc` has no bash check of this kind, so the rule decides
+//! every template release alike.
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
@@ -37,9 +38,11 @@ pub const RULE: Rule = Rule {
               column of the keys of an item of a job's steps: never a line inside a block scalar, \
               a with:, or an env:, nor steps: under another key of the job. A run that goes on, \
               on a deeper line, a step with its own shell: or working-directory:, a step of a \
-              job with defaults: or a runs-on: that names Windows, and every step of a workflow \
-              with defaults: match nothing; a runs-on: an expression decides is not read. A run with a quote, a backslash, a $, or another character a shell reads \
-              specially matches no check. nuc gate fails such a check instead of running it.",
+              job with defaults:, with a runs-on: that names Windows, or with a runs-on: whose \
+              value stands on deeper lines, and every step of a workflow with defaults: match \
+              nothing; a runs-on: an expression decides is not read. A run with a quote, a \
+              backslash, a $, or another character a shell reads specially matches no check. \
+              nuc gate fails such a check instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
     check,
 };
@@ -109,6 +112,7 @@ fn content(line: &str) -> bool {
 /// `working-directory:`, a step of a job with `defaults:` or a `runs-on:` that names Windows, or
 /// any step of a workflow with `defaults:`.
 fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
+    let text = text.strip_prefix("\u{feff}".as_bytes()).unwrap_or(text);
     let lines: Vec<String> = sed_lines(text)
         .map(|line| {
             let line = line.strip_suffix(b"\r").unwrap_or(line);
@@ -211,12 +215,15 @@ fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
 }
 
 /// What a key of a job says: whether the job may run its steps' words otherwise than from the
-/// root without a shell, by `defaults:` or a `runs-on:` that names Windows, whose default shell is
-/// `pwsh`; and whether it opens the job's `steps:`, a comment after it allowed.
+/// root without a shell, by `defaults:`, by a `runs-on:` whose line names Windows anywhere, whose
+/// default shell is `pwsh`, or by a `runs-on:` whose value stands on deeper lines, such as a
+/// mapping with `labels:` or a block list, which is not read and so is taken as Windows; and
+/// whether it opens the job's `steps:`, a comment after it allowed.
 fn job_key(key: &str) -> (bool, bool) {
-    let windows = key
-        .strip_prefix("runs-on:")
-        .is_some_and(|on| on.to_ascii_lowercase().contains("windows"));
+    let windows = key.strip_prefix("runs-on:").is_some_and(|on| {
+        let on = on.trim();
+        on.is_empty() || on.starts_with('#') || on.to_ascii_lowercase().contains("windows")
+    });
     let opens = key.strip_prefix("steps:").is_some_and(|rest| {
         let rest = rest.trim();
         rest.is_empty() || rest.starts_with('#')
@@ -316,6 +323,14 @@ mod tests {
             "jobs:\n  a:\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      \
              - run: cargo fmt\n",
             "jobs:\n  a:\n    steps:\n      - run: cargo fmt\n    runs-on: windows-latest\n",
+            // A runs-on: whose value stands on deeper lines: a mapping, and a block list.
+            "jobs:\n  a:\n    runs-on:\n      group: g\n      labels: windows-latest\n    steps:\n      \
+             - run: cargo fmt\n",
+            "jobs:\n  a:\n    runs-on: # the runner\n      - self-hosted\n      - linux\n    \
+             steps:\n      - run: cargo fmt\n",
+            // A BOM before a workflow's defaults:.
+            "\u{feff}defaults:\n  run:\n    shell: bash\njobs:\n  a:\n    steps:\n      \
+             - run: cargo fmt\n",
         ] {
             assert!(step_runs(case.as_bytes()).is_empty(), "matched in: {case}");
         }

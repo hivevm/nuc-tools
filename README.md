@@ -142,9 +142,11 @@ refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/dec
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
 root without a shell between. So a step that sets its own `shell:` or `working-directory:`, even
-`shell: bash`, matches nothing; nor does a step of a job with `defaults:` or a `runs-on:` that
-names Windows, nor any step of a workflow with `defaults:`. A `runs-on:` an expression decides,
-such as `${{ matrix.os }}`, is not read. `nuc gate` holds each declared check to it whatever
+`shell: bash`, matches nothing; nor does a step of a job with `defaults:`, with a `runs-on:` that
+names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
+a block list), which is not read and holds the job's steps as Windows does; nor any step of a
+workflow with `defaults:`. A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not
+read. `nuc gate` holds each declared check to it whatever
 `rules` turns on: one without its step fails with that finding and does not run.
 
 ### Commands
