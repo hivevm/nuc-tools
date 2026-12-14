@@ -5294,7 +5294,8 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
 /// `nuc gate` executes no script of the runner's list it runs in-process or leaves to CI, and,
 /// with no bash path yet, no other one either. Where `bash` and `sh` first on the `PATH` write a
 /// canary, with git still reachable, the run that checks the template's `check-docs.sh` in-process
-/// leaves no canary: neither the script nor its self-test, a stub, ran by either. The `PATH` part
+/// leaves no canary: neither the script nor its self-test, a stub, ran by either through the
+/// `PATH`. The stubs do not catch a run by an absolute path such as `/bin/bash`. The `PATH` part
 /// is for Unix alone: Windows finds a program by its `.exe`, which a stub script is not.
 /// Verifies: API-gate-runs-check-all-list, Q-7
 #[test]
@@ -5937,6 +5938,52 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
         );
         assert_eq!(ran(&fixture), Vec::<String>::new());
     }
+}
+
+/// Where the caller's environment gives a ported script an attribute for a driver with a command,
+/// git tells that path alone, and each file hashed after it is refused as not checked, with that
+/// path named, never as if refused for its attribute. The self-test on the first line runs as bash
+/// for the reason of the script it tests, whose files are hashed after the attributed one.
+/// Verifies: API-gate-runs-check-all-list, SEC-repository-commands-neutralized-in-submodules
+#[test]
+fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_checked() {
+    let scripts = [
+        "scripts/check-traceability.sh",
+        "scripts/check-devcontainer.sh",
+    ];
+    let rules: Vec<&str> = scripts.iter().flat_map(|s| table_rules(s)).collect();
+    let lines: Vec<String> =
+        std::iter::once("run \"Self-test\" scripts/test-check-devcontainer.sh".to_owned())
+            .chain(
+                scripts
+                    .iter()
+                    .map(|script| format!("run \"Script\" {script}")),
+            )
+            .collect();
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let fixture = gate_tree("gate-caller-attribute", "v0.12.3", &rules, &lines);
+    fixture.git(&["config", "filter.bait.clean", "cat"]);
+    let outside = Fixture::new("gate-caller-attribute-file");
+    let attributes = outside.root().join("attributes");
+    std::fs::write(&attributes, format!("/{} filter=bait\n", scripts[0])).expect("written");
+    let parameters = format!(
+        "'core.attributesfile'='{}'",
+        attributes.to_str().expect("UTF-8").replace('\\', "/")
+    );
+    let output = fixture.nuc_with(&[("GIT_CONFIG_PARAMETERS", &parameters)], &["gate"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(&format!(
+            "scripts/check-all.sh:2: '{}' runs as bash, since {} has no blob to compare: {}: not \
+             checked for an attribute of the caller's environment, since git tells only the first \
+             path that has one, {} — not decided",
+            lines[0], scripts[1], scripts[1], scripts[0]
+        )),
+        "{err}"
+    );
+    assert!(!err.contains("the caller's environment gives it"), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
 /// A README without a release line places the tree only for the documentation check, whose rule

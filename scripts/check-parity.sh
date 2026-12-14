@@ -827,13 +827,17 @@ fi
 # names after it the libraries the file at the tag sources, 'lib/<name>' each, in the order of its
 # source lines: a library it sources that the line lacks fails, as does one the line names that it
 # does not source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
+# start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
+# '$( )'.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
 # (TEST-template-tables-alone), and GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
-  local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name
-  local sourced='^[[:space:]]*(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"[[:space:]]*$'
+  local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
+  local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
+  local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
   [[ -n "$sources" ]] && form='^(lib/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -874,15 +878,22 @@ check_blobs() {
     fi
     got=""
     while IFS= read -r src; do
-      if ! [[ "$src" =~ $sourced ]]; then
+      # Each readable source on the line names a library and gives way to ':'; a source left over
+      # is one the harness cannot read, and fails, so that the list fails closed.
+      rest="$src" left=""
+      while [[ "$rest" =~ $sourced ]]; do
+        name="${BASH_REMATCH[2]}"
+        [[ "$file" == */* ]] && name="${file%/*}/$name"
+        got+="${got:+ }$name"
+        left+="${rest%%"${BASH_REMATCH[0]}"*}:"
+        rest="${rest#*"${BASH_REMATCH[0]}"}"
+      done
+      if [[ "$left$rest" =~ $starts ]]; then
         echo "Parity check: $list — $file of $release has a source line the harness cannot read: $src" >&2
         failed=1
         continue 2
       fi
-      name="${BASH_REMATCH[2]}"
-      [[ "$file" == */* ]] && name="${file%/*}/$name"
-      got+="${got:+ }$name"
-    done < <(grep -E '^[[:space:]]*(source|\.)[[:space:]]' <<< "$text")
+    done < <(grep -Ev '^[[:space:]]*#' <<< "$text" | grep -E "$starts")
     if [[ "$got" != "$extra" ]]; then
       echo "Parity check: $list — $file of $release sources '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
       failed=1

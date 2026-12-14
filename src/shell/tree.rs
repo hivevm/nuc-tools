@@ -576,11 +576,18 @@ impl Tree {
         match git::attributed_under_caller(&self.root, &paths) {
             Ok(None) => {}
             Ok(Some((path, refusal))) => {
-                // Git tells the first such path; those after it go untold, and are refused too.
+                // Git tells the first such path; those after it go untold, and are refused too,
+                // each as not checked rather than for that path's attribute.
                 let first = paths.iter().position(|p| p.as_bytes() == path).unwrap_or(0);
-                checked[first..]
-                    .iter()
-                    .for_each(|&i| hashed[i] = Err(refusal.clone()));
+                hashed[checked[first]] = Err(refusal);
+                for &i in &checked[first + 1..] {
+                    hashed[i] = Err(format!(
+                        "{}: not checked for an attribute of the caller's environment, since git \
+                         tells only the first path that has one, {} — not decided",
+                        relatives[i],
+                        String::from_utf8_lossy(&path)
+                    ));
+                }
             }
             Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
         }

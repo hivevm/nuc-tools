@@ -175,22 +175,24 @@ pub fn newest() -> Version {
         .expect("the blob list names a release")
 }
 
-/// The files the shell hashes for the plan of `list`: each script of the list that `nuc gate`
-/// ports, and each library the blob list names at any release; none where the list names no
-/// ported script.
-pub fn to_hash(list: &[Line]) -> Vec<String> {
+/// The files the shell hashes for the plan of `list`, with the tree as `placed`: each script of
+/// the list that `nuc gate` ports, and each library the template's script of the release it
+/// compares that script at sources; none where the list names no ported script.
+pub fn to_hash(list: &[Line], placed: Placed) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     for line in list {
-        if ported(&line.script).is_some() && !files.contains(&line.script) {
-            files.push(line.script.clone());
-        }
-    }
-    if files.is_empty() {
-        return files;
-    }
-    for (_, _, file, _) in blob_lines() {
-        if ported(&file).is_none() && !files.contains(&file) {
-            files.push(file);
+        let Some(port) = ported(&line.script) else {
+            continue;
+        };
+        let template = compared_at(port, placed)
+            .and_then(|release| template_files(release, &line.script))
+            .unwrap_or_default();
+        let named =
+            std::iter::once(line.script.clone()).chain(template.into_iter().map(|(f, _)| f));
+        for file in named {
+            if !files.contains(&file) {
+                files.push(file);
+            }
         }
     }
     files
@@ -374,6 +376,17 @@ pub enum Placed {
     Before,
 }
 
+/// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
+/// tree as `placed`: where `nuc check` or `nuc sense` places it; none where that command places it
+/// nowhere.
+fn compared_at(port: Port, placed: Placed) -> Option<Version> {
+    match (placed, port) {
+        (Placed::At(release), _) => Some(release),
+        (Placed::NoLine, _) | (Placed::NoReadme, Port::Sensor(_)) => Some(newest()),
+        (Placed::NoReadme, Port::Rules(_)) | (Placed::Before, _) => None,
+    }
+}
+
 /// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
 /// that release has no rule `nuc` ports, a check's line has arguments, `nuc.toml` leaves one of
@@ -396,11 +409,8 @@ fn in_process(
     };
     let (how, release) = match port {
         Port::Rules(table) => {
-            let release = match placed {
-                Placed::At(release) => release,
-                Placed::NoLine => newest(),
-                Placed::NoReadme | Placed::Before => return Err(unplaced("nuc check", "checks")),
-            };
+            let release =
+                compared_at(port, placed).ok_or_else(|| unplaced("nuc check", "checks"))?;
             let rules: Vec<&'static str> = table
                 .iter()
                 .filter(|(_, since)| *since <= release)
@@ -427,11 +437,8 @@ fn in_process(
             (How::InProcess(rules), release)
         }
         Port::Sensor(name) => {
-            let release = match placed {
-                Placed::At(release) => release,
-                Placed::NoLine | Placed::NoReadme => newest(),
-                Placed::Before => return Err(unplaced("nuc sense", "reports")),
-            };
+            let release =
+                compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
             let args: Vec<&str> = line.args.iter().map(String::as_str).collect();
             if !sense::takes(name, &args) {
                 return Err(format!(
@@ -1046,16 +1053,27 @@ mod tests {
             None
         );
         let list = read_list(LIST).expect("readable");
-        let hashed = to_hash(&list);
+        let hashed = |placed| to_hash(&list, placed);
+        // The libraries of the release the tree is placed at alone: check-docs.sh of v0.11.0
+        // sources no lib/pin.sh, and no check-docs.sh sources lib/ticket.sh.
+        assert_eq!(hashed(NEWEST), files);
+        let older = hashed(Placed::At(Version(0, 11, 0)));
         assert!(
-            hashed.starts_with(&["scripts/check-docs.sh".to_owned()]),
-            "{hashed:?}"
+            older.starts_with(&["scripts/check-docs.sh".to_owned()])
+                && older.contains(&"scripts/lib/check.sh".to_owned())
+                && !older.contains(&"scripts/lib/pin.sh".to_owned()),
+            "{older:?}"
         );
-        assert!(
-            hashed.contains(&"scripts/lib/ticket.sh".to_owned()),
-            "{hashed:?}"
-        );
-        assert_eq!(to_hash(&list[..0]), Vec::<String>::new());
+        // Placed nowhere, or at a release nuc carries no blob of: the scripts alone.
+        for placed in [Placed::Before, Placed::At(Version(9, 0, 0))] {
+            assert!(
+                hashed(placed)
+                    .iter()
+                    .all(|file| !file.starts_with("scripts/lib/")),
+                "{placed:?}"
+            );
+        }
+        assert_eq!(to_hash(&list[..0], Placed::NoLine), Vec::<String>::new());
     }
 
     #[test]

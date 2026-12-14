@@ -41,11 +41,12 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         .flatten()
         .and_then(|text| config::read(&text, running()).ok())
         .map(|config| config.rules);
+    let placed = placed(&tree);
     let plan = gate::plan(
         &list,
         turned_on.as_deref(),
-        placed(&tree),
-        &blobs(&tree, &list),
+        placed,
+        &blobs(&tree, &list, placed),
     )?;
     let mut runs = Vec::new();
     for check in plan {
@@ -123,11 +124,11 @@ fn placed(tree: &Tree) -> Placed {
 }
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
-/// ports and the libraries of the template's scripts, as git would store the file, or why it has
-/// none (API-gate-runs-check-all-list §2). One `git check-attr` and one `git hash-object` hash
-/// them all.
-fn blobs(tree: &Tree, list: &[gate::Line]) -> gate::Blobs {
-    let files = gate::to_hash(list);
+/// ports and the libraries the template's script of the release the tree is placed at sources,
+/// as git would store the file, or why it has none (API-gate-runs-check-all-list §2). One
+/// `git check-attr` and one `git hash-object` hash them all.
+fn blobs(tree: &Tree, list: &[gate::Line], placed: Placed) -> gate::Blobs {
+    let files = gate::to_hash(list, placed);
     let (present, absent): (Vec<&str>, Vec<&str>) = files
         .iter()
         .map(String::as_str)

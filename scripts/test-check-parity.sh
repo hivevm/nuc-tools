@@ -674,6 +674,13 @@ printf '%s\n' '#!/usr/bin/env bash' '# source lib/b.sh, a comment' \
   'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' > "$src/scripts/sourcing.sh"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' '. "$LIB/a.sh"' > "$src/scripts/odd.sh"
+# A script that sources a library in the middle of a line, and one whose source there the harness
+# cannot read.
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' '# then . lib/b.sh, a comment' \
+  '[[ -d /x ]] || x="$(source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"; echo y)"' > "$src/scripts/midline.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'if true; then . "$LIB/a.sh"; fi' > "$src/scripts/odd-midline.sh"
 git -C "$src" add -A
 git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tables
 git -C "$src" tag v9.9.9
@@ -715,6 +722,17 @@ expect fail "a script whose line lacks a library it sources" \
 expect fail "a script whose line names a library it does not source" \
   "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'lib/a.sh lib/b.sh'" \
   gated "$work/gate-sources-extra" "$tables"
+{ pin_of midline.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-midline"
+expect pass "a script whose line names a library it sources in the middle of a line" "" \
+  gated "$work/gate-sources-midline" "$tables"
+pin_of midline.sh > "$work/gate-sources-midline-lacking"
+expect fail "a script whose line lacks a library it sources in the middle of a line" \
+  "midline.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  gated "$work/gate-sources-midline-lacking" "$tables"
+pin_of odd-midline.sh > "$work/gate-sources-odd-midline"
+expect fail "a script whose source in the middle of a line the harness cannot read" \
+  "odd-midline.sh of v9.9.9 has a source line the harness cannot read" \
+  gated "$work/gate-sources-odd-midline" "$tables"
 pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
