@@ -293,12 +293,12 @@ pub const ALL: &[Rule] = &[
     checks_declared::RULE,
 ];
 
-/// The rule with the ID, if this `nuc` knows it.
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
 /// releases nor the parity harness holds: the rule of the fourth list
 /// (SEC-gate-runs-declared-commands §8).
 pub const OWN: &[&str] = &[checks_declared::RULE_ID];
 
+/// The rule with the ID, if this `nuc` knows it.
 pub fn find(id: &str) -> Option<&'static Rule> {
     ALL.iter().find(|rule| rule.id == id)
 }

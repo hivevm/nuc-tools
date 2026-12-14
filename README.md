@@ -139,8 +139,9 @@ holds ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no ot
 shell reads specially
 ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
-declared check to a step of `.github/workflows/checks.yml` whose `run` is one line of the same
-words, so that CI runs it as well.
+declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
+same words, so that CI runs it as well. `nuc gate` holds each declared check to it whatever
+`rules` turns on: one without its step fails with that finding and does not run.
 
 ### Commands
 
@@ -168,9 +169,10 @@ words, so that CI runs it as well.
   leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
   v0.11.0 or without a README; a sensor on a tree before v0.11.0; and a ported script the project
   changed, or whose library under `scripts/lib/` it changed, with its self-test. After the list it
-  runs each check `nuc.toml` declares, its program with its arguments, from the root. It finds bash
-  and each program on an absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows,
-  and spawns it with no shell between
+  runs each check `nuc.toml` declares, its program with its arguments, from the root; one that no
+  step of `checks.yml` runs fails with the finding of `checks/declared`, on the standard output,
+  instead of running. It finds bash and each program on an absolute entry of the `PATH` alone,
+  `bash.exe` and `<name>.exe` on Windows, and spawns it with no shell between
   ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
   program it cannot start, as without bash, fails. With `--changed`, a self-test run as bash runs
   only where the branch changed it or a path its `# Inputs:` line names, against the merge base with

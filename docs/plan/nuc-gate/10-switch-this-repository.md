@@ -16,9 +16,10 @@ documents name `nuc gate` as what the hooks run, and the overview names it.
 
 - [ ] Given the switched tree, when the hooks pin check runs, then the hooks are the shims of the
   release and `nuc.toml` names its minimum.
-- [ ] Given the switched tree, when `nuc check` runs `checks/declared`, then the declared check
-  `Rust formatting` matches its step in `checks.yml`; when `nuc gate` runs, then it runs
-  `cargo fmt --all --check` after the runner's list.
+- [ ] Given the switched tree, when `nuc gate` runs, then it holds the declared check
+  `Rust formatting` to its step in `checks.yml` as `checks/declared` does and runs
+  `cargo fmt --all --check` after the runner's list; given the step removed, it fails the check
+  with the finding of `checks/declared` instead of running it.
 - [ ] Given a push from the switched tree, when `pre-push` runs, then `nuc gate --changed` runs
   the ported checks in-process and their self-tests show as skipped with CI named.
 - [ ] Given the gates check, when it runs, then it passes: no gate runs the `nuc` being built.

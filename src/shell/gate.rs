@@ -71,7 +71,15 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         placed,
         &blobs(&tree, &list, placed),
     );
-    plan.extend(gate::declared(declared.as_deref().map_err(String::as_str)));
+    // The workflow the declared checks are held to, read only where the file declares one.
+    let workflow = match &declared {
+        Ok(checks) if !checks.is_empty() => tree.read_bytes(&root.join(gate::WORKFLOW))?,
+        _ => None,
+    };
+    plan.extend(gate::declared(
+        declared.as_deref().map_err(String::as_str),
+        workflow.as_deref(),
+    ));
     let as_process = plan
         .iter()
         .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
@@ -224,9 +232,9 @@ impl Jobs<'_> {
                         running.push((n, check, start, job));
                         free -= 1;
                     }
-                    Err((timed, verdict)) => {
+                    Err((timed, verdict, findings)) => {
                         let took = timed.then(|| start.elapsed());
-                        done[n] = Some((Vec::new(), ran(check, took, verdict)));
+                        done[n] = Some((findings, ran(check, took, verdict)));
                     }
                 }
             }
@@ -240,31 +248,45 @@ impl Jobs<'_> {
             .collect()
     }
 
-    /// The check started, or, where it does not run or cannot start, whether it shows a time and
-    /// its verdict.
-    fn start(&self, check: &gate::Check) -> Result<Job, (bool, Verdict)> {
+    /// The check started, or, where it does not run or cannot start, whether it shows a time, its
+    /// verdict, and its findings.
+    fn start(&self, check: &gate::Check) -> Result<Job, (bool, Verdict, Vec<u8>)> {
         match &check.how {
-            How::Skipped(why) => Err((false, Verdict::Skipped(gate::skipped(why).into()))),
+            How::Skipped(why) => Err((
+                false,
+                Verdict::Skipped(gate::skipped(why).into()),
+                Vec::new(),
+            )),
             How::Bash { script, .. }
                 if self
                     .changed
                     .is_some_and(|changed| !needs_run(self.tree, script, changed)) =>
             {
-                Err((false, Verdict::Skipped(gate::UNCHANGED.into())))
+                Err((false, Verdict::Skipped(gate::UNCHANGED.into()), Vec::new()))
             }
             How::Bash { script, args, why } => self
                 .processes
                 .expect("ready for a line run as bash")
                 .start(&Run::Script { script, args, why })
                 .map(Job::Process)
-                .map_err(|verdict| (true, verdict)),
+                .map_err(|verdict| (true, verdict, Vec::new())),
             How::Declared(declared) => self
                 .processes
                 .expect("ready for a declared check")
                 .start(&Run::Declared(declared))
                 .map(Job::Process)
-                .map_err(|verdict| (true, verdict)),
-            How::Failed(why) => Err((false, Verdict::Failed(why.clone().into_bytes()))),
+                .map_err(|verdict| (true, verdict, Vec::new())),
+            How::Failed(why) => Err((false, Verdict::Failed(why.clone().into_bytes()), Vec::new())),
+            How::Unmatched(finding) => Err((
+                false,
+                Verdict::Failed(
+                    format!(
+                        "nuc: {finding}\nnuc gate runs no declared check that no step of CI runs\n"
+                    )
+                    .into(),
+                ),
+                format!("{finding}\n").into(),
+            )),
             How::Sense(name, args) => {
                 let (root, name, args) = (self.root.to_path_buf(), *name, args.clone());
                 Ok(Job::InProcess(std::thread::spawn(move || {
@@ -664,8 +686,9 @@ impl Processes {
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
 /// current directory, and a relative one are skipped (SEC-gate-runs-declared-commands §3). On
-/// Windows a name without an ending is looked up with `.exe` appended. None where no entry holds
-/// it.
+/// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
+/// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
+/// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
 fn resolve(name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) && Path::new(name).extension().is_none() {
         format!("{name}.exe")
@@ -674,8 +697,9 @@ fn resolve(name: &str) -> Option<PathBuf> {
     };
     env::split_paths(&env::var_os("PATH")?)
         .filter(|dir| dir.is_absolute())
-        .map(|dir| dir.join(&file))
-        .find(|path| executable(path))
+        .map(|dir| (dir.join(&file), dir))
+        .find(|(path, dir)| path.parent() == Some(dir.as_path()) && executable(path))
+        .map(|(path, _)| path)
 }
 
 /// Whether the path is a file a spawn can execute: one with an execute bit on Unix.

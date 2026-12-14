@@ -7015,12 +7015,30 @@ fn table(label: &str, run: &[&str]) -> String {
 }
 
 /// A tree whose runner runs the stub script `Stub` as bash, which writes `canary-stub`, and whose
-/// `nuc.toml` declares `tables`, committed.
+/// `nuc.toml` declares `tables`, each with its step in `checks.yml`, committed.
 fn declared_tree(name: &str, tables: &str) -> Fixture {
     let fixture = bash_tree(name, &[("Stub", "stub", "echo ran > canary-stub\n")]);
-    fixture.write("nuc.toml", &declaring("", tables));
+    fixture
+        .write("nuc.toml", &declaring("", tables))
+        .write(".github/workflows/checks.yml", &steps_of(tables));
     fixture.commit("The declared checks");
     fixture
+}
+
+/// A `checks.yml` with one step per `run` of the tables, its words in one line.
+fn steps_of(tables: &str) -> String {
+    let mut yml = String::from("jobs:\n  build:\n    steps:\n");
+    for line in tables.lines() {
+        if let Some(run) = line.strip_prefix("run = [") {
+            let words: Vec<&str> = run
+                .trim_end_matches(']')
+                .split(", ")
+                .map(|word| word.trim_matches('"'))
+                .collect();
+            yml.push_str(&format!("      - run: {}\n", words.join(" ")));
+        }
+    }
+    yml
 }
 
 /// The directory `bin/` of the fixture, created, which a test puts first on the `PATH` of `nuc
@@ -7098,7 +7116,10 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 }
 
 /// A declared check with plain arguments runs after the runner's list, from the root: its program
-/// receives each argument as declared, unexpanded, as no shell would leave `%HOME%` or `a=b`.
+/// receives each argument as declared. A `sh` first on the `PATH` writes a canary where anything
+/// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
+/// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
+/// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
 /// Verifies: SEC-gate-runs-declared-commands, API-gate-runs-check-all-list
 #[cfg(unix)]
 #[test]
@@ -7112,6 +7133,7 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
         &bin.join("record"),
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > canary-record\necho recorded\n",
     );
+    support::write_script(&bin.join("sh"), "#!/bin/sh\necho ran > canary-sh\n");
     let output = gate_with_programs(&fixture, &[bin], &[]);
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(0), "{err}");
@@ -7190,7 +7212,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 /// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
-    for program in ["scripts/x.sh", "./tool"] {
+    for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
         let fixture = declared_tree("gate-declared-path-program", &table("Path", &[program]));
         stub(&fixture, "x");
         let output = gate_with_programs(&fixture, &[], &[]);
@@ -7375,6 +7397,7 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "cargo fmt $ALL --check",
         "cargo fmt --all",
         "|\n          cargo fmt --all --check",
+        "cargo fmt --all --check\n          --verbose",
     ] {
         fixture.write(".github/workflows/checks.yml", &steps(run));
         let output = fixture.nuc(&["check"]);
@@ -7425,6 +7448,15 @@ fn no_command_but_gate_runs_a_declared_check() {
         &["upgrade", "v0.12.0"],
     ] {
         let output = fixture.nuc_with(&[("PATH", path)], args);
+        // Each command read the table: none refused nuc.toml, and all but upgrade decided.
+        assert!(
+            !stderr(&output).contains("[config/toml:"),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        if args[0] != "upgrade" {
+            assert_ne!(code(&output), Some(2), "{args:?}: {}", stderr(&output));
+        }
         assert!(
             ran(&fixture).is_empty(),
             "{args:?} ran content: {}",
@@ -7463,4 +7495,51 @@ fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
         "{err}"
     );
     assert_eq!(ran(&fixture), ["stub"]);
+}
+
+/// `nuc gate` holds each declared check to `checks.yml` as the rule `checks/declared` does,
+/// whatever `nuc.toml` turns on: a declared check no step runs as one line of its words fails with
+/// the rule's finding, on the standard output and in its block, and does not run; one with its
+/// step runs. A gate that ran it first would let the local gate pass what CI never runs
+/// (SEC-gate-runs-declared-commands §8).
+/// Verifies: SEC-gate-runs-declared-commands, Q-1
+#[cfg(unix)]
+#[test]
+fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
+    let tables = format!(
+        "{}{}",
+        table("Unstepped", &["record", "a"]),
+        table("Stepped", &["record", "b"])
+    );
+    let fixture = declared_tree("gate-declared-unstepped", &tables);
+    fixture.write(
+        ".github/workflows/checks.yml",
+        "jobs:\n  build:\n    steps:\n      - run: record b\n      - uses: x/y@v1\n        \
+         with:\n          run: record a\n",
+    );
+    fixture.commit("Only one step");
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("record"),
+        "#!/bin/sh\necho \"$1\" >> canary-record\n",
+    );
+    let output = gate_with_programs(&fixture, &[bin], &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    let finding = "nuc.toml:4: checks/declared: the check 'Unstepped' stands as no step of \
+                   .github/workflows/checks.yml whose run is 'record a'";
+    assert!(
+        stdout(&output).starts_with(finding)
+            && stdout(&output).ends_with("[checks/declared:unmatched]\n")
+            && stdout(&output).lines().count() == 1,
+        "{}",
+        stdout(&output)
+    );
+    assert!(
+        err.contains(&format!("\n==> Unstepped\nnuc: {finding}")),
+        "{err}"
+    );
+    assert!(err.ends_with("FAILED:\n  - Unstepped\n"), "{err}");
+    let recorded = std::fs::read_to_string(fixture.root().join("canary-record")).expect("ran");
+    assert_eq!(recorded, "b\n");
 }

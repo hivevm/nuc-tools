@@ -12,6 +12,8 @@ use std::collections::BTreeMap;
 
 use crate::bash;
 use crate::config::{Declared, Version};
+use crate::finding::Finding;
+use crate::rules::checks_declared;
 use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
 use crate::sense;
 
@@ -267,6 +269,10 @@ pub enum How {
     /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
     /// what the file declares, and fails closed (Q-1).
     Failed(String),
+    /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
+    /// `checks/declared` on it, which `nuc gate` writes as a finding
+    /// (SEC-gate-runs-declared-commands §8).
+    Unmatched(Finding),
 }
 
 /// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
@@ -566,18 +572,27 @@ pub fn plan(
 }
 
 /// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
-/// the file, none of them a sensor (API-command-line-declares-checks). Where the file cannot be
-/// read, for why, one check under [`UNREAD`] fails in their place.
-pub fn declared(checks: Result<&[Declared], &str>) -> Vec<Check> {
+/// the file, none of them a sensor (API-command-line-declares-checks). A check no step of the
+/// workflow `checks.yml`, none where it is absent, runs as one line of its words fails with the
+/// finding of the rule `checks/declared`, and does not run (SEC-gate-runs-declared-commands §8).
+/// Where the file cannot be read, for why, one check under [`UNREAD`] fails in their place.
+pub fn declared(checks: Result<&[Declared], &str>, workflow: Option<&[u8]>) -> Vec<Check> {
     match checks {
-        Ok(checks) => checks
-            .iter()
-            .map(|check| Check {
-                label: check.label.clone(),
-                how: How::Declared(check.clone()),
-                sensor: false,
-            })
-            .collect(),
+        Ok(checks) => {
+            let unmatched = checks_declared::unmatched(checks, workflow);
+            checks
+                .iter()
+                .map(|check| Check {
+                    label: check.label.clone(),
+                    how: if unmatched.contains(&check) {
+                        How::Unmatched(checks_declared::finding(check))
+                    } else {
+                        How::Declared(check.clone())
+                    },
+                    sensor: false,
+                })
+                .collect()
+        }
         Err(why) => vec![Check {
             label: UNREAD.to_owned(),
             how: How::Failed(format!("nuc: {why}\n")),
@@ -585,6 +600,9 @@ pub fn declared(checks: Result<&[Declared], &str>) -> Vec<Check> {
         }],
     }
 }
+
+/// The workflow each declared check stands in as a step (SEC-gate-runs-declared-commands §8).
+pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
 pub const UNREAD: &str = "The checks nuc.toml declares";
@@ -761,12 +779,17 @@ mod tests {
         let checks = crate::config::load(text, Version(0, 3, 0))
             .expect("read")
             .checks;
-        let planned = declared(Ok(&checks));
+        let workflow = b"jobs:\n  build:\n    steps:\n      - run: cargo fmt\n";
+        let planned = declared(Ok(&checks), Some(workflow));
         assert_eq!(planned.len(), 1);
         assert_eq!(planned[0].label, "Format");
         assert_eq!(planned[0].how, How::Declared(checks[0].clone()));
         assert!(!planned[0].sensor);
-        let failed = declared(Err("why"));
+        assert_eq!(
+            declared(Ok(&checks), None)[0].how,
+            How::Unmatched(checks_declared::finding(&checks[0]))
+        );
+        let failed = declared(Err("why"), Some(workflow));
         assert_eq!(failed[0].label, UNREAD);
         assert_eq!(failed[0].how, How::Failed("nuc: why\n".to_owned()));
         let list = read_list(b"run \"Docs\" scripts/check-docs.sh\nrun \"Format\" scripts/f.sh\n")

@@ -83,10 +83,6 @@ golden path and the test pattern an agent copies from are named here.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
   no `nuc.toml`, a file `nuc` cannot read, one without a minimum, a minimum above the running
   `nuc`, or an unknown rule ID ends the run before it.
-  `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
-  has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run` of
-  a step of `checks.yml`, one line of the same words
-  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   The blob of a hook is git's, `git hash-object` as the bash runs it. A hook whose attributes name
   a filter is not decided, since git would run the filter's driver (Q-7); so is a file
   `docs/base-blobs` hashes under an active filter, the `NUC-` files of the record, tracked or not,
@@ -97,6 +93,11 @@ golden path and the test pattern an agent copies from are named here.
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
   key up to the next one, as the bash's awk reads them, never as JSON. A file of the Dev Container
   with a NUL byte is not decided.
+  `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
+  has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run`
+  key of a step of `checks.yml`, one line of the same words; `nuc gate` decides the same through
+  its `unmatched` before it runs a declared check
+  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
   rules of the record and of `traceability/`, and the shell for their inputs, read the record named
   by category alone; `docs/prose-width` alone reads the inactive ADRs by the numbered names.
@@ -287,10 +288,11 @@ golden path and the test pattern an agent copies from are named here.
   its output kept in one pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables,
   refuses a program or an argument the ADR refuses, and alone builds a `config::Declared`, whose
   program is the one name `shell::gate` resolves besides bash; the structural tests hold both.
-  `gate::declared` puts the checks after the list, and `gate::clash` refuses one with the label of a
-  `run` line. Where `--changed` could skip a self-test run as bash, it asks git for the merge base
-  through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries, and
-  for the changed and untracked paths; where a filter, a checked-out submodule, or the caller's
+  `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
+  with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
+  of a `run` line. Where `--changed` could skip a self-test run as bash, it asks git for the merge
+  base through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries,
+  and for the changed and untracked paths; where a filter, a checked-out submodule, or the caller's
   environment would decide a change, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the

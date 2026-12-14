@@ -496,3 +496,16 @@ fn a_malformed_row_covers_nothing_and_is_named() {
     expected.extend(uncovered.iter().cloned());
     assert_eq!(disagreements(seven, &all, &known), expected);
 }
+
+/// A rule of `nuc`'s own, `rules::OWN`, has no row: one with a row is named, as a rule of the
+/// template's without a row is.
+#[test]
+fn a_rule_of_nuc_s_own_has_no_row() {
+    let known = [Version(0, 6, 0)];
+    let all = [rules::checks_declared::RULE];
+    assert_eq!(disagreements("", &all, &known), Vec::<String>::new());
+    assert_eq!(
+        disagreements("checks/declared\ts.sh\tf\t-\n", &all, &known),
+        ["checks/declared: 1 rows, not none"]
+    );
+}
