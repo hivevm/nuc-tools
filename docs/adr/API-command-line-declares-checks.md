@@ -20,13 +20,13 @@ a header line, then lines of a key and a value. This ADR restates the old decisi
 
 `nuc` runs in the hooks and the CI of every derived project. Three things it shares with them
 outlive any release. The first is the `nuc.toml` the template release ships
-([API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md), which leaves its
+([API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md), which leaves its
 format out of scope). The second is the line a finding is printed as, which editors, scripts, and
-the parity harness read ([TEST-parity-harness](TEST-parity-harness.md)). The third is the exit codes
-the hooks and CI branch on. G-6 asks a finding to name a stable rule ID and `file:line`. G-5 and Q-1
-ask every run that could not decide to fail closed with a message naming how to install `nuc`. Q-6
-asks that an update of `nuc` never turn a green project red. Q-3 counts every dependency against the
-supply chain; `nuc` adds a crate only as
+the parity harness read ([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). The
+third is the exit codes the hooks and CI branch on. G-6 asks a finding to name a stable rule ID
+and `file:line`. G-5 and Q-1 ask every run that could not decide to fail closed with a message
+naming how to install `nuc`. Q-6 asks that an update of `nuc` never turn a green project red. Q-3
+counts every dependency against the supply chain; `nuc` adds a crate only as
 [OPS-crates-pass-deny-and-audit](OPS-crates-pass-deny-and-audit.md) allows, and reads `nuc.toml`
 without one. A newer template release may add a key that an older
 `nuc` does not know; that `nuc` then says it is too old and does not guess. The JSON and SARIF of

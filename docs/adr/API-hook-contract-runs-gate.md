@@ -13,7 +13,7 @@ what the shim runs. It had the shim run the bash runner and the bash documentati
 runner's list with each ported check in-process, and G-11 asks the hooks to run it. The
 documentation check runs on every commit off `main` and in every merge. It is one line of the
 runner's list, labelled `Documentation consistency` in every template tree of the parity corpus,
-v0.5.0 to v0.12.0. So the shim names that line by its label, and `nuc gate` runs it alone. This
+v0.11.0 to v0.12.0. So the shim names that line by its label, and `nuc gate` runs it alone. This
 ADR restates the old decision with the shim's command changed and the option that selects one
 line.
 
@@ -45,8 +45,7 @@ self-test carry neither. The maintainer decided that a hook works without `nuc.t
 
 The template copies the shims into its `.githooks/` from release v0.12.0, pinned by their blobs
 ([NUC-hooks-run-nuc](NUC-hooks-run-nuc.md)), and this repository's own hooks are those shims, run
-on a released `nuc` ([SEC-gates-run-released-nuc](SEC-gates-run-released-nuc.md), whose
-proposed successor is [SEC-gates-switch-per-check](SEC-gates-switch-per-check.md)). Git for
+on a released `nuc` ([SEC-gates-switch-per-check](SEC-gates-switch-per-check.md)). Git for
 Windows runs hooks with the sh it bundles, and Q-4 tests with no bash on the `PATH`.
 
 Every finding of `nuc hook` ends in its key
@@ -159,7 +158,7 @@ the git state, and run the hook's check through `nuc gate`.
   - Notices go to the standard error and decide nothing. They are no rule, and `nuc` writes them
     whatever `nuc.toml` lists.
 - **`nuc.toml` and the release:** the *Hooks* clause of
-  [API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md) decides how `nuc
+  [API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md) decides how `nuc
   hook` reads them, with and without `nuc.toml`. It is stated there only. The exit codes 3 and 4
   and the ref as location are stated in API-command-line-declares-checks.
 - **Merge driver:** `.gitattributes` names the driver `adr-index` for `docs/adr/README.md`. The git
@@ -248,10 +247,9 @@ the git state, and run the hook's check through `nuc gate`.
   <https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver>.
 - POSIX, *Shell Command Language*, the language of the shims:
   <https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html>.
-- The template's `.githooks/` and `scripts/test-git-hooks.sh` at v0.5.0 through v0.7.0 and at
-  v0.8.1, the releases the corpus pins, the oracle: identical in behaviour, except the wording of
-  the draft notice from v0.7.0 on; the hooks of v0.8.1 are those of v0.7.0. At v0.9.0, whose
-  `pre-commit` runs `scripts/check-docs.sh` on every commit off `main` that concludes no merge.
+- The template's `.githooks/` and `scripts/test-git-hooks.sh` at v0.11.0 and v0.11.1, the
+  releases the corpus pins with bash hooks, the oracle: identical in behaviour. Their `pre-commit`
+  runs `scripts/check-docs.sh` on every commit off `main` that concludes no merge.
 - pre-commit and lefthook, from memory and not checked here: both put a thin generated script in
   the hooks directory that hands over to an installed binary and fails when it is missing.
 
@@ -266,7 +264,7 @@ the git state, and run the hook's check through `nuc gate`.
 - Negative / trade-offs:
   - `nuc hook` has two exit codes more than every other command, as
     [API-command-line-declares-checks](API-command-line-declares-checks.md) states;
-  - the hooks read `nuc.toml` differently from `nuc check`, as API-version-coupling-hook-defaults
+  - the hooks read `nuc.toml` differently from `nuc check`, as API-releases-decided-from-v0-11
     states;
   - the checks a hook runs stay bash until they are ported, and a new shim needs a `nuc` that
     knows `nuc gate`, which the `minimum` of `nuc.toml` names with the shims' release;

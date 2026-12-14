@@ -134,7 +134,7 @@ bash.
     - clause 8: the binary replaces part of the scripts, not all of them.
 
     The binary must still pass the fixture tables of clause 8: each ported rule passes them, as
-    [TEST-template-table-cases](TEST-template-table-cases.md) holds. The parity harness adds the
+    [TEST-template-tables-alone](TEST-template-tables-alone.md) holds. The parity harness adds the
     comparison of the runner of clause 10.
 
 **Out of scope:**
@@ -176,7 +176,7 @@ None.
 
 - [NUC-checks-are-bash](NUC-checks-are-bash.md): the checks, the local gate, and the binary in
   place of the scripts.
-- [TEST-parity-harness](TEST-parity-harness.md) and
+- [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md) and
   [TEST-hook-scenarios-on-bash-hooks](TEST-hook-scenarios-on-bash-hooks.md): how this repository
   holds a port to its bash.
 - `scripts/check-all.sh` of template release v0.12.3: its options, its lock, its job control, and
