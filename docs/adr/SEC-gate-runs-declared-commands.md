@@ -16,6 +16,10 @@ must never do. The constraints name the git CLI as the only runtime dependency. 
 [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md) leaves each rule that runs a process to
 the bash for that reason.
 
+This ADR narrows [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md) and leaves its text as it
+stands. Its decision holds: running a script whole as bash ports no rule. Its *Enforcement* says
+that `src/` starts no process but git. That sentence reads with the exception clause 1 names.
+
 [API-gate-runs-check-all-list](API-gate-runs-check-all-list.md) has `nuc gate` run what the hooks
 ran through `scripts/check-all.sh`. Part of it `nuc` runs in-process. The rest is a process: a
 script of the repository by bash, and a check the project declares. Each is repository content.
@@ -59,6 +63,11 @@ on the call of a user or a shim. It executes the scripts of
 
 1. **One command.** `nuc gate` is the only command of `nuc` that spawns a process other than git.
    Every other command spawns git alone and executes no repository content.
+   - The shell module of `nuc gate` is the one place in `src/` that starts a process other than
+     git: bash, and each declared check.
+   - [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md)'s decision stands, since a script
+     run whole as bash ports no rule.
+   - Its *Enforcement*'s "only git" reads with this exception.
 2. **What it executes.** `nuc gate` executes two things:
    - each `run` line of `scripts/check-all.sh` it does not run in-process, as `bash`, the script,
      and the line's arguments;
