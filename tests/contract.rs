@@ -6541,15 +6541,17 @@ fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
     assert_eq!(ran(&fixture), every);
 }
 
-/// A bash on the `PATH` that cannot be started, a file with the execute bit that is no program,
-/// fails the check, naming it and the script.
+/// A bash on the `PATH` that cannot be started, a file with the execute bit whose interpreter does
+/// not exist, fails the check, naming it and the script. Its first line names that interpreter, so
+/// that the start fails on Linux and macOS alike: a file that is no program at all, which Linux
+/// refuses, macOS's spawn hands to a shell.
 /// Verifies: API-gate-runs-check-all-list, Q-1
 #[cfg(unix)]
 #[test]
 fn gate_fails_a_check_whose_bash_cannot_be_started() {
     let fixture = bash_tree("gate-unstarted", &[("Stub", "stub", "exit 0\n")]);
     let bin = Fixture::new("gate-unstarted-bin");
-    support::write_script(&bin.root().join("bash"), "no program\n");
+    support::write_script(&bin.root().join("bash"), "#!/nonexistent/interpreter\n");
     let path = std::env::join_paths([bin.root().to_path_buf(), support::git_alone(&fixture)])
         .expect("a PATH");
     let output = fixture.nuc_with(&[("PATH", path.to_str().expect("UTF-8"))], &["gate"]);
