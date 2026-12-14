@@ -11,8 +11,12 @@
 //! column after that `- `. Only a step's own key `run` there counts. Every line deeper than the
 //! step's keys is skipped: a block scalar, such as `run: |` or `with:` and `body: |`, and the
 //! content of `with:` and `env:` never make a step. A `run` whose value goes on, on a line
-//! indented deeper, matches nothing, and neither does a step that sets its own `shell:` or
-//! `working-directory:`, which change what its words run. A `\r` before a line's end is dropped.
+//! indented deeper, matches nothing. Neither does a step whose words may run otherwise than from
+//! the root without a shell between: one that sets its own `shell:` or `working-directory:`, one of
+//! a job with `defaults:` or a `runs-on:` that names Windows, whose default shell is `pwsh`, and
+//! every step of a workflow with `defaults:`. A `runs-on:` an expression such as
+//! `${{ matrix.os }}` decides is not read, and its steps match. A `\r` before a line's end is
+//! dropped.
 //! `nuc gate` decides the same through [`unmatched`] before it runs the declared checks. `nuc` has
 //! no bash check of this kind, so the rule decides every template release alike.
 
@@ -32,8 +36,9 @@ pub const RULE: Rule = Rule {
               gate that holds locally and nowhere in CI. Only a step's own run key counts, at the \
               column of the keys of an item of a job's steps: never a line inside a block scalar, \
               a with:, or an env:, nor steps: under another key of the job. A run that goes on, \
-              on a deeper line, and a step with its own shell: or working-directory: match \
-              nothing. A run with a quote, a backslash, a $, or another character a shell reads \
+              on a deeper line, a step with its own shell: or working-directory:, a step of a \
+              job with defaults: or a runs-on: that names Windows, and every step of a workflow \
+              with defaults: match nothing; a runs-on: an expression decides is not read. A run with a quote, a backslash, a $, or another character a shell reads \
               specially matches no check. nuc gate fails such a check instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
     check,
@@ -101,7 +106,8 @@ fn content(line: &str) -> bool {
 /// of its keys; every line deeper is skipped. A `run` of any other form has none: a block (`|`),
 /// a quoted string, a line with a character a shell reads specially, or a value that goes on, on a
 /// line indented deeper than the key; nor has a step with its own `shell:` or
-/// `working-directory:`.
+/// `working-directory:`, a step of a job with `defaults:` or a `runs-on:` that names Windows, or
+/// any step of a workflow with `defaults:`.
 fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
     let lines: Vec<String> = sed_lines(text)
         .map(|line| {
@@ -109,7 +115,14 @@ fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
             String::from_utf8_lossy(line).into_owned()
         })
         .collect();
+    // Defaults of the workflow set the shell or the directory of every step.
+    if lines.iter().any(|line| line.starts_with("defaults:")) {
+        return Vec::new();
+    }
     let mut runs = Vec::new();
+    // The runs of the current job's steps, and whether the job runs them otherwise than so read.
+    let mut job_runs: Vec<Vec<String>> = Vec::new();
+    let mut job_elsewhere = false;
     let mut in_jobs = false;
     // The column of the job IDs, and that of the keys of the current job.
     let (mut job_ids, mut job_keys): (Option<usize>, Option<usize>) = (None, None);
@@ -132,10 +145,18 @@ fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
         let next_step = item.is_some() && items.is_none_or(|at| at == column);
         let in_steps = steps.is_some_and(|at| column > at || (column == at && next_step));
         if !in_steps || next_step {
-            runs.extend(step.take().and_then(Step::words));
+            job_runs.extend(step.take().and_then(Step::words));
         }
         if !in_steps {
             (steps, items) = (None, None);
+        }
+        let job_ends = column == 0 || (!in_steps && job_ids.is_some_and(|at| column <= at));
+        if job_ends {
+            if !job_elsewhere {
+                runs.append(&mut job_runs);
+            }
+            job_runs.clear();
+            job_elsewhere = false;
         }
         if column == 0 {
             in_jobs = trimmed.starts_with("jobs:");
@@ -150,12 +171,16 @@ fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
                 let key = rest.trim_start_matches(' ');
                 items = Some(column);
                 let keys = column + trimmed.len() - key.len();
-                step = Some(Step::default().at(keys));
-                read_key(step.as_mut(), key, &lines[i + 1..], keys);
+                let mut new = Step {
+                    keys,
+                    ..Step::default()
+                };
+                read_key(&mut new, key, &lines[i + 1..]);
+                step = Some(new);
             } else if let Some(open) = step.as_mut()
                 && column == open.keys
             {
-                read_key(Some(open), trimmed, &lines[i + 1..], column);
+                read_key(open, trimmed, &lines[i + 1..]);
             }
             continue;
         }
@@ -167,34 +192,48 @@ fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
             }
             Some(_) => {
                 let keys = *job_keys.get_or_insert(column);
-                let opens = trimmed
-                    .strip_prefix("steps:")
-                    .is_some_and(|rest| rest.trim().is_empty());
-                if column == keys && opens {
+                if column != keys {
+                    continue;
+                }
+                let (elsewhere, opens) = job_key(trimmed);
+                job_elsewhere |= elsewhere;
+                if opens {
                     steps = Some(column);
                 }
             }
         }
     }
-    runs.extend(step.and_then(Step::words));
+    job_runs.extend(step.and_then(Step::words));
+    if !job_elsewhere {
+        runs.append(&mut job_runs);
+    }
     runs
 }
 
+/// What a key of a job says: whether the job may run its steps' words otherwise than from the
+/// root without a shell, by `defaults:` or a `runs-on:` that names Windows, whose default shell is
+/// `pwsh`; and whether it opens the job's `steps:`, a comment after it allowed.
+fn job_key(key: &str) -> (bool, bool) {
+    let windows = key
+        .strip_prefix("runs-on:")
+        .is_some_and(|on| on.to_ascii_lowercase().contains("windows"));
+    let opens = key.strip_prefix("steps:").is_some_and(|rest| {
+        let rest = rest.trim();
+        rest.is_empty() || rest.starts_with('#')
+    });
+    (windows || key.starts_with("defaults:"), opens)
+}
+
 /// A step as read: the column of its keys, the value of its `run` and whether it goes on, on a
-/// deeper line, and whether it sets its own `shell:` or `working-directory:`.
+/// deeper line, and whether it runs elsewhere by a `shell:` or a `working-directory:` of its own.
 #[derive(Default)]
 struct Step {
     keys: usize,
     run: Option<(String, bool)>,
-    own_shell: bool,
+    runs_elsewhere: bool,
 }
 
 impl Step {
-    fn at(mut self, keys: usize) -> Self {
-        self.keys = keys;
-        self
-    }
-
     /// The words of its `run`, where it is one line of plain words and the step sets no shell or
     /// directory of its own.
     fn words(self) -> Option<Vec<String>> {
@@ -205,24 +244,21 @@ impl Step {
             .map(str::to_owned)
             .collect();
         let plain = words.iter().all(|word| word.chars().all(is_plain));
-        (!self.own_shell && !goes_on && !words.is_empty() && plain).then_some(words)
+        (!self.runs_elsewhere && !goes_on && !words.is_empty() && plain).then_some(words)
     }
 }
 
-/// The key of a step at its keys' column `column`, with the lines after it: its `run`, and
-/// whether it is `shell:` or `working-directory:`.
-fn read_key(step: Option<&mut Step>, key: &str, after: &[String], column: usize) {
-    let Some(step) = step else {
-        return;
-    };
+/// A key of the step at the column of its keys, with the lines after it: its `run`, and whether
+/// it is `shell:` or `working-directory:`.
+fn read_key(step: &mut Step, key: &str, after: &[String]) {
     if key.starts_with("shell:") || key.starts_with("working-directory:") {
-        step.own_shell = true;
+        step.runs_elsewhere = true;
     }
     if let Some(value) = key.strip_prefix("run:") {
         let goes_on = after
             .iter()
             .find(|next| content(next))
-            .is_some_and(|next| indent(next) > column);
+            .is_some_and(|next| indent(next) > step.keys);
         step.run = Some((value.to_owned(), goes_on));
     }
 }
@@ -273,6 +309,21 @@ mod tests {
         ] {
             assert!(step_runs(case.as_bytes()).is_empty(), "matched in: {case}");
         }
+        // Defaults of the workflow or of the job, and a job on Windows, whose shell is pwsh.
+        for case in [
+            "defaults:\n  run:\n    working-directory: sub\njobs:\n  a:\n    steps:\n      \
+             - run: cargo fmt\n",
+            "jobs:\n  a:\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      \
+             - run: cargo fmt\n",
+            "jobs:\n  a:\n    steps:\n      - run: cargo fmt\n    runs-on: windows-latest\n",
+        ] {
+            assert!(step_runs(case.as_bytes()).is_empty(), "matched in: {case}");
+        }
+        // A job's defaults hold its steps alone; a matrix runs-on is not read.
+        let text = "jobs:\n  a:\n    defaults:\n      run:\n        shell: pwsh\n    steps:\n      \
+                    - run: cargo a\n  b:\n    runs-on: ${{ matrix.os }}\n    steps: # the steps\n      \
+                    - run: cargo b\n";
+        assert_eq!(step_runs(text.as_bytes()), [vec!["cargo", "b"]]);
         // A step at the column of steps:, a CRLF file, and a second job.
         let text = "jobs:\r\n  a:\r\n    runs-on: x\r\n    steps:\r\n    - run: cargo fmt\r\n  \
                     b:\n    steps:\n      - run: cargo test\n    env:\n      run: cargo env\n";

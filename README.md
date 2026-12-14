@@ -140,7 +140,11 @@ shell reads specially
 ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
-same words, so that CI runs it as well. `nuc gate` holds each declared check to it whatever
+same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
+root without a shell between. So a step that sets its own `shell:` or `working-directory:`, even
+`shell: bash`, matches nothing; nor does a step of a job with `defaults:` or a `runs-on:` that
+names Windows, nor any step of a workflow with `defaults:`. A `runs-on:` an expression decides,
+such as `${{ matrix.os }}`, is not read. `nuc gate` holds each declared check to it whatever
 `rules` turns on: one without its step fails with that finding and does not run.
 
 ### Commands
@@ -171,8 +175,9 @@ same words, so that CI runs it as well. `nuc gate` holds each declared check to 
   changed, or whose library under `scripts/lib/` it changed, with its self-test. After the list it
   runs each check `nuc.toml` declares, its program with its arguments, from the root; one that no
   step of `checks.yml` runs fails with the finding of `checks/declared`, on the standard output,
-  instead of running. It finds bash and each program on an absolute entry of the `PATH` alone,
-  `bash.exe` and `<name>.exe` on Windows, and spawns it with no shell between
+  instead of running; where `checks.yml` cannot be read, each declared check fails. It finds bash
+  and each program on an absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows,
+  and spawns it with no shell between
   ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
   program it cannot start, as without bash, fails. With `--changed`, a self-test run as bash runs
   only where the branch changed it or a path its `# Inputs:` line names, against the merge base with

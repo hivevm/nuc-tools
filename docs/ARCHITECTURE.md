@@ -97,8 +97,9 @@ golden path and the test pattern an agent copies from are named here.
   has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run`
   key of a step of `checks.yml`, one line of the same words, read by the columns of the lines: a
   job's `steps:`, the items at the column of its first, and their own keys, every deeper line
-  skipped. `nuc gate` decides the same through `checks_declared::unmatched`, which
-  `gate::declared` calls before a declared check runs
+  skipped; a step whose shell or directory a key of its own, a job's `defaults:` or Windows
+  `runs-on:`, or the workflow's `defaults:` may set matches nothing. `nuc gate` decides the same
+  through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
   rules of the record and of `traceability/`, and the shell for their inputs, read the record named

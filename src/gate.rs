@@ -590,8 +590,7 @@ pub fn declared(
                     label: check.label.clone(),
                     how: match &unmatched {
                         Err(why) => How::Failed(format!(
-                            "nuc: {why} — {WORKFLOW} cannot be read, so the check cannot be held \
-                             to a step of CI\n"
+                            "nuc: {why}; the check cannot be held to a step of CI\n"
                         )),
                         Ok(unmatched) if unmatched.contains(&check) => {
                             How::Unmatched(checks_declared::finding(check))
@@ -800,7 +799,7 @@ mod tests {
         );
         assert!(matches!(
             &declared(Ok(&checks), Err("unreadable"))[0].how,
-            How::Failed(why) if why.starts_with("nuc: unreadable — ")
+            How::Failed(why) if why == "nuc: unreadable; the check cannot be held to a step of CI\n"
         ));
         let failed = declared(Err("why"), Ok(Some(workflow)));
         assert_eq!(failed[0].label, UNREAD);
