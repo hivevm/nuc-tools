@@ -5,6 +5,7 @@
 use crate::config::Version;
 use crate::finding::Finding;
 
+pub mod checks_declared;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
 pub mod devcontainer_lock;
@@ -289,9 +290,15 @@ pub const ALL: &[Rule] = &[
     traceability_citations::RULE,
     traceability_coverage::RULE,
     traceability_sensor_tests::RULE,
+    checks_declared::RULE,
 ];
 
 /// The rule with the ID, if this `nuc` knows it.
+/// The rules of `nuc` that port no bash check of the template, which neither the table of
+/// releases nor the parity harness holds: the rule of the fourth list
+/// (SEC-gate-runs-declared-commands §8).
+pub const OWN: &[&str] = &[checks_declared::RULE_ID];
+
 pub fn find(id: &str) -> Option<&'static Rule> {
     ALL.iter().find(|rule| rule.id == id)
 }

@@ -6,7 +6,8 @@
 //! Ctrl-C reaches its scripts through the foreground process group, and the operating system
 //! releases the lock however the run ends (API-gate-runs-check-all-list §6). It is the one module
 //! of `nuc` that spawns a process other than git: the bash it finds on an absolute entry of the
-//! `PATH`, with the script and the line's arguments, never through a shell
+//! `PATH`, with the script and the line's arguments, and after the list the program of each check
+//! `nuc.toml` declares, found the same way, with its arguments, each never through a shell
 //! (SEC-gate-runs-declared-commands).
 
 use std::env;
@@ -56,24 +57,24 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         )
     })?;
     let list = gate::read_list(&runner)?;
-    // The rules nuc.toml turns on; none where it cannot be read, which each check in-process
-    // fails on.
-    let turned_on = tree
-        .read(&root.join("nuc.toml"))
-        .ok()
-        .flatten()
-        .and_then(|text| config::read(&text, running()).ok())
-        .map(|config| config.rules);
+    let Toml {
+        turned_on,
+        declared,
+    } = toml(&tree)?;
+    if let Ok(checks) = &declared {
+        gate::clash(&list, checks)?;
+    }
     let placed = placed(&tree);
-    let plan = gate::plan(
+    let mut plan = gate::plan(
         &list,
         turned_on.as_deref(),
         placed,
         &blobs(&tree, &list, placed),
     );
-    let as_bash = plan
+    plan.extend(gate::declared(declared.as_deref().map_err(String::as_str)));
+    let as_process = plan
         .iter()
-        .any(|check| matches!(check.how, How::Bash { .. }));
+        .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
     // Changed mode skips only a self-test run as bash: where none is, it reads no change.
     let self_test_as_bash = plan
         .iter()
@@ -83,20 +84,20 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     } else {
         None
     };
-    let bash = if as_bash {
-        Some(Bash::new(&root)?)
+    let processes = if as_process {
+        Some(Processes::new(&root)?)
     } else {
         None
     };
     let lock = Lock::hold(&root)?;
-    let mut bash = bash;
-    if let (Some(bash), Some(lock)) = (bash.as_mut(), lock.as_ref()) {
-        bash.holder = Some(lock.pid);
+    let mut processes = processes;
+    if let (Some(processes), Some(lock)) = (processes.as_mut(), lock.as_ref()) {
+        processes.holder = Some(lock.pid);
     }
     let jobs = Jobs {
         tree: &tree,
         root: &root,
-        bash: bash.as_ref(),
+        processes: processes.as_ref(),
         changed: changed.as_deref(),
     };
     let ran = jobs.run(plan, max_jobs);
@@ -113,10 +114,48 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     Ok(if failed { FOUND } else { PASSED })
 }
 
-/// What a check of the plan runs as while it runs: a script as bash, or a check in-process on a
-/// thread of its own, which returns its findings and its verdict.
+/// The rules `nuc.toml` turns on, and the checks it declares, as `nuc gate` reads the file. Without
+/// one, none is turned on and none declared. Where it cannot be read, none is turned on, which each
+/// check in-process fails on, and why stands for the checks it declares, which fail in their
+/// place; a rule ID this `nuc` does not know leaves them declared. A refused `[[check]]` table is
+/// not decided, as every command refuses it (API-command-line-declares-checks).
+fn toml(tree: &Tree) -> Result<Toml, String> {
+    let unread = |why: String| Toml {
+        turned_on: None,
+        declared: Err(why),
+    };
+    let text = match tree.read(&tree.root.join("nuc.toml")) {
+        Ok(None) => {
+            return Ok(Toml {
+                turned_on: None,
+                declared: Ok(Vec::new()),
+            });
+        }
+        Ok(Some(text)) => text,
+        Err(why) => return Ok(unread(config::unreadable(why))),
+    };
+    match config::load(&text, running()) {
+        Ok(read) => Ok(Toml {
+            turned_on: config::known(&read).is_ok().then_some(read.rules),
+            declared: Ok(read.checks),
+        }),
+        Err(refusal @ config::Refusal::Check(..)) => Err(refusal.to_string()),
+        Err(refusal) => Ok(unread(refusal.to_string())),
+    }
+}
+
+/// What `nuc gate` takes from `nuc.toml`: the rules it turns on, and the checks it declares or why
+/// they cannot be read.
+struct Toml {
+    turned_on: Option<Vec<String>>,
+    declared: Result<Vec<config::Declared>, String>,
+}
+
+/// What a check of the plan runs as while it runs: a process, a script as bash or a declared
+/// check, or a check in-process on a thread of its own, which returns its findings and its
+/// verdict.
 enum Job {
-    Bash(Started),
+    Process(Started),
     InProcess(JoinHandle<(Vec<u8>, Verdict)>),
 }
 
@@ -124,7 +163,7 @@ enum Job {
 struct Jobs<'a> {
     tree: &'a Tree,
     root: &'a Path,
-    bash: Option<&'a Bash>,
+    processes: Option<&'a Processes>,
     changed: Option<&'a [Vec<u8>]>,
 }
 
@@ -147,7 +186,7 @@ impl Jobs<'_> {
                 if ended(&mut running[i].3) {
                     let (n, check, start, job) = running.swap_remove(i);
                     let (findings, verdict, took) = match job {
-                        Job::Bash(started) => {
+                        Job::Process(started) => {
                             let (verdict, at) = started.finish();
                             (Vec::new(), verdict, at - start)
                         }
@@ -213,12 +252,19 @@ impl Jobs<'_> {
             {
                 Err((false, Verdict::Skipped(gate::UNCHANGED.into())))
             }
-            How::Bash { script, args, why } => {
-                let bash = self.bash.expect("found for a line run as bash");
-                bash.start(script, args, why)
-                    .map(Job::Bash)
-                    .map_err(|verdict| (true, verdict))
-            }
+            How::Bash { script, args, why } => self
+                .processes
+                .expect("ready for a line run as bash")
+                .start(&Run::Script { script, args, why })
+                .map(Job::Process)
+                .map_err(|verdict| (true, verdict)),
+            How::Declared(declared) => self
+                .processes
+                .expect("ready for a declared check")
+                .start(&Run::Declared(declared))
+                .map(Job::Process)
+                .map_err(|verdict| (true, verdict)),
+            How::Failed(why) => Err((false, Verdict::Failed(why.clone().into_bytes()))),
             How::Sense(name, args) => {
                 let (root, name, args) = (self.root.to_path_buf(), *name, args.clone());
                 Ok(Job::InProcess(std::thread::spawn(move || {
@@ -239,7 +285,7 @@ impl Jobs<'_> {
 /// long enough, or the thread has returned.
 fn ended(job: &mut Job) -> bool {
     match job {
-        Job::Bash(started) => !started.runs() && started.drained(),
+        Job::Process(started) => !started.runs() && started.drained(),
         Job::InProcess(thread) => thread.is_finished(),
     }
 }
@@ -248,7 +294,7 @@ fn ended(job: &mut Job) -> bool {
 /// rest of its output.
 fn runs(job: &mut Job) -> bool {
     match job {
-        Job::Bash(started) => started.runs(),
+        Job::Process(started) => started.runs(),
         Job::InProcess(thread) => !thread.is_finished(),
     }
 }
@@ -429,18 +475,29 @@ fn under_root(root: &Path, path: &[u8]) -> Option<PathBuf> {
     Some(PathBuf::from(joined))
 }
 
-/// How a line runs as bash: the root, the bash found on the `PATH`, or why none was, the
-/// variables `git rev-parse --local-env-vars` names, which no script gets (Q-9), and the process
-/// id of the run that holds the lock, which each script gets as `NUC_GATE_LOCK_HOLDER`.
-struct Bash {
+/// How `nuc gate` starts a process: the root, the bash found on the `PATH`, or why none was, the
+/// variables `git rev-parse --local-env-vars` names, which no process gets (Q-9), and the process
+/// id of the run that holds the lock, which each process gets as `NUC_GATE_LOCK_HOLDER`.
+struct Processes {
     root: PathBuf,
     found: Option<PathBuf>,
     unset: Vec<String>,
     holder: Option<u32>,
 }
 
-/// A script started as bash: the process, the bytes it printed so far, the end of its output, and
-/// how and when it exited, once it has.
+/// What a process of the plan runs: a script of the runner's list as bash, with the line's
+/// arguments and why it is not in-process, or a check `nuc.toml` declares.
+enum Run<'a> {
+    Script {
+        script: &'a str,
+        args: &'a [String],
+        why: &'a str,
+    },
+    Declared(&'a config::Declared),
+}
+
+/// A process started: the process, the bytes it printed so far, the end of its output, and how and
+/// when it exited, once it has.
 struct Started {
     child: Child,
     output: Arc<Mutex<Vec<u8>>>,
@@ -503,7 +560,7 @@ const BASH: &str = if cfg!(windows) { "bash.exe" } else { "bash" };
 /// script alone. The wait delays neither the start of another check nor the end of another.
 const OUTPUT_GRACE: Duration = Duration::from_millis(500);
 
-impl Bash {
+impl Processes {
     fn new(root: &Path) -> Result<Self, String> {
         let unset = git::run(root, &["rev-parse", "--local-env-vars"])?
             .lines()
@@ -517,47 +574,69 @@ impl Bash {
         })
     }
 
-    /// `bash <root>/<script> <args>...` started, spawned directly from the root with the
-    /// environment `nuc gate` got, git's local variables removed, the holder of the lock set, and
-    /// no input, its standard output and error kept together in their order and as bytes, as the
-    /// runner's `> file 2>&1` keeps them. A bash found nowhere, or one that cannot be started,
-    /// fails the check, naming `why` the line runs as bash.
-    fn start(&self, script: &str, args: &[String], why: &str) -> Result<Started, Verdict> {
-        let Some(bash) = &self.found else {
-            return Err(Verdict::Failed(
-                format!(
-                    "nuc: {script} runs as bash, since {why}, and no absolute entry of the PATH \
-                     holds {BASH}\n"
+    /// The process of `run` started, spawned directly from the root with the environment `nuc
+    /// gate` got, git's local variables removed, the holder of the lock set, and no input, its
+    /// standard output and error kept together in their order and as bytes, as the runner's `>
+    /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
+    /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
+    /// through a shell (SEC-gate-runs-declared-commands §4). A program found nowhere, or one that
+    /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
+    fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
+        let (mut command, shown) = match run {
+            Run::Script { script, args, why } => {
+                let Some(bash) = &self.found else {
+                    return Err(Verdict::Failed(
+                        format!(
+                            "nuc: {script} runs as bash, since {why}, and no absolute entry of \
+                             the PATH holds {BASH}\n"
+                        )
+                        .into(),
+                    ));
+                };
+                let mut path: OsString = self.root.as_os_str().to_owned();
+                path.push("/");
+                path.push(script);
+                let mut command = Command::new(bash);
+                command.arg(&path).args(*args);
+                (
+                    command,
+                    format!("{} could not run {script}", bash.display()),
                 )
-                .into(),
-            ));
+            }
+            Run::Declared(declared) => {
+                let Some(resolved) = resolve(&declared.program) else {
+                    return Err(Verdict::Failed(
+                        format!(
+                            "nuc: no absolute entry of the PATH holds the program '{}' of the \
+                             check '{}'\n",
+                            declared.program, declared.label
+                        )
+                        .into(),
+                    ));
+                };
+                let mut command = Command::new(&resolved);
+                command.args(&declared.args);
+                (command, format!("{} could not run", resolved.display()))
+            }
         };
-        let cannot = |e: std::io::Error| {
-            Verdict::Failed(format!("nuc: {} could not run {script}: {e}\n", bash.display()).into())
-        };
-        let mut path: OsString = self.root.as_os_str().to_owned();
-        path.push("/");
-        path.push(script);
+        let cannot = |e: std::io::Error| Verdict::Failed(format!("nuc: {shown}: {e}\n").into());
         let (reader, writer) = std::io::pipe().map_err(cannot)?;
         let spawned = {
-            let mut command = Command::new(bash);
-            command
-                .arg(&path)
-                .args(args)
-                .current_dir(&self.root)
-                .stdin(Stdio::null());
+            command.current_dir(&self.root).stdin(Stdio::null());
             for name in &self.unset {
                 command.env_remove(name);
             }
             if let Some(holder) = self.holder {
                 command.env(HOLDER, holder.to_string());
             }
-            match writer.try_clone() {
+            let spawned = match writer.try_clone() {
                 Ok(out) => command.stdout(out).stderr(writer).spawn(),
                 Err(e) => Err(e),
-            }
+            };
             // The command, and the ends of the pipe it holds, drop here, so that the reader sees
-            // the end once the script and what it started close theirs.
+            // the end once the process and what it started close theirs.
+            drop(command);
+            spawned
         };
         let child = spawned.map_err(cannot)?;
         let output = Arc::new(Mutex::new(Vec::new()));
@@ -584,12 +663,18 @@ impl Bash {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-runs-declared-commands §3). None
-/// where no entry holds it.
+/// current directory, and a relative one are skipped (SEC-gate-runs-declared-commands §3). On
+/// Windows a name without an ending is looked up with `.exe` appended. None where no entry holds
+/// it.
 fn resolve(name: &str) -> Option<PathBuf> {
+    let file = if cfg!(windows) && Path::new(name).extension().is_none() {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
     env::split_paths(&env::var_os("PATH")?)
         .filter(|dir| dir.is_absolute())
-        .map(|dir| dir.join(name))
+        .map(|dir| dir.join(&file))
         .find(|path| executable(path))
 }
 
@@ -601,11 +686,13 @@ fn executable(path: &Path) -> bool {
         .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }
 
-/// Whether the path is a file a spawn can execute: on Windows, any file of the name, which ends in
-/// `.exe`.
+/// Whether the path is a file a spawn can execute: on Windows, a file that ends in `.exe`.
 #[cfg(not(unix))]
 fn executable(path: &Path) -> bool {
     path.is_file()
+        && path
+            .extension()
+            .is_some_and(|ending| ending.eq_ignore_ascii_case("exe"))
 }
 
 /// The variable that marks a run beneath the run holding the lock, which takes none.

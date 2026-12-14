@@ -1245,7 +1245,8 @@ fn spawns(source: &str) -> Vec<String> {
 /// tree. It holds the rule against a slip, and proves nothing against a start written to evade it.
 /// In the gate's module it decides what `resolved_only` names:
 /// - `Command` stands only in a `use` or as `Command::new(`;
-/// - each start takes a name bound to what `resolve(BASH)` returned;
+/// - each start takes a name bound to what `resolve(BASH)` or `resolve(&<name>.program)`
+///   returned, the latter the program of a check `nuc.toml` declares;
 /// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
@@ -1283,7 +1284,76 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
         "src/shell/git.rs starts another program than git"
     );
     let gate = fs::read_to_string(&gate_rs).expect("readable");
-    assert_eq!(resolved_only(&gate), Ok(1), "src/shell/gate.rs");
+    assert_eq!(resolved_only(&gate), Ok(2), "src/shell/gate.rs");
+}
+
+/// The program `nuc gate` resolves for a declared check comes from `nuc.toml` as `src/config.rs`
+/// read it, never from a literal: outside `src/config.rs`, no code of `src/` but its tests builds a
+/// `Declared` or sets its field `program`. The test reads text, as the one above.
+/// Verifies: SEC-gate-runs-declared-commands
+#[test]
+fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
+    let config_rs = root().join("src/config.rs");
+    let found: Vec<String> = rust_files(&root().join("src"), None)
+        .into_iter()
+        .filter(|path| path != &config_rs)
+        .flat_map(|path| {
+            let source = fs::read_to_string(&path).expect("a source is readable");
+            builds_declared(&source)
+                .into_iter()
+                .map(move |line| format!("{}: {line}", path.display()))
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "only src/config.rs builds a declared check (SEC-gate-runs-declared-commands):\n{}",
+        found.join("\n")
+    );
+    let config = fs::read_to_string(&config_rs).expect("readable");
+    assert!(
+        !builds_declared(&config).is_empty(),
+        "src/config.rs no longer builds a Declared"
+    );
+}
+
+/// Each line of the source's code before its tests, comments and literals dropped, that builds a
+/// `Declared` or sets a field `program`.
+fn builds_declared(source: &str) -> Vec<String> {
+    let code = code(source);
+    let code = code.split("#[cfg(test)]").next().unwrap_or_default();
+    code.lines()
+        .filter(|line| {
+            let assigned = words(line, "program").into_iter().any(|at| {
+                let after = line[at + "program".len()..].trim_start();
+                (after.starts_with('=') && !after.starts_with("=="))
+                    || (after.starts_with(':') && !after.starts_with("::"))
+            });
+            assigned || !words(line, "Declared").is_empty() && line.contains("Declared {")
+        })
+        .map(|line| line.trim().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_declared_check_built_or_its_program_set_is_found() {
+    for source in [
+        "fn f() { let d = Declared { line: 1, label, program: p, args }; }",
+        "fn f(d: &mut Declared) { d.program = \"sh\".to_owned(); }",
+        "fn f() -> config::Declared { config::Declared { program, ..todo!() } }",
+    ] {
+        assert!(
+            !builds_declared(source).is_empty(),
+            "not found in: {source}"
+        );
+    }
+    for source in [
+        "fn f(d: &Declared) { resolve(&d.program); }",
+        "fn f(d: &Declared) -> bool { d.program == \"x\" }",
+        "// Declared { program: x }\nfn f() {}",
+        "fn f() {}\n#[cfg(test)]\nmod tests { fn g() { Declared { program: p }; } }",
+    ] {
+        assert!(builds_declared(source).is_empty(), "found in: {source}");
+    }
 }
 
 /// No file of `src/` names `unsafe` or `extern` in its code, comments and literals dropped: `nuc`
@@ -1332,8 +1402,9 @@ fn unsafe_and_extern_are_found_in_code_alone() {
 /// - `Command` stands other than as `Command::new(` or in a line that starts with `use`, followed
 ///   by `,`, `}`, or `;`: a path passed as a function, such as `map(Command::new)`, or an alias by
 ///   `as` or `type` is refused;
-/// - `resolve` stands other than as its definition or as `resolve(BASH)`, and `BASH` other than
-///   there or as its one definition `BASH_DEFINED`: `resolve("sh")` is refused;
+/// - `resolve` stands other than as its definition, as `resolve(BASH)`, or as
+///   `resolve(&<name>.program)`, the program of a declared check, and `BASH` other than there or
+///   as its one definition `BASH_DEFINED`: `resolve("sh")` and `resolve(&name)` are refused;
 /// - a string literal is a shell's command option: `/c`, `/C`, or `-` and letters among them `c`,
 ///   such as `-c`, `-ec`, or `-lc`.
 fn resolved_only(source: &str) -> Result<usize, String> {
@@ -1360,8 +1431,11 @@ fn resolved_only(source: &str) -> Result<usize, String> {
     }
     for at in words(&code, "resolve") {
         let defined = code[..at].ends_with("fn ");
-        if !(defined || code[at..].starts_with("resolve(BASH)")) {
-            return Err(format!("resolves another program than bash: {}", line(at)));
+        if !(defined || code[at..].starts_with("resolve(BASH)") || declared_program(&code[at..])) {
+            return Err(format!(
+                "resolves another program than bash or a declared check's: {}",
+                line(at)
+            ));
         }
     }
     let mut defined = 0;
@@ -1418,6 +1492,15 @@ fn resolved_only(source: &str) -> Result<usize, String> {
         }
     }
     Ok(started)
+}
+
+/// Whether the code starts with `resolve(&<name>.program)`: the program of a check `nuc.toml`
+/// declares, the field of `config::Declared` that only `src/config.rs` sets, as
+/// `the_program_of_a_declared_check_is_set_by_the_parser_alone` holds.
+fn declared_program(code: &str) -> bool {
+    code.strip_prefix("resolve(&")
+        .and_then(|rest| rest.split_once(".program)"))
+        .is_some_and(|(name, _)| is_name(name))
 }
 
 /// The one definition of the constant the gate's module resolves bash by.
@@ -1523,6 +1606,15 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         )),
         Ok(1)
     );
+    // The program of a declared check, beside bash, in one function.
+    assert_eq!(
+        resolved_only(&format!(
+            "{resolved}Command::new(bash) }}\n\
+             fn g(declared: &Declared) {{ let Some(resolved) = resolve(&declared.program) else \
+             {{ return }};\nCommand::new(&resolved).args(&declared.args) }}"
+        )),
+        Ok(2)
+    );
     // A comment or a string literal that reads like code is no start, no value, and no shell.
     let prose = "// the bash found: none, Command::new(BASH), \"-c\"\n\
                  /* let bash = BASH; */ fn m() { e(\"bash not found: {x}\", '\"'); }\n";
@@ -1552,6 +1644,9 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         // Another program resolved, or a name other than BASH.
         "let Some(sh) = resolve(\"sh\") else { return };\nCommand::new(sh)",
         "let Some(sh) = resolve(name) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&name) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&declared.label) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&d.program.clone()) else { return };\nCommand::new(sh)",
         "let _ = [BASH].iter().map(|p| resolve(p));\nCommand::new(bash)",
         // Command passed as a function, or aliased.
         "[BASH].into_iter().map(Command::new)",

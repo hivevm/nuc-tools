@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::bash;
-use crate::config::Version;
+use crate::config::{Declared, Version};
 use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
 use crate::sense;
 
@@ -261,6 +261,12 @@ pub enum How {
         args: Vec<String>,
         why: String,
     },
+    /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
+    /// (SEC-gate-runs-declared-commands §2).
+    Declared(Declared),
+    /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
+    /// what the file declares, and fails closed (Q-1).
+    Failed(String),
 }
 
 /// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
@@ -559,6 +565,46 @@ pub fn plan(
         .collect()
 }
 
+/// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
+/// the file, none of them a sensor (API-command-line-declares-checks). Where the file cannot be
+/// read, for why, one check under [`UNREAD`] fails in their place.
+pub fn declared(checks: Result<&[Declared], &str>) -> Vec<Check> {
+    match checks {
+        Ok(checks) => checks
+            .iter()
+            .map(|check| Check {
+                label: check.label.clone(),
+                how: How::Declared(check.clone()),
+                sensor: false,
+            })
+            .collect(),
+        Err(why) => vec![Check {
+            label: UNREAD.to_owned(),
+            how: How::Failed(format!("nuc: {why}\n")),
+            sensor: false,
+        }],
+    }
+}
+
+/// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
+pub const UNREAD: &str = "The checks nuc.toml declares";
+
+/// Whether the labels of the declared checks differ from those of the runner's list: a label
+/// names one check, so a declared check that carries the label of a `run` line is not decided
+/// (API-command-line-declares-checks).
+pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
+    for check in checks {
+        if let Some(line) = list.iter().find(|line| line.label == check.label) {
+            return Err(format!(
+                "nuc.toml:{}: the check '{}' carries the label of line {} of {RUNNER}, and a \
+                 label names one check — not decided",
+                check.line, check.label, line.number
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// What a self-test skipped in changed mode prints, as the runner's `echo` writes it.
 pub const UNCHANGED: &str =
     "skipped — neither it nor its inputs changed against main; CI runs it\n";
@@ -707,6 +753,34 @@ pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_declared_checks_follow_the_list_and_a_label_of_the_list_is_not_decided() {
+        let text = "minimum = \"0.3.0\"\nrules = []\n[[check]]\nlabel = \"Format\"\n\
+                    run = [\"cargo\", \"fmt\"]\n";
+        let checks = crate::config::load(text, Version(0, 3, 0))
+            .expect("read")
+            .checks;
+        let planned = declared(Ok(&checks));
+        assert_eq!(planned.len(), 1);
+        assert_eq!(planned[0].label, "Format");
+        assert_eq!(planned[0].how, How::Declared(checks[0].clone()));
+        assert!(!planned[0].sensor);
+        let failed = declared(Err("why"));
+        assert_eq!(failed[0].label, UNREAD);
+        assert_eq!(failed[0].how, How::Failed("nuc: why\n".to_owned()));
+        let list = read_list(b"run \"Docs\" scripts/check-docs.sh\nrun \"Format\" scripts/f.sh\n")
+            .expect("read");
+        assert_eq!(
+            clash(&list, &checks),
+            Err(
+                "nuc.toml:3: the check 'Format' carries the label of line 2 of \
+                 scripts/check-all.sh, and a label names one check — not decided"
+                    .to_owned()
+            )
+        );
+        assert_eq!(clash(&list[..1], &checks), Ok(()));
+    }
 
     #[test]
     fn the_job_count_is_a_number_from_one_up_or_the_processors() {

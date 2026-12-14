@@ -6995,3 +6995,472 @@ fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
         "{usage}"
     );
 }
+
+/// The `nuc.toml` of a fixture with the `[[check]]` tables given, under the first `minimum` that
+/// may carry them, and the rules given.
+fn declaring(rules: &str, tables: &str) -> String {
+    format!(
+        "minimum = \"{}\"\nrules = [{rules}]\n{tables}",
+        nuc::config::TABLES_SINCE
+    )
+}
+
+/// One `[[check]]` table with the label and the words of its `run`.
+fn table(label: &str, run: &[&str]) -> String {
+    let run: Vec<String> = run.iter().map(|word| format!("\"{word}\"")).collect();
+    format!(
+        "\n[[check]]\nlabel = \"{label}\"\nrun = [{}]\n",
+        run.join(", ")
+    )
+}
+
+/// A tree whose runner runs the stub script `Stub` as bash, which writes `canary-stub`, and whose
+/// `nuc.toml` declares `tables`, committed.
+fn declared_tree(name: &str, tables: &str) -> Fixture {
+    let fixture = bash_tree(name, &[("Stub", "stub", "echo ran > canary-stub\n")]);
+    fixture.write("nuc.toml", &declaring("", tables));
+    fixture.commit("The declared checks");
+    fixture
+}
+
+/// The directory `bin/` of the fixture, created, which a test puts first on the `PATH` of `nuc
+/// gate` with the programs of its declared checks.
+fn programs(fixture: &Fixture) -> std::path::PathBuf {
+    let dir = fixture.root().join("bin");
+    std::fs::create_dir_all(&dir).expect("bin/");
+    dir
+}
+
+/// A copy of the `nuc` under test as the program `name` in `dir`, `.exe` appended on Windows: a
+/// program of every platform, which prints `nuc <version>` for `--version` and exits 2 for a
+/// command it does not know. On Unix `cp` writes it, so that no thread of the test binary holds it
+/// open for writing while another test forks ([`support::write_script`]).
+fn nuc_as(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let path = dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+    #[cfg(unix)]
+    {
+        let status = std::process::Command::new("cp")
+            .arg(support::NUC)
+            .arg(&path)
+            .status()
+            .expect("cp runs");
+        assert!(status.success(), "nuc is copied");
+    }
+    #[cfg(not(unix))]
+    std::fs::copy(support::NUC, &path).expect("nuc is copied");
+    path
+}
+
+/// `nuc gate` with `args` on the fixture, under a `PATH` of the `dirs` given, then git alone, then
+/// the directory of bash.
+fn gate_with_programs(
+    fixture: &Fixture,
+    dirs: &[std::path::PathBuf],
+    args: &[&str],
+) -> std::process::Output {
+    let mut all = dirs.to_vec();
+    all.extend([support::git_alone(fixture), bash_dir()]);
+    let path = std::env::join_paths(all).expect("a PATH");
+    let mut command = vec!["gate"];
+    command.extend_from_slice(args);
+    fixture.nuc_with(&[("PATH", path.to_str().expect("UTF-8"))], &command)
+}
+
+/// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
+/// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
+/// script and the declared program alike.
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks, Q-1
+#[test]
+fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
+    for (arg, named) in [
+        ("a b", "a space"),
+        ("$HOME", "'$'"),
+        (";", "';'"),
+        ("*", "'*'"),
+    ] {
+        let fixture = declared_tree("gate-declared-odd", &table("Odd", &["record", arg]));
+        #[cfg(unix)]
+        support::write_script(
+            &programs(&fixture).join("record"),
+            "#!/bin/sh\necho ran > canary-record\n",
+        );
+        let output = gate_with_programs(&fixture, &[programs(&fixture)], &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{arg}: {err}");
+        assert!(
+            err.contains("nuc.toml:4: unreadable — the check 'Odd' passes the argument")
+                && err.contains(&format!("which holds {named}"))
+                && err.trim_end().ends_with("[config/toml:unreadable]"),
+            "{arg}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{arg}");
+    }
+}
+
+/// A declared check with plain arguments runs after the runner's list, from the root: its program
+/// receives each argument as declared, unexpanded, as no shell would leave `%HOME%` or `a=b`.
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-runs-check-all-list
+#[cfg(unix)]
+#[test]
+fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
+    let args = ["--all", "a=b", "x:y,z", "%HOME%", "p/q.r", "-c"];
+    let mut run = vec!["record"];
+    run.extend(args);
+    let fixture = declared_tree("gate-declared-args", &table("Record", &run));
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("record"),
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > canary-record\necho recorded\n",
+    );
+    let output = gate_with_programs(&fixture, &[bin], &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with("ok: Stub (N s)\nok: Record (N s) — recorded\n"),
+        "{err}"
+    );
+    let received = std::fs::read_to_string(fixture.root().join("canary-record")).expect("ran");
+    assert_eq!(received, format!("{}\n", args.join("\n")));
+    assert_eq!(ran(&fixture), ["record", "stub"]);
+}
+
+/// `nuc gate` spawns the program of a declared check from the first absolute entry of the `PATH`
+/// that holds it, `cargo.exe` for `cargo` on Windows: an empty entry, which names the root it runs
+/// in, and a relative one each hold a `cargo` that would write a canary, or on Windows a
+/// `cargo.exe` that is no program. On Windows `nuc` refuses a program `tool.cmd` before anything
+/// runs.
+/// Verifies: SEC-gate-runs-declared-commands, Q-7
+#[test]
+fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
+    let fixture = declared_tree(
+        "gate-declared-path",
+        &table("Cargo", &["cargo", "--version"]),
+    );
+    let canary = fixture.root().join("canary-decoy");
+    let decoy = format!("cargo{}", std::env::consts::EXE_SUFFIX);
+    for dir in ["", "relative"] {
+        let path = fixture.root().join(dir).join(&decoy);
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("the directory");
+        #[cfg(unix)]
+        support::write_script(
+            &path,
+            &format!("#!/bin/sh\necho ran > '{}'\n", canary.display()),
+        );
+        #[cfg(not(unix))]
+        std::fs::write(&path, "no program").expect("written");
+    }
+    let bin = programs(&fixture);
+    nuc_as(&bin, "cargo");
+    let dirs = [
+        std::path::PathBuf::new(),
+        std::path::PathBuf::from("relative"),
+        bin,
+    ];
+    let output = gate_with_programs(&fixture, &dirs, &["--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.contains(&format!(
+            "\n==> Cargo (N s)\nnuc {}\n",
+            env!("CARGO_PKG_VERSION")
+        )),
+        "{err}"
+    );
+    assert!(
+        !canary.exists(),
+        "a cargo of an empty or relative entry ran"
+    );
+    assert_eq!(ran(&fixture), ["stub"]);
+    #[cfg(windows)]
+    {
+        let fixture = declared_tree("gate-declared-cmd", &table("Tool", &["tool.cmd"]));
+        let output = gate_with_programs(&fixture, &[programs(&fixture)], &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{err}");
+        assert!(
+            err.contains("names the program 'tool.cmd', whose ending is no '.exe'"),
+            "{err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// A declared program that names a path, a script of the repository or one in the current
+/// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
+#[test]
+fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
+    for program in ["scripts/x.sh", "./tool"] {
+        let fixture = declared_tree("gate-declared-path-program", &table("Path", &[program]));
+        stub(&fixture, "x");
+        let output = gate_with_programs(&fixture, &[], &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{program}: {err}");
+        assert!(
+            err.contains(&format!(
+                "nuc.toml:4: unreadable — the check 'Path' names the program '{program}' by a path"
+            )),
+            "{program}: {err}"
+        );
+        assert!(
+            err.trim_end().ends_with("[config/toml:unreadable]"),
+            "{err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{program}");
+    }
+}
+
+/// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
+/// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
+/// as a check that cannot run.
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-runs-check-all-list, Q-1
+#[test]
+fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
+    let tables = format!(
+        "{}{}",
+        table("Fails", &["failing", "no-such-command"]),
+        table("Missing", &["no-such-program"])
+    );
+    let fixture = declared_tree("gate-declared-fails", &tables);
+    let bin = programs(&fixture);
+    nuc_as(&bin, "failing");
+    let output = gate_with_programs(&fixture, &[bin], &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    assert!(err.contains("\n==> Fails (N s)\n"), "{err}");
+    assert!(
+        err.contains(
+            "\n==> Missing (N s)\nnuc: no absolute entry of the PATH holds the program \
+             'no-such-program' of the check 'Missing'\n"
+        ),
+        "{err}"
+    );
+    assert!(err.ends_with("FAILED:\n  - Fails\n  - Missing\n"), "{err}");
+    assert_eq!(ran(&fixture), ["stub"]);
+}
+
+/// A declared check whose label is that of a line of the runner's list is not decided: `nuc gate`
+/// exits 2 before any check runs.
+/// Verifies: API-command-line-declares-checks
+#[test]
+fn gate_does_not_decide_a_declared_label_of_the_runner_s_list() {
+    let fixture = declared_tree("gate-declared-clash", &table("Stub", &["record"]));
+    let output = gate_with_programs(&fixture, &[], &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "nuc.toml:4: the check 'Stub' carries the label of line 2 of scripts/check-all.sh"
+        ),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// Every command reads the `[[check]]` tables, not `nuc gate` alone (Q-1): an empty `run`, a key
+/// a table does not know, a table without `label`, two tables of one label, and a table under a
+/// `minimum` below the first `nuc` that reads tables make `nuc.toml` unreadable to `nuc check`,
+/// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
+/// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
+/// above the running `nuc`, the same file is refused as too old.
+/// Verifies: API-command-line-declares-checks, API-config-refusals-keyed, Q-1
+#[test]
+fn every_command_refuses_a_check_table_no_nuc_reads() {
+    let tables = [
+        (
+            declaring("", "\n[[check]]\nlabel = \"Empty\"\nrun = []\n"),
+            "has an empty 'run'",
+        ),
+        (
+            declaring(
+                "",
+                "\n[[check]]\nlabel = \"L\"\nrun = [\"x\"]\nshell = \"sh\"\n",
+            ),
+            "a key other than 'label' and 'run' in a [[check]] table; a newer nuc may read it",
+        ),
+        (
+            declaring("", "\n[[check]]\nrun = [\"x\"]\n"),
+            "a [[check]] table without 'label'",
+        ),
+        (
+            declaring(
+                "",
+                &format!("{}{}", table("Twice", &["x"]), table("Twice", &["y"])),
+            ),
+            "carries the label of the check on line 4",
+        ),
+        (
+            format!("minimum = \"0.2.2\"\nrules = []\n{}", table("Old", &["x"])),
+            "needs 'minimum' at 0.3.0 at least",
+        ),
+    ];
+    let fixture = Fixture::project("declared-unreadable", CONFIG, README);
+    fixture.write(
+        "scripts/check-all.sh",
+        "#!/usr/bin/env bash\nrun \"Stub\" scripts/stub.sh\n",
+    );
+    stub(&fixture, "stub");
+    for (toml, cause) in &tables {
+        fixture.write("nuc.toml", toml);
+        for args in [
+            &["check"][..],
+            &["hook", "pre-commit"],
+            &["sense", "backlog"],
+            &["upgrade", "v0.12.0"],
+            &["gate"],
+        ] {
+            let output = fixture.nuc(args);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(2), "{args:?} on {toml}: {err}");
+            assert!(err.contains(cause), "{args:?} on {toml}: {err}");
+            assert!(
+                err.trim_end().ends_with("[config/toml:unreadable]"),
+                "{args:?} on {toml}: {err}"
+            );
+        }
+    }
+    fixture.write(
+        "nuc.toml",
+        &format!(
+            "minimum = \"99.0.0\"\nrules = []\n{}",
+            table("Newer", &["x"])
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(2));
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+    assert!(
+        stderr(&output).trim_end().ends_with("[config/toml:old]"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// The rule of the fourth list: a declared check whose program and arguments no step of
+/// `checks.yml` runs is a finding naming its label, at the line of its table; a step whose `run`
+/// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
+/// a `$` matches no declared check, and neither does one in a block, nor a workflow other than
+/// `checks.yml`.
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
+#[test]
+fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
+    let toml = declaring(
+        "\"checks/declared\"",
+        &table("Rust formatting", &["cargo", "fmt", "--all", "--check"]),
+    );
+    let fixture = Fixture::project("checks-declared", &toml, README);
+    let unmatched = "nuc.toml:4: checks/declared: the check 'Rust formatting' stands as no step \
+                     of .github/workflows/checks.yml whose run is 'cargo fmt --all --check'";
+    let steps = |run: &str| {
+        format!("jobs:\n  build:\n    steps:\n      - name: Format\n        run: {run}\n")
+    };
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).starts_with(unmatched)
+            && stdout(&output).ends_with("[checks/declared:unmatched]\n"),
+        "{}",
+        stdout(&output)
+    );
+    for run in ["cargo fmt --all --check", "cargo  fmt --all --check  "] {
+        fixture.write(".github/workflows/checks.yml", &steps(run));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(0), "{run}: {}", stdout(&output));
+    }
+    for run in [
+        "\"cargo\" fmt --all --check",
+        "cargo fmt --all '--check'",
+        "cargo fmt --all --check \\",
+        "cargo fmt $ALL --check",
+        "cargo fmt --all",
+        "|\n          cargo fmt --all --check",
+    ] {
+        fixture.write(".github/workflows/checks.yml", &steps(run));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{run}: {}", stdout(&output));
+        assert!(
+            stdout(&output).starts_with(unmatched),
+            "{run}: {}",
+            stdout(&output)
+        );
+    }
+    std::fs::remove_file(fixture.root().join(".github/workflows/checks.yml")).expect("removed");
+    fixture.write(
+        ".github/workflows/other.yml",
+        &steps("cargo fmt --all --check"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
+}
+
+/// Only `nuc gate` executes a declared check (Q-7): on a tree that declares one whose program
+/// writes a canary, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` each run with the
+/// program on the `PATH`, and the canary is not created; `nuc gate` then creates it.
+/// Verifies: SEC-gate-runs-declared-commands, Q-7
+#[cfg(unix)]
+#[test]
+fn no_command_but_gate_runs_a_declared_check() {
+    let fixture = declared_tree("declared-canary", &table("Canary", &["canary"]));
+    fixture.write("README.md", README);
+    fixture.commit("The README");
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("canary"),
+        "#!/bin/sh\necho ran > canary-declared\n",
+    );
+    let path =
+        std::env::join_paths([bin, support::git_alone(&fixture), bash_dir()]).expect("a PATH");
+    let path = path.to_str().expect("UTF-8");
+    for args in [
+        &["check"][..],
+        &["hook", "pre-commit"],
+        &[
+            "hook",
+            "pre-push",
+            "origin",
+            "https://example.invalid/x.git",
+        ],
+        &["sense", "backlog"],
+        &["upgrade", "v0.12.0"],
+    ] {
+        let output = fixture.nuc_with(&[("PATH", path)], args);
+        assert!(
+            ran(&fixture).is_empty(),
+            "{args:?} ran content: {}",
+            stderr(&output)
+        );
+    }
+    let output = fixture.nuc_with(&[("PATH", path)], &["gate"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), ["declared", "stub"]);
+}
+
+/// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
+/// it declares: one check under their name fails in their place with the refusal, and the run
+/// exits 1, the runner's list run as before (Q-1).
+/// Verifies: API-gate-runs-check-all-list, API-command-line-declares-checks, Q-1
+#[test]
+fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
+    let fixture = declared_tree("gate-declared-unread", "");
+    fixture.write(
+        "nuc.toml",
+        &format!(
+            "minimum = \"99.0.0\"\nrules = []\n{}",
+            table("Newer", &["x"])
+        ),
+    );
+    let output = gate_with_programs(&fixture, &[], &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(
+        err.contains("\n==> The checks nuc.toml declares\nnuc: nuc.toml: requires nuc 99.0.0"),
+        "{err}"
+    );
+    assert!(
+        err.trim_end()
+            .ends_with("FAILED:\n  - The checks nuc.toml declares"),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), ["stub"]);
+}

@@ -4,14 +4,21 @@
 
 After a release of `nuc` that brings `nuc gate` and its shims, this repository's hooks move to
 those shims, and `nuc.toml` raises its minimum and turns on every rule the mapping table needs.
-`release/gate/` and the Dev Container's lock name the release. CI stays as it is, each script a
-step of its own. The contributor-facing documents name `nuc gate` as what the hooks run, and the
-overview names it.
+`release/gate/` and the Dev Container's lock name the release. `nuc.toml` also declares the example
+check ticket 07 chose with the maintainer, moved here because the released `nuc` 0.2.2 the hooks
+run refuses a `[[check]]` table: a table with `label = "Rust formatting"` and
+`run = ["cargo", "fmt", "--all", "--check"]`, under a `minimum` of 0.3.0 or later, with
+`checks/declared` turned on. Its step `run: cargo fmt --all --check` already stands in the job
+`build` of `checks.yml`. CI stays as it is, each script a step of its own. The contributor-facing
+documents name `nuc gate` as what the hooks run, and the overview names it.
 
 ## Acceptance criteria
 
 - [ ] Given the switched tree, when the hooks pin check runs, then the hooks are the shims of the
   release and `nuc.toml` names its minimum.
+- [ ] Given the switched tree, when `nuc check` runs `checks/declared`, then the declared check
+  `Rust formatting` matches its step in `checks.yml`; when `nuc gate` runs, then it runs
+  `cargo fmt --all --check` after the runner's list.
 - [ ] Given a push from the switched tree, when `pre-push` runs, then `nuc gate --changed` runs
   the ported checks in-process and their self-tests show as skipped with CI named.
 - [ ] Given the gates check, when it runs, then it passes: no gate runs the `nuc` being built.

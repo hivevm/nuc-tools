@@ -133,8 +133,14 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
     let mut found = Vec::new();
     for rule in all {
         let n = rows.iter().filter(|row| row.rule == rule.id).count();
-        if n != 1 {
-            found.push(format!("{}: {n} rows, not one", rule.id));
+        // A rule of nuc's own ports no bash check, and has no row.
+        let (due, named) = if rules::OWN.contains(&rule.id) {
+            (0, "none")
+        } else {
+            (1, "one")
+        };
+        if n != due {
+            found.push(format!("{}: {n} rows, not {named}", rule.id));
         }
     }
     for row in &rows {

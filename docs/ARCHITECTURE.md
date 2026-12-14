@@ -83,6 +83,10 @@ golden path and the test pattern an agent copies from are named here.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
   no `nuc.toml`, a file `nuc` cannot read, one without a minimum, a minimum above the running
   `nuc`, or an unknown rule ID ends the run before it.
+  `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
+  has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run` of
+  a step of `checks.yml`, one line of the same words
+  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   The blob of a hook is git's, `git hash-object` as the bash runs it. A hook whose attributes name
   a filter is not decided, since git would run the filter's driver (Q-7); so is a file
   `docs/base-blobs` hashes under an active filter, the `NUC-` files of the record, tracked or not,
@@ -264,25 +268,30 @@ golden path and the test pattern an agent copies from are named here.
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
   its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
   `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
-  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks
-  of the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process
-  on a thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for
-  `nuc sense`, or as bash; the findings and the report follow the order of the list. While it
-  runs, it holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names,
-  whose file the platform locks and releases when the process ends, with the holder's process id
-  beside it; a run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches
-  its scripts through the foreground process group, and the next run takes over the `pid` file a
-  killed run leaves. A script that has exited takes no place while the run awaits the rest of
-  its output. No module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module
-  of `nuc` that spawns a process other than git
+  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks of
+  the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a
+  thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
+  sense`, or as bash; the findings and the report follow the order of the list. While it runs, it
+  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
+  the platform locks and releases when the process ends, with the holder's process id beside it; a
+  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its scripts
+  through the foreground process group, and the next run takes over the `pid` file a killed run
+  leaves. A script that has exited takes no place while the run awaits the rest of its output. No
+  module of `src/` uses `unsafe` or declares a foreign function
+  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
+  `nuc` that spawns a process other than git
   ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
-  absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root,
-  without the variables `git rev-parse --local-env-vars` names, its output kept in one pipe and
-  passed on as bytes. Where `--changed` could skip a self-test run as bash, it asks git for the
-  merge base through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it
-  tries, and for the changed and untracked paths; where a filter, a checked-out submodule, or the
-  caller's environment would decide a change, every self-test runs.
+  absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root, and
+  after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
+  on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
+  its output kept in one pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables,
+  refuses a program or an argument the ADR refuses, and alone builds a `config::Declared`, whose
+  program is the one name `shell::gate` resolves besides bash; the structural tests hold both.
+  `gate::declared` puts the checks after the list, and `gate::clash` refuses one with the label of a
+  `run` line. Where `--changed` could skip a self-test run as bash, it asks git for the merge base
+  through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries, and
+  for the changed and untracked paths; where a filter, a checked-out submodule, or the caller's
+  environment would decide a change, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,

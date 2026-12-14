@@ -6,6 +6,7 @@
 # (API-sensor-cores-ask-the-shell), and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-by-blob-toml-optional).
 
+checks/declared:unmatched
 config/toml:missing
 config/toml:old
 config/toml:unknown
