@@ -662,7 +662,7 @@ expect fail "a finding of devcontainer/lock worded as another release is a diffe
   compare "$(bash_out devcontainer-old "$OLD_LOCK")" 1 \
   "$(raw_nuc_out devcontainer-old ".devcontainer/devcontainer-lock.json: devcontainer/lock: $LOCK_TEXT (NUC-container-hides-host-daemon §3) [devcontainer/lock:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-table-cases): a tree of the template,
+# The pins of the copied fixture tables (TEST-template-tables-alone): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"

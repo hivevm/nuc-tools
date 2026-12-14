@@ -301,7 +301,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor's table, and compares the exit and the keys and subjects each case expects; a case that
   does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-template-table-cases](adr/TEST-template-table-cases.md)).
+  ([TEST-template-tables-alone](adr/TEST-template-tables-alone.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a

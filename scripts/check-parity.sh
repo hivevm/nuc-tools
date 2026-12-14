@@ -70,7 +70,7 @@
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
-# (TEST-template-table-cases).
+# (TEST-template-tables-alone).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -816,7 +816,7 @@ if ((${#template_trees[@]})); then
 fi
 
 # check_table_blobs — the pins of the copies of the template's fixture tables
-# (TEST-template-table-cases): each line '<release> <blob> <file>' of TABLE_BLOBS names the
+# (TEST-template-tables-alone): each line '<release> <blob> <file>' of TABLE_BLOBS names the
 # blob of scripts/fixtures/<file> at the release's tag of the template, which a repository of its
 # own in the cache fetches from the corpus's template where it lacks the tag. A tag it cannot read
 # fails, and so does a blob the tag does not hold; no tree of that release need be pinned.
