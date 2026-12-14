@@ -100,10 +100,11 @@
 #
 # Run as scripts/check-all.sh runs it, with no option but --root, and outside CI, the harness
 # leaves the comparison out where the change against the merge base with main is documentation
-# alone: each path that differs in the working tree, or that git does not track, is under docs/ or
-# a file *.md at the top but README.md. It says so and passes, as nothing it reads moved. On main,
-# without a merge base, with no path changed, under CI, or with PARITY_ALWAYS set to any value, it
-# runs.
+# it does not read: each path that differs in the working tree, or that git does not track, is
+# under docs/ or a file *.md at the top, but none is under docs/adr/, docs/GLOSSARY.md, AGENTS.md,
+# or README.md. The sensor scenarios copy the first three into their trees. It says so and passes,
+# as nothing it reads moved. Without a merge base, with no path changed, under CI, or with
+# PARITY_ALWAYS set to any value, it runs.
 #
 # Pure bash + coreutils/git/awk, and cargo for the build. Usage:
 #     scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>]
@@ -404,15 +405,18 @@ if [[ "${1:-}" == "--compare" ]]; then
   exit
 fi
 
-# docs_only — whether the change is documentation alone: the paths that differ between the merge
-# base of HEAD with origin/main, else main, and the working tree, and those git does not track and
-# does not ignore, read as scripts/check-all.sh reads them for --changed, are at least one, and
-# each is under docs/ or a file *.md at the top but README.md. Sets DOCS_ONLY to their number.
-# Fails on main, without a merge base, and where git fails, so that the comparison runs.
+# docs_only — whether the change is documentation the comparison does not read: the paths that
+# differ between the merge base of HEAD with origin/main, else main, and the working tree, and
+# those git does not track and does not ignore, read as scripts/check-all.sh reads them for
+# --changed, are at least one, and each is under docs/ or a file *.md at the top, but none is one
+# the harness reads from this repository. Sets DOCS_ONLY to their number. Fails without a merge
+# base and where git fails, so that the comparison runs. On main, too, the change is read against
+# the merge base: a change there that passes cannot move the result either.
+# scripts/test-check-parity.sh fails where a read of the harness from this repository is a path
+# this function lets pass.
 docs_only() {
   local base path
   local -a paths
-  [[ "$(git symbolic-ref --short -q HEAD 2>/dev/null)" != main ]] || return 1
   base="$(main_merge_base HEAD)" || return 1
   # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
   # the process substitution so, and wait returns its status.
@@ -423,6 +427,9 @@ docs_only() {
   ((${#paths[@]})) || return 1
   for path in "${paths[@]}"; do
     case "$path" in
+      # tests/parity/sensor-scenarios.sh copies them into the scenarios of plain-rules and
+      # binding-adrs, where bash and nuc read them.
+      docs/adr/* | docs/GLOSSARY.md | AGENTS.md) return 1 ;;
       docs/*) ;;
       README.md | */*) return 1 ;;
       *.md) ;;
@@ -433,13 +440,13 @@ docs_only() {
 }
 
 # The run scripts/check-all.sh makes, the harness given no option but --root, outside CI: the
-# comparison reads the nuc built from src/, the harness, its tables and pins under tests/, and the
-# corpus by URL and commit, and no documentation of this repository. A change that is
-# documentation alone cannot move its result, so the run leaves the comparison out, says so, and
-# passes. CI runs it on every pull request, every shard; CI or PARITY_ALWAYS set to any value runs
-# it here too.
+# comparison reads the nuc built from src/, the harness, its tables and pins under tests/, the
+# corpus by URL and commit, and of this repository's documentation the ADRs, the glossary, and
+# AGENTS.md alone. A change to other documentation cannot move its result, so the run leaves the
+# comparison out, says so, and passes. CI runs it on every pull request, every shard; CI or
+# PARITY_ALWAYS set to any value runs it here too.
 if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
-  echo "Parity: skipped — the change is documentation alone, $DOCS_ONLY path(s) under docs/ or *.md at the top but README.md, which the comparison does not read; CI runs it, and so does PARITY_ALWAYS=1 here"
+  echo "Parity: skipped — the change is documentation alone, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md, which the comparison does not read; CI runs it, and so does PARITY_ALWAYS=1 here"
   exit 0
 fi
 

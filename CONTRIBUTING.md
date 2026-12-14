@@ -300,10 +300,11 @@ append conflicts.
 
 With `--changed`, the self-tests of what the branch left untouched since `main` are skipped; CI runs
 every one before anything reaches `main`. Outside CI, the parity harness leaves its comparison out
-of a change that is documentation alone, as [`scripts/check-parity.sh`](scripts/check-parity.sh)
-says; `PARITY_ALWAYS=1` runs it, and CI runs every shard on every pull request. A bypass is a
-deliberate act, not a default; [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says
-when an agent may. Each refusal
+of a change to documentation it does not read: under `docs/` or a `*.md` at the top, but not
+`docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
+[`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1` runs it, and CI runs
+every shard on every pull request. A bypass is a deliberate act, not a default;
+[NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
 [`scripts/test-git-hooks.sh`](scripts/test-git-hooks.sh) exercises every row, and asserts
 each refusal by its key.

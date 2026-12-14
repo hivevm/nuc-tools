@@ -7,11 +7,12 @@
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
-# no ASCII among them, committed or not, leaves the comparison out, names why, and passes; under
-# CI, with PARITY_ALWAYS, with an option, on main, without a merge base, with no path changed, and
-# with a change to src/, tests/parity/, tests/tables.blobs, the harness, its libraries, the Cargo
-# files, README.md, a *.md below the top outside docs/, or a file removed under src/, the run goes
-# on to read its table.
+# no ASCII among them, committed or not, on a branch or on main, leaves the comparison out, names
+# why, and passes; under CI, with PARITY_ALWAYS, with an option, without a merge base, with no path
+# changed, and with a change to src/, tests/parity/, tests/tables.blobs, the harness, its
+# libraries, the Cargo files, README.md, a *.md below the top outside docs/, docs/adr/,
+# docs/GLOSSARY.md, AGENTS.md, each path the harness reads from this repository, or a file removed
+# under src/, the run goes on to read its table.
 #
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
@@ -182,15 +183,15 @@ local_run() { local dir="$1"; shift; env -u CI -u PARITY_ALWAYS ${WITH:-} bash "
 skips() {
   local n="$1" out; shift
   out="$(local_run "$@" 2>&1)" \
-    && [[ "$out" == "Parity: skipped — the change is documentation alone, $n path(s) under docs/ "*"; CI runs it"* ]]
+    && [[ "$out" == "Parity: skipped — the change is documentation alone, $n path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md, which the comparison does not read; CI runs it"* ]]
 }
 # compares <dir> [args...] — the run goes on to the comparison: it reads its table, which the
-# repository lacks, and fails on it.
+# repository lacks or holds as a line of text, and fails on it.
 # shellcheck disable=SC2317,SC2329 # run through check
 compares() {
   local out rc
   out="$(local_run "$@" 2>&1)"; rc=$?
-  ((rc != 0)) && [[ "$out" == *"normalize.tsv: unreadable"* && "$out" != *skipped* ]]
+  ((rc != 0)) && [[ "$out" == *"Parity check: "*"/tests/parity/normalize.tsv: "* && "$out" != *skipped* ]]
 }
 
 d="$(local_repo docs)"
@@ -205,15 +206,32 @@ WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison on a change to doc
 check "an option, as CI's --shard, runs the comparison on a change to docs/ alone" compares "$d" --no-hooks
 git -C "$d" switch -q main
 echo changed >> "$d/docs/a.md"
-check "on main, a change to docs/ runs the comparison" compares "$d"
+check "on main, a change to docs/ alone leaves the comparison out as on a branch" skips 1 "$d"
 
 for path in src/lib.rs src/new.rs tests/parity/corpus.toml tests/tables.blobs \
   scripts/check-parity.sh scripts/lib/git.sh Cargo.toml Cargo.lock README.md tests/parity/x.md \
-  docs.md/x; do
+  docs.md/x docs/adr/X.md docs/adr/README.md docs/GLOSSARY.md AGENTS.md; do
   d="$(local_repo "path-${path//[\/.]/-}")"
   echo changed >> "$d/docs/a.md"
   mkdir -p "$d/$(dirname "$path")"; echo changed >> "$d/$path"
   check "a change to $path beside docs/ runs the comparison" compares "$d"
+done
+# Each path the harness or its scenarios read from this repository, '$ROOT/<path>' in
+# scripts/check-parity.sh, scripts/lib/*-parity.sh, and tests/parity/*.sh, a '*' read as 'x', runs
+# the comparison where it changes: a scenario that reads another document of this repository fails
+# here until docs_only of the harness runs the comparison on that document.
+mapfile -t reads < <(cat "$ROOT/scripts/check-parity.sh" "$ROOT"/scripts/lib/*-parity.sh "$ROOT"/tests/parity/*.sh \
+  | grep -v '^[[:space:]]*#' | grep -oE '\$\{?ROOT\}?"?/[A-Za-z0-9_.*/-]+' | sed -E 's|^[^/]*/||' | sort -u)
+# read_found <path>... — whether the guard found each path among the reads.
+# shellcheck disable=SC2317,SC2329 # run through check
+read_found() { local p; for p; do [[ " ${reads[*]} " == *" $p "* ]] || return 1; done; }
+check "the guard finds the reads of docs/adr/*.md, AGENTS.md, and docs/GLOSSARY.md" \
+  read_found 'docs/adr/*.md' AGENTS.md docs/GLOSSARY.md
+for path in "${reads[@]}"; do
+  path="${path//\*/x}"
+  d="$(local_repo "read-${path//[\/.]/-}")"
+  rm -rf "${d:?}/$path"; mkdir -p "$d/$(dirname "$path")"; echo changed > "$d/$path"
+  check "a change to $path, which the harness reads, runs the comparison" compares "$d"
 done
 d="$(local_repo removed)"
 git -C "$d" rm -q src/lib.rs
