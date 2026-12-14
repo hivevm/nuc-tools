@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
-- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts it carries per release and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
+- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source, which it carries per release, and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
 - **Narrows:** [NUC-checks-are-bash §1](NUC-checks-are-bash.md), [NUC-checks-are-bash §2](NUC-checks-are-bash.md), [NUC-checks-are-bash §3](NUC-checks-are-bash.md), [NUC-checks-are-bash §6](NUC-checks-are-bash.md), [NUC-checks-are-bash §8](NUC-checks-are-bash.md)
 
 ## Context
@@ -86,10 +86,15 @@ bash.
      then runs as bash.
    - `nuc gate` runs a script in-process only where the tree's file is the template's own. Its
      blob must equal the template's blob of that script at the carried release.
-   - `nuc` carries these blobs for each release it decides, from v0.11.0 to the newest it knows.
-     A tree placed at the newest release compares with that release's blobs.
-   - Where the blobs differ, or `nuc` carries no blob for the release, `nuc gate` runs the script
-     as bash. Its self-test runs with it.
+   - The same holds for each library under `scripts/lib/` that the template's script of that
+     release sources. A library that another library sources counts as well.
+   - `nuc` carries these blobs for each template release from v0.11.0 to the newest it knows.
+     For each script, it also carries the libraries the template's script of that release sources.
+   - `nuc gate` reads those libraries from its own list, never from the tree's script.
+   - A tree placed at the newest release compares with that release's blobs.
+   - Where a blob differs, a file is missing, or git cannot hash a file, `nuc gate` runs the
+     script as bash. It does so as well where `nuc` carries no blob for the release. Its self-test
+     runs with it.
    - Every other refusal of `nuc check` or `nuc sense` is a check that cannot run, and it fails
      (clause 8). Such are a `nuc.toml` that is unreadable, a minimum above the running `nuc`, and
      an unknown rule. Each fails closed, and no script falls back to bash for it.
@@ -178,6 +183,13 @@ None.
 - **The template's rules alone, with CI to catch the rest.** A project's own rule in a ported
   script would run in CI and never in the local gate. The local gate would pass where the runner
   fails, against G-11's same verdict. The contributor would learn of it only after the push.
+- **Compare the script alone, not the libraries it sources.** A project that changes a library,
+  such as `scripts/lib/adr.sh`, changes what the template's script checks. `nuc gate` would run the
+  template's rules where the runner runs the project's library. The local gate would pass where the
+  runner fails, which fails open (Q-1).
+- **Read the libraries from the `source` lines of the tree's script.** Where the script is the
+  template's, its lines are the template's, so the list knows them already. Parsing bash at run
+  time adds code and decides nothing more.
 - **Compare with the project's own `scripts/template.blobs`.** The project writes that list itself,
   so it vouches for nothing. Not every tree carries it, and a stale list goes unnoticed.
 - **Run in-process wherever `nuc` ports a rule, whatever `nuc.toml` turns on.** A project whose
@@ -208,11 +220,18 @@ None.
   which tested the template and not the project.
 - Positive: a rule `nuc` ports reaches the local gate by the release of `nuc` and a line of
   `nuc.toml`, with no change to `scripts/check-all.sh`.
-- Positive: a project that changes a ported script, such as by a rule of its own, keeps the
-  runner's verdict. Its script runs as bash, never as the template's rules alone.
-- Negative: a project that changes a ported script needs bash for it in the hooks.
-- Negative: a template release that changes a ported script needs a release of `nuc` that carries
-  its blobs. Until then, that script runs as bash on trees of the new release.
+- Positive: a project that changes a ported script or a library it sources, such as by a rule of
+  its own, keeps the runner's verdict. Its script runs as bash, never as the template's rules
+  alone.
+- Negative: a project that changes a ported script, or a library it sources, needs bash for that
+  script in the hooks.
+- Negative: a template release that changes a ported script or one of its libraries needs a release
+  of `nuc` that carries their blobs. Until then, that script runs as bash on trees of the new
+  release.
+- Negative: a blob is what git would store, after the tree's attributes convert the line endings.
+  A script with CRLF line endings in a tree that normalizes them has the template's blob, while bash
+  fails on it. The template's `.gitattributes` checks every text file out with LF, so only an edit
+  after the checkout leaves such a script.
 - Negative: the hooks and CI no longer run the same code for a ported check. CI runs the bash and
   the hooks run `nuc`, so their agreement rests on the parity harness (Q-2).
 - Negative: a self-test of a ported script runs in CI alone, so a change that breaks it is found
@@ -242,9 +261,13 @@ None.
   `nuc sense` knows (clause 2).
 - `scripts/check-parity.sh` holds each blob `nuc` carries to the template's tag of its release
   (clause 2). It fails on a blob the tag does not bear out.
+- `scripts/check-parity.sh` holds the libraries `nuc` carries for each script to the `source`
+  lines of the file at the template's tag (clause 2). It fails on a library the file sources and
+  the list lacks, and on one the list names and the file does not source.
 - A contract test runs a ported script that differs from the template's as bash, with its
-  self-test (clause 2). Another holds that a README without a release line runs as bash every
-  script with rules but the documentation check.
+  self-test (clause 2). It does the same for a script whose library differs. Another holds that
+  a README without a release line runs as bash every script with rules but the documentation
+  check.
 
 **Not mechanically decidable:** the review holds these judgements:
 
