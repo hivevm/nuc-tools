@@ -157,30 +157,31 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
     // A tree without a README names no release, so no rule can say which bash it checks as,
-    // whatever rules are turned on (API-version-coupling-hook-defaults).
+    // whatever rules are turned on (API-releases-decided-from-v0-11).
     let readme = tree
         .read_checked(&tree.root.join("README.md"))?
         .ok_or("README.md: not found — the tree names no template release — not decided")?;
     // The release its Template release line names, read once, for every use of it.
     let carried = rules::docs_template_release::carried(&readme);
+    refuse_before_earliest(carried)?;
     if needs(Input::Readme) {
         inputs.readme = Some(readme);
     }
     if needs(Input::Toml) {
         inputs.toml = Some(config);
     }
-    if needs(Input::Release) {
-        let reported = selected
-            .iter()
-            .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
-        match carried_release(carried, reported)? {
-            Some(release) => inputs.release = release,
-            None => unplaced = true,
-        }
+    // A README whose line names no release is not decided whatever rules are turned on, unless
+    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    let reported = selected
+        .iter()
+        .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
+    match carried_release(carried, reported)? {
+        Some(release) => inputs.release = release,
+        None => unplaced = needs(Input::Release),
     }
-    read_guides(&tree, &mut inputs, unplaced, &needs)?;
+    read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
-        read_record(&tree, carried.as_ref(), &mut inputs)?;
+        read_record(&tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
         unspelled = read_text(
@@ -202,7 +203,7 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         inputs.check_lists = tree.read_check_lists()?;
     }
     if needs(Input::Skills) {
-        inputs.skills = tree.read_skills(named_record(carried.as_ref()))?;
+        inputs.skills = tree.read_skills()?;
     }
     if needs(Input::SetupFile) {
         inputs.setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
@@ -210,12 +211,9 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     if needs(Input::Generated) {
         inputs.generated = generated(&tree, &inputs.text_files)?;
     }
-    if needs(Input::Landing) {
-        inputs.landing = tree.read_landing()?;
-    }
     read_by_git(&tree, &mut inputs, &needs, carried.as_ref())?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs, carried.as_ref())?;
+    read_traceability(&tree, &mut inputs, &needs)?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
@@ -321,50 +319,53 @@ fn generated(
         .collect())
 }
 
-/// The guide that holds the required checks and the Project Layout, the README before v0.7.0 and
-/// `CONTRIBUTING.md` from it on, and the paths of its layout: only the one the bash of the carried
-/// release reads is read, and both where the release is not placed.
-fn read_guides(
+/// The guide `CONTRIBUTING.md`, which holds the required checks and the Project Layout, and the
+/// paths of its layout.
+fn read_guide(
     tree: &Tree,
     inputs: &mut Inputs,
-    unplaced: bool,
     needs: &dyn Fn(Input) -> bool,
 ) -> Result<(), String> {
-    let guide_is_contributing = rules::guide_is_contributing(inputs.release);
-    if needs(Input::Contributing) && (unplaced || guide_is_contributing) {
+    if needs(Input::Contributing) {
         inputs.contributing = tree.read_checked(&tree.root.join("CONTRIBUTING.md"))?;
     }
     if needs(Input::Layout) {
-        let readme = inputs
-            .readme
-            .as_deref()
-            .filter(|_| unplaced || !guide_is_contributing);
-        inputs.layout = tree.read_layout(&[
-            ("README.md", readme),
-            ("CONTRIBUTING.md", inputs.contributing.as_deref()),
-        ])?;
+        inputs.layout = tree.read_layout(inputs.contributing.as_deref())?;
     }
     Ok(())
 }
 
 /// The Template release the README at `root` names, read through the tree as every command reads
-/// the repository; none where the README is missing or its line names no release. `nuc hook` and
-/// `nuc measure` ask it alike; each decides what a refusal of the read means for it.
+/// the repository; none where the README is missing or its line names no release. `nuc branch`,
+/// `nuc measure`, and `nuc sense` ask it alike; each decides what a refusal of the read means for
+/// it.
 fn template_release(root: &Path) -> Result<Option<Carried>, String> {
     let tree = Tree::new(root.to_path_buf())?;
     let readme = tree.read_checked(&root.join("README.md"))?;
     Ok(readme.and_then(|readme| rules::docs_template_release::carried(&readme)))
 }
 
-/// The earliest template release whose bash checks the rules port.
+/// The earliest template release `nuc check` decides, whose bash checks the rules port.
 const EARLIEST_RELEASE: Version = rules::RELEASES[0];
+
+/// A tree whose README names a release before the earliest is not decided, whatever rules are
+/// turned on (API-releases-decided-from-v0-11 §5).
+fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
+    match carried {
+        Some(Carried::Release(release)) if release < EARLIEST_RELEASE => Err(format!(
+            "README.md: template release v{release} is before v{EARLIEST_RELEASE}, the earliest whose checks this nuc ports — not decided"
+        )),
+        _ => Ok(()),
+    }
+}
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
 /// reports on every release it knows, which no release could take back. A finding is the same on
-/// two releases when only its citations differ, as `uncited` strips them: the citation groups
-/// wherever they stand in the message, since a later release cites a renamed ADR, and the two
-/// guides the Dev Container's git settings cite before v0.9.0. The message is the newest
-/// release's.
+/// two releases when only its citations differ, as `uncited` strips them: the citation groups with
+/// a section sign wherever they stand in the message, since a later release may cite a renamed
+/// ADR. The message is the newest release's. Today `uncited` and the comparison decide nothing:
+/// the rules that read the release, `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`, return
+/// early below v0.12.0. They are kept for a later release at which a check changes its wording.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()
@@ -402,11 +403,9 @@ fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     }
 }
 
-/// A message without its citations: each group ` (ADR-NNNN)`, each group with a section sign such
-/// as ` (<ADR> \u{a7}N)`, and each of the guides the Dev Container's git settings cite before
-/// v0.9.0, ` (README, Git hooks)` and ` (CONTRIBUTING.md, Git hooks)`, wherever it stands; every
-/// other group stays. It holds by a convention of the rules: such a group is a fixed citation, and
-/// what tells two findings apart stands outside it.
+/// A message without its citations: each group with a section sign such as ` (<ADR> \u{a7}N)`,
+/// wherever it stands; every other group stays. It holds by a convention of the rules: such a group
+/// is a fixed citation, and what tells two findings apart stands outside it.
 fn uncited(message: &str) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
@@ -414,12 +413,7 @@ fn uncited(message: &str) -> String {
         let Some(close) = rest[open + 2..].find(')').map(|at| open + 2 + at) else {
             break;
         };
-        let cited = &rest[open + 2..close];
-        let numbered = cited
-            .strip_prefix("ADR-")
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        let guide = matches!(cited, "README, Git hooks" | "CONTRIBUTING.md, Git hooks");
-        if numbered || guide || cited.contains('\u{a7}') {
+        if rest[open + 2..close].contains('\u{a7}') {
             out.push_str(&rest[..open]);
         } else {
             out.push_str(&rest[..=close]);
@@ -430,12 +424,12 @@ fn uncited(message: &str) -> String {
     out
 }
 
-/// The template release the tree carries, as its README's line names it, for the rules whose bash
-/// check changed between releases: none for `unreleased`, checked as the newest release. A release
-/// before the earliest is not decided; so is a README that names none, unless the rule `reported`
-/// on, the Template release rule, fails the run on it: then a rule reports only what it reports on
-/// every release (API-version-coupling-hook-defaults). The outer none is that case, a release the
-/// README does not name.
+/// The template release the tree carries, as its README's line names it: none for `unreleased`,
+/// checked as the newest release. A README that names none is not decided, whatever rules are
+/// turned on, unless the rule `reported` on, the Template release rule, fails the run on it: then a
+/// rule that reads the release reports only what it reports on every release
+/// (API-releases-decided-from-v0-11 §9). The outer none is that case, a release the README does
+/// not name.
 fn carried_release(
     carried: Option<Carried>,
     reported: bool,
@@ -443,12 +437,9 @@ fn carried_release(
     match carried {
         Some(Carried::Unreleased) => Ok(Some(None)),
         None if reported => Ok(None),
-        Some(Carried::Release(release)) if release >= EARLIEST_RELEASE => Ok(Some(Some(release))),
-        Some(Carried::Release(release)) => Err(format!(
-            "README.md: template release v{release} is before v{EARLIEST_RELEASE}, the earliest whose checks this nuc ports — not decided"
-        )),
+        Some(Carried::Release(release)) => Ok(Some(Some(release))),
         None => Err(
-            "README.md: no Template release line names the release the tree carries, which a rule turned on checks by — not decided"
+            "README.md: no Template release line names the release the tree carries — not decided"
                 .to_owned(),
         ),
     }
@@ -470,19 +461,17 @@ fn read_text(
     let text = tree.read_text_files(&pinned)?;
     inputs.text_files = text.files;
     if links {
-        inputs.link_targets =
-            tree.read_link_targets(&inputs.text_files, &inputs.adr, named_record(carried))?;
+        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr)?;
     }
     Ok(text.unspelled)
 }
 
-/// What the rules of the area `traceability` read: the specification, the markers, and, from
-/// template release v0.9.0 on, where the bash checks them, the sensors.
+/// What the rules of the area `traceability` read: the specification, the markers, and the
+/// sensors.
 fn read_traceability(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    carried: Option<&rules::Carried>,
 ) -> Result<(), String> {
     if needs(Input::Specification) {
         inputs.specification = tree.read_specification()?;
@@ -490,7 +479,7 @@ fn read_traceability(
     if needs(Input::Markers) {
         inputs.markers = tree.read_markers()?;
     }
-    if needs(Input::Sensors) && named_record(carried) {
+    if needs(Input::Sensors) {
         inputs.sensors = tree.read_sensors()?;
     }
     Ok(())
@@ -570,11 +559,11 @@ fn read_by_git(
     needs: &dyn Fn(Input) -> bool,
     carried: Option<&rules::Carried>,
 ) -> Result<(), String> {
-    if needs(Input::Base) && named_record(carried) {
+    if needs(Input::Base) {
         inputs.base = tree.read_base()?;
     }
     if needs(Input::History) {
-        inputs.history = read_history(&tree.root, carried)?;
+        inputs.history = read_history(&tree.root)?;
     }
     if needs(Input::ReleaseBase) {
         inputs.release_base = read_release_base(&tree.root)?;
@@ -644,15 +633,6 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(None)
 }
 
-/// Whether the record is named by category: from template release v0.9.0 on, and for
-/// `unreleased` or none.
-fn named_record(carried: Option<&rules::Carried>) -> bool {
-    match carried {
-        Some(rules::Carried::Release(release)) => *release >= rules::CATEGORY_IDENTIFIERS,
-        _ => true,
-    }
-}
-
 /// Whether the blob list pins the hooks, from template release v0.12.0 on, and for `unreleased` or
 /// a README that names none, as the newest release (NUC-hooks-run-nuc §2): the files it pins are
 /// left out of the text files, and the list and the hooks' blobs are read for the rules of
@@ -664,33 +644,19 @@ fn hooks_pinned(carried: Option<&rules::Carried>) -> bool {
     }
 }
 
-/// The files of the record and the targets of its index, named as `named_record` says.
-fn read_record(
-    tree: &Tree,
-    carried: Option<&rules::Carried>,
-    inputs: &mut Inputs,
-) -> Result<(), String> {
-    let named = named_record(carried);
-    inputs.adr = tree.read_adr(&tree.root.join("docs/adr"), named)?;
-    inputs.adr_targets = tree.read_adr_targets(&inputs.adr, named)?;
+/// The files of the record and the targets of its index.
+fn read_record(tree: &Tree, inputs: &mut Inputs) -> Result<(), String> {
+    inputs.adr = tree.read_adr(&tree.root.join("docs/adr"))?;
+    inputs.adr_targets = tree.read_adr_targets(&inputs.adr)?;
     Ok(())
 }
 
 /// The ADR files the first-parent history deleted, read by the `git log` the bash runs; none
-/// without a commit, or on a tree of a release before v0.9.0. A git that cannot read the history,
+/// without a commit. A git that cannot read the history,
 /// as one before 2.31 rejects `--diff-merges`, is the rule's finding, not a refusal, as in the
 /// bash; its standard error stays out of the list.
-fn read_history(
-    root: &Path,
-    carried: Option<&rules::Carried>,
-) -> Result<rules::docs_adr_identifiers::History, String> {
+fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, String> {
     use rules::docs_adr_identifiers::{History, LOG, deleted};
-    // The history matters from template release v0.9.0 on, and for `unreleased` or none.
-    if let Some(rules::Carried::Release(release)) = carried
-        && *release < rules::CATEGORY_IDENTIFIERS
-    {
-        return Ok(History::default());
-    }
     if git::probe(root, &["rev-parse", "-q", "--verify", "HEAD^{commit}"])?.is_none() {
         return Ok(History::default());
     }
@@ -750,14 +716,18 @@ mod tests {
                 line: Some(line),
                 message: message.to_owned(),
             };
-            let named = inputs.carries_at_least(rules::CATEGORY_IDENTIFIERS);
+            // A rule whose messages change at the newest release `nuc` knows.
+            let named = inputs.carries_at_least(rules::HOOK_PINS);
             let (cited, other) = if named {
                 (
                     format!("({} \u{a7}6)", cat_id("NUC", "x-y")),
                     cat_id("SEC", "y-rule"),
                 )
             } else {
-                ("(ADR-0003)".to_owned(), "ADR-0099".to_owned())
+                (
+                    format!("({} \u{a7}2)", cat_id("NUC", "x-z")),
+                    cat_id("SEC", "z-rule"),
+                )
             };
             vec![
                 at("stray", 1, &format!("is stray {cited}")),
@@ -781,43 +751,18 @@ mod tests {
             kept,
             [format!("is stray ({} \u{a7}6)", cat_id("NUC", "x-y"))]
         );
-        assert_eq!(uncited("no (ADR-0003)"), "no");
-        assert_eq!(uncited("no (see a.md)"), "no (see a.md)");
-        assert_eq!(uncited("no (ADR-x)"), "no (ADR-x)");
-        // A citation inside the message, and the guides of the Dev Container's git settings.
         assert_eq!(
-            uncited(&format!("a ({}); b", crate::testing::adr_id(4))),
-            uncited(&format!("a ({} \u{a7}2); b", cat_id("NUC", "x-y")))
+            uncited(&format!("no ({} \u{a7}3)", cat_id("NUC", "x-y"))),
+            "no"
         );
-        assert_eq!(uncited("a (README, Git hooks)"), "a");
-        assert_eq!(uncited("a (CONTRIBUTING.md, Git hooks)"), "a");
+        assert_eq!(uncited("no (see a.md)"), "no (see a.md)");
+        assert_eq!(uncited("no (ADR-0003)"), "no (ADR-0003)");
+        // A citation inside the message.
+        assert_eq!(
+            uncited(&format!("a ({} \u{a7}2); b", cat_id("NUC", "x-y"))),
+            "a; b"
+        );
         assert_eq!(uncited("a (b) c (d"), "a (b) c (d");
-    }
-
-    #[test]
-    fn the_dev_container_findings_every_release_words_otherwise_are_kept_without_a_release_line() {
-        let mut tree = crate::devcontainer::fixture::Tree::base();
-        tree.post = None;
-        tree.extra("\"runArgs\": [\"/var/run/docker.sock\"],");
-        let inputs = tree.inputs();
-        let kept = |id| {
-            let rule = rules::find(id).expect("a rule of nuc");
-            on_every_release(rule, &inputs).findings.len()
-        };
-        assert_eq!(kept("devcontainer/git-settings"), 4);
-        assert_eq!(kept("devcontainer/socket"), 1);
-        // A known gap: before v0.9.0 the definition's message writes its ADR inline, not as a
-        // citation group, so `uncited` cannot equate it with the later one, and the finding drops
-        // out although every release reports it.
-        tree.files.config = None;
-        let inputs = tree.inputs();
-        let definition = rules::find("devcontainer/definition").expect("a rule of nuc");
-        let earliest = Inputs {
-            release: Some(EARLIEST_RELEASE),
-            ..inputs.clone()
-        };
-        assert_eq!((definition.check)(&earliest).findings.len(), 1);
-        assert!(on_every_release(definition, &inputs).findings.is_empty());
     }
 
     #[test]

@@ -22,10 +22,10 @@ pub const RULE: Rule = Rule {
               such a symlink. Claude Code reads only the pointer directory, so a skill without \
               its pointer is invisible to it; a copy instead of a symlink is a second source \
               that drifts, and a skill that lives only in the pointer directory is one no other \
-              agent finds. Each message names the command that fixes it. From template release \
-              v0.9.0 on, each SKILL.md opens with a front matter an agent reads: '---', a 'name' \
+              agent finds. Each message names the command that fixes it. Each SKILL.md \
+              opens with a front matter an agent reads: '---', a 'name' \
               that is its directory, a 'description', unindented lines only keys, then '---'.",
-    reads: &[Input::Skills, Input::Release],
+    reads: &[Input::Skills],
     check: |inputs| check(inputs).into(),
 };
 
@@ -37,7 +37,7 @@ pub struct Skills {
     pub skills: Vec<(String, Pointer)>,
     /// Each entry of `.claude/skills/`, sorted by name.
     pub pointers: Vec<(String, Entry)>,
-    /// The bytes of each skill's `SKILL.md`, by name, read from template release v0.9.0 on.
+    /// The bytes of each skill's `SKILL.md`, by name.
     pub texts: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
@@ -142,11 +142,10 @@ fn finding(reason: &'static str, name: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    let named = inputs.carries_at_least(super::CATEGORY_IDENTIFIERS);
     let mut found = Vec::new();
     for (name, pointer) in &inputs.skills.skills {
         let text = inputs.skills.texts.get(name).map_or(&[][..], Vec::as_slice);
-        if named && !front_matter(text, name) {
+        if !front_matter(text, name) {
             found.push(Finding {
                 rule: RULE_ID,
                 reason: "frontmatter",
@@ -181,15 +180,9 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             Entry::NotSymlink { skill: true } | Entry::Points { at_skill: true, .. } => continue,
             Entry::NotSymlink { skill: false } => (
                 "stray",
-                format!(
-                    "is not a symlink into .agents/skills/ — a skill lives there, where every agent \
-                     reads it, and is pointed at from here {}",
-                    if named {
-                        "(NUC-procedures-are-skills §6)"
-                    } else {
-                        "(ADR-0003)"
-                    }
-                ),
+                "is not a symlink into .agents/skills/ — a skill lives there, where every agent \
+                 reads it, and is pointed at from here (NUC-procedures-are-skills §6)"
+                    .to_owned(),
             ),
             Entry::Dangles => (
                 "dangles",
@@ -212,88 +205,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_kind_of_pointer_reports_as_the_bash_does() {
-        let inputs = Inputs {
-            skills: Skills {
-                skills: vec![
-                    ("a".to_owned(), Pointer::Symlink),
-                    ("b".to_owned(), Pointer::Other),
-                    ("c".to_owned(), Pointer::Missing),
-                ],
-                pointers: vec![
-                    (
-                        "a".to_owned(),
-                        Entry::Points {
-                            target: ".agents/skills/a".to_owned(),
-                            at_skill: true,
-                        },
-                    ),
-                    ("b".to_owned(), Entry::NotSymlink { skill: true }),
-                    ("d".to_owned(), Entry::NotSymlink { skill: false }),
-                    ("e".to_owned(), Entry::Dangles),
-                    (
-                        "f".to_owned(),
-                        Entry::Points {
-                            target: ".agents/skills/a".to_owned(),
-                            at_skill: false,
-                        },
-                    ),
-                ],
-                ..Skills::default()
-            },
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        let found: Vec<String> = check(&inputs)
-            .into_iter()
-            .map(|f| format!("{}: {}", f.file, f.message))
-            .collect();
-        // bash: a skill without its pointer
-        // bash: a pointer whose skill is gone
-        // bash: a copy where a symlink belongs
-        // bash: a pointer at a different skill
-        // bash: a skill that lives only in the pointer directory
-        assert_eq!(
-            found,
-            [
-                ".claude/skills/b: is a copy of the skill, not a symlink — a second source drifts; replace it: rm -r .claude/skills/b && ln -s ../../.agents/skills/b .claude/skills/b",
-                ".claude/skills/c: no pointer — the skill .agents/skills/c is invisible to Claude Code; add it: ln -s ../../.agents/skills/c .claude/skills/c",
-                ".claude/skills/d: is not a symlink into .agents/skills/ — a skill lives there, where every agent reads it, and is pointed at from here (ADR-0003)",
-                ".claude/skills/e: dangles — its target does not exist; point it at .agents/skills/e or delete it",
-                ".claude/skills/f: points at '.agents/skills/a', not at the skill .agents/skills/f",
-            ]
-        );
-    }
-
-    // bash: skills only in the pointer directory, none for the other agents
-    #[test]
-    fn a_skill_only_in_the_pointer_directory_with_no_skills_beside_it_fails() {
-        let inputs = Inputs {
-            skills: Skills {
-                skills: Vec::new(),
-                pointers: vec![("review".to_owned(), Entry::NotSymlink { skill: false })],
-                ..Skills::default()
-            },
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        let found: Vec<String> = check(&inputs).into_iter().map(|f| f.file).collect();
-        assert_eq!(found, [".claude/skills/review"]);
-        assert!(
-            check(&inputs)[0]
-                .message
-                .starts_with("is not a symlink into .agents/skills/")
-        );
-    }
-
-    // bash: a repository without skills has nothing to check
-    #[test]
     fn a_tree_without_skills_or_pointers_passes() {
         assert_eq!(check(&Inputs::default()), []);
     }
 
     #[test]
-    fn from_v0_9_0_a_skill_without_front_matter_fails_and_a_stray_cites_the_named_adr() {
+    fn a_skill_without_front_matter_fails_and_a_stray_cites_the_named_adr() {
         let inputs = Inputs {
             skills: Skills {
                 skills: vec![("a".to_owned(), Pointer::Symlink)],

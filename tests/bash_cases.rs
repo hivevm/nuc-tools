@@ -1,25 +1,28 @@
-//! The unit tests held to the cases of the template's bash self-tests.
+//! The unit tests held to the cases of the template's bash self-tests that keep them inline.
 //!
-//! A rule's unit tests copy the cases of the bash self-test of its check, so that a port reports
-//! what the bash reports on inputs the corpus lacks as well, as the convention "A port copies the
-//! bash, quirks included" of `docs/CONVENTIONS.md` asks. `tests/bash_cases.tsv`, the list kept
-//! beside this test, names each case of `scripts/test-check-docs.sh` and
-//! `scripts/test-check-traceability.sh` of template release v0.8.1, of
-//! `scripts/test-check-hooks.sh` of v0.12.0, the release that brings it, and of
-//! `scripts/test-check-devcontainer.sh` of v0.8.1, the last before its table, as its `expect` line
-//! writes it, with the rule whose part of the bash it tries, or `-` and the
-//! reason no rule of `nuc` decides it. A unit test under `src/` that copies a case says so in a
-//! comment `// bash: <name>`. The test fails on an `expect` line whose name it cannot read, on a
-//! case the list leaves out or a row whose case the scripts lack, on a case of a rule no such
-//! comment in that rule's module names, and on a comment that names no case of the list. A name the
-//! script assembles, as the one of a case inside a loop, is listed and named as the script writes
-//! it.
+//! Verifies: TEST-template-tables-alone
+//!
+//! The copies of the template's fixture tables hold the rules to the template's cases
+//! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
+//! rule's unit tests copy its cases instead, as the convention "A port copies the bash, quirks
+//! included" of `docs/CONVENTIONS.md` asks. `tests/bash_cases.tsv`, the list kept beside this test,
+//! names each case of `scripts/test-check-hooks.sh` of template release v0.12.0, the release that
+//! brings it, as its `expect` line writes it, with the rule whose part of the bash it tries, or `-`
+//! and the reason no rule of `nuc` decides it. A unit test under `src/` that copies a case says so
+//! in a comment `// bash: <name>`. The test fails on an `expect` line whose name it cannot read, on
+//! a case the list leaves out or a row whose case the scripts lack, on a case of a rule no such
+//! comment in that rule's module names, and on a comment that names no case of the list. A name
+//! the script assembles, as the one of a case inside a loop, is listed and named as the script
+//! writes it. It fails as well on a list under `tests/bash_cases/` frozen at a release before
+//! v0.11.0, the earliest `nuc` decides, whose cases describe behaviour no tree reaches.
 
 mod support;
 
 use std::collections::BTreeSet;
 use std::fs;
 
+use nuc::config::Version;
+use nuc::rules;
 use support::sources::{root, rule_id, rule_modules, rust_files};
 
 const LIST: &str = include_str!("bash_cases.tsv");
@@ -27,15 +30,39 @@ const LIST: &str = include_str!("bash_cases.tsv");
 /// The self-tests whose cases the list holds, each with the release its case lines are frozen at.
 /// Those lines stand under [`FROZEN`] as `<name without .sh>.<release>`: the scripts under
 /// `scripts/` follow the release this repository carries, which `nuc` need not port.
-const SCRIPTS: [(&str, &str); 4] = [
-    ("test-check-docs.sh", "v0-8-1"),
-    ("test-check-traceability.sh", "v0-8-1"),
-    ("test-check-hooks.sh", "v0-12-0"),
-    ("test-check-devcontainer.sh", "v0-8-1"),
-];
+const SCRIPTS: [(&str, &str); 1] = [("test-check-hooks.sh", "v0-12-0")];
 
 /// The directory of the frozen case lines.
 const FROZEN: &str = "tests/bash_cases";
+
+/// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
+/// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before the
+/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-decided-from-v0-11).
+fn frozen_too_early(names: &[String]) -> Vec<String> {
+    let floor = rules::RELEASES[0];
+    let mut found = Vec::new();
+    for name in names {
+        let release = name.rsplit_once(".v").and_then(|(_, release)| {
+            let parts: Vec<u64> = release
+                .split('-')
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            let [major, minor, patch] = <[u64; 3]>::try_from(parts).ok()?;
+            Some(Version(major, minor, patch))
+        });
+        match release {
+            None => found.push(format!(
+                "{FROZEN}/{name}: the name does not end in its release, '.v<major>-<minor>-<patch>'"
+            )),
+            Some(release) if release < floor => found.push(format!(
+                "{FROZEN}/{name}: frozen at v{release}, before v{floor}, the earliest release nuc decides"
+            )),
+            Some(_) => {}
+        }
+    }
+    found
+}
 
 /// The comment that names the case a unit test copies.
 const NAMES: &str = "// bash: ";
@@ -229,6 +256,45 @@ fn each_case_of_a_rule_is_named_by_a_unit_test_that_copies_it() {
     }
     let found = problems(&scripts, &rows, &comments, &rule_ids);
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn no_list_is_frozen_before_the_earliest_release_nuc_decides() {
+    let names: Vec<String> = fs::read_dir(root().join(FROZEN))
+        .expect("the frozen lists are readable")
+        .map(|entry| {
+            entry
+                .expect("the entry is readable")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let found = frozen_too_early(&names);
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn a_list_frozen_before_v0_11_0_fails_naming_its_release() {
+    let names = [
+        "test-check-docs.v0-8-1",
+        "test-check-hooks.v0-12-0",
+        "test-check-x.v0-11-0",
+        "test-check-x.v0-10-9",
+        "test-check-x.v1-0-0",
+        "test-check-x",
+        "test-check-x.v0-11",
+    ]
+    .map(str::to_owned);
+    assert_eq!(
+        frozen_too_early(&names),
+        [
+            "tests/bash_cases/test-check-docs.v0-8-1: frozen at v0.8.1, before v0.11.0, the earliest release nuc decides",
+            "tests/bash_cases/test-check-x.v0-10-9: frozen at v0.10.9, before v0.11.0, the earliest release nuc decides",
+            "tests/bash_cases/test-check-x: the name does not end in its release, '.v<major>-<minor>-<patch>'",
+            "tests/bash_cases/test-check-x.v0-11: the name does not end in its release, '.v<major>-<minor>-<patch>'",
+        ]
+    );
 }
 
 const SCRIPT: &str = "expect() {\n  local want=\"$1\"\n}\n\

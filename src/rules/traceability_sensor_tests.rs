@@ -1,9 +1,8 @@
-//! Part 4 of the template's `scripts/check-traceability.sh` from v0.9.0 on: every
-//! `scripts/sensor-<name>.sh` has its self-test `scripts/test-sensor-<name>.sh`, and that self-test
-//! carries a marker citing the ADR that decides the checks (NUC-checks-are-bash §4). A tree of an
-//! earlier release has no such check, and this rule reports nothing there.
+//! Part 4 of the template's `scripts/check-traceability.sh`: every `scripts/sensor-<name>.sh` has
+//! its self-test `scripts/test-sensor-<name>.sh`, and that self-test carries a marker citing the
+//! ADR that decides the checks (NUC-checks-are-bash §4).
 
-use super::{CATEGORY_IDENTIFIERS, Input, Inputs, Rule};
+use super::{Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::traceability;
 
@@ -17,8 +16,8 @@ pub const RULE: Rule = Rule {
               that decides the checks, whichever else it cites. A sensor reports what no check \
               fails on, so nothing else notices it reporting wrong; its self-test is what does, \
               and the citation ties it to the decision. A tree with a sensor and without that ADR \
-              fails once. From template release v0.9.0 on; earlier trees have no such check.",
-    reads: &[Input::Sensors, Input::Markers, Input::Release],
+              fails once.",
+    reads: &[Input::Sensors, Input::Markers],
     check: |inputs| check(inputs).into(),
 };
 
@@ -57,7 +56,7 @@ fn finding(reason: &'static str, file: String, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(CATEGORY_IDENTIFIERS) || inputs.sensors.sensors.is_empty() {
+    if inputs.sensors.sensors.is_empty() {
         return Vec::new();
     }
     if !inputs.sensors.checks_adr {
@@ -67,7 +66,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             format!("{CHECKS_ADR}, which the self-test of each sensor cites, is not in docs/adr/"),
         )];
     }
-    let citations = traceability::citations(&inputs.markers, true);
+    let citations = traceability::citations(&inputs.markers);
     let mut found = Vec::new();
     for (path, tested) in &inputs.sensors.sensors {
         let Some(name) = sensor_name(path) else {
@@ -102,7 +101,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::testing::{cat_id, mark};
 
     fn inputs(sensors: &[(&str, bool)], checks_adr: bool, marks: &[(&str, &str)]) -> Inputs {
@@ -180,13 +178,6 @@ mod tests {
             [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
         );
         assert!(reasons(&inputs(&[], false, &[])).is_empty());
-    }
-
-    #[test]
-    fn before_v0_9_0_there_is_no_such_check() {
-        let mut earlier = inputs(&[("scripts/sensor-a.sh", false)], false, &[]);
-        earlier.release = Some(Version(0, 8, 1));
-        assert!(reasons(&earlier).is_empty());
     }
 
     #[test]

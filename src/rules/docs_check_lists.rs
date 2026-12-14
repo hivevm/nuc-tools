@@ -1,14 +1,13 @@
 //! Check 9 of the template's `scripts/check-docs.sh`: the jobs of `.github/workflows/checks.yml`
-//! and the required checks `CONTRIBUTING.md` names (the README before v0.7.0) agree, the workflows
-//! and `scripts/check-all.sh` run the same scripts, every job runs a script, and every script under
-//! `scripts/` runs. From v0.6.0 a workflow `check-all.sh` names on a `# Not a gate:` line is exempt
-//! from running a script, and a job with a matrix is named by its check runs, `<job> (<values>)`.
+//! and the required checks `CONTRIBUTING.md` names agree, the workflows and `scripts/check-all.sh`
+//! run the same scripts, every job runs a script, and every script under `scripts/` runs. A
+//! workflow `check-all.sh` names on a `# Not a gate:` line is exempt from running a script, and a
+//! job with a matrix is named by its check runs, `<job> (<values>)`.
 
 use super::{Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::bash;
 use crate::bash::is_space;
-use crate::config::Version;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "docs/check-lists";
@@ -32,20 +31,14 @@ pub const RULE: Rule = Rule {
         "ungated",
     ],
     explain: "The jobs of .github/workflows/checks.yml and the required checks named between the \
-              'required-checks' markers of CONTRIBUTING.md (README.md before template release \
-              v0.7.0) list the same jobs, and the workflows and scripts/check-all.sh run the same \
-              scripts. A check that runs in only one of them is a gate somebody believes in and \
-              does not have. A job that runs no script runs in CI and never in the local gate, \
-              and a script neither list runs is a check nobody runs, unless check-all.sh names \
-              it on an '# On instruction:' line. From template release v0.6.0 a workflow named \
-              on a '# Not a gate:' line publishes rather than checks, and a job with a matrix is \
-              named by its check runs.",
-    reads: &[
-        Input::Readme,
-        Input::Contributing,
-        Input::CheckLists,
-        Input::Release,
-    ],
+              'required-checks' markers of CONTRIBUTING.md list the same jobs, and the workflows \
+              and scripts/check-all.sh run the same scripts. A check that runs in only one of \
+              them is a gate somebody believes in and does not have. A job that runs no script \
+              runs in CI and never in the local gate, and a script neither list runs is a check \
+              nobody runs, unless check-all.sh names it on an '# On instruction:' line. A \
+              workflow named on a '# Not a gate:' line publishes rather than checks, and a job \
+              with a matrix is named by its check runs.",
+    reads: &[Input::Contributing, Input::CheckLists],
     check: |inputs| check(inputs).into(),
 };
 
@@ -64,11 +57,10 @@ pub struct CheckLists {
     pub scripts: Vec<String>,
 }
 
-/// The release from which a publishing workflow is no gate and a matrix job is named by its runs.
-const NOT_A_GATE_AND_MATRIX: Version = Version(0, 6, 0);
-
 const CHECKS: &str = ".github/workflows/checks.yml";
 const CHECK_ALL: &str = "scripts/check-all.sh";
+/// The guide that holds the required checks.
+const GUIDE: &str = "CONTRIBUTING.md";
 
 fn finding(reason: &'static str, file: &str, message: String) -> Finding {
     Finding {
@@ -82,13 +74,13 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
-    let (guide, guide_text) = inputs.guide();
+    let guide_text = inputs.contributing.as_deref();
     let (Some(checks), Some(all), Some(text)) = (&lists.checks, &lists.check_all, guide_text)
     else {
         let missing = [
             (CHECKS, lists.checks.is_some()),
             (CHECK_ALL, lists.check_all.is_some()),
-            (guide, guide_text.is_some()),
+            (GUIDE, guide_text.is_some()),
         ]
         .into_iter()
         .find(|(_, present)| !present)
@@ -99,14 +91,9 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             "not found — the check lists cannot be compared".to_owned(),
         )];
     };
-    let v0_6 = inputs.carries_at_least(NOT_A_GATE_AND_MATRIX);
     let mut found = Vec::new();
-    let not_gate = if v0_6 {
-        not_gate(all, lists, &mut found)
-    } else {
-        Vec::new()
-    };
-    let workflows = Workflows::read(lists, checks, &not_gate, v0_6, &mut found);
+    let not_gate = not_gate(all, lists, &mut found);
+    let workflows = Workflows::read(lists, checks, &not_gate, &mut found);
     if workflows.jobs.is_empty() {
         found.push(finding(
             "jobless",
@@ -169,7 +156,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             )));
         }
     }
-    required_checks(guide, text.as_bytes(), &workflows, v0_6, &mut found);
+    required_checks(text.as_bytes(), &workflows, &mut found);
     found
 }
 
@@ -228,7 +215,6 @@ impl Workflows {
         lists: &CheckLists,
         checks: &[u8],
         not_gate: &[String],
-        v0_6: bool,
         found: &mut Vec<Finding>,
     ) -> Self {
         let mut workflows = Self {
@@ -240,7 +226,7 @@ impl Workflows {
             let is_checks = rel == CHECKS;
             let text = if is_checks { checks } else { text };
             let is_gate = !not_gate.iter().any(|name| name == rel);
-            workflows.read_one(rel, text, is_checks, is_gate, v0_6, found);
+            workflows.read_one(rel, text, is_checks, is_gate, found);
         }
         workflows
     }
@@ -251,7 +237,6 @@ impl Workflows {
         text: &[u8],
         is_checks: bool,
         is_gate: bool,
-        v0_6: bool,
         found: &mut Vec<Finding>,
     ) {
         let mut job: Option<Vec<u8>> = None;
@@ -287,19 +272,17 @@ impl Workflows {
                 key = None;
                 continue;
             }
-            if v0_6 {
-                if let Some(k) = key_line(line) {
-                    key = Some(k);
-                }
-                let matrix = (key == Some(b"strategy") && indented(line, 6, b"matrix:"))
-                    || flow_matrix(line);
-                if is_checks
-                    && matrix
-                    && let Some(name) = &job
-                    && !self.matrix_jobs.contains(name)
-                {
-                    self.matrix_jobs.push(name.clone());
-                }
+            if let Some(k) = key_line(line) {
+                key = Some(k);
+            }
+            let matrix =
+                (key == Some(b"strategy") && indented(line, 6, b"matrix:")) || flow_matrix(line);
+            if is_checks
+                && matrix
+                && let Some(name) = &job
+                && !self.matrix_jobs.contains(name)
+            {
+                self.matrix_jobs.push(name.clone());
             }
             if let Some(script) = step_script(line) {
                 self.scripts.push(script.to_vec());
@@ -310,14 +293,8 @@ impl Workflows {
     }
 }
 
-/// The required checks between the markers of `guide` against the jobs of `checks.yml`.
-fn required_checks(
-    guide: &str,
-    text: &[u8],
-    workflows: &Workflows,
-    v0_6: bool,
-    found: &mut Vec<Finding>,
-) {
+/// The required checks between the markers of the guide against the jobs of `checks.yml`.
+fn required_checks(text: &[u8], workflows: &Workflows, found: &mut Vec<Finding>) {
     let mut in_block = false;
     let mut names: Vec<Vec<u8>> = Vec::new();
     for line in read_lines(text) {
@@ -330,13 +307,13 @@ fn required_checks(
             continue;
         }
         if in_block {
-            names.extend(check_names(line, v0_6));
+            names.extend(check_names(line));
         }
     }
     if names.is_empty() {
         found.push(finding(
             "unnamed",
-            guide,
+            GUIDE,
             "no job names between the 'required-checks' markers — the required status checks are unverifiable"
                 .to_owned(),
         ));
@@ -373,11 +350,11 @@ fn required_checks(
         } else {
             continue;
         };
-        found.push(finding(reason, guide, message));
+        found.push(finding(reason, GUIDE, message));
     }
     for job in &workflows.jobs {
         if !bases.contains(&job.as_slice()) {
-            found.push(finding("ungated", guide, format!(
+            found.push(finding("ungated", GUIDE, format!(
                 "job '{}' of {CHECKS} is missing from the required checks — it would run without gating a merge",
                 show(job)
             )));
@@ -385,13 +362,13 @@ fn required_checks(
     }
 }
 
-/// The names `grep -oE` finds on the line: `` `[a-z][a-z0-9-]*` ``, and from v0.6.0 with an
-/// optional ` (<values>)` before the closing backquote.
-fn check_names(line: &[u8], v0_6: bool) -> Vec<Vec<u8>> {
+/// The names `grep -oE` finds on the line: `` `[a-z][a-z0-9-]*` ``, with an optional
+/// ` (<values>)` before the closing backquote.
+fn check_names(line: &[u8]) -> Vec<Vec<u8>> {
     let mut names = Vec::new();
     let mut i = 0;
     while i < line.len() {
-        match check_name_at(&line[i..], v0_6) {
+        match check_name_at(&line[i..]) {
             Some(length) => {
                 names.push(line[i + 1..i + length - 1].to_vec());
                 i += length;
@@ -403,7 +380,7 @@ fn check_names(line: &[u8], v0_6: bool) -> Vec<Vec<u8>> {
 }
 
 /// The length of a backquoted check name at the start of `s`, the backquotes included.
-fn check_name_at(s: &[u8], v0_6: bool) -> Option<usize> {
+fn check_name_at(s: &[u8]) -> Option<usize> {
     if s.first() != Some(&b'`') || !s.get(1).is_some_and(u8::is_ascii_lowercase) {
         return None;
     }
@@ -411,7 +388,7 @@ fn check_name_at(s: &[u8], v0_6: bool) -> Option<usize> {
         .iter()
         .take_while(|&&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         .count();
-    if v0_6 && s[name..].starts_with(b" (") {
+    if s[name..].starts_with(b" (") {
         let values = s[name + 2..]
             .iter()
             .take_while(|&&b| !matches!(b, b'`' | b'(' | b')'))
@@ -558,7 +535,7 @@ mod tests {
     const CHECKS_YML: &str =
         "on: [push]\njobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n";
     const ALL: &str = "#!/usr/bin/env bash\nrun \"Docs\" scripts/check-docs.sh\n";
-    const README_TEXT: &str =
+    const GUIDE_TEXT: &str =
         "# P\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
 
     struct Tree {
@@ -568,7 +545,6 @@ mod tests {
         contributing: Option<String>,
         workflows: Vec<(String, String)>,
         scripts: Vec<String>,
-        release: Option<Version>,
     }
 
     impl Tree {
@@ -576,11 +552,10 @@ mod tests {
             Self {
                 checks: Some(CHECKS_YML.to_owned()),
                 all: Some(ALL.to_owned()),
-                readme: Some(README_TEXT.to_owned()),
-                contributing: None,
+                readme: None,
+                contributing: Some(GUIDE_TEXT.to_owned()),
                 workflows: Vec::new(),
                 scripts: vec!["check-all.sh".to_owned(), "check-docs.sh".to_owned()],
-                release: Some(NOT_A_GATE_AND_MATRIX),
             }
         }
 
@@ -598,7 +573,6 @@ mod tests {
             let inputs = Inputs {
                 readme: self.readme.clone(),
                 contributing: self.contributing.clone(),
-                release: self.release,
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
                     check_all: self.all.clone().map(String::into_bytes),
@@ -627,7 +601,7 @@ mod tests {
     fn a_missing_file_stops_the_check() {
         let mut tree = Tree::new();
         tree.all = None;
-        tree.readme = None;
+        tree.contributing = None;
         assert_eq!(
             tree.messages(),
             ["scripts/check-all.sh: not found — the check lists cannot be compared"]
@@ -635,14 +609,14 @@ mod tests {
     }
 
     #[test]
-    fn a_job_missing_from_the_readme_and_a_name_that_is_no_job_fail() {
+    fn a_job_missing_from_the_guide_and_a_name_that_is_no_job_fail() {
         let mut tree = Tree::new();
-        tree.readme = Some(README_TEXT.replace("`docs`", "`build`"));
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`build`"));
         assert_eq!(
             tree.messages(),
             [
-                "README.md: required check 'build' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports",
-                "README.md: job 'docs' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge",
+                "CONTRIBUTING.md: required check 'build' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports",
+                "CONTRIBUTING.md: job 'docs' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge",
             ]
         );
     }
@@ -656,9 +630,6 @@ mod tests {
             ".github/workflows/other.yml".to_owned(),
             "jobs:\n  lint:\n    steps:\n      - run: make lint\n  t:\n    steps:\n      - run: bash scripts/test-x.sh\n".to_owned(),
         ));
-        // bash: a check the local runner has and CI does not
-        // bash: a script that neither list runs
-        // bash: a job of another workflow that runs no script
         assert_eq!(
             tree.messages(),
             [
@@ -671,7 +642,6 @@ mod tests {
         tree.all = Some(format!(
             "{ALL}run \"Shell\" scripts/check-shell.sh\n# On instruction: scripts/sensor-x.sh\n"
         ));
-        // bash: a script the local runner names as run on instruction
         assert_eq!(tree.messages().len(), 3);
     }
 
@@ -694,13 +664,11 @@ mod tests {
         )
     }
 
-    /// The cases of check 9 that v0.6.0 of the template's `scripts/test-check-docs.sh` adds.
     #[test]
-    fn from_v0_6_0_a_workflow_named_as_no_gate_runs_no_script() {
+    fn a_workflow_named_as_no_gate_runs_no_script() {
         let mut tree = Tree::new();
         tree.workflows.push(release(""));
         let unnamed = tree.messages();
-        // bash: a publishing workflow not named as no gate
         assert_eq!(
             unnamed,
             [
@@ -710,20 +678,16 @@ mod tests {
         tree.all = Some(format!(
             "{ALL}# Not a gate: .github/workflows/release.yml\n"
         ));
-        // bash: a publishing workflow the local runner names as no gate, its steps inline
         assert_eq!(tree.messages(), Vec::<String>::new());
         for (line, message) in [
-            // bash: a '# Not a gate:' line that names no workflow
             (
                 "# Not a gate: .github/workflows/gone.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/gone.yml' names no workflow of this repository",
             ),
-            // bash: a '# Not a gate:' line that names a file outside .github/workflows/
             (
                 "# Not a gate: README.md",
                 "scripts/check-all.sh: '# Not a gate: README.md' names no workflow of this repository",
             ),
-            // bash: a '# Not a gate:' line that names the required checks' workflow
             (
                 "# Not a gate: .github/workflows/checks.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/checks.yml' names the workflow of the required checks",
@@ -738,7 +702,6 @@ mod tests {
         tree.all = Some(format!(
             "{ALL}# Not a gate: .github/workflows/release.yml\n"
         ));
-        // bash: a script a workflow that is no gate runs, and the local runner does not
         assert_eq!(
             tree.messages(),
             [
@@ -754,7 +717,7 @@ mod tests {
         ));
         tree.all = Some(format!("{ALL}run \"Build\" scripts/check-build.sh\n"));
         tree.scripts.push("check-build.sh".to_owned());
-        tree.readme = Some(README_TEXT.replace("`docs`", &format!("`docs`, {names}")));
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", &format!("`docs`, {names}")));
         tree
     }
 
@@ -765,85 +728,42 @@ mod tests {
     const RUNS: &str = "`build (ubuntu-latest)`, `build (macos-latest)`";
 
     #[test]
-    fn from_v0_6_0_a_job_with_a_matrix_is_named_by_its_check_runs() {
-        // bash: a job with a matrix named by its check runs
+    fn a_job_with_a_matrix_is_named_by_its_check_runs() {
         assert_eq!(matrix_tree(RUNS, BLOCK).messages(), Vec::<String>::new());
-        // bash: a strategy in flow style named by its check runs
         assert_eq!(matrix_tree(RUNS, FLOW).messages(), Vec::<String>::new());
-        // bash: a job that computes a matrix as an output, named by its name
         assert_eq!(
             matrix_tree("`build`", OUTPUT).messages(),
             Vec::<String>::new()
         );
-        // bash: a job with a matrix named by its bare name
         assert_eq!(
             matrix_tree("`build`", BLOCK).messages(),
             [
-                "README.md: required check 'build' is a job with a matrix, which reports as 'build (<values>)' — name each check run"
+                "CONTRIBUTING.md: required check 'build' is a job with a matrix, which reports as 'build (<values>)' — name each check run"
             ]
         );
-        // bash: a check run named for a job without a matrix
         assert_eq!(
             matrix_tree("`build (ubuntu-latest)`", "").messages(),
             [
-                "README.md: required check 'build (ubuntu-latest)' names a check run of 'build', which has no matrix and reports as 'build'"
+                "CONTRIBUTING.md: required check 'build (ubuntu-latest)' names a check run of 'build', which has no matrix and reports as 'build'"
             ]
         );
     }
 
-    /// Verifies: API-version-coupling-hook-defaults
     #[test]
-    fn from_v0_7_0_the_required_checks_stand_in_the_contributing_guide() {
+    fn the_required_checks_stand_in_the_contributing_guide() {
+        // A README that holds the markers stands in for no missing guide.
         let mut tree = Tree::new();
-        tree.release = Some(super::super::CONTRIBUTING_GUIDE);
+        tree.readme = Some(GUIDE_TEXT.to_owned());
+        tree.contributing = None;
         assert_eq!(
             tree.messages(),
             ["CONTRIBUTING.md: not found — the check lists cannot be compared"]
         );
-        tree.contributing = Some(README_TEXT.replace("`docs`", "`build`"));
+        tree.contributing = Some("# P\n".to_owned());
         assert_eq!(
             tree.messages(),
             [
-                "CONTRIBUTING.md: required check 'build' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports",
-                "CONTRIBUTING.md: job 'docs' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge",
-            ]
-        );
-        tree.contributing = Some(README_TEXT.to_owned());
-        tree.readme = Some("# P\n".to_owned());
-        assert_eq!(tree.messages(), Vec::<String>::new());
-        tree.release = Some(Version(0, 6, 2));
-        assert_eq!(
-            tree.messages(),
-            [
-                "README.md: no job names between the 'required-checks' markers — the required status checks are unverifiable"
-            ]
-        );
-    }
-
-    /// Verifies: API-version-coupling-hook-defaults
-    #[test]
-    fn before_v0_6_0_every_workflow_is_a_gate_and_a_check_run_is_no_name() {
-        let mut tree = matrix_tree(RUNS, BLOCK);
-        tree.release = Some(Version(0, 5, 1));
-        assert_eq!(
-            tree.messages(),
-            [
-                "README.md: job 'build' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge"
-            ]
-        );
-        let mut tree = matrix_tree("`build`", BLOCK);
-        tree.release = Some(Version(0, 5, 0));
-        assert_eq!(tree.messages(), Vec::<String>::new());
-        let mut tree = Tree::new();
-        tree.release = Some(Version(0, 5, 0));
-        tree.workflows.push(release(""));
-        tree.all = Some(format!(
-            "{ALL}# Not a gate: .github/workflows/release.yml\n"
-        ));
-        assert_eq!(
-            tree.messages(),
-            [
-                ".github/workflows/release.yml: job 'publish' runs no script under scripts/ — the local gate cannot run what it does"
+                "CONTRIBUTING.md: no job names between the 'required-checks' markers — the required status checks are unverifiable"
             ]
         );
     }
@@ -862,20 +782,18 @@ mod tests {
         assert_eq!(job_line(b"  build-1:\r"), Some(&b"build-1"[..]));
         assert_eq!(job_line(b"   build:"), None);
         assert_eq!(
-            check_names(b"`docs` `Build` ` x` `a (b)` `c ()` `d (e`", true),
+            check_names(b"`docs` `Build` ` x` `a (b)` `c ()` `d (e`"),
             [b"docs".to_vec(), b"a (b)".to_vec()]
         );
-        assert_eq!(check_names(b"`a (b)` `c`", false), [b"c".to_vec()]);
     }
 
-    // bash: a toolchain job with its commands inline and nothing in the local runner
     #[test]
     fn a_toolchain_job_with_its_commands_inline_runs_no_script() {
         let mut tree = Tree::new();
         tree.checks = Some(format!(
             "{CHECKS_YML}  build:\n    steps:\n      - uses: actions/setup-something@v1\n      - run: make test\n"
         ));
-        tree.readme = Some(README_TEXT.replace("`docs`", "`docs`, `build`"));
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `build`"));
         assert_eq!(
             tree.messages(),
             [
@@ -884,7 +802,7 @@ mod tests {
         );
     }
 
-    /// Three more cases of check 9 in the template's `scripts/test-check-docs.sh`.
+    /// A job of another workflow is no required check, and a step that sets up runs no script.
     #[test]
     fn another_workflow_and_a_setup_step_read_as_the_bash_reads_them() {
         let other = (
@@ -893,17 +811,14 @@ mod tests {
         );
         let mut tree = Tree::new();
         tree.workflows.push(other.clone());
-        // bash: another workflow that runs a script the local runner runs, its job not required
         assert_eq!(tree.messages(), Vec::<String>::new());
-        tree.readme = Some(README_TEXT.replace("`docs`", "`docs`, `lint`"));
-        // bash: a required check that is a job of another workflow than checks.yml
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `lint`"));
         assert_eq!(
             tree.messages(),
             [
-                "README.md: required check 'lint' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports"
+                "CONTRIBUTING.md: required check 'lint' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports"
             ]
         );
-        // bash: a toolchain job that runs the build script after a setup step
         let mut tree = Tree::new();
         tree.checks = Some(
             "jobs:\n  docs:\n    steps:\n      - uses: actions/checkout@v5\n      - run: bash scripts/check-docs.sh\n"

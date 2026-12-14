@@ -11,12 +11,10 @@ use regex::bytes::{Regex, RegexBuilder};
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The sensor, from the release `nuc` ports first: it reports alike in every release from it on.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "plan-frontier",
-    since: Version(0, 5, 0),
     changes: &[],
     reasons: &["ticket", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };

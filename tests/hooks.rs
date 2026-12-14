@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-with-sense API-hook-contract-keyed-shims
-//! Verifies: API-version-coupling-hook-defaults
+//! Verifies: API-releases-decided-from-v0-11
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -8,8 +8,8 @@
 //! and runs a real `git commit` or `git merge`. The shim refuses every answer it does not name, a
 //! missing `nuc` included, runs the hook's check only on 3 and the documentation check of
 //! `pre-commit` only on 4, and refuses a red or unrunnable check; `nuc hook` refuses a commit and a
-//! merge on `main` at its ref, and from v0.11.0 on a `feat/` branch, answers 4 from v0.9.0 on a
-//! commit that concludes no merge, and runs no script itself. Every
+//! merge on `main` and on a `feat/` branch at its ref, answers 4 on a commit that concludes no
+//! merge, and runs no script itself, on a tree of a release before v0.11.0 as on v0.11.0. Every
 //! shim stops without `nuc`, with a `nuc` older than `nuc.toml` requires, on a panic, and where git
 //! names no work tree, and decides with no bash on the `PATH` (G-5, Q-4). Without
 //! `nuc.toml` every `hook/` rule is on; with one, its list governs and it is read fail closed. A
@@ -376,17 +376,18 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// The shim of a release before v0.9.0 knows 0 and 3 alone: on such a tree `nuc hook pre-commit`
-// answers as before, so that shim runs what it ran before.
+// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11
+// §11): `nuc hook pre-commit` answers 4 on it as on v0.11.0, though the bash hooks of v0.8.1 and
+// earlier ran no documentation check on a commit.
 #[test]
-fn pre_commit_answers_4_from_v0_9_0_on_a_commit_that_concludes_no_merge_and_0_before() {
-    for (readme, code) in [
-        (Some("v0.9.0"), 4),
-        (Some("v0.11.0"), 4),
-        (Some("unreleased"), 4),
-        (None, 4),
-        (Some("v0.8.1"), 0),
-        (Some("v0.6.1"), 0),
+fn pre_commit_answers_4_on_a_commit_that_concludes_no_merge_whatever_release_the_tree_names() {
+    for readme in [
+        Some("v0.11.0"),
+        Some("unreleased"),
+        None,
+        Some("v0.10.0"),
+        Some("v0.8.1"),
+        Some("v0.4.0"),
     ] {
         let fixture = shimmed(&format!("hooks-answer-docs-{}", readme.unwrap_or("none")));
         fixture.git(&["switch", "-q", "-c", "feature"]);
@@ -394,7 +395,7 @@ fn pre_commit_answers_4_from_v0_9_0_on_a_commit_that_concludes_no_merge_and_0_be
         if let Some(release) = readme {
             fixture.write("README.md", &carrying(release));
         }
-        assert_eq!(decide(&fixture).status.code(), Some(code), "{readme:?}");
+        assert_eq!(decide(&fixture).status.code(), Some(4), "{readme:?}");
     }
     let fixture = shimmed("hooks-answer-docs-absent");
     fixture.git(&["switch", "-q", "-c", "feature"]);
@@ -417,7 +418,7 @@ fn pre_commit_answers_4_from_v0_9_0_on_a_commit_that_concludes_no_merge_and_0_be
 }
 
 #[test]
-fn from_v0_11_0_a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_ref() {
+fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_ref() {
     let fixture = shimmed("hooks-feat-merge");
     docs(&fixture, 0);
     merging(&fixture);
@@ -433,15 +434,20 @@ fn from_v0_11_0_a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_r
         both(&output)
     );
     assert!(both(&output).contains(" [hook/merge-on-feat:feat]"));
-    let fixture = shimmed("hooks-feat-merge-v0-10-0");
+    // A tree of v0.8.1, whose bash hook let the merge pass, is decided as v0.11.0.
+    let fixture = shimmed("hooks-feat-merge-v0-8-1");
     docs(&fixture, 0);
     merging(&fixture);
     fixture.git(&["switch", "-q", "-c", "feat/x", "main"]);
-    fixture.write("README.md", &carrying("v0.10.0"));
+    fixture.write("README.md", &carrying("v0.8.1"));
     let output = git_hooked(&fixture, Some(&built()), &[], MERGE);
     assert!(
-        output.status.success(),
-        "a merge on feat/x on v0.10.0: {}",
+        !output.status.success(),
+        "a merge on feat/x on v0.8.1 passed"
+    );
+    assert!(
+        both(&output).contains(" [hook/merge-on-feat:feat]"),
+        "{}",
         both(&output)
     );
 
@@ -1243,7 +1249,6 @@ fn set_mtime(path: &Path, at: std::time::SystemTime) {
 }
 
 /// Whether the push ran the checks: it fails with their line.
-#[cfg(unix)]
 fn ran_the_checks(output: &Output) -> bool {
     !output.status.success() && both(output).contains("check output")
 }
@@ -1521,8 +1526,6 @@ fn a_canary_token_shows_in_no_push_output_and_not_in_the_record() {
         "hooks-push-token",
         "echo \"check output for the test\"\nexit 0",
     );
-    // A release before v0.9.0, whose hook gives the notice on drafts.
-    fixture.write("README.md", "# X\n\n- **Template release:** v0.8.1\n");
     fixture.write("docs/adr/draft-x.md", "");
     fixture.commit("draft");
     fixture.git(&[
@@ -1533,11 +1536,6 @@ fn a_canary_token_shows_in_no_push_output_and_not_in_the_record() {
     let before = snapshot(fixture.root());
     let output = git_hooked(&fixture, Some(&built()), &TOKEN_VARS, PUSH);
     assert!(output.status.success(), "{}", both(&output));
-    assert!(
-        both(&output).contains("carries 1 draft ADR(s)"),
-        "{}",
-        both(&output)
-    );
     assert!(!both(&output).contains(TOKEN), "{}", both(&output));
     let written: Vec<_> = snapshot(fixture.root())
         .into_iter()
@@ -1600,41 +1598,27 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
+/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11 §11): not
+/// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
+/// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]
-fn a_readme_that_cannot_be_read_refuses_no_push() {
-    let fixture = pushing("hooks-push-readme", "exit 0");
-    fixture.write("README.md", "# X\0\n\n- **Template release:** v0.6.1\n");
-    fixture.commit("readme");
-    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(output.status.success(), "{}", both(&output));
-    fixture.write("docs/adr/draft-x.md", "");
-    fixture.commit("draft");
-    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(output.status.success(), "{}", both(&output));
-    assert!(
-        !both(&output).contains("draft ADR"),
-        "an unreadable README is decided as the newest release, which gives no notice on drafts: \
-         {}",
-        both(&output)
-    );
-}
-
-/// A release before v0.5.0 is decided as v0.5.0. No hook tells v0.4.0 from v0.5.0 today, so this
-/// holds what can be seen: such a release is decided, not refused and not taken as the newest.
-#[test]
-fn a_release_before_the_earliest_is_decided_as_the_earliest() {
-    let fixture = pushing("hooks-push-early", "exit 0");
-    fixture.write("README.md", "# X\n\n- **Template release:** v0.4.0\n");
-    fixture.commit("readme");
-    fixture.write("docs/adr/draft-x.md", "");
-    fixture.commit("draft");
-    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(output.status.success(), "{}", both(&output));
-    assert!(
-        both(&output).contains("(README, Integration branches, step 7)."),
-        "a release before v0.5.0 words the notice as v0.5.0 does: {}",
-        both(&output)
-    );
+fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
+    for release in ["v0.4.0", "v0.8.1", "v0.10.0"] {
+        let fixture = pushing(
+            &format!("hooks-push-early-{release}"),
+            "echo \"check output for the test\"\nexit 1",
+        );
+        fixture.write("README.md", &carrying(release));
+        fixture.write("docs/adr/draft-x.md", "");
+        fixture.commit("draft");
+        let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+        assert!(ran_the_checks(&output), "{release}: {}", both(&output));
+        assert!(
+            !both(&output).contains("draft ADR"),
+            "{release} gives the notice on drafts: {}",
+            both(&output)
+        );
+    }
 }
 
 /// `nuc hook reference-transaction prepared` in the fixture, with the updates given.

@@ -20,7 +20,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   ([NUC-releases-are-semver-tags §4](adr/NUC-releases-are-semver-tags.md)).
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
-  ([API-version-coupling-hook-defaults](adr/API-version-coupling-hook-defaults.md)).
+  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)).
 - **check** — A mechanical test of a repository's tree or history that fails a commit, a push, or
   CI on a finding.
 - **sensor** — A mechanical reading of a repository that reports what it counts and fails on
@@ -43,7 +43,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **variant** — An edit to a copy of a corpus tree, listed in `tests/parity/variants.tsv` with the
   trees it is for, that makes a ported rule fire, so that the parity harness compares bash and
   `nuc` on a finding and not only on a clean tree
-  ([TEST-parity-harness](adr/TEST-parity-harness.md)).
+  ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
   ([NUC-base-is-fixed §2](adr/NUC-base-is-fixed.md)). Not the base of a diff or a rebase in git,

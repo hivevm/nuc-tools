@@ -1,5 +1,5 @@
 # The blob of each copy under tests/tables/ at the tag of the template release it was copied
-# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-table-cases):
+# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-alone):
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
 
 v0.12.0 cfddeb38978fba978e05040ec05e2480df941389 check-docs-record.txt

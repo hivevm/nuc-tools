@@ -1,11 +1,13 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-version-coupling-hook-defaults
+//! Verifies: API-releases-decided-from-v0-11
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
 //! changed reads the release the tree carries, and `rules::RELEASES` knows each release it changed
 //! at, unless its row gives the reason it checks some or every release alike. The releases a reason
-//! covers stand in a field of their own before it, "-" for every release of the row.
+//! covers stand in a field of their own before it, "-" for every release of the row. A rule reads
+//! the release only for a change from v0.11.0 on, the earliest release `nuc` decides, and no row
+//! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
 //! Verifies: API-sensor-cores-ask-the-shell
@@ -98,7 +100,8 @@ fn rows(table: &str) -> Vec<Row<'_>> {
                 fields.len()
             );
             let changed = match fields[3] {
-                "-" => Vec::new(),
+                // A check the template dropped before the earliest pinned release changed at none.
+                "-" | "gone" => Vec::new(),
                 list => list.split(',').collect(),
             };
             Row {
@@ -119,8 +122,9 @@ fn rows(table: &str) -> Vec<Row<'_>> {
 }
 
 /// What the table says against the rules: a rule without a row or with two, a row of no rule, a
-/// release that is none, a malformed reason, a reason for a release the row does not list, and a
-/// rule whose check changed at a release no reason covers that does not read the release.
+/// release that is none or before the earliest the rules know, a malformed reason, a reason for a
+/// release the row does not list, a rule whose check changed at a release no reason covers that
+/// does not read the release, and a rule that reads it though no such change asks it to.
 fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<String> {
     let rows: Vec<Row> = rows(table)
         .into_iter()
@@ -161,6 +165,12 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
         for release in &row.changed {
             match release.strip_prefix('v').and_then(Version::parse) {
                 None => found.push(format!("{}: '{release}' is no release", row.rule)),
+                Some(version) if known.first().is_some_and(|&earliest| version < earliest) => {
+                    found.push(format!(
+                        "{}: it names {release}, before the earliest release the rules know",
+                        row.rule
+                    ));
+                }
                 Some(version) if uncovered.contains(release) && !known.contains(&version) => {
                     found.push(format!(
                         "{}: its check changed at {release}, which rules::RELEASES does not know",
@@ -170,11 +180,19 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
                 Some(_) => {}
             }
         }
-        if !uncovered.is_empty() && !rule.reads.contains(&Input::Release) {
+        let reads = rule.reads.contains(&Input::Release);
+        if !uncovered.is_empty() && !reads {
             found.push(format!(
                 "{}: its check changed at {}, and it reads no release",
                 row.rule,
                 uncovered.join(", ")
+            ));
+        }
+        if uncovered.is_empty() && reads {
+            found.push(format!(
+                "{}: it reads the release, and its check changed at no release a reason leaves \
+                 uncovered",
+                row.rule
             ));
         }
     }
@@ -187,16 +205,25 @@ fn every_rule_whose_check_changed_reads_the_release() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
+/// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
+/// change from v0.11.0 on (API-releases-decided-from-v0-11 §5, §6).
+#[test]
+fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
+    assert_eq!(rules::RELEASES.first(), Some(&Version(0, 11, 0)));
+    assert!(rules::RELEASES.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
 /// What the table says against the sensors: a sensor without a row or with two, a row of no
 /// sensor, a release a reason covers that the row does not list, and a release its report changes
-/// at that is not one the sensor reports by, or the other way round.
-fn sensor_disagreements(table: &str) -> Vec<String> {
+/// at that is not one the sensor reports by, or the other way round, or at or before the earliest
+/// release `nuc` decides.
+fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
     let rows: Vec<Row> = rows(table)
         .into_iter()
         .filter(|row| row.rule.starts_with("sense/"))
         .collect();
     let mut found = Vec::new();
-    for sensor in sense::ALL {
+    for sensor in sensors {
         let id = format!("sense/{}", sensor.name);
         let n = rows.iter().filter(|row| row.rule == id).count();
         if n != 1 {
@@ -204,7 +231,8 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
         }
     }
     for row in &rows {
-        let Some(sensor) = sense::find(&row.rule["sense/".len()..]) else {
+        let name = &row.rule["sense/".len()..];
+        let Some(sensor) = sensors.iter().find(|sensor| sensor.name == name) else {
             found.push(format!("{}: a row of no sensor of nuc", row.rule));
             continue;
         };
@@ -237,7 +265,16 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
             }
         }
         for release in sensor.changes {
-            if !reported.contains(release) {
+            // A change at or before the earliest release `nuc` decides shows on no tree it decides,
+            // and the sensor knows no behaviour before it (API-releases-decided-from-v0-11 §5).
+            if *release <= rules::RELEASES[0] {
+                found.push(format!(
+                    "{}: the sensor reports by v{release}, at or before v{}, the earliest release \
+                     nuc decides",
+                    row.rule,
+                    rules::RELEASES[0]
+                ));
+            } else if !reported.contains(release) {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at which the row says its report did \
                      not change",
@@ -251,22 +288,38 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
 
 #[test]
 fn every_sensor_reports_by_the_releases_its_report_changed_at() {
-    let found = sensor_disagreements(TABLE);
+    let found = sensor_disagreements(TABLE, sense::ALL);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 #[test]
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
-    let table = "sense/revision-due\ts\t-\tv0.6.2,v0.8.0\nsense/nothing\ts\t-\t-\n";
-    let found = sensor_disagreements(table).join("\n");
+    let table = "sense/plain-rules\ts\t-\tv0.12.0\nsense/nothing\ts\t-\t-\n";
+    let found = sensor_disagreements(table, sense::ALL).join("\n");
     assert!(
-        found.contains("v0.8.0, which the sensor does not report by"),
+        found.contains("v0.12.0, which the sensor does not report by"),
         "{found}"
     );
-    assert!(found.contains("reports by v0.9.0"), "{found}");
+    assert!(found.contains("reports by v0.11.1"), "{found}");
     assert!(
         found.contains("sense/nothing: a row of no sensor"),
         "{found}"
+    );
+    // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
+    let early = [sense::Sensor {
+        name: "early",
+        changes: &[Version(0, 10, 0), Version(0, 11, 0)],
+        reasons: &[],
+    }];
+    let found = sensor_disagreements("sense/early\ts\t-\t-\n", &early);
+    assert_eq!(
+        found,
+        [
+            "sense/early: the sensor reports by v0.10.0, at or before v0.11.0, the earliest \
+             release nuc decides",
+            "sense/early: the sensor reports by v0.11.0, at or before v0.11.0, the earliest \
+             release nuc decides",
+        ]
     );
 }
 
@@ -309,20 +362,57 @@ fn a_rule_whose_check_changed_and_that_reads_no_release_fails_and_is_named() {
     );
     assert_eq!(
         disagreements(
-            "docs/x\ts.sh\tf\t-\tv0.6.1\tbecause\ndocs/y\ts.sh\tg\t-\n",
+            "docs/x\ts.sh\tf\t-\tv0.6.1\tbecause\ndocs/y\ts.sh\tg\tv0.6.0\n",
             &all,
             &known
         ),
         ["docs/x: its reason covers v0.6.1, which the row does not list"]
     );
-    let listed = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\tv0.6.1,v0.6.0\tbecause\ndocs/y\ts.sh\tg\t-\n";
+    let listed =
+        "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\tv0.6.1,v0.6.0\tbecause\ndocs/y\ts.sh\tg\tv0.6.0\n";
     assert_eq!(disagreements(listed, &all, &known), Vec::<String>::new());
     let prose = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t-\tv0.6.1 moved a pattern: so every release is alike\n\
-                 docs/y\ts.sh\tg\t-\n";
+                 docs/y\ts.sh\tg\tv0.6.0\n";
     assert_eq!(disagreements(prose, &all, &known), Vec::<String>::new());
     assert_eq!(
-        disagreements("docs/y\ts.sh\tg\t-\ndocs/z\ts.sh\th\t-\n", &all, &known),
+        disagreements(
+            "docs/y\ts.sh\tg\tv0.6.0\ndocs/z\ts.sh\th\t-\n",
+            &all,
+            &known
+        ),
         ["docs/x: 0 rows, not one", "docs/z: a row of no rule of nuc"]
+    );
+}
+
+#[test]
+fn a_rule_that_reads_the_release_for_no_change_and_a_release_before_the_earliest_are_named() {
+    let (all, known) = two_rules();
+    assert_eq!(
+        disagreements("docs/x\ts.sh\tf\t-\ndocs/y\ts.sh\tg\t-\n", &all, &known),
+        [
+            "docs/y: it reads the release, and its check changed at no release a reason leaves uncovered"
+        ]
+    );
+    assert_eq!(
+        disagreements(
+            "docs/x\ts.sh\tf\t-\ndocs/y\ts.sh\tg\tv0.6.0\tv0.6.0\tbecause\n",
+            &all,
+            &known
+        ),
+        [
+            "docs/y: it reads the release, and its check changed at no release a reason leaves uncovered"
+        ]
+    );
+    assert_eq!(
+        disagreements(
+            "docs/x\ts.sh\tf\tv0.5.9\t-\tbecause\ndocs/y\ts.sh\tg\tv0.5.9,v0.6.0\n",
+            &all,
+            &known
+        ),
+        [
+            "docs/x: it names v0.5.9, before the earliest release the rules know",
+            "docs/y: it names v0.5.9, before the earliest release the rules know",
+        ]
     );
 }
 
@@ -344,7 +434,7 @@ fn a_malformed_row_covers_nothing_and_is_named() {
         ("", ""),
     ] {
         let table =
-            format!("docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t{field}\tbecause\ndocs/y\ts.sh\tg\t-\n");
+            format!("docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t{field}\tbecause\ndocs/y\ts.sh\tg\tv0.6.0\n");
         let mut expected = vec![format!(
             "docs/x: its covered releases '{field}' name '{bad}', which is no release"
         )];
@@ -379,19 +469,20 @@ fn a_malformed_row_covers_nothing_and_is_named() {
             "its reason opens with a list of releases, which belong in the field before it",
         ),
     ] {
-        let table = format!("docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t-\t{reason}\ndocs/y\ts.sh\tg\t-\n");
+        let table =
+            format!("docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t-\t{reason}\ndocs/y\ts.sh\tg\tv0.6.0\n");
         let mut expected = vec![format!("docs/x: {what}")];
         expected.extend(uncovered.iter().cloned());
         assert_eq!(disagreements(&table, &all, &known), expected, "{reason}");
     }
-    let five = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\tv0.6.1: because\ndocs/y\ts.sh\tg\t-\n";
+    let five = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\tv0.6.1: because\ndocs/y\ts.sh\tg\tv0.6.0\n";
     let mut expected = vec![
         "docs/x: 5 fields, where a reason needs the releases it covers in the field before it"
             .to_owned(),
     ];
     expected.extend(uncovered.iter().cloned());
     assert_eq!(disagreements(five, &all, &known), expected);
-    let seven = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t-\tbecause\textra\ndocs/y\ts.sh\tg\t-\n";
+    let seven = "docs/x\ts.sh\tf\tv0.6.0,v0.6.1\t-\tbecause\textra\ndocs/y\ts.sh\tg\tv0.6.0\n";
     let mut expected = vec![
         "docs/x: 7 fields, where a reason needs the releases it covers in the field before it"
             .to_owned(),

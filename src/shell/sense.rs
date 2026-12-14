@@ -29,7 +29,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     };
     // `--repo` names the repository, as for every command; the bash's `--root` is refused, and so
     // is every other argument that reads as an option but the `--require` of `action-refs` and
-    // `plain-rules`, as the bash of v0.10.0 on refuses them. `binding-adrs` and `review-binding`
+    // `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding`
     // read their own options first, and refuse the rest by `sense::positional`, as the dispatch
     // below does for `tests-kept` and `plain-rules`.
     let takes_require = [action_refs::SENSOR.name, plain_rules::SENSOR.name].contains(&name);
@@ -93,23 +93,20 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         });
     }
     if sensor.name == binding_adrs::SENSOR.name {
-        let parsed = binding_adrs::parse(args, release).ok_or_else(super::usage)?;
-        let report =
-            binding_adrs(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
+        let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
+        let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
         write_report(&report)?;
         return Ok(PASSED);
     }
     if sensor.name == review_binding::SENSOR.name {
-        let parsed = review_binding::parse(args, release).ok_or_else(super::usage)?;
-        let report =
-            review_binding(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
+        let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
+        let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
         write_report(&report)?;
         return Ok(PASSED);
     }
     if sensor.name == plain_rules::SENSOR.name {
         let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
-        let positional = sense::positional(rest, 2, release >= plain_rules::ARGUMENTS)
-            .ok_or_else(super::usage)?;
+        let positional = sense::positional(rest, 2).ok_or_else(super::usage)?;
         let args = [flag, positional].concat();
         let outcome = plain_rules(&tree, release, &args).map_err(|refusal| refusal.to_string())?;
         write_report(&outcome.report)?;
@@ -120,11 +117,10 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let report = match (sensor.name, args) {
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
-        ("revision-due", []) => revision_due(&tree, release),
+        ("revision-due", []) => revision_due(&tree),
         ("tests-kept", _) => {
-            let change = sense::positional(args, 2, release >= tests_kept::ARGUMENTS)
-                .ok_or_else(super::usage)?;
-            tests_kept(&tree, release, change)
+            let change = sense::positional(args, 2).ok_or_else(super::usage)?;
+            tests_kept(&tree, change)
         }
         _ => return Err(super::usage()),
     }
@@ -204,7 +200,7 @@ fn action_refs(
 /// What `revision-due` needs: the overview where it is a file, the commit that set the date, the
 /// count of the changes outside `docs/` since, and where the revision is due, the entries they
 /// touched that still exist; git asked as the bash asks it.
-fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
+fn revision_due(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refuse = |reason| {
         move |message: String| Refusal {
             sensor: revision_due::SENSOR.name,
@@ -221,14 +217,14 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
     } else {
         None
     };
-    let line = revision_due::read(overview.as_deref(), release)?;
+    let line = revision_due::read(overview.as_deref())?;
     let root = &tree.root;
     let head = git::probe(root, &["rev-parse", "--verify", "-q", "HEAD"]).map_err(undecided)?;
     let range = match (&head, &line.date) {
         (None, _) => None,
         (Some(_), None) => Some("HEAD".to_owned()),
         (Some(_), Some(date)) => {
-            let pattern = revision_due::anchor_pattern(date, release);
+            let pattern = revision_due::anchor_pattern(date);
             let pattern = String::from_utf8(pattern).expect("the date is ASCII");
             // A textconv driver on the overview has the bash's `-G` search what it prints.
             let drivers = diff_drivers(root, revision_due::SENSOR.name)?;
@@ -260,7 +256,7 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
         }
     };
     let Some(range) = range else {
-        return Ok(revision_due::report(&line, 0, &[], release));
+        return Ok(revision_due::report(&line, 0, &[]));
     };
     let outside_docs = ["--", ".", ":(exclude)docs"];
     let mut args = vec!["rev-list", "--count", "--no-merges", range.as_str()];
@@ -271,7 +267,7 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
         .parse()
         .map_err(|_| undecided(format!("git rev-list --count wrote '{}'", count.trim_end())))?;
     if !revision_due::is_due(&line, count) {
-        return Ok(revision_due::report(&line, count, &[], release));
+        return Ok(revision_due::report(&line, count, &[]));
     }
     let mut args = vec![
         "log",
@@ -286,7 +282,7 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
         .into_iter()
         .filter(|(_, entry)| exists(root, revision_due::scope_path(entry)))
         .collect();
-    Ok(revision_due::report(&line, count, &scopes, release))
+    Ok(revision_due::report(&line, count, &scopes))
 }
 
 /// The change a sensor reads, as `resolve_change` resolves it: the base and the head as named,
@@ -368,9 +364,8 @@ fn git_refusal(sensor: &'static str) -> impl Fn(String) -> Refusal + Copy {
 
 /// What `tests-kept` needs, given the base and the head it reads: the change, its deletions and
 /// renames, and its diff without the paths that carry the markers as data; git asked as the bash
-/// of the release asks it, and never through a textconv driver or an external diff of the
-/// repository (Q-7).
-fn tests_kept(tree: &Tree, release: config::Version, change: &[&str]) -> Result<Vec<u8>, Refusal> {
+/// asks it, and never through a textconv driver or an external diff of the repository (Q-7).
+fn tests_kept(tree: &Tree, change: &[&str]) -> Result<Vec<u8>, Refusal> {
     let (base, head) = (change.first().copied(), change.get(1).copied());
     let root = &tree.root;
     let sensor = tests_kept::SENSOR.name;
@@ -400,17 +395,13 @@ fn tests_kept(tree: &Tree, release: config::Version, change: &[&str]) -> Result<
         &["--name-status", "-M", "--diff-filter=DR", &base, &head],
     )
     .map_err(undecided)?;
-    let config: &[&str] = if release >= tests_kept::BY_EXTENSION {
-        &["core.quotePath=false"]
-    } else {
-        &[]
-    };
     let mut args = vec!["-U0", "--no-color", &base, &head, "--", "."];
     args.extend(tests_kept::LEFT_OUT);
-    let diff = git::diff(root, config, git::Diff::Diff, &args).map_err(undecided)?;
+    let diff =
+        git::diff(root, &["core.quotePath=false"], git::Diff::Diff, &args).map_err(undecided)?;
     refuse_driven_markers(root, &base, &head, &diff)?;
     let mut findings = tests_kept::removals(&name_status);
-    findings.extend(tests_kept::markers(&diff, release)?);
+    findings.extend(tests_kept::markers(&diff)?);
     Ok(tests_kept::report(
         &commit(&base, true)?,
         &commit(&head, true)?,
@@ -450,15 +441,10 @@ fn plain_rules(
     let sensor = plain_rules::SENSOR.name;
     let undecided = git_refusal(sensor);
     let (require, args) = match args {
-        ["--require", rest @ ..] if release >= plain_rules::REQUIRE => (true, rest),
+        ["--require", rest @ ..] => (true, rest),
         rest => (false, rest),
     };
     let (base, head) = (args.first().copied(), args.get(1).copied());
-    // Before `REQUIRE` the bash reads `--require` as its base, which names no commit; nuc hands
-    // git no argument that reads as an option.
-    if let Some(option) = base.filter(|base| base.starts_with('-')) {
-        return Err(change::unresolved(sensor, option));
-    }
     let change = match resolve_change(root, sensor, plain_rules::LABEL, base, head)? {
         Ok(change) => change,
         Err(report) => {
@@ -478,7 +464,7 @@ fn plain_rules(
     } else {
         format!("{}..{}", short(&change.base)?, short(&change.head)?)
     };
-    let files = rule_files(tree, release, &change)?;
+    let files = rule_files(tree, &change)?;
     let glossary = change_file(tree, &change, "docs/GLOSSARY.md")?.unwrap_or_default();
     let index = if release >= plain_rules::TOKENS {
         change_file(tree, &change, "docs/adr/README.md")?.unwrap_or_default()
@@ -653,14 +639,11 @@ fn refuse_moved_submodule(
 
 /// A file of rules under an active driver is not decided: the bash's git reads it through the
 /// filter, nuc's would read it raw, and the two can tell another change.
-fn refuse_filtered_rule_files(
-    filters: &git::Filters,
-    release: config::Version,
-) -> Result<(), Refusal> {
+fn refuse_filtered_rule_files(filters: &git::Filters) -> Result<(), Refusal> {
     match filters
         .paths
         .iter()
-        .find(|path| plain_rules::is_rule_file(path, release))
+        .find(|path| plain_rules::is_rule_file(path))
     {
         Some(path) => Err(Refusal {
             sensor: plain_rules::SENSOR.name,
@@ -697,25 +680,15 @@ fn untracked(root: &Path, change: &Change, sensor: &'static str) -> Result<Vec<u
 /// and `--require` can pass where the bash fails. That needs an old side, a path the change deletes
 /// or renames, and on the new side both a file of rules and a path under an active filter; a
 /// modified path is no candidate. Both listings name the same paths on either side, since whether
-/// a path is added or deleted does not depend on its content. Before `REQUIRE`, which finds no
-/// renames, nothing is paired.
-fn refuse_filtered_renames(
-    diff: &[u8],
-    filters: &git::Filters,
-    release: config::Version,
-) -> Result<(), Refusal> {
-    if release < plain_rules::REQUIRE {
-        return Ok(());
-    }
+/// a path is added or deleted does not depend on its content.
+fn refuse_filtered_renames(diff: &[u8], filters: &git::Filters) -> Result<(), Refusal> {
     let listing = plain_rules::new_sides(diff);
     if !listing.sources {
         return Ok(());
     }
     let added = listing.added;
     let filtered = added.iter().find(|path| filters.paths.contains(*path));
-    let rules = added
-        .iter()
-        .any(|path| plain_rules::is_rule_file(path, release));
+    let rules = added.iter().any(|path| plain_rules::is_rule_file(path));
     match filtered {
         Some(path) if rules => Err(Refusal {
             sensor: plain_rules::SENSOR.name,
@@ -730,18 +703,14 @@ fn refuse_filtered_renames(
     }
 }
 
-/// The files of rules the change touches, as `rule_stream` of the release lists them, each with its
-/// text and the lines the change adds: every line of an untracked file, else the lines of its diff.
-/// A file is read only where the change adds a line to it, as the bash reads it. git is asked as
-/// the bash of the release asks it, but never through a textconv driver, an external diff, or a
+/// The files of rules the change touches, as `rule_stream` lists them, each with its text and the
+/// lines the change adds: every line of an untracked file, else the lines of its diff. A file is
+/// read only where the change adds a line to it, as the bash reads it. git is asked as the bash
+/// asks it, renames found, but never through a textconv driver, an external diff, or a
 /// filter of the repository or of a submodule (Q-7): the diffs of a change that ends in the
 /// working tree neutralize every filter driver, refuse a file of rules under one, and leave
 /// submodules out, whose own filters git would run to tell whether they are dirty.
-fn rule_files(
-    tree: &Tree,
-    release: config::Version,
-    change: &Change,
-) -> Result<Vec<plain_rules::RuleFile>, Refusal> {
+fn rule_files(tree: &Tree, change: &Change) -> Result<Vec<plain_rules::RuleFile>, Refusal> {
     let root = &tree.root;
     let sensor = plain_rules::SENSOR.name;
     let undecided = git_refusal(sensor);
@@ -749,16 +718,11 @@ fn rule_files(
     if !change.worktree {
         refs.push(&change.head);
     }
-    let (listing, renames) = if release >= plain_rules::REQUIRE {
-        ("--name-status", "-M")
-    } else {
-        ("--name-only", "--no-renames")
-    };
     let mut submodules = Vec::new();
     let filters = if change.worktree {
         submodules.push("--ignore-submodules=all");
         let filters = neutralized_filters(root, sensor)?;
-        refuse_filtered_rule_files(&filters, release)?;
+        refuse_filtered_rule_files(&filters)?;
         Some(filters)
     } else {
         None
@@ -772,20 +736,20 @@ fn rule_files(
     let mut config = vec!["core.quotePath=false"];
     config.extend(&unfiltered);
     let mut args = submodules.clone();
-    args.extend([listing, renames]);
+    args.extend(["--name-status", "-M"]);
     args.extend(&refs);
     let diff = git::diff(root, &config, git::Diff::Diff, &args).map_err(undecided)?;
     if let Some(filters) = &filters {
-        refuse_filtered_renames(&diff, filters, release)?;
+        refuse_filtered_renames(&diff, filters)?;
     }
     let untracked = untracked(root, change, sensor)?;
     let mut options = submodules.clone();
-    options.extend(["--no-color", "-U0", renames]);
+    options.extend(["--no-color", "-U0", "-M"]);
     options.extend(&refs);
     let mut drivers = None;
     let mut files = Vec::new();
-    for (path, from) in plain_rules::listed(&diff, &untracked, release) {
-        if !plain_rules::is_rule_file(&path, release) {
+    for (path, from) in plain_rules::listed(&diff, &untracked) {
+        if !plain_rules::is_rule_file(&path) {
             continue;
         }
         let path = spelled_for(sensor, &path)?;
@@ -875,20 +839,16 @@ fn rule_file_added(
     plain_rules::added_lines(&diff)
 }
 
-/// What `binding-adrs` needs: the paths named, or the change and the paths it touches; the ADRs
-/// and the index as the change has them, where the report reads them; and, for a file named with
-/// checks of its own, the file and its diff. git is asked as the bash of the release asks it, but
+/// What `binding-adrs` needs: the paths named, or the change and the paths it touches; the ADRs as
+/// the change has them, where the report reads them; and, for a file named with checks of its own,
+/// the file and its diff. git is asked as the bash asks it, but
 /// never through a textconv driver, an external diff, or a filter of the repository or of a
 /// submodule (Q-7). Where the change ends in the working tree, the diffs neutralize every filter
 /// driver of the repository and of each submodule checked out, whose status git asks under those
 /// keys, and a path under a filter there that is stat-dirty or racily clean is not decided, since
 /// the bash's git hashes it through the filter. A submodule not checked out is read under the
 /// repository's own `ignore` settings, as the bash's git reads it.
-fn binding_adrs(
-    tree: &Tree,
-    release: config::Version,
-    args: &binding_adrs::Args,
-) -> Result<Vec<u8>, Refusal> {
+fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refusal> {
     let root = &tree.root;
     let sensor = binding_adrs::SENSOR.name;
     let undecided = git_refusal(sensor);
@@ -931,21 +891,16 @@ fn binding_adrs(
             },
         )
     };
-    let adrs = if binding_adrs::reads_adrs(&listing, args.sections, release) {
-        adrs_of(tree, &change, release)?
+    let adrs = if binding_adrs::reads_adrs(&listing, args.sections) {
+        adrs_of(tree, &change)?
     } else {
         Vec::new()
     };
-    let index = if binding_adrs::reads_index(args.sections, release) {
-        shown(tree, &change, binding_adrs::INDEX)?
-    } else {
-        Vec::new()
-    };
-    let record = binding_adrs::Record { adrs, index };
+    let record = binding_adrs::Record { adrs };
     // The file and the diff of each path the bash runs `checked` on, read before the report.
     let mut drivers = None;
     let mut diffs = binding_adrs::Diffs::new();
-    for path in binding_adrs::checked_paths(release, &listing, &record) {
+    for path in binding_adrs::checked_paths(&listing, &record) {
         // The hunks of a file named with checks decide whether it binds.
         let drivers = cached(&mut drivers, root, sensor)?;
         refuse_driven(root, sensor, drivers, &[&path], false)?;
@@ -961,7 +916,7 @@ fn binding_adrs(
         refuse_moved_submodule(sensor, drivers, &diff)?;
         diffs.insert(path, binding_adrs::Diffed { file, diff });
     }
-    binding_adrs::report(release, args.sections, &listing, &record, &diffs)
+    binding_adrs::report(args.sections, &listing, &record, &diffs)
 }
 
 /// The paths a change touches, as `git diff --name-only --no-renames` names them unquoted under
@@ -1069,20 +1024,16 @@ fn refuse_filtered_dirty(repo: &Path, shown: &Path, filters: &git::Filters) -> R
 }
 
 /// The ADR files as the change has them, as `adr_list` lists them, with their bytes: in the
-/// working tree each regular file directly in `docs/adr/` whose name the release's glob matches
+/// working tree each regular file directly in `docs/adr/` whose name the bash's glob matches
 /// and holds no newline, as `find -type f` lists them, in byte order; else each the head lists
 /// there, as `ADR_FILE_RE` matches the lines of `git ls-tree`. A file that is no blob at the head
 /// reads as empty.
-fn adrs_of(
-    tree: &Tree,
-    change: &Change,
-    release: config::Version,
-) -> Result<Vec<binding_adrs::Adr>, Refusal> {
+fn adrs_of(tree: &Tree, change: &Change) -> Result<Vec<binding_adrs::Adr>, Refusal> {
     let sensor = binding_adrs::SENSOR.name;
     let paths: Vec<String> = if change.worktree {
         let dir = tree.root.join(binding_adrs::DIR);
         let names = tree
-            .regular_files(&dir, &|name| binding_adrs::is_adr_name(name, release))
+            .regular_files(&dir, &|name| crate::adr::is_category_name(name))
             .map_err(|message| Refusal {
                 sensor,
                 reason: "file",
@@ -1107,7 +1058,7 @@ fn adrs_of(
             ],
         )
         .map_err(git_refusal(sensor))?;
-        binding_adrs::listed_adrs(&ls_tree, release)
+        binding_adrs::listed_adrs(&ls_tree)
             .iter()
             .map(|path| spelled_for(sensor, path))
             .collect::<Result<_, _>>()?
@@ -1170,12 +1121,8 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
 
 /// What `review-binding` needs: the hand-off, a file named from where `nuc` runs, as the bash names
 /// it from where it runs, refused before the change is resolved where it is no file; and git asked
-/// as the bash of the release asks it, in its order, through [`ReviewRepo`].
-fn review_binding(
-    tree: &Tree,
-    release: config::Version,
-    args: &review_binding::Args,
-) -> Result<Vec<u8>, Refusal> {
+/// as the bash asks it, in its order, through [`ReviewRepo`].
+fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, Refusal> {
     let sensor = review_binding::SENSOR.name;
     let hand_off = match args.hand_off {
         None => None,
@@ -1219,7 +1166,7 @@ fn review_binding(
     };
     let given = hand_off.is_some();
     let mut repo = ReviewRepo { tree, hand_off };
-    review_binding::report(&mut repo, &change.base, &change.head, given, release)
+    review_binding::report(&mut repo, &change.base, &change.head, given)
 }
 
 /// The hand-off `--hand-off` names, read when the report needs it: named in the repository, read
@@ -1355,15 +1302,6 @@ impl review_binding::Repo for ReviewRepo<'_> {
     fn subject(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
         let out = self.git(&["log", "-1", "--format=%h %s", commit])?;
         Ok(crate::bash::substituted(&out).to_vec())
-    }
-
-    fn message(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
-        Ok(reviewable(self.git(&[
-            "log",
-            "-1",
-            "--format=%B",
-            commit,
-        ])?))
     }
 
     fn stat(&mut self, from: &str, to: &str) -> Result<Vec<Vec<u8>>, Refusal> {

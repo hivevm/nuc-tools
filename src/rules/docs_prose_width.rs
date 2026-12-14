@@ -215,12 +215,10 @@ mod tests {
 
     #[test]
     fn a_line_over_100_columns_fails_and_one_at_100_passes() {
-        // bash: a prose line of exactly 100 columns
         assert_eq!(
             found("README.md", &format!("{}\n", prose(100))),
             Vec::<String>::new()
         );
-        // bash: a prose line over 100 columns
         assert_eq!(
             found("README.md", &format!("# T\n\n{}\n", prose(101))),
             [
@@ -235,7 +233,6 @@ mod tests {
         let text = format!(
             "---\n{long}\n---\n```\n{long}\n```\n  ~~~~\n{long}\n~~~\n{long}\n~~~~\n| {long}\n# {long}\n"
         );
-        // bash: a table row, a heading, and a code block are exempt
         assert_eq!(found("README.md", &text), Vec::<String>::new());
         let header = format!("- **Applies to:** {long}\n");
         assert_eq!(found("docs/adr/0001-a.md", &header), Vec::<String>::new());
@@ -249,7 +246,6 @@ mod tests {
             found("README.md", &format!("{url}\n")),
             Vec::<String>::new()
         );
-        // bash: a link that cannot break stands on a line of its own
         assert_eq!(
             found("README.md", &format!("  [a long link text]({url})\n")),
             Vec::<String>::new()
@@ -308,11 +304,9 @@ mod tests {
             .adr
             .insert("0001-a.md".to_owned(), superseded.as_bytes().to_vec());
         inputs.generated.insert("CHANGELOG.md".to_owned());
-        // bash: a file git marks as generated is not read
         assert_eq!(check(&inputs), []);
     }
 
-    // bash: a file marked not generated is read
     #[test]
     fn a_file_git_does_not_mark_as_generated_is_read() {
         assert_eq!(
@@ -323,16 +317,15 @@ mod tests {
         );
     }
 
-    /// The cases of check 15 in the template's `scripts/test-check-docs.sh` the others leave out.
+    /// A line of 100 characters passes though a dash makes it longer in bytes, a fence of four
+    /// backquotes holds one of three, and neither a long link nor a list label spares a wide line.
     #[test]
-    fn the_remaining_cases_of_the_bash_self_test() {
+    fn characters_a_nested_fence_a_long_link_and_a_label_are_read_as_the_bash_reads_them() {
         let words = |n: usize| "word ".repeat(n).chars().take(n).collect::<String>();
-        // bash: an em dash counts as one column
         assert_eq!(
             found("README.md", &format!("{} — {}\n", words(48), words(49))),
             Vec::<String>::new()
         );
-        // bash: a fence inside a longer fence does not close it
         assert_eq!(
             found(
                 "README.md",
@@ -341,7 +334,6 @@ mod tests {
             Vec::<String>::new()
         );
         let url = words(100).replace(' ', "x");
-        // bash: prose after a long link can wrap
         assert_eq!(
             found(
                 "README.md",
@@ -350,7 +342,6 @@ mod tests {
             .len(),
             1
         );
-        // bash: a bold label outside an ADR header is prose
         assert_eq!(
             found("README.md", &format!("- **Label:** {}\n", words(110))).len(),
             1

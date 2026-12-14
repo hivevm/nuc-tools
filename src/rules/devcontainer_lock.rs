@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               .devcontainer/devcontainer-lock.json is committed and names exactly those Features, \
               so that the same commit yields the same Features. Regenerate the lock by \
               rebuilding the container.",
-    reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Release],
+    reads: &[Input::Devcontainer, Input::DevcontainerLock],
     check,
 };
 
@@ -42,10 +42,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(config) = inputs.devcontainer.config.as_deref() else {
         return Outcome::default();
     };
-    if !devcontainer::binds(inputs) {
-        return Outcome::default();
-    }
-    let cited = devcontainer::cite(inputs, 3);
+    let cited = devcontainer::cite(3);
     let features = devcontainer::feature_ids(config);
     let mut findings = Vec::new();
     for id in features.iter().filter(|id| !major_tag(id)) {
@@ -100,7 +97,6 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::devcontainer::fixture::{FEATURE, NUC, Tree};
 
     fn keys(tree: &Tree) -> Vec<String> {
@@ -119,7 +115,6 @@ mod tests {
         tree
     }
 
-    // bash: a container without a socket, pinned and locked, passes
     #[test]
     fn a_feature_on_its_major_tag_alone_is_pinned() {
         // check-devcontainer.txt: a container without a socket, pinned and locked, passes
@@ -132,9 +127,6 @@ mod tests {
         }
     }
 
-    // bash: a Feature on a mutable tag
-    // bash: a Feature without a tag
-    // bash: a Feature on a full version instead of the major tag
     #[test]
     fn a_feature_on_a_mutable_tag_untagged_or_on_a_full_version_is_reported() {
         // check-devcontainer.txt: a Feature on a mutable tag
@@ -164,9 +156,6 @@ mod tests {
         assert!(keys(&tree)[0].contains("'ghcr.io/hivevm/features/nuc:0.2.2'"));
     }
 
-    // bash: no lock committed
-    // bash: a Feature the lock does not resolve
-    // bash: a lock entry for a Feature no longer added
     #[test]
     fn the_lock_is_absent_or_lacks_a_feature_or_lists_one_no_longer_added() {
         // check-devcontainer.txt: no lock committed
@@ -205,16 +194,17 @@ mod tests {
     }
 
     #[test]
-    fn a_release_before_v0_9_0_cites_adr_0004_and_a_feature_twice_is_reported_twice() {
+    fn a_feature_twice_is_reported_twice() {
         let mut tree = with("a", &[NUC]);
-        tree.release = Some(Version(0, 5, 0));
         tree.extras.clear();
         tree.nuc = Some("a".to_owned());
         tree.config();
         let found = keys(&tree);
-        let adr = crate::testing::adr_id(4);
         assert_eq!(found.len(), 5, "{found:?}");
-        assert!(found[0].ends_with(&format!("({adr}) [tag]")), "{found:?}");
+        assert!(
+            found[0].ends_with("(NUC-container-hides-host-daemon \u{a7}3) [tag]"),
+            "{found:?}"
+        );
         assert_eq!(found[0], found[1]);
         assert_eq!(found[2], found[3]);
         assert!(found[4].ends_with("[stale]"));

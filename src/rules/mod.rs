@@ -44,8 +44,8 @@ pub mod traceability_sensor_tests;
 pub struct Inputs {
     /// The text of `README.md` at the root, if the file exists.
     pub readme: Option<String>,
-    /// The text of `CONTRIBUTING.md` at the root, if the file exists: from template release
-    /// v0.7.0 on, it holds the required checks and the Project Layout.
+    /// The text of `CONTRIBUTING.md` at the root, if the file exists: it holds the required checks
+    /// and the Project Layout.
     pub contributing: Option<String>,
     /// The files of `docs/adr/` the bash reads, by name: the ADRs, the index, and the template.
     pub adr: crate::adr::Dir,
@@ -76,8 +76,6 @@ pub struct Inputs {
     /// The Markdown files with a line over 100 bytes that git's attributes mark
     /// `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
-    /// What CI says about the change, and the drafts of the record.
-    pub landing: docs_no_draft_on_main::Landing,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -115,54 +113,18 @@ impl Inputs {
     pub fn carries_at_least(&self, release: Version) -> bool {
         self.release.is_none_or(|carried| carried >= release)
     }
-
-    /// The file that holds the required checks and the Project Layout on the release the tree is
-    /// checked as, by its name, and its text if it exists.
-    pub fn guide(&self) -> (&'static str, Option<&str>) {
-        if guide_is_contributing(self.release) {
-            ("CONTRIBUTING.md", self.contributing.as_deref())
-        } else {
-            ("README.md", self.readme.as_deref())
-        }
-    }
 }
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
-/// a tree as the latest of them at or before the release it carries.
-pub const RELEASES: &[Version] = &[
-    Version(0, 5, 0),
-    Version(0, 6, 0),
-    Version(0, 6, 1),
-    Version(0, 7, 0),
-    crate::devcontainer::HERE_STRINGS,
-    CATEGORY_IDENTIFIERS,
-    TEMPLATE_FINDINGS,
-    HOOK_PINS,
-];
+/// a tree as the latest of them at or before the release it carries. The first is the earliest
+/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
+pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
 /// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and
 /// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
 pub const HOOK_PINS: Version = Version(0, 12, 0);
-
-/// The release from which a derived project sends its findings about the template by hand, the
-/// release line moves only over accepted `NUC-` ADRs, and each rule key of `scripts/check-docs.sh`
-/// an ADR names is one its header lists.
-pub const TEMPLATE_FINDINGS: Version = Version(0, 10, 0);
-
-/// The release from which an ADR is named `<CAT>-<slug>` by category, its file name its
-/// identifier, and the record no longer knows numbers, drafts, or inherited ADRs.
-pub const CATEGORY_IDENTIFIERS: Version = Version(0, 9, 0);
-
-/// The release from which the required checks and the Project Layout stand in `CONTRIBUTING.md`.
-pub const CONTRIBUTING_GUIDE: Version = Version(0, 7, 0);
-
-/// Whether the guide of a tree checked as `release` is `CONTRIBUTING.md` rather than the README:
-/// from [`CONTRIBUTING_GUIDE`] on, and for none, the newest release.
-pub fn guide_is_contributing(release: Option<Version>) -> bool {
-    release.is_none_or(|release| release >= CONTRIBUTING_GUIDE)
-}
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,8 +152,8 @@ pub enum Input {
     Release,
     /// The workflows, `scripts/check-all.sh`, and the scripts under `scripts/`.
     CheckLists,
-    /// The paths of the Project Layout, in `README.md` and in `CONTRIBUTING.md`, tested, and the
-    /// tracked top-level parts.
+    /// The paths of the Project Layout, in `CONTRIBUTING.md`, tested, and the tracked top-level
+    /// parts.
     Layout,
     /// The skills and their pointers.
     Skills,
@@ -201,8 +163,6 @@ pub enum Input {
     Identity,
     /// The Markdown files git's attributes mark generated.
     Generated,
-    /// The environment CI sets for the change, and the draft files of `docs/adr/`.
-    Landing,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -339,14 +299,6 @@ pub fn find(id: &str) -> Option<&'static Rule> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_guide_is_contributing_from_its_release_on_and_where_none_is_placed() {
-        assert!(!guide_is_contributing(Some(Version(0, 6, 1))));
-        assert!(guide_is_contributing(Some(CONTRIBUTING_GUIDE)));
-        assert!(guide_is_contributing(Some(Version(0, 8, 0))));
-        assert!(guide_is_contributing(None));
-    }
 
     #[test]
     fn an_outcome_refuses_a_finding_of_another_rule_and_its_own_refusal_comes_first() {

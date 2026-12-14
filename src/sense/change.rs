@@ -1,7 +1,6 @@
 //! The change a sensor reads, as `resolve_change` of the template's `scripts/lib/git.sh` resolves
-//! it from the base and the head it was given (from v0.8.1; the sensors before resolved it alike in
-//! their own lines). The shell asks git; how the arguments read, what a sensor reports where there
-//! is nothing to compare, and what it refuses, stand here.
+//! it from the base and the head it was given. The shell asks git; how the arguments read, what a
+//! sensor reports where there is nothing to compare, and what it refuses, stand here.
 
 use super::Refusal;
 

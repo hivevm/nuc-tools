@@ -4,12 +4,11 @@
 //! `main`. With a remote, it claims there first: it pushes an empty commit on top of the remote's
 //! `main`, with a nonce, under a lease that lets the push through only while the branch does not
 //! exist there, and creates the local branch at that commit. It prints the branch, and ends with
-//! exit 2 where another session was first. Its output is the same on every release from v0.5.0
-//! on. The core asks and acts through [`Repo`], which the shell answers with git, in the order the
-//! script asks (ARCH-branch-cores-act-through-shell).
+//! exit 2 where another session was first. Its output is the same on every release it decides,
+//! from v0.11.0 on. The core asks and acts through [`Repo`], which the shell answers with git, in
+//! the order the script asks (ARCH-branch-cores-act-through-shell).
 
 use super::{Command, End, IDENTITY, Outcome, Refusal, SIGN};
-use crate::config::Version;
 
 /// The label that opens each line the script prints on its standard error.
 const LABEL: &str = "claim";
@@ -19,7 +18,6 @@ pub const COMMAND: Command = Command {
     name: "claim",
     script: ".agents/skills/work-tickets/claim.sh",
     label: LABEL,
-    since: Version(0, 5, 0),
     reasons: &[IDENTITY, SIGN, super::TRANSPORT, super::GIT, super::RELEASE],
 };
 

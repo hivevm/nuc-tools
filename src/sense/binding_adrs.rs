@@ -1,6 +1,6 @@
 //! `nuc sense binding-adrs`: the ADRs in force whose *Applies to* names a path the change touches,
 //! or a path named with `--path`, and with `--sections` what a session reads of the record, as the
-//! template's `scripts/sensor-binding-adrs.sh` of the tree's release reports them. The shell
+//! template's `scripts/sensor-binding-adrs.sh` reports them. The shell
 //! resolves the change, lists its paths, and reads the ADRs as the change has them; the sensor
 //! reads them as the bash's grep, awk, sed, and `[[ ]]` do, under `LC_ALL=C`.
 
@@ -11,7 +11,6 @@ use regex::bytes::Regex;
 use super::{Refusal, Sensor};
 use crate::adr;
 use crate::bash;
-use crate::config::Version;
 
 /// The expression, compiled once a run at the site that names it, as `src/adr.rs` keeps its own.
 macro_rules! regex {
@@ -21,11 +20,10 @@ macro_rules! regex {
     }};
 }
 
-/// The sensor. The releases before v0.5.0 list no draft, so `nuc` reports from v0.5.0 on.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "binding-adrs",
-    since: Version(0, 5, 0),
-    changes: &[MODULE_DIRS, OPTIONS, PROSE_SPLIT, FENCES, NAMED, RULE_KEYS],
+    changes: &[],
     reasons: &[
         "ref",
         "git",
@@ -43,33 +41,8 @@ pub const SENSOR: Sensor = Sensor {
 /// The label that opens each line of the report.
 pub const LABEL: &str = "Binding ADRs sensor";
 
-/// The release from which a Rust file names the directory of its module's children.
-pub const MODULE_DIRS: Version = Version(0, 6, 2);
-
-/// The release that brings `--sections` and `--path`, and reads the prose of the record from the
-/// index's *Binding* table.
-pub const OPTIONS: Version = Version(0, 7, 0);
-
-/// The release from which the split of an *Applies to* into items drops the newlines that end it,
-/// as `<<< "$(sed …)"` drops them, where v0.7.0 hands sed's output on whole.
-pub const PROSE_SPLIT: Version = Version(0, 8, 0);
-
-/// The release from which a `## ` line inside a fence ends no section, as `ADR_FENCE_AWK` reads it.
-pub const FENCES: Version = Version(0, 8, 1);
-
-/// The release from which the record is named by category, an ADR is named by its file, the prose
-/// is read from each ADR's file, and a file named with checks of its own binds only in them.
-pub const NAMED: Version = Version(0, 9, 0);
-
-/// The release from which a file binds by the rule keys of its checks, not their numbers, and an
-/// argument the sensor does not read exits 2.
-pub const RULE_KEYS: Version = Version(0, 10, 0);
-
 /// The directory of the record.
 pub const DIR: &str = "docs/adr";
-
-/// The index, whose *Binding* table holds the prose before `NAMED`.
-pub const INDEX: &str = "docs/adr/README.md";
 
 /// What the arguments ask for, as the bash reads them.
 #[derive(Debug, PartialEq, Eq)]
@@ -81,13 +54,11 @@ pub struct Args<'a> {
     pub head: Option<&'a str>,
 }
 
-/// The arguments as the bash of the release reads them, or `None` where `nuc sense` refuses them:
-/// `--root` wherever it stands, `--path` without a path, and what [`super::positional`] refuses,
-/// one rule for every sensor that takes a base and a head. Beside `--path` the sensor reads no
-/// base or head: from `RULE_KEYS` one is refused, before it is ignored. Before `OPTIONS` the bash
-/// reads `--sections` and `--path` as a base, which names no commit, and `nuc` refuses them as
-/// arguments that read as an option.
-pub fn parse<'a>(args: &[&'a str], release: Version) -> Option<Args<'a>> {
+/// The arguments as the bash reads them, or `None` where `nuc sense` refuses them: `--root`
+/// wherever it stands, `--path` without a path, and what [`super::positional`] refuses, one rule
+/// for every sensor that takes a base and a head. Beside `--path` the sensor reads no base or
+/// head, and refuses one.
+pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
     let mut parsed = Args {
         sections: false,
         named: Vec::new(),
@@ -95,29 +66,27 @@ pub fn parse<'a>(args: &[&'a str], release: Version) -> Option<Args<'a>> {
         head: None,
     };
     // `--root` is refused before the options are read, so that `--path --root` names no path, as
-    // the bash of v0.10.0 on refuses it as the value of `--path`.
+    // the bash refuses it as the value of `--path`.
     if args.contains(&"--root") {
         return None;
     }
     let mut rest = args;
-    if release >= OPTIONS {
-        loop {
-            match rest {
-                ["--sections", tail @ ..] => {
-                    parsed.sections = true;
-                    rest = tail;
-                }
-                ["--path", path, tail @ ..] if !path.is_empty() => {
-                    parsed.named.push(path.strip_prefix("./").unwrap_or(path));
-                    rest = tail;
-                }
-                ["--path", ..] => return None,
-                _ => break,
+    loop {
+        match rest {
+            ["--sections", tail @ ..] => {
+                parsed.sections = true;
+                rest = tail;
             }
+            ["--path", path, tail @ ..] if !path.is_empty() => {
+                parsed.named.push(path.strip_prefix("./").unwrap_or(path));
+                rest = tail;
+            }
+            ["--path", ..] => return None,
+            _ => break,
         }
     }
     let most = if parsed.named.is_empty() { 2 } else { 0 };
-    let positional = super::positional(rest, most, release >= RULE_KEYS)?;
+    let positional = super::positional(rest, most)?;
     parsed.base = positional.first().copied();
     parsed.head = positional.get(1).copied();
     Some(parsed)
@@ -134,35 +103,21 @@ pub enum Listing {
     Named(Vec<Vec<u8>>),
 }
 
-/// Whether the report reads the ADRs: where the change has a path to bind, and for `--sections`
-/// from `NAMED` on, which reads the prose from the ADRs' files.
-pub fn reads_adrs(listing: &Listing, sections: bool, release: Version) -> bool {
+/// Whether the report reads the ADRs: where the change has a path to bind, and for `--sections`,
+/// which reads the prose from the ADRs' files.
+pub fn reads_adrs(listing: &Listing, sections: bool) -> bool {
     let paths = match listing {
         Listing::Nothing => false,
         Listing::Changed { paths, .. } | Listing::Named(paths) => !paths.is_empty(),
     };
-    paths || (sections && release >= NAMED)
-}
-
-/// Whether the report reads the index: for `--sections` before `NAMED`.
-pub fn reads_index(sections: bool, release: Version) -> bool {
-    sections && (OPTIONS..NAMED).contains(&release)
-}
-
-/// Whether the name is that of an ADR file of the release, as `adr_files` matches it.
-pub fn is_adr_name(name: &str, release: Version) -> bool {
-    if release >= NAMED {
-        adr::is_category_name(name)
-    } else {
-        adr::is_adr_name(name)
-    }
+    paths || sections
 }
 
 /// Of the lines `git ls-tree -r --name-only` lists under `docs/adr/` at a head, those
 /// `ADR_FILE_RE` matches, as git quotes them: a name git quotes matches none.
-pub fn listed_adrs(ls_tree: &[u8], release: Version) -> Vec<Vec<u8>> {
+pub fn listed_adrs(ls_tree: &[u8]) -> Vec<Vec<u8>> {
     bash::sed_lines(bash::substituted(ls_tree))
-        .filter(|line| adr::is_listed_adr(line, release >= NAMED))
+        .filter(|line| adr::is_listed_adr(line))
         .map(<[u8]>::to_vec)
         .collect()
 }
@@ -181,11 +136,10 @@ pub struct Diffed {
     pub diff: Vec<u8>,
 }
 
-/// What the report reads of the record: the ADRs as the change has them, where
-/// [`reads_adrs`] says so, and the index where [`reads_index`] says so.
+/// What the report reads of the record: the ADRs as the change has them, where [`reads_adrs`]
+/// says so.
 pub struct Record {
     pub adrs: Vec<Adr>,
-    pub index: Vec<u8>,
 }
 
 /// The file and the diff of each path [`checked_paths`] names, by its path.
@@ -196,7 +150,7 @@ pub type Diffs = BTreeMap<Vec<u8>, Diffed>;
 /// same *Applies to* without checks matched it first. Which paths these are depends on the record
 /// and the paths alone, never on a diff, so the shell reads exactly these before the report
 /// (API-sensor-cores-ask-the-shell). Named paths are read for no checks.
-pub fn checked_paths(release: Version, listing: &Listing, record: &Record) -> Vec<Vec<u8>> {
+pub fn checked_paths(listing: &Listing, record: &Record) -> Vec<Vec<u8>> {
     let Listing::Changed { paths, .. } = listing else {
         return Vec::new();
     };
@@ -207,13 +161,11 @@ pub fn checked_paths(release: Version, listing: &Listing, record: &Record) -> Ve
             continue;
         }
         let applies = text.field_line(b"Applies to").unwrap_or_default();
-        let bound = bound_paths(applies, release);
+        let bound = bound_paths(applies);
         for changed in paths {
             // The first bound path that matches decides whether `checked` runs: one without checks
             // binds and ends the search, one with checks reads the file's diff.
-            if let Some(path) = bound
-                .iter()
-                .find(|path| path.matches(changed, false, release))
+            if let Some(path) = bound.iter().find(|path| path.matches(changed, false))
                 && path.checks.is_some()
                 && !checked.contains(changed)
             {
@@ -224,36 +176,36 @@ pub fn checked_paths(release: Version, listing: &Listing, record: &Record) -> Ve
     checked
 }
 
-/// The report, as the bash of the release writes it on the standard output. `diffs` holds the file
-/// and the diff of each path [`checked_paths`] names, which the shell read for it.
+/// The report, as the bash writes it on the standard output. `diffs` holds the file and the diff
+/// of each path [`checked_paths`] names, which the shell read for it.
 pub fn report(
-    release: Version,
     sections: bool,
     listing: &Listing,
     record: &Record,
     diffs: &Diffs,
 ) -> Result<Vec<u8>, Refusal> {
     let mut out = Vec::new();
-    let sections = sections && release >= OPTIONS;
     let (paths, range, verb, named): (&[Vec<u8>], &str, &str, bool) = match listing {
         Listing::Nothing => {
             out.extend(super::change::nothing_to_compare(LABEL));
-            finish(&mut out, release, sections, record, &[]);
+            finish(&mut out, sections, record, &[]);
             return Ok(out);
         }
         Listing::Changed { range, paths } => (paths, range, "changed", false),
         Listing::Named(paths) => (paths, "named paths", "named", true),
     };
     if paths.is_empty() {
-        out.extend(format!("{LABEL} ({range}): nothing to compare — no path changed.").bytes());
-        if release >= OPTIONS {
-            out.extend(b" Name the paths the work will touch with --path.");
-        }
-        out.push(b'\n');
-        finish(&mut out, release, sections, record, &[]);
+        out.extend(
+            format!(
+                "{LABEL} ({range}): nothing to compare — no path changed. Name the paths the work \
+                 will touch with --path.\n"
+            )
+            .bytes(),
+        );
+        finish(&mut out, sections, record, &[]);
         return Ok(out);
     }
-    let (found, files) = bind(&record.adrs, paths, named, release, diffs)?;
+    let (found, files) = bind(&record.adrs, paths, named, diffs)?;
     let (hint, hint_list) = if sections {
         (
             "The ADRs whose Applies to is prose follow below.",
@@ -289,7 +241,7 @@ pub fn report(
             out.push(b'\n');
         }
     }
-    finish(&mut out, release, sections, record, &files);
+    finish(&mut out, sections, record, &files);
     Ok(out)
 }
 
@@ -299,7 +251,6 @@ fn bind<'r>(
     adrs: &'r [Adr],
     paths: &[Vec<u8>],
     named: bool,
-    release: Version,
     diffs: &Diffs,
 ) -> Result<(Vec<Vec<u8>>, Vec<&'r Adr>), Refusal> {
     let mut touched: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
@@ -311,14 +262,14 @@ fn bind<'r>(
             continue;
         }
         let applies = text.field_line(b"Applies to").unwrap_or_default();
-        let bound = bound_paths(applies, release);
+        let bound = bound_paths(applies);
         if bound.is_empty() {
             continue;
         }
         let mut hits: Vec<&[u8]> = Vec::new();
         for changed in paths {
             for path in &bound {
-                if !path.matches(changed, named, release) {
+                if !path.matches(changed, named) {
                     continue;
                 }
                 let Some(checks) = path.checks.as_deref().filter(|_| !named) else {
@@ -329,7 +280,7 @@ fn bind<'r>(
                     let got = diffs
                         .get(changed)
                         .expect("the shell read every path checked_paths names");
-                    touched.insert(changed.clone(), held_in_hunks(got, release)?);
+                    touched.insert(changed.clone(), held_in_hunks(got)?);
                 }
                 if in_checks(&touched[changed], checks) {
                     hits.push(changed);
@@ -340,7 +291,7 @@ fn bind<'r>(
         if hits.is_empty() {
             continue;
         }
-        let mut line = adr::identifier(&adr.path, release >= NAMED);
+        let mut line = adr::identifier(&adr.path);
         line.extend(b" (");
         line.extend(&adr.path);
         line.extend(") — ".as_bytes());
@@ -356,24 +307,17 @@ fn bind<'r>(
 
 /// What `finish` prints for `--sections`: the prose of the ADRs in force not listed, and of each
 /// ADR listed its header and the sections `ADR_RULE_SECTIONS` names.
-fn finish(out: &mut Vec<u8>, release: Version, sections: bool, record: &Record, files: &[&Adr]) {
+fn finish(out: &mut Vec<u8>, sections: bool, record: &Record, files: &[&Adr]) {
     if !sections {
         return;
     }
-    let (rows, prose) = prose_rows(release, record, files);
+    let (rows, prose) = prose_rows(record, files);
     out.push(b'\n');
     if rows == 0 {
-        if release >= NAMED {
-            out.extend(
-                b"No ADR in force found in docs/adr/; read the index for the ADRs whose Applies \
-                  to is prose.\n",
-            );
-        } else {
-            out.extend(
-                b"No row found under '### Binding' in docs/adr/README.md; read the index for the \
-                  ADRs whose Applies to is prose.\n",
-            );
-        }
+        out.extend(
+            b"No ADR in force found in docs/adr/; read the index for the ADRs whose Applies to is \
+              prose.\n",
+        );
     } else if prose.is_empty() {
         out.extend(
             b"Every other ADR in force names paths alone, and none of them names one of the \
@@ -391,70 +335,49 @@ fn finish(out: &mut Vec<u8>, release: Version, sections: bool, record: &Record, 
         }
     }
     for adr in files {
-        print_sections(out, release, adr);
+        print_sections(out, adr);
     }
 }
 
-/// How many ADRs in force `finish` counts, and the prose of each it prints: from `NAMED` read from
-/// the ADRs' files, before it from the index's *Binding* table; an ADR listed left out.
-fn prose_rows(release: Version, record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
+/// How many ADRs in force `finish` counts, and the prose of each it prints, read from the ADRs'
+/// files; an ADR listed left out.
+fn prose_rows(record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
     let mut rows = 0;
     let mut prose: Vec<Vec<u8>> = Vec::new();
-    if release >= NAMED {
-        let mut listed = b" ".to_vec();
-        listed.extend(
-            files
-                .iter()
-                .map(|adr| adr.path.as_slice())
-                .collect::<Vec<_>>()
-                .join(&b' '),
-        );
-        listed.push(b' ');
-        for adr in &record.adrs {
-            let text = Text::of(&adr.text);
-            if !text.in_force() {
-                continue;
-            }
-            rows += 1;
-            if bash::contains(&listed, &[b" ", adr.path.as_slice(), b" "].concat()) {
-                continue;
-            }
-            let applies = adr::applies_value(text.field_line(b"Applies to").unwrap_or_default());
-            if is_prose(applies, release) {
-                let mut row = adr::identifier(&adr.path, release >= NAMED);
-                row.extend(b": ");
-                row.extend(applies);
-                prose.push(row);
-            }
+    let mut listed = b" ".to_vec();
+    listed.extend(
+        files
+            .iter()
+            .map(|adr| adr.path.as_slice())
+            .collect::<Vec<_>>()
+            .join(&b' '),
+    );
+    listed.push(b' ');
+    for adr in &record.adrs {
+        let text = Text::of(&adr.text);
+        if !text.in_force() {
+            continue;
         }
-    } else {
-        let mut listed = b" ".to_vec();
-        for adr in files {
-            listed.extend(adr::key_of_bytes(adr::file_name(&adr.path)));
-            listed.push(b' ');
+        rows += 1;
+        if bash::contains(&listed, &[b" ", adr.path.as_slice(), b" "].concat()) {
+            continue;
         }
-        for (key, applies) in adr::binding_rows(&record.index) {
-            rows += 1;
-            if bash::contains(&listed, &[b" ", key.as_slice(), b" "].concat()) {
-                continue;
-            }
-            if is_prose(&applies, release) {
-                let mut row = b"ADR-".to_vec();
-                row.extend(&key);
-                row.extend(b": ");
-                row.extend(&applies);
-                prose.push(row);
-            }
+        let applies = adr::applies_value(text.field_line(b"Applies to").unwrap_or_default());
+        if is_prose(applies) {
+            let mut row = adr::identifier(&adr.path);
+            row.extend(b": ");
+            row.extend(applies);
+            prose.push(row);
         }
     }
     (rows, prose)
 }
 
 /// Of an ADR listed, its banner, its header, and the sections `ADR_RULE_SECTIONS` names.
-fn print_sections(out: &mut Vec<u8>, release: Version, adr: &Adr) {
+fn print_sections(out: &mut Vec<u8>, adr: &Adr) {
     let text = Text::of(&adr.text);
     out.extend(b"\n=== ");
-    out.extend(adr::identifier(&adr.path, release >= NAMED));
+    out.extend(adr::identifier(&adr.path));
     out.extend(b" (");
     out.extend(&adr.path);
     out.extend(b"): the header, the Decision, and the Enforcement ===\n");
@@ -469,12 +392,7 @@ fn print_sections(out: &mut Vec<u8>, release: Version, adr: &Adr) {
         if at > 0 {
             out.push(b'\n');
         }
-        let lines = if release >= FENCES {
-            adr::section(text.stream(), part)
-        } else {
-            adr::unfenced_section(&text.lines, part)
-        };
-        for line in lines {
+        for line in adr::section(text.stream(), part) {
             out.extend(line);
             out.push(b'\n');
         }
@@ -519,19 +437,16 @@ impl<'a> Text<'a> {
 }
 
 /// Whether an *Applies to* is prose: an item of it, split at `, and `, ` and `, and `, `, is not
-/// one path in backticks, as `grep -qvE` finds a line of the split; from `PROSE_SPLIT` the
-/// newlines that end the split are dropped first.
-fn is_prose(applies: &[u8], release: Version) -> bool {
+/// one path in backticks, as `grep -qvE` finds a line of the split; the newlines that end the
+/// split are dropped first, as `<<< "$(sed …)"` drops them.
+fn is_prose(applies: &[u8]) -> bool {
     let mut split = applies.to_vec();
     for separator in [&b", and "[..], b" and ", b", "] {
         split = replace(&split, separator, b"\n");
     }
-    let split = if release >= PROSE_SPLIT {
-        bash::substituted(&split)
-    } else {
-        &split[..]
-    };
-    split.split(|&b| b == b'\n').any(|item| !is_one_path(item))
+    bash::substituted(&split)
+        .split(|&b| b == b'\n')
+        .any(|item| !is_one_path(item))
 }
 
 /// The bytes with each occurrence of the needle, leftmost first, replaced, as `sed s///g` does.
@@ -559,8 +474,8 @@ fn is_one_path(item: &[u8]) -> bool {
 }
 
 /// A path an *Applies to* names, with the directory of its module's children, and the checks of
-/// the file it is named with: their numbers before `RULE_KEYS`, their rule keys from it, each a
-/// word as `for n in $1` splits them; none where it binds the whole file.
+/// the file it is named with, their rule keys, each a word as `for n in $1` splits them; none where
+/// it binds the whole file.
 struct Bound {
     path: Vec<u8>,
     dir: Vec<u8>,
@@ -570,7 +485,7 @@ struct Bound {
 impl Bound {
     /// Whether the changed or named path lies at or under the path, under the directory of its
     /// module's children, or, named, above it.
-    fn matches(&self, changed: &[u8], named: bool, release: Version) -> bool {
+    fn matches(&self, changed: &[u8], named: bool) -> bool {
         let p = &self.path;
         let under = |prefix: &[u8], path: &[u8]| path.starts_with(prefix);
         let mut slashed = p.clone();
@@ -578,7 +493,7 @@ impl Bound {
         if changed == p.as_slice() || under(&slashed, changed) {
             return true;
         }
-        if release >= MODULE_DIRS && !self.dir.is_empty() && under(&self.dir, changed) {
+        if !self.dir.is_empty() && under(&self.dir, changed) {
             return true;
         }
         if named {
@@ -590,56 +505,21 @@ impl Bound {
     }
 }
 
-/// The paths the *Applies to* line names, as the release reads them.
-fn bound_paths(applies: &[u8], release: Version) -> Vec<Bound> {
-    let mut bound = Vec::new();
-    let mut push = |path: &[u8], checks: Option<Vec<Vec<u8>>>| {
-        bound.push(Bound {
-            dir: module_dir(path),
-            path: path.to_vec(),
-            checks,
-        });
-    };
-    if release >= RULE_KEYS {
-        for (path, rules) in adr::rule_path_bytes(applies) {
+/// The paths the *Applies to* line names, as the bash reads them.
+fn bound_paths(applies: &[u8]) -> Vec<Bound> {
+    adr::rule_path_bytes(applies)
+        .into_iter()
+        .map(|(path, rules)| {
             // printf '%s\t%s\n' "${p%/}" "$rules" read back by `IFS=$'\t' read -r p rules`.
             let printed = [path.as_slice(), b"\t", &rules.join(&b' ')].concat();
             let (path, rules) = bash::read_tab_pair(&printed);
-            push(&path, (!rules.is_empty()).then(|| words(&rules)));
-        }
-    } else if release >= NAMED {
-        let token = regex!(r"(?-u)(checks? [0-9][0-9, and]* of )?`[^`]+`");
-        for m in token.find_iter(applies) {
-            let text = m.as_bytes();
-            let open = text.iter().position(|&b| b == b'`').expect("a code span");
-            let path = &text[open + 1..text.len() - 1];
-            if !is_word(path) {
-                continue;
+            Bound {
+                dir: module_dir(&path),
+                checks: (!rules.is_empty()).then(|| words(&rules)),
+                path,
             }
-            let numbers: Vec<Vec<u8>> = text[..open]
-                .split(|b| !b.is_ascii_digit())
-                .filter(|run| !run.is_empty())
-                .map(<[u8]>::to_vec)
-                .collect();
-            let checks = (!numbers.is_empty()).then_some(numbers);
-            push(path.strip_suffix(b"/").unwrap_or(path), checks);
-        }
-    } else {
-        let token = regex!(r"(?-u)`[^`]+`");
-        for m in token.find_iter(applies) {
-            let text = m.as_bytes();
-            let path = &text[1..text.len() - 1];
-            if is_word(path) {
-                push(path.strip_suffix(b"/").unwrap_or(path), None);
-            }
-        }
-    }
-    bound
-}
-
-/// Whether the bytes are one run with no POSIX space, as `=~ ^[^[:space:]]+$` matches them.
-fn is_word(bytes: &[u8]) -> bool {
-    !bytes.is_empty() && !bytes.iter().any(|&b| bash::is_space(b))
+        })
+        .collect()
 }
 
 /// The words of the keys as `for n in $1` splits them with the default IFS.
@@ -651,7 +531,7 @@ fn words(keys: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// The extension whose files lay out a module's children in the directory of the file's name, and
-/// the names of that extension that do not, as `MODULE_DIRS` lists them.
+/// the names of that extension that do not, as `module_dir` lists them.
 const MODULE_EXTENSION: &[u8] = b"rs";
 const NOT_MODULE_DIRS: [&[u8]; 4] = [b"lib.rs", b"main.rs", b"mod.rs", b"build.rs"];
 
@@ -676,8 +556,8 @@ fn module_dir(path: &[u8]) -> Vec<u8> {
 /// What `checked` reads of a file the change touches: the string its awk prints of the checks
 /// that hold the lines of each hunk and the lines on either side, ` <held> <held> … `, where a line
 /// outside every check is `all`; ` ` where the diff has no hunk.
-fn held_in_hunks(diffed: &Diffed, release: Version) -> Result<Vec<u8>, Refusal> {
-    let held = held(&diffed.file, release);
+fn held_in_hunks(diffed: &Diffed) -> Result<Vec<u8>, Refusal> {
+    let held = held(&diffed.file);
     let overflow = super::hunk_refusal(SENSOR.name);
     let mut touched: BTreeSet<&[u8]> = BTreeSet::new();
     for line in bash::sed_lines(&diffed.diff) {
@@ -723,64 +603,48 @@ fn awk_true(line: &[u8]) -> bool {
     true
 }
 
-/// Of each line of the file, and one more, what `held` prints: the number of the check whose
-/// function holds it before `RULE_KEYS`, its rule key and the old keys its item carries in the
-/// header from it; empty, or `0` after a check's closing brace before `RULE_KEYS`, outside.
-fn held(file: &[u8], release: Version) -> Vec<Vec<u8>> {
+/// Of each line of the file, and one more, what `held` prints: the rule key of the check whose
+/// function holds it and the old keys its item carries in the header; empty outside.
+fn held(file: &[u8]) -> Vec<Vec<u8>> {
+    let item = regex!(r"(?-u)^#   [a-z]+/[a-z0-9-]+ \(was: [^)]+\)$");
+    let check = regex!(r"(?-u)^check_[a-z_]+\(\) \{  # [a-z]+/[a-z0-9-]+$");
     let mut out = Vec::new();
-    if release >= RULE_KEYS {
-        let item = regex!(r"(?-u)^#   [a-z]+/[a-z0-9-]+ \(was: [^)]+\)$");
-        let check = regex!(r"(?-u)^check_[a-z_]+\(\) \{  # [a-z]+/[a-z0-9-]+$");
-        let mut header = true;
-        let mut old: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
-        let mut n: Vec<u8> = Vec::new();
-        for line in bash::awk_lines(file) {
-            if line.starts_with(b"set ") {
-                header = false;
-            }
-            if header && item.is_match(line) {
-                let rest = &line[b"#   ".len()..];
-                let after = bash::find(rest, b" (was: ").expect("the item matched") + 7;
-                let keys: Vec<u8> = rest[after..rest.len() - 1]
-                    .iter()
-                    .copied()
-                    .filter(|&b| b != b',')
-                    .collect();
-                let fields = bash::awk_fields(line);
-                let mut value = b" ".to_vec();
-                value.extend(keys);
-                old.insert(fields[1].to_vec(), value);
-            }
-            if check.is_match(line) {
-                n = bash::awk_fields(line).last().expect("a field").to_vec();
-            }
-            let mut printed = n.clone();
-            printed.extend(old.get(&n).map(Vec::as_slice).unwrap_or_default());
-            out.push(printed);
-            if line.starts_with(b"}") {
-                n.clear();
-            }
+    let mut header = true;
+    let mut old: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
+    let mut n: Vec<u8> = Vec::new();
+    for line in bash::awk_lines(file) {
+        if line.starts_with(b"set ") {
+            header = false;
         }
-        out.push(Vec::new());
-    } else {
-        let check = regex!(r"(?-u)^check_.*# check [0-9]+$");
-        let mut n: Vec<u8> = Vec::new();
-        for line in bash::awk_lines(file) {
-            if check.is_match(line) {
-                n = bash::awk_fields(line).last().expect("a field").to_vec();
-            }
-            out.push(n.clone());
-            if line.starts_with(b"}") {
-                n = b"0".to_vec();
-            }
+        if header && item.is_match(line) {
+            let rest = &line[b"#   ".len()..];
+            let after = bash::find(rest, b" (was: ").expect("the item matched") + 7;
+            let keys: Vec<u8> = rest[after..rest.len() - 1]
+                .iter()
+                .copied()
+                .filter(|&b| b != b',')
+                .collect();
+            let fields = bash::awk_fields(line);
+            let mut value = b" ".to_vec();
+            value.extend(keys);
+            old.insert(fields[1].to_vec(), value);
         }
-        out.push(b"0".to_vec());
+        if check.is_match(line) {
+            n = bash::awk_fields(line).last().expect("a field").to_vec();
+        }
+        let mut printed = n.clone();
+        printed.extend(old.get(&n).map(Vec::as_slice).unwrap_or_default());
+        out.push(printed);
+        if line.starts_with(b"}") {
+            n.clear();
+        }
     }
+    out.push(Vec::new());
     out
 }
 
 /// Whether `checked` finds the change in one of the checks: a hunk in the function of a check
-/// whose key or number is among them, or outside every check, or no hunk at all.
+/// whose key is among them, or outside every check, or no hunk at all.
 fn in_checks(touched: &[u8], checks: &[Vec<u8>]) -> bool {
     touched == b" "
         || checks

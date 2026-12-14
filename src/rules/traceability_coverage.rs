@@ -20,14 +20,9 @@ pub const RULE: Rule = Rule {
               verifies is one nobody notices breaking; one no test can decide says why, so that \
               the gap is a choice and not an oversight. Proposed ADRs are out of scope, and the \
               criteria of the specification no test cites yet are listed in the summary as \
-              pending work, never as a finding. From template release v0.9.0 on, the ADRs are \
-              those named by category, each cited by its name.",
-    reads: &[
-        Input::Markers,
-        Input::Adr,
-        Input::Specification,
-        Input::Release,
-    ],
+              pending work, never as a finding. The ADRs are those named by category, each cited \
+              by its name.",
+    reads: &[Input::Markers, Input::Adr, Input::Specification],
     check: outcome,
 };
 
@@ -55,25 +50,15 @@ fn outcome(inputs: &Inputs) -> Outcome {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let cited = cited(inputs);
-    let named = inputs.carries_at_least(super::CATEGORY_IDENTIFIERS);
     let mut findings = Vec::new();
     let mut accepted = Vec::new();
     let mut exempt = BTreeSet::new();
-    let headers = if named {
-        adr::named_headers(&inputs.adr)
-    } else {
-        adr::headers(&inputs.adr)
-    };
-    for (name, header) in headers {
+    for (name, header) in adr::named_headers(&inputs.adr) {
         let status = header.field("Status").unwrap_or(b"");
         if !bash::contains(status, "🟢".as_bytes()) {
             continue;
         }
-        let id = if named {
-            name.strip_suffix(".md").unwrap_or(name).to_owned()
-        } else {
-            format!("ADR-{}", adr::key_of(name))
-        };
+        let id = name.strip_suffix(".md").unwrap_or(name).to_owned();
         match exemption(&inputs.adr[name]) {
             Exemption::None => {}
             Exemption::Reasoned => {
@@ -122,8 +107,7 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 
 /// Every identifier a marker cites, whether it names anything or not.
 fn cited(inputs: &Inputs) -> BTreeSet<String> {
-    let named = inputs.carries_at_least(super::CATEGORY_IDENTIFIERS);
-    traceability::citations(&inputs.markers, named)
+    traceability::citations(&inputs.markers)
         .into_iter()
         .map(|citation| citation.id)
         .collect()
@@ -161,15 +145,21 @@ fn exemption(text: &[u8]) -> Exemption {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{adr_id, mark};
+    use crate::testing::{cat_id, mark};
 
-    /// An ADR as the bash self-test writes it, with the Enforcement section given.
+    /// The identifier of the ADR the tests call `n`.
+    fn id(n: u32) -> String {
+        cat_id("SEC", &format!("decision-{n}"))
+    }
+
+    /// An ADR as the template's fixture table writes it, with the Enforcement section given.
     fn adr_file(n: u32, status: &str, enforcement: &str) -> (String, Vec<u8>) {
         (
-            format!("{n:04}-decision.md"),
+            format!("{}.md", id(n)),
             format!(
-                "# ADR-{n:04}: decision {n}\n\n- **Status:** {status}\n\n## Decision\n\nWe will.\n\n\
-                 ## Enforcement\n\n{enforcement}\n"
+                "# {}: decision {n}\n\n- **Status:** {status}\n\n## Decision\n\nWe will.\n\n\
+                 ## Enforcement\n\n{enforcement}\n",
+                id(n)
             )
             .into_bytes(),
         )
@@ -182,7 +172,6 @@ mod tests {
             markers: [("tests/t.txt".to_owned(), marks.as_bytes().to_vec())]
                 .into_iter()
                 .collect(),
-            release: Some(crate::config::Version(0, 8, 1)),
             ..Inputs::default()
         }
     }
@@ -199,36 +188,33 @@ mod tests {
 
     fn uncited(n: u32) -> String {
         format!(
-            "docs/adr/{n:04}-decision.md: {} is accepted but no test cites it — add a 'Verifies' \
-             marker or declare it not mechanically decidable in its Enforcement section",
-            adr_id(n)
+            "docs/adr/{0}.md: {0} is accepted but no test cites it — add a 'Verifies' marker or \
+             declare it not mechanically decidable in its Enforcement section",
+            id(n)
         )
     }
 
     #[test]
-    fn the_cases_of_the_bash_self_test_report_as_it_does() {
+    fn an_accepted_adr_is_cited_or_declared_not_decidable_with_a_reason() {
         let review = "Review only.";
-        let both = format!("{}{}", mark(&adr_id(1)), mark("G-1"));
-        // bash: accepted ADR and criterion both cited
+        let both = format!("{}{}", mark(&id(1)), mark("G-1"));
         assert!(messages(&inputs(SPEC, &[(1, "🟢 accepted", review)], &both)).is_empty());
-        // bash: accepted ADR without a citing test
         assert_eq!(
             messages(&inputs(SPEC, &[(1, "🟢 accepted", review)], &mark("G-1"))),
             [uncited(1)]
         );
-        // bash: proposed ADR needs no citation
         assert!(messages(&inputs(SPEC, &[(1, "🟡 proposed", review)], &mark("G-1"))).is_empty());
         let reasoned = "**Not mechanically decidable:** it is a judgement call.";
-        // bash: accepted ADR with a reasoned exemption
         assert!(messages(&inputs(SPEC, &[(1, "🟢 accepted", reasoned)], &mark("G-1"))).is_empty());
         let bare = "**Not mechanically decidable:**";
-        // bash: exemption without a reason
         assert_eq!(
             messages(&inputs(SPEC, &[(1, "🟢 accepted", bare)], &mark("G-1"))),
             [
-                "docs/adr/0001-decision.md: 'Not mechanically decidable' declared without a \
-                 reason — the paragraph has to say why no test can decide it"
-                    .to_owned(),
+                format!(
+                    "docs/adr/{}.md: 'Not mechanically decidable' declared without a reason — the \
+                     paragraph has to say why no test can decide it",
+                    id(1)
+                ),
                 uncited(1)
             ]
         );
@@ -237,7 +223,7 @@ mod tests {
     #[test]
     fn criteria_without_a_test_are_pending_in_the_order_of_the_specification() {
         let review = "Review only.";
-        let inputs = inputs(SPEC, &[(1, "🟢 accepted", review)], &mark(&adr_id(1)));
+        let inputs = inputs(SPEC, &[(1, "🟢 accepted", review)], &mark(&id(1)));
         assert!(messages(&inputs).is_empty());
         assert_eq!(pending(&inputs), ["G-1", "Q-1"]);
         let spec = SPEC.replace("- **Q-1** — fast enough.", "- **Q-1** — a.\n- **G-1** — b.");
@@ -253,9 +239,9 @@ mod tests {
         // An accepted ADR named only in a document, or by a citation that also names nothing
         // known, counts as cited only by the marker.
         let review = "Review only.";
-        let marks = mark(&format!("{} G-9", adr_id(1)));
+        let marks = mark(&format!("{} G-9", id(1)));
         assert!(messages(&inputs(SPEC, &[(1, "🟢 accepted", review)], &marks)).is_empty());
-        let named = format!("See {} in the text.\n", adr_id(1));
+        let named = format!("See {} in the text.\n", id(1));
         assert_eq!(
             messages(&inputs(SPEC, &[(1, "🟢 accepted", review)], &named)),
             [uncited(1)]
@@ -290,60 +276,12 @@ mod tests {
     }
 
     #[test]
-    fn two_files_of_one_number_are_exempt_together_and_reported_once_each() {
-        let mut adrs: adr::Dir = [adr_file(1, "🟢 accepted", "Review only.")]
-            .into_iter()
-            .collect();
-        adrs.insert(
-            "0001-twin.md".to_owned(),
-            format!(
-                "# {}: twin\n\n- **Status:** 🟢 accepted\n\n## Enforcement\n\n\
-                 **Not mechanically decidable:** a reason.\n",
-                adr_id(1)
-            )
-            .into_bytes(),
-        );
-        let inputs = Inputs {
-            specification: Some(SPEC.as_bytes().to_vec()),
-            adr: adrs,
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        assert!(messages(&inputs).is_empty());
-    }
-
-    #[test]
-    fn two_uncited_files_of_one_number_are_reported_once_each() {
-        let mut adrs: adr::Dir = [adr_file(1, "🟢 accepted", "Review only.")]
-            .into_iter()
-            .collect();
-        adrs.insert(
-            "0001-twin.md".to_owned(),
-            format!("# {}: twin\n\n- **Status:** 🟢 accepted\n", adr_id(1)).into_bytes(),
-        );
-        let inputs = Inputs {
-            specification: Some(SPEC.as_bytes().to_vec()),
-            adr: adrs,
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
-        // The bash says the same twice; each finding names the file it is about.
-        assert_eq!(
-            messages(&inputs),
-            [
-                uncited(1),
-                uncited(1).replace("0001-decision.md", "0001-twin.md")
-            ]
-        );
-    }
-
-    #[test]
     fn an_accepted_adr_only_a_proposed_adr_s_test_cites_is_uncited() {
         let review = "Review only.";
         let inputs = inputs(
             SPEC,
             &[(1, "🟢 accepted", review), (2, "🟡 proposed", review)],
-            &mark(&adr_id(2)),
+            &mark(&id(2)),
         );
         assert_eq!(messages(&inputs), [uncited(1)]);
     }
@@ -352,42 +290,17 @@ mod tests {
     fn the_criteria_without_a_test_are_its_note_and_no_finding() {
         let outcome = outcome(&inputs(SPEC, &[], ""));
         assert_eq!(outcome.refusal, None);
-        // bash: criterion without a citing test is listed, not failed
         assert_eq!(outcome.notes, ["2 criteria without a test: G-1 Q-1"]);
         assert!(outcome.notes.iter().all(|note| !note.ends_with('.')));
     }
 
     #[test]
-    fn from_v0_9_0_the_adrs_named_by_category_are_held_and_cited_by_name() {
-        use crate::testing::cat_id;
-        let (cited, uncited) = (
-            cat_id("SEC", "cited-rule"),
-            cat_id("SEC", "host-socket-closed"),
+    fn only_the_adrs_named_by_category_are_held() {
+        let mut inputs = inputs(SPEC, &[(1, "🟢 accepted", "Review only.")], "");
+        inputs.adr.insert(
+            "0001-decision.md".to_owned(),
+            "- **Status:** 🟢 accepted\n".as_bytes().to_vec(),
         );
-        let inputs = Inputs {
-            specification: Some(SPEC.as_bytes().to_vec()),
-            adr: [
-                (format!("{cited}.md"), "- **Status:** 🟢 accepted\n"),
-                (format!("{uncited}.md"), "- **Status:** 🟢 accepted\n"),
-                ("0001-decision.md".to_owned(), "- **Status:** 🟢 accepted\n"),
-            ]
-            .into_iter()
-            .map(|(n, t)| (n, t.as_bytes().to_vec()))
-            .collect(),
-            markers: [(
-                "tests/t.txt".to_owned(),
-                mark(&format!("{cited} G-1")).into_bytes(),
-            )]
-            .into(),
-            ..Inputs::default()
-        };
-        assert_eq!(
-            messages(&inputs),
-            [format!(
-                "docs/adr/{uncited}.md: {uncited} is accepted but no test cites it — add a \
-                 'Verifies' marker or declare it not mechanically decidable in its Enforcement \
-                 section"
-            )]
-        );
+        assert_eq!(messages(&inputs), [uncited(1)]);
     }
 }

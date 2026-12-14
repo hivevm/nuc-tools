@@ -3,18 +3,12 @@
 //! CODE_OF_CONDUCT.md, CODEOWNERS, and the four documents of `docs/`. A file that does not exist
 //! has nothing to check.
 //!
-//! The badge pattern follows the release the tree carries (API-version-coupling-hook-defaults):
-//! from v0.6.1 the template's name ends where a URL goes on, so a badge of a repository whose name
-//! only starts with it, such as `hivevm/nuc-tools`, is the project's own; before v0.6.1 the name
-//! matches as a prefix.
+//! In a badge the template's name ends where a URL goes on, so a badge of a repository whose name
+//! only starts with it, such as `hivevm/nuc-tools`, is the project's own.
 
 use super::{Input, Inputs, Rule};
 use crate::bash::{awk_lines, contains, is_space};
-use crate::config::Version;
 use crate::finding::Finding;
-
-/// The release from which the template's name in a badge ends where a URL goes on.
-const BADGE_NAME_ENDS: Version = Version(0, 6, 1);
 
 pub const RULE_ID: &str = "docs/template-identity";
 
@@ -49,14 +43,8 @@ pub const RULE: Rule = Rule {
               security contact, and reporting contact, a CODEOWNERS with no active rule or its \
               TODO, the '<Project Name>' titles and scaffold entries of the documents, and a \
               TODO command or scaffold sentence in the README. A placeholder that survives the \
-              setup describes the template, not the project. Before template release v0.6.1 a \
-              badge of any repository whose name starts with the template's counts.",
-    reads: &[
-        Input::SetupFile,
-        Input::Identity,
-        Input::Release,
-        Input::Adr,
-    ],
+              setup describes the template, not the project.",
+    reads: &[Input::SetupFile, Input::Identity, Input::Adr],
     check: |inputs| check(inputs).into(),
 };
 
@@ -75,9 +63,8 @@ pub const FILES: &[&str] = &[
     FINDING_FORM,
 ];
 
-/// The template's issue template for findings about itself, which a derived project deletes from
-/// template release v0.10.0 on (NUC-template-learns-from-projects §6); the shell tests it as `-f`
-/// does and reads none of it.
+/// The template's issue template for findings about itself, which a derived project deletes
+/// (NUC-template-learns-from-projects §6); the shell tests it as `-f` does and reads none of it.
 pub const FINDING_FORM: &str = ".github/ISSUE_TEMPLATE/template-finding.md";
 
 /// The message of a badge that points at the template's repository.
@@ -118,7 +105,7 @@ const PLACEHOLDERS: &[Placeholder] = &[
         "the Usage section is still TODO; show how the project is used, or say there is nothing to use yet",
         "usage",
     ),
-    ("README.md", |l| template_badge(l, true), BADGE, "badge"),
+    ("README.md", template_badge, BADGE, "badge"),
     (
         ".devcontainer/devcontainer.json",
         |l| contains(l, b"\"name\": \"NUC DevContainer\""),
@@ -206,12 +193,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             .get(file)
             .is_some_and(|text| awk_lines(text).into_iter().any(matches))
     };
-    let corrected = inputs.carries_at_least(BADGE_NAME_ENDS);
     for &(file, matches, message, reason) in PLACEHOLDERS {
-        let matches: fn(&[u8]) -> bool = match (message == BADGE, corrected) {
-            (true, false) => |l| template_badge(l, false),
-            _ => matches,
-        };
         if any_line(file, matches) {
             report(file, reason, message);
         }
@@ -241,9 +223,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             report(file, reason, message);
         }
     }
-    if inputs.carries_at_least(super::TEMPLATE_FINDINGS)
-        && inputs.identity.contains_key(FINDING_FORM)
-    {
+    if inputs.identity.contains_key(FINDING_FORM) {
         report(
             FINDING_FORM,
             "finding",
@@ -251,16 +231,13 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
              finding goes to the template's repository (NUC-template-learns-from-projects §6)",
         );
     }
-    if inputs.carries_at_least(super::CATEGORY_IDENTIFIERS) {
-        found.extend(roles(&inputs.adr));
-    }
+    found.extend(roles(&inputs.adr));
     found
 }
 
-/// `^\[!\[[^]]*\]\([^)]*hivevm/nuc([/)?#&]|\.svg|$)`, from v0.6.1, or before it
-/// `^\[!\[[^]]*\]\([^)]*hivevm/nuc`: a badge whose link names the template's repository, its
-/// name `corrected` to end where a URL goes on or matched as a prefix.
-fn template_badge(line: &[u8], corrected: bool) -> bool {
+/// `^\[!\[[^]]*\]\([^)]*hivevm/nuc([/)?#&]|\.svg|$)`: a badge whose link names the template's
+/// repository, its name ending where a URL goes on.
+fn template_badge(line: &[u8]) -> bool {
     let Some(rest) = line.strip_prefix(b"[![") else {
         return false;
     };
@@ -278,8 +255,7 @@ fn template_badge(line: &[u8], corrected: bool) -> bool {
     (0..=end.saturating_sub(name.len())).any(|at| {
         at + name.len() <= end
             && target[at..].starts_with(name)
-            && (!corrected
-                || target[at + name.len()..].starts_with(b".svg")
+            && (target[at + name.len()..].starts_with(b".svg")
                 || target
                     .get(at + name.len())
                     .is_none_or(|b| matches!(b, b'/' | b')' | b'?' | b'#' | b'&')))
@@ -339,11 +315,11 @@ fn todo_command(line: &[u8]) -> bool {
     })
 }
 
-/// The roles a project's record fills, each by exactly one accepted ADR with its `Role:` line, from
-/// template release v0.9.0 on (NUC-base-is-fixed §3).
+/// The roles a project's record fills, each by exactly one accepted ADR with its `Role:` line
+/// (NUC-base-is-fixed §3).
 const ROLES: [&str; 2] = ["harness", "toolchain"];
 
-/// A role no accepted ADR fills, or several do, as the bash of v0.9.1 counts them: the value after
+/// A role no accepted ADR fills, or several do, as the bash counts them: the value after
 /// the last `**Role:**` of the field, trimmed, and a Status line that holds 🟢.
 fn roles(dir: &crate::adr::Dir) -> Vec<Finding> {
     let headers = crate::adr::named_headers(dir);
@@ -394,19 +370,20 @@ fn roles(dir: &crate::adr::Dir) -> Vec<Finding> {
 mod tests {
     use super::*;
 
-    fn template_badge_v0_6_1(line: &[u8]) -> bool {
-        template_badge(line, true)
+    /// An accepted ADR that fills the role.
+    fn filler(role: &str) -> (String, Vec<u8>) {
+        let id = crate::testing::cat_id("OPS", &format!("the-{role}"));
+        (
+            format!("{id}.md"),
+            format!("# {id}: x\n\n- **Status:** 🟢 accepted\n- **Role:** {role}\n").into_bytes(),
+        )
     }
 
-    /// The findings on v0.8.1, the newest release whose record fills no role.
+    /// The findings on a record whose ADRs fill every role.
     fn found(files: &[(&str, &str)], setup: bool) -> Vec<String> {
-        found_on(files, setup, Some(Version(0, 8, 1)))
-    }
-
-    fn found_on(files: &[(&str, &str)], setup: bool, release: Option<Version>) -> Vec<String> {
         let inputs = Inputs {
             setup_file: setup,
-            release,
+            adr: ROLES.map(filler).into(),
             identity: files
                 .iter()
                 .map(|(p, t)| ((*p).to_owned(), t.as_bytes().to_vec()))
@@ -423,46 +400,37 @@ mod tests {
         found(&[("README.md", &format!("# Fixture\n\n{line}\n"))], false)
     }
 
-    /// The cases of check 13 in the template's `scripts/test-check-docs.sh`.
     #[test]
-    fn each_placeholder_of_the_bash_self_test_fails_after_setup() {
+    fn each_placeholder_of_the_readme_fails_after_setup() {
         for (line, message) in [
-            // bash: the template's title in the README after setup
             (
                 "# NUC — an Agentic Fixture",
                 "README.md: the title is still the template's",
             ),
-            // bash: the template's intro in the README after setup
             (
                 "**NUC** is named after the small *nucleus colony*.",
                 "README.md: the intro still explains",
             ),
-            // bash: the scaffold's Overview sentence after setup
             (
                 "Describe what this project does, who it is for, and its main goals.",
                 "README.md: the Overview is still",
             ),
-            // bash: the Usage TODO after setup
             (
                 "TODO — show a minimal example of using the project.",
                 "README.md: the Usage section is still TODO",
             ),
-            // bash: the template's repository in the README badge after setup
             (
                 "[![Checks](https://github.com/hivevm/nuc/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc/actions/workflows/checks.yml)",
                 "README.md: a badge still points at the template",
             ),
-            // bash: the template's repository in a shields.io badge after setup
             (
                 "[![License](https://img.shields.io/github/license/hivevm/nuc)](LICENSE)",
                 "README.md: a badge still points at the template",
             ),
-            // bash: a Build command still TODO after setup
             (
                 "- **Build:** TODO <!-- e.g. `make build` -->",
                 "README.md: a Build, Test, Lint, or Run command is still TODO",
             ),
-            // bash: a Lint command still TODO after setup
             (
                 "- **Lint:** TODO",
                 "README.md: a Build, Test, Lint, or Run command is still TODO",
@@ -480,14 +448,12 @@ mod tests {
         );
     }
 
-    // bash: the template's title in the README while the setup file exists
     #[test]
     fn the_template_s_title_passes_while_the_setup_file_exists() {
         let readme = "# NUC — an Agentic Fixture\n\n## Template\n";
         assert_eq!(found(&[("README.md", readme)], true), Vec::<String>::new());
     }
 
-    // bash: the template's repository in a legacy .svg badge after setup
     #[test]
     fn a_legacy_svg_badge_of_the_template_fails_after_setup() {
         let got = readme(
@@ -499,37 +465,14 @@ mod tests {
         );
     }
 
-    /// Verifies: API-version-coupling-hook-defaults
-    #[test]
-    fn before_v0_6_1_a_derived_badge_counts_as_the_template_s() {
-        let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";
-        let files = [("README.md", format!("# Fixture\n\n{badge}\n"))];
-        let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
-        for release in [Version(0, 5, 0), Version(0, 6, 0)] {
-            assert_eq!(
-                found_on(&files, false, Some(release)),
-                [format!("README.md: {BADGE}")],
-                "v{release}"
-            );
-        }
-        assert_eq!(
-            found_on(&files, false, Some(Version(0, 6, 1))),
-            Vec::<String>::new()
-        );
-        assert!(template_badge(b"[![x](a hivevm/nucleus)", false));
-        assert!(!template_badge(b"[![x](a hivevm/nucleus)", true));
-    }
-
     #[test]
     fn a_derived_badge_and_a_link_to_the_template_pass() {
-        // bash: a badge of a derived repository whose name starts with the template's after setup
         assert_eq!(
             readme(
                 "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)"
             ),
             Vec::<String>::new()
         );
-        // bash: a link to the template's repository outside the badge after setup
         assert_eq!(
             readme("Created from [NUC](https://github.com/hivevm/nuc)."),
             Vec::<String>::new()
@@ -540,85 +483,71 @@ mod tests {
     #[test]
     fn the_placeholders_of_the_other_files_fail() {
         for (file, text, message) in [
-            // bash: the template's Dev Container name after setup
             (
                 ".devcontainer/devcontainer.json",
                 "{ \"name\": \"NUC DevContainer\" }\n",
                 "the Dev Container still",
             ),
-            // bash: the placeholder copyright holder after setup
             (
                 "LICENSE",
                 "MIT License\n\nCopyright (c) 2026 Maintainer\n",
                 "the copyright holder",
             ),
-            // bash: the placeholder copyright holder under another license after setup
             (
                 "LICENSE",
                 "Apache License\nVersion 2.0, January 2004\n\nCopyright 2026 Maintainer\n",
                 "the copyright holder",
             ),
-            // bash: the placeholder security contact after setup
             (
                 "SECURITY.md",
                 "TODO: add a security contact\n",
                 "the security contact",
             ),
-            // bash: the placeholder reporting contact after setup
             (
                 "CODE_OF_CONDUCT.md",
                 "TODO: add a contact address\n",
                 "the reporting contact",
             ),
-            // bash: a CODEOWNERS with its rules still commented out after setup
             (
                 ".github/CODEOWNERS",
                 "# /docs/SPECIFICATION.md @owner\n# /docs/adr/ @owner\n",
                 "no active rule",
             ),
-            // bash: the code owner TODO still there after setup
             (
                 ".github/CODEOWNERS",
                 "# TODO: add a code owner and uncomment the rules.\n/docs/adr/ @someone\n",
                 "the instruction to add a code owner",
             ),
-            // bash: the scaffold's title in the specification after setup
             (
                 "docs/SPECIFICATION.md",
                 "# Specification — <Project Name>\n",
                 "the title still carries '<Project Name>'",
             ),
-            // bash: the scaffold's title in the glossary after setup
             (
                 "docs/GLOSSARY.md",
                 "# Glossary — <Project Name>\n",
                 "the title still carries '<Project Name>'",
             ),
-            // bash: a goal still the scaffold's ellipsis after setup
             (
                 "docs/SPECIFICATION.md",
                 "# Specification — Fixture\n\n## Goals / Success Criteria\n\n1. **G-1** — …\n",
                 "a criterion is still",
             ),
-            // bash: a quality goal still the scaffold's placeholder after setup
             (
                 "docs/SPECIFICATION.md",
                 "# Specification — Fixture\n\n## Quality Goals\n\n- **Q-1** — <Quality, e.g. Performance>: why.\n",
                 "a criterion is still",
             ),
-            // bash: the scaffold's <${entry#*:}> entry after setup
             (
                 "docs/ARCHITECTURE.md",
                 "# Fixture\n\n- **<Part>** — what it is.\n",
                 "the scaffold's building block",
             ),
-            // bash: the scaffold's <${entry#*:}> entry after setup
             (
                 "docs/GLOSSARY.md",
                 "# Fixture\n\n- **<Term>** — what it is.\n",
                 "the scaffold's entry",
             ),
-            // bash: the scaffold's <${entry#*:}> entry after setup
             (
                 "docs/CONVENTIONS.md",
                 "# Fixture\n\n- **<Convention>** — what it is.\n",
@@ -635,7 +564,6 @@ mod tests {
 
     #[test]
     fn a_tree_still_in_setup_and_one_done_pass() {
-        // bash: a Build command still TODO while the setup file exists
         assert_eq!(
             found(&[("README.md", "- **Build:** TODO\n")], true),
             Vec::<String>::new()
@@ -649,7 +577,6 @@ mod tests {
             ),
             ("README.md", "# Fixture\n\n- **Build:** `make build`\n"),
         ];
-        // bash: identity replaced after setup
         assert_eq!(found(&done, false), Vec::<String>::new());
     }
 
@@ -659,20 +586,36 @@ mod tests {
         assert!(!copyright_placeholder(b"Copyrighted by Maintainer"));
         assert!(!copyright_placeholder(b"Copyright (c) Maintainers"));
         assert!(!copyright_placeholder(b" Copyright Maintainer"));
-        assert!(template_badge_v0_6_1(b"[![x](a hivevm/nuc)"));
-        assert!(!template_badge_v0_6_1(b"[![x](hivevm/nucleus)"));
-        assert!(template_badge_v0_6_1(
+        assert!(template_badge(b"[![x](a hivevm/nuc)"));
+        assert!(!template_badge(b"[![x](hivevm/nucleus)"));
+        assert!(!template_badge(b"[![x](a hivevm/nucleus)"));
+        assert!(template_badge(
             b"[![x](https://img.shields.io/github/stars/hivevm/nuc.svg)"
         ));
-        assert!(template_badge_v0_6_1(
+        assert!(template_badge(
             b"[![x](https://x.invalid/?repo=hivevm/nuc&style=flat)"
         ));
 
-        assert!(!template_badge_v0_6_1(b"[![x] (hivevm/nuc)"));
+        assert!(!template_badge(b"[![x] (hivevm/nuc)"));
     }
 
     #[test]
-    fn from_v0_9_0_each_role_is_filled_by_exactly_one_accepted_adr() {
+    fn the_finding_form_and_a_role_no_accepted_adr_fills_fail_after_setup() {
+        let inputs = Inputs {
+            identity: [(FINDING_FORM.to_owned(), b"---\n".to_vec())].into(),
+            ..Inputs::default()
+        };
+        let reasons: Vec<&str> = check(&inputs).into_iter().map(|f| f.reason).collect();
+        assert_eq!(reasons, ["finding", "unfilled", "unfilled"]);
+        let inputs = Inputs {
+            setup_file: true,
+            ..inputs
+        };
+        assert!(check(&inputs).is_empty());
+    }
+
+    #[test]
+    fn each_role_is_filled_by_exactly_one_accepted_adr() {
         let adr = |id: &str, status: &str, role: &str| {
             (
                 format!("{id}.md"),

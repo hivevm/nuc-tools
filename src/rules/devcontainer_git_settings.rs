@@ -4,7 +4,7 @@
 //! its top-level key to the next one, whatever its form, its tabs and newlines made spaces and its
 //! runs of spaces squeezed.
 
-use super::{CATEGORY_IDENTIFIERS, CONTRIBUTING_GUIDE, Input, Inputs, Outcome, Rule};
+use super::{Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               and 'git config merge.adr-index.driver' with the driver's command as \
               CONTRIBUTING.md writes it, as a string, an array, or an object: the git hooks and \
               the merge settings they rely on are enabled on every start.",
-    reads: &[Input::Devcontainer, Input::Release],
+    reads: &[Input::Devcontainer],
     check,
 };
 
@@ -46,16 +46,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(config) = inputs.devcontainer.config.as_deref() else {
         return Outcome::default();
     };
-    if !devcontainer::binds(inputs) {
-        return Outcome::default();
-    }
-    let cited = if inputs.carries_at_least(CATEGORY_IDENTIFIERS) {
-        devcontainer::cite(inputs, 6)
-    } else if inputs.carries_at_least(CONTRIBUTING_GUIDE) {
-        "(CONTRIBUTING.md, Git hooks)".to_owned()
-    } else {
-        "(README, Git hooks)".to_owned()
-    };
+    let cited = devcontainer::cite(6);
     let post = collapsed(&devcontainer::top_level_value(config, b"postStartCommand"));
     SETTINGS
         .iter()
@@ -77,7 +68,6 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use crate::devcontainer::fixture::{POST, Tree};
 
     fn keys(tree: &Tree) -> Vec<String> {
@@ -108,7 +98,6 @@ mod tests {
         tree
     }
 
-    // bash: no postStartCommand at all
     #[test]
     fn no_post_start_command_lacks_every_setting() {
         // check-devcontainer.txt: no postStartCommand at all
@@ -123,8 +112,6 @@ mod tests {
         );
     }
 
-    // bash: the git settings in a postStartCommand string pass
-    // bash: a brace or bracket in an entry before the git settings
     #[test]
     fn the_settings_pass_as_a_string_and_with_braces_before_them() {
         // check-devcontainer.txt: the git settings in a postStartCommand string pass
@@ -148,8 +135,6 @@ mod tests {
         assert!(keys(&with_post(Some(&post))).is_empty());
     }
 
-    // bash: a postStartCommand without 'git config $setting'
-    // bash: the merge driver without the arguments git passes it
     #[test]
     fn each_setting_left_out_is_reported_alone() {
         // check-devcontainer.txt: a postStartCommand without 'git config core.hooksPath .githooks'
@@ -171,7 +156,6 @@ mod tests {
         }
     }
 
-    // bash: the git settings in another command than postStartCommand
     #[test]
     fn the_settings_in_another_command_than_post_start_command_are_absent() {
         // check-devcontainer.txt: the git settings in another command than postStartCommand
@@ -184,12 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn a_release_before_v0_9_0_cites_the_guide_of_its_git_hooks() {
-        let mut tree = with_post(None);
-        tree.release = Some(Version(0, 8, 1));
-        assert!(keys(&tree)[0].ends_with("on every start (CONTRIBUTING.md, Git hooks) [absent]"));
-        tree.release = Some(Version(0, 6, 2));
-        assert!(keys(&tree)[0].ends_with("on every start (README, Git hooks) [absent]"));
+    fn the_value_collapses_its_tabs_newlines_and_runs_of_spaces() {
         assert_eq!(collapsed(b"a\t\n  b  "), b"a b ");
     }
 }

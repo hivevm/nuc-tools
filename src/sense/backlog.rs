@@ -5,12 +5,10 @@
 
 use super::Sensor;
 use crate::bash;
-use crate::config::Version;
 
-/// The sensor, which the template brings at v0.8.0.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "backlog",
-    since: Version(0, 8, 0),
     changes: &[],
     reasons: &["git", "name", super::ENVIRONMENT, super::RELEASE],
 };

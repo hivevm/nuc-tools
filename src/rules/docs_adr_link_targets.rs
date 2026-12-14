@@ -1,8 +1,8 @@
-//! Check 6 of the template's `scripts/check-docs.sh` at v0.5.0: a Markdown link whose text cites
+//! Check 6 of the template's `scripts/check-docs.sh`: a Markdown link whose text cites
 //! an ADR points at that ADR's own file. Only links to ADR files are compared; the template and
 //! the superseded and rejected ADRs are not read.
 
-use super::{CATEGORY_IDENTIFIERS, Input, Inputs, Rule};
+use super::{Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 use crate::markdown;
@@ -16,55 +16,9 @@ pub const RULE: Rule = Rule {
               identifier and the file it links name the same decision. Both halves resolve on \
               their own, so a renumbering, a copied line, or a consolidated decision set can leave \
               them naming different ADRs. Only links into ADR files are compared.",
-    reads: &[Input::Adr, Input::TextFiles, Input::Release],
+    reads: &[Input::Adr, Input::TextFiles],
     check: |inputs| check(inputs).into(),
 };
-
-fn check(inputs: &Inputs) -> Vec<Finding> {
-    if inputs.carries_at_least(CATEGORY_IDENTIFIERS) {
-        return named(inputs);
-    }
-    let inactive = adr::inactive_paths(&inputs.adr);
-    let mut found = Vec::new();
-    for (path, text) in &inputs.text_files {
-        if !path.ends_with(".md")
-            || path == "docs/adr/template.md"
-            || inactive.contains(path.as_str())
-        {
-            continue;
-        }
-        for (line, link) in markdown::links(text) {
-            let Some(&(_, reference)) = adr::references(markdown::link_text(link)).first() else {
-                continue;
-            };
-            let number = show(adr::reference_key(reference));
-            let target = markdown::link_target(link);
-            let target = target.split(|&b| b == b'#').next().unwrap_or(target);
-            let base = show(target.rsplit(|&b| b == b'/').next().unwrap_or(target));
-            if !adr::is_adr_name(&base) {
-                continue;
-            }
-            let agrees = if number.starts_with("draft-") {
-                base == format!("{number}.md")
-            } else {
-                base.starts_with(&format!("{number}-"))
-            };
-            if !agrees {
-                found.push(Finding {
-                    rule: RULE_ID,
-                    reason: "other",
-                    file: path.clone(),
-                    line: Some(line),
-                    message: format!(
-                        "link '{}' cites ADR-{number} but points at '{base}'",
-                        show(link)
-                    ),
-                });
-            }
-        }
-    }
-    found
-}
 
 /// Whether the directory of the file joined with the directory of the target is `docs/adr`, read
 /// as text with `.` and `..` resolved, as `cd` and `pwd` resolve it where no link is in the way.
@@ -87,7 +41,7 @@ fn into_record(file: &str, target: &str) -> bool {
     parts == ["docs", "adr"]
 }
 
-/// Whether the name is that of an ADR file as `adr_is_file` reads it from v0.9.0 on:
+/// Whether the name is that of an ADR file as `adr_is_file` reads it:
 /// `[A-Za-z]+-[^/]*\.md`, whole.
 fn is_named_file(name: &str) -> bool {
     let letters = name.bytes().take_while(u8::is_ascii_alphabetic).count();
@@ -98,9 +52,9 @@ fn is_named_file(name: &str) -> bool {
         && !name.contains('/')
 }
 
-/// The check from template release v0.9.0 on: a link whose text cites an ADR by `<CAT>-<slug>`
-/// and points at an ADR file in `docs/adr/` points at that ADR's own file.
-fn named(inputs: &Inputs) -> Vec<Finding> {
+/// A link whose text cites an ADR by `<CAT>-<slug>` and points at an ADR file in `docs/adr/`
+/// points at that ADR's own file.
+fn check(inputs: &Inputs) -> Vec<Finding> {
     let categories = adr::categories(inputs.adr.get("README.md").map(Vec::as_slice));
     let inactive = adr::named_inactive_paths(&inputs.adr);
     let mut found = Vec::new();
@@ -141,13 +95,11 @@ fn named(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::id;
+    use crate::testing::cat_id;
 
-    fn messages(files: &[(&str, &str)]) -> Vec<String> {
-        let mut inputs = Inputs {
-            release: Some(crate::config::Version(0, 8, 1)),
-            ..Inputs::default()
-        };
+    /// The findings on the files given, each under `docs/adr/` an ADR of the record too.
+    fn found(files: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut inputs = Inputs::default();
         for (path, text) in files {
             inputs
                 .text_files
@@ -156,56 +108,51 @@ mod tests {
                 inputs.adr.insert(name.to_owned(), text.as_bytes().to_vec());
             }
         }
-        check(&inputs).into_iter().map(|f| f.message).collect()
+        check(&inputs)
+            .into_iter()
+            .map(|f| (f.file, f.message))
+            .collect()
     }
 
     #[test]
-    fn a_link_to_the_cited_adr_passes() {
-        let text = format!(
-            "[{}](docs/adr/0001-a.md#context), [{}](docs/adr/draft-next.md), [{}](docs/adr/README.md)\n",
-            id("0001"),
-            id("draft-next"),
-            id("0002")
-        );
-        assert_eq!(messages(&[("README.md", &text)]), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_link_to_another_adr_fails() {
-        let numbered = format!("See [{}](adr/0002-b.md).\n", id("0001"));
+    fn a_link_points_at_the_file_of_the_first_adr_its_text_cites() {
+        let (a, b) = (cat_id("SEC", "a-rule"), cat_id("SEC", "b-rule"));
+        let right = format!("[{a}](adr/{a}.md#context)\n");
+        assert_eq!(found(&[("docs/x.md", &right)]), []);
+        let wrong = format!("[{a} and {b}](adr/{b}.md)\n");
         assert_eq!(
-            messages(&[("docs/x.md", &numbered)]),
-            [format!(
-                "link '[{}](adr/0002-b.md)' cites {} but points at '0002-b.md'",
-                id("0001"),
-                id("0001")
-            )]
-        );
-        let draft = format!("[{}](0001-decision.md)\n", id("draft-next"));
-        // bash: a link that cites a draft and points at another ADR
-        assert_eq!(
-            messages(&[("docs/adr/README.md", &draft)]),
-            [format!(
-                "link '[{}](0001-decision.md)' cites {} but points at '0001-decision.md'",
-                id("draft-next"),
-                id("draft-next")
+            found(&[("docs/x.md", &wrong)]),
+            [(
+                "docs/x.md".to_owned(),
+                format!("link '[{a} and {b}](adr/{b}.md)' cites {a} but points at '{b}.md'")
             )]
         );
     }
 
     #[test]
-    fn links_in_fences_other_files_the_template_and_inactive_adrs_are_not_read() {
-        let wrong = format!("[{}](0002-b.md)\n", id("0001"));
-        let fenced = format!("```\n{wrong}```\n");
-        let superseded = format!("- **Status:** ⚪ superseded by {}\n{wrong}", id("0003"));
+    fn only_a_link_to_an_adr_file_of_the_record_is_compared() {
+        let (a, b) = (cat_id("SEC", "a-rule"), cat_id("SEC", "b-rule"));
+        let text = format!("[{a}](adr/README.md) [{a}](adr/0001-x.md) [{a}](guide/{b}.md)\n");
+        assert_eq!(found(&[("docs/x.md", &text)]), []);
+    }
+
+    #[test]
+    fn the_template_a_file_that_is_no_markdown_and_an_inactive_adr_are_not_read() {
+        let (a, b) = (cat_id("SEC", "a-rule"), cat_id("SEC", "b-rule"));
+        let wrong = format!("[{a}]({b}.md)\n");
+        let superseded = format!("- **Status:** ⚪ superseded by {b}\n{wrong}");
+        let rejected = format!("- **Status:** 🔴 rejected\n{wrong}");
+        let script = format!("[{a}](../docs/adr/{b}.md)\n");
+        let old = format!("docs/adr/{}.md", cat_id("SEC", "old-rule"));
+        let gone = format!("docs/adr/{}.md", cat_id("SEC", "gone-rule"));
         assert_eq!(
-            messages(&[
-                ("README.md", &fenced),
-                ("scripts/x.sh", &wrong),
+            found(&[
                 ("docs/adr/template.md", &wrong),
-                ("docs/adr/0001-a.md", &superseded),
+                (&old, &superseded),
+                (&gone, &rejected),
+                ("scripts/x.sh", &script),
             ]),
-            Vec::<String>::new()
+            []
         );
     }
 }

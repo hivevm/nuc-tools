@@ -744,9 +744,9 @@ fn a_sensor_argument_that_reads_as_an_option_is_refused() {
 }
 
 /// The four sensors that take a base and a head read their positional arguments by one rule: an
-/// argument past the base and the head is ignored before v0.10.0, as the bash ignores it, and
-/// refused from v0.10.0, as the bash refuses it; an argument that reads as an option is refused
-/// on every release, wherever it stands.
+/// argument past the base and the head is refused on every release `nuc` decides, as the bash
+/// refuses it from v0.10.0 on; an argument that reads as an option is refused on every release,
+/// wherever it stands.
 #[test]
 fn a_sensor_reads_its_positional_arguments_by_one_rule() {
     let sensors = [
@@ -755,26 +755,18 @@ fn a_sensor_reads_its_positional_arguments_by_one_rule() {
         "binding-adrs",
         "review-binding",
     ];
-    for (release, extra) in [("v0.9.1", Some(0)), ("v0.12.0", None)] {
+    for release in ["v0.11.0", "v0.12.0"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sense-positional-{release}"), CONFIG, &readme);
         fixture
             .write("docs/GLOSSARY.md", "# Glossary\n")
             .commit("A glossary");
         for sensor in sensors {
-            let output = fixture.nuc(&["sense", sensor, "HEAD", "HEAD", "extra"]);
-            match extra {
-                Some(exit) => {
-                    assert_eq!(code(&output), Some(exit), "{sensor} {release}");
-                    let without = fixture.nuc(&["sense", sensor, "HEAD", "HEAD"]);
-                    assert_eq!(stdout(&output), stdout(&without), "{sensor} {release}");
-                }
-                None => {
-                    assert_eq!(code(&output), Some(2), "{sensor} {release}");
-                    assert!(stderr(&output).contains("usage:"), "{sensor} {release}");
-                }
-            }
-            for args in [["HEAD", "HEAD", "--x"], ["HEAD", "-x", "HEAD"]] {
+            for args in [
+                ["HEAD", "HEAD", "extra"],
+                ["HEAD", "HEAD", "--x"],
+                ["HEAD", "-x", "HEAD"],
+            ] {
                 let output = fixture.nuc(&[&["sense", sensor][..], &args].concat());
                 assert_eq!(code(&output), Some(2), "{sensor} {release} {args:?}");
                 assert!(
@@ -799,6 +791,24 @@ fn bait(fixture: &Fixture, name: &str, marker: &std::path::Path) -> String {
         ),
     );
     script.to_str().expect("UTF-8").to_owned()
+}
+
+/// `tests-kept` names a path of bytes past ASCII as it stands, as the bash's git writes it under
+/// `core.quotePath=false`, not in the quotes and octal escapes of git's default.
+#[test]
+fn tests_kept_names_a_path_past_ascii_unquoted() {
+    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
+    let fixture = Fixture::project("sense-tests-kept-utf8", CONFIG, readme);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write("tests/\u{fc}.rs", "#[ignore]\nfn a() {}\n");
+    fixture.commit("ignore");
+    let output = fixture.nuc(&["sense", "tests-kept", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("skip or focus marker added: tests/\u{fc}.rs:1: #[ignore]\n"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 /// The diffs of `tests-kept` run no textconv driver and no diff command the repository names on a
@@ -1279,7 +1289,7 @@ fn plain_rules_reads_no_file_the_change_adds_no_line_to() {
 /// `plain-rules --require` fails on a soft modal verb in a project ADR, its report on the standard
 /// output as the bash writes it, and exits 1; without the flag it reports and exits 0. Without a
 /// head, the change ends in the working tree, its untracked files included. A release before the
-/// flag reads `--require` as a base, which names no commit; a release before the sensor has none.
+/// earliest `nuc` decides is refused.
 #[test]
 fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
     let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
@@ -1315,7 +1325,7 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
         "{}",
         stdout(&output)
     );
-    for (release, reason) in [("v0.8.1", "ref"), ("v0.7.0", "release")] {
+    for (release, reason) in [("v0.10.0", "release"), ("v0.7.0", "release")] {
         fixture.write(
             "README.md",
             &format!("# Fixture\n\n- **Template release:** {release}\n"),
@@ -2206,6 +2216,48 @@ fn review_branch(fixture: &Fixture) -> String {
         .to_owned()
 }
 
+/// On a tree of v0.11.0, the earliest release `nuc` decides, the branch integrates linearly: a
+/// merge between the base and the head is listed, its message's review not read, and the hand-off
+/// of the branch alone binds the commits, as the bash of v0.11.0 reports it (the parity scenario
+/// `rb_merges` compares the bytes on the template's tree of v0.11.0).
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_lists_a_merge_on_a_tree_of_v0_11_0() {
+    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
+    let fixture = Fixture::project("sense-review-merge", CONFIG, readme);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.git(&["switch", "-q", "-c", "topic"]);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("topic work");
+    let topic = support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
+    fixture.git(&["switch", "-q", "feature"]);
+    fixture.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge topic",
+        "-m",
+        &format!("Reviewed at: {}", topic.trim_end()),
+        "topic",
+    ]);
+    let merge = support::stdout(&fixture.git(&["log", "-1", "--format=%h %s"]));
+    let base = support::stdout(&fixture.git(&["rev-parse", "--short", "main"]));
+    let output = fixture.nuc(&["sense", "review-binding", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "Review binding sensor: 1 commit since {}, bound only by a hand-off: name the pull \
+             request's description with --hand-off <file>; 1 finding below.\n  - 1 merge between \
+             the base and the head; a feat/ branch carries none (NUC-main-only-via-pr §5), and no \
+             review is read from its message:\n    {}\n",
+            base.trim_end(),
+            merge.trim_end()
+        )
+    );
+}
+
 /// The diffstat, the patches of the record, and the logs of `review-binding` run no textconv
 /// driver, no diff command, no external diff, and no pager the repository names, and start no
 /// diff in a submodule (Q-7). A canary: git 2.56 runs none of them for `diff --stat`, the plumbing
@@ -2497,48 +2549,6 @@ fn review_binding_reads_a_hand_off_named_outside_the_repository() {
             stderr(&output)
         );
     }
-}
-
-/// Up to v0.11.0 the message of each merge is read for its `Reviewed at:` line, each byte as
-/// itself, as grep reads it in the C locale: here git writes it in Latin-1, where its ü is no
-/// UTF-8.
-#[test]
-fn review_binding_reads_a_merge_message_as_bytes() {
-    let readme = "# Fixture\n\n- **Template release:** v0.10.0\n";
-    let fixture = Fixture::project("sense-review-message", CONFIG, readme);
-    fixture.git(&["switch", "-q", "-c", "feature"]);
-    fixture.git(&["switch", "-q", "-c", "topic"]);
-    fixture.write("a.txt", "a\n");
-    fixture.commit("a");
-    let tip = support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
-    fixture.git(&["switch", "-q", "feature"]);
-    let message = format!("Reviewed at: {} über", tip.trim_end());
-    let output = fixture.git(&[
-        "merge",
-        "-q",
-        "--no-ff",
-        "-m",
-        "Merge topic: über",
-        "-m",
-        &message,
-        "topic",
-    ]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    fixture.git(&["config", "i18n.logOutputEncoding", "ISO-8859-1"]);
-    let output = fixture.nuc(&["sense", "review-binding"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        output
-            .stdout
-            .starts_with(b"Review binding sensor: 1 merge since "),
-        "{}",
-        stdout(&output)
-    );
-    assert!(
-        String::from_utf8_lossy(&output.stdout).contains(", 1 reviewed at the tip of its branch."),
-        "{}",
-        stdout(&output)
-    );
 }
 
 /// The working tree's files outside `.git`, to compare before and after a run.
@@ -3334,6 +3344,32 @@ fn branch_drop_refuses_a_release_without_the_script() {
         "{}",
         stderr(&output)
     );
+    assert_eq!(merged.head(), "feat/work");
+}
+
+/// A tree before v0.11.0, the earliest release `nuc` decides, is not decided by a sensor or a
+/// subcommand of `nuc branch` whose own start is earlier, and the refusal names v0.11.0.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn a_tree_before_v0_11_0_is_refused_by_sense_and_branch() {
+    let readme = "# Fixture\n\n- **Template release:** v0.10.0\n";
+    let fixture = project("sense-floor", readme, LINE);
+    let output = fixture.nuc(&["sense", "binding-adrs"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
+    let err = stderr(&output);
+    assert!(err.contains("before v0.11.0"), "{err}");
+    assert!(
+        err.trim_end().ends_with("[sense/binding-adrs:release]"),
+        "{err}"
+    );
+    let merged = support::branch::Merged::new("branch-floor", readme);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
+    let err = stderr(&output);
+    assert!(err.contains("before v0.11.0"), "{err}");
+    assert!(err.trim_end().ends_with("[branch/drop:release]"), "{err}");
     assert_eq!(merged.head(), "feat/work");
 }
 

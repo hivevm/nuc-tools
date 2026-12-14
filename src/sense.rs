@@ -21,13 +21,12 @@ use crate::config::Version;
 use crate::rules::{self, Carried};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
-/// `.sh`; the earliest release whose bash sensor it reports as, before which the template has none
-/// or one that reported otherwise; the releases from which it reports as their
-/// bash does and the one before did not, which `tests/parity/releases.tsv` holds to the template's
-/// trees; and the reasons of its refusals, each the end of a key `sense/<name>:<reason>`.
+/// `.sh`; the releases after v0.11.0 from which it reports as their bash does and the one before
+/// did not, which `tests/parity/releases.tsv` holds to the template's trees; and the reasons of its
+/// refusals, each the end of a key `sense/<name>:<reason>`. Every sensor reports from the earliest
+/// release `nuc` decides on (API-releases-decided-from-v0-11 §5).
 pub struct Sensor {
     pub name: &'static str,
-    pub since: Version,
     pub changes: &'static [Version],
     pub reasons: &'static [&'static str],
 }
@@ -75,21 +74,23 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 }
 
 /// The release a sensor reports as: the one the README names, or the newest `nuc` knows where it
-/// names none or `unreleased`; refused where that release has no such sensor.
+/// names none or `unreleased`; refused below the earliest release `nuc` decides
+/// (API-releases-decided-from-v0-11 §5).
 pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Refusal> {
     let newest = *rules::RELEASES.last().expect("nuc knows a release");
     let release = match carried {
         Some(Carried::Release(release)) => release,
         Some(Carried::Unreleased) | None => newest,
     };
-    if release < sensor.since {
+    let since = rules::RELEASES[0];
+    if release < since {
         return Err(Refusal {
             sensor: sensor.name,
             reason: RELEASE,
             message: format!(
-                "the tree carries template release v{release}, before v{}, the earliest whose \
+                "the tree carries template release v{release}, before v{since}, the earliest whose \
                  sensor-{}.sh nuc reports as",
-                sensor.since, sensor.name
+                sensor.name
             ),
         });
     }
@@ -97,22 +98,14 @@ pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Ref
 }
 
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
-/// options, or none where `nuc sense` refuses them. One rule holds for every sensor that takes a
-/// base and a head:
-/// - an argument that reads as an option is refused on every release, wherever it stands, as the
-///   bash of v0.10.0 on refuses it, where an earlier bash takes it as a base or a head, which names
-///   no commit, or ignores it past them;
-/// - an argument past `most` is refused where `refuses_extra`, from the release whose bash refuses
-///   it, and ignored before, as the bash before ignores it (API-sensor-cores-ask-the-shell).
-pub fn positional<'a, 'b>(
-    rest: &'b [&'a str],
-    most: usize,
-    refuses_extra: bool,
-) -> Option<&'b [&'a str]> {
-    if rest.iter().any(|arg| arg.starts_with('-')) || (refuses_extra && rest.len() > most) {
+/// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
+/// a head refuses an argument that reads as an option, wherever it stands, and an argument past
+/// `most`, as the bash refuses them (API-sensor-cores-ask-the-shell).
+pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
+    if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;
     }
-    Some(&rest[..rest.len().min(most)])
+    Some(rest)
 }
 
 /// The reason every sensor refuses with where the caller's environment names a command git would
@@ -260,28 +253,28 @@ mod tests {
     }
 
     #[test]
-    fn a_release_before_the_sensor_is_refused_and_none_reads_as_the_newest() {
+    fn a_release_before_v0_11_0_is_refused_and_none_reads_as_the_newest() {
         let sensor = &revision_due::SENSOR;
-        let refusal = release(sensor, Some(Carried::Release(Version(0, 0, 9)))).unwrap_err();
-        assert_eq!(refusal.reason, RELEASE);
-        assert!(
-            refusal
-                .to_string()
-                .ends_with("[sense/revision-due:release]")
-        );
         assert_eq!(release(sensor, None), Ok(*rules::RELEASES.last().unwrap()));
         assert_eq!(
             release(sensor, Some(Carried::Unreleased)),
             Ok(*rules::RELEASES.last().unwrap())
         );
         assert_eq!(
-            release(sensor, Some(Carried::Release(Version(0, 6, 1)))),
-            Ok(Version(0, 6, 1))
+            release(sensor, Some(Carried::Release(Version(0, 11, 0)))),
+            Ok(Version(0, 11, 0))
         );
-        // The backlog comes at v0.8.0: a tree of v0.7.0 has none to report as.
-        let refusal =
-            release(&backlog::SENSOR, Some(Carried::Release(Version(0, 7, 0)))).unwrap_err();
-        assert!(refusal.to_string().ends_with("[sense/backlog:release]"));
+        // Every sensor refuses below the earliest release `nuc` decides.
+        for sensor in ALL {
+            let refusal = release(sensor, Some(Carried::Release(Version(0, 10, 0)))).unwrap_err();
+            assert_eq!(refusal.reason, RELEASE);
+            let refusal = refusal.to_string();
+            assert!(refusal.contains("before v0.11.0"), "{refusal}");
+            assert!(
+                refusal.ends_with(&format!("[sense/{}:release]", sensor.name)),
+                "{refusal}"
+            );
+        }
     }
 
     #[test]
@@ -297,18 +290,13 @@ mod tests {
     }
 
     #[test]
-    fn an_option_is_refused_and_an_extra_argument_by_the_release() {
-        assert_eq!(positional(&["a", "b"], 2, true), Some(&["a", "b"][..]));
-        assert_eq!(
-            positional(&["a", "b", "c"], 2, false),
-            Some(&["a", "b"][..])
-        );
-        assert_eq!(positional(&["a", "b", "c"], 2, true), None);
-        assert_eq!(positional(&["a"], 0, false), Some(&[][..]));
-        assert_eq!(positional(&["a"], 0, true), None);
-        for refuses_extra in [false, true] {
-            assert_eq!(positional(&["a", "b", "--x"], 2, refuses_extra), None);
-            assert_eq!(positional(&["-x"], 2, refuses_extra), None);
-        }
+    fn an_option_and_an_extra_argument_are_refused() {
+        assert_eq!(positional(&["a", "b"], 2), Some(&["a", "b"][..]));
+        assert_eq!(positional(&["a"], 2), Some(&["a"][..]));
+        assert_eq!(positional(&["a", "b", "c"], 2), None);
+        assert_eq!(positional(&["a"], 0), None);
+        assert_eq!(positional(&[], 0), Some(&[][..]));
+        assert_eq!(positional(&["a", "b", "--x"], 2), None);
+        assert_eq!(positional(&["-x"], 2), None);
     }
 }

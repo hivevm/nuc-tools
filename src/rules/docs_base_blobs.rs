@@ -1,9 +1,8 @@
 //! The check `docs/base-blobs` of the template's `scripts/check-docs.sh` from v0.9.0 on: each
 //! `NUC-` ADR and `AGENTS.md`, the fixed base, is the blob its line of `docs/adr/NUC.blobs` names,
-//! and the list names no other file (NUC-base-is-fixed §2). A tree of an earlier release has no
-//! such check, and this rule reports nothing there.
+//! and the list names no other file (NUC-base-is-fixed §2).
 
-use super::{CATEGORY_IDENTIFIERS, Input, Inputs, Rule};
+use super::{Input, Inputs, Rule};
 use crate::finding::Finding;
 use std::collections::BTreeMap;
 
@@ -17,7 +16,7 @@ pub const RULE: Rule = Rule {
               project restores the file of its release and narrows a rule by an ADR of its own. \
               A fork names the release it forked on the Template release line, 'vX.Y.Z, forked', \
               and needs no list.",
-    reads: &[Input::Base, Input::Readme, Input::Release],
+    reads: &[Input::Base, Input::Readme],
     check: |inputs| check(inputs).into(),
 };
 
@@ -130,9 +129,6 @@ fn finding(reason: &'static str, file: String, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(CATEGORY_IDENTIFIERS) {
-        return Vec::new();
-    }
     let have: BTreeMap<&str, &str> = match &inputs.base.blobs {
         Ok(blobs) => blobs
             .iter()
@@ -260,11 +256,9 @@ mod tests {
     }
 
     #[test]
-    fn a_blob_git_cannot_compute_and_an_earlier_release_are_told_apart() {
+    fn a_blob_git_cannot_compute_is_reported() {
         let mut failing = inputs(&[], None, "");
         failing.base.blobs = Err("fatal: x".to_owned());
         assert_eq!(reasons(&failing), [("compute", LIST.to_owned())]);
-        failing.release = Some(crate::config::Version(0, 8, 1));
-        assert!(reasons(&failing).is_empty());
     }
 }

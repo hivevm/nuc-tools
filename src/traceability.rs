@@ -3,7 +3,6 @@
 //! `Verifies:` markers cite. The rules of the area `traceability` share these readings, as the
 //! rules of the record share `crate::adr` (ADR-0002).
 
-use crate::adr;
 use crate::bash;
 use std::collections::BTreeMap;
 
@@ -134,13 +133,13 @@ pub struct Citation {
 }
 
 /// Every citation of every file, in the order of the files and their lines, each as often as it
-/// is written; `named` from template release v0.9.0 on, where a marker cites any word of capital
-/// letters, a hyphen, and the rest of the word.
-pub fn citations(markers: &BTreeMap<String, Vec<u8>>, named: bool) -> Vec<Citation> {
+/// is written, where a marker cites any word of capital letters, a hyphen, and the rest of the
+/// word.
+pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
     let mut found = Vec::new();
     for (file, bytes) in markers {
         for (i, line) in bash::awk_lines(bytes).into_iter().enumerate() {
-            for id in cited(line, named) {
+            for id in cited(line) {
                 found.push(Citation {
                     file: file.clone(),
                     line: i + 1,
@@ -155,14 +154,7 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>, named: bool) -> Vec<Citati
 /// The identifiers the markers of one line cite, as `grep -oE` finds each marker
 /// `Verifies:[[:space:]]*(ID)([[:space:],]+(ID))*`, leftmost and longest, the search going on
 /// after it, and `grep -oE ID` takes the identifiers out of it.
-fn cited(line: &[u8], named: bool) -> Vec<&[u8]> {
-    let identifier_at = |text: &[u8]| {
-        if named {
-            word_at(text)
-        } else {
-            identifier_at(text)
-        }
-    };
+fn cited(line: &[u8]) -> Vec<&[u8]> {
     let mut ids = Vec::new();
     let mut from = 0;
     while let Some(at) = bash::find(&line[from..], MARKER) {
@@ -172,7 +164,7 @@ fn cited(line: &[u8], named: bool) -> Vec<&[u8]> {
                 .iter()
                 .take_while(|&&b| bash::is_space(b))
                 .count();
-        let Some(length) = identifier_at(&line[i..]) else {
+        let Some(length) = word_at(&line[i..]) else {
             from += at + 1;
             continue;
         };
@@ -183,7 +175,7 @@ fn cited(line: &[u8], named: bool) -> Vec<&[u8]> {
                 .iter()
                 .take_while(|&&b| bash::is_space(b) || b == b',')
                 .count();
-            match (gap > 0).then(|| identifier_at(&line[i + gap..])).flatten() {
+            match (gap > 0).then(|| word_at(&line[i + gap..])).flatten() {
                 Some(length) => {
                     ids.push(&line[i + gap..i + gap + length]);
                     i += gap + length;
@@ -196,9 +188,9 @@ fn cited(line: &[u8], named: bool) -> Vec<&[u8]> {
     ids
 }
 
-/// The length of the word a marker cites from template release v0.9.0 on at the start of the bytes,
-/// as `[A-Z]+-[A-Za-z0-9_-]+` matches there, longest: the rest of the word read whole, so that a
-/// malformed identifier is seen as one.
+/// The length of the word a marker cites at the start of the bytes, as `[A-Z]+-[A-Za-z0-9_-]+`
+/// matches there, longest: the rest of the word read whole, so that a malformed identifier is seen
+/// as one.
 fn word_at(text: &[u8]) -> Option<usize> {
     let capitals = text.iter().take_while(|b| b.is_ascii_uppercase()).count();
     if capitals == 0 || text.get(capitals) != Some(&b'-') {
@@ -211,65 +203,39 @@ fn word_at(text: &[u8]) -> Option<usize> {
     (rest > 0).then_some(capitals + 1 + rest)
 }
 
-/// The length of the identifier at the start of the bytes, as `ADR-([0-9]{4}|draft-<slug>)` or
-/// `[GQ]-[0-9]+` match there, longest.
-fn identifier_at(text: &[u8]) -> Option<usize> {
-    if let Some(length) = adr::reference_at(text) {
-        return Some(length);
-    }
-    match text {
-        [b'G' | b'Q', b'-', rest @ ..] => {
-            let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
-            (digits > 0).then_some(2 + digits)
-        }
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{adr_id, id, mark, verifies};
+    use crate::testing::{mark, verifies};
+
+    fn ids(line: String) -> Vec<String> {
+        cited(line.as_bytes())
+            .into_iter()
+            .map(|id| String::from_utf8_lossy(id).into_owned())
+            .collect()
+    }
 
     #[test]
     fn a_marker_reads_as_the_bash_pattern_reads_it() {
-        let ids = |line: String| -> Vec<String> {
-            cited(line.as_bytes(), false)
-                .into_iter()
-                .map(|id| String::from_utf8_lossy(id).into_owned())
-                .collect()
-        };
         let v = verifies();
         assert_eq!(
             ids(format!("x {v} G-1, Q-2\tG-3 and G-4")),
             ["G-1", "Q-2", "G-3"]
         );
         assert_eq!(ids(format!("{v}G-1,,G-2")), ["G-1", "G-2"]);
-        assert_eq!(ids(format!("{v} G-12x G-2")), ["G-12"]);
-        assert_eq!(ids(format!("{v} {}2 G-1", adr_id(1))), [adr_id(1)]);
-        assert!(ids(format!("{v} {} G-1", id("12"))).is_empty());
         assert_eq!(ids(format!("{v} none; {v} Q-1 {v} G-2")), ["Q-1", "G-2"]);
         assert!(ids(format!("{v} g-1 verifies: G-1")).is_empty());
         assert_eq!(ids(format!("{v}\r\x0bG-1\r")), ["G-1"]);
-        assert_eq!(
-            ids(format!("{v} {}- G-1", id("draft-a-b"))),
-            [id("draft-a-b")]
-        );
     }
 
     #[test]
-    fn from_v0_9_0_a_marker_cites_each_word_of_capitals_and_a_hyphen_read_whole() {
-        let ids = |line: String| -> Vec<String> {
-            cited(line.as_bytes(), true)
-                .into_iter()
-                .map(|id| String::from_utf8_lossy(id).into_owned())
-                .collect()
-        };
+    fn a_marker_cites_each_word_of_capitals_and_a_hyphen_read_whole() {
         let v = verifies();
         let named = crate::testing::cat_id("SEC", "a-rule");
+        let numbered = crate::testing::adr_id(3);
         assert_eq!(
-            ids(format!("{v} {named}, G-1 {} Q-2x", adr_id(3))),
-            [named.as_str(), "G-1", &adr_id(3), "Q-2x"]
+            ids(format!("{v} {named}, G-1 {numbered} Q-2x")),
+            [named.as_str(), "G-1", &numbered, "Q-2x"]
         );
         let long = crate::testing::cat_id("API", "a-b-c-d-e-f_G");
         assert_eq!(ids(format!("{v} {long}")), [long]);
@@ -283,10 +249,7 @@ mod tests {
         // The marker stands on a last line without a newline, which awk reads as a line.
         let text = format!("a\n\n{}", mark("G-9").trim_end());
         assert_eq!(
-            citations(
-                &[("f".to_owned(), text.into_bytes())].into_iter().collect(),
-                false
-            ),
+            citations(&[("f".to_owned(), text.into_bytes())].into_iter().collect()),
             [Citation {
                 file: "f".to_owned(),
                 line: 3,

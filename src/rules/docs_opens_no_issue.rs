@@ -1,9 +1,9 @@
-//! The check `docs/opens-no-issue` of the template's `scripts/check-docs.sh` from v0.10.0 on:
-//! while `TEMPLATE-SETUP.md` exists, no file of the template under `scripts/`, `.githooks/`,
-//! `.github/`, or `.agents/`, the fixture tables aside, opens an issue on its own
-//! (NUC-template-learns-from-projects §4). A tree of an earlier release has no such check.
+//! The check `docs/opens-no-issue` of the template's `scripts/check-docs.sh`: while
+//! `TEMPLATE-SETUP.md` exists, no file of the template under `scripts/`, `.githooks/`, `.github/`,
+//! or `.agents/`, the fixture tables aside, opens an issue on its own
+//! (NUC-template-learns-from-projects §4).
 
-use super::{Input, Inputs, Rule, TEMPLATE_FINDINGS};
+use super::{Input, Inputs, Rule};
 use crate::bash;
 use crate::finding::Finding;
 use regex::bytes::Regex;
@@ -19,8 +19,8 @@ pub const RULE: Rule = Rule {
               through 'gh api', curl, or wget, the GraphQL mutation createIssue, or a script or \
               action that creates one. Only a human sends a finding about the template, and no \
               file of the template sends anything. A command continued over lines is read as \
-              one, and a comment line is not read. From template release v0.10.0 on.",
-    reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
+              one, and a comment line is not read.",
+    reads: &[Input::TextFiles, Input::SetupFile],
     check: |inputs| check(inputs).into(),
 };
 
@@ -134,7 +134,7 @@ fn commands(text: &[u8]) -> Vec<(usize, &'static str)> {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(TEMPLATE_FINDINGS) || !inputs.setup_file {
+    if !inputs.setup_file {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -240,8 +240,5 @@ mod tests {
         let files: Vec<String> = check(&inputs(true)).into_iter().map(|f| f.file).collect();
         assert_eq!(files, [".agents/skills/s/SKILL.md", "scripts/a.sh"]);
         assert!(check(&inputs(false)).is_empty());
-        let mut earlier = inputs(true);
-        earlier.release = Some(crate::config::Version(0, 9, 1));
-        assert!(check(&earlier).is_empty());
     }
 }

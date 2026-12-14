@@ -134,11 +134,8 @@ pub struct Target {
     pub fragment: Option<Vec<u8>>,
 }
 
-/// The template's placeholder in a link of `docs/adr/template.md`: `NNNN`, and `<CAT>` from
-/// template release v0.9.0 on, whose record is `named` by category.
-pub fn placeholder(named: bool) -> &'static [u8] {
-    if named { b"<CAT>" } else { b"NNNN" }
-}
+/// The template's placeholder in a link of `docs/adr/template.md`.
+pub const PLACEHOLDER: &[u8] = b"<CAT>";
 
 /// The relative links of the Markdown file at `file`, a path from the root: every link outside
 /// fences but those to `http://`, `https://`, and `mailto:`, and those whose target carries the
@@ -311,7 +308,6 @@ mod tests {
             b"tab",
             b"ber",
         ];
-        // bash: an anchor slugged the way GitHub does, closing hashes dropped
         assert_eq!(slugs, expected.map(<[u8]>::to_vec));
     }
 

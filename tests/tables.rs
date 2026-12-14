@@ -1,5 +1,5 @@
 //! The rules and the plain-rules sensor held to the cases of the template's fixture tables.
-//! Verifies: TEST-template-table-cases
+//! Verifies: TEST-template-tables-alone
 //!
 //! `tests/tables/` holds the tables of the template's checks `nuc` ports, and the table of its
 //! sensor `plain-rules`, copied byte for byte from the newest release it ports, and

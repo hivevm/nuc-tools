@@ -40,8 +40,8 @@ bt_names=() bt_states=() bt_args=()
 # release whose script nuc branch acts as, separated by a space.
 branch_script() {
   case "$1" in
-    claim) echo .agents/skills/work-tickets/claim.sh v0.5.0 ;;
-    drop) echo scripts/drop-merged-branch.sh v0.5.0 ;;
+    claim) echo .agents/skills/work-tickets/claim.sh v0.11.0 ;;
+    drop) echo scripts/drop-merged-branch.sh v0.11.0 ;;
     ready) echo scripts/ready-for-main.sh v0.11.0 ;;
     *) return 1 ;;
   esac

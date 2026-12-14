@@ -10,14 +10,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Refusal, Sensor};
 use crate::adr;
-use crate::bash::{self, awk_lines, contains, find, is_space};
+use crate::bash::{self, awk_lines, find, is_space};
 use crate::config::Version;
 
-/// The sensor, which reports from v0.8.0, the release that brings it.
+/// The sensor, which reports alike on every release from v0.11.0 on but at `TOKENS`.
 pub const SENSOR: Sensor = Sensor {
     name: "plain-rules",
-    since: Version(0, 8, 0),
-    changes: &[HELD, REQUIRE, KEYED, ARGUMENTS, TOKENS],
+    changes: &[TOKENS],
     reasons: &[
         "file",
         "filter",
@@ -34,25 +33,6 @@ pub const SENSOR: Sensor = Sensor {
 /// The label that opens each line of the report.
 pub const LABEL: &str = "Plain rules sensor";
 
-/// The release from which a run of prose is held until it ends, so that a code span or an italic
-/// may wrap; fenced code ends as `adr_section` reads it to end; a listed word counts across the
-/// line break of a paragraph; and a sub-list ends an _Avoid:_ list.
-pub const HELD: Version = Version(0, 8, 1);
-
-/// The release from which `--require` fails on a project ADR; a renamed file adds the lines its
-/// rename changes; an ADR is a file named by category; the glossary's items wrap, carry a
-/// qualifier, and may be unreadable; and a word inside a longer term of the glossary does not
-/// count.
-pub const REQUIRE: Version = Version(0, 9, 0);
-
-/// The release from which each finding ends in its key, and a token without a letter or a digit
-/// ends a sentence wherever it holds a stop.
-pub const KEYED: Version = Version(0, 9, 1);
-
-/// The release from which an argument past the base and the head is refused, where the releases
-/// before ignore it.
-pub const ARGUMENTS: Version = Version(0, 10, 0);
-
 /// The release from which an ADR identifier of a category the index defines reads as one token.
 pub const TOKENS: Version = Version(0, 11, 1);
 
@@ -63,35 +43,26 @@ const MAX_WORDS: usize = 25;
 const SOFT: [&[u8]; 4] = [b"should", b"could", b"might", b"ideally"];
 
 /// Whether the change touches the path as a file of rules: `AGENTS.md`, or an ADR file directly in
-/// `docs/adr/`, as `adr_is_file` of the release names it.
-pub fn is_rule_file(path: &[u8], release: Version) -> bool {
+/// `docs/adr/`, as `adr_is_file` names it.
+pub fn is_rule_file(path: &[u8]) -> bool {
     if path == b"AGENTS.md" {
         return true;
     }
-    adr::is_listed_adr(path, release >= REQUIRE)
+    adr::is_listed_adr(path)
 }
 
 /// The files the change touches as `rule_stream` lists them: the last path of each line of
-/// `git diff --name-status`, with the path a rename came from, from `REQUIRE` (before it the lines
-/// of `--name-only`, each a path alone), and each untracked file; sorted by their bytes and each
-/// once, as `LC_ALL=C sort -u` sorts the lines `<path><TAB><from>`.
-pub fn listed(diff: &[u8], untracked: &[u8], release: Version) -> Vec<(Vec<u8>, Vec<u8>)> {
+/// `git diff --name-status`, with the path a rename came from, and each untracked file; sorted by
+/// their bytes and each once, as `LC_ALL=C sort -u` sorts the lines `<path><TAB><from>`.
+pub fn listed(diff: &[u8], untracked: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
     let mut lines = BTreeSet::new();
     for line in awk_lines(diff) {
         let fields: Vec<&[u8]> = line.split(|&b| b == b'\t').collect();
-        let (path, from): (&[u8], &[u8]) = if release >= REQUIRE {
-            let last = fields.last().copied().unwrap_or_default();
-            let renamed = fields[0].starts_with(b"R");
-            (
-                last,
-                if renamed {
-                    fields.get(1).copied().unwrap_or_default()
-                } else {
-                    b""
-                },
-            )
+        let path = fields.last().copied().unwrap_or_default();
+        let from: &[u8] = if fields[0].starts_with(b"R") {
+            fields.get(1).copied().unwrap_or_default()
         } else {
-            (line, b"")
+            b""
         };
         lines.insert([path, b"\t", from].concat());
     }
@@ -224,29 +195,26 @@ pub fn report(
     let mut rows = Vec::new();
     for file in files {
         rows.push(Row::File(file.path.clone()));
-        rows.extend(read_rules(release, file));
+        rows.extend(Reader::default().read(file));
     }
-    let avoid = avoid_terms(glossary, release);
+    let avoid = avoid_terms(glossary);
+    // Before `TOKENS` no category is known, and no identifier reads as one token.
     let categories = if release >= TOKENS {
         adr::categories(Some(index))
     } else {
         Vec::new()
     };
-    let findings = Findings::new(release, &avoid, categories).run(&rows);
+    let findings = Findings::new(&avoid, categories).run(&rows);
     let mut failing = 0;
     let mut lines = Vec::new();
     for (fails, mut line) in findings {
         if fails && require {
             failing += 1;
-            if release >= KEYED {
-                let at = rfind(&line, b" [").unwrap_or(line.len());
-                let key = line[at..].strip_prefix(b" [").unwrap_or(&line[..]).to_vec();
-                line.truncate(at);
-                line.extend_from_slice(b" (fails) [");
-                line.extend_from_slice(&key);
-            } else {
-                line.extend_from_slice(b" (fails)");
-            }
+            let at = rfind(&line, b" [").unwrap_or(line.len());
+            let key = line[at..].strip_prefix(b" [").unwrap_or(&line[..]).to_vec();
+            line.truncate(at);
+            line.extend_from_slice(b" (fails) [");
+            line.extend_from_slice(&key);
         }
         lines.push(line);
     }
@@ -341,15 +309,6 @@ fn is_break(line: &[u8]) -> bool {
     line.starts_with(b"#") || matches!(t.first(), Some(b'>' | b'|') | None)
 }
 
-/// The rows of one file's rules, as the awk of `rule_stream` of the release reads them.
-fn read_rules(release: Version, file: &RuleFile) -> Vec<Row> {
-    if release >= HELD {
-        Reader::default().read(file)
-    } else {
-        read_rules_first(file)
-    }
-}
-
 /// `ADR_FENCE_AWK`: fenced code as `fenced()` reads it.
 #[derive(Default)]
 struct Fence {
@@ -384,7 +343,8 @@ impl Fence {
     }
 }
 
-/// The reader of `rule_stream` from `HELD`: a run of prose held until it ends.
+/// The reader of `rule_stream`: a run of prose held until it ends, so that a code span or an italic
+/// may wrap.
 #[derive(Default)]
 struct Reader {
     rows: Vec<Row>,
@@ -503,16 +463,14 @@ fn spans(s: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Each link target `](...)` left as `]`: one that holds no `)`, and from `HELD` no line break.
-fn targets_out(s: &[u8], newline_ends: bool) -> Vec<u8> {
+/// Each link target `](...)` left as `]`: one that holds no `)` and no line break.
+fn targets_out(s: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
     let mut i = 0;
     while i < s.len() {
         if s[i] == b']' && s.get(i + 1) == Some(&b'(') {
             let rest = &s[i + 2..];
-            let end = rest
-                .iter()
-                .position(|&b| b == b')' || (newline_ends && b == b'\n'));
+            let end = rest.iter().position(|&b| b == b')' || b == b'\n');
             if let Some(end) = end.filter(|&end| rest[end] == b')') {
                 out.push(b']');
                 i += 2 + end + 1;
@@ -566,11 +524,11 @@ fn unmark_bold(s: Vec<u8>) -> Vec<u8> {
     out
 }
 
-/// `plain` from `HELD`: the text without code spans, link targets, and italics, each italic a space
+/// `plain`: the text without code spans, link targets, and italics, each italic a space
 /// at either end with its line breaks kept. A star or an underscore opens an italic before a
 /// non-space where a closer follows; an underscore inside a word does not. Bold is no italic.
 fn plain(s: &[u8]) -> Vec<u8> {
-    let s = mark_bold(&targets_out(&spans(s), true));
+    let s = mark_bold(&targets_out(&spans(s)));
     let mut out = Vec::with_capacity(s.len());
     let mut prev = b' ';
     let mut i = 0;
@@ -602,122 +560,15 @@ fn closer(s: &[u8], i: usize, c: u8) -> Option<usize> {
     })
 }
 
-/// The reader of `rule_stream` of v0.8.0: each line of prose read alone, an italic carried to the
-/// next line of its paragraph, fenced code from a marker line to a line that holds the marker.
-fn read_rules_first(file: &RuleFile) -> Vec<Row> {
-    let adr = file.path != b"AGENTS.md";
-    let mut rows = Vec::new();
-    let mut fence: Vec<u8> = Vec::new();
-    let mut ital: Option<u8> = None;
-    let mut gap = false;
-    let mut inside = false;
-    let para = |rows: &mut Vec<Row>, gap: &mut bool, ital: &mut Option<u8>| {
-        if !*gap {
-            rows.push(Row::Para);
-        }
-        *gap = true;
-        *ital = None;
-    };
-    for (i, line) in awk_lines(&file.text).into_iter().enumerate() {
-        let t = after_space(line);
-        let marker = t.starts_with(b"```") || t.starts_with(b"~~~");
-        if fence.is_empty() && marker {
-            para(&mut rows, &mut gap, &mut ital);
-            fence = t[..3].to_vec();
-            continue;
-        }
-        if !fence.is_empty() && contains(line, &fence) && marker {
-            fence.clear();
-            continue;
-        }
-        if !fence.is_empty() {
-            continue;
-        }
-        if line.starts_with(b"## ") {
-            para(&mut rows, &mut gap, &mut ital);
-            if adr {
-                inside = line == b"## Decision" || line == b"## Enforcement";
-            }
-            continue;
-        }
-        if adr && !inside {
-            continue;
-        }
-        if is_break(line) {
-            para(&mut rows, &mut gap, &mut ital);
-            continue;
-        }
-        if is_item(line) {
-            para(&mut rows, &mut gap, &mut ital);
-        }
-        let text = targets_out(&single_spans_out(line), false);
-        let nr = i + 1;
-        rows.push(Row::Line {
-            nr,
-            added: file.added.contains(&nr),
-            text: plain_first(&text, &mut ital),
-        });
-        gap = false;
-    }
-    rows
-}
-
-/// Each code span of single backticks taken out, `` `[^`]*` ``, nothing left in its place.
-fn single_spans_out(s: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(s.len());
-    let mut i = 0;
-    while i < s.len() {
-        if s[i] == b'`'
-            && let Some(end) = s[i + 1..].iter().position(|&b| b == b'`')
-        {
-            i += end + 2;
-            continue;
-        }
-        out.push(s[i]);
-        i += 1;
-    }
-    out
-}
-
-/// `plain` of v0.8.0: a star or an underscore opens an italic before a non-space and closes it
-/// after one; what an italic holds is dropped, each of its ends a space; the italic carries on.
-fn plain_first(s: &[u8], ital: &mut Option<u8>) -> Vec<u8> {
-    let s = mark_bold(s);
-    let mut out = Vec::with_capacity(s.len());
-    let mut prev = b' ';
-    for (i, &c) in s.iter().enumerate() {
-        let next = s.get(i + 1).copied();
-        if ital.is_none()
-            && (c == b'*' || (c == b'_' && !prev.is_ascii_alphanumeric()))
-            && next.is_some_and(|b| !is_space(b))
-        {
-            *ital = Some(c);
-            out.push(b' ');
-        } else if *ital == Some(c)
-            && !is_space(prev)
-            && (c == b'*' || !next.is_some_and(|b| b.is_ascii_alphanumeric()))
-        {
-            *ital = None;
-            out.push(b' ');
-        } else if ital.is_none() {
-            out.push(c);
-        }
-        prev = c;
-    }
-    unmark_bold(out)
-}
-
-/// The rows of `avoid_terms` of the release, as its awk prints them: from `REQUIRE`
-/// `A<TAB>word<TAB>term<TAB>qualifier`, `T<TAB>term`, and `U<TAB>line<TAB>item<TAB>term`; before
-/// it `word<TAB>term`.
-fn avoid_terms(glossary: &[u8], release: Version) -> Vec<u8> {
+/// The rows of `avoid_terms`, as its awk prints them: `A<TAB>word<TAB>term<TAB>qualifier`,
+/// `T<TAB>term`, and `U<TAB>line<TAB>item<TAB>term`.
+fn avoid_terms(glossary: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut term: Vec<u8> = Vec::new();
     let mut entry = false;
     let mut open = false;
     let mut list: Vec<u8> = Vec::new();
     let mut from = 0;
-    let named = release >= REQUIRE;
     let done = |out: &mut Vec<u8>, open: &mut bool, list: &[u8], from: usize, term: &[u8]| {
         if *open {
             take(out, list, from, term);
@@ -727,33 +578,23 @@ fn avoid_terms(glossary: &[u8], release: Version) -> Vec<u8> {
     for (i, line) in awk_lines(glossary).into_iter().enumerate() {
         let opens_entry = entry_term(line);
         if let Some(t) = opens_entry {
-            if named {
-                done(&mut out, &mut open, &list, from, &term);
-            } else {
-                open = false;
-            }
+            done(&mut out, &mut open, &list, from, &term);
             term = t.to_vec();
             entry = true;
-            if named {
-                out.extend_from_slice(b"T\t");
-                out.extend(term.iter().map(u8::to_ascii_lowercase));
-                out.push(b'\n');
-            }
+            out.extend_from_slice(b"T\t");
+            out.extend(term.iter().map(u8::to_ascii_lowercase));
+            out.push(b'\n');
         }
         let indented = line.first().is_some_and(|&b| is_space(b))
             && line.iter().find(|&&b| !is_space(b)).is_some();
         if !line.starts_with(b"- **") && !indented {
-            if named {
-                done(&mut out, &mut open, &list, from, &term);
-            }
+            done(&mut out, &mut open, &list, from, &term);
             open = false;
             entry = false;
             term.clear();
         }
-        if release >= HELD && line.first().is_some_and(|&b| is_space(b)) && is_item(line) {
-            if named {
-                done(&mut out, &mut open, &list, from, &term);
-            }
+        if line.first().is_some_and(|&b| is_space(b)) && is_item(line) {
+            done(&mut out, &mut open, &list, from, &term);
             open = false;
         }
         let at = find(line, b"_Avoid:_");
@@ -763,30 +604,18 @@ fn avoid_terms(glossary: &[u8], release: Version) -> Vec<u8> {
                 .find(|&&b| !is_space(b))
                 .is_some_and(|&b| b != b'-');
         if entry && open && at.is_none() && continues {
-            if named {
-                list.push(3);
-                list.extend_from_slice(line);
-            } else {
-                take_first(&mut out, line, &term);
-            }
+            list.push(3);
+            list.extend_from_slice(line);
             continue;
         }
         if let Some(at) = at.filter(|_| entry && !term.is_empty()) {
-            let rest = &line[at + 8..];
-            if named {
-                done(&mut out, &mut open, &list, from, &term);
-                open = true;
-                from = i + 1;
-                list = rest.to_vec();
-            } else {
-                open = true;
-                take_first(&mut out, rest, &term);
-            }
+            done(&mut out, &mut open, &list, from, &term);
+            open = true;
+            from = i + 1;
+            list = line[at + 8..].to_vec();
         }
     }
-    if named {
-        done(&mut out, &mut open, &list, from, &term);
-    }
+    done(&mut out, &mut open, &list, from, &term);
     out
 }
 
@@ -797,35 +626,7 @@ fn entry_term(line: &[u8]) -> Option<&[u8]> {
     (end > 0 && rest.get(end + 1) == Some(&b'*')).then(|| &rest[..end])
 }
 
-/// `take` of v0.8.x: each item of the list, split at commas and semicolons, in lower case, without
-/// a leading `and` and the white space and periods at its ends; one with an angle bracket dropped.
-fn take_first(out: &mut Vec<u8>, list: &[u8], term: &[u8]) {
-    for part in list.split(|&b| b == b',' || b == b';') {
-        let w: Vec<u8> = part.iter().map(u8::to_ascii_lowercase).collect();
-        let mut s = &w[..];
-        let lead = s.iter().take_while(|&&b| is_space(b)).count();
-        s = &s[lead..];
-        if s.starts_with(b"and") && s.get(3).is_some_and(|&b| is_space(b)) {
-            let n = s[3..].iter().take_while(|&&b| is_space(b)).count();
-            s = &s[3 + n..];
-        }
-        let tail = s
-            .iter()
-            .rev()
-            .take_while(|&&b| b == b'.' || is_space(b))
-            .count();
-        s = &s[..s.len() - tail];
-        if s.is_empty() || s.contains(&b'<') || s.contains(&b'>') {
-            continue;
-        }
-        out.extend_from_slice(s);
-        out.push(b'\t');
-        out.extend_from_slice(term);
-        out.push(b'\n');
-    }
-}
-
-/// `take` from `REQUIRE`: the items of a list that starts on the line, each `\003` where a line of
+/// `take`: the items of a list that starts on the line, each `\003` where a line of
 /// it breaks.
 fn take(out: &mut Vec<u8>, list: &[u8], mut line: usize, term: &[u8]) {
     for part in list.split(|&b| b == b',' || b == b';') {
@@ -917,7 +718,6 @@ fn trim_item(w: &[u8]) -> Vec<u8> {
 
 /// The sensor's awk: the findings of the rows, each with whether `--require` fails on it.
 struct Findings {
-    release: Version,
     words: Vec<(Vec<u8>, Vec<u8>)>,
     terms: Vec<Vec<u8>>,
     unread: Vec<Vec<u8>>,
@@ -935,48 +735,30 @@ struct Sentence {
 }
 
 impl Findings {
-    fn new(release: Version, avoid: &[u8], categories: Vec<String>) -> Self {
+    fn new(avoid: &[u8], categories: Vec<String>) -> Self {
         let mut words = Vec::new();
         let mut terms = Vec::new();
         let mut unread = Vec::new();
-        if release >= REQUIRE {
-            for row in avoid.split(|&b| b == b'\n') {
-                let kv: Vec<&[u8]> = row.split(|&b| b == b'\t').collect();
-                let field = |i: usize| kv.get(i).copied().unwrap_or_default().to_vec();
-                match kv[0] {
-                    b"A" => words.push((field(1), field(2))),
-                    b"T" => terms.push(field(1)),
-                    b"U" => {
-                        let mut line = b"docs/GLOSSARY.md:".to_vec();
-                        line.extend_from_slice(&field(1));
-                        line.extend_from_slice(b": cannot read \"");
-                        line.extend_from_slice(&field(2));
-                        line.extend_from_slice(b"\" under _Avoid:_ of \"");
-                        line.extend_from_slice(&field(3));
-                        line.push(b'"');
-                        if release >= KEYED {
-                            line.extend_from_slice(b" [rules/avoid-list:unread]");
-                        }
-                        unread.push(line);
-                    }
-                    _ => {}
+        for row in avoid.split(|&b| b == b'\n') {
+            let kv: Vec<&[u8]> = row.split(|&b| b == b'\t').collect();
+            let field = |i: usize| kv.get(i).copied().unwrap_or_default().to_vec();
+            match kv[0] {
+                b"A" => words.push((field(1), field(2))),
+                b"T" => terms.push(field(1)),
+                b"U" => {
+                    let mut line = b"docs/GLOSSARY.md:".to_vec();
+                    line.extend_from_slice(&field(1));
+                    line.extend_from_slice(b": cannot read \"");
+                    line.extend_from_slice(&field(2));
+                    line.extend_from_slice(b"\" under _Avoid:_ of \"");
+                    line.extend_from_slice(&field(3));
+                    line.extend_from_slice(b"\" [rules/avoid-list:unread]");
+                    unread.push(line);
                 }
-            }
-        } else {
-            // The rows reach awk through `-v`, their trailing line breaks cut by the command
-            // substitution first.
-            let kept = avoid.len() - avoid.iter().rev().take_while(|&&b| b == b'\n').count();
-            let avoid = adr::awk_unescape(&avoid[..kept]);
-            if !avoid.is_empty() {
-                for row in avoid.split(|&b| b == b'\n') {
-                    let kv: Vec<&[u8]> = row.split(|&b| b == b'\t').collect();
-                    let field = |i: usize| kv.get(i).copied().unwrap_or_default().to_vec();
-                    words.push((field(0), field(1)));
-                }
+                _ => {}
             }
         }
         Self {
-            release,
             words,
             terms,
             unread,
@@ -1001,8 +783,7 @@ impl Findings {
                     file.clone_from(path);
                     prev.clear();
                     told.clear();
-                    fails = self.release >= REQUIRE
-                        && file.starts_with(b"docs/adr/")
+                    fails = file.starts_with(b"docs/adr/")
                         && !file[9..].is_empty()
                         && !file[9..].contains(&b'/')
                         && !file.starts_with(b"docs/adr/NUC-");
@@ -1013,17 +794,13 @@ impl Findings {
                 }
                 Row::Line { nr, added, text } => {
                     let text = text.split(|&b| b == b'\t').next().unwrap_or_default();
-                    if self.release >= HELD {
-                        self.line(
-                            &file,
-                            fails,
-                            (*nr, *added, text),
-                            (&mut prev, &mut prev_nr, &mut prev_added),
-                            &mut told,
-                        );
-                    } else {
-                        self.line_first(&file, *nr, *added, text);
-                    }
+                    self.line(
+                        &file,
+                        fails,
+                        (*nr, *added, text),
+                        (&mut prev, &mut prev_nr, &mut prev_added),
+                        &mut told,
+                    );
                     self.count(&mut sentence, &file, *nr, *added, text);
                 }
             }
@@ -1032,7 +809,8 @@ impl Findings {
         self.out
     }
 
-    /// The soft modal verbs and avoided words of a line from `HELD`.
+    /// The soft modal verbs and avoided words of a line, a listed word counted across the line
+    /// break of a paragraph.
     fn line(
         &mut self,
         file: &[u8],
@@ -1041,11 +819,7 @@ impl Findings {
         (prev, prev_nr, prev_added): (&mut Vec<u8>, &mut usize, &mut bool),
         told: &mut BTreeSet<(usize, usize)>,
     ) {
-        let prose = if self.release >= TOKENS {
-            unref(text, &self.categories)
-        } else {
-            text.to_vec()
-        };
+        let prose = unref(text, &self.categories);
         let low = squash(&prose);
         if !prev.is_empty() && (added || *prev_added) {
             let joined = [&prev[..], b" ", &low[1..]].concat();
@@ -1070,47 +844,13 @@ impl Findings {
                 let mut line = self.at(file, nr);
                 line.extend_from_slice(b": the soft modal verb \"");
                 line.extend_from_slice(verb);
-                line.push(b'"');
-                if self.release >= KEYED {
-                    line.extend_from_slice(b" [rules/soft-modal:verb]");
-                }
+                line.extend_from_slice(b"\" [rules/soft-modal:verb]");
                 self.out.push((fails, line));
             }
         }
         for i in 0..self.words.len() {
             if found(&self.bare(&low, i), &self.words[i].0, 0).is_some() {
                 self.avoided(file, fails, nr, i, told);
-            }
-        }
-    }
-
-    /// The soft modal verbs and avoided words of a line of v0.8.0, each line read alone.
-    fn line_first(&mut self, file: &[u8], nr: usize, added: bool, text: &[u8]) {
-        if !added {
-            return;
-        }
-        let low: Vec<u8> = text.iter().map(u8::to_ascii_lowercase).collect();
-        for verb in SOFT {
-            // `(^|[^a-z])verb([^a-z]|$)`
-            let edge = |b: Option<&u8>| !b.is_some_and(u8::is_ascii_lowercase);
-            let hit = (0..low.len()).any(|at| {
-                low[at..].starts_with(verb)
-                    && edge(at.checked_sub(1).and_then(|p| low.get(p)))
-                    && edge(low.get(at + verb.len()))
-            });
-            if hit {
-                let mut line = self.at(file, nr);
-                line.extend_from_slice(b": the soft modal verb \"");
-                line.extend_from_slice(verb);
-                line.push(b'"');
-                self.out.push((false, line));
-            }
-        }
-        let low = [b" ", &low[..], b" "].concat();
-        for i in 0..self.words.len() {
-            if found(&low, &self.words[i].0, 0).is_some() {
-                let line = self.avoided_line(file, nr, i);
-                self.out.push((false, line));
             }
         }
     }
@@ -1130,10 +870,7 @@ impl Findings {
             "\" is listed under _Avoid:_ in docs/GLOSSARY.md — write \"".as_bytes(),
         );
         line.extend_from_slice(term);
-        line.push(b'"');
-        if self.release >= KEYED {
-            line.extend_from_slice(b" [rules/avoided-term:listed]");
-        }
+        line.extend_from_slice(b"\" [rules/avoided-term:listed]");
         line
     }
 
@@ -1152,7 +889,7 @@ impl Findings {
     }
 
     /// `bare`: the text with each longer term of the glossary that holds the word of item i
-    /// blanked, from `REQUIRE`.
+    /// blanked.
     fn bare(&self, s: &[u8], i: usize) -> Vec<u8> {
         let mut s = s.to_vec();
         let word = &self.words[i].0;
@@ -1172,12 +909,7 @@ impl Findings {
         for token in space_split(text) {
             if !token.iter().any(u8::is_ascii_alphanumeric) {
                 let stop = |b: &u8| matches!(b, b'.' | b'!' | b'?');
-                let ends = if self.release >= KEYED {
-                    token.iter().any(stop)
-                } else {
-                    token.first().is_some_and(stop)
-                };
-                if sentence.count > 0 && ends {
+                if sentence.count > 0 && token.iter().any(stop) {
                     self.flush(sentence, file);
                 }
                 continue;
@@ -1206,10 +938,13 @@ impl Findings {
     fn flush(&mut self, sentence: &mut Sentence, file: &[u8]) {
         if sentence.count > MAX_WORDS && sentence.seen.values().any(|&added| added) {
             let mut line = self.at(file, sentence.start);
-            line.extend_from_slice(format!(": a sentence of {} words", sentence.count).as_bytes());
-            if self.release >= KEYED {
-                line.extend_from_slice(b" [rules/long-sentence:words]");
-            }
+            line.extend_from_slice(
+                format!(
+                    ": a sentence of {} words [rules/long-sentence:words]",
+                    sentence.count
+                )
+                .as_bytes(),
+            );
             self.out.push((false, line));
         }
         *sentence = Sentence::default();
@@ -1343,7 +1078,6 @@ fn leftmost_reference(s: &[u8], categories: &[String]) -> Option<(usize, usize)>
 mod tests {
     use super::*;
 
-    const V080: Version = Version(0, 8, 0);
     const NEWEST: Version = Version(0, 12, 0);
 
     fn file(path: &str, text: &str, added: &[usize]) -> RuleFile {
@@ -1362,27 +1096,26 @@ mod tests {
     }
 
     #[test]
-    fn the_files_of_rules_are_named_as_adr_is_file_of_the_release_names_them() {
-        for (path, before, after) in [
-            ("AGENTS.md", true, true),
-            ("docs/adr/0001-x.md", true, false),
-            ("docs/adr/draft-x.md", true, true),
-            ("docs/adr/NUC-x.md", false, true),
-            ("docs/adr/A-.md", false, true),
-            ("docs/adr/A1-x.md", false, false),
-            ("docs/adr/README.md", false, false),
-            ("docs/adr/sub/NUC-x.md", false, false),
-            ("docs/AGENTS.md", false, false),
+    fn the_files_of_rules_are_named_as_adr_is_file_names_them() {
+        for (path, rules) in [
+            ("AGENTS.md", true),
+            ("docs/adr/0001-x.md", false),
+            ("docs/adr/draft-x.md", true),
+            ("docs/adr/NUC-x.md", true),
+            ("docs/adr/A-.md", true),
+            ("docs/adr/A1-x.md", false),
+            ("docs/adr/README.md", false),
+            ("docs/adr/sub/NUC-x.md", false),
+            ("docs/AGENTS.md", false),
         ] {
-            assert_eq!(is_rule_file(path.as_bytes(), V080), before, "{path}");
-            assert_eq!(is_rule_file(path.as_bytes(), REQUIRE), after, "{path}");
+            assert_eq!(is_rule_file(path.as_bytes()), rules, "{path}");
         }
     }
 
     #[test]
     fn the_listing_pairs_a_rename_with_its_source_and_sorts_the_lines_as_sort_does() {
         let diff = b"M\tdocs/adr/b.md\nR087\tdocs/adr/old.md\tdocs/adr/a.md\nA\tAGENTS.md\n";
-        let got = listed(diff, b"docs/adr/a.md\n", REQUIRE);
+        let got = listed(diff, b"docs/adr/a.md\n");
         let shown: Vec<(String, String)> = got
             .iter()
             .map(|(p, f)| (adr::show(p), adr::show(f)))
@@ -1396,8 +1129,6 @@ mod tests {
                 ("docs/adr/b.md".into(), String::new()),
             ]
         );
-        let got = listed(b"docs/adr/0001-x.md\n", b"", V080);
-        assert_eq!(got, [(b"docs/adr/0001-x.md".to_vec(), Vec::new())]);
     }
 
     #[test]
@@ -1443,21 +1174,21 @@ mod tests {
     }
 
     #[test]
-    fn the_glossary_reads_items_as_avoid_terms_of_each_release_reads_them() {
+    fn the_glossary_reads_items_as_avoid_terms_reads_them() {
         let glossary = "# G\n\n- **Node shape** — a form.\n  _Avoid:_ *shape* alone, self-edge in prose,\n  include\n  file, Größe.\n- **Pipeline** — what runs.\n  _Avoid:_ `pin`, ci/cd, -flag, .dot, 'quoted, and card; <x>.\n";
-        let rows = String::from_utf8(avoid_terms(glossary.as_bytes(), NEWEST)).unwrap();
+        let rows = String::from_utf8(avoid_terms(glossary.as_bytes())).unwrap();
+        // A sub-list ends the list under _Avoid:_.
+        let ticket = "- **Ticket** — work.\n  _Avoid:_ story,\n  - kept apart,\n    lanes.\n";
+        assert_eq!(
+            String::from_utf8(avoid_terms(ticket.as_bytes())).unwrap(),
+            "T\tticket\nA\tstory\tTicket\t\n"
+        );
         assert_eq!(
             rows,
             "T\tnode shape\nA\tshape\tNode shape\talone\nA\tself-edge\tNode shape\t\n\
              A\tinclude file\tNode shape\t\nA\tgröße\tNode shape\t\nT\tpipeline\n\
              A\tpin\tPipeline\t\nU\t8\tci/cd\tPipeline\nU\t8\t-flag\tPipeline\n\
              U\t8\t.dot\tPipeline\nU\t8\t'quoted\tPipeline\nA\tcard\tPipeline\t\n"
-        );
-        let rows = String::from_utf8(avoid_terms(glossary.as_bytes(), V080)).unwrap();
-        assert!(rows.starts_with("*shape* alone\tNode shape\n"), "{rows}");
-        assert!(
-            rows.contains("include\tNode shape\nfile\tNode shape\n"),
-            "{rows}"
         );
     }
 
@@ -1477,7 +1208,7 @@ mod tests {
     }
 
     #[test]
-    fn require_fails_on_a_project_adr_and_marks_each_finding_as_its_release_does() {
+    fn require_fails_on_a_project_adr_and_marks_each_finding() {
         let adr = "# X\n\n## Decision\n\nIt should run.\n";
         let files = [
             file("docs/adr/FIX-x.md", adr, &[5]),
@@ -1493,32 +1224,21 @@ mod tests {
                 "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR (NUC-documents-are-fixed §5).",
             ]
         );
-        let outcome = report(REQUIRE, "a..b", &files[..1], b"", b"", true);
-        assert_eq!(
-            lines(&outcome.report)[1],
-            "  - docs/adr/FIX-x.md:5: the soft modal verb \"should\" (fails)"
-        );
         let outcome = report(NEWEST, "a..b", &files, b"", b"", false);
         assert!(!outcome.failed);
         assert_eq!(lines(&outcome.report).len(), 3);
     }
 
     #[test]
-    fn the_first_reader_carries_an_italic_and_a_span_does_not_wrap() {
+    fn a_paragraph_is_held_so_that_an_italic_and_a_span_wrap() {
         let text = "# X\n\n## Decision\n\nSay *must\nshould* and `a\nmight` b.\n";
         let line = |nr, text: &str| Row::Line {
             nr,
             added: true,
             text: text.as_bytes().to_vec(),
         };
-        // v0.8.0 reads each line alone: the italic carries on, the code span does not close.
-        let rows = read_rules(V080, &file("docs/adr/0001-x.md", text, &[5, 6, 7]));
-        assert_eq!(
-            rows[1..],
-            [line(5, "Say  "), line(6, "  and `a"), line(7, "might` b.")]
-        );
-        // From v0.8.1 the paragraph is held: the span closes on the next line, which it blanks.
-        let rows = read_rules(HELD, &file("docs/adr/0001-x.md", text, &[5, 6, 7]));
+        // The paragraph is held: the italic and the span close on the next line, which they blank.
+        let rows = Reader::default().read(&file("docs/adr/FIX-x.md", text, &[5, 6, 7]));
         assert_eq!(
             rows[1..],
             [line(5, "Say  "), line(6, "  and "), line(7, " b.")]
@@ -1541,5 +1261,47 @@ mod tests {
             lines(&outcome.report)[1],
             "  - AGENTS.md:3: a sentence of 26 words [rules/long-sentence:words]"
         );
+        // A token without a letter or a digit ends the sentence wherever it holds a stop.
+        let text = format!("# Agent Guide\n\n{long} ).\n{long}\n");
+        let outcome = report(
+            NEWEST,
+            "a..b",
+            &[file("AGENTS.md", &text, &[3, 4])],
+            b"",
+            b"",
+            false,
+        );
+        assert_eq!(
+            lines(&outcome.report).len(),
+            1,
+            "{:?}",
+            lines(&outcome.report)
+        );
+    }
+
+    #[test]
+    fn a_link_target_ends_at_its_parenthesis_on_its_line() {
+        assert_eq!(plain(b"see [x](y) end"), b"see [x] end");
+        assert_eq!(plain(b"see [x](y\nz) end"), b"see [x](y\nz) end");
+    }
+
+    /// From v0.11.1 an ADR identifier of a category the index defines reads as one token, so that
+    /// a soft modal verb in its slug counts for nothing; v0.11.0 reads its words.
+    #[test]
+    fn an_identifier_reads_as_one_token_from_tokens_on() {
+        let text = "# Agent Guide\n\nSee FIX-could-be-it for it.\n";
+        let files = [file("AGENTS.md", text, &[3])];
+        let found = |release, categories: &[u8]| {
+            let index = [b"## Categories\n\n".as_slice(), categories].concat();
+            lines(&report(release, "a..b", &files, b"", &index, false).report)
+        };
+        let fix = b"- **FIX** - fixes.\n";
+        assert_eq!(
+            found(Version(0, 11, 0), fix)[1..],
+            ["  - AGENTS.md:3: the soft modal verb \"could\" [rules/soft-modal:verb]"]
+        );
+        assert_eq!(found(TOKENS, fix).len(), 1);
+        assert_eq!(found(NEWEST, fix).len(), 1);
+        assert_eq!(found(NEWEST, b"").len(), 2);
     }
 }
