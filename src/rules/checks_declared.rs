@@ -3,11 +3,18 @@
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
 //! as `config::is_plain` reads it. A `run` with a quote, a backslash, a `$`, or another character
-//! a shell reads specially matches no check: the rule reads no shell syntax. Only the key `run`
-//! of a step itself counts, at the column of the step's keys under `steps:` of a job, not one
-//! under its `with:` or `env:`; and a `run` whose value goes on, on a line indented deeper,
-//! matches nothing. `nuc gate` decides the same through [`unmatched`] before it runs the declared
-//! checks. `nuc` has no bash check of this kind, so the rule decides every template release alike.
+//! a shell reads specially matches no check: the rule reads no shell syntax.
+//!
+//! It reads the YAML by its lines and their columns, not as YAML. A job is a key under `jobs:`,
+//! its keys stand at the column of its first line, and `steps:` counts only at that column. A step
+//! is an item `- ` at the column of the first item under `steps:`, and its keys stand at the
+//! column after that `- `. Only a step's own key `run` there counts. Every line deeper than the
+//! step's keys is skipped: a block scalar, such as `run: |` or `with:` and `body: |`, and the
+//! content of `with:` and `env:` never make a step. A `run` whose value goes on, on a line
+//! indented deeper, matches nothing, and neither does a step that sets its own `shell:` or
+//! `working-directory:`, which change what its words run. A `\r` before a line's end is dropped.
+//! `nuc gate` decides the same through [`unmatched`] before it runs the declared checks. `nuc` has
+//! no bash check of this kind, so the rule decides every template release alike.
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
@@ -22,9 +29,11 @@ pub const RULE: Rule = Rule {
     explain: "Each check nuc.toml declares in a [[check]] table stands as the run of a step of a \
               job of .github/workflows/checks.yml, one line whose words, split at spaces, are the \
               program and the arguments of its run: a check nuc gate runs and no job runs is a \
-              gate that holds locally and nowhere in CI. Only a step's own run key counts, not one \
-              under its with: or env:, and a run that goes on, on a deeper line, matches nothing. \
-              A run with a quote, a backslash, a $, or another character a shell reads \
+              gate that holds locally and nowhere in CI. Only a step's own run key counts, at the \
+              column of the keys of an item of a job's steps: never a line inside a block scalar, \
+              a with:, or an env:, nor steps: under another key of the job. A run that goes on, \
+              on a deeper line, and a step with its own shell: or working-directory: match \
+              nothing. A run with a quote, a backslash, a $, or another character a shell reads \
               specially matches no check. nuc gate fails such a check instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
     check,
@@ -86,72 +95,136 @@ fn content(line: &str) -> bool {
 }
 
 /// The words of each `run` of a step of a job that is one line of plain words separated by
-/// spaces, in their order, every line read, the last one without a newline included. A step is a
-/// list item under a key `steps:` of a job under `jobs:`, and its `run` stands at the column of
-/// its keys. A `run` of any other form has none: a block (`|`), a quoted string, a line with a
-/// character a shell reads specially, or a value that goes on, on a line indented deeper than the
-/// key.
+/// spaces, in their order, every line read, the last one without a newline included, a `\r`
+/// before its end dropped. The structure is the module's: a job's `steps:` at the job's key
+/// column, a step an item at the column of the first item under it, and its `run` at the column
+/// of its keys; every line deeper is skipped. A `run` of any other form has none: a block (`|`),
+/// a quoted string, a line with a character a shell reads specially, or a value that goes on, on a
+/// line indented deeper than the key; nor has a step with its own `shell:` or
+/// `working-directory:`.
 fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
     let lines: Vec<String> = sed_lines(text)
-        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .map(|line| {
+            let line = line.strip_suffix(b"\r").unwrap_or(line);
+            String::from_utf8_lossy(line).into_owned()
+        })
         .collect();
-    let mut in_jobs = false;
-    // The column of the key `steps:` of the job, and that of the keys of its current step.
-    let mut steps: Option<usize> = None;
-    let mut keys: Option<usize> = None;
     let mut runs = Vec::new();
+    let mut in_jobs = false;
+    // The column of the job IDs, and that of the keys of the current job.
+    let (mut job_ids, mut job_keys): (Option<usize>, Option<usize>) = (None, None);
+    // The column of `steps:` of the current job, and that of its items.
+    let (mut steps, mut items): (Option<usize>, Option<usize>) = (None, None);
+    // The current step: the column of its keys, its run, and whether it sets its own shell.
+    let mut step: Option<Step> = None;
     for (i, line) in lines.iter().enumerate() {
         if !content(line) {
             continue;
         }
         let column = indent(line);
         let trimmed = &line[column..];
-        if column == 0 {
-            in_jobs = trimmed.starts_with("jobs:");
-            (steps, keys) = (None, None);
+        if let Some(open) = &step
+            && column > open.keys
+        {
             continue;
         }
         let item = trimmed.strip_prefix("- ");
-        if let Some(at) = steps
-            && (column < at || (column == at && item.is_none()))
-        {
-            (steps, keys) = (None, None);
+        let next_step = item.is_some() && items.is_none_or(|at| at == column);
+        let in_steps = steps.is_some_and(|at| column > at || (column == at && next_step));
+        if !in_steps || next_step {
+            runs.extend(step.take().and_then(Step::words));
         }
-        if steps.is_none() {
-            let opens = trimmed
-                .strip_prefix("steps:")
-                .is_some_and(|rest| rest.trim().is_empty());
-            if in_jobs && opens {
-                steps = Some(column);
-            }
+        if !in_steps {
+            (steps, items) = (None, None);
+        }
+        if column == 0 {
+            in_jobs = trimmed.starts_with("jobs:");
+            (job_ids, job_keys) = (None, None);
             continue;
         }
-        let (column, key) = match item {
-            Some(rest) => {
+        if !in_jobs {
+            continue;
+        }
+        if in_steps {
+            if let Some(rest) = item.filter(|_| next_step) {
                 let key = rest.trim_start_matches(' ');
-                let column = column + trimmed.len() - key.len();
-                keys = Some(column);
-                (column, key)
+                items = Some(column);
+                let keys = column + trimmed.len() - key.len();
+                step = Some(Step::default().at(keys));
+                read_key(step.as_mut(), key, &lines[i + 1..], keys);
+            } else if let Some(open) = step.as_mut()
+                && column == open.keys
+            {
+                read_key(Some(open), trimmed, &lines[i + 1..], column);
             }
-            None => (column, trimmed),
-        };
-        let Some(value) = key.strip_prefix("run:").filter(|_| keys == Some(column)) else {
             continue;
-        };
-        let goes_on = lines[i + 1..]
-            .iter()
-            .find(|next| content(next))
-            .is_some_and(|next| indent(next) > column);
+        }
+        match job_ids {
+            None => job_ids = Some(column),
+            Some(at) if column <= at => {
+                job_ids = Some(column);
+                job_keys = None;
+            }
+            Some(_) => {
+                let keys = *job_keys.get_or_insert(column);
+                let opens = trimmed
+                    .strip_prefix("steps:")
+                    .is_some_and(|rest| rest.trim().is_empty());
+                if column == keys && opens {
+                    steps = Some(column);
+                }
+            }
+        }
+    }
+    runs.extend(step.and_then(Step::words));
+    runs
+}
+
+/// A step as read: the column of its keys, the value of its `run` and whether it goes on, on a
+/// deeper line, and whether it sets its own `shell:` or `working-directory:`.
+#[derive(Default)]
+struct Step {
+    keys: usize,
+    run: Option<(String, bool)>,
+    own_shell: bool,
+}
+
+impl Step {
+    fn at(mut self, keys: usize) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The words of its `run`, where it is one line of plain words and the step sets no shell or
+    /// directory of its own.
+    fn words(self) -> Option<Vec<String>> {
+        let (value, goes_on) = self.run?;
         let words: Vec<String> = value
             .split(' ')
             .filter(|word| !word.is_empty())
             .map(str::to_owned)
             .collect();
-        if !goes_on && !words.is_empty() && words.iter().all(|word| word.chars().all(is_plain)) {
-            runs.push(words);
-        }
+        let plain = words.iter().all(|word| word.chars().all(is_plain));
+        (!self.own_shell && !goes_on && !words.is_empty() && plain).then_some(words)
     }
-    runs
+}
+
+/// The key of a step at its keys' column `column`, with the lines after it: its `run`, and
+/// whether it is `shell:` or `working-directory:`.
+fn read_key(step: Option<&mut Step>, key: &str, after: &[String], column: usize) {
+    let Some(step) = step else {
+        return;
+    };
+    if key.starts_with("shell:") || key.starts_with("working-directory:") {
+        step.own_shell = true;
+    }
+    if let Some(value) = key.strip_prefix("run:") {
+        let goes_on = after
+            .iter()
+            .find(|next| content(next))
+            .is_some_and(|next| indent(next) > column);
+        step.run = Some((value.to_owned(), goes_on));
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +249,36 @@ mod tests {
                 vec!["cargo", "build"],
                 vec!["cargo", "last"],
             ]
+        );
+    }
+
+    /// Each case holds `run: cargo fmt` where CI does not run it as a step of its own, or runs it
+    /// otherwise; none matches.
+    #[test]
+    fn a_run_inside_a_block_a_matrix_or_a_step_of_its_own_shell_is_no_step() {
+        for case in [
+            // In the body of a block scalar of a with:.
+            "jobs:\n  a:\n    steps:\n      - uses: x/y@v1\n        with:\n          body: |\n            \
+             - run: cargo fmt\n",
+            // In the here-document of a block run.
+            "jobs:\n  a:\n    steps:\n      - run: |\n          true <<EOF\n          \
+             - run: cargo fmt\n          EOF\n",
+            // steps: under strategy: matrix:, no key of the job.
+            "jobs:\n  a:\n    strategy:\n      matrix:\n        steps:\n          - run: cargo fmt\n",
+            // An item deeper than the first item of the steps.
+            "jobs:\n  a:\n    steps:\n      - name: x\n          - run: cargo fmt\n",
+            // A step with a shell or a directory of its own.
+            "jobs:\n  a:\n    steps:\n      - run: cargo fmt\n        shell: pwsh\n",
+            "jobs:\n  a:\n    steps:\n      - working-directory: sub\n        run: cargo fmt\n",
+        ] {
+            assert!(step_runs(case.as_bytes()).is_empty(), "matched in: {case}");
+        }
+        // A step at the column of steps:, a CRLF file, and a second job.
+        let text = "jobs:\r\n  a:\r\n    runs-on: x\r\n    steps:\r\n    - run: cargo fmt\r\n  \
+                    b:\n    steps:\n      - run: cargo test\n    env:\n      run: cargo env\n";
+        assert_eq!(
+            step_runs(text.as_bytes()),
+            [vec!["cargo", "fmt"], vec!["cargo", "test"]]
         );
     }
 }

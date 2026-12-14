@@ -7362,8 +7362,8 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// The rule of the fourth list: a declared check whose program and arguments no step of
 /// `checks.yml` runs is a finding naming its label, at the line of its table; a step whose `run`
 /// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
-/// a `$` matches no declared check, and neither does one in a block, nor a workflow other than
-/// `checks.yml`.
+/// a `$` matches no declared check, and neither does one in a block, one that goes on, one of a
+/// step with its own `shell:` or `working-directory:`, nor a workflow other than `checks.yml`.
 /// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
@@ -7398,6 +7398,8 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "cargo fmt --all",
         "|\n          cargo fmt --all --check",
         "cargo fmt --all --check\n          --verbose",
+        "cargo fmt --all --check\n        shell: pwsh",
+        "cargo fmt --all --check\n        working-directory: sub",
     ] {
         fixture.write(".github/workflows/checks.yml", &steps(run));
         let output = fixture.nuc(&["check"]);
@@ -7448,13 +7450,22 @@ fn no_command_but_gate_runs_a_declared_check() {
         &["upgrade", "v0.12.0"],
     ] {
         let output = fixture.nuc_with(&[("PATH", path)], args);
-        // Each command read the table: none refused nuc.toml, and all but upgrade decided.
+        // Each command read the table: none refused nuc.toml, all but upgrade decided, and upgrade
+        // refused only for a cause it judges after the read.
         assert!(
             !stderr(&output).contains("[config/toml:"),
             "{args:?}: {}",
             stderr(&output)
         );
-        if args[0] != "upgrade" {
+        if args[0] == "upgrade" {
+            // It reads nuc.toml before it asks which branch is checked out, and refuses main.
+            assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+            assert!(
+                stderr(&output).trim_end().ends_with("[upgrade/run:main]"),
+                "{}",
+                stderr(&output)
+            );
+        } else {
             assert_ne!(code(&output), Some(2), "{args:?}: {}", stderr(&output));
         }
         assert!(

@@ -575,19 +575,28 @@ pub fn plan(
 /// the file, none of them a sensor (API-command-line-declares-checks). A check no step of the
 /// workflow `checks.yml`, none where it is absent, runs as one line of its words fails with the
 /// finding of the rule `checks/declared`, and does not run (SEC-gate-runs-declared-commands §8).
-/// Where the file cannot be read, for why, one check under [`UNREAD`] fails in their place.
-pub fn declared(checks: Result<&[Declared], &str>, workflow: Option<&[u8]>) -> Vec<Check> {
+/// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
+/// be read, for why, one check under [`UNREAD`] fails in their place.
+pub fn declared(
+    checks: Result<&[Declared], &str>,
+    workflow: Result<Option<&[u8]>, &str>,
+) -> Vec<Check> {
     match checks {
         Ok(checks) => {
-            let unmatched = checks_declared::unmatched(checks, workflow);
+            let unmatched = workflow.map(|workflow| checks_declared::unmatched(checks, workflow));
             checks
                 .iter()
                 .map(|check| Check {
                     label: check.label.clone(),
-                    how: if unmatched.contains(&check) {
-                        How::Unmatched(checks_declared::finding(check))
-                    } else {
-                        How::Declared(check.clone())
+                    how: match &unmatched {
+                        Err(why) => How::Failed(format!(
+                            "nuc: {why} — {WORKFLOW} cannot be read, so the check cannot be held \
+                             to a step of CI\n"
+                        )),
+                        Ok(unmatched) if unmatched.contains(&check) => {
+                            How::Unmatched(checks_declared::finding(check))
+                        }
+                        Ok(_) => How::Declared(check.clone()),
                     },
                     sensor: false,
                 })
@@ -780,16 +789,20 @@ mod tests {
             .expect("read")
             .checks;
         let workflow = b"jobs:\n  build:\n    steps:\n      - run: cargo fmt\n";
-        let planned = declared(Ok(&checks), Some(workflow));
+        let planned = declared(Ok(&checks), Ok(Some(workflow)));
         assert_eq!(planned.len(), 1);
         assert_eq!(planned[0].label, "Format");
         assert_eq!(planned[0].how, How::Declared(checks[0].clone()));
         assert!(!planned[0].sensor);
         assert_eq!(
-            declared(Ok(&checks), None)[0].how,
+            declared(Ok(&checks), Ok(None))[0].how,
             How::Unmatched(checks_declared::finding(&checks[0]))
         );
-        let failed = declared(Err("why"), Some(workflow));
+        assert!(matches!(
+            &declared(Ok(&checks), Err("unreadable"))[0].how,
+            How::Failed(why) if why.starts_with("nuc: unreadable — ")
+        ));
+        let failed = declared(Err("why"), Ok(Some(workflow)));
         assert_eq!(failed[0].label, UNREAD);
         assert_eq!(failed[0].how, How::Failed("nuc: why\n".to_owned()));
         let list = read_list(b"run \"Docs\" scripts/check-docs.sh\nrun \"Format\" scripts/f.sh\n")

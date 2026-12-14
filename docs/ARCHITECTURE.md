@@ -95,8 +95,10 @@ golden path and the test pattern an agent copies from are named here.
   with a NUL byte is not decided.
   `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
   has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run`
-  key of a step of `checks.yml`, one line of the same words; `nuc gate` decides the same through
-  its `unmatched` before it runs a declared check
+  key of a step of `checks.yml`, one line of the same words, read by the columns of the lines: a
+  job's `steps:`, the items at the column of its first, and their own keys, every deeper line
+  skipped. `nuc gate` decides the same through `checks_declared::unmatched`, which
+  `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
   rules of the record and of `traceability/`, and the shell for their inputs, read the record named

@@ -234,9 +234,11 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
     // or a header it does not know may be a newer `nuc`'s.
     if let Err(refusal) = read_keys(text, &mut minimum, &mut rules, &mut tables) {
         return Err(match refusal {
-            Refusal::Unreadable(n, why) if !tables.is_empty() => {
-                Refusal::Check(n, why.to_owned(), [UNKNOWN_KEY, NO_KEY].contains(&why))
-            }
+            Refusal::Unreadable(n, why) if !tables.is_empty() => Refusal::Check(
+                n,
+                why.to_owned(),
+                [UNKNOWN_KEY, UNKNOWN_HEADER].contains(&why),
+            ),
             refusal => refusal,
         });
     }
@@ -280,9 +282,11 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
     })
 }
 
-/// The refusal of a line that is no comment, no `key = value`, and no `[[check]]`, such as a
-/// header a newer `nuc` may know.
+/// The refusal of a line that is no comment, no `key = value`, and no header.
 const NO_KEY: &str = "a line is neither a comment, 'key = value', nor '[[check]]'";
+
+/// The refusal of a header other than `[[check]]`, which a newer `nuc` may know.
+const UNKNOWN_HEADER: &str = "a table other than [[check]]";
 
 /// The refusal of a key a table does not know, which a newer `nuc` may.
 const UNKNOWN_KEY: &str = "a key other than 'label' and 'run' in a [[check]] table";
@@ -307,6 +311,9 @@ fn read_keys(
                 ..Table::default()
             });
             continue;
+        }
+        if line.starts_with('[') {
+            return Err(Refusal::Unreadable(n, UNKNOWN_HEADER));
         }
         let (key, value) = line.split_once('=').ok_or(Refusal::Unreadable(n, NO_KEY))?;
         let (key, value) = (key.trim(), value.trim());
@@ -675,6 +682,7 @@ mod tests {
                 true,
             ),
             (&format!("{check}[[checks]]\n"), 6, true),
+            (&format!("{check}foo\n"), 6, false),
             (
                 "[[check]]\nlabel = \"L\"\nlabel = \"M\"\nrun = [\"cargo\"]\n",
                 5,

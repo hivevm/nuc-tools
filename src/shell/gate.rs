@@ -72,13 +72,17 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         &blobs(&tree, &list, placed),
     );
     // The workflow the declared checks are held to, read only where the file declares one.
+    // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read does.
     let workflow = match &declared {
-        Ok(checks) if !checks.is_empty() => tree.read_bytes(&root.join(gate::WORKFLOW))?,
-        _ => None,
+        Ok(checks) if !checks.is_empty() => tree.read_bytes(&root.join(gate::WORKFLOW)),
+        _ => Ok(None),
     };
     plan.extend(gate::declared(
         declared.as_deref().map_err(String::as_str),
-        workflow.as_deref(),
+        workflow
+            .as_ref()
+            .map(Option::as_deref)
+            .map_err(String::as_str),
     ));
     let as_process = plan
         .iter()
