@@ -195,8 +195,11 @@ golden path and the test pattern an agent copies from are named here.
   repository, or by way of a link the repository carries, is read through the tree, which refuses
   a link that leads outside; one named elsewhere is read where it lies. `shell::sense` reads
   `nuc.toml` as `nuc check` does, the README's release line, the files of the tree, and git as the
-  bash asks it, and writes the report. A tree whose release has no such sensor is not decided. The
-  template's sensors that need a process other than git or the network are none of them
+  bash asks it, and writes the report. A tree before v0.11.0, the earliest release `nuc` decides,
+  is not decided; every sensor reports alike from it on but plain-rules, which reads an ADR
+  identifier as one token from v0.11.1
+  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)). The template's
+  sensors that need a process other than git or the network are none of them
   ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-by-blob-toml-optional](adr/API-upgrade-by-blob-toml-optional.md)): from the README

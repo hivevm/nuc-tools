@@ -1,5 +1,5 @@
 //! `nuc sense tests-kept`: what a change does that would weaken the test suite, as the template's
-//! `scripts/sensor-tests-kept.sh` of the tree's release reports it: test files deleted or moved out
+//! `scripts/sensor-tests-kept.sh` reports it: test files deleted or moved out
 //! of the tests, and skip or focus markers on added lines. The shell resolves the change and asks
 //! git for its renames and deletions and for its diff; the sensor reads them as the bash's `read`
 //! and awk do, under `LC_ALL=C`.
@@ -8,15 +8,11 @@ use regex::bytes::{Regex, RegexBuilder};
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The sensor, which reports alike from the template's first release up to `BY_EXTENSION`: the
-/// releases before v0.5.0 take the root and find main's merge base in their own lines, with the
-/// same result.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "tests-kept",
-    since: Version(0, 1, 0),
-    changes: &[BY_EXTENSION, ARGUMENTS],
+    changes: &[],
     reasons: &[
         "ref",
         "git",
@@ -30,15 +26,6 @@ pub const SENSOR: Sensor = Sensor {
 /// The label that opens each line of the report.
 pub const LABEL: &str = "Tests kept sensor";
 
-/// The release from which each toolchain's markers are read in its files alone, by extension; the
-/// diff names its paths unquoted, `core.quotePath=false`; and a tab git ends a path with is no part
-/// of it.
-pub const BY_EXTENSION: Version = Version(0, 6, 2);
-
-/// The release from which an argument past the base and the head is refused, where the releases
-/// before ignore it.
-pub const ARGUMENTS: Version = Version(0, 10, 0);
-
 /// The paths the diff of the markers leaves out: the sensor, its self-test, and the catalogue entry
 /// whose table names the markers, which carry them as data.
 pub const LEFT_OUT: [&str; 3] = [
@@ -47,7 +34,7 @@ pub const LEFT_OUT: [&str; 3] = [
     ":(exclude).agents/skills/propose-adr/concepts/toolchain.md",
 ];
 
-/// The markers per toolchain, from `BY_EXTENSION`: the extensions of its files and the expression
+/// The markers per toolchain: the extensions of its files and the expression
 /// read in them, as the bash's table holds them.
 const MARKERS: [(&str, &str); 6] = [
     (
@@ -63,9 +50,6 @@ const MARKERS: [(&str, &str); 6] = [
     ("rs", r"#\[ignore\]"),
     ("cs fs vb", r#"Skip *= *""#),
 ];
-
-/// The markers before `BY_EXTENSION`: one expression read in every file.
-const ALL_MARKERS: &str = r#"@Disabled|@Ignore|enabled *= *false|t\.Skip[a-zA-Z]*\(|pytest\.mark\.skip|pytest\.skip\(|unittest\.skip|#\[ignore\]|(^|[^A-Za-z0-9_.])(it|test|describe|context)\.(skip|only)\(|(^|[^A-Za-z0-9_])(xit|xtest|xdescribe|fit|fdescribe|ftest)\(|Skip *= *""#;
 
 /// An expression as awk reads it in the C locale: bytes, not characters.
 fn expression(text: &str) -> Regex {
@@ -109,10 +93,9 @@ pub fn removals(name_status: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// The findings of `git diff -U0`: each added line that carries a marker of the toolchain of its
-/// file, as `file:line: text`, read as the bash's awk reads the diff.
-pub fn markers(diff: &[u8], release: Version) -> Result<Vec<Vec<u8>>, Refusal> {
-    let by_extension = release >= BY_EXTENSION;
-    let all = expression(ALL_MARKERS);
+/// file, as `file:line: text`, read as the bash's awk reads the diff: a tab git ends a path with
+/// is no part of it.
+pub fn markers(diff: &[u8]) -> Result<Vec<Vec<u8>>, Refusal> {
     let table: Vec<(Vec<&str>, Regex)> = MARKERS
         .iter()
         .map(|(extensions, text)| (extensions.split(' ').collect(), expression(text)))
@@ -125,26 +108,22 @@ pub fn markers(diff: &[u8], release: Version) -> Result<Vec<Vec<u8>>, Refusal> {
         if text.starts_with(b"+++ ") {
             // awk's substr($0, 7): from the seventh byte on, which drops the 'b/' of the path.
             file = text.get(6..).unwrap_or_default().to_vec();
-            if by_extension {
-                if file.ends_with(b"\t") {
-                    file.pop();
-                }
-                let lower = file.to_ascii_lowercase();
-                let base = match lower.iter().rposition(|&b| b == b'/') {
-                    Some(at) => &lower[at + 1..],
-                    None => &lower[..],
-                };
-                let extension = match base.iter().rposition(|&b| b == b'.') {
-                    Some(at) => &base[at + 1..],
-                    None => &b""[..],
-                };
-                marker = table
-                    .iter()
-                    .find(|(extensions, _)| extensions.iter().any(|e| e.as_bytes() == extension))
-                    .map(|(_, regex)| regex);
-            } else {
-                marker = Some(&all);
+            if file.ends_with(b"\t") {
+                file.pop();
             }
+            let lower = file.to_ascii_lowercase();
+            let base = match lower.iter().rposition(|&b| b == b'/') {
+                Some(at) => &lower[at + 1..],
+                None => &lower[..],
+            };
+            let extension = match base.iter().rposition(|&b| b == b'.') {
+                Some(at) => &base[at + 1..],
+                None => &b""[..],
+            };
+            marker = table
+                .iter()
+                .find(|(extensions, _)| extensions.iter().any(|e| e.as_bytes() == extension))
+                .map(|(_, regex)| regex);
             continue;
         }
         if text.starts_with(b"@@") {
@@ -197,8 +176,6 @@ pub fn report(base: &str, head: &str, findings: &[Vec<u8>]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    const NEWEST: Version = Version(0, 12, 0);
-
     #[test]
     fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
         for diff in [
@@ -206,7 +183,7 @@ mod tests {
             b"+++ b/a.rs\n@@ -1 +9007199254740992,2 @@\n+a\n+#[ignore]\n",
             b"+++ b/a.rs\n@@ -1 +9007199254740993 @@\n+a\n",
         ] {
-            let refusal = markers(diff, NEWEST).unwrap_err();
+            let refusal = markers(diff).unwrap_err();
             assert!(
                 refusal.to_string().ends_with("[sense/tests-kept:hunk]"),
                 "{refusal}"
@@ -214,7 +191,7 @@ mod tests {
         }
         let diff = b"+++ b/a.rs\n@@ -1 +9007199254740991,2 @@\n+a\n+#[ignore]\n";
         assert_eq!(
-            texts(markers(diff, NEWEST).unwrap()),
+            texts(markers(diff).unwrap()),
             ["skip or focus marker added: a.rs:9007199254740992: #[ignore]"]
         );
     }
@@ -248,28 +225,23 @@ mod tests {
     }
 
     #[test]
-    fn a_marker_counts_only_in_the_files_of_its_toolchain_from_its_release() {
+    fn a_marker_counts_only_in_the_files_of_its_toolchain() {
         let diff = b"diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -0,0 +3,2 @@\n+fn x() {}\n+#[ignore]\n+++ b/b.js\n@@ -1 +7 @@\n+  it.only(\"x\")\n+++ b/c.rs\n@@ -0,0 +1 @@\n+fit(\n";
         assert_eq!(
-            texts(markers(diff, NEWEST).unwrap()),
+            texts(markers(diff).unwrap()),
             [
                 "skip or focus marker added: a.rs:4: #[ignore]",
                 "skip or focus marker added: b.js:7:   it.only(\"x\")"
             ]
         );
-        assert_eq!(texts(markers(diff, Version(0, 6, 1)).unwrap()).len(), 3);
     }
 
     #[test]
-    fn a_path_with_a_space_loses_its_tab_from_its_release_on() {
+    fn a_path_with_a_space_loses_its_tab() {
         let diff = b"+++ b/a b.py\t\n@@ -0,0 +1 @@\n+@pytest.mark.skip\n";
         assert_eq!(
-            texts(markers(diff, NEWEST).unwrap()),
+            texts(markers(diff).unwrap()),
             ["skip or focus marker added: a b.py:1: @pytest.mark.skip"]
-        );
-        assert_eq!(
-            texts(markers(diff, Version(0, 6, 1)).unwrap()),
-            ["skip or focus marker added: a b.py\t:1: @pytest.mark.skip"]
         );
     }
 

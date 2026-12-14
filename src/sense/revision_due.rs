@@ -1,5 +1,5 @@
 //! `nuc sense revision-due`: whether a design revision is due, as the template's
-//! `scripts/sensor-revision-due.sh` of the tree's release reports it (NUC-design-is-revised).
+//! `scripts/sensor-revision-due.sh` reports it (NUC-design-is-revised).
 //!
 //! The sensor reads the `Last design revision` line of `docs/ARCHITECTURE.md`; the shell asks git
 //! for the commit that set its date, the count of the changes outside `docs/` since, and, where
@@ -12,17 +12,11 @@ use std::collections::BTreeMap;
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The release from which an ADR is named `<CAT>-<slug>` by category, its file name its
-/// identifier.
-const CATEGORY_IDENTIFIERS: Version = Version(0, 9, 0);
-
-/// The sensor, which the template has carried from its first release, alike up to `ORDINALS`.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "revision-due",
-    since: Version(0, 1, 0),
-    changes: &[ORDINALS, CATEGORY_IDENTIFIERS],
+    changes: &[],
     reasons: &[
         "overview",
         "file",
@@ -35,10 +29,6 @@ pub const SENSOR: Sensor = Sensor {
         super::RELEASE,
     ],
 };
-
-/// The release from which the line may carry an ordinal after its date, `(2)`, and the commit that
-/// set the date is found by the date and its ordinal up to the comma.
-pub const ORDINALS: Version = Version(0, 6, 2);
 
 /// The file that holds the line.
 pub const OVERVIEW: &str = "docs/ARCHITECTURE.md";
@@ -55,9 +45,9 @@ pub struct Line {
     pub due_after: u64,
 }
 
-/// The line of the overview, read as the bash of `release` reads it: the first line that holds the
-/// mark, matched against the line's pattern. The overview is none where it is no file.
-pub fn read(overview: Option<&[u8]>, release: Version) -> Result<Line, Refusal> {
+/// The line of the overview, read as the bash reads it: the first line that holds the mark, matched
+/// against the line's pattern. The overview is none where it is no file.
+pub fn read(overview: Option<&[u8]>) -> Result<Line, Refusal> {
     let refuse = |reason, message: &str| Refusal {
         sensor: SENSOR.name,
         reason,
@@ -73,7 +63,7 @@ pub fn read(overview: Option<&[u8]>, release: Version) -> Result<Line, Refusal> 
         .into_iter()
         .find(|line| bash::contains(line, MARK))
         .ok_or_else(|| refuse("line", "has no '**Last design revision:**' line"))?;
-    let (date, number) = matched(line, release >= ORDINALS).ok_or_else(|| {
+    let (date, number) = matched(line).ok_or_else(|| {
         refuse(
             "unreadable",
             "the 'Last design revision' line is unreadable",
@@ -98,17 +88,17 @@ pub fn read(overview: Option<&[u8]>, release: Version) -> Result<Line, Refusal> 
 }
 
 /// The date and the number of the leftmost match of the line's pattern in the line, as `=~`
-/// matches it in the C locale: the mark, POSIX space, the date, its ordinal from `ordinals` on,
-/// or `none yet`, a comma, space, `due after`, space, a number without a leading zero, space, and
+/// matches it in the C locale: the mark, POSIX space, the date and its ordinal, `(2)`, or
+/// `none yet`, a comma, space, `due after`, space, a number without a leading zero, space, and
 /// `changes.`.
-fn matched(line: &[u8], ordinals: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+fn matched(line: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     (0..line.len())
         .filter(|&at| line[at..].starts_with(MARK))
-        .find_map(|at| matched_after(&line[at + MARK.len()..], ordinals))
+        .find_map(|at| matched_after(&line[at + MARK.len()..]))
 }
 
 /// The date and the number where the rest of the pattern matches at the start of `rest`.
-fn matched_after(rest: &[u8], ordinals: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+fn matched_after(rest: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let rest = spaces(rest)?;
     let (date, rest) = if let Some(rest) = rest.strip_prefix(b"none yet") {
         (b"none yet".to_vec(), rest)
@@ -118,7 +108,7 @@ fn matched_after(rest: &[u8], ordinals: bool) -> Option<(Vec<u8>, Vec<u8>)> {
             .and_then(|r| digits(r, 2))
             .and_then(|r| r.strip_prefix(b"-"))
             .and_then(|r| digits(r, 2))?;
-        let after = match ordinal(after).filter(|_| ordinals) {
+        let after = match ordinal(after) {
             Some(after) if after.starts_with(b",") => after,
             _ => after,
         };
@@ -159,22 +149,17 @@ fn spaces(text: &[u8]) -> Option<&[u8]> {
 }
 
 /// The pattern of `git log -G` that finds the commits whose diff of the overview adds or removes
-/// the line with this date: up to the comma, its brackets as classes, from `ORDINALS` on; the date
-/// alone before.
-pub fn anchor_pattern(date: &[u8], release: Version) -> Vec<u8> {
+/// the line with this date: the date and its ordinal up to the comma, its brackets as classes.
+pub fn anchor_pattern(date: &[u8]) -> Vec<u8> {
     let mut pattern = b"Last design revision:.. *".to_vec();
-    if release >= ORDINALS {
-        for &b in date {
-            match b {
-                b'(' => pattern.extend_from_slice(b"[(]"),
-                b')' => pattern.extend_from_slice(b"[)]"),
-                _ => pattern.push(b),
-            }
+    for &b in date {
+        match b {
+            b'(' => pattern.extend_from_slice(b"[(]"),
+            b')' => pattern.extend_from_slice(b"[)]"),
+            _ => pattern.push(b),
         }
-        pattern.push(b',');
-    } else {
-        pattern.extend_from_slice(date);
     }
+    pattern.push(b',');
     pattern
 }
 
@@ -230,7 +215,7 @@ pub fn scope_path(entry: &[u8]) -> &[u8] {
 
 /// The report: the count against the number, and where the revision is due, the entries that
 /// still exist with the number of changes each, as `scopes` gives them.
-pub fn report(line: &Line, count: u64, scopes: &[(Vec<u8>, Vec<u8>)], release: Version) -> Vec<u8> {
+pub fn report(line: &Line, count: u64, scopes: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
     let from = match &line.date {
         Some(date) => String::from_utf8_lossy(date).into_owned(),
         None => "the first commit".to_owned(),
@@ -242,13 +227,8 @@ pub fn report(line: &Line, count: u64, scopes: &[(Vec<u8>, Vec<u8>)], release: V
         )
         .into_bytes();
     }
-    let cited = if release >= CATEGORY_IDENTIFIERS {
-        "NUC-design-is-revised §5"
-    } else {
-        "ADR-0006"
-    };
     let mut out = format!(
-        "Design revision sensor: {count} changes outside docs/ since {from}, due after {number} — DUE: run the design-revision skill over the directories they touched, then move the line ({cited}).\n"
+        "Design revision sensor: {count} changes outside docs/ since {from}, due after {number} — DUE: run the design-revision skill over the directories they touched, then move the line (NUC-design-is-revised §5).\n"
     )
     .into_bytes();
     for (n, entry) in scopes {
@@ -269,60 +249,39 @@ pub fn report(line: &Line, count: u64, scopes: &[(Vec<u8>, Vec<u8>)], release: V
 mod tests {
     use super::*;
 
-    const NEWEST: Version = Version(0, 12, 0);
-
-    fn line(text: &str, release: Version) -> Result<Line, &'static str> {
-        read(Some(text.as_bytes()), release).map_err(|refusal| refusal.reason)
+    fn line(text: &str) -> Result<Line, &'static str> {
+        read(Some(text.as_bytes())).map_err(|refusal| refusal.reason)
     }
 
     #[test]
     fn the_line_reads_its_date_ordinal_and_number() {
-        let read = line(
-            "x\n> **Last design revision:** 2026-11-18 (2), due after 20 changes. The\n",
-            NEWEST,
-        )
-        .unwrap();
+        let read =
+            line("x\n> **Last design revision:** 2026-11-18 (2), due after 20 changes. The\n")
+                .unwrap();
         assert_eq!(read.date.as_deref(), Some(&b"2026-11-18 (2)"[..]));
         assert_eq!(read.number, b"20");
         assert_eq!(read.due_after, 20);
-        let none = line(
-            "**Last design revision:**\tnone yet,  due after 50 changes.",
-            NEWEST,
-        );
+        let none = line("**Last design revision:**\tnone yet,  due after 50 changes.");
         assert_eq!(none.unwrap().date, None);
     }
 
     #[test]
-    fn an_ordinal_is_unreadable_before_it_was_written() {
-        let text = "**Last design revision:** 2026-11-18 (2), due after 20 changes.";
-        assert_eq!(line(text, Version(0, 6, 1)), Err("unreadable"));
-        assert!(line(text, ORDINALS).is_ok());
-    }
-
-    #[test]
     fn a_missing_overview_line_or_shape_is_refused_by_its_reason() {
-        assert_eq!(read(None, NEWEST).map_err(|r| r.reason), Err("overview"));
-        assert_eq!(line("no line here\n", NEWEST), Err("line"));
+        assert_eq!(read(None).map_err(|r| r.reason), Err("overview"));
+        assert_eq!(line("no line here\n"), Err("line"));
         // The first line with the mark is the one read, even where a later one would match.
         assert_eq!(
             line(
-                "**Last design revision:** soon\n**Last design revision:** none yet, due after 5 changes.\n",
-                NEWEST
+                "**Last design revision:** soon\n**Last design revision:** none yet, due after 5 changes.\n"
             ),
             Err("unreadable")
         );
         assert_eq!(
-            line(
-                "**Last design revision:** none yet, due after 05 changes.",
-                NEWEST
-            ),
+            line("**Last design revision:** none yet, due after 05 changes."),
             Err("unreadable")
         );
         assert_eq!(
-            line(
-                "**Last design revision:** none yet, due after 99999999999999999999 changes.",
-                NEWEST
-            ),
+            line("**Last design revision:** none yet, due after 99999999999999999999 changes."),
             Err("number")
         );
     }
@@ -331,21 +290,16 @@ mod tests {
     fn a_later_mark_on_the_line_matches_where_the_first_does_not() {
         let read = line(
             "**Last design revision:** x **Last design revision:** none yet, due after 3 changes.",
-            NEWEST,
         )
         .unwrap();
         assert_eq!(read.number, b"3");
     }
 
     #[test]
-    fn the_anchor_takes_the_ordinal_up_to_the_comma_from_its_release() {
+    fn the_anchor_takes_the_ordinal_up_to_the_comma() {
         assert_eq!(
-            anchor_pattern(b"2026-11-18 (2)", NEWEST),
+            anchor_pattern(b"2026-11-18 (2)"),
             b"Last design revision:.. *2026-11-18 [(]2[)],".to_vec()
-        );
-        assert_eq!(
-            anchor_pattern(b"2026-11-18", Version(0, 6, 1)),
-            b"Last design revision:.. *2026-11-18".to_vec()
         );
     }
 
@@ -371,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn the_report_cites_the_adr_of_its_release_and_counts_changes() {
+    fn the_report_cites_the_adr_and_counts_changes() {
         let due = Line {
             date: Some(b"2026-01-01".to_vec()),
             number: b"2".to_vec(),
@@ -381,20 +335,18 @@ mod tests {
             (b"2".to_vec(), b"src/".to_vec()),
             (b"1".to_vec(), b"x".to_vec()),
         ];
-        let out = String::from_utf8(report(&due, 3, &scopes, NEWEST)).unwrap();
+        let out = String::from_utf8(report(&due, 3, &scopes)).unwrap();
         assert_eq!(
             out,
             "Design revision sensor: 3 changes outside docs/ since 2026-01-01, due after 2 — DUE: run the design-revision skill over the directories they touched, then move the line (NUC-design-is-revised §5).\n  - src/ (2 changes)\n  - x (1 change)\n"
         );
-        let old = String::from_utf8(report(&due, 3, &[], Version(0, 8, 1))).unwrap();
-        assert!(old.ends_with("(ADR-0006).\n"));
         let not_yet = Line {
             date: None,
             number: b"50".to_vec(),
             due_after: 50,
         };
         assert_eq!(
-            String::from_utf8(report(&not_yet, 7, &[], NEWEST)).unwrap(),
+            String::from_utf8(report(&not_yet, 7, &[])).unwrap(),
             "Design revision sensor: 7 of 50 changes outside docs/ since the first commit — not yet due.\n"
         );
     }

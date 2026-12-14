@@ -8,12 +8,10 @@ use regex::bytes::{Regex, RegexBuilder};
 
 use super::Sensor;
 use crate::bash;
-use crate::config::Version;
 
-/// The sensor, which reports alike in every release from the template's first.
+/// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "action-refs",
-    since: Version(0, 1, 0),
     changes: &[],
     reasons: &["require", "file", super::ENVIRONMENT, super::RELEASE],
 };

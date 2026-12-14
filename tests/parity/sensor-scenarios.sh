@@ -52,7 +52,7 @@ revision_due() {
   changes_since "$1"
 }
 
-# The second revision of a day writes its ordinal, which releases before v0.6.2 cannot read.
+# The second revision of a day writes its ordinal after its date.
 revision_due_ordinal() {
   overview "$1" '**Last design revision:** 2026-01-01, due after 3 changes.'
   change "$1" README.md start
@@ -239,8 +239,9 @@ refs_sha() { workflow "$1" ci.yml $'- uses: a/b@0123456789abcdef0123456789abcdef
 # The identifier of the fixture's NUC- ADR, assembled so that no reader of references reads one.
 PLAIN_NUC="NUC""-rule-y"
 
-# plain_main <dir> — main with AGENTS.md and an ADR of each name a release reads, each section with
-# one short paragraph, as the template's self-test of the sensor builds it; then the branch work.
+# plain_main <dir> — main with AGENTS.md and ADRs named by category, the base's among them, a draft,
+# and a numbered one the sensor does not read, each section with one short paragraph, as the
+# template's self-test of the sensor builds it; then the branch work.
 plain_main() {
   mkdir -p "$1/docs/adr"
   printf '# Agent Guide\n\n## 1. Rules\n\n- The human decides.\n- Old line that says should.\n' > "$1/AGENTS.md"
@@ -261,8 +262,8 @@ plain_after() {
   mv "$1/$2.new" "$1/$2"
 }
 
-# plain_glossary <dir> — a glossary whose entries list words under _Avoid:_ in each form the
-# readers of the releases take: a qualifier, a wrapped item, items they cannot read, and a sub-list.
+# plain_glossary <dir> — a glossary whose entries list words under _Avoid:_ in each form the reader
+# takes: a qualifier, a wrapped item, items it cannot read, and a sub-list.
 # shellcheck disable=SC2016 # the backticks are Markdown, not a command substitution
 plain_glossary() {
   mkdir -p "$1/docs"
@@ -279,8 +280,8 @@ plain_glossary() {
     > "$1/docs/GLOSSARY.md"
 }
 
-# plain_added <dir> — on the branch, rules added in every form the readers of the releases tell
-# apart, committed: long sentences, soft modal verbs, and avoided words in prose, in italics, in
+# plain_added <dir> — on the branch, rules added in every form the reader tells apart,
+# committed: long sentences, soft modal verbs, and avoided words in prose, in italics, in
 # code spans, wrapped, in fences, in quotes, in identifiers, and across a paragraph.
 # shellcheck disable=SC2016 # the backticks and the dollar sign are Markdown and the rule's text
 plain_added() {
@@ -307,7 +308,7 @@ plain_added() {
 # The rules added on a branch, read against main; the base of zeros reads main's merge base.
 plain_branch() { plain_main "$1"; plain_added "$1"; }
 
-# A renamed ADR: the lines its rename changes are read from v0.9.0, the whole file before.
+# A renamed ADR: the lines its rename changes are read, not the whole file.
 plain_rename() {
   plain_main "$1"
   plain_after "$1" docs/adr/FIX-rule-x.md "## Decision" "The session should read it."
@@ -398,9 +399,9 @@ bind_checks() {
     "$2" "$3" "$4" "$5" > "$1/scripts/c.sh"
 }
 
-# bind_main <dir> — main with the ADRs of both records, each kind a release reads: the numbered
-# ones and drafts, and those named by category; an index with a Binding table; and the files they
-# name. Then the branch work.
+# bind_main <dir> — main with ADRs named by category and drafts, beside the numbered ones of an
+# older record and an index with its Binding table, which the sensor does not read; and the files
+# they name. Then the branch work.
 # shellcheck disable=SC2016 # the backticks are Markdown, not a command substitution
 bind_main() {
   local d="$1" kind
@@ -473,16 +474,15 @@ bind_branch() {
 }
 
 # An edit inside the check of the rule t/b alone, in the working tree: it binds the ADR that names
-# its old key, and from v0.10.0 no ADR that names only another rule; v0.9.x reads it outside every
-# numbered check.
+# its old key, and no ADR that names only another rule.
 bind_inside_key() {
   bind_main "$1"
   bind_checks "$1" : true : :
   printf 'more\n' >> "$1/.githooks/pre-push"
 }
 
-# An edit inside check 1 alone: in v0.9.x it binds the ADR that names checks 1 and 3, and not the
-# one that names check 2; from v0.10.0 it lies outside every check of a rule key.
+# An edit inside the function of the numbered check 1 alone: it lies outside every check of a rule
+# key, so every ADR that names the file, whole or by its rules, binds.
 bind_inside_number() {
   bind_main "$1"
   bind_checks "$1" : : true :

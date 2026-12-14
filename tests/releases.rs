@@ -215,14 +215,15 @@ fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
 
 /// What the table says against the sensors: a sensor without a row or with two, a row of no
 /// sensor, a release a reason covers that the row does not list, and a release its report changes
-/// at that is not one the sensor reports by, or the other way round.
-fn sensor_disagreements(table: &str) -> Vec<String> {
+/// at that is not one the sensor reports by, or the other way round, or at or before the earliest
+/// release `nuc` decides.
+fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
     let rows: Vec<Row> = rows(table)
         .into_iter()
         .filter(|row| row.rule.starts_with("sense/"))
         .collect();
     let mut found = Vec::new();
-    for sensor in sense::ALL {
+    for sensor in sensors {
         let id = format!("sense/{}", sensor.name);
         let n = rows.iter().filter(|row| row.rule == id).count();
         if n != 1 {
@@ -230,7 +231,8 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
         }
     }
     for row in &rows {
-        let Some(sensor) = sense::find(&row.rule["sense/".len()..]) else {
+        let name = &row.rule["sense/".len()..];
+        let Some(sensor) = sensors.iter().find(|sensor| sensor.name == name) else {
             found.push(format!("{}: a row of no sensor of nuc", row.rule));
             continue;
         };
@@ -262,10 +264,17 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
                 ));
             }
         }
-        // A change at or before the earliest release `nuc` decides shows on no tree it decides.
-        let decided = sensor.changes.iter().filter(|&&r| r > rules::RELEASES[0]);
-        for release in decided {
-            if !reported.contains(release) {
+        for release in sensor.changes {
+            // A change at or before the earliest release `nuc` decides shows on no tree it decides,
+            // and the sensor knows no behaviour before it (API-releases-decided-from-v0-11 §5).
+            if *release <= rules::RELEASES[0] {
+                found.push(format!(
+                    "{}: the sensor reports by v{release}, at or before v{}, the earliest release \
+                     nuc decides",
+                    row.rule,
+                    rules::RELEASES[0]
+                ));
+            } else if !reported.contains(release) {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at which the row says its report did \
                      not change",
@@ -279,14 +288,14 @@ fn sensor_disagreements(table: &str) -> Vec<String> {
 
 #[test]
 fn every_sensor_reports_by_the_releases_its_report_changed_at() {
-    let found = sensor_disagreements(TABLE);
+    let found = sensor_disagreements(TABLE, sense::ALL);
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 #[test]
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let table = "sense/plain-rules\ts\t-\tv0.12.0\nsense/nothing\ts\t-\t-\n";
-    let found = sensor_disagreements(table).join("\n");
+    let found = sensor_disagreements(table, sense::ALL).join("\n");
     assert!(
         found.contains("v0.12.0, which the sensor does not report by"),
         "{found}"
@@ -295,6 +304,22 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     assert!(
         found.contains("sense/nothing: a row of no sensor"),
         "{found}"
+    );
+    // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
+    let early = [sense::Sensor {
+        name: "early",
+        changes: &[Version(0, 10, 0), Version(0, 11, 0)],
+        reasons: &[],
+    }];
+    let found = sensor_disagreements("sense/early\ts\t-\t-\n", &early);
+    assert_eq!(
+        found,
+        [
+            "sense/early: the sensor reports by v0.10.0, at or before v0.11.0, the earliest \
+             release nuc decides",
+            "sense/early: the sensor reports by v0.11.0, at or before v0.11.0, the earliest \
+             release nuc decides",
+        ]
     );
 }
 

@@ -793,6 +793,24 @@ fn bait(fixture: &Fixture, name: &str, marker: &std::path::Path) -> String {
     script.to_str().expect("UTF-8").to_owned()
 }
 
+/// `tests-kept` names a path of bytes past ASCII as it stands, as the bash's git writes it under
+/// `core.quotePath=false`, not in the quotes and octal escapes of git's default.
+#[test]
+fn tests_kept_names_a_path_past_ascii_unquoted() {
+    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
+    let fixture = Fixture::project("sense-tests-kept-utf8", CONFIG, readme);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write("tests/\u{fc}.rs", "#[ignore]\nfn a() {}\n");
+    fixture.commit("ignore");
+    let output = fixture.nuc(&["sense", "tests-kept", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("skip or focus marker added: tests/\u{fc}.rs:1: #[ignore]\n"),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// The diffs of `tests-kept` run no textconv driver and no diff command the repository names on a
 /// path the change leaves out (Q-7). The hunks of every other path decide, since the bash's awk
 /// takes an added line that starts with `++ ` for the head of a file, so one under a driver is not
@@ -2196,6 +2214,48 @@ fn review_branch(fixture: &Fixture) -> String {
     support::stdout(&fixture.git(&["rev-parse", "HEAD"]))
         .trim_end()
         .to_owned()
+}
+
+/// On a tree of v0.11.0, the earliest release `nuc` decides, the branch integrates linearly: a
+/// merge between the base and the head is listed, its message's review not read, and the hand-off
+/// of the branch alone binds the commits, as the bash of v0.11.0 reports it (the parity scenario
+/// `rb_merges` compares the bytes on the template's tree of v0.11.0).
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_lists_a_merge_on_a_tree_of_v0_11_0() {
+    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
+    let fixture = Fixture::project("sense-review-merge", CONFIG, readme);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.git(&["switch", "-q", "-c", "topic"]);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("topic work");
+    let topic = support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
+    fixture.git(&["switch", "-q", "feature"]);
+    fixture.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge topic",
+        "-m",
+        &format!("Reviewed at: {}", topic.trim_end()),
+        "topic",
+    ]);
+    let merge = support::stdout(&fixture.git(&["log", "-1", "--format=%h %s"]));
+    let base = support::stdout(&fixture.git(&["rev-parse", "--short", "main"]));
+    let output = fixture.nuc(&["sense", "review-binding", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "Review binding sensor: 1 commit since {}, bound only by a hand-off: name the pull \
+             request's description with --hand-off <file>; 1 finding below.\n  - 1 merge between \
+             the base and the head; a feat/ branch carries none (NUC-main-only-via-pr §5), and no \
+             review is read from its message:\n    {}\n",
+            base.trim_end(),
+            merge.trim_end()
+        )
+    );
 }
 
 /// The diffstat, the patches of the record, and the logs of `review-binding` run no textconv
