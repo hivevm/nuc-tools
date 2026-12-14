@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
-- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the table of the scripts it runs in-process and of the self-tests it leaves to CI, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
+- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts it carries per release and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
 - **Narrows:** [NUC-checks-are-bash §1](NUC-checks-are-bash.md), [NUC-checks-are-bash §2](NUC-checks-are-bash.md), [NUC-checks-are-bash §3](NUC-checks-are-bash.md), [NUC-checks-are-bash §6](NUC-checks-are-bash.md), [NUC-checks-are-bash §8](NUC-checks-are-bash.md)
 
 ## Context
@@ -81,6 +81,15 @@ bash.
      the arguments of the `run` line. `nuc.toml` turns nothing on for it.
    - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.11.0,
      `nuc gate` runs that script as bash instead. Its self-test runs with it.
+   - A README without a release line places the tree only for a script whose rules include
+     `docs/template-release`. That rule reports the missing line. Every other script with rules
+     then runs as bash.
+   - `nuc gate` runs a script in-process only where the tree's file is the template's own. Its
+     blob must equal the template's blob of that script at the carried release.
+   - `nuc` carries these blobs for each release it decides, from v0.11.0 to the newest it knows.
+     A tree placed at the newest release compares with that release's blobs.
+   - Where the blobs differ, or `nuc` carries no blob for the release, `nuc gate` runs the script
+     as bash. Its self-test runs with it.
    - Every other refusal of `nuc check` or `nuc sense` is a check that cannot run, and it fails
      (clause 8). Such are a `nuc.toml` that is unreadable, a minimum above the running `nuc`, and
      an unknown rule. Each fails closed, and no script falls back to bash for it.
@@ -162,6 +171,15 @@ None.
 - **Run every script by bash, and let `nuc gate` only replace the runner.** The runner would need
   no bash, but each check would. It removes the bash from the hook's own line and from nowhere
   else.
+- **An opt-out in `nuc.toml` for a script the project changed.** The project would have to
+  remember the line at each change of the script. A line it forgets runs the template's rules alone
+  and passes where the runner fails, which fails open (Q-1). The blob decides it with no line to
+  keep.
+- **The template's rules alone, with CI to catch the rest.** A project's own rule in a ported
+  script would run in CI and never in the local gate. The local gate would pass where the runner
+  fails, against G-11's same verdict. The contributor would learn of it only after the push.
+- **Compare with the project's own `scripts/template.blobs`.** The project writes that list itself,
+  so it vouches for nothing. Not every tree carries it, and a stale list goes unnoticed.
 - **Run in-process wherever `nuc` ports a rule, whatever `nuc.toml` turns on.** A project whose
   `nuc.toml` keeps a rule off would get a check the template release has not turned on, against
   Q-6.
@@ -190,6 +208,11 @@ None.
   which tested the template and not the project.
 - Positive: a rule `nuc` ports reaches the local gate by the release of `nuc` and a line of
   `nuc.toml`, with no change to `scripts/check-all.sh`.
+- Positive: a project that changes a ported script, such as by a rule of its own, keeps the
+  runner's verdict. Its script runs as bash, never as the template's rules alone.
+- Negative: a project that changes a ported script needs bash for it in the hooks.
+- Negative: a template release that changes a ported script needs a release of `nuc` that carries
+  its blobs. Until then, that script runs as bash on trees of the new release.
 - Negative: the hooks and CI no longer run the same code for a ported check. CI runs the bash and
   the hooks run `nuc`, so their agreement rests on the parity harness (Q-2).
 - Negative: a self-test of a ported script runs in CI alone, so a change that breaks it is found
@@ -217,6 +240,11 @@ None.
   check, and cites this ADR.
 - The test of the table holds each rule it names to a rule `nuc` knows, and each sensor to a name
   `nuc sense` knows (clause 2).
+- `scripts/check-parity.sh` holds each blob `nuc` carries to the template's tag of its release
+  (clause 2). It fails on a blob the tag does not bear out.
+- A contract test runs a ported script that differs from the template's as bash, with its
+  self-test (clause 2). Another holds that a README without a release line runs as bash every
+  script with rules but the documentation check.
 
 **Not mechanically decidable:** the review holds these judgements:
 
