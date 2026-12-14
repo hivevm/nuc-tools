@@ -6190,6 +6190,35 @@ fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
     assert!(err.ends_with("FAILED:\n  - Passes\n  - Fails\n"), "{err}");
 }
 
+/// What a script run as bash prints reaches the standard error byte for byte, bytes that are no
+/// UTF-8 among them, as the runner's `cat` passes them on: the last line of one that passes, and
+/// all of one that fails.
+/// Verifies: API-gate-runs-check-all-list, Q-10
+#[test]
+fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_them() {
+    let fixture = bash_tree(
+        "gate-bytes",
+        &[
+            ("Passes", "passes", "printf 'first\\n\\377 last \\351\\n'\n"),
+            ("Fails", "fails", "printf 'out \\376\\r\\n' >&2\nexit 1\n"),
+        ],
+    );
+    let output = gate(&fixture, true, &[]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let err = &output.stderr;
+    for bytes in [
+        &b" \xe2\x80\x94 \xff last \xe9\n"[..],
+        &b"\nout \xfe\r\n\nSlowest"[..],
+    ] {
+        assert!(
+            err.windows(bytes.len()).any(|w| w == bytes),
+            "{:?} not in {:?}",
+            bytes,
+            err
+        );
+    }
+}
+
 /// `nuc gate` spawns the bash of the first absolute entry of the `PATH`, never one an empty entry,
 /// the directory it runs in, or a relative entry names: each of those holds a `bash` that would
 /// write a canary, and on Windows a `bash.exe` that is no program, which would fail the run.
@@ -6226,8 +6255,11 @@ fn gate_spawns_the_bash_of_an_absolute_entry_of_the_path_alone() {
 }
 
 /// A script `nuc gate` runs as bash gets the environment `nuc gate` got, without git's local
-/// variables: `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` set to a decoy reach it unset, while
-/// another variable reaches it as set. It runs from the root, with the arguments of its line.
+/// variables: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_CONFIG_PARAMETERS`, and
+/// `GIT_CONFIG_COUNT` set to a decoy reach it unset, while another variable reaches it as set.
+/// `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, which `git rev-parse --local-env-vars` does not
+/// name, stay, and are inert without the count: the git the script runs sees neither decoy's
+/// configuration. It runs from the root, with the arguments of its line.
 /// Verifies: SEC-gate-runs-declared-commands, Q-9
 #[test]
 fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
@@ -6238,6 +6270,10 @@ fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
             "env",
             "echo \"GIT_DIR=${GIT_DIR-unset} GIT_WORK_TREE=${GIT_WORK_TREE-unset} \
              GIT_INDEX_FILE=${GIT_INDEX_FILE-unset} KEPT=${NUC_TEST_KEPT-unset}\"\n\
+             echo \"GIT_CONFIG_PARAMETERS=${GIT_CONFIG_PARAMETERS-unset} \
+             GIT_CONFIG_COUNT=${GIT_CONFIG_COUNT-unset}\"\n\
+             echo \"by parameters: $(git config --get nuc.parameters || echo none)\"\n\
+             echo \"by count: $(git config --get nuc.counted || echo none)\"\n\
              test -f scripts/check-all.sh && echo 'at the root'\necho \"args: $*\"\n",
         )],
     );
@@ -6259,6 +6295,10 @@ fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
                 "GIT_INDEX_FILE",
                 decoy_git.join("index").to_str().expect("UTF-8"),
             ),
+            ("GIT_CONFIG_PARAMETERS", "'nuc.parameters'='decoy'"),
+            ("GIT_CONFIG_COUNT", "1"),
+            ("GIT_CONFIG_KEY_0", "nuc.counted"),
+            ("GIT_CONFIG_VALUE_0", "decoy"),
             ("NUC_TEST_KEPT", "kept"),
         ],
         &["gate", "--verbose"],
@@ -6267,8 +6307,9 @@ fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
     assert_eq!(code(&output), Some(0), "{err}");
     assert!(
         err.contains(
-            "GIT_DIR=unset GIT_WORK_TREE=unset GIT_INDEX_FILE=unset KEPT=kept\nat the root\n\
-             args: --x a=b\n"
+            "GIT_DIR=unset GIT_WORK_TREE=unset GIT_INDEX_FILE=unset KEPT=kept\n\
+             GIT_CONFIG_PARAMETERS=unset GIT_CONFIG_COUNT=unset\n\
+             by parameters: none\nby count: none\nat the root\nargs: --x a=b\n"
         ),
         "{err}"
     );
@@ -6430,7 +6471,8 @@ fn gate_changed_runs_a_self_test_only_where_the_branch_changed_it_or_its_inputs(
 }
 
 /// Where git would compare a tracked file through a filter of the repository, which nuc's git does
-/// not run, `--changed` runs every self-test and says why, the side that never passes.
+/// not run, `--changed` runs every self-test and says why, the side that never passes. Where no
+/// self-test runs as bash, none could be skipped, and `--changed` reads no change and says nothing.
 /// Verifies: API-gate-runs-check-all-list, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
@@ -6457,6 +6499,15 @@ fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
         "test-other",
     ];
     assert_eq!(ran(&fixture), every);
+    for name in every {
+        std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
+    }
+    fixture.write("scripts/check-all.sh", "run \"Check\" scripts/check-x.sh\n");
+    let output = gate(&fixture, true, &["--changed"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(err.starts_with("ok: Check"), "{err}");
+    assert_eq!(ran(&fixture), ["check-x"]);
     // A submodule checked out, whose status git would ask in it: every self-test runs as well.
     let fixture = changed_tree("gate-changed-submodule");
     let sub = Fixture::new("gate-changed-submodule-sub");

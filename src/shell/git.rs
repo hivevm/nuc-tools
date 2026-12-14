@@ -1339,10 +1339,14 @@ pub fn status_and_output(repo: &Path, args: &[&str]) -> Result<(i32, Vec<u8>), S
     Ok((code, output.stdout))
 }
 
+/// The candidates for main, in the order `main_merge_base` tries them: the remote's main first,
+/// since a pull request merges into it and a local main may lag.
+const MAINS: [&str; 2] = ["origin/main", "main"];
+
 /// The merge base of the head with the first of the mains that exists and has one, as
 /// `main_merge_base` of the template's `scripts/lib/git.sh` finds it.
 pub fn main_merge_base(root: &Path, head: &str) -> Result<Option<String>, String> {
-    for main in crate::sense::change::MAINS {
+    for main in MAINS {
         let commit = format!("{main}^{{commit}}");
         if probe(root, &["rev-parse", "-q", "--verify", &commit])?.is_none() {
             continue;

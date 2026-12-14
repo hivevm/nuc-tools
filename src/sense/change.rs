@@ -33,10 +33,6 @@ pub fn given<'a>(base: Option<&'a str>, head: Option<&'a str>) -> Given<'a> {
     }
 }
 
-/// The candidates for main, in the order the bash tries them: the remote's main first, since a
-/// pull request merges into it and a local main may lag.
-pub const MAINS: [&str; 2] = ["origin/main", "main"];
-
 /// The report where no base was given and there is no main to compare with.
 pub fn nothing_to_compare(label: &str) -> Vec<u8> {
     format!("{label}: nothing to compare — no base given and no main to compare with.\n")

@@ -1242,8 +1242,9 @@ fn spawns(source: &str) -> Vec<String> {
 
 /// Only two modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, and the
 /// module of `nuc gate` in the shell, `src/shell/gate.rs`, the one place a process other than git
-/// starts. That module starts only the program it resolved, named by no literal, so no shell, `sh
-/// -c` or `cmd /c` among them, and passes no `-c` or `/c` a shell would read as a command.
+/// starts. That module starts only the binding of the program it resolved, never a literal or a
+/// constant the platform's own search would find. So it starts no shell, `sh -c` or `cmd /c`
+/// among them, and passes no `-c` or `/c` a shell would read as a command.
 /// Verifies: ARCH-rules-need-only-git, SEC-gate-runs-declared-commands
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
@@ -1281,18 +1282,46 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
 }
 
 /// How many processes the source starts, each the program it resolved: `Err` names a start of a
-/// program named by a literal, or a literal a shell reads as its command, `-c` or `/c`.
+/// program that is no binding of what `resolve` returned, such as a literal or a constant, which
+/// the platform's own search would find, or a literal a shell reads as its command, `-c` or `/c`.
+/// A program is resolved where `Command::new` takes a lowercase name, bound by `let Some(<name>)`
+/// from `resolve(` or from the field `found`, and every value of `found` is what `resolve(`
+/// returned.
 fn resolved_only(source: &str) -> Result<usize, String> {
     let mut started = 0;
     for (at, _) in source.match_indices("Command::new(") {
-        let program = source[at + "Command::new(".len()..].trim_start();
-        if program.starts_with('"') || program.starts_with("r#\"") || program.starts_with("r\"") {
+        let line = source[at..].lines().next().unwrap_or_default();
+        let rest = &source[at + "Command::new(".len()..];
+        let program = rest[..rest.find(')').unwrap_or(rest.len())].trim();
+        let name = program.trim_start_matches('&');
+        let lowercase = !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+            && !name.as_bytes()[0].is_ascii_digit();
+        let bound = [
+            format!("let Some({name}) = &self.found"),
+            format!("let Some({name}) = resolve("),
+        ];
+        if !lowercase
+            || !bound
+                .iter()
+                .any(|binding| source.contains(binding.as_str()))
+        {
             return Err(format!(
-                "starts a program named by a literal: {}",
-                source[at..].lines().next().unwrap_or_default()
+                "starts a program that is no binding of what resolve returned: {line}"
             ));
         }
         started += 1;
+    }
+    for (at, _) in source.match_indices("found: ") {
+        let value = &source[at + "found: ".len()..];
+        if !(value.starts_with("Option<") || value.starts_with("resolve(")) {
+            return Err(format!(
+                "sets found to what resolve did not return: {}",
+                source[at..].lines().next().unwrap_or_default()
+            ));
+        }
     }
     for literal in ["\"-c\"", "\"/c\"", "\"/C\""] {
         if source.contains(literal) {
@@ -1306,15 +1335,33 @@ fn resolved_only(source: &str) -> Result<usize, String> {
 
 #[test]
 fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
-    assert_eq!(resolved_only("Command::new(&bash).arg(&path)"), Ok(1));
-    for source in [
+    let resolved = "found: resolve(BASH),\nlet Some(bash) = &self.found else {};\n";
+    assert_eq!(
+        resolved_only(&format!("{resolved}Command::new(bash).arg(&path)")),
+        Ok(1)
+    );
+    assert_eq!(
+        resolved_only("let Some(program) = resolve(name) else {};\nCommand::new(&program)"),
+        Ok(1)
+    );
+    for start in [
         "Command::new(\"sh\").arg(x)",
         "Command::new( r\"cmd\")",
-        "Command::new(&shell).args([\"-c\", line])",
-        "Command::new(&cmd).arg(\"/c\")",
+        "Command::new(BASH)",
+        "Command::new(&program)",
+        "Command::new(Path::new(bash))",
+        "Command::new(&bash).args([\"-c\", line])",
+        "Command::new(bash).arg(\"/c\")",
     ] {
-        assert!(resolved_only(source).is_err(), "not found in: {source}");
+        let source = format!("{resolved}{start}");
+        assert!(resolved_only(&source).is_err(), "not found in: {source}");
     }
+    let unresolved = "found: Some(PathBuf::from(BASH)),\nlet Some(bash) = &self.found else {};\n\
+                      Command::new(bash)";
+    assert!(
+        resolved_only(unresolved).is_err(),
+        "not found in: {unresolved}"
+    );
 }
 
 #[test]

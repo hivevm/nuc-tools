@@ -7,7 +7,7 @@
 
 use std::env;
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
@@ -59,10 +59,18 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         placed,
         &blobs(&tree, &list, placed),
     );
-    let changed = if changed_mode { changed(&root)? } else { None };
     let as_bash = plan
         .iter()
         .any(|check| matches!(check.how, How::Bash { .. }));
+    // Changed mode skips only a self-test run as bash: where none is, it reads no change.
+    let self_test_as_bash = plan
+        .iter()
+        .any(|check| matches!(&check.how, How::Bash { script, .. } if gate::is_self_test(script)));
+    let changed = if changed_mode && self_test_as_bash {
+        changed(&root)?
+    } else {
+        None
+    };
     let bash = if as_bash {
         Some(Bash::new(&root)?)
     } else {
@@ -73,13 +81,13 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         let start = Instant::now();
         // Whether the check ran, which shows its time, and its verdict.
         let (timed, verdict) = match check.how {
-            How::Skipped(why) => (false, Verdict::Skipped(gate::skipped(&why))),
+            How::Skipped(why) => (false, Verdict::Skipped(gate::skipped(&why).into())),
             How::Bash { script, .. }
                 if changed
                     .as_ref()
                     .is_some_and(|changed| !needs_run(&tree, &script, changed)) =>
             {
-                (false, Verdict::Skipped(gate::UNCHANGED.to_owned()))
+                (false, Verdict::Skipped(gate::UNCHANGED.into()))
             }
             How::Bash { script, args, why } => {
                 let bash = bash.as_ref().expect("found for a line run as bash");
@@ -96,7 +104,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         });
     }
     let (report, failed) = gate::report(&runs, started.elapsed().as_secs(), verbose);
-    eprint!("{report}");
+    // A standard error that cannot be written takes the report with it, as it would the runner's.
+    let _ = std::io::stderr().write_all(&report);
     Ok(if failed { FOUND } else { PASSED })
 }
 
@@ -106,17 +115,14 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
 fn sensed(root: &Path, name: &str, args: &[String]) -> Verdict {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match sense::sensed(root.to_path_buf(), name, &args) {
-        Ok(sense::Sensed { report, failed }) => {
-            let mut printed = String::from_utf8_lossy(&report).into_owned();
-            match failed {
-                Some(failed) => {
-                    printed.push_str(&String::from_utf8_lossy(&failed));
-                    Verdict::Failed(printed)
-                }
-                None => Verdict::Passed(printed),
+        Ok(sense::Sensed { mut report, failed }) => match failed {
+            Some(failed) => {
+                report.extend_from_slice(&failed);
+                Verdict::Failed(report)
             }
-        }
-        Err(why) => Verdict::Failed(format!("nuc: {why}\n")),
+            None => Verdict::Passed(report),
+        },
+        Err(why) => Verdict::Failed(format!("nuc: {why}\n").into()),
     }
 }
 
@@ -125,14 +131,14 @@ fn checked(root: &Path, rules: &[&str]) -> Verdict {
     match super::checked(root.to_path_buf(), |id| rules.contains(&id)) {
         Ok(checked) => {
             print!("{}", checked.document(Format::Text));
-            let summary = format!("{}\n", checked.summary());
+            let summary = format!("{}\n", checked.summary()).into_bytes();
             if checked.findings.is_empty() {
                 Verdict::Passed(summary)
             } else {
                 Verdict::Failed(summary)
             }
         }
-        Err(why) => Verdict::Failed(format!("nuc: {why}\n")),
+        Err(why) => Verdict::Failed(format!("nuc: {why}\n").into()),
     }
 }
 
@@ -298,21 +304,19 @@ impl Bash {
 
     /// The verdict of `bash <root>/<script> <args>...`, spawned directly from the root with the
     /// environment `nuc gate` got, git's local variables removed, and no input, its standard
-    /// output and error kept together in their order, as the runner's `> file 2>&1` keeps them:
-    /// passed where it exits 0, else failed. A bash found nowhere, or one that cannot be started,
-    /// fails the check, naming `why` the line runs as bash.
+    /// output and error kept together in their order and as bytes, as the runner's `> file 2>&1`
+    /// keeps them: passed where it exits 0, else failed. A bash found nowhere, or one that cannot
+    /// be started, fails the check, naming `why` the line runs as bash.
     fn run(&self, script: &str, args: &[String], why: &str) -> Verdict {
         let Some(bash) = &self.found else {
             return Verdict::Failed(format!(
                 "nuc: {script} runs as bash, since {why}, and no absolute entry of the PATH holds \
                  {BASH}\n"
-            ));
+            )
+            .into());
         };
         let cannot = |e: std::io::Error| {
-            Verdict::Failed(format!(
-                "nuc: {} could not run {script}: {e}\n",
-                bash.display()
-            ))
+            Verdict::Failed(format!("nuc: {} could not run {script}: {e}\n", bash.display()).into())
         };
         let mut path: OsString = self.root.as_os_str().to_owned();
         path.push("/");
@@ -357,12 +361,12 @@ impl Bash {
         });
         let status = child.wait();
         let _ = end.recv_timeout(OUTPUT_GRACE);
-        let printed = String::from_utf8_lossy(
-            &output
+        // The bytes as the script wrote them, passed on unchanged (Q-10).
+        let printed = std::mem::take(
+            &mut *output
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
-        )
-        .into_owned();
+        );
         match status {
             Ok(status) if status.success() => Verdict::Passed(printed),
             Ok(_) => Verdict::Failed(printed),

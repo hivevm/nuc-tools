@@ -248,13 +248,13 @@ pub struct Check {
     pub sensor: bool,
 }
 
-/// What a check returned: passed or failed, with what it printed on the standard error, or
-/// skipped.
+/// What a check returned: passed or failed, with the bytes it printed, or skipped. The report
+/// passes the bytes on unchanged, as the runner's `cat` does (Q-10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    Passed(String),
-    Failed(String),
-    Skipped(String),
+    Passed(Vec<u8>),
+    Failed(Vec<u8>),
+    Skipped(Vec<u8>),
 }
 
 /// A check run: its label, the whole seconds it ran, none where it was skipped, its verdict, and
@@ -538,6 +538,12 @@ pub fn plan(
 /// What a self-test skipped in changed mode shows, as the runner words it.
 pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main; CI runs it";
 
+/// Whether `script` is a self-test, as the runner's glob `scripts/test-*.sh` matches it: the
+/// one kind of script changed mode may skip.
+pub fn is_self_test(script: &str) -> bool {
+    script.starts_with("scripts/test-") && script.ends_with(".sh")
+}
+
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
 /// `scripts/test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
 /// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
@@ -551,7 +557,7 @@ pub fn needs_run(
     exists: impl Fn(&[u8]) -> bool,
     changed: &[Vec<u8>],
 ) -> bool {
-    if !(script.starts_with("scripts/test-") && script.ends_with(".sh")) {
+    if !is_self_test(script) {
         return true;
     }
     let Some(text) = text.filter(|text| !text.contains(&0)) else {
@@ -587,9 +593,10 @@ pub fn skipped(why: &str) -> String {
 /// The report of a run on the standard error, as the runner words it: each check's line in the
 /// order of the list, its last line where it passed, or all it printed where it failed or the run
 /// is `verbose`; the slowest check and the seconds of the run; and that all checks passed, or
-/// which failed. Whether one failed comes with it.
-pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (String, bool) {
-    let mut out = String::new();
+/// which failed. Whether one failed comes with it. What a check printed stands in it byte for
+/// byte, each line ending at a line feed as `grep` reads it (Q-10).
+pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
+    let mut out = Vec::new();
     let mut failed = Vec::new();
     let mut slowest: Option<(&str, u64)> = None;
     for run in runs {
@@ -607,54 +614,68 @@ pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (String, bool) {
             }
         };
         if verbose || matches!(run.verdict, Verdict::Failed(_)) {
-            out.push_str(&format!("\n==> {}{took_s}\n{printed}", run.label));
-            if !printed.is_empty() && !printed.ends_with('\n') {
-                out.push('\n');
+            out.extend_from_slice(format!("\n==> {}{took_s}\n", run.label).as_bytes());
+            out.extend_from_slice(printed);
+            if !printed.is_empty() && !printed.ends_with(b"\n") {
+                out.push(b'\n');
             }
             continue;
         }
-        let shown: Vec<&str> = printed
-            .lines()
-            .filter(|line| !line.chars().all(bash::is_space_char))
+        let lines: Vec<&[u8]> = printed
+            .strip_suffix(b"\n")
+            .unwrap_or(printed)
+            .split(|&b| b == b'\n')
+            .collect();
+        let shown: Vec<&[u8]> = lines
+            .iter()
+            .copied()
+            .filter(|line| !line.iter().all(|&b| bash::is_space(b)))
             .collect();
         if run.sensor {
             // A sensor shows its first line and how many more it has.
-            let first = shown.first().map(|f| format!(" — {f}")).unwrap_or_default();
-            let more = shown.len().saturating_sub(1);
-            let more = match more {
-                0 => String::new(),
-                1 => " (+1 line; --verbose shows them)".to_owned(),
-                n => format!(" (+{n} lines; --verbose shows them)"),
-            };
-            out.push_str(&format!("sensor: {}{took_s}{first}{more}\n", run.label));
+            out.extend_from_slice(format!("sensor: {}{took_s}", run.label).as_bytes());
+            if let Some(first) = shown.first() {
+                out.extend_from_slice(" — ".as_bytes());
+                out.extend_from_slice(first);
+            }
+            match shown.len().saturating_sub(1) {
+                0 => {}
+                1 => out.extend_from_slice(b" (+1 line; --verbose shows them)"),
+                n => {
+                    out.extend_from_slice(format!(" (+{n} lines; --verbose shows them)").as_bytes())
+                }
+            }
+            out.push(b'\n');
             continue;
         }
         // A check shows its last line, and each other line that says it skipped something.
-        let last = shown.last().copied().unwrap_or("");
-        let last_s = if last.is_empty() {
-            String::new()
-        } else {
-            format!(" — {last}")
-        };
-        out.push_str(&format!("ok: {}{took_s}{last_s}\n", run.label));
-        for line in printed.lines() {
-            if line != last && line.to_ascii_lowercase().contains("skip") {
-                out.push_str(&format!("    {line}\n"));
+        let last = shown.last().copied().unwrap_or(b"");
+        out.extend_from_slice(format!("ok: {}{took_s}", run.label).as_bytes());
+        if !last.is_empty() {
+            out.extend_from_slice(" — ".as_bytes());
+            out.extend_from_slice(last);
+        }
+        out.push(b'\n');
+        for line in &lines {
+            if *line != last && bash::contains(&line.to_ascii_lowercase(), b"skip") {
+                out.extend_from_slice(b"    ");
+                out.extend_from_slice(line);
+                out.push(b'\n');
             }
         }
     }
-    out.push('\n');
+    out.push(b'\n');
     if let Some((label, s)) = slowest {
-        out.push_str(&format!(
-            "Slowest: {label}, {s} s; the run took {took} s.\n"
-        ));
+        out.extend_from_slice(
+            format!("Slowest: {label}, {s} s; the run took {took} s.\n").as_bytes(),
+        );
     }
     if failed.is_empty() {
-        out.push_str("All checks passed.\n");
+        out.extend_from_slice(b"All checks passed.\n");
     } else {
-        out.push_str("FAILED:\n");
+        out.extend_from_slice(b"FAILED:\n");
         for label in &failed {
-            out.push_str(&format!("  - {label}\n"));
+            out.extend_from_slice(format!("  - {label}\n").as_bytes());
         }
     }
     (out, !failed.is_empty())
@@ -825,23 +846,24 @@ mod tests {
             Ran {
                 label: "Self-test".to_owned(),
                 seconds: None,
-                verdict: Verdict::Skipped(skipped("nuc gate runs scripts/a.sh in-process")),
+                verdict: Verdict::Skipped(skipped("nuc gate runs scripts/a.sh in-process").into()),
                 sensor: false,
             },
             Ran {
                 label: "A".to_owned(),
                 seconds: Some(2),
-                verdict: Verdict::Passed("first\nlast\n\n".to_owned()),
+                verdict: Verdict::Passed(b"first\nlast\n\n".to_vec()),
                 sensor: false,
             },
             Ran {
                 label: "B".to_owned(),
                 seconds: Some(1),
-                verdict: Verdict::Failed("why".to_owned()),
+                verdict: Verdict::Failed(b"why".to_vec()),
                 sensor: false,
             },
         ];
         let (text, failed) = report(&runs, 3, false);
+        let text = String::from_utf8(text).expect("UTF-8");
         assert!(failed);
         assert_eq!(
             text,
@@ -850,6 +872,7 @@ mod tests {
              Slowest: A, 2 s; the run took 3 s.\nFAILED:\n  - B\n"
         );
         let (text, failed) = report(&runs[..2], 2, true);
+        let text = String::from_utf8(text).expect("UTF-8");
         assert!(!failed);
         assert!(text.starts_with("\n==> Self-test\nskipped"), "{text}");
         assert!(text.ends_with("All checks passed.\n"), "{text}");
@@ -991,7 +1014,7 @@ mod tests {
         let sensor = |printed: &str| Ran {
             label: "S".to_owned(),
             seconds: Some(0),
-            verdict: Verdict::Passed(printed.to_owned()),
+            verdict: Verdict::Passed(printed.as_bytes().to_vec()),
             sensor: true,
         };
         let runs = [
@@ -1001,6 +1024,7 @@ mod tests {
             sensor(""),
         ];
         let (text, _) = report(&runs, 0, false);
+        let text = String::from_utf8(text).expect("UTF-8");
         assert_eq!(
             text,
             "sensor: S (0 s) — head (+2 lines; --verbose shows them)\n\
@@ -1011,10 +1035,11 @@ mod tests {
         let check = Ran {
             label: "C".to_owned(),
             seconds: Some(0),
-            verdict: Verdict::Passed("skipped x\nSKIP y\nlast\n".to_owned()),
+            verdict: Verdict::Passed(b"skipped x\nSKIP y\nlast\n".to_vec()),
             sensor: false,
         };
         let (text, _) = report(&[check], 0, false);
+        let text = String::from_utf8(text).expect("UTF-8");
         assert!(
             text.starts_with("ok: C (0 s) — last\n    skipped x\n    SKIP y\n\n"),
             "{text}"

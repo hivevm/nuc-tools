@@ -269,9 +269,10 @@ golden path and the test pattern an agent copies from are named here.
   is the one module of `nuc` that spawns a process other than git
   ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root,
-  without the variables `git rev-parse --local-env-vars` names, its output kept in one pipe. For
-  `--changed` it asks git for the merge base through `git::main_merge_base`, which `nuc sense`
-  shares, and for the changed and untracked paths; where a filter, a checked-out submodule, or the
+  without the variables `git rev-parse --local-env-vars` names, its output kept in one pipe and
+  passed on as bytes. Where `--changed` could skip a self-test run as bash, it asks git for the
+  merge base through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it
+  tries, and for the changed and untracked paths; where a filter, a checked-out submodule, or the
   caller's environment would decide a change, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the

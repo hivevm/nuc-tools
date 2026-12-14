@@ -151,10 +151,11 @@ minimum holds like a release's.
   script it cannot start, as without bash, fails. With `--changed`, a self-test run as bash runs
   only where the branch changed it or a path its `# Inputs:` line names, against the merge base
   with `origin/main`, else `main`, untracked files included, as the runner decides; on `main`,
-  without a merge base, and where git would compare a file through a filter or a submodule, every
-  one runs. The findings stand on the standard output as `nuc check` writes them. Each check's
-  line, the slowest check, and the summary stand on the standard error, a sensor by its first
-  line; with `--verbose`, all each check printed. It exits 0 when every check passes, 1 when one
+  without a merge base, and where git would compare a file through a filter, a submodule, or a
+  driver the caller's environment names, every one runs, and a notice says why. The findings
+  stand on the standard output as `nuc check` writes them. Each check's line, the slowest check,
+  and the summary stand on the standard error, a sensor by its first line; with `--verbose`, all
+  each check printed, byte for byte. It exits 0 when every check passes, 1 when one
   fails, a check whose `nuc.toml` cannot be read among them, and 2 where it cannot decide: an
   unknown argument, no `scripts/check-all.sh`, or a `run` line it cannot read. It is the one
   command of `nuc` that executes a script of the repository, and only on the call of a user or a
