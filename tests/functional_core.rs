@@ -1286,29 +1286,17 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert_eq!(resolved_only(&gate), Ok(1), "src/shell/gate.rs");
 }
 
-/// The functions the C library offers `src/` through a foreign block: `signal` and `kill`, the two
-/// `nuc gate` catches a signal and stops a check by, in `src/shell/gate.rs` alone, and no other.
-/// A foreign function could start a process past `Command`, as `system`, `execve`, or
-/// `posix_spawn` would, so this test holds the rule of the test above for them. `unsafe` stands
-/// in that module alone. The test reads text with comments and literals dropped, as the one above.
-/// Verifies: ARCH-rules-need-only-git, SEC-gate-runs-declared-commands
+/// No file of `src/` names `unsafe` or `extern` in its code, comments and literals dropped: `nuc`
+/// calls no foreign function, such as a `system` or `posix_spawn` that would start a process past
+/// `Command`. The test reads text, as the one above. It refuses a function's ABI (`extern "C" fn`)
+/// as well, which `src/` has no need of.
+/// Verifies: ARCH-rules-git-gate-runs-bash
 #[test]
-fn the_c_library_is_called_for_a_signal_alone_in_the_gate_s_module() {
-    let src = root().join("src");
-    let gate_rs = src.join("shell").join("gate.rs");
+fn no_source_names_unsafe_or_extern() {
     let mut found = Vec::new();
-    for path in rust_files(&src, None) {
+    for path in rust_files(&root().join("src"), None) {
         let source = code(&fs::read_to_string(&path).expect("a source is readable"));
-        if path == gate_rs {
-            assert_eq!(
-                foreign(&source),
-                Ok(vec!["signal", "kill"]),
-                "{}",
-                path.display()
-            );
-            continue;
-        }
-        for word in ["extern", "unsafe"] {
+        for word in ["unsafe", "extern"] {
             if !words(&source, word).is_empty() {
                 found.push(format!("{}: names '{word}'", path.display()));
             }
@@ -1316,63 +1304,18 @@ fn the_c_library_is_called_for_a_signal_alone_in_the_gate_s_module() {
     }
     assert!(
         found.is_empty(),
-        "only src/shell/gate.rs calls the C library or names unsafe:\n{}",
+        "src/ uses no unsafe and declares no foreign function (ARCH-rules-git-gate-runs-bash):\n{}",
         found.join("\n")
     );
 }
 
-/// The functions the one foreign block of the code declares, in their order. `Err` where an
-/// `extern` begins neither that block nor a function's ABI (`extern "C" fn`), or where a second
-/// block stands.
-fn foreign(code: &str) -> Result<Vec<&str>, String> {
-    let mut blocks = Vec::new();
-    for at in words(code, "extern") {
-        let rest = code[at + "extern".len()..].trim_start();
-        if rest.starts_with('{') {
-            let body = &rest[1..rest.find('}').ok_or("a foreign block without its end")?];
-            blocks.push(body);
-        } else if !rest.starts_with("fn") {
-            return Err(format!(
-                "an extern other than a block or an ABI: {}",
-                &rest[..rest.len().min(40)]
-            ));
-        }
-    }
-    let [body] = blocks[..] else {
-        return Err(format!("{} foreign blocks, not one", blocks.len()));
-    };
-    Ok(words(body, "fn")
-        .into_iter()
-        .map(|at| {
-            let name = body[at + 2..].trim_start();
-            &name[..name
-                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .unwrap_or(name.len())]
-        })
-        // A function pointer's type, `fn(i32)`, declares nothing.
-        .filter(|name| !name.is_empty())
-        .collect())
-}
-
 #[test]
-fn a_foreign_function_other_than_a_signal_s_is_found() {
-    let block = |fns: &str| format!("unsafe extern {{ {fns} }}\nextern fn note(s: i32) {{}}\n");
-    assert_eq!(
-        foreign(&block(
-            "fn signal(s: i32, h: Option<extern fn(i32)>) -> usize; safe fn kill(p: i32, s: i32) -> i32;"
-        )),
-        Ok(vec!["signal", "kill"])
-    );
-    assert_eq!(
-        foreign(&block(
-            "fn signal(s: i32) -> usize; fn system(c: *const u8) -> i32;"
-        )),
-        Ok(vec!["signal", "system"])
-    );
-    assert!(foreign(&format!("{}{}", block("fn kill();"), block("fn execve();"))).is_err());
-    assert!(foreign("extern crate libc;\n").is_err());
-    assert!(foreign("fn main() {}\n").is_err());
-    assert_eq!(words("unsafe_code unsafe {", "unsafe"), vec![12]);
+fn unsafe_and_extern_are_found_in_code_alone() {
+    let source = code("// unsafe\nlet s = \"extern\";\nunsafe extern \"C\" { fn kill(); }\n");
+    assert_eq!(words(&source, "unsafe").len(), 1);
+    assert_eq!(words(&source, "extern").len(), 1);
+    assert!(words("unsafe_code externs", "unsafe").is_empty());
+    assert!(words("unsafe_code externs", "extern").is_empty());
 }
 
 /// How many processes the source starts, each the program it resolved, read on its code with

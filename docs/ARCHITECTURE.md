@@ -270,10 +270,12 @@ golden path and the test pattern an agent copies from are named here.
   `nuc sense`, or as bash; the findings and the report follow the order of the list. While it
   runs, it holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names,
   whose file the platform locks and releases when the process ends, with the holder's process id
-  beside it; a run beneath the holder takes none. On Unix it catches TERM, INT, and HUP through
-  the C library's `signal`, sends each script still running a TERM by `kill`, waits for it, and
-  ends by the signal; the structural test holds those two as the only foreign functions. It
-  is the one module of `nuc` that spawns a process other than git
+  beside it; a run beneath the holder takes none. It handles no signal: Ctrl-C reaches its
+  scripts through the foreground process group, and the next run takes over the `pid` file a
+  killed run leaves. A script that has exited takes no place while the run awaits the rest of
+  its output. No module of `src/` uses `unsafe` or declares a foreign function
+  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module
+  of `nuc` that spawns a process other than git
   ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root,
   without the variables `git rev-parse --local-env-vars` names, its output kept in one pipe and

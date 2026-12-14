@@ -6750,7 +6750,8 @@ fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
 /// meanwhile, and runs them once the lock is released, without taking it over; it hands each check
 /// its own process id as `NUC_GATE_LOCK_HOLDER` and removes it from the lock when it ends. A lock
 /// whose run ended without releasing it, here one `NUC_GATE_LOCK` names, is taken over, and the
-/// run says so.
+/// run says so: a `pid` file beside a lock no process holds. `nuc` asks the platform's lock, not
+/// whether that process lives, so any number stands for the run that ended.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
 fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
@@ -6797,15 +6798,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     assert!(lock.join("lock").is_file() && !lock.join("pid").exists());
 
     let elsewhere = fixture.root().with_extension("lock");
-    let ended = {
-        let mut git = support::cleared(&mut std::process::Command::new("git"))
-            .arg("--version")
-            .stdout(std::process::Stdio::null())
-            .spawn()
-            .expect("git runs");
-        git.wait().expect("git ends");
-        git.id()
-    };
+    let ended = 4_000_000_000_u32;
     std::fs::create_dir_all(&elsewhere).expect("the lock named");
     std::fs::write(elsewhere.join("pid"), format!("{ended}\n")).expect("the ended holder");
     let named = elsewhere.to_str().expect("UTF-8");
@@ -6862,64 +6855,90 @@ fn gate_beneath_the_holder_takes_no_lock() {
     );
 }
 
-/// Given a TERM, `nuc gate` stops each check it started with a TERM, waits for each, as one
-/// that cleans up on TERM has done so when it returns, releases the lock, and ends by the TERM.
-/// Each check writes its process id first, so the test decides by which still runs, not by the
-/// clock. Linux and macOS: Windows has no TERM to send.
+/// `nuc gate` handles no signal. Killed mid-run, it leaves its `pid` file, and the operating
+/// system releases its lock: the next run takes the lock over at once, names the killed run, and
+/// passes. The check writes its process id first, so the test kills `nuc` while it runs, not by the
+/// clock. Linux and macOS: the check's `sleep` comes from `/bin`.
 /// Verifies: API-gate-runs-check-all-list
 #[cfg(unix)]
 #[test]
-fn gate_stopped_by_term_stops_its_checks_and_releases_the_lock() {
-    use std::os::unix::process::ExitStatusExt;
-    let check =
-        "echo $$ >> pids\ntrap 'sleep 0.3; : > cleaned-$$; exit 1' TERM\nsleep 30 & wait $!\n";
-    let fixture = bash_tree("gate-term", &[("One", "one", check), ("Two", "two", check)]);
+fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
+    let check = "[[ -e hold ]] || exit 0\necho $$ > started\nexec sleep 30\n";
+    let fixture = bash_tree("gate-killed", &[("Hold", "hold", check)]);
+    std::fs::write(fixture.root().join("hold"), "").expect("the check holds");
     let path = format!("{}:/bin:/usr/bin", gate_path(&fixture));
-    let (child, lines) = gate_started(&fixture, &[("NUC_GATE_JOBS", "2"), ("PATH", &path)]);
-    let pids = fixture.root().join("pids");
+    let (mut child, _lines) = gate_started(&fixture, &[("PATH", &path)]);
+    let nuc = child.id();
+    let started = fixture.root().join("started");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    let started = loop {
-        let text = std::fs::read_to_string(&pids).unwrap_or_default();
-        let started: Vec<String> = text.lines().map(str::to_owned).collect();
-        if started.len() == 2 || std::time::Instant::now() > deadline {
-            break started;
-        }
+    while !started.exists() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(20));
-    };
-    assert_eq!(started.len(), 2, "both checks run");
-    let alive = |pid: &str| {
-        std::process::Command::new("kill")
-            .args(["-0", pid])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .expect("kill runs")
-            .success()
-    };
-    let lock = default_lock(&fixture);
-    assert!(lock.join("pid").exists(), "the run holds the lock");
-    let sent = std::process::Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status()
-        .expect("kill runs");
-    assert!(sent.success());
-    let output = child.wait_with_output().expect("nuc ends");
-    let err: Vec<String> = lines.iter().collect();
-    assert_eq!(
-        output.status.signal(),
-        Some(15),
-        "{:?} {err:?}",
-        output.status
-    );
-    for pid in &started {
-        assert!(!alive(pid), "check {pid} still runs");
-        assert!(
-            fixture.root().join(format!("cleaned-{pid}")).exists(),
-            "{pid} cleaned up"
-        );
     }
+    let script = std::fs::read_to_string(&started).expect("the check runs");
+    let lock = default_lock(&fixture);
+    child.kill().expect("nuc is killed");
+    child.wait().expect("nuc ends");
+    // The check outlives nuc, the gap of a run ended by a signal to nuc alone.
+    let _ = std::process::Command::new("kill")
+        .args(["-KILL", script.trim_end()])
+        .status();
+    assert_eq!(
+        std::fs::read_to_string(lock.join("pid")).expect("the killed run's pid stays"),
+        format!("{nuc}\n")
+    );
+    std::fs::remove_file(fixture.root().join("hold")).expect("the check passes");
+    let output = gate_env(&fixture, &[("PATH", &path)], &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(&format!(
+            "nuc gate: takes over the lock {} of run {nuc}, which has ended\n",
+            lock.display()
+        )),
+        "{err}"
+    );
+    assert!(!err.contains("waits"), "{err}");
     assert!(!lock.join("pid").exists(), "the lock is released");
-    let file = std::fs::File::open(lock.join("lock")).expect("the lock's file");
-    assert!(file.try_lock().is_ok(), "the lock is released");
+}
+
+/// A script that leaves a process behind which holds its output ends with the script: `nuc gate`
+/// awaits the rest of its output for a moment, not until that process ends, and the check passes
+/// with what it printed. The process sleeps 20 s, and the run must end well before. Linux and
+/// macOS: the `sleep` comes from `/bin`.
+/// Verifies: API-gate-runs-check-all-list
+#[cfg(unix)]
+#[test]
+fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
+    let check = "echo before\nsleep 20 &\necho $! > left\n";
+    let fixture = bash_tree("gate-left", &[("Left", "left", check)]);
+    let path = format!("{}:/bin:/usr/bin", gate_path(&fixture));
+    let started = std::time::Instant::now();
+    let output = gate_env(&fixture, &[("PATH", &path)], &[]);
+    let took = started.elapsed();
+    if let Ok(pid) = std::fs::read_to_string(fixture.root().join("left")) {
+        let _ = std::process::Command::new("kill")
+            .arg(pid.trim_end())
+            .status();
+    }
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(err.starts_with("ok: Left (N s) — before\n"), "{err}");
+    assert!(took < std::time::Duration::from_secs(15), "{took:?}");
+}
+
+/// An empty `NUC_GATE_LOCK` names no place: the run takes the lock in the common git directory, as
+/// the runner's `${CHECK_ALL_LOCK:-}` falls back on an empty value.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
+    let fixture = bash_tree("gate-lock-empty", &[("Stub", "stub", "exit 0\n")]);
+    let output = gate_env(&fixture, &[("NUC_GATE_LOCK", "")], &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(default_lock(&fixture).join("lock").is_file());
+    assert!(
+        !fixture.root().join("lock").exists(),
+        "a lock in the working directory"
+    );
 }
 
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git

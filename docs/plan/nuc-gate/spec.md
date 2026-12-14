@@ -190,8 +190,8 @@ maintainer.
 
 1. The form in which the shims call the documentation check through `nuc gate` on answer 4 and in
    `pre-merge-commit`, such as an option that runs one line of the list (ticket 04).
-2. Windows: a lock and signals without a user id, and Git Bash for the lines run as bash (tickets
-   05 and 06).
+2. Windows: a lock without a user id, and Git Bash for the lines run as bash (tickets 05 and 06).
+   `nuc gate` handles no signal on any platform (API-gate-runs-check-all-list §6).
 3. The revision ticket that lets the local checks run the parity only where a change can move it
    reads the same list as `nuc gate`; the order of the two is the maintainer's.
 4. The source on hook runners that declare checks as entries and arguments, cited in

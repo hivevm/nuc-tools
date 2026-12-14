@@ -2,8 +2,9 @@
 //! plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
 //! or as bash, prints the findings on the standard output and the core's report on the standard
-//! error, both in the order of the list, and exits 0, 1, or 2. A TERM, INT, or HUP stops each
-//! script it started and ends the run by that signal, on Unix. It is the one module of `nuc` that
+//! error, both in the order of the list, and exits 0, 1, or 2. It handles no signal: Ctrl-C
+//! reaches its scripts through the foreground process group, and the operating system releases the
+//! lock however the run ends (API-gate-runs-check-all-list §6). It is the one module of `nuc` that
 //! spawns a process other than git: the bash it finds on an absolute entry of the `PATH`, with the
 //! script and the line's arguments, never through a shell (SEC-gate-runs-declared-commands).
 
@@ -12,7 +13,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -86,27 +87,19 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     } else {
         None
     };
-    #[cfg(unix)]
-    signals::catch();
     let lock = Lock::hold(&root)?;
     let mut bash = bash;
     if let (Some(bash), Some(lock)) = (bash.as_mut(), lock.as_ref()) {
         bash.holder = Some(lock.pid);
     }
-    let mut jobs = Jobs {
+    let jobs = Jobs {
         tree: &tree,
         root: &root,
         bash: bash.as_ref(),
         changed: changed.as_deref(),
-        lock,
     };
     let ran = jobs.run(plan, max_jobs);
-    drop(jobs.lock.take());
-    // A signal after the last check ended still ends the run by it.
-    #[cfg(unix)]
-    if let Some(signal) = signals::caught() {
-        signals::end_by(signal);
-    }
+    drop(lock);
     let mut runs = Vec::new();
     for (findings, run) in ran {
         // The findings of the checks in-process, in the order of the list.
@@ -126,33 +119,28 @@ enum Job {
     InProcess(JoinHandle<(Vec<u8>, Verdict)>),
 }
 
-/// The run of a plan: what each check needs, and the lock the run holds, if any.
+/// The run of a plan: what each check needs.
 struct Jobs<'a> {
     tree: &'a Tree,
     root: &'a Path,
     bash: Option<&'a Bash>,
     changed: Option<&'a [Vec<u8>]>,
-    lock: Option<Lock>,
 }
 
-/// How often the run looks whether a check has ended or a signal came.
+/// How often the run looks whether a check has ended.
 const POLL: Duration = Duration::from_millis(10);
 
 impl Jobs<'_> {
     /// Each check of the plan run, at most `max` at once, as the runner's `run` starts them in
     /// the order of the list, a skipped one taking no place: its findings on the standard output
-    /// and how it ran, in the order of the list. A signal stops every check still running and
-    /// ends the run by it (`stop`).
-    fn run(&mut self, plan: Vec<gate::Check>, max: usize) -> Vec<(Vec<u8>, Ran)> {
+    /// and how it ran, in the order of the list. A script that has exited takes no place while the
+    /// run awaits the rest of its output.
+    fn run(&self, plan: Vec<gate::Check>, max: usize) -> Vec<(Vec<u8>, Ran)> {
         let mut done: Vec<Option<(Vec<u8>, Ran)>> = plan.iter().map(|_| None).collect();
         let mut running: Vec<(usize, gate::Check, Instant, Job)> = Vec::new();
         let mut next = plan.into_iter().enumerate();
         let mut more = true;
         loop {
-            #[cfg(unix)]
-            if let Some(signal) = signals::caught() {
-                self.stop(&mut running, signal);
-            }
             let mut i = 0;
             while i < running.len() {
                 if ended(&mut running[i].3) {
@@ -171,14 +159,23 @@ impl Jobs<'_> {
                     i += 1;
                 }
             }
-            while more && running.len() < max {
+            // A script that has exited takes no place while the run awaits its output.
+            let mut taken = 0;
+            for (_, _, _, job) in &mut running {
+                taken += usize::from(runs(job));
+            }
+            let mut free = max.saturating_sub(taken);
+            while more && free > 0 {
                 let Some((n, check)) = next.next() else {
                     more = false;
                     break;
                 };
                 let start = Instant::now();
                 match self.start(&check) {
-                    Ok(job) => running.push((n, check, start, job)),
+                    Ok(job) => {
+                        running.push((n, check, start, job));
+                        free -= 1;
+                    }
                     Err((timed, verdict)) => {
                         done[n] = Some((Vec::new(), ran(check, timed.then_some(start), verdict)));
                     }
@@ -226,32 +223,23 @@ impl Jobs<'_> {
             }
         }
     }
+}
 
-    /// On a signal, as the runner's `stop` on its trap: TERM to each script still running, a wait
-    /// for each to end, the lock released, and the run ended by the signal it got. A check
-    /// in-process ends with the run; what a script started in turn may outlive it.
-    #[cfg(unix)]
-    fn stop(&mut self, running: &mut [(usize, gate::Check, Instant, Job)], signal: i32) -> ! {
-        for (_, _, _, job) in running.iter_mut() {
-            if let Job::Bash(started) = job {
-                signals::terminate(&started.child);
-            }
-        }
-        for (_, _, _, job) in running.iter_mut() {
-            if let Job::Bash(started) = job {
-                let _ = started.child.wait();
-            }
-        }
-        drop(self.lock.take());
-        signals::end_by(signal)
+/// Whether the job has ended: the script has exited and its output has ended or been awaited
+/// long enough, or the thread has returned.
+fn ended(job: &mut Job) -> bool {
+    match job {
+        Job::Bash(started) => !started.runs() && started.drained(),
+        Job::InProcess(thread) => thread.is_finished(),
     }
 }
 
-/// Whether the job has ended: the script has exited, or the thread has returned.
-fn ended(job: &mut Job) -> bool {
+/// Whether the job takes a place: a script that has exited takes none while the run awaits the
+/// rest of its output.
+fn runs(job: &mut Job) -> bool {
     match job {
-        Job::Bash(started) => !matches!(started.child.try_wait(), Ok(None)),
-        Job::InProcess(thread) => thread.is_finished(),
+        Job::Bash(started) => started.runs(),
+        Job::InProcess(thread) => !thread.is_finished(),
     }
 }
 
@@ -440,19 +428,41 @@ struct Bash {
     holder: Option<u32>,
 }
 
-/// A script started as bash: the process, the bytes it printed so far, and the end of its output.
+/// A script started as bash: the process, the bytes it printed so far, the end of its output, and
+/// how and when it exited, once it has.
 struct Started {
     child: Child,
     output: Arc<Mutex<Vec<u8>>>,
     end: mpsc::Receiver<()>,
+    exited: Option<(std::io::Result<ExitStatus>, Instant)>,
 }
 
 impl Started {
-    /// The verdict of the script once it has exited: passed where it exits 0, else failed, with
-    /// what it printed, the rest of its output awaited for a moment.
-    fn finish(mut self) -> Verdict {
-        let status = self.child.wait();
-        let _ = self.end.recv_timeout(OUTPUT_GRACE);
+    /// Whether the script still runs; its exit noted once it has exited.
+    fn runs(&mut self) -> bool {
+        if self.exited.is_none() {
+            self.exited = self
+                .child
+                .try_wait()
+                .transpose()
+                .map(|status| (status, Instant::now()));
+        }
+        self.exited.is_none()
+    }
+
+    /// Whether the rest of the output of the script that exited has ended, or `OUTPUT_GRACE` has
+    /// passed since its exit. The run looks again on its next round, so the wait holds up no other
+    /// check.
+    fn drained(&self) -> bool {
+        self.exited.as_ref().is_some_and(|(_, at)| {
+            !matches!(self.end.try_recv(), Err(mpsc::TryRecvError::Empty))
+                || at.elapsed() >= OUTPUT_GRACE
+        })
+    }
+
+    /// The verdict of the script that exited: passed where it exited 0, else failed, with what it
+    /// printed.
+    fn finish(self) -> Verdict {
         // The bytes as the script wrote them, passed on unchanged (Q-10).
         let printed = std::mem::take(
             &mut *self
@@ -460,12 +470,13 @@ impl Started {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
         );
-        match status {
-            Ok(status) if status.success() => Verdict::Passed(printed),
-            Ok(_) => Verdict::Failed(printed),
-            Err(e) => {
+        match self.exited {
+            Some((Ok(status), _)) if status.success() => Verdict::Passed(printed),
+            Some((Ok(_), _)) => Verdict::Failed(printed),
+            Some((Err(e), _)) => {
                 Verdict::Failed(format!("nuc: the script could not be awaited: {e}\n").into())
             }
+            None => unreachable!("a script is finished once it has exited"),
         }
     }
 }
@@ -475,7 +486,7 @@ const BASH: &str = if cfg!(windows) { "bash.exe" } else { "bash" };
 
 /// How long `nuc gate` waits for the rest of a script's output once the script has ended: a
 /// process it started in the background may hold the output open, and the runner waits for the
-/// script alone.
+/// script alone. The wait delays neither the start of another check nor the end of another.
 const OUTPUT_GRACE: Duration = Duration::from_millis(500);
 
 impl Bash {
@@ -548,7 +559,12 @@ impl Bash {
             }
             let _ = ended.send(());
         });
-        Ok(Started { child, output, end })
+        Ok(Started {
+            child,
+            output,
+            end,
+            exited: None,
+        })
     }
 }
 
@@ -656,10 +672,6 @@ impl Lock {
                 );
                 said = true;
             }
-            #[cfg(unix)]
-            if let Some(signal) = signals::caught() {
-                signals::end_by(signal);
-            }
             std::thread::sleep(LOCK_POLL);
         }
         if let Some(ended) = holder(&pid_file) {
@@ -691,65 +703,4 @@ fn holder(pid_file: &Path) -> Option<String> {
     let pid = String::from_utf8(text).ok()?;
     let pid = pid.trim_end();
     (!pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())).then(|| pid.to_owned())
-}
-
-/// The signals that stop a run of `nuc gate`, as they stop the runner, caught on Unix through the
-/// C library the standard library links, which offers no handler of its own. A handler only notes
-/// the signal; the run looks for it between its checks (`Jobs::run`). It starts no process.
-#[cfg(unix)]
-mod signals {
-    use std::process::Child;
-    use std::sync::atomic::{AtomicI32, Ordering};
-
-    /// SIGHUP, SIGINT, and SIGTERM, whose numbers Linux and macOS share.
-    const STOPPING: [i32; 3] = [1, 2, 15];
-
-    /// SIGTERM, which the runner's `kill` sends each check.
-    const TERM: i32 = 15;
-
-    /// The signal caught, 0 for none.
-    static CAUGHT: AtomicI32 = AtomicI32::new(0);
-
-    // SAFETY: the declarations match POSIX's `signal` and `kill`, with `int` and `pid_t` as `i32`
-    // on Linux and macOS, and a handler as a nullable function pointer, null being `SIG_DFL`.
-    unsafe extern "C" {
-        fn signal(signum: i32, handler: Option<extern "C" fn(i32)>) -> usize;
-        safe fn kill(pid: i32, signum: i32) -> i32;
-    }
-
-    /// The handler: an atomic store, which is safe in a signal handler.
-    extern "C" fn note(signum: i32) {
-        CAUGHT.store(signum, Ordering::SeqCst);
-    }
-
-    /// Each stopping signal caught from now on.
-    pub(super) fn catch() {
-        for signum in STOPPING {
-            // SAFETY: the handler only stores into an atomic.
-            unsafe { signal(signum, Some(note)) };
-        }
-    }
-
-    /// The signal caught, if any.
-    pub(super) fn caught() -> Option<i32> {
-        Some(CAUGHT.load(Ordering::SeqCst)).filter(|&signum| signum != 0)
-    }
-
-    /// TERM sent to the child, which may have ended already.
-    pub(super) fn terminate(child: &Child) {
-        if let Ok(pid) = i32::try_from(child.id()) {
-            kill(pid, TERM);
-        }
-    }
-
-    /// The process ended by `signum`, as it would have been without the handler, so that its
-    /// caller sees the signal; by exit 128 + `signum` should the signal not end it.
-    pub(super) fn end_by(signum: i32) -> ! {
-        // SAFETY: the default action, which a handler does not run.
-        unsafe { signal(signum, None) };
-        if let Ok(pid) = i32::try_from(std::process::id()) {
-            kill(pid, signum);
-        }
-        std::process::exit(128 + signum)
-    }
 }

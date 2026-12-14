@@ -165,10 +165,10 @@ minimum holds like a release's.
   `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names another place, the user's own
   choice, where `nuc gate` then writes. It reads none of the runner's `CHECK_ALL_` variables, and
   a run of `scripts/check-all.sh`, which holds a lock of its own, and one of `nuc gate` do not wait
-  for each other. On Linux and macOS, a TERM, INT, or HUP stops every script it started, waits for
-  them, releases the lock, and ends the run by that signal. It is the one command of `nuc` that
-  executes a script of the repository, and only on the call of a user or a
-  shim.
+  for each other. It handles no signal: Ctrl-C in a terminal stops its scripts as well, and the
+  next run takes over the lock of a run that was killed, but a TERM sent to `nuc gate` alone, as
+  by `timeout`, leaves its running scripts running. It is the one command of `nuc` that executes a
+  script of the repository, and only on the call of a user or a shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures
