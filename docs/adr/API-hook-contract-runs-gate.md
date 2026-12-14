@@ -96,9 +96,8 @@ the git state, and run the hook's check through `nuc gate`.
   hook does without the documentation check. So `pre-commit` answers 0 there in place of 4, and
   `pre-merge-commit` answers 0 in place of 3, where they do not refuse (G-2).
 
-  Otherwise the hook answers 0 where it does not refuse. Only `pre-commit` answers 4, from v0.9.0,
-  on a commit off `main` that concludes no merge. On a tree of an earlier release it answers 0
-  there, as its bash runs no check.
+  Otherwise the hook answers 0 where it does not refuse. Only `pre-commit` answers 4, on a commit
+  off `main` that concludes no merge.
 
   `nuc hook` runs no script and no command but git
   ([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)).
@@ -294,9 +293,7 @@ Tests in `tests/hooks.rs`, cited with `Verifies: API-hook-contract-runs-gate`, c
   where this ADR says;
 - that the shims of the hooks other than `pre-commit` refuse on 4;
 - that a red or unrunnable check refuses, a `nuc` without `nuc gate` included;
-- that `nuc hook pre-commit` answers 4 on a commit off `main` that concludes no merge, on a tree of
-  v0.9.0 or later;
-- that it answers 0 there on a tree of an earlier release;
+- that `nuc hook pre-commit` answers 4 on a commit off `main` that concludes no merge;
 - that `nuc hook pre-commit` and `nuc hook pre-merge-commit` answer 0 in place of 4 and 3 where the
   runner's list lacks the label `Documentation consistency`, or the runner is missing;
 - that a canary script stays unrun when `nuc hook <name>` is called directly;
