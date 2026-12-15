@@ -459,9 +459,15 @@ golden path and the test pattern an agent copies from are named here.
   are built by `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract
   and the rule IDs that stay (G-6). `tests/hooks.rs` runs the shims through git with the built `nuc`
   or a stand-in, and calls `nuc hook` directly for every shim, on every platform of Q-4 (G-2, G-3,
-  G-5, Q-1, Q-7 to Q-11). `tests/adr_citations.rs` fails on a citation of a superseded or rejected
-  ADR outside `docs/adr/` and `docs/plan/`, but where its list `tests/adr_citations.template` names
-  it.
+  G-5, Q-1, Q-7 to Q-11); it holds the released 0.2.2 shim of `pre-commit` by its copy
+  `tests/shims/pre-commit.v0-2-2`. The tests of `nuc gate` in `tests/contract.rs` and
+  `tests/hooks.rs` build their trees through `tests/support/gate.rs`, which writes a template's
+  script of a release, and each library it sources, from this repository's `scripts/` or from a
+  copy under `tests/gate/` whose blob `nuc` carries. `tests/declared_steps.rs` holds each declared
+  check that runs cargo to a step of the job `build` of `checks.yml`, on the pinned toolchain
+  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).
+  `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
+  and `docs/plan/`, but where its list `tests/adr_citations.template` names it.
 
 ## How it runs
 
