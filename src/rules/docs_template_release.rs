@@ -411,9 +411,13 @@ mod tests {
             carried(&readme(&format!("- **Template release:** {unplaced}"))),
             None
         );
-        assert!(
-            moved(unplaced, base, "🟡 proposed")[0]
-                .contains(&format!("from v0.11.1 to {unplaced}"))
+        assert_eq!(
+            moved(unplaced, base, "🟡 proposed"),
+            [format!(
+                "docs/adr/{RELEASES_ADR}.md: proposed, and the change moves the Template release \
+                 line from v0.11.1 to {unplaced} — a release carries only accepted NUC- ADRs \
+                 ({RELEASES_ADR} §8)"
+            )]
         );
         assert!(
             moved(
@@ -435,6 +439,16 @@ mod tests {
                 Some("v0.1.99999999999999999999"),
             ),
             ("- **Template release:** v0.12.0".to_owned(), None),
+            // The largest number a version holds is placed, as a release newer than any nuc
+            // knows; one more is not.
+            (
+                "- **Template release:** v18446744073709551615.0.0".to_owned(),
+                None,
+            ),
+            (
+                "- **Template release:** v18446744073709551616.0.0".to_owned(),
+                Some("v18446744073709551616.0.0"),
+            ),
             ("- **Template release:** unreleased".to_owned(), None),
             ("- **Template release:** soon".to_owned(), None),
             ("No release line.".to_owned(), None),

@@ -265,8 +265,8 @@ golden path and the test pattern an agent copies from are named here.
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
   not needed, and `sense::takes` accepts the line's arguments. A README without a release line
   places only a check whose rules include `docs/template-release`; one whose tag `nuc check` cannot
-place, as one past the range of a version, places no check. Either runs in-process only where
-  the tree's script, and each library under `scripts/lib/` the template's script of that release
+  place, as one past the range of a version, places no check. Either runs in-process only where the
+  tree's script, and each library under `scripts/lib/` the template's script of that release
   sources, is the template's blob of that release, of the list `src/gate.blobs`. That list names the
   libraries of each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
@@ -457,9 +457,8 @@ the standard error carries the rules' notes, as the criteria no marker cites, wh
 code. Every cause it can name that keeps it from deciding ends the run with exit 2 and a message on
 the standard error: before any rule runs for what it reads, a missing README, which names no
 release, a release before v0.11.0 or a tag past the range of a version, whatever rules are turned
-on, an input that resolves outside the
-repository, one the bash would read otherwise, a release a rule that checks by it cannot place;
-after the rules run, before any finding is printed, for a
+on, an input that resolves outside the repository, one the bash would read otherwise, a release a
+rule that checks by it cannot place; after the rules run, before any finding is printed, for a
 rule's own refusal, for a finding a rule reports under another rule's ID, and for a finding that
 names a path of no UTF-8. A panic ends it with exit 101, non-zero as well (Q-1). Nothing is written
 and no state is kept between runs.

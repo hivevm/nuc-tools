@@ -211,7 +211,8 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let carried = rules::docs_template_release::carried(&readme);
     refuse_before_earliest(carried)?;
     // A tag past the range of a version names a release that `docs/template-release` passes and
-    // nuc cannot place, so no rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    // nuc cannot place (API-releases-decided-from-v0-11, Decision: `nuc` refuses a tree whose
+    // release it cannot place; §9 gives no rule that fails the run on it).
     if let Some(tag) = rules::docs_template_release::unplaceable(&readme) {
         return Err(format!(
             "README.md: the Template release line names {tag}, which nuc cannot place — not decided"

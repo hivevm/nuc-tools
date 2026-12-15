@@ -385,10 +385,10 @@ fn placed(tree: &Tree) -> Placed {
             }
             Some(rules::Carried::Release(release)) => Placed::At(release),
             Some(rules::Carried::Unreleased) => Placed::At(gate::newest()),
-            None if rules::docs_template_release::unplaceable(&readme).is_some() => {
-                Placed::Unplaceable
-            }
-            None => Placed::NoLine,
+            None => match rules::docs_template_release::unplaceable(&readme) {
+                Some(_) => Placed::Unplaceable,
+                None => Placed::NoLine,
+            },
         },
         Err(_) => Placed::At(gate::newest()),
     }
