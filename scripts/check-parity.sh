@@ -103,8 +103,8 @@
 # it does not read: each path that differs in the working tree, or that git does not track, is
 # under docs/ or a file *.md at the top, but none is under docs/adr/, docs/GLOSSARY.md, AGENTS.md,
 # or README.md. The sensor scenarios copy the first three into their trees. It says so and passes,
-# as nothing it reads moved. Without a merge base, with no path changed, under CI, or with
-# PARITY_ALWAYS set to any value, it runs.
+# as nothing it reads moved. Without a merge base, on main at its merge base, with no path
+# changed, under CI, or with PARITY_ALWAYS set to any value, it runs.
 #
 # Pure bash + coreutils/git/awk, and cargo for the build. Usage:
 #     scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>]
@@ -410,14 +410,19 @@ fi
 # those git does not track and does not ignore, read as scripts/check-all.sh reads them for
 # --changed, are at least one, and each is under docs/ or a file *.md at the top, but none is one
 # the harness reads from this repository. Sets DOCS_ONLY to their number. Fails without a merge
-# base and where git fails, so that the comparison runs. On main, too, the change is read against
-# the merge base: a change there that passes cannot move the result either.
-# scripts/test-check-parity.sh fails where a read of the harness from this repository is a path
-# this function lets pass.
+# base, where git fails, and on main at its merge base, so that the comparison runs: there the
+# commits of main itself, which origin/main may lack where there is no remote, are no part of the
+# change. On a main ahead of origin/main the change is read as on a branch.
+# scripts/test-check-parity.sh fails where a read of the harness written '$ROOT/<path>' or
+# '${ROOT}/<path>' is a path this function lets pass; a read written otherwise it does not see.
 docs_only() {
   local base path
   local -a paths
   base="$(main_merge_base HEAD)" || return 1
+  if [[ "$(git symbolic-ref --short -q HEAD 2>/dev/null)" == main \
+    && "$base" == "$(git rev-parse -q --verify HEAD)" ]]; then
+    return 1
+  fi
   # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
   # the process substitution so, and wait returns its status.
   mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --)
@@ -446,7 +451,7 @@ docs_only() {
 # comparison out, says so, and passes. CI runs it on every pull request, every shard; CI or
 # PARITY_ALWAYS set to any value runs it here too.
 if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
-  echo "Parity: skipped — the change is documentation alone, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md, which the comparison does not read; CI runs it, and so does PARITY_ALWAYS=1 here"
+  echo "Parity: skipped — the change is documentation the comparison does not read, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it, and so does PARITY_ALWAYS=1 here"
   exit 0
 fi
 
