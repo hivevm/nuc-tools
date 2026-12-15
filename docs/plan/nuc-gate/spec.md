@@ -105,9 +105,9 @@ and every project pays for the template's own tests.
 
 ## Implementation decisions
 
-- **The command.** `nuc gate [--changed] [--verbose]` is a new subcommand. Its core decides the
-  plan of a run: the checks, how each runs, and which are skipped. Its shell reads the list and
-  the inputs, spawns the processes, holds the lock, and prints. It follows the shape of
+- **The command.** `nuc gate [--changed] [--verbose] [--only <label>]` is a new subcommand. Its core
+  decides the plan of a run: the checks, how each runs, and which are skipped. Its shell reads the
+  list and the inputs, spawns the processes, holds the lock, and prints. It follows the shape of
   ARCH-rules-hooks-and-command-plans: a core that returns a plan, the effects in the shell.
 - **The list.** The `run` lines of the runner, read as the rule `docs/check-lists` reads them, plus
   the declared checks (API-gate-runs-check-all-list §1).
@@ -147,10 +147,11 @@ and every project pays for the template's own tests.
   of the runner's variables. The lock lies in the git directory by default (Q-8).
   `NUC_GATE_LOCK` may name another place, which is then the user's own choice. A run of the runner
   and one of `nuc gate` no longer exclude each other, and both may run at once.
-- **The declared checks.** The configuration file declares each with a label and an argument
-  vector. Its keys and syntax are those of the superseding ADR of its contract (ticket 04). A rule
-  of `nuc` holds each declared check to a step of the checks workflow with the same program and
-  arguments; a step written with shell syntax matches none (SEC-gate-runs-declared-commands §8).
+- **The declared checks.** The configuration file declares each with a label and an argument vector.
+  Its keys and syntax are those of API-command-line-declares-checks, the superseding ADR of its
+  contract. A rule of `nuc` holds each declared check to a step of the checks workflow with the same
+  program and arguments; a step written with shell syntax matches none
+  (SEC-gate-runs-declared-commands §8).
 - **Trust.** `nuc gate` runs only on the call of a user or a shim. It trusts the repository as the
   shim that starts the runner trusts it today. Q-7 gets an exception for `nuc gate` alone, drafted
   by ticket 03.
@@ -160,8 +161,8 @@ and every project pays for the template's own tests.
   (SEC-gate-runs-declared-commands §3).
 - **The processes.** Each runs from the root, with the environment `nuc gate` got, git's local
   variables unset, its output relayed, and no shell (SEC-gate-runs-declared-commands §4, §5).
-- **The shims.** What they run on 3 and 4, and in the merge hook, is the superseding ADR's of the
-  shim contract (ticket 04).
+- **The shims.** What they run on 3 and 4, and in the merge hook, is API-hook-contract-runs-gate's,
+  the superseding ADR of the shim contract.
 
 ## Testing decisions
 
@@ -185,25 +186,35 @@ and every project pays for the template's own tests.
 
 ## Open questions
 
-Left open by the maintainer's answers of 2026-12-13; the ticket named settles each with the
-maintainer.
+Left open by the maintainer's answers of 2026-12-13; the first three are settled.
 
 1. The form in which the shims call the documentation check through `nuc gate` on answer 4 and in
-   `pre-merge-commit`, such as an option that runs one line of the list (ticket 04).
-2. Windows: a lock without a user id, and Git Bash for the lines run as bash (tickets 05 and 06).
-   `nuc gate` installs no signal handler on any platform (API-gate-runs-check-all-list §6).
+   `pre-merge-commit`. Settled: `nuc gate --only <label>` runs the one check of its label
+   (750530e), and the shims run it with the label `Documentation consistency` (57fe1ce).
+2. Windows: a lock without a user id, and Git Bash for the lines run as bash. Settled: the lock is
+   the platform's file lock, `LockFileEx` on Windows (e5841d7), and the bash is the first
+   `bash.exe` on the absolute entries of the `PATH` (4082153). `nuc gate` installs no signal
+   handler on any platform (API-gate-runs-check-all-list §6).
 3. The revision ticket that lets the local checks run the parity only where a change can move it
-   reads the same list as `nuc gate`; the order of the two is the maintainer's.
+   reads the same list as `nuc gate`. Settled: it landed first, in the parity harness itself, so
+   `nuc gate` runs the line unchanged (6786173).
 4. The source on hook runners that declare checks as entries and arguments, cited in
-   SEC-gate-runs-declared-commands from memory, is verified before its acceptance (ticket 04).
+   SEC-gate-runs-declared-commands from memory. Read on 2026-12-15: pre-commit declares a hook's
+   `entry` and `args` and spawns them, split by `shlex`, without a shell; lefthook runs its `run`
+   through `sh`, prior art for the alternative the ADR does not take. Left open: the accepted ADR
+   keeps its Sources line, since NUC-decisions-are-proposed-then-accepted §6 lets only a
+   normalization or a successor correct it.
 
 ## Out of scope
 
 - A port of a script `nuc` does not port yet, such as the shell lint or the map script.
 - Moving this repository's own checks, such as the build, the parity, and the unrun lines, to
   declared checks. They stay in the runner's list and run as bash. The declared checks land with
-  one example declaration. Cargo stays behind the build script, as OPS-rust-stable-behind-scripts
-  decides; a later change moves it, by an ADR that supersedes that one.
+  one example declaration, on a test fixture. Cargo stays behind the build script, as
+  OPS-rust-stable-behind-scripts decides; a later change moves it, by an ADR that supersedes that
+  one. Ticket 10 declares the example in this repository and adds its step to CI; it decides the
+  step's conflict with OPS-rust-stable-behind-scripts with the maintainer, by an ADR that narrows
+  that one or by another example.
 - CI: it keeps every script as a step of its own and runs no `nuc gate` as a gate.
 - The template's take-up of `nuc gate`; a finding about the template is drafted beside the ADRs.
 - A sandbox for a declared check.
@@ -226,25 +237,22 @@ file of `nuc`, the parity harness, and the shell:
 - OPS-rust-stable-behind-scripts, OPS-coverage-names-unrun-lines,
   OPS-dev-container-carries-and-reaches.
 
-Proposed with this plan, before implementation:
+Accepted on this branch, each proposed with this plan or a ticket of it:
 
 - API-gate-runs-check-all-list: the command, its list, the mapping, the self-tests left to CI, the
   options, the output, the exit codes, and the parity. It narrows clauses 1, 2, 3, 6, and 8 of
   NUC-checks-are-bash.
 - SEC-gate-runs-declared-commands: `nuc gate` alone executes, as argument vectors spawned directly
   over the absolute entries of the `PATH`, and each declared check stands in the checks workflow. It
-  extends NUC-checks-are-bash §5, and waits on the specification's change of Q-7.
-
-Superseded by a proposed ADR, proposed with ticket 05:
-
-- ARCH-rules-need-only-git, by ARCH-rules-git-gate-runs-bash. It restates the decision unchanged
-  and adds the one exception: the shell module of `nuc gate` starts bash and the programs of the
-  declared checks, resolved as SEC-gate-runs-declared-commands §3 decides. Until its acceptance,
-  the tests cite ARCH-rules-need-only-git.
-
-Superseding ADRs due before the switch, proposed by ticket 04:
-
-- of API-hook-contract-keyed-shims: what the shim runs on 3 and 4;
-- of API-command-line-with-sense: the keys of the configuration file for the declared checks;
-- of SEC-gates-switch-per-check: its first clause holds a narrowing back until a released `nuc`
-  reaches parity for every check the gates run, which a partial switch does not wait for.
+  extends NUC-checks-are-bash §5, and waited on the specification's change of Q-7.
+- ARCH-rules-git-gate-runs-bash, superseding ARCH-rules-need-only-git (ticket 05). It restates the
+  decision unchanged and adds the one exception: the shell module of `nuc gate` starts bash and the
+  programs of the declared checks, resolved as SEC-gate-runs-declared-commands §3 decides. The
+  tests cite it.
+- The superseding ADRs due before the switch (ticket 04):
+  - API-hook-contract-runs-gate, of API-hook-contract-keyed-shims: what the shim runs on 3 and 4;
+  - API-command-line-declares-checks, of API-command-line-with-sense: the keys of the
+    configuration file for the declared checks;
+  - SEC-gates-switch-per-check, of SEC-gates-run-released-nuc: its first clause held a narrowing
+    back until a released `nuc` reached parity for every check the gates run, which a partial
+    switch does not wait for.
