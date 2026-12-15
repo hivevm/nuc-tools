@@ -285,8 +285,11 @@ gate_fixture() {
   # The lines of the release, its libraries' lines left out: those name no run line's script.
   [[ -n "$release" && -r "$GATE_BLOBS" ]] \
     && mapfile -t inproc < <(awk -v at="$release" '$1 == at && $3 !~ /^lib\// { print "scripts/" $3 }' "$GATE_BLOBS")
-  ((${#inproc[@]})) \
-    || echo "Parity check: gate scenarios on ${tree##*/} — ${GATE_BLOBS#"$ROOT/"} names no script of template release '${release:-none}', which the tree carries; every script its list runs is stubbed, and nuc gate runs none in-process"
+  if [[ ! -r "$GATE_BLOBS" ]]; then
+    echo "Parity check: gate scenarios on ${tree##*/} — ${GATE_BLOBS#"$ROOT/"} is unreadable; every script its list runs is stubbed, and nuc gate runs none in-process"
+  elif ((${#inproc[@]} == 0)); then
+    echo "Parity check: gate scenarios on ${tree##*/} — ${GATE_BLOBS#"$ROOT/"} names no script of template release '${release:-none}', which the tree carries; every script its list runs is stubbed, and nuc gate runs none in-process"
+  fi
   while IFS= read -r script; do
     [[ -f "$repo/$script" ]] && ! _contains "$script" "${inproc[@]}" && { gate_stub "$repo/$script" || return 1; }
   done < <(sed -nE 's/^run[[:space:]]+"[^"]*"[[:space:]]+(scripts\/[^[:space:]]+).*$/\1/p' "$repo/scripts/check-all.sh" | sort -u)

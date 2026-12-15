@@ -347,27 +347,27 @@ golden path and the test pattern an agent copies from are named here.
   runner passes it or skips it in changed mode, and nothing else may be left to CI. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed`, where the runner skips nothing
-  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). Before the comparisons it
-  holds each pin of `tests/tables.blobs` to the template's tag of its release. With `--shard
-  <k>/<n>` a run makes a contiguous slice of the comparisons,
-  tree by tree in the order of the corpus, each tree as pinned first and then its variants. The
-  slices are of about equal cost by the `cost` of each tree in the corpus, the seconds one of its
-  comparisons takes, measured with four jobs. The cost of the parts that read all the template's
-  trees at once, which the last shard alone runs, is appended at the end of the sequence. A slice
-  that starts inside a tree also compares that tree as pinned, since its variants are measured
-  against it, but only the slice that holds that comparison reports it. The deal reads the corpus
-  and the variants alone, so every shard deals the same, a refused or unfetched tree included.
-  Every shard reports such a tree, a variant that names a tree the corpus lacks, and a gate
-  scenario that names one the corpus has no template tree of, and fails on it. CI runs six shards,
-  one required check run each, since the comparisons are bound by the processor. Run as
-  `scripts/check-all.sh` runs it, outside CI, it leaves the comparison out where
-  the change against `main` is documentation it does not read, and says so: each path is under
-  `docs/` or a `*.md` at the top, and none is under `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`,
-  or `README.md`, the first three of which the sensor scenarios copy. `PARITY_ALWAYS` runs it there
-  too. The last shard also replays this repository's take-ups of `tests/parity/take-ups.tsv` with
-  `nuc upgrade`, through `scripts/lib/take-up-parity.sh`, and compares each path it writes with the
-  take-up a human committed, a difference `tests/parity/take-up-differences.tsv` lists with its
-  reason aside; `--take-ups` runs the replay alone.
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). The harness holds,
+  before the comparisons, each pin of `tests/tables.blobs` to the template's tag of its release.
+  With `--shard <k>/<n>` a run makes a contiguous slice of the comparisons, tree by tree in the
+  order of the corpus, each tree as pinned first and then its variants. The slices are of about
+  equal cost by the `cost` of each tree in the corpus, the seconds one of its comparisons takes,
+  measured with four jobs. The cost of the parts that read all the template's trees at once, which
+  the last shard alone runs, is appended at the end of the sequence. A slice that starts inside a
+  tree also compares that tree as pinned, since its variants are measured against it, but only the
+  slice that holds that comparison reports it. The deal reads the corpus and the variants alone, so
+  every shard deals the same, a refused or unfetched tree included. Every shard reports such a tree,
+  a variant that names a tree the corpus lacks, and a gate scenario that names one the corpus has no
+  template tree of, and fails on it. CI runs six shards, one required check run each, since the
+  comparisons are bound by the processor. Run as `scripts/check-all.sh` runs it, outside CI, it
+  leaves the comparison out where the change against `main` is documentation it does not read, and
+  says so: each path is under `docs/` or a `*.md` at the top, and none is under `docs/adr/`,
+  `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the sensor scenarios
+  copy. `PARITY_ALWAYS` runs it there too. The last shard also replays this repository's take-ups of
+  `tests/parity/take-ups.tsv` with `nuc upgrade`, through `scripts/lib/take-up-parity.sh`, and
+  compares each path it writes with the take-up a human committed, a difference
+  `tests/parity/take-up-differences.tsv` lists with its reason aside; `--take-ups` runs the replay
+  alone.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the newest release `nuc` ports and pinned by their
   blobs in `tests/tables.blobs`, runs `nuc check` on it, or `nuc sense plain-rules` for the

@@ -62,20 +62,43 @@ gate_links_off_broken() {
   gp_links_off "$1" && gate_broken_link "$1"
 }
 
-# A comment line appended to check-docs.sh: its blob is not the template's, so nuc gate runs it
-# and its self-test, which fails, as bash.
-gate_docs_script_changed() {
-  echo "# A line the project adds." >> "$1/scripts/check-docs.sh" && gp_docs_self_test_fails "$1"
+# gp_project_fails <file> — the project's own edit of a script or a library of the template: it
+# prints and exits 1 before its first line that is no comment, so that the file fails where bash
+# runs it, and a nuc gate that ran the template's port in its place would pass.
+gp_project_fails() {
+  grep -qv '^#' "$1" || return 1
+  awk '
+    !done && !/^#/ && !/^[[:space:]]*$/ { print "echo \"the project fails it\""; print "exit 1"; done = 1 }
+    { print }' "$1" > "$1.edit" && cat "$1.edit" > "$1" && rm -f "$1.edit"
 }
 
-# A comment line appended to a library check-docs.sh sources: the same.
+# check-docs.sh changed so that it fails: its blob is not the template's, so nuc gate runs it and
+# its self-test, which fails too, as bash.
+gate_docs_script_changed() {
+  gp_project_fails "$1/scripts/check-docs.sh" && gp_docs_self_test_fails "$1"
+}
+
+# lib/adr.sh changed so that every script sourcing it fails: nuc gate runs each of them, and the
+# self-test of check-docs.sh, which fails, as bash.
 gate_docs_library_changed() {
-  echo "# A line the project adds." >> "$1/scripts/lib/adr.sh" && gp_docs_self_test_fails "$1"
+  gp_project_fails "$1/scripts/lib/adr.sh" && gp_docs_self_test_fails "$1"
 }
 
 # The script changed on a branch, for --changed: the runner runs its self-test, which fails, and so
 # does nuc gate, as bash. The failing stub is on main, so that the branch changes the script alone.
 gate_docs_script_changed_on_branch() {
   gp_docs_self_test_fails "$1" && gp_commit "$1" stub && gp_branch "$1" \
-    && echo "# A line the project adds." >> "$1/scripts/check-docs.sh" && gp_commit "$1" script
+    && gp_project_fails "$1/scripts/check-docs.sh" && gp_commit "$1" script
+}
+
+# The stub of each self-test nuc gate runs as bash fails, those of the scripts it runs in-process,
+# and of the scripts nuc gate and nuc branch port, left as they pass: a nuc gate that left one of
+# the failing ones to CI differs.
+gate_bash_self_tests_fail() {
+  local test
+  for test in test-template-setup test-normalize-remap test-sensor-repo-settings \
+    test-sensor-work-measures test-sensor-release-notes test-sensor-red-commits test-git-hooks \
+    test-check-shell; do
+    gate_stub_fails "$1" "scripts/$test.sh" || return 1
+  done
 }

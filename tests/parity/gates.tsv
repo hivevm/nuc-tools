@@ -11,8 +11,9 @@ as-is-changed	-	--changed	gate_readme_on_branch	-	Documentation self-test
 ported-red	-	-	gate_broken_link	Documentation consistency	Documentation self-test
 ported-red-changed	-	--changed	gate_broken_link_on_branch	Documentation consistency	Documentation self-test
 bash-red	-	-	gate_shell_lint_fails	Shell lint	Documentation self-test
+bash-self-tests-red	-	-	gate_bash_self_tests_fail	Template setup self-test,Normalize map self-test,Repository settings sensor self-test,Work measures sensor self-test,Release notes sensor self-test,Red commits sensor self-test,Git hooks self-test,Shell lint self-test	-
 rule-off	-	-	gate_links_off	Documentation self-test	-
 rule-off-red	-	-	gate_links_off_broken	Documentation consistency	-
-script-changed	-	-	gate_docs_script_changed	Documentation self-test	-
-library-changed	-	-	gate_docs_library_changed	Documentation self-test	-
-script-changed-on-branch	-	--changed	gate_docs_script_changed_on_branch	Documentation self-test	-
+script-changed	-	-	gate_docs_script_changed	Documentation self-test,Documentation consistency	-
+library-changed	-	-	gate_docs_library_changed	Documentation self-test,Documentation consistency,Traceability,Binding ADRs sensor,Plain rules check,Review binding sensor	-
+script-changed-on-branch	-	--changed	gate_docs_script_changed_on_branch	Documentation self-test,Documentation consistency	-
