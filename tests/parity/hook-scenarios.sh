@@ -6,7 +6,8 @@
 # self-test names it:
 #     hook_scenario [--bare] <name> <hook> <cases> <setup function> <git args...>
 # The setup gets the fixture, one commit on main with a bare remote 'origin', and runs its git
-# commands without hooks through hp_git; hp_checks and hp_docs give it stand-in checks.
+# commands without hooks through hp_git; hp_checks and hp_docs give it stand-in checks on the
+# runner of the tree, and hp_runner that runner for stand-ins a setup writes itself.
 
 # shellcheck disable=SC2329 # each setup runs through hp_run
 on_branch() { hp_git "$1" switch -q -c feature; }
@@ -73,6 +74,24 @@ hook_scenario commit-docs-red pre-commit \
   "a commit on a branch while the documentation check is red, naming the clause|the commit refusal shows the documentation check's output" \
   docs_red_on_branch commit -q --allow-empty -m x
 hook_scenario commit-docs-green pre-commit "" docs_green_on_branch commit -q --allow-empty -m x
+# partial <dir> — a branch with a committed file f changed in the working tree, and a
+# documentation check that prints the index file git names it and the entry of f in the index it
+# reads: git hands pre-commit a temporary index for 'commit <path>' and the index it writes for
+# 'commit -a', which neither side's check sees.
+partial() {
+  on_branch "$1"
+  hp_docs "$1" 0
+  # shellcheck disable=SC2016 # the stand-in's own expansion
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'echo "docs output for the test: ${GIT_INDEX_FILE-unset} $(git ls-files --stage f)"' \
+    > "$1/scripts/check-docs.sh"
+  echo before > "$1/f"
+  hp_git "$1" add f
+  hp_git "$1" commit -q -m f
+  echo after > "$1/f"
+}
+hook_scenario commit-paths pre-commit "" partial commit -q -m x -- f
+hook_scenario commit-all pre-commit "" partial commit -q -a -m x
 hook_scenario conflict-red pre-commit \
   "concluding a conflicted merge while the checks are red|concluding a conflicted merge runs the checks with --changed|the refusal of a conflicted merge names the clause that runs the checks" \
   conflict_red commit -q --no-edit
@@ -119,14 +138,15 @@ drafts() {
   hp_git "$1" commit -q -m draft
 }
 
-# green_tree <dir> <verdict> — a branch whose committed check script exits as .git/verdict says,
-# read from outside the tree, so that the same tree can turn red; the verdict as given.
+# green_tree <dir> <verdict> — a branch whose committed check exits as .git/verdict says, read
+# from outside the tree, so that the same tree can turn red; the verdict as given.
 green_tree() {
   on_branch "$1"
   mkdir -p "$1/scripts"
   # shellcheck disable=SC2016 # the stand-in's own expansion
   printf '#!/usr/bin/env bash\necho "check output for the test"\nexit "$(cat .git/verdict)"\n' \
-    > "$1/scripts/check-all.sh"
+    > "$1/scripts/checks.sh"
+  hp_runner "$1"
   hp_git "$1" add scripts
   hp_git "$1" commit -q -m checks
   echo "$2" > "$1/.git/verdict"
@@ -142,8 +162,8 @@ green_clean() { green_tree "$1" 0; }
 recorded_untracked() { recorded "$1"; touch "$1/untracked"; }
 recorded_new() { recorded "$1"; echo x > "$1/new"; hp_git "$1" add new; hp_git "$1" commit -q -m new; }
 
-# linked <dir> — a linked worktree 'wt' on 'feature' inside the fixture, whose check script fails
-# on any variable that binds git to a repository.
+# linked <dir> — a linked worktree 'wt' on 'feature' inside the fixture, whose check fails on any
+# variable that binds git to a repository.
 linked() {
   hp_git "$1" worktree add -q "$1/wt" -b feature
   mkdir -p "$1/wt/scripts"
@@ -152,7 +172,8 @@ linked() {
     'for v in $(git rev-parse --local-env-vars); do' \
     '  [[ -v $v ]] && { echo "check output for the test: leaked $v"; exit 1; }' \
     'done' \
-    'echo "check output for the test: no git environment"' > "$1/wt/scripts/check-all.sh"
+    'echo "check output for the test: no git environment"' > "$1/wt/scripts/checks.sh"
+  hp_runner "$1/wt"
 }
 
 hook_scenario push-to-main pre-push "a push to the remote's main" : push -q origin main

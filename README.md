@@ -276,14 +276,24 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs from release v0.12.0 on
-([API-hook-contract-keyed-shims](docs/adr/API-hook-contract-keyed-shims.md),
+([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 its template release.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
-the shim runs the project's `scripts/check-all.sh` or `scripts/check-docs.sh` itself. Without `nuc`
-on the `PATH`, or with one older than `nuc.toml` requires, every shim refuses and names where to
-install it, ending in the key `[shim/<hook>:missing]` or `[config/toml:old]`. They rely on the same
-git settings as the template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
+the shim has `nuc gate` run it from the root of the work tree, with git's local variables unset:
+`nuc gate --changed`, the list of `scripts/check-all.sh`, on the commit that concludes a conflicted
+merge and before a push, and `nuc gate --only "Documentation consistency"`, the documentation
+check, on every other commit off `main` and on a merge. `nuc hook` answers that the documentation
+check runs only where the runner's list carries that label on a `run` line; a runner it cannot read
+counts as carrying it, and `nuc gate` then refuses it. A red check, or one that cannot run, refuses
+with the key of the hook's rule, such as `[hook/commit-docs:red]`. The shims need a `nuc` that
+knows `nuc gate` and its `--only`, 0.3.0 or later: a project that takes them up names `"0.3.0"` as
+the `minimum` of `nuc.toml`, so that an older `nuc` refuses with `[config/toml:old]` before any
+check; without that, an older `nuc` refuses `nuc gate` as a command it does not know, and the shim
+refuses red. Without `nuc` on the `PATH`, or with one older than `nuc.toml` requires, every shim
+refuses and names where to install it, ending in the key `[shim/<hook>:missing]` or
+`[config/toml:old]`. They rely on the same git settings as the template's hooks, listed under
+[Git hooks](CONTRIBUTING.md#git-hooks).
 
 ## Template
 

@@ -41,8 +41,8 @@ runs as a hook, or CI. What crosses its boundary:
   the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit of its own that
   creates the ticket's branch there and nothing else.
 - **Beside it:** the template's bash scripts and hooks, the oracle the parity harness compares
-  `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which run the
-  project's checks where `nuc hook` answers that they run; the release workflow, which
+  `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which have `nuc
+  gate` run the project's checks where `nuc hook` answers that they run; the release workflow, which
   publishes the binaries the Action installs; the remote `origin` that `nuc branch` fetches
   from, and the remote a claim pushes to; and `hivevm/features`, which is to take each release
   into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
@@ -126,10 +126,13 @@ golden path and the test pattern an agent copies from are named here.
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
   the shell reads in `shell::hook`, which finds each hook in its one table `HOOKS`, and holds the
   `hook/` rules, `hook::ALL`, which `nuc check` knows and runs never. The reference shims under
-  `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and run the project's check where it
-  answers 3, and the documentation check where `pre-commit` answers 4; each refusal of a shim's
-  own ends in its key, `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-keyed-shims](adr/API-hook-contract-keyed-shims.md)). The hooks of every
+  `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and have `nuc gate` run the hook's
+  check where it answers 3, `--changed` for the list or `--only "Documentation consistency"` for
+  the documentation check, and that check where `pre-commit` answers 4; `nuc hook` answers that the
+  documentation check runs only where `hook::lists_docs` finds the label on a line of the runner's
+  list, which `shell::hook` reads through the `Tree`. Each refusal of a shim's own ends in its key,
+  `shim/<hook>` or the `hook/` rule of a red check
+  ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The hooks of every
   release from v0.11.0 on decide alike, so none reads the README's release, and a tree of an
   earlier release is decided as v0.11.0. A hook's function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).

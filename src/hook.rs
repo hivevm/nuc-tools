@@ -6,6 +6,7 @@
 //! (API-releases-decided-from-v0-11 §11).
 
 use crate::finding::Finding;
+use crate::gate;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -30,8 +31,8 @@ pub const MERGE_CHECKS: HookRule = HookRule {
     id: "hook/merge-checks",
     reasons: &[],
     explain: "the resolution of a conflicted merge is the one part of a merge written by hand, so \
-              the pre-commit hook has scripts/check-all.sh --changed run on the commit that \
-              concludes it, and refuses it while the checks are red",
+              the pre-commit hook has nuc gate --changed run the checks of scripts/check-all.sh \
+              on the commit that concludes it, and refuses it while the checks are red",
 };
 
 /// The refusal of a merge on `main`.
@@ -47,8 +48,9 @@ pub const MERGE_ON_MAIN: HookRule = HookRule {
 pub const COMMIT_DOCS: HookRule = HookRule {
     id: "hook/commit-docs",
     reasons: &[],
-    explain: "the checks pass before a commit, so the pre-commit hook has scripts/check-docs.sh \
-              run on every commit off main that concludes no merge, and refuses it while the \
+    explain: "the checks pass before a commit, so the pre-commit hook has nuc gate --only \
+              \"Documentation consistency\" run the documentation check, scripts/check-docs.sh, \
+              on every commit off main that concludes no merge, and refuses it while the \
               documentation check is red; it reads the working tree.",
 };
 
@@ -76,7 +78,8 @@ pub const MERGE_DOCS: HookRule = HookRule {
     reasons: &[],
     explain: "two branches green on their own collide at a merge mostly in the record, which \
               scripts/check-docs.sh decides in about a second, so the pre-merge-commit hook has \
-              it run on the merged tree and refuses the merge while it is red",
+              nuc gate --only \"Documentation consistency\" run it on the merged tree and \
+              refuses the merge while it is red",
 };
 
 /// The refusal of a push to the remote's `main`, its deletion included.
@@ -92,7 +95,8 @@ pub const PUSH_CHECKS: HookRule = HookRule {
     id: "hook/push-checks",
     reasons: &[],
     explain: "the checks pass before anything is pushed (NUC-checks-are-bash §6), so the pre-push \
-              hook has scripts/check-all.sh --changed run before a push that sends a ref, unless \
+              hook has nuc gate --changed run the checks of scripts/check-all.sh before a push \
+              that sends a ref, unless \
               they passed before on the clean tree it pushes, and refuses the push while they \
               are red",
 };
@@ -155,6 +159,28 @@ pub struct Commit {
     /// Whether it has `scripts/check-docs.sh` as a file in it, which `pre-commit` has run on a
     /// commit that concludes no merge.
     pub docs_script: bool,
+    /// Whether the runner's list carries the documentation check's label, [`DOCS_LABEL`], on a
+    /// line, as [`lists_docs`] reads it: the shim runs that check by its label.
+    pub docs_listed: bool,
+}
+
+/// The label the shims run the documentation check by, `nuc gate --only "Documentation
+/// consistency"`: the one every template release of the corpus gives its line
+/// (API-hook-contract-runs-gate).
+pub const DOCS_LABEL: &str = "Documentation consistency";
+
+/// Whether the runner, its bytes or none where it is missing, or why it cannot be read, carries
+/// [`DOCS_LABEL`] on a line of its list, byte for byte. A runner that cannot be read, or whose
+/// list `nuc gate` cannot read, counts as carrying it: the hook answers that the check runs, and
+/// `nuc gate` refuses the same runner, so that the shim refuses rather than passes (Q-1).
+pub fn lists_docs(runner: Result<Option<&[u8]>, &str>) -> bool {
+    match runner {
+        Ok(None) => false,
+        Ok(Some(text)) => gate::read_list(text).map_or(true, |list| {
+            list.iter().any(|line| line.label == DOCS_LABEL)
+        }),
+        Err(_) => true,
+    }
 }
 
 /// The refusal of a merge, or of its conclusion, on the `feat/` branch the checkout is on.
@@ -195,7 +221,7 @@ pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answe
     {
         return on_feat(&MERGE_ON_FEAT, feat);
     }
-    if state.check_script && on(&MERGE_DOCS) {
+    if state.check_script && state.docs_listed && on(&MERGE_DOCS) {
         return Answer::RunCheck;
     }
     Answer::Pass
@@ -229,7 +255,7 @@ pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
         }
         return Answer::Pass;
     }
-    if state.docs_script && on(&COMMIT_DOCS) {
+    if state.docs_script && state.docs_listed && on(&COMMIT_DOCS) {
         return Answer::RunDocs;
     }
     Answer::Pass
@@ -486,6 +512,7 @@ mod tests {
             merging,
             check_script,
             docs_script: true,
+            docs_listed: true,
         }
     }
 
@@ -591,6 +618,69 @@ mod tests {
         assert_eq!(
             pre_merge_commit(&state(Some("main"), false, true), &none),
             Answer::Pass
+        );
+    }
+
+    // The shims run the documentation check by its label: where the runner's list lacks it, the
+    // hooks answer as the bash hook does without the check (API-hook-contract-runs-gate).
+    #[test]
+    fn without_the_label_on_the_runner_s_list_neither_hook_runs_the_documentation_check() {
+        let unlisted = |branch, merging| Commit {
+            docs_listed: false,
+            ..state(branch, merging, true)
+        };
+        assert_eq!(
+            pre_commit(&unlisted(Some("feature"), false), &all),
+            Answer::Pass
+        );
+        assert_eq!(
+            pre_merge_commit(&unlisted(Some("topic"), false), &all),
+            Answer::Pass
+        );
+        assert_eq!(
+            pre_commit(&unlisted(Some("topic"), true), &all),
+            Answer::RunCheck,
+            "the full check runs by its runner, not by the label"
+        );
+        assert!(matches!(
+            pre_commit(&unlisted(Some("main"), false), &all),
+            Answer::Refuse(_)
+        ));
+        assert!(matches!(
+            pre_merge_commit(&unlisted(Some("main"), false), &all),
+            Answer::Refuse(_)
+        ));
+    }
+
+    #[test]
+    fn the_label_is_read_byte_for_byte_from_a_run_line_and_an_unreadable_runner_carries_it() {
+        let listed = |text: &str| lists_docs(Ok(Some(text.as_bytes())));
+        assert!(listed(
+            "run \"Documentation consistency\" scripts/check-docs.sh\n"
+        ));
+        assert!(listed(
+            "run \"Other\" scripts/x.sh\nrun \"Documentation consistency\" scripts/y.sh --z\n"
+        ));
+        for text in [
+            "run \"Other\" scripts/check-docs.sh\n",
+            "run \"Documentation consistency \" scripts/check-docs.sh\n",
+            "run \"documentation consistency\" scripts/check-docs.sh\n",
+            "run \"Other\" scripts/x.sh\n# run \"Documentation consistency\" scripts/check-docs.sh\n",
+            "run \"Other\" scripts/x.sh\necho \"Documentation consistency\"\n",
+        ] {
+            assert!(!listed(text), "{text}");
+        }
+        assert!(!lists_docs(Ok(None)), "a missing runner");
+        for text in [
+            "run \"Documentation consistency\" scripts/check-docs.sh \"$x\"\n",
+            "run \"Documentation consistency\" scripts/check-docs.sh",
+            "echo none\n",
+        ] {
+            assert!(listed(text), "a list nuc gate cannot read: {text}");
+        }
+        assert!(
+            lists_docs(Err("unreadable")),
+            "a runner that cannot be read"
         );
     }
 

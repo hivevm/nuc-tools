@@ -6,15 +6,15 @@
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
 //! `nuc` on the `PATH` of the git command, the one cargo built or a stand-in that answers as told,
 //! and runs a real `git commit` or `git merge`. The shim refuses every answer it does not name, a
-//! missing `nuc` included, runs the hook's check only on 3 and the documentation check of
-//! `pre-commit` only on 4, and refuses a red or unrunnable check; `nuc hook` refuses a commit and a
-//! merge on `main` and on a `feat/` branch at its ref, answers 4 on a commit that concludes no
-//! merge, and runs no script itself, on a tree of a release before v0.11.0 as on v0.11.0. Every
-//! shim stops without `nuc`, with a `nuc` older than `nuc.toml` requires, on a panic, and where git
-//! names no work tree, and decides with no bash on the `PATH` (G-5, Q-4). Without
-//! `nuc.toml` every `hook/` rule is on; with one, its list governs and it is read fail closed. A
-//! canary token in the environment and the git configuration shows in no output and no file, and
-//! on Linux the network blocked changes nothing.
+//! missing `nuc` included, has `nuc gate` run the hook's check only on 3 and the documentation
+//! check of `pre-commit` only on 4, by its label, and refuses a red or unrunnable check; `nuc
+//! hook` refuses a commit and a merge on `main` and on a `feat/` branch at its ref, answers 4 on
+//! a commit that concludes no merge, and runs no script itself, on a tree of a release before
+//! v0.11.0 as on v0.11.0. Every shim stops without `nuc`, with a `nuc` older than `nuc.toml`
+//! requires, on a panic, and where git names no work tree, and decides with no bash on the `PATH`
+//! (G-5, Q-4). Without `nuc.toml` every `hook/` rule is on; with one, its list governs and it is
+//! read fail closed. A canary token in the environment and the git configuration shows in no
+//! output and no file, and on Linux the network blocked changes nothing.
 
 mod support;
 
@@ -105,14 +105,49 @@ fn shimmed_only(name: &str, hook: &str) -> Fixture {
     fixture
 }
 
-/// Give the fixture a `scripts/check-all.sh` that prints its arguments and exits as told.
+/// Give the fixture a runner, `scripts/check-all.sh`, whose list holds the stand-in checks it has,
+/// each a script `nuc gate` runs as bash: `scripts/checks.sh` labelled `Checks`, and
+/// `scripts/check-docs.sh` labelled as every template release labels the documentation check.
+fn runner(fixture: &Fixture) {
+    let mut text = String::from("#!/usr/bin/env bash\n");
+    if fixture.root().join("scripts/checks.sh").is_file() {
+        text.push_str("run \"Checks\" scripts/checks.sh\n");
+    }
+    if fixture.root().join("scripts/check-docs.sh").is_file() {
+        text.push_str("run \"Documentation consistency\" scripts/check-docs.sh\n");
+    }
+    fixture.write("scripts/check-all.sh", &text);
+}
+
+/// Give the fixture a stand-in check, `scripts/checks.sh` on its runner's list, that prints a line
+/// and exits as told.
 fn checks(fixture: &Fixture, code: u8) {
     fixture.write(
-        "scripts/check-all.sh",
-        &format!(
-            "#!/usr/bin/env bash\necho \"check output for the test, args: $*\"\nexit {code}\n"
-        ),
+        "scripts/checks.sh",
+        &format!("#!/usr/bin/env bash\necho \"check output for the test\"\nexit {code}\n"),
     );
+    runner(fixture);
+}
+
+/// A directory holding a stand-in `nuc` whose `nuc hook` runs the shell code, and whose `nuc gate`
+/// is the one cargo built, so that the shim runs the checks as it would.
+fn answering(fixture: &Fixture, code: &str) -> PathBuf {
+    stand_in(
+        fixture,
+        &format!(
+            "if [ \"$1\" = gate ]; then exec '{}' \"$@\"; fi\n{code}",
+            NUC.replace('\\', "/")
+        ),
+    )
+}
+
+/// The output with each count of whole seconds of `nuc gate`'s report, `<n> s`, written `N s`,
+/// since no test decides how long a check runs.
+fn untimed(text: &str) -> String {
+    regex::Regex::new(r"[0-9]+ s([;).])")
+        .expect("a valid pattern")
+        .replace_all(text, "N s$1")
+        .into_owned()
 }
 
 /// A merge into `topic` stopped on a conflict, resolved and staged, as the template's self-test of
@@ -194,7 +229,7 @@ fn a_commit_on_main_is_refused_at_its_ref_and_one_on_a_branch_passes() {
 }
 
 #[test]
-fn a_concluded_merge_runs_the_check_with_changed_and_refuses_it_red() {
+fn a_concluded_merge_runs_the_check_and_refuses_it_red() {
     for (code, passes) in [(0, true), (1, false)] {
         let fixture = shimmed(&format!("hooks-merge-{code}"));
         checks(&fixture, code);
@@ -207,7 +242,7 @@ fn a_concluded_merge_runs_the_check_with_changed_and_refuses_it_red() {
         );
         assert_eq!(output.status.success(), passes, "{}", both(&output));
         assert!(
-            both(&output).contains("check output for the test, args: --changed"),
+            both(&output).contains("check output for the test"),
             "{}",
             both(&output)
         );
@@ -315,10 +350,10 @@ fn the_shim_runs_the_check_only_on_3_and_refuses_one_that_cannot_run() {
         "the check ran on 0"
     );
 
-    let bin = stand_in(&fixture, "exit 3");
+    let bin = answering(&fixture, "exit 3");
     let output = commit(&fixture, Some(&bin));
     assert!(output.status.success(), "{}", both(&output));
-    assert!(both(&output).contains("check output for the test, args: --changed"));
+    assert!(both(&output).contains("check output for the test"));
 
     std::fs::remove_file(fixture.root().join("scripts/check-all.sh")).expect("removed");
     let output = commit(&fixture, Some(&bin));
@@ -332,7 +367,7 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     fixture.git(&["switch", "-q", "-c", "feature"]);
     checks(&fixture, 0);
     docs(&fixture, 0);
-    let bin = stand_in(&fixture, "exit 4");
+    let bin = answering(&fixture, "exit 4");
     let output = commit(&fixture, Some(&bin));
     assert!(output.status.success(), "{}", both(&output));
     assert!(both(&output).contains("docs output for the test"));
@@ -353,16 +388,20 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
         both(&output)
     );
 
-    let bin = stand_in(&fixture, "exit 3");
+    // On 3 the whole list runs, the documentation check among its lines, not that check alone.
+    docs(&fixture, 0);
+    let bin = answering(&fixture, "exit 3");
     let output = commit(&fixture, Some(&bin));
     assert!(output.status.success(), "{}", both(&output));
     assert!(
-        !both(&output).contains("docs output"),
-        "the documentation check ran on 3"
+        both(&output).contains("ok: Checks (")
+            && both(&output).contains("Documentation consistency"),
+        "the list did not run on 3: {}",
+        both(&output)
     );
 
     std::fs::remove_file(fixture.root().join("scripts/check-docs.sh")).expect("removed");
-    let bin = stand_in(&fixture, "exit 4");
+    let bin = answering(&fixture, "exit 4");
     let output = commit(&fixture, Some(&bin));
     assert!(
         !output.status.success(),
@@ -726,17 +765,19 @@ fn the_network_blocked_changes_no_pre_commit_case() {
     let blocked = pre_commit_cases("hooks-offline", &offline);
     for ((on, _), (off, _)) in online.iter().zip(&blocked) {
         assert_eq!(off.status.code(), on.status.code(), "{}", both(off));
-        assert_eq!(both(off), both(on));
+        assert_eq!(untimed(&both(off)), untimed(&both(on)));
         assert!(!both(off).contains(TOKEN));
     }
 }
 
-/// Give the fixture a `scripts/check-docs.sh` that prints a line and exits as told.
+/// Give the fixture a `scripts/check-docs.sh` on its runner's list that prints a line and exits
+/// as told.
 fn docs(fixture: &Fixture, code: u8) {
     fixture.write(
         "scripts/check-docs.sh",
         &format!("#!/usr/bin/env bash\necho \"docs output for the test\"\nexit {code}\n"),
     );
+    runner(fixture);
 }
 
 /// A branch `feature` one commit ahead of `main`, and `topic` at `main` checked out.
@@ -1058,15 +1099,17 @@ fn head_tree(fixture: &Fixture) -> String {
         .to_owned()
 }
 
-/// A fixture on `feature` with a remote and a committed `scripts/check-all.sh` running `body`.
+/// A fixture on `feature` with a remote and a committed runner whose one check,
+/// `scripts/checks.sh`, runs `body`.
 fn pushing(name: &str, body: &str) -> Fixture {
     let fixture = shimmed(name);
     remote(&fixture);
     fixture.git(&["switch", "-q", "-c", "feature"]);
     fixture.write(
-        "scripts/check-all.sh",
+        "scripts/checks.sh",
         &format!("#!/usr/bin/env bash\n{body}\n"),
     );
+    runner(&fixture);
     fixture.commit("checks");
     fixture
 }
@@ -1091,7 +1134,7 @@ fn the_tree_recorded_is_the_one_decided_before_the_checks_ran() {
     // The checks change a tracked file and pass: the record holds the tree they started from.
     let fixture = pushing(
         "hooks-push-dirtying",
-        "echo changed >> scripts/check-all.sh\nexit 0",
+        "echo changed >> scripts/checks.sh\nexit 0",
     );
     let before = head_tree(&fixture);
     let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
@@ -2072,6 +2115,344 @@ fn the_network_blocked_changes_no_shim() {
             "{hook}: {}",
             both(&off)
         );
-        assert_eq!(both(&off), both(&on), "{hook}");
+        assert_eq!(untimed(&both(&off)), untimed(&both(&on)), "{hook}");
     }
+}
+
+/// A stand-in `nuc` that writes each call's arguments, one line a call, each argument ended by
+/// `|`, into `calls` beside the fixture, answers `nuc hook` with the shell code, and `nuc gate`
+/// with exit 0.
+fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
+    let calls = fixture.root().with_extension("calls");
+    let _ = std::fs::remove_file(&calls);
+    let log = calls.display().to_string().replace('\\', "/");
+    let bin = stand_in(
+        fixture,
+        &format!(
+            "printf '%s|' \"$@\" >> '{log}'\necho >> '{log}'\n[ \"$1\" = gate ] && exit 0\n{code}"
+        ),
+    );
+    (bin, calls)
+}
+
+/// Each shim runs `nuc gate --changed` or `nuc gate --only "Documentation consistency"` only where
+/// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
+/// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
+/// shims that run no check never.
+/// Verifies: API-hook-contract-runs-gate
+#[test]
+fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
+    let docs = "gate|--only|Documentation consistency|";
+    for (hook, answer, gate) in [
+        ("pre-commit", 3, Some("gate|--changed|")),
+        ("pre-commit", 4, Some(docs)),
+        ("pre-commit", 0, None),
+        ("pre-merge-commit", 3, Some(docs)),
+        ("pre-merge-commit", 0, None),
+        ("pre-push", 3, Some("gate|--changed|")),
+        ("pre-push", 0, None),
+        ("reference-transaction", 0, None),
+        ("merge-adr-index", 0, None),
+    ] {
+        let fixture = shimmed_only(&format!("hooks-gate-{hook}-{answer}"), hook);
+        let args = trigger(&fixture, hook);
+        let (bin, calls) = logging(&fixture, &format!("exit {answer}"));
+        let output = git_hooked(&fixture, Some(&bin), &[], args);
+        assert!(
+            output.status.success(),
+            "{hook} {answer}: {}",
+            both(&output)
+        );
+        let calls = std::fs::read_to_string(&calls).expect("nuc was called");
+        let lines: Vec<&str> = calls.lines().collect();
+        assert!(
+            lines[0].starts_with(&format!("hook|{hook}|")),
+            "{hook}: {calls}"
+        );
+        let gates: Vec<&&str> = lines.iter().filter(|l| l.starts_with("gate|")).collect();
+        assert_eq!(
+            gates,
+            gate.iter().collect::<Vec<_>>(),
+            "{hook} {answer}: {calls}"
+        );
+        if hook == "pre-push" && answer == 3 {
+            assert_eq!(lines.last(), Some(&"hook|pre-push|--record|"), "{calls}");
+        }
+        let _ = std::fs::remove_dir_all(bin);
+    }
+}
+
+/// A `nuc` older than the one that brings `nuc gate` answers 3 or 4 and refuses `gate` as a command
+/// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
+/// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
+/// `nuc` before, as `every_shim_stops_without_nuc_and_with_a_nuc_too_old` shows.
+/// Verifies: API-hook-contract-runs-gate, G-5, Q-1
+#[test]
+fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
+    for (hook, answer, key) in [
+        ("pre-commit", 3, "[hook/merge-checks:red]"),
+        ("pre-commit", 4, "[hook/commit-docs:red]"),
+        ("pre-merge-commit", 3, "[hook/merge-docs:red]"),
+        ("pre-push", 3, "[hook/push-checks:red]"),
+    ] {
+        let fixture = shimmed_only(&format!("hooks-old-gate-{hook}-{answer}"), hook);
+        let args = trigger(&fixture, hook);
+        let bin = stand_in(
+            &fixture,
+            &format!(
+                "if [ \"$1\" = gate ]; then echo \"nuc: unknown command 'gate'\" >&2; exit 2; fi\n\
+                 exit {answer}"
+            ),
+        );
+        let output = git_hooked(&fixture, Some(&bin), &[], args);
+        assert!(!output.status.success(), "{hook} {answer} passed");
+        assert!(
+            both(&output).contains("unknown command 'gate'")
+                && both(&output).contains(&format!("{hook}: refused — "))
+                && both(&output).contains(key),
+            "{hook} {answer}: {}",
+            both(&output)
+        );
+        let _ = std::fs::remove_dir_all(bin);
+    }
+}
+
+/// `nuc hook` in the fixture called directly for `pre-commit` on a branch, and for
+/// `pre-merge-commit` in a merge stopped before its commit: the two exit codes.
+fn docs_answers(fixture: &Fixture) -> (Option<i32>, Option<i32>) {
+    let commit = decide(fixture);
+    fixture.git(&["switch", "-q", "-c", "topic", "main"]);
+    fixture.git(&["merge", "-q", "--no-commit", "--no-ff", "feature"]);
+    let merge = fixture.nuc(&["hook", "pre-merge-commit"]);
+    (commit.status.code(), merge.status.code())
+}
+
+/// A fixture with a documentation check and a runner of the text given, `None` for none, on
+/// `feature`, one commit ahead of `main`.
+fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
+    let fixture = shimmed(name);
+    fixture.write(
+        "scripts/check-docs.sh",
+        "#!/usr/bin/env bash\necho \"docs output for the test\"\n",
+    );
+    if let Some(text) = runner_text {
+        fixture.write("scripts/check-all.sh", text);
+    }
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write("f", "feature\n");
+    fixture.git(&["add", "f"]);
+    fixture.git(&["commit", "-q", "-m", "feature"]);
+    fixture
+}
+
+/// The shims run the documentation check by its label, so `nuc hook pre-commit` answers 0 in place
+/// of 4, and `nuc hook pre-merge-commit` 0 in place of 3, where the runner's list lacks the label
+/// `Documentation consistency`, byte for byte, or the runner is missing or no file. A runner it
+/// cannot read, or whose list `nuc gate` cannot read, answers the check, and the shim then refuses
+/// red, as `nuc gate` refuses the same runner; so does one that leads outside the repository,
+/// which `nuc hook` does not read (Q-12).
+/// Verifies: API-hook-contract-runs-gate, G-2, Q-1, Q-12
+#[test]
+fn pre_commit_answers_0_in_place_of_4_without_the_label_or_the_runner() {
+    let listed = "run \"Documentation consistency\" scripts/check-docs.sh\n";
+    for (case, text, answers) in [
+        ("listed", Some(listed), (Some(4), Some(3))),
+        ("missing", None, (Some(0), Some(0))),
+        (
+            "other",
+            Some("run \"Docs\" scripts/check-docs.sh\n"),
+            (Some(0), Some(0)),
+        ),
+        (
+            "spaced",
+            Some("run \"Documentation consistency \" scripts/check-docs.sh\n"),
+            (Some(0), Some(0)),
+        ),
+        (
+            "commented",
+            Some(
+                "run \"Docs\" scripts/check-docs.sh\n# run \"Documentation consistency\" scripts/check-docs.sh\n",
+            ),
+            (Some(0), Some(0)),
+        ),
+        (
+            "unreadable",
+            Some("run \"Documentation $x\" scripts/check-docs.sh\n"),
+            (Some(4), Some(3)),
+        ),
+    ] {
+        let fixture = labelled(&format!("hooks-label-{case}"), text);
+        assert_eq!(docs_answers(&fixture), answers, "{case}");
+    }
+    let fixture = labelled("hooks-label-directory", None);
+    std::fs::create_dir_all(fixture.root().join("scripts/check-all.sh")).expect("a directory");
+    assert_eq!(docs_answers(&fixture), (Some(0), Some(0)), "a directory");
+
+    let fixture = labelled(
+        "hooks-label-unreadable-shim",
+        Some("run \"Documentation $x\" scripts/check-docs.sh\n"),
+    );
+    let output = commit(&fixture, Some(&built()));
+    assert!(!output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains("cannot read") && both(&output).contains("[hook/commit-docs:red]"),
+        "{}",
+        both(&output)
+    );
+
+    #[cfg(unix)]
+    {
+        let fixture = labelled("hooks-label-outside", None);
+        let outside = fixture.root().with_extension("runner");
+        std::fs::write(&outside, listed).expect("a runner outside");
+        std::os::unix::fs::symlink(&outside, fixture.root().join("scripts/check-all.sh"))
+            .expect("a link");
+        let output = commit(&fixture, Some(&built()));
+        let _ = std::fs::remove_file(&outside);
+        assert!(!output.status.success(), "{}", both(&output));
+        assert!(
+            both(&output).contains("[hook/commit-docs:red]")
+                && !both(&output).contains("docs output for the test"),
+            "{}",
+            both(&output)
+        );
+        let fixture = labelled("hooks-label-outside-direct", None);
+        let outside = fixture.root().with_extension("runner");
+        std::fs::write(&outside, "run \"Docs\" scripts/check-docs.sh\n").expect("outside");
+        std::os::unix::fs::symlink(&outside, fixture.root().join("scripts/check-all.sh"))
+            .expect("a link");
+        let answers = docs_answers(&fixture);
+        let _ = std::fs::remove_file(&outside);
+        assert_eq!(answers, (Some(4), Some(3)), "a runner outside is not read");
+    }
+}
+
+/// With no bash on the `PATH` and a runner whose list holds the documentation check and its
+/// self-test, both ported, the shims pass a commit and a push on a green tree and refuse each on a
+/// red one, with the check's findings and the key of the hook rule: the commit runs the check
+/// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
+/// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
+/// that no bash ran; on Unix a line run as bash would fail.
+/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list, G-11, Q-4
+#[test]
+fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
+    let fixture = support::gate::gate_fixture("hooks-ported", "");
+    let mut rules: Vec<String> = support::gate::docs_rules()
+        .into_iter()
+        .chain([
+            "hook/commit-on-main",
+            "hook/commit-docs",
+            "hook/push-checks",
+        ])
+        .map(|id| format!("\"{id}\""))
+        .collect();
+    rules.sort();
+    fixture.write(
+        "nuc.toml",
+        &format!("minimum = \"0.0.0\"\nrules = [{}]\n", rules.join(", ")),
+    );
+    fixture.commit("The hook rules");
+    fixture.git(&[
+        "config",
+        "core.hooksPath",
+        &shims().display().to_string().replace('\\', "/"),
+    ]);
+    remote(&fixture);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    let commit_args = ["commit", "-q", "--allow-empty", "-m", "x"];
+    let output = git_without_bash(&fixture, &built(), &commit_args);
+    let out = untimed(&both(&output));
+    assert!(output.status.success(), "{out}");
+    assert!(
+        out.contains("ok: Documentation consistency (N s) — nuc check passed")
+            && !out.contains("Documentation self-test"),
+        "{out}"
+    );
+    let output = git_without_bash(&fixture, &built(), PUSH);
+    let out = untimed(&both(&output));
+    assert!(output.status.success(), "{out}");
+    assert!(
+        out.contains(
+            "ok: Documentation self-test — skipped — nuc gate runs scripts/check-docs.sh \
+             in-process; CI runs it"
+        ) && out.contains("ok: Documentation consistency (N s) — nuc check passed"),
+        "{out}"
+    );
+
+    fixture.write(
+        "AGENTS.md",
+        "# Agent Guide\n\n## 1. Principles\n\nBe simple, [gone](gone.md).\n\n## 2. Rules\n\nFollow them.\n",
+    );
+    let output = git_without_bash(&fixture, &built(), &["commit", "-q", "-am", "red"]);
+    let out = both(&output);
+    assert!(!output.status.success(), "a red commit passed: {out}");
+    assert!(
+        out.contains(
+            "AGENTS.md:5: docs/links: broken relative link -> 'gone.md' [docs/links:broken]"
+        ) && out.lines().any(|line| line.starts_with(
+            "pre-commit: refused — the documentation \
+                check is red"
+        ) && line.ends_with("[hook/commit-docs:red]")),
+        "{out}"
+    );
+    fixture.git(&["commit", "-q", "--no-verify", "-am", "red"]);
+    let output = git_without_bash(&fixture, &built(), PUSH);
+    let out = both(&output);
+    assert!(!output.status.success(), "a red push passed: {out}");
+    assert!(
+        out.contains("[docs/links:broken]")
+            && out.lines().any(
+                |line| line.starts_with("pre-push: refused — the checks are red")
+                    && line.ends_with("[hook/push-checks:red]")
+            ),
+        "{out}"
+    );
+}
+
+/// `git commit <path>` hands `pre-commit` a temporary index in `GIT_INDEX_FILE`, and `git commit
+/// -a` the index being written; the shim unsets git's variables, so the check, run by `nuc gate`,
+/// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
+/// Verifies: API-hook-contract-runs-gate, SEC-gate-runs-declared-commands
+#[cfg(unix)]
+#[test]
+fn a_partial_commit_hands_the_check_no_temporary_index() {
+    let fixture = shimmed("hooks-partial");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write(
+        "scripts/check-docs.sh",
+        "#!/usr/bin/env bash\necho \"index: ${GIT_INDEX_FILE-unset} $(git ls-files --stage f)\"\n",
+    );
+    runner(&fixture);
+    fixture.write("f", "before\n");
+    fixture.git(&["add", "f"]);
+    fixture.git(&["commit", "-q", "-m", "f"]);
+    let before = stdout(&fixture.git(&["ls-files", "--stage", "f"]));
+    fixture.write("f", "after\n");
+    let output = git_hooked(
+        &fixture,
+        Some(&built()),
+        &[],
+        &["commit", "-q", "-m", "x", "f"],
+    );
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains(&format!("— index: unset {}", before.trim_end())),
+        "{}",
+        both(&output)
+    );
+    let before = stdout(&fixture.git(&["ls-files", "--stage", "f"]));
+    support::write_script(&fixture.root().join("f"), "after\n");
+    let output = git_hooked(
+        &fixture,
+        Some(&built()),
+        &[],
+        &["commit", "-q", "-a", "-m", "y"],
+    );
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        before.starts_with("100644 ")
+            && both(&output).contains(&format!("— index: unset {}", before.trim_end())),
+        "{}",
+        both(&output)
+    );
 }

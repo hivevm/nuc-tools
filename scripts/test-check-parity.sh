@@ -1791,6 +1791,15 @@ expect fail "a notice whose field differs fails" "only nuc: rule notice/test B" 
   bash "$HARNESS" --nuc "$(hook_nuc notice "echo 'pre-commit: notice B' >&2; $HOOK_AGREES")" --hooks "$(hook_tree notice "pre-commit: notice A")"
 expect fail "a record of green trees that differs fails" "only nuc: record x" \
   run_hooks "$(hook_nuc record "echo x > .git/checks-green-trees; $HOOK_AGREES")" "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$tree"
+# The text of a stand-in check is compared from where it starts to the end of its line, whether it
+# stands alone or in a line of the runner or of nuc gate, whose wording is left out.
+stree="$(hook_tree stand-in "ok: Docs (3 s) — docs output for the test")"
+expect pass "a stand-in's text in a line worded otherwise passes" "" \
+  run_hooks "$(hook_nuc stand-in-same "echo 'docs output for the test' >&2; $HOOK_AGREES")" \
+  "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$stree"
+expect fail "a stand-in's text that differs fails" "only nuc: out docs output for the test, other" \
+  run_hooks "$(hook_nuc stand-in-other "echo 'ok: Documentation consistency (0 s) — docs output for the test, other' >&2; $HOOK_AGREES")" \
+  "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$stree"
 # A tree whose bash merge driver takes theirs, and a stand-in nuc whose driver takes the base.
 dtree="$(hook_tree driver "" "the driver merges")"
 # shellcheck disable=SC2016 # the driver's own expansion

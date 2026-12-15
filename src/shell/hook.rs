@@ -9,6 +9,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config;
+use crate::gate;
 use crate::hook::{self, Answer, HookRule};
 
 use super::tree::Tree;
@@ -72,14 +73,33 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
         root.as_ref()
             .is_some_and(|root| root.join(script).is_file())
     };
+    let runner = runner(root.as_deref());
     let state = hook::Commit {
         branch: git::probe(&dir, &["symbolic-ref", "--short", "-q", "HEAD"])?
             .map(|branch| line(&branch).to_owned()),
         merging: git::probe(&dir, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])?.is_some(),
         check_script: has(script),
         docs_script: has("scripts/check-docs.sh"),
+        docs_listed: hook::lists_docs(match &runner {
+            Ok(text) => Ok(text.as_deref()),
+            Err(why) => Err(why.as_str()),
+        }),
     };
     carry_out(decide(&state, &is_on(&on)))
+}
+
+/// The runner's bytes, read through the tree so that no read leaves the repository (Q-12): none
+/// where there is no work tree or the runner is no file, as `-f` finds it; why where it cannot be
+/// read, one that resolves outside the repository included.
+fn runner(root: Option<&Path>) -> Result<Option<Vec<u8>>, String> {
+    let Some(root) = root else {
+        return Ok(None);
+    };
+    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(gate::RUNNER));
+    if !tree.is_file_inside(&path)? {
+        return Ok(None);
+    }
+    tree.read_bytes(&path)
 }
 
 /// The directory git runs the hook in.
