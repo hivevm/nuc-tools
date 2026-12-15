@@ -88,6 +88,10 @@ its gate scenarios.
 
 ## Mode
 
+The human chose option 1 on 2026-12-15: `nuc gate` prints each check's line as soon as that check
+and every check before it in the list have ended, with the slowest check and the summary after the
+last. The bytes of the output and the exit code stay the same, and no ADR comes first.
+
 with the human: the choice among the options is the human's, and options 2 and 3 change an
 accepted ADR. DEV-one-agent-one-ticket allows no unattended work. The stop: for options 2 and 3,
 the session builds nothing before the superseding ADR is proposed and the human has reviewed it.
