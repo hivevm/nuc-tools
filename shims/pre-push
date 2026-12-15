@@ -5,8 +5,7 @@
 # 'nuc gate' run the project's checks where nuc answers that they run.
 #
 # nuc refuses a push to the remote's main, its deletion included; passes a push that only deletes;
-# before template release v0.9.0, tells each ref that carries draft ADRs where they take their
-# numbers; and passes a clean tree the record of green trees holds. Otherwise it answers 3, having
+# and passes a clean tree the record of green trees holds. Otherwise it answers 3, having
 # noted the tree it decided: the shim then runs 'nuc gate --changed', the list of
 # scripts/check-all.sh, in a subshell from the root of the work tree, with the variables git hands
 # a hook unset there, refuses while it is red or cannot run, a nuc that knows no 'nuc gate'
