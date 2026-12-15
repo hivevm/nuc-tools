@@ -1,5 +1,5 @@
-# What cargo deny allows (OPS-rust-stable-behind-scripts, Q-3). scripts/check-deps.sh runs 'cargo
-# deny check' against this file. An ignored advisory names its reason beside its id.
+# What cargo deny allows (OPS-rust-behind-scripts-or-declared, Q-3). scripts/check-deps.sh runs
+# 'cargo deny check' against this file. An ignored advisory names its reason beside its id.
 
 [graph]
 all-features = true

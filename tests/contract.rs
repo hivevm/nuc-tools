@@ -239,6 +239,21 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
     }
 }
 
+/// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
+/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list
+#[test]
+fn the_usage_names_gate_as_gate_names_itself() {
+    let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
+    let gate = stderr(&fixture.nuc(&["gate", "--bogus"]));
+    let synopsis = gate
+        .strip_prefix("nuc: usage: ")
+        .and_then(|rest| rest.split(" — ").next())
+        .unwrap_or_else(|| panic!("no usage of nuc gate: {gate}"));
+    assert!(synopsis.contains("--only <label>"), "{synopsis}");
+    let usage = stderr(&fixture.nuc(&["no-such-command"]));
+    assert!(usage.contains(&format!("| {synopsis} |")), "{usage}");
+}
+
 /// `nuc measure` writes its measures on the standard output, ending in `tokens <n>`, and exits 0;
 /// where it cannot read a transcript it exits 2, with nothing on the standard output.
 #[test]

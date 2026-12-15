@@ -210,11 +210,10 @@ Left open by the maintainer's answers of 2026-12-13; the first three are settled
 - A port of a script `nuc` does not port yet, such as the shell lint or the map script.
 - Moving this repository's own checks, such as the build, the parity, and the unrun lines, to
   declared checks. They stay in the runner's list and run as bash. The declared checks land with
-  one example declaration, on a test fixture. Cargo stays behind the build script, as
-  OPS-rust-stable-behind-scripts decides; a later change moves it, by an ADR that supersedes that
-  one. Ticket 10 declares the example in this repository and adds its step to CI; it decides the
-  step's conflict with OPS-rust-stable-behind-scripts with the maintainer, by an ADR that narrows
-  that one or by another example.
+  one example declaration, on a test fixture. Cargo stays behind the build script but for the
+  declared check of ticket 10, as OPS-rust-behind-scripts-or-declared decides. Ticket 10 declares
+  the example in this repository and adds its step to CI. OPS-rust-stable-behind-scripts, which
+  the successor replaced, had decided against that step.
 - CI: it keeps every script as a step of its own and runs no `nuc gate` as a gate.
 - The template's take-up of `nuc gate`; a finding about the template is drafted beside the ADRs.
 - A sandbox for a declared check.
@@ -234,7 +233,7 @@ file of `nuc`, the parity harness, and the shell:
 - ARCH-rules-hooks-and-command-plans, ARCH-rules-git-gate-runs-bash;
 - TEST-parity-corpus-from-v0-11, TEST-hook-scenarios-on-bash-hooks, TEST-fixtures-with-own-home,
   TEST-copies-keep-old-identifiers, TEST-template-tables-alone;
-- OPS-rust-stable-behind-scripts, OPS-coverage-names-unrun-lines,
+- OPS-rust-behind-scripts-or-declared, OPS-coverage-names-unrun-lines,
   OPS-dev-container-carries-and-reaches.
 
 Accepted on this branch, each proposed with this plan or a ticket of it:

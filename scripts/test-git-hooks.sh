@@ -9,9 +9,10 @@
 # at this repository's .githooks/, runs a real 'git commit' or 'git push' in it — the push goes to
 # a bare repository next to it — and asserts the exit code and, for a refused command, the key its
 # refusal ends in, never its wording (NUC-hooks-run-nuc §6): a normalization moves the citations
-# of the template's files, and nuc's messages keep theirs. A push case ships its own
-# scripts/check-all.sh, green or red, so the test decides what the hook finds; a needle that is no
-# key is that script's output or git's.
+# of the template's files, and nuc's messages keep theirs. The shims run 'nuc gate', which reads
+# the 'run' lines of scripts/check-all.sh. A case ships its own runner whose lines name stub
+# scripts, green or red, so the test decides what the hook finds; a needle that is no key is a
+# stub's output or git's.
 #
 # The hooks hand their work to nuc, so the test needs a released nuc on the PATH no older than the
 # minimum of this repository's nuc.toml, and refuses to run without it.
@@ -50,11 +51,14 @@ g() {
 
 # repo <name> — a fixture repository with one commit on main, the hooks and the Dev Container's
 # merge settings enabled after that commit, and a bare remote 'origin' to push to. Prints its path.
+# With a second argument 'unit', main carries the red self-test of 'unit' as well, committed
+# before the hooks.
 repo() {
   local dir="$work/$1"
   mkdir -p "$dir"
   git -C "${dir:?}" init -q -b main
   g "$dir" commit -q --allow-empty -m init
+  [[ "${2:-}" != unit ]] || unit "$dir" >/dev/null
   git -C "${dir:?}" config core.hooksPath "$HOOKS"
   git -C "${dir:?}" config merge.ff false
   git -C "${dir:?}" config pull.ff only
@@ -63,11 +67,27 @@ repo() {
   echo "$dir"
 }
 
-# checks <dir> <exit code> — give the fixture a scripts/check-all.sh that exits as told.
+# runner <dir> — write the fixture's scripts/check-all.sh, the list 'nuc gate' reads: a 'run'
+# line for each stub the fixture has, the documentation check under the label the shims name.
+runner() {
+  fixture "$1"
+  {
+    echo '#!/usr/bin/env bash'
+    [[ ! -f "$1/scripts/check-docs.sh" ]] \
+      || echo 'run "Documentation consistency" scripts/check-docs.sh'
+    [[ ! -f "$1/scripts/check-suite.sh" ]] || echo 'run "Checks" scripts/check-suite.sh'
+    [[ ! -f "$1/scripts/test-check-unit.sh" ]] \
+      || echo 'run "Unit self-test" scripts/test-check-unit.sh'
+  } > "$1/scripts/check-all.sh"
+}
+
+# checks <dir> <exit code> — give the fixture a check of the runner's list that exits as told.
 checks() {
   fixture "$1"
   mkdir -p "$1/scripts"
-  printf '#!/usr/bin/env bash\necho "check output for the test, args: $*"\nexit %s\n' "$2" > "$1/scripts/check-all.sh"
+  printf '#!/usr/bin/env bash\necho "check output for the test"\nexit %s\n' "$2" \
+    > "$1/scripts/check-suite.sh"
+  runner "$1"
 }
 
 # docs <dir> <exit code> — give the fixture a scripts/check-docs.sh that exits as told.
@@ -75,6 +95,21 @@ docs() {
   fixture "$1"
   mkdir -p "$1/scripts"
   printf '#!/usr/bin/env bash\necho "docs output for the test"\nexit %s\n' "$2" > "$1/scripts/check-docs.sh"
+  runner "$1"
+}
+
+# unit <dir> — commit on main, before the hooks, a red self-test whose one input is a script of
+# its own, both on the runner's list. 'nuc gate --changed' skips the self-test while a branch
+# leaves that input alone, and runs it, red, once a branch changes it; without --changed it runs.
+unit() {
+  fixture "$1"
+  mkdir -p "$1/scripts"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$1/scripts/check-unit.sh"
+  printf '#!/usr/bin/env bash\n# Inputs: scripts/check-unit.sh\necho "self-test output for the test"\nexit 1\n' \
+    > "$1/scripts/test-check-unit.sh"
+  runner "$1"
+  g "$1" add scripts
+  g "$1" commit -q -m unit
 }
 
 # expect <pass|refuse> <name> <dir> <needle> <git args...> — run the git command; a refused one
@@ -116,7 +151,6 @@ git -C "${d:?}" switch -q -c feature
 checks "$d" 1
 expect refuse "a push while the checks are red" "$d" "[hook/push-checks:red]" push -q origin feature
 expect refuse "the refusal shows the check output" "$d" "check output for the test" push -q origin feature
-expect refuse "the hook runs the checks with --changed" "$d" "args: --changed" push -q origin feature
 expect pass "a commit is not gated by the checks" "$d" "" commit -q --allow-empty -m x
 docs "$d" 1
 expect refuse "a commit on a branch while the documentation check is red" "$d" \
@@ -142,6 +176,17 @@ git -C "${d:?}" switch -q -c feature
 checks "$d" 0
 expect pass "a push while the checks are green" "$d" "" push -q origin feature
 
+# The push runs 'nuc gate --changed': a red self-test on main whose input the branch leaves alone
+# is skipped, and it runs, red, once the branch changes that input.
+d="$(repo changed unit)"
+git -C "${d:?}" switch -q -c feature
+checks "$d" 0
+expect pass "the hook runs the checks with --changed, which skips a self-test the branch left alone" \
+  "$d" "" push -q origin feature
+echo "# changed" >> "$d/scripts/check-unit.sh"
+expect refuse "a self-test whose input the branch changed runs, red" "$d" "self-test output for the test" \
+  push -q origin feature
+
 # A tree the checks passed on passes again without them: the committed check script reads its
 # verdict from outside the tree, so the same tree can turn red. A rework that keeps the tree, an
 # amend here, passes on the record; local changes, an untracked file, or a new tree run them.
@@ -151,7 +196,8 @@ git -C "${d:?}" switch -q -c feature
 mkdir -p "$d/scripts"
 # shellcheck disable=SC2016  # the command substitution is the fixture script's, not this one's
 printf '#!/usr/bin/env bash\necho "check output for the test"\nexit "$(cat "%s")"\n' "$work/verdict" \
-  > "$d/scripts/check-all.sh"
+  > "$d/scripts/check-suite.sh"
+runner "$d"
 g "$d" add scripts && g "$d" commit -q -m checks
 echo 0 > "$work/verdict"
 expect pass "a push of a clean tree while the checks are green" "$d" "" push -q origin feature
@@ -173,13 +219,14 @@ expect refuse "a new tree is checked again" "$d" "[hook/push-checks:red]" push -
 d="$(repo worktree)"
 git -C "${d:?}" worktree add -q "$work/worktree-linked" -b feature
 mkdir -p "$work/worktree-linked/scripts"
-cat > "$work/worktree-linked/scripts/check-all.sh" <<EOF
+cat > "$work/worktree-linked/scripts/check-suite.sh" <<EOF
 #!/usr/bin/env bash
 for v in \$(git rev-parse --local-env-vars); do
   [[ -v \$v ]] && { echo "leaked \$v"; exit 1; }
 done
 git init -q "$work/worktree-fixture" && git -C "$work/worktree-fixture" config hooktest.leak yes
 EOF
+runner "$work/worktree-linked"
 expect pass "a push from a linked worktree hands the checks no git environment" \
   "$work/worktree-linked" "" push -q origin feature
 check "a fixture the checks build in a linked worktree writes nothing into the pushed repository" \
@@ -259,12 +306,12 @@ d="$(repo detached)"
 git -C "${d:?}" checkout -q --detach
 expect pass "a commit on a detached HEAD is not on main" "$d" "" commit -q --allow-empty -m x
 
-# merging <name> <docs exit code> <checks exit code> — a fixture with documentation check and
-# check output as told, a branch 'feature' one commit ahead of main that a fast-forward could
-# take, and the branch 'topic' at main checked out.
+# merging <name> <docs exit code> <checks exit code> [unit] — a fixture with documentation check
+# and check output as told, a branch 'feature' one commit ahead of main that a fast-forward could
+# take, and the branch 'topic' at main checked out; 'unit' as for repo.
 merging() {
   local d
-  d="$(repo "$1")"
+  d="$(repo "$1" "${4:-}")"
   docs "$d" "$2"
   checks "$d" "$3"
   git -C "${d:?}" switch -q -c feature
@@ -305,11 +352,12 @@ expect pass "a feat/ branch moves forward by a fast-forward, which runs no hook"
 check "the feat/ branch stands at the branch it took up" \
   test "$(git -C "$d" rev-parse feat/x)" = "$(git -C "$d" rev-parse feature)"
 
-# conflict <name> <checks exit code> <branch> — a merge into the branch, created at main where it
-# is missing, stopped on a conflict, resolved and staged, with a green documentation check.
+# conflict <name> <checks exit code> <branch> [unit] — a merge into the branch, created at main
+# where it is missing, stopped on a conflict, resolved and staged, with a green documentation
+# check; 'unit' as for repo.
 conflict() {
   local d
-  d="$(merging "$1" 0 "$2")"
+  d="$(merging "$1" 0 "$2" "${4:-}")"
   fixture "$d"
   git -C "${d:?}" switch -q "$3" 2>/dev/null || git -C "${d:?}" switch -q -c "$3" main
   echo other > "$d/f"
@@ -324,8 +372,16 @@ conflict() {
 d="$(conflict conflict-red 1 topic)"
 expect refuse "concluding a conflicted merge while the checks are red" "$d" "[hook/merge-checks:red]" commit -q --no-edit
 
-d="$(conflict conflict-changed 1 topic)"
-expect refuse "concluding a conflicted merge runs the checks with --changed" "$d" "args: --changed" commit -q --no-edit
+# The conclusion of a conflicted merge runs 'nuc gate --changed': the red self-test on main whose
+# input the merge leaves alone is skipped, and the merge concludes; once the resolution changes
+# that input, the self-test runs, red.
+d="$(conflict conflict-changed 0 topic unit)"
+expect pass "concluding a conflicted merge runs the checks with --changed" "$d" "" commit -q --no-edit
+d="$(conflict conflict-changed-input 0 topic unit)"
+echo "# changed" >> "$d/scripts/check-unit.sh"
+g "$d" add scripts/check-unit.sh
+expect refuse "concluding a conflicted merge that changes a self-test's input runs it, red" "$d" \
+  "self-test output for the test" commit -q --no-edit
 
 d="$(conflict conflict-green 0 topic)"
 expect pass "concluding a conflicted merge while the checks are green" "$d" "" commit -q --no-edit

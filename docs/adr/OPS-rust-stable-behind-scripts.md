@@ -1,6 +1,6 @@
 # OPS-rust-stable-behind-scripts: Rust stable pinned in `rust-toolchain.toml`, cargo's build, test, fmt, and clippy behind `scripts/check-build.sh` on every platform of Q-4 as required checks, and the dependency audit behind `scripts/check-deps.sh`
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by OPS-rust-behind-scripts-or-declared
 - **Date:** 2026-11-05
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their jobs in `.github/workflows/checks.yml`, the `portability` job among them, the required checks of `CONTRIBUTING.md`, the ruleset on `main`, the benchmark workflow, and the Build, Test & Run section of `README.md`

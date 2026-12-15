@@ -22,9 +22,9 @@ name: Checks
 # (NUC-checks-are-bash §7); this workflow runs the self-test of each.
 #
 # The build job runs the toolchain's build, test, and lint, and the deps job the dependency audit
-# (OPS-rust-stable-behind-scripts); the parity job builds nuc for the parity harness
+# (OPS-rust-behind-scripts-or-declared); the parity job builds nuc for the parity harness
 # (TEST-parity-corpus-from-v0-11). The portability job runs the same build on Linux arm64, macOS,
-# and Windows, each a required check run (Q-4, OPS-rust-stable-behind-scripts).
+# and Windows, each a required check run (Q-4, OPS-rust-behind-scripts-or-declared).
 #
 # Every job is bounded by a timeout — a hung step would otherwise occupy a runner until the
 # platform's own six-hour limit — and every checkout runs with 'persist-credentials: false': the
@@ -289,7 +289,7 @@ jobs:
       - name: Check that no gate runs a build of the working tree
         run: bash scripts/check-gates.sh
 
-  # The toolchain's job (OPS-rust-stable-behind-scripts): the runner image ships rustup, which
+  # The toolchain's job (OPS-rust-behind-scripts-or-declared): the runner image ships rustup, which
   # installs the toolchain rust-toolchain.toml pins on the first cargo call.
   build:
     runs-on: ubuntu-latest
@@ -306,13 +306,17 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Format, lint, build, and test
         run: bash scripts/check-build.sh
+      # The check nuc.toml declares, run by its own words, as the rule checks/declared holds it;
+      # cargo reads the toolchain rust-toolchain.toml pins (OPS-rust-behind-scripts-or-declared).
+      - name: Rust formatting
+        run: cargo fmt --all --check
       # The release tooling under release/, with stub binaries; release-test.yml builds the real
       # ones (OPS-feature-in-hivevm-features).
       - name: Self-test the release tooling
         run: bash scripts/test-release.sh
 
   # The build of the build job on the other platforms of Q-4, one required check run per entry of
-  # the matrix (OPS-rust-stable-behind-scripts); fail-fast is off so that one red platform
+  # the matrix (OPS-rust-behind-scripts-or-declared); fail-fast is off so that one red platform
   # does not hide another. The runner images ship rustup, which installs the toolchain
   # rust-toolchain.toml pins; on Windows the script runs in the Git Bash the image ships.
   portability:
@@ -337,8 +341,8 @@ jobs:
         shell: bash
         run: bash scripts/check-build.sh
 
-  # The dependency audit (OPS-rust-stable-behind-scripts, Q-3): both tools are built from crates.io
-  # at the versions named here and fetch the RustSec advisory database.
+  # The dependency audit (OPS-rust-behind-scripts-or-declared, Q-3): both tools are built from
+  # crates.io at the versions named here and fetch the RustSec advisory database.
   deps:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -285,7 +285,7 @@ The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the tem
 unchanged and pins by their blobs from release v0.12.0 on
 ([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
-its template release.
+the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
 the shim has `nuc gate` run it from the root of the work tree, with git's local variables unset:
 `nuc gate --changed`, the list of `scripts/check-all.sh`, on the commit that concludes a conflicted

@@ -58,7 +58,8 @@ docs/ARCHITECTURE.md  # the system as it currently stands
 docs/adr/             # Architecture Decision Records (+ template): the template's NUC- base,
                       # held by its blob list NUC.blobs, and the project's own
 docs/plan/            # open work: feature specs and their tickets, deleted as they land
-scripts/check-all.sh  # runs the checks, sensors, and self-tests, as the hooks and CI do
+scripts/check-all.sh  # runs the checks, sensors, and self-tests; its list is what nuc gate runs
+                      # in the hooks, and CI runs each as a step
 scripts/check-*.sh    # checks: each fails on what breaks a rule
 scripts/sensor-*.sh   # sensors: report for the reviewer; sensor-repo-settings.sh,
                       # sensor-work-measures.sh, sensor-release-notes.sh, and
@@ -78,7 +79,7 @@ scripts/*.sh          # run by hand, steps 7 and 8 of the integration branches: 
                       # drop-merged-branch.sh
 .githooks/            # git hooks, the pinned shims of nuc: nothing lands on main locally; checks
                       # before a commit, a merge, and a push; their blob list nuc.blobs
-nuc.toml              # the minimum nuc the hooks need and the hook/ rules they run
+nuc.toml              # the minimum nuc the hooks need, the rules it runs, and the declared checks
 .github/workflows/    # checks.yml runs the checks, the build on every platform of Q-4 included;
                       # review-binding.yml reads each pull request's hand-off; release.yml
                       # publishes a release, release-test.yml tests what it runs; benchmark.yml
@@ -266,7 +267,15 @@ The hooks are the reference shims of `nuc`, the binary of
 [`hivevm/nuc-tools`](https://github.com/hivevm/nuc-tools), copied unchanged from the release that
 [`.githooks/nuc.blobs`](.githooks/nuc.blobs) names
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). Each hands its decision to
-`nuc hook <name>` and runs the checks where `nuc` answers that they run.
+`nuc hook <name>`, and where `nuc` answers that the checks run, `nuc gate` runs them: the list of
+[`scripts/check-all.sh`](scripts/check-all.sh), and after it the checks `nuc.toml` declares
+([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md)). `nuc gate` runs a
+script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the script and the
+libraries it sources are the template's of the release the tree carries, by their blobs. It leaves
+that script's self-test to CI, and runs every other script as bash
+([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). Here
+[`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
+self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.
 A hook needs `nuc` on the `PATH`, no older than the `minimum` of [`nuc.toml`](nuc.toml), whose
 `rules` turn on every `hook/` rule; a project removes none of them. The Dev Container installs
@@ -294,14 +303,15 @@ append conflicts.
 | Hook | Refuses | Bypassed by |
 |---|---|---|
 | `reference-transaction` | moving the local `main` to a commit `origin/main` lacks: by a commit, merge, cherry-pick, reset, or `git branch -f`. It lets through `git merge --ff-only origin/main`, a reset to it, `git fetch origin main:main`, a write of `main` where it already is, and a deletion. Needs git 2.28 or later. | running git without the hooks (`git -c core.hooksPath=/dev/null`), or moving `origin/main` by hand; not by `--no-verify` |
-| `pre-commit` | a commit on `main`; any other commit while `scripts/check-docs.sh` is red on the working tree; the conclusion of a conflicted merge on a `feat/` branch, and elsewhere while `scripts/check-all.sh --changed` is red | `--no-verify` |
-| `pre-merge-commit` | a merge on `main` or on a `feat/` branch; a merge into any other branch while `scripts/check-docs.sh` is red | `--no-verify` |
-| `pre-push` | a push to the remote's `main`, a deletion included; any other push while `scripts/check-all.sh --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
+| `pre-commit` | a commit on `main`; any other commit while `nuc gate --only "Documentation consistency"` is red on the working tree; the conclusion of a conflicted merge on a `feat/` branch, and elsewhere while `nuc gate --changed` is red | `--no-verify` |
+| `pre-merge-commit` | a merge on `main` or on a `feat/` branch; a merge into any other branch while `nuc gate --only "Documentation consistency"` is red | `--no-verify` |
+| `pre-push` | a push to the remote's `main`, a deletion included; any other push while `nuc gate --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
 
-With `--changed`, the self-tests of what the branch left untouched since `main` are skipped; CI runs
-every one before anything reaches `main`. Outside CI, the parity harness leaves its comparison out
-of a change to documentation it does not read: under `docs/` or a `*.md` at the top, but not
-`docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
+With `--changed`, the self-tests of what the branch left untouched since `main` are skipped, and
+so is the self-test of each script `nuc gate` runs in-process, which it reports as skipped with CI
+named; CI runs every one before anything reaches `main`. Outside CI, the parity harness leaves its
+comparison out of a change to documentation it does not read: under `docs/` or a `*.md` at the
+top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
 [`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1` runs it, and CI runs
 every shard on every pull request. A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
