@@ -99,7 +99,7 @@ bash.
      (clause 8). Such are a `nuc.toml` that is unreadable, a minimum above the running `nuc`, and
      an unknown rule. Each fails closed, and no script falls back to bash for it.
    - A script with a rule that `nuc` leaves to the bash
-     ([ARCH-rules-need-only-git](ARCH-rules-need-only-git.md)) never runs in-process.
+     ([ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md)) never runs in-process.
 3. **As bash.** `nuc gate` runs every other `run` line as `scripts/check-all.sh` does: the script
    by bash with its arguments, from the root of the repository.
 4. **The self-tests.** The self-test of a script `scripts/<name>.sh` is `scripts/test-<name>.sh`.
@@ -149,7 +149,8 @@ bash.
 10. **Parity.** The parity harness must compare `nuc gate` with `scripts/check-all.sh` of each
     template release of the corpus, on fixture repositories. The exit code and the result of each
     check must agree. A self-test `nuc gate` leaves to CI agrees where the runner's run of it
-    passes. The wording, the order of the lines, and the timings may differ.
+    passes, or where the runner skips it in changed mode. The wording, the order of the lines, and
+    the timings may differ.
 11. **The narrowings.** This ADR narrows the base as follows:
     - clause 1: a script `nuc` ports runs in the local gate as `nuc`, not as bash;
     - clause 2: the self-test of such a script runs in CI, not before its script in the local gate;
