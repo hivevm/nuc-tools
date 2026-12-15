@@ -73,7 +73,8 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
         root.as_ref()
             .is_some_and(|root| root.join(script).is_file())
     };
-    let runner = runner(root.as_deref());
+    // Without a work tree there is no runner, and no check script either.
+    let runner = root.as_deref().map_or(Ok(None), runner);
     let state = hook::Commit {
         branch: git::probe(&dir, &["symbolic-ref", "--short", "-q", "HEAD"])?
             .map(|branch| line(&branch).to_owned()),
@@ -88,13 +89,10 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
     carry_out(decide(&state, &is_on(&on)))
 }
 
-/// The runner's bytes, read through the tree so that no read leaves the repository (Q-12): none
-/// where there is no work tree or the runner is no file, as `-f` finds it; why where it cannot be
+/// The runner's bytes in the work tree at `root`, read through the tree so that no read leaves the
+/// repository (Q-12): none where the runner is no file, as `-f` finds it; why where it cannot be
 /// read, one that resolves outside the repository included.
-fn runner(root: Option<&Path>) -> Result<Option<Vec<u8>>, String> {
-    let Some(root) = root else {
-        return Ok(None);
-    };
+fn runner(root: &Path) -> Result<Option<Vec<u8>>, String> {
     let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(gate::RUNNER));
     if !tree.is_file_inside(&path)? {
         return Ok(None);

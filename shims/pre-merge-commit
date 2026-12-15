@@ -6,9 +6,10 @@
 #
 # nuc refuses a merge on main, and from template release v0.11.0 on a feat/ branch, and answers 3
 # on a merge into any other branch whose repository has scripts/check-docs.sh and whose runner
-# lists it: the shim then runs 'nuc gate --only "Documentation consistency"' on the merged tree,
-# from the root of the work tree with the variables git hands a hook unset, and refuses while it is
-# red or cannot run, a nuc that knows no 'nuc gate' included. Every answer but 0 and 3 refuses, a
+# lists it: the shim then runs 'nuc gate --only "Documentation consistency" --verbose', which shows
+# all the check prints, as the bash hook did, on the merged tree, from the root of the work tree
+# with the variables git hands a hook unset, and refuses while it is red or cannot run, a nuc that
+# knows no 'nuc gate' included. Every answer but 0 and 3 refuses, a
 # panic's 101 and a code a later nuc adds included. Without nuc on the PATH it refuses and names
 # where to install it.
 #
@@ -42,7 +43,7 @@ fi
 # shellcheck disable=SC2046 # one variable name per word
 unset $(git rev-parse --local-env-vars)
 
-if ! (cd "$root" && nuc gate --only "Documentation consistency"); then
+if ! (cd "$root" && nuc gate --only "Documentation consistency" --verbose); then
   echo >&2
   echo "pre-merge-commit: refused — the documentation check is red on the merge, and it passes before a branch takes up another (NUC-checks-are-bash §6). git merge --abort, fix it on the merged branch, then merge again. [hook/merge-docs:red]" >&2
   exit 1

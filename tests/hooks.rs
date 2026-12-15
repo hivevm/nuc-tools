@@ -2142,7 +2142,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// Verifies: API-hook-contract-runs-gate
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
-    let docs = "gate|--only|Documentation consistency|";
+    let docs = "gate|--only|Documentation consistency|--verbose|";
     for (hook, answer, gate) in [
         ("pre-commit", 3, Some("gate|--changed|")),
         ("pre-commit", 4, Some(docs)),
@@ -2253,7 +2253,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// which `nuc hook` does not read (Q-12).
 /// Verifies: API-hook-contract-runs-gate, G-2, Q-1, Q-12
 #[test]
-fn pre_commit_answers_0_in_place_of_4_without_the_label_or_the_runner() {
+fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_carries_it() {
     let listed = "run \"Documentation consistency\" scripts/check-docs.sh\n";
     for (case, text, answers) in [
         ("listed", Some(listed), (Some(4), Some(3))),
@@ -2364,7 +2364,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let out = untimed(&both(&output));
     assert!(output.status.success(), "{out}");
     assert!(
-        out.contains("ok: Documentation consistency (N s) — nuc check passed")
+        out.contains("==> Documentation consistency (N s)\nnuc check passed")
             && !out.contains("Documentation self-test"),
         "{out}"
     );
@@ -2436,7 +2436,7 @@ fn a_partial_commit_hands_the_check_no_temporary_index() {
     );
     assert!(output.status.success(), "{}", both(&output));
     assert!(
-        both(&output).contains(&format!("— index: unset {}", before.trim_end())),
+        both(&output).contains(&format!("\nindex: unset {}\n", before.trim_end())),
         "{}",
         both(&output)
     );
@@ -2451,7 +2451,7 @@ fn a_partial_commit_hands_the_check_no_temporary_index() {
     assert!(output.status.success(), "{}", both(&output));
     assert!(
         before.starts_with("100644 ")
-            && both(&output).contains(&format!("— index: unset {}", before.trim_end())),
+            && both(&output).contains(&format!("\nindex: unset {}\n", before.trim_end())),
         "{}",
         both(&output)
     );

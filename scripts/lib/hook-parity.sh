@@ -106,10 +106,12 @@ hp_checks() {
 }
 
 # hp_docs <dir> <exit code> — give the fixture a scripts/check-docs.sh on its runner's list that
-# exits as told.
+# prints two lines and exits as told: the bash hook shows both where it runs the check itself, so a
+# shim that showed only the last line of a pass would differ.
 hp_docs() {
   mkdir -p "$1/scripts"
-  printf '#!/usr/bin/env bash\necho "docs output for the test"\nexit %s\n' "$2" > "$1/scripts/check-docs.sh"
+  printf '#!/usr/bin/env bash\necho "docs output for the test: first"\necho "docs output for the test"\nexit %s\n' \
+    "$2" > "$1/scripts/check-docs.sh"
   hp_runner "$1"
 }
 

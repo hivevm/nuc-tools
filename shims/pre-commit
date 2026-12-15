@@ -8,11 +8,11 @@
 # on a feat/ branch. It answers 3 on the commit that concludes a conflicted merge on any other
 # branch: the shim then runs 'nuc gate --changed', the list of scripts/check-all.sh. From v0.9.0 it
 # answers 4 on every other commit off main whose runner lists the documentation check: the shim
-# then runs 'nuc gate --only "Documentation consistency"'. Either runs from the root of the work
-# tree with the variables git hands a hook unset, and the shim refuses while it is red or cannot
-# run, a nuc that knows no 'nuc gate' included. Every answer but 0, 3, and 4 refuses, a panic's 101
-# and a code a later nuc adds included. Without nuc on the PATH it refuses and names where to
-# install it.
+# then runs 'nuc gate --only "Documentation consistency" --verbose', which shows all the check
+# prints, as the bash hook did. Either runs from the root of the work tree with the variables git
+# hands a hook unset, and the shim refuses while it is red or cannot run, a nuc that knows no 'nuc
+# gate' included. Every answer but 0, 3, and 4 refuses, a panic's 101 and a code a later nuc adds
+# included. Without nuc on the PATH it refuses and names where to install it.
 #
 # POSIX sh, so that git for Windows runs it with the sh it bundles. Bypassable with
 # 'git commit --no-verify'; NUC-main-only-via-pr §6 says who may.
@@ -45,7 +45,7 @@ fi
 unset $(git rev-parse --local-env-vars)
 
 if [ "$answer" = 4 ]; then
-  if ! (cd "$root" && nuc gate --only "Documentation consistency"); then
+  if ! (cd "$root" && nuc gate --only "Documentation consistency" --verbose); then
     echo >&2
     echo "pre-commit: refused — the documentation check is red, and the checks pass before a commit (NUC-checks-are-bash §6). It reads the working tree, so fix what it names there, staged or not, then commit again. [hook/commit-docs:red]" >&2
     exit 1

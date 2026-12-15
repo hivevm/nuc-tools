@@ -96,9 +96,8 @@ pub const PUSH_CHECKS: HookRule = HookRule {
     reasons: &[],
     explain: "the checks pass before anything is pushed (NUC-checks-are-bash §6), so the pre-push \
               hook has nuc gate --changed run the checks of scripts/check-all.sh before a push \
-              that sends a ref, unless \
-              they passed before on the clean tree it pushes, and refuses the push while they \
-              are red",
+              that sends a ref, unless they passed before on the clean tree it pushes, and \
+              refuses the push while they are red",
 };
 
 /// The refusal of a move of the local `main` to a commit `origin/main` lacks.
@@ -676,6 +675,7 @@ mod tests {
             "run \"Documentation consistency\" scripts/check-docs.sh",
             "echo none\n",
         ] {
+            assert!(gate::read_list(text.as_bytes()).is_err(), "{text}");
             assert!(listed(text), "a list nuc gate cannot read: {text}");
         }
         assert!(

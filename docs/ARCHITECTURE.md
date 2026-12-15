@@ -127,11 +127,11 @@ golden path and the test pattern an agent copies from are named here.
   the shell reads in `shell::hook`, which finds each hook in its one table `HOOKS`, and holds the
   `hook/` rules, `hook::ALL`, which `nuc check` knows and runs never. The reference shims under
   `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and have `nuc gate` run the hook's
-  check where it answers 3, `--changed` for the list or `--only "Documentation consistency"` for
-  the documentation check, and that check where `pre-commit` answers 4; `nuc hook` answers that the
-  documentation check runs only where `hook::lists_docs` finds the label on a line of the runner's
-  list, which `shell::hook` reads through the `Tree`. Each refusal of a shim's own ends in its key,
-  `shim/<hook>` or the `hook/` rule of a red check
+  check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
+  --verbose` for the documentation check, and that check where `pre-commit` answers 4; `nuc hook`
+  answers that the documentation check runs only where `hook::lists_docs` finds the label on a
+  line of the runner's list, which `shell::hook` reads through the `Tree`. Each refusal of a shim's
+  own ends in its key, `shim/<hook>` or the `hook/` rule of a red check
   ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The hooks of every
   release from v0.11.0 on decide alike, so none reads the README's release, and a tree of an
   earlier release is decided as v0.11.0. A hook's function returns an answer, not a rule's outcome
