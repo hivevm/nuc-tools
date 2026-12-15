@@ -1,6 +1,6 @@
 # SEC-gate-runs-declared-commands: `nuc gate` alone executes repository content: the scripts of `scripts/check-all.sh` it does not port and the checks `nuc.toml` declares as argument vectors, each spawned directly and never through `sh -c`, on the user's call only
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, and the canary tests of Q-7
@@ -9,7 +9,8 @@
 ## Context
 
 Q-7 forbids `nuc` to execute repository content, and *Threats* names it among what the system
-must never do. The constraints name the git CLI as the only runtime dependency. Every command of
+must never do. The constraints name the git CLI as the runtime dependency of `nuc`. Besides git,
+they let `nuc gate` alone spawn bash and the programs of the declared checks. Every command of
 `nuc` keeps both today: it spawns git alone, with command-running configuration neutralized
 ([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md),
 [SEC-repository-commands-neutralized-in-submodules](SEC-repository-commands-neutralized-in-submodules.md)).
@@ -27,7 +28,7 @@ the branch carries. The contributor who commits or pushes on a branch already ru
 branch's scripts say. `nuc gate` moves that execution from the shim into `nuc`. It adds no actor
 and no boundary: the trust is the contributor's in the branch they work on. CI runs no `nuc gate`.
 It runs each script as a step of its own, and
-[SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) keeps a gate off `nuc` there.
+[SEC-gates-switch-per-check §5](SEC-gates-switch-per-check.md) keeps a gate off `nuc` there.
 
 A shell would add one more interpreter of repository content: quoting, expansion, and redirection
 the declared text could use to do what no reviewer reads as a check. An argument vector, spawned
@@ -59,6 +60,8 @@ on the call of a user or a shim. It executes the scripts of
 
 1. **One command.** `nuc gate` is the only command of `nuc` that spawns a process other than git.
    Every other command spawns git alone and executes no repository content.
+   [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md), which supersedes
+   [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md), records this exception for `src/`.
 2. **What it executes.** `nuc gate` executes two things:
    - each `run` line of `scripts/check-all.sh` it does not run in-process, as `bash`, the script,
      and the line's arguments;
@@ -90,7 +93,9 @@ on the call of a user or a shim. It executes the scripts of
    it today.
    - No gate runs `nuc gate` in CI. No job of `checks.yml` runs it as a check of the change.
    - The parity harness and the tests run the `nuc gate` being built on fixtures, as
-     [SEC-gates-run-released-nuc §5](SEC-gates-run-released-nuc.md) lets them run the build.
+     [SEC-gates-switch-per-check §5](SEC-gates-switch-per-check.md) lets them run the build. Its
+     proposed successor [SEC-gates-switch-per-check](SEC-gates-switch-per-check.md) keeps that
+     clause.
 8. **The fourth list.** Each declared check must stand as the `run` of a step of a job of
    `checks.yml`, with the same program and arguments. A rule of `nuc` fails where one does not.
    - A `run` matches where it is one line whose words, split at spaces, equal the vector.
@@ -102,8 +107,8 @@ on the call of a user or a shim. It executes the scripts of
 
 **Out of scope:**
 
-- the keys and the syntax that declare a check in `nuc.toml`, which a superseding ADR of the
-  contract of `nuc.toml` decides;
+- the keys and the syntax that declare a check in `nuc.toml`, which the proposed
+  [API-command-line-declares-checks](API-command-line-declares-checks.md) decides;
 - the wording of the specification's change, which is the maintainer's;
 - a sandbox for a declared check, such as a namespace without network.
 
@@ -127,7 +132,7 @@ None.
 - **Trust only checks under a path `nuc` pins, such as `scripts/`.** A path pins nothing: a branch
   that changes a declared check changes the script as easily.
 - **Run the declared checks in CI by `nuc gate`.** One list for both, but CI would judge a change
-  by repository content run through `nuc`, which SEC-gates-run-released-nuc §5 keeps off.
+  by repository content run through `nuc`, which SEC-gates-switch-per-check §5 keeps off.
 - **A list compared with `scripts/check-all.sh` in place of `checks.yml`.** `scripts/check-all.sh`
   runs scripts only. A declared check that is no script has no line there to match.
 
@@ -166,8 +171,8 @@ None.
   that limit.
 - Negative: a declared check and its step in `checks.yml` are two places for one command, held
   together by a rule.
-- Follow-ups: the superseding ADR of the contract of `nuc.toml`; the specification's change of
-  Q-7, Q-8, Q-10, Q-11, and the constraint; whether a later declared check gets a sandbox.
+- Follow-ups: the acceptance of API-command-line-declares-checks and SEC-gates-switch-per-check;
+  whether a later declared check gets a sandbox.
 
 ## Enforcement
 

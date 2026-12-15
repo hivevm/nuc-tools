@@ -4,6 +4,17 @@
 # Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensor-cores-ask-the-shell
 # Verifies: API-branch-commands-keep-remote-hooks
+# Verifies: API-gate-runs-check-all-list
+#
+# The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
+# outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
+# no ASCII among them, committed or not, on a branch or on a main ahead of origin/main, leaves the
+# comparison out, names why, and passes; under CI, with PARITY_ALWAYS, with an option, on main at
+# its merge base, without a merge base, with no path changed, and with a change to src/,
+# tests/parity/, tests/tables.blobs, the harness, its libraries, the Cargo files, README.md, a *.md
+# below the top outside docs/, docs/adr/, docs/GLOSSARY.md, AGENTS.md, each path the harness reads
+# from this repository as '$ROOT/<path>', or a file removed under src/, the run goes on to read its
+# table. The guard of those reads fails on a read under docs/ the run would leave out.
 #
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
@@ -36,7 +47,22 @@
 # states a subcommand of nuc branch and its script leave line by line, and run the scenarios on a
 # tree that has the script, built once and copied for both sides, with a nuc that runs the script
 # itself, which passes, and one that does nothing, which differs; a tree without the script runs
-# none, and a state that is no scenario exits 2. The pin cases pass a pin of a
+# none, and a state that is no scenario exits 2.
+# The gate cases compare the summaries of the runner and of nuc gate through '--gate-compare', by
+# the labels of the runner's list: the same result of each check passes, and so does a self-test
+# nuc gate leaves to CI where the runner passes or skips it in changed mode, as does a sensor both
+# fail; a self-test left to CI that the runner fails, a check or a sensor left to CI, a skip as
+# unchanged of a check the runner runs, a check passed where the runner fails it, an exit that
+# differs or is 2, a label shown twice or not at all, a check or a FAILED entry the list lacks,
+# and a list that names a label twice each fail. Then they run the scenarios through
+# '--gate-scenarios' on a tree whose runner is this repository's, its list cut to three lines,
+# with a stand-in nuc: one that runs the runner, its streams swapped, passes, on every row, and
+# leaves the tree as its HEAD has it; one that passes every line fails and names the scenario and
+# the check. A tree without the runner runs none; a row that names a tree the corpus lacks fails,
+# also in a shard that runs no scenario, and so do a scenario whose runner fails other labels than
+# its row names, one whose nuc gate leaves to CI no label the row names for it, one with --changed
+# whose runner skips nothing, and one whose edit does not apply; a malformed row, an
+# unknown function, and a name used twice exit 2. The pin cases pass a pin of a
 # copied fixture table that the tag of a template tree bears out, and fail one the tag does not, one
 # whose tag cannot be read, and one without a template tree, and exit 2 on a malformed or missing
 # list of pins. The shard cases cut the comparisons, tree by tree in the order of the corpus, into
@@ -63,7 +89,7 @@
 # the scenarios and their coverage, and a run with no other tree fails. The bound of the hooks nuc
 # ports is v0.11.1 by default, and the scenario of the defaults runs on the newest tree left in.
 #
-# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/ scripts/drop-merged-branch.sh
+# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/ scripts/drop-merged-branch.sh scripts/check-all.sh
 #
 # Usage:
 #     scripts/test-check-parity.sh
@@ -97,7 +123,7 @@ bash_out() {
 }
 
 # keyed — each finding line of the standard input ending in a key of its rule, as nuc writes it
-# (API-command-line-with-sense), unless it ends in one already; the rule is the first
+# (API-command-line-declares-checks), unless it ends in one already; the rule is the first
 # '<area>/<name>' between ': ' and ': '.
 keyed() {
   awk '!/ \[[a-z]+\/[a-z0-9-]+:[a-z]+\]$/ && match($0, /: [a-z]+\/[a-z0-9-]+: /) {
@@ -149,6 +175,122 @@ else
   echo "FAIL: a root given as a first argument (expected exit 2 naming it, exit $rc)" >&2
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
 fi
+
+# --- cases: the run of scripts/check-all.sh on a change that is documentation alone ---------
+
+# local_repo <name> — a repository whose main holds docs/a.md, src/lib.rs, and README.md, on a
+# branch 'work' off main, printed as its path.
+local_repo() {
+  local dir="$work/local-$1"
+  mkdir -p "$dir/docs" "$dir/src"
+  echo a > "$dir/docs/a.md"; echo b > "$dir/src/lib.rs"; echo r > "$dir/README.md"
+  git -C "$dir" init -q -b main
+  git -C "$dir" add -A
+  git -C "$dir" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m base
+  git -C "$dir" switch -q -c work
+  echo "$dir"
+}
+# local_run <dir> [args...] — the harness on the repository, as scripts/check-all.sh runs it
+# outside CI, with the assignments of WITH, such as CI=true, in its environment.
+# shellcheck disable=SC2086,SC2317,SC2329 # WITH holds one assignment per word; run through check
+local_run() { local dir="$1"; shift; env -u CI -u PARITY_ALWAYS ${WITH:-} bash "$HARNESS" --root "$dir" "$@"; }
+# skips <paths> <dir> [args...] — the run passes and names the comparison left out, its paths
+# counted, and who runs it.
+# shellcheck disable=SC2317,SC2329 # run through check
+skips() {
+  local n="$1" out; shift
+  out="$(local_run "$@" 2>&1)" \
+    && [[ "$out" == "Parity: skipped — the change is documentation the comparison does not read, $n path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it"* ]]
+}
+# compares <dir> [args...] — the run goes on to the comparison: it reads its table, which the
+# repository lacks, or holds as the line 'changed' where a case changed it, and fails on it.
+# shellcheck disable=SC2317,SC2329 # run through check
+compares() {
+  local out rc
+  out="$(local_run "$@" 2>&1)"; rc=$?
+  ((rc != 0)) && [[ "$out" != *skipped* ]] && [[ "$out" == *"/tests/parity/normalize.tsv: unreadable"* \
+    || "$out" == *"/tests/parity/normalize.tsv: the row 'changed' is not "* ]]
+}
+
+d="$(local_repo docs)"
+echo changed >> "$d/docs/a.md"
+mkdir -p "$d/docs/new dir"; echo n > "$d/docs/new dir/ä b.md"; echo n > "$d/NOTES.md"
+check "a change to docs/ and a *.md at the top leaves the comparison out, outside CI" skips 3 "$d"
+git -C "$d" add -A
+git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m docs
+check "a committed change to docs/ leaves the comparison out" skips 3 "$d"
+WITH=CI=true check "under CI, a change to docs/ alone runs the comparison" compares "$d"
+WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison on a change to docs/ alone" compares "$d"
+check "an option, as CI's --shard, runs the comparison on a change to docs/ alone" compares "$d" --no-hooks
+git -C "$d" switch -q main
+echo changed >> "$d/docs/a.md"
+check "on main at its merge base, a change to docs/ alone runs the comparison" compares "$d"
+# A main ahead of origin/main by a commit to docs/ alone, and a change to docs/ beside it.
+git -C "$d" update-ref refs/remotes/origin/main main
+git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -am docs
+echo again >> "$d/docs/a.md"
+check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
+
+for path in src/lib.rs src/new.rs tests/parity/corpus.toml tests/tables.blobs \
+  scripts/check-parity.sh scripts/lib/git.sh Cargo.toml Cargo.lock README.md tests/parity/x.md \
+  docs.md/x docs/adr/X.md docs/adr/README.md docs/GLOSSARY.md AGENTS.md; do
+  d="$(local_repo "path-${path//[\/.]/-}")"
+  echo changed >> "$d/docs/a.md"
+  mkdir -p "$d/$(dirname "$path")"; echo changed >> "$d/$path"
+  check "a change to $path beside docs/ runs the comparison" compares "$d"
+done
+# Each path the harness, its libraries, or its scenarios read from this repository as
+# '$ROOT/<path>' or '${ROOT}/<path>', in scripts/check-parity.sh, scripts/lib/*.sh, and
+# tests/parity/*.sh, runs the comparison where it changes: a scenario that reads another document
+# of this repository so fails here until docs_only of the harness runs the comparison on it. A
+# read written otherwise, such as '$PWD/<path>' or a path relative to the root, is not seen.
+#
+# root_reads — the paths the standard input reads as '$ROOT/<path>' or '${ROOT}/<path>', outside
+# comment lines, each once: a '*' read as 'x', and a path that ends in '/', where a variable, a
+# glob, or a brace follows, as a file 'x' in it.
+root_reads() {
+  grep -v '^[[:space:]]*#' | grep -oE '\$\{?ROOT\}?"?/[A-Za-z0-9_.*/-]+' \
+    | sed -E 's|^[^/]*/||; s|\*|x|g; s|/$|/x|' | sort -u
+}
+# guard_case <path> — a change that writes the path in a fixture beside main runs the comparison;
+# a write that fails, or that leaves the fixture unchanged, fails the case.
+# shellcheck disable=SC2317,SC2329 # run through check
+guard_case() {
+  local d
+  d="$(local_repo "read-${1//[\/.]/-}")"
+  { mkdir -p "$d/$(dirname "$1")" && echo changed >> "$d/$1"; } 2> /dev/null \
+    || { echo "guard: '$1' cannot be written in a fixture" >&2; return 1; }
+  [[ -n "$(git -C "$d" status --porcelain --untracked-files=all)" ]] \
+    || { echo "guard: writing '$1' changes nothing in a fixture" >&2; return 1; }
+  compares "$d"
+}
+# shellcheck disable=SC2317,SC2329 # run through check
+guard_catches() { ! guard_case "$1" 2> /dev/null; }
+# shellcheck disable=SC2016 # the sample is shell text to read, not to run
+sample="$(printf '%s\n' 'cp "$ROOT"/docs/guide/$name x' 'cp "${ROOT}/CHANGELOG.md" y' \
+  '  # cp "$ROOT/docs/skip.md" z' | root_reads)"
+check "the guard reads a path before a variable as a file in its directory, and \${ROOT}" \
+  test "$sample" == $'CHANGELOG.md\ndocs/guide/x'
+check "the guard fails on a read under docs/ that the run leaves out" guard_catches docs/guide/x
+mapfile -t reads < <(cat "$ROOT/scripts/check-parity.sh" "$ROOT"/scripts/lib/*.sh "$ROOT"/tests/parity/*.sh \
+  | root_reads)
+# read_found <path>... — whether the guard found each path among the reads.
+# shellcheck disable=SC2317,SC2329 # run through check
+read_found() { local p; for p; do [[ " ${reads[*]} " == *" $p "* ]] || return 1; done; }
+check "the guard finds the reads of docs/adr/*.md, AGENTS.md, and docs/GLOSSARY.md" \
+  read_found docs/adr/x.md AGENTS.md docs/GLOSSARY.md
+for path in "${reads[@]}"; do
+  check "a change to $path, which the harness reads, runs the comparison" guard_case "$path"
+done
+d="$(local_repo removed)"
+git -C "$d" rm -q src/lib.rs
+check "a file removed under src/ runs the comparison" compares "$d"
+d="$(local_repo none)"
+check "a branch that changes nothing runs the comparison" compares "$d"
+d="$(local_repo unrelated)"
+git -C "$d" switch -q --orphan lone
+mkdir -p "$d/docs"; echo n > "$d/docs/b.md"
+check "a branch without a merge base with main runs the comparison" compares "$d"
 
 # --- cases: one pair ----------------------------------------------------------------------
 
@@ -468,6 +610,140 @@ QUOTED="README.md: broken relative link -> 'q: docs/links: z'"
 expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
   compare "$(bash_out quoted "$QUOTED")" 1 "$(nuc_out quoted "README.md: docs/links: ${QUOTED#README.md: }")" 1
 
+# --- cases: the gate scenarios ------------------------------------------------------------
+
+# nuc gate against the runner (API-gate-runs-check-all-list §10): the results of one run of each
+# compared through '--gate-compare', by the labels of the runner's list.
+# shellcheck disable=SC2317,SC2329 # run through expect
+gate_pair() { bash "$HARNESS" --gate-compare "$@"; }
+# gate_says <name> <lines...> — a summary as a side prints it, printed as its path.
+gate_says() { local f="$work/gc-$1"; shift; printf '%s\n' "$@" > "$f"; echo "$f"; }
+printf '%s\n' 'run "A self-test" scripts/test-a.sh' 'run "A" scripts/a.sh' \
+  'run "S" scripts/sensor-s.sh' > "$work/gc-runner.sh"
+GR="$work/gc-runner.sh" SUM="Slowest: A, 1 s; the run took 2 s."
+PASSES="$(gate_says passes 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
+TO_CI="$(gate_says to-ci 'ok: A self-test — skipped — nuc gate runs scripts/a.sh in-process; CI runs it' 'ok: A (0 s) — nuc check passed' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
+UNCHANGED_SKIP='ok: A self-test — skipped — neither it nor its inputs changed against main; CI runs it'
+SKIPS="$(gate_says skips "$UNCHANGED_SKIP" 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
+TEST_FAILS="$(gate_says test-fails 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' '==> A self-test (1 s)' 'FAIL: a case' '' "$SUM" 'FAILED:' '  - A self-test')"
+A_FAILS="$(gate_says a-fails 'ok: A self-test (1 s) — passed' 'sensor: S (0 s) — head' '' '==> A (1 s)' '  - a finding' '' "$SUM" 'FAILED:' '  - A')"
+expect pass "a run with the same result of each check passes" "" gate_pair "$GR" "$PASSES" 0 "$PASSES" 0
+expect pass "a self-test nuc gate leaves to CI agrees where the runner's run of it passes" "" \
+  gate_pair "$GR" "$PASSES" 0 "$TO_CI" 0
+expect pass "a self-test nuc gate leaves to CI agrees where the runner skips it in changed mode" "" \
+  gate_pair "$GR" "$SKIPS" 0 "$TO_CI" 0
+expect fail "a self-test nuc gate leaves to CI where the runner's run of it fails is a difference" \
+  "'A self-test': the runner failed, nuc gate left it to CI" gate_pair "$GR" "$TEST_FAILS" 1 "$TO_CI" 0
+expect fail "a check that is no self-test nuc gate leaves to CI is a difference" \
+  "'A': the runner passed, nuc gate left it to CI" gate_pair "$GR" "$PASSES" 0 \
+  "$(gate_says check-to-ci 'ok: A self-test (1 s) — passed' 'ok: A — skipped — x; CI runs it' 'sensor: S (0 s) — head' '' 'All checks passed.')" 0
+expect fail "a sensor nuc gate leaves to CI is a difference" "'S': the runner passed, nuc gate left it to CI" \
+  gate_pair "$GR" "$PASSES" 0 \
+  "$(gate_says sensor-to-ci 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'sensor: S — skipped — x; CI runs it' '' 'All checks passed.')" 0
+expect fail "a self-test nuc gate skips as unchanged where the runner runs it is a difference" \
+  "'A self-test': the runner passed, nuc gate skipped" gate_pair "$GR" "$PASSES" 0 "$SKIPS" 0
+expect fail "a check nuc gate passes where the runner fails it is a difference" \
+  "'A': the runner failed, nuc gate passed" gate_pair "$GR" "$A_FAILS" 1 "$PASSES" 0
+expect fail "an exit that differs is a difference" "the runner exited 1, nuc gate 0" \
+  gate_pair "$GR" "$A_FAILS" 1 "$PASSES" 0
+expect fail "an exit of 2 from nuc gate is a difference" "nuc gate could not decide (exit 2): nuc gate: x" \
+  gate_pair "$GR" "$PASSES" 0 "$(gate_says two 'nuc gate: x')" 2
+expect fail "a check nuc gate shows no result of is a difference" "'A': the runner passed, nuc gate showed no result" \
+  gate_pair "$GR" "$PASSES" 0 "$(gate_says drops 'ok: A self-test (1 s) — passed' 'sensor: S (0 s) — head' '' 'All checks passed.')" 0
+expect fail "a check nuc gate shows that the list lacks is a difference" "nuc gate shows a check the list lacks: ok: B (0 s)" \
+  gate_pair "$GR" "$PASSES" 0 "$(gate_says adds 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'ok: B (0 s)' 'sensor: S (0 s) — head' '' 'All checks passed.')" 0
+expect fail "a failed check nuc gate names that the list lacks is a difference" "nuc gate shows a check the list lacks:   - B" \
+  gate_pair "$GR" "$A_FAILS" 1 "$(gate_says adds-failed 'ok: A self-test (1 s) — passed' 'sensor: S (0 s) — head' '' 'FAILED:' '  - A' '  - B')" 1
+expect fail "a check nuc gate shows twice is a difference" "'A': the runner passed, nuc gate showed it twice" \
+  gate_pair "$GR" "$PASSES" 0 "$(gate_says twice 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' 'All checks passed.')" 0
+printf '%s\n' 'run "A" scripts/a.sh' 'run "A" scripts/b.sh' > "$work/gc-twice.sh"
+expect fail "a list that names a label twice is a difference" "the runner's list names the label 'A' twice" \
+  gate_pair "$work/gc-twice.sh" "$PASSES" 0 "$PASSES" 0
+S_FAILS="$(gate_says s-fails 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' '' '==> S (0 s)' 'head' '' 'FAILED:' '  - S')"
+expect pass "a sensor that fails on both sides agrees, its exit not compared" "" \
+  gate_pair "$GR" "$S_FAILS" 1 "$S_FAILS" 1
+expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
+  gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
+
+# The scenarios run on a tree with this repository's runner, its list cut to three lines of the
+# template's output format, through '--gate-scenarios' with a stand-in nuc: one that runs the
+# runner, its streams swapped as nuc gate prints its report on the standard error, agrees; one
+# that passes every line of the list does not. No script is the template's, so every one is
+# stubbed.
+gt="$work/gt-tree"
+mkdir -p "$gt/scripts"
+cp -R "$ROOT/scripts/lib" "$gt/scripts/lib"
+{
+  sed '/^run "/,$d' "$ROOT/scripts/check-all.sh"
+  printf '%s\n' 'run "Docs self-test" scripts/test-check-docs.sh' 'run "Docs" scripts/check-docs.sh' \
+    'run "Lint" scripts/check-shell.sh'
+  sed -n '/^wait$/,$p' "$ROOT/scripts/check-all.sh"
+} > "$gt/scripts/check-all.sh"
+for s in test-check-docs check-docs check-shell; do
+  printf '#!/usr/bin/env bash\n#\n# %s of the fixture.\n# Inputs: scripts/%s.sh\n\necho "it ran"\nexit 1\n' \
+    "$s" "${s#test-}" > "$gt/scripts/$s.sh"
+done
+printf '# Tree\n\n- **Template release:** v0.12.0\n' > "$gt/README.md"
+git -C "$gt" init -q -b main
+git -C "$gt" add -A
+git -C "$gt" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tree
+cat > "$work/gt-scenarios.sh" <<'SCENARIOS'
+gt_none() { :; }
+gt_lint_fails() { gate_stub_fails "$1" scripts/check-shell.sh; }
+gt_docs_fail() { gate_stub_fails "$1" scripts/check-docs.sh && gate_stub_fails "$1" scripts/check-shell.sh; }
+gt_branch() { gp_git "$1" switch -q -c work && echo x >> "$1/README.md" && gp_git "$1" commit -qam x; }
+gt_no_stub() { gate_stub_fails "$1" README.md; }
+SCENARIOS
+: > "$work/gt-no-blobs"
+gate_table() { local f="$work/gt-$1.tsv"; shift; printf '%s\n' "$@" > "$f"; echo "$f"; }
+GT_TABLE="$(gate_table table $'as-is\t-\t-\tgt_none\t-\t-' $'lint-red\tgt-tree\t-\tgt_lint_fails\tLint\t-' \
+  $'changed\t-\t--changed\tgt_branch\t-\t-' $'both-red\t-\t-\tgt_docs_fail\tDocs,Lint\t-')"
+# A nuc that runs the runner, and one that passes every line of the list.
+# shellcheck disable=SC2016 # the scripts are the stand-ins'
+printf '%s\n' '#!/bin/sh' '[ "$1" = gate ] || exit 2' 'shift' \
+  'CHECK_ALL_LOCK="$NUC_GATE_LOCK" exec bash scripts/check-all.sh "$@" 3>&1 1>&2 2>&3' > "$work/gt-nuc-runs"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/bin/sh' '[ "$1" = gate ] || exit 2' \
+  "sed -nE 's/^run \"([^\"]*)\".*/ok: \\1 (0 s)/p' scripts/check-all.sh >&2" \
+  'echo "All checks passed." >&2' > "$work/gt-nuc-passes"
+chmod +x "$work/gt-nuc-runs" "$work/gt-nuc-passes"
+# shellcheck disable=SC2317,SC2329 # run through expect
+gate_runs() {
+  PARITY_GATE_TABLE="$1" PARITY_GATE_SCENARIOS="$work/gt-scenarios.sh" PARITY_GATE_BLOBS="$work/gt-no-blobs" \
+    bash "$HARNESS" --gate-scenarios "${@:2}"
+}
+expect pass "a nuc gate with the runner's result of each check passes" "" \
+  gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$gt"
+out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$gt" 2>&1)"
+check "the scenarios run on the tree, as many as its rows" grep -qF "4 run(s), the same results" <<< "$out"
+check "the tree is left as its HEAD has it" test -z "$(git -C "$gt" status --porcelain)"
+expect fail "a nuc gate that passes a failing check is a difference" \
+  "gate lint-red on gt-tree — 2 difference(s)" gate_runs "$GT_TABLE" "$work/gt-nuc-passes" "$gt"
+out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-passes" "$gt" 2>&1)"
+check "it names the check" grep -qF "'Lint': the runner failed, nuc gate passed" <<< "$out"
+out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$work" 2>&1)"
+check "a tree without the runner runs none" grep -qF "0 run(s)" <<< "$out"
+expect fail "a gate scenario that names a tree the corpus lacks fails" \
+  "gate other — it names the tree 'no-such-tree'" \
+  gate_runs "$(gate_table lacks $'other\tgt-tree,no-such-tree\t-\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a scenario whose runner fails no check where the row names one does not reach its state" \
+  "the runner fails 'none', not 'Lint' as the row says" \
+  gate_runs "$(gate_table unreached $'unreached\t-\t-\tgt_none\tLint\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a scenario whose nuc gate leaves to CI no label the row names for it does not reach its state" \
+  "nuc gate does not leave 'Docs self-test' to CI as the row says" \
+  gate_runs "$(gate_table all-bash $'all-bash\t-\t-\tgt_none\t-\tDocs self-test')" "$work/gt-nuc-runs" "$gt"
+expect fail "a scenario with --changed whose runner skips nothing does not reach its state" \
+  "the runner skips no check with --changed" \
+  gate_runs "$(gate_table on-main $'on-main\t-\t--changed\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a scenario whose edit does not apply fails" "gate no-stub on gt-tree — the scenario could not be built" \
+  gate_runs "$(gate_table no-stub $'no-stub\t-\t-\tgt_no_stub\t-\t-')" "$work/gt-nuc-runs" "$gt"
+for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
+  $'bad\t-\t-\tno_such_function\t-\t-' $'bad\t-\t-\tgt_none\t-\t-' ; do
+  f="$(gate_table bad "$row" $'bad\t-\t-\tgt_none\t-\t-')"
+  out="$(gate_runs "$f" "$work/gt-nuc-runs" "$gt" 2>&1)"; rc=$?
+  check "a malformed row of the gate scenarios exits 2: ${row//$'\t'/ }" test "$rc" -eq 2
+done
+
 # --- cases: a run over a corpus -----------------------------------------------------------
 
 # The check-traceability.sh of a passing tree.
@@ -544,7 +820,7 @@ grep -E $'^#|\tdocs/template-release\t' "$ROOT/tests/parity/normalize.tsv" > "$w
 # No pin of a copied fixture table, but where a case gives one: the fixtures' corpora hold no tag of
 # a template release.
 : > "$work/no-blobs"
-export PARITY_TABLE_BLOBS="$work/no-blobs"
+export PARITY_TABLE_BLOBS="$work/no-blobs" PARITY_GATE_BLOBS="$work/no-blobs"
 
 # run <corpus> <nuc> [variants] — the harness on the corpus, with the default variant unless given.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -667,6 +943,20 @@ expect fail "a finding of devcontainer/lock worded as another release is a diffe
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
+# A script that sources a library, and one whose source line the harness cannot read.
+mkdir -p "$src/scripts/lib" && echo ': a library' > "$src/scripts/lib/a.sh"
+# shellcheck disable=SC2016 # the scripts are the fixture's
+printf '%s\n' '#!/usr/bin/env bash' '# source lib/b.sh, a comment' \
+  'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' > "$src/scripts/sourcing.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' '. "$LIB/a.sh"' > "$src/scripts/odd.sh"
+# A script that sources a library in the middle of a line, and one whose source there the harness
+# cannot read.
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' '# then . lib/b.sh, a comment' \
+  '[[ -d /x ]] || x="$(source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"; echo y)"' > "$src/scripts/midline.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'if true; then . "$LIB/a.sh"; fi' > "$src/scripts/odd-midline.sh"
 git -C "$src" add -A
 git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tables
 git -C "$src" tag v9.9.9
@@ -684,6 +974,47 @@ expect fail "a pin the template's tag does not bear out" "t.txt is not the blob 
 expect fail "a pin whose tag cannot be read" "the tag v9.9.8 cannot be read" pinned "$work/blobs-no-tag" "$tables"
 expect fail "a pin without a tree of the template in the corpus" "no tree of the template in the corpus" \
   pinned "$work/blobs-good" "$c"
+# The pins of the scripts nuc gate runs in-process (API-gate-runs-check-all-list), read from the
+# same tag at scripts/.
+printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
+printf 'v9.9.9 %s check-docs.sh\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/gate-other"
+# gated <blobs> <corpus> — the harness on the corpus, the pins of nuc gate's scripts those of
+# the file.
+# shellcheck disable=SC2317,SC2329 # run through expect
+gated() { PARITY_GATE_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
+expect pass "a pin of a script nuc gate runs that the template's tag bears out" "" gated "$work/gate-good" "$tables"
+expect fail "a pin of a script nuc gate runs that the template's tag does not bear out" \
+  "check-docs.sh is not the blob v9.9.9 holds at scripts/check-docs.sh" gated "$work/gate-other" "$tables"
+# The libraries a script sources, each with a pin of its own.
+# pin_of <file> [<library>...] — the line of the gate's list that pins scripts/<file> at v9.9.9.
+pin_of() { printf 'v9.9.9 %s %s\n' "$(git -C "$src" rev-parse "v9.9.9:scripts/$1")" "$*"; }
+{ pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources"
+expect pass "a script whose line names each library it sources" "" gated "$work/gate-sources" "$tables"
+{ pin_of sourcing.sh; pin_of lib/a.sh; } > "$work/gate-sources-lacking"
+expect fail "a script whose line lacks a library it sources" \
+  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  gated "$work/gate-sources-lacking" "$tables"
+{ pin_of sourcing.sh lib/a.sh lib/b.sh; pin_of lib/a.sh; } > "$work/gate-sources-extra"
+expect fail "a script whose line names a library it does not source" \
+  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'lib/a.sh lib/b.sh'" \
+  gated "$work/gate-sources-extra" "$tables"
+{ pin_of midline.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-midline"
+expect pass "a script whose line names a library it sources in the middle of a line" "" \
+  gated "$work/gate-sources-midline" "$tables"
+pin_of midline.sh > "$work/gate-sources-midline-lacking"
+expect fail "a script whose line lacks a library it sources in the middle of a line" \
+  "midline.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  gated "$work/gate-sources-midline-lacking" "$tables"
+pin_of odd-midline.sh > "$work/gate-sources-odd-midline"
+expect fail "a script whose source in the middle of a line the harness cannot read" \
+  "odd-midline.sh of v9.9.9 has a source line the harness cannot read" \
+  gated "$work/gate-sources-odd-midline" "$tables"
+pin_of odd.sh > "$work/gate-sources-odd"
+expect fail "a script whose source line the harness cannot read" \
+  "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
+printf 'v9.9.9 %s check-docs.sh docs/x.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-not-lib"
+expect fail "a library that is not under lib/" "is not '<release> <blob> <file> [<library>...]'" \
+  gated "$work/gate-not-lib" "$tables"
 
 source_repo trace-fails "" 'echo "Traceability check FAILED:"; exit 1' > /dev/null
 expect fail "a script that fails without a finding fails the harness, though the other passes" \
@@ -762,6 +1093,14 @@ run_shard() {
   env PARITY_TABLE="$work/one-rule.tsv" bash "$HARNESS" --no-hooks --shard "$1" --corpus "$2" \
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
+# A gate scenario that names a tree the corpus has no template tree of fails every shard, the
+# ones that run no scenario included (API-gate-runs-check-all-list).
+printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
+# shellcheck disable=SC2317,SC2329 # run through expect
+gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
+gc="$(corpus "$work/gt-lacks.toml" agree)"
+expect fail "a gate scenario that names a tree the corpus lacks fails a shard that runs none" \
+  "gate x — it names the tree 'no-such-tree'" gate_shard 1/2 "$gc" "$(reactive_nuc)"
 # reported <file> — the trees and variants a run's output compared, in the order of its output.
 reported() { sed -nE 's/^Parity check: ([a-z-]+) at [0-9a-f]+(, variant [a-z0-9]+)? — .*/\1\2/p' "$1"; }
 # names <file> — the same, sorted, each as often as reported.
@@ -1452,6 +1791,15 @@ expect fail "a notice whose field differs fails" "only nuc: rule notice/test B" 
   bash "$HARNESS" --nuc "$(hook_nuc notice "echo 'pre-commit: notice B' >&2; $HOOK_AGREES")" --hooks "$(hook_tree notice "pre-commit: notice A")"
 expect fail "a record of green trees that differs fails" "only nuc: record x" \
   run_hooks "$(hook_nuc record "echo x > .git/checks-green-trees; $HOOK_AGREES")" "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$tree"
+# The text of a stand-in check is compared from where it starts to the end of its line, whether it
+# stands alone or in a line of the runner or of nuc gate, whose wording is left out.
+stree="$(hook_tree stand-in "ok: Docs (3 s) — docs output for the test")"
+expect pass "a stand-in's text in a line worded otherwise passes" "" \
+  run_hooks "$(hook_nuc stand-in-same "echo 'docs output for the test' >&2; $HOOK_AGREES")" \
+  "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$stree"
+expect fail "a stand-in's text that differs fails" "only nuc: out docs output for the test, other" \
+  run_hooks "$(hook_nuc stand-in-other "echo 'ok: Documentation consistency (0 s) — docs output for the test, other' >&2; $HOOK_AGREES")" \
+  "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$stree"
 # A tree whose bash merge driver takes theirs, and a stand-in nuc whose driver takes the base.
 dtree="$(hook_tree driver "" "the driver merges")"
 # shellcheck disable=SC2016 # the driver's own expansion

@@ -3,6 +3,7 @@
 //! the repository, calls the rules, and reports what they return.
 
 mod branch;
+mod gate;
 pub mod git;
 mod hook;
 mod measure;
@@ -32,20 +33,20 @@ const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
 /// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
-/// (API-command-line-with-sense).
+/// (API-command-line-declares-checks).
 const RUN_CHECK: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
-/// documentation check now (API-command-line-with-sense).
+/// documentation check now (API-command-line-declares-checks).
 const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
-/// and ends the process with exit 101, never a pass (API-command-line-with-sense, Q-1).
+/// and ends the process with exit 101, never a pass (API-command-line-declares-checks, Q-1).
 pub fn main() -> ExitCode {
     panic::set_hook(Box::new(|info| {
         let at = info
@@ -82,6 +83,7 @@ fn run() -> ExitCode {
         ["measure", options @ ..] => measure::run(options),
         ["sense", name, options @ ..] => sense::run(name, options),
         ["branch", name, options @ ..] => branch::run(name, options),
+        ["gate", options @ ..] => gate::run(options),
         ["upgrade", rest @ ..] => upgrade::run(rest),
         ["explain", id] => explain(id),
         ["--version"] => {
@@ -138,6 +140,49 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
+    let checked = checked(root, |_| true)?;
+    print!("{}", checked.document(format));
+    eprintln!("{}", checked.summary());
+    Ok(if checked.findings.is_empty() {
+        PASSED
+    } else {
+        FOUND
+    })
+}
+
+/// What a run of `nuc check` decided: the rules it ran, their findings, and their notes.
+struct Checked {
+    rules: Vec<&'static rules::Rule>,
+    findings: Vec<Finding>,
+    notes: Vec<String>,
+}
+
+impl Checked {
+    /// The findings in `format`, as `nuc check` writes them on the standard output.
+    fn document(&self, format: Format) -> String {
+        let rules: Vec<_> = self
+            .rules
+            .iter()
+            .map(|rule| (rule.id, rule.explain))
+            .collect();
+        let report = format::Report {
+            findings: &self.findings,
+            notes: &self.notes,
+            rules: &rules,
+            version: env!("CARGO_PKG_VERSION"),
+        };
+        format::document(format, &report)
+    }
+
+    /// The closing line of the run, as `nuc check` writes it on the standard error.
+    fn summary(&self) -> String {
+        summary(self.rules.len(), self.findings.len(), &self.notes)
+    }
+}
+
+/// The rules `nuc.toml` turns on that `only` keeps, run over the repository at `root`, or why
+/// the run is not decided. `nuc check` keeps every rule; `nuc gate` the rules of one check.
+fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     let tree = Tree::new(root)?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
@@ -149,7 +194,8 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     // A command the caller's environment configures, which the bash's git runs and nuc's does not
     // see (SEC-repository-commands-neutralized-in-submodules).
     git::refuse_environment(&tree.root)?;
-    let selected = config::select(&config, rules::ALL);
+    let mut selected = config::select(&config, rules::ALL);
+    selected.retain(|rule| only(rule.id));
     // Only what a rule turned on reads: an input no rule needs can neither refuse nor cost.
     let needs = |input: Input| selected.iter().any(|rule| rule.reads.contains(&input));
     let mut inputs = Inputs::default();
@@ -164,6 +210,14 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     // The release its Template release line names, read once, for every use of it.
     let carried = rules::docs_template_release::carried(&readme);
     refuse_before_earliest(carried)?;
+    // A tag past the range of a version names a release that `docs/template-release` passes and
+    // nuc cannot place (API-releases-decided-from-v0-11, Decision: `nuc` refuses a tree whose
+    // release it cannot place; §9 gives no rule that fails the run on it).
+    if let Some(tag) = rules::docs_template_release::unplaceable(&readme) {
+        return Err(format!(
+            "README.md: the Template release line names {tag}, which nuc cannot place — not decided"
+        ));
+    }
     if needs(Input::Readme) {
         inputs.readme = Some(readme);
     }
@@ -171,7 +225,8 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         inputs.toml = Some(config);
     }
     // A README whose line names no release is not decided whatever rules are turned on, unless
-    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9): with no
+    // tag left that it cannot place, the rule reports each line that names none.
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
@@ -225,19 +280,11 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
             finding.file
         ));
     }
-    let rules: Vec<_> = selected
-        .iter()
-        .map(|rule| (rule.id, rule.explain))
-        .collect();
-    let report = format::Report {
-        findings: &findings,
-        notes: &notes,
-        rules: &rules,
-        version: env!("CARGO_PKG_VERSION"),
-    };
-    print!("{}", format::document(format, &report));
-    eprintln!("{}", summary(selected.len(), findings.len(), &notes));
-    Ok(if findings.is_empty() { PASSED } else { FOUND })
+    Ok(Checked {
+        rules: selected,
+        findings,
+        notes,
+    })
 }
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not

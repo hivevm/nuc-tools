@@ -8,7 +8,7 @@
 //! self-test of the check builds it, runs `nuc check`, or `nuc sense plain-rules` for the table of
 //! that sensor, and compares the exit and the expected key and subjects as the header reads them.
 //! Every case that does not agree stands in `tests/tables.cases`, pending on the ticket that ports
-//! it or not ported (ARCH-rules-need-only-git).
+//! it or not ported (ARCH-rules-git-gate-runs-bash).
 //!
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
 //! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness does,
@@ -22,8 +22,8 @@
 //! reaches it; until then, a case that release changed stands as pending. The scripts the steps of
 //! `check-shell.txt` write are stand-ins with the kind's name, and the copy of the template's
 //! `scripts/lib/` that table's tree holds is left out: `nuc` reads no script's content and no file
-//! below `scripts/lib/` (ARCH-rules-need-only-git). In that table `nuc` runs `shell/mode`, the one
-//! rule of the area it ports. The tree of `check-devcontainer.txt` is written as its header
+//! below `scripts/lib/` (ARCH-rules-git-gate-runs-bash). In that table `nuc` runs `shell/mode`, the
+//! one rule of the area it ports. The tree of `check-devcontainer.txt` is written as its header
 //! describes it and staged nowhere, since the bash's tree is not under git; a case that passes
 //! expects the key of the bash's line of a passing check, which `nuc` does not print, and stands
 //! in the list as decided, where it must still exit 0 without a finding of its area.
@@ -1300,7 +1300,7 @@ fn decided_pass(case: &Case, status: Option<&str>, code: Option<i32>, out: &str)
     }
 }
 
-/// The rules `nuc` leaves to the bash (ARCH-rules-need-only-git).
+/// The rules `nuc` leaves to the bash (ARCH-rules-git-gate-runs-bash).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
 #[cfg(unix)]

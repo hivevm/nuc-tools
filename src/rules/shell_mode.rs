@@ -1,7 +1,7 @@
 //! The rule `shell/mode` of the template's `scripts/check-shell.sh`: a tracked script
 //! `scripts/*.sh`, or a skill's `.agents/skills/<name>/*.sh`, has the mode 100755 in git's index
 //! (NUC-checks-are-bash §9). It is the one rule of `check-shell.sh` that `nuc` ports; the others
-//! run the project's scripts (ARCH-rules-need-only-git).
+//! run the project's scripts (ARCH-rules-git-gate-runs-bash).
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;

@@ -2,7 +2,7 @@
 //! release writes it (API-sensor-cores-ask-the-shell). The shell reads `nuc.toml` as `nuc check`
 //! does, the README's release line, and what the sensor needs from the tree and from git; the
 //! sensor decides; the shell writes the report on the standard output and exits 0, or ends the
-//! run not decided with the sensor's key (API-command-line-with-sense).
+//! run not decided with the sensor's key (API-command-line-declares-checks).
 
 use std::env;
 use std::fs;
@@ -47,6 +47,28 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
+    let sensed = sensed(root, name, args)?;
+    write_report(&sensed.report)?;
+    if let Some(failed) = &sensed.failed {
+        // What failed stands on the standard error, where the bash writes it, and the run exits
+        // 1, as a check with findings does.
+        let _ = io::stderr().write_all(failed);
+        return Ok(FOUND);
+    }
+    Ok(PASSED)
+}
+
+/// What a sensor reported: its report, the bash's standard output, and, where its `--require`
+/// failed, what it writes on the standard error, which may be nothing.
+pub(super) struct Sensed {
+    pub(super) report: Vec<u8>,
+    pub(super) failed: Option<Vec<u8>>,
+}
+
+/// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
+/// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
+/// through it (API-gate-runs-check-all-list §2).
+pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
@@ -67,6 +89,10 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let carried = super::template_release(&tree.root)?;
     let release = sense::release(sensor, carried).map_err(|refusal| refusal.to_string())?;
     refuse_environment(sensor.name, &tree.root)?;
+    let passed = |report| Sensed {
+        report,
+        failed: None,
+    };
     if sensor.name == action_refs::SENSOR.name {
         let require = match args {
             [] => None,
@@ -81,38 +107,32 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
             _ => return Err(super::usage()),
         };
         let outcome = action_refs(&tree, require).map_err(|refusal| refusal.to_string())?;
-        write_report(&outcome.report)?;
-        return Ok(match outcome.failed {
-            Some(failed) => {
-                // The references outside the decided form stand on the standard error, where the
-                // bash writes them, and the run exits 1, as a check with findings does.
-                let _ = io::stderr().write_all(&failed);
-                FOUND
-            }
-            None => PASSED,
+        return Ok(Sensed {
+            report: outcome.report,
+            failed: outcome.failed,
         });
     }
     if sensor.name == binding_adrs::SENSOR.name {
         let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
         let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        write_report(&report)?;
-        return Ok(PASSED);
+        return Ok(passed(report));
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
         let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        write_report(&report)?;
-        return Ok(PASSED);
+        return Ok(passed(report));
     }
     if sensor.name == plain_rules::SENSOR.name {
         let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
         let positional = sense::positional(rest, 2).ok_or_else(super::usage)?;
         let args = [flag, positional].concat();
         let outcome = plain_rules(&tree, release, &args).map_err(|refusal| refusal.to_string())?;
-        write_report(&outcome.report)?;
         // A failed `--require` writes its report on the standard output, as the bash does, and
-        // exits 1.
-        return Ok(if outcome.failed { FOUND } else { PASSED });
+        // nothing on the standard error.
+        return Ok(Sensed {
+            report: outcome.report,
+            failed: outcome.failed.then(Vec::new),
+        });
     }
     let report = match (sensor.name, args) {
         ("backlog", []) => backlog(&tree),
@@ -125,8 +145,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         _ => return Err(super::usage()),
     }
     .map_err(|refusal| refusal.to_string())?;
-    write_report(&report)?;
-    Ok(PASSED)
+    Ok(passed(report))
 }
 
 /// Not decided, `:environment`, where the caller's environment names a command git would run that
@@ -307,7 +326,7 @@ fn resolve_change(
     let head = given.head.to_owned();
     let base = match given.base {
         Some(base) => Some(base.to_owned()),
-        None => main_merge_base(root, &head).map_err(undecided)?,
+        None => git::main_merge_base(root, &head).map_err(undecided)?,
     };
     let Some(base) = base else {
         return Ok(Err(change::nothing_to_compare(label)));
@@ -332,25 +351,6 @@ fn resolve_change(
         head,
         worktree: given.worktree,
     }))
-}
-
-/// The merge base of the head with the first of the mains that exists and has one, as
-/// `main_merge_base` of the template's `scripts/lib/git.sh` finds it.
-fn main_merge_base(root: &Path, head: &str) -> Result<Option<String>, String> {
-    for main in change::MAINS {
-        let commit = format!("{main}^{{commit}}");
-        if git::probe(root, &["rev-parse", "-q", "--verify", &commit])?.is_none() {
-            continue;
-        }
-        // merge-base exits 1 where there is none, and 128 on a head that does not resolve: the
-        // bash tries the next main either way.
-        let (code, out) = git::status_and_output(root, &["merge-base", main, head])?;
-        if code == 0 {
-            let base = String::from_utf8_lossy(&out).trim_end().to_owned();
-            return Ok(Some(base));
-        }
-    }
-    Ok(None)
 }
 
 /// A refusal of the sensor keyed `git`, for git that could not be run or failed.

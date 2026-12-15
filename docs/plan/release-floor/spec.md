@@ -135,7 +135,7 @@ at v0.11.0. The plan of `nuc gate` is not changed by this work; this spec names 
 ## ADR impact
 
 - Bind this work: TEST-parity-corpus-from-v0-11, API-releases-decided-from-v0-11,
-  TEST-template-tables-alone, TEST-hook-scenarios-on-bash-hooks, API-hook-contract-keyed-shims,
+  TEST-template-tables-alone, TEST-hook-scenarios-on-bash-hooks, API-hook-contract-runs-gate,
   API-sensor-cores-ask-the-shell, API-branch-commands-keep-remote-hooks,
   ARCH-rules-hooks-and-command-plans, TEST-copies-keep-old-identifiers,
   OPS-coverage-names-unrun-lines, NUC-checks-are-bash, NUC-large-work-is-planned, as the sensor of
@@ -162,11 +162,11 @@ at v0.11.0. The plan of `nuc gate` is not changed by this work; this spec names 
   accepted ADR. Until then the tickets implement it while it is proposed.
 - Not changed: TEST-hook-scenarios-on-bash-hooks, whose decision holds on the trees of v0.11.0 and
   v0.11.1; API-upgrade-by-blob-toml-optional, whose bound stays.
-- The hook contract: API-hook-contract-keyed-shims, in force, has `pre-commit` answer 0 off `main`
-  on a tree before v0.9.0, and its enforcement names that test. Under
-  API-releases-decided-from-v0-11 no hook decides such a release. Its proposed successor, which has
-  the shims run `nuc gate`, restates the clause. The maintainer decided on 2026-12-13 that the pull
-  request of that successor drops the clause and its test, after the pull request of this plan
-  merges. This plan
-  proposes no successor of the hook contract; the hook ticket waits for that change.
+- The hook contract: API-hook-contract-keyed-shims, then in force, had `pre-commit` answer 0 off
+  `main` on a tree before v0.9.0, and its enforcement named that test. Under
+  API-releases-decided-from-v0-11 no hook decides such a release. Its successor,
+  API-hook-contract-runs-gate, which has the shims run `nuc gate`, first restated the clause. As
+  the maintainer decided on 2026-12-13, the pull request of that successor dropped the clause and
+  its test (e884a5e), after the pull request of this plan merged. This plan proposed no successor
+  of the hook contract.
 - The specification is the maintainer's: ticket 01 drafts its change.

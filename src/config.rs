@@ -1,8 +1,10 @@
-//! `nuc.toml`: the minimum version of `nuc` a project requires and the rule IDs it turns on
-//! (API-releases-decided-from-v0-11).
+//! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
+//! (API-releases-decided-from-v0-11), and the checks it declares for `nuc gate`
+//! (API-command-line-declares-checks, SEC-gate-runs-declared-commands).
 //!
-//! The file is a subset of TOML, read without a TOML crate: comments, blank lines, and the two
-//! keys `minimum`, a string `"X.Y.Z"`, and `rules`, an array of strings that may span lines.
+//! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the two keys
+//! `minimum`, a string `"X.Y.Z"`, and `rules`, an array of strings that may span lines, and after
+//! them the `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings.
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
 use std::fmt;
@@ -43,6 +45,38 @@ pub struct Config {
     /// The minimum as the file writes it between its quotes, which a message quotes as written.
     pub minimum_text: String,
     pub rules: Vec<String>,
+    /// The checks the file declares, in its order.
+    pub checks: Vec<Declared>,
+}
+
+/// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
+/// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
+/// (API-command-line-declares-checks).
+pub const TABLES_SINCE: Version = Version(0, 3, 0);
+
+/// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
+/// names them, and the line of its `[[check]]`. `nuc` refused every program and argument
+/// SEC-gate-runs-declared-commands §3 and §8 refuse before it returns one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    pub line: usize,
+    pub label: String,
+    pub program: String,
+    pub args: Vec<String>,
+}
+
+impl Declared {
+    /// The program and its arguments, the words a step's `run` holds to match the check.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.program.as_str()).chain(self.args.iter().map(String::as_str))
+    }
+}
+
+/// Whether the character stands in a word no POSIX shell reads specially: an ASCII letter or
+/// digit, or one of `._-/=:,+@%`. A declared argument holds these alone, and so does a word of a
+/// `run` that matches it (SEC-gate-runs-declared-commands §8).
+pub fn is_plain(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "._-/=:,+@%".contains(c)
 }
 
 /// The ID in the key every refusal of `nuc.toml` ends in, `[config/toml:<reason>]`; it names no
@@ -66,6 +100,11 @@ pub enum Refusal {
     TooOld { minimum: Version, running: Version },
     /// The file turns on a rule this `nuc` does not know.
     UnknownRule(String),
+    /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
+    /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
+    /// that names a path makes the file wrong. Its reason is the unreadable file's
+    /// (API-command-line-declares-checks).
+    Check(usize, String, bool),
 }
 
 impl Refusal {
@@ -76,7 +115,7 @@ impl Refusal {
     pub fn reason(&self) -> &'static str {
         match self {
             Self::Missing => Self::REASONS[0],
-            Self::Unreadable(..) => Self::REASONS[1],
+            Self::Unreadable(..) | Self::Check(..) => Self::REASONS[1],
             Self::TooOld { .. } => Self::REASONS[2],
             Self::UnknownRule(_) => Self::REASONS[3],
         }
@@ -101,6 +140,11 @@ impl Refusal {
             Self::UnknownRule(id) => write!(
                 f,
                 "nuc.toml: turns on the rule '{id}', which this nuc does not know — {INSTALL}"
+            ),
+            Self::Check(line, why, false) => write!(f, "nuc.toml:{line}: unreadable — {why}"),
+            Self::Check(line, why, true) => write!(
+                f,
+                "nuc.toml:{line}: unreadable — {why}; a newer nuc may read it: {INSTALL}"
             ),
         }
     }
@@ -156,43 +200,145 @@ impl Named for HookRule {
     }
 }
 
-/// The configuration in `text` for a `nuc` of version `running`. The minimum is read before
-/// anything else, so that a newer file, with a key this `nuc` does not know, refuses it as too
-/// old rather than as unreadable (API-command-line-with-sense).
-fn load(text: &str, running: Version) -> Result<Config, Refusal> {
+/// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
+/// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
+/// key this `nuc` does not know, refuses it as too old rather than as unreadable
+/// (API-command-line-declares-checks).
+pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });
     }
-    parse(text)
+    parse(text, cfg!(windows))
 }
 
-/// The version of the first line that sets `minimum` to a readable `"X.Y.Z"`, if one does.
+/// The version of the first line before any table that sets `minimum` to a readable `"X.Y.Z"`,
+/// if one does.
 fn minimum_first(text: &str) -> Option<Version> {
-    text.split('\n').find_map(|line| {
-        let (key, value) = strip_comment(line).split_once('=')?;
-        (key.trim() == "minimum")
-            .then(|| string(value.trim()).and_then(Version::parse))
-            .flatten()
+    text.split('\n')
+        .take_while(|line| !strip_comment(line).trim_start().starts_with('['))
+        .find_map(|line| {
+            let (key, value) = strip_comment(line).split_once('=')?;
+            (key.trim() == "minimum")
+                .then(|| string(value.trim()).and_then(Version::parse))
+                .flatten()
+        })
+}
+
+/// The configuration in `text`, or why it cannot be read, with the programs of the checks it
+/// declares judged as on Windows where `windows` says so.
+fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
+    let mut minimum: Option<(Version, String)> = None;
+    let mut rules = None;
+    let mut tables: Vec<Table> = Vec::new();
+    // A line this `nuc` cannot read after the first table is a refusal of the tables. Only a key
+    // or a header it does not know may be a newer `nuc`'s.
+    if let Err(refusal) = read_keys(text, &mut minimum, &mut rules, &mut tables) {
+        return Err(match refusal {
+            Refusal::Unreadable(n, why) if !tables.is_empty() => Refusal::Check(
+                n,
+                why.to_owned(),
+                [UNKNOWN_KEY, UNKNOWN_HEADER].contains(&why),
+            ),
+            refusal => refusal,
+        });
+    }
+    let end = text.split('\n').count();
+    let (minimum, minimum_text) =
+        minimum.ok_or(Refusal::Unreadable(end, "no 'minimum' version"))?;
+    let rules = rules.ok_or(Refusal::Unreadable(end, "no 'rules' list"))?;
+    let mut checks: Vec<Declared> = Vec::new();
+    for table in tables {
+        let check = declared(table, windows)?;
+        if let Some(first) = checks.iter().find(|other| other.label == check.label) {
+            return Err(Refusal::Check(
+                check.line,
+                format!(
+                    "the check '{}' carries the label of the check on line {}, and a label names \
+                     one check",
+                    check.label, first.line
+                ),
+                false,
+            ));
+        }
+        checks.push(check);
+    }
+    if let Some(first) = checks.first()
+        && minimum < TABLES_SINCE
+    {
+        return Err(Refusal::Check(
+            first.line,
+            format!(
+                "a [[check]] table needs 'minimum' at {TABLES_SINCE} at least, the first nuc that \
+                 reads it, and 'minimum' is {minimum_text}"
+            ),
+            false,
+        ));
+    }
+    Ok(Config {
+        minimum,
+        minimum_text,
+        rules,
+        checks,
     })
 }
 
-/// The configuration in `text`, or why it cannot be read.
-fn parse(text: &str) -> Result<Config, Refusal> {
-    let mut minimum: Option<(Version, String)> = None;
-    let mut rules = None;
+/// The refusal of a line that is no comment, no `key = value`, and no header.
+const NO_KEY: &str = "a line is neither a comment, 'key = value', nor '[[check]]'";
+
+/// The refusal of a header other than `[[check]]`, which a newer `nuc` may know.
+const UNKNOWN_HEADER: &str = "a table other than [[check]]";
+
+/// The refusal of a key a table does not know, which a newer `nuc` may.
+const UNKNOWN_KEY: &str = "a key other than 'label' and 'run' in a [[check]] table";
+
+/// The keys of `text` and its tables read into `minimum`, `rules`, and `tables`, or the first line
+/// this `nuc` cannot read.
+fn read_keys(
+    text: &str,
+    minimum: &mut Option<(Version, String)>,
+    rules: &mut Option<Vec<String>>,
+    tables: &mut Vec<Table>,
+) -> Result<(), Refusal> {
     let mut lines = text.split('\n').enumerate().map(|(i, line)| (i + 1, line));
     while let Some((n, line)) = lines.next() {
         let line = strip_comment(line).trim();
         if line.is_empty() {
             continue;
         }
-        let (key, value) = line.split_once('=').ok_or(Refusal::Unreadable(
-            n,
-            "a line is neither a comment nor 'key = value'",
-        ))?;
-        match key.trim() {
-            "minimum" if minimum.is_none() => minimum = Some(parse_minimum(n, value.trim())?),
-            "rules" if rules.is_none() => rules = Some(parse_rules(n, value.trim(), &mut lines)?),
+        if line == "[[check]]" {
+            tables.push(Table {
+                line: n,
+                ..Table::default()
+            });
+            continue;
+        }
+        if line.starts_with('[') {
+            return Err(Refusal::Unreadable(n, UNKNOWN_HEADER));
+        }
+        let (key, value) = line.split_once('=').ok_or(Refusal::Unreadable(n, NO_KEY))?;
+        let (key, value) = (key.trim(), value.trim());
+        if let Some(table) = tables.last_mut() {
+            match key {
+                "label" if table.label.is_none() => table.label = Some(parse_label(n, value)?),
+                "run" if table.run.is_none() => {
+                    table.run = Some(parse_array(n, value, "run", &mut lines)?);
+                }
+                "label" | "run" => return Err(Refusal::Unreadable(n, "a key is set twice")),
+                "minimum" | "rules" => {
+                    return Err(Refusal::Unreadable(
+                        n,
+                        "'minimum' and 'rules' stand before the first [[check]] table",
+                    ));
+                }
+                _ => return Err(Refusal::Unreadable(n, UNKNOWN_KEY)),
+            }
+            continue;
+        }
+        match key {
+            "minimum" if minimum.is_none() => *minimum = Some(parse_minimum(n, value)?),
+            "rules" if rules.is_none() => {
+                *rules = Some(parse_array(n, value, "rules", &mut lines)?);
+            }
             "minimum" | "rules" => return Err(Refusal::Unreadable(n, "a key is set twice")),
             _ => {
                 return Err(Refusal::Unreadable(
@@ -202,14 +348,111 @@ fn parse(text: &str) -> Result<Config, Refusal> {
             }
         }
     }
-    let end = text.split('\n').count();
-    let (minimum, minimum_text) =
-        minimum.ok_or(Refusal::Unreadable(end, "no 'minimum' version"))?;
-    Ok(Config {
-        minimum,
-        minimum_text,
-        rules: rules.ok_or(Refusal::Unreadable(end, "no 'rules' list"))?,
+    Ok(())
+}
+
+/// A `[[check]]` table as read: its line and the keys it set.
+#[derive(Default)]
+struct Table {
+    line: usize,
+    label: Option<String>,
+    run: Option<Vec<String>>,
+}
+
+/// The check a table declares, or why no `nuc` runs it: a key missing, an empty `run`, or a
+/// program or an argument SEC-gate-runs-declared-commands refuses, the program judged as on
+/// Windows where `windows` says so.
+fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
+    let n = table.line;
+    let missing =
+        |key: &str| Refusal::Check(n, format!("a [[check]] table without '{key}'"), false);
+    let label = table.label.ok_or_else(|| missing("label"))?;
+    let run = table.run.ok_or_else(|| missing("run"))?;
+    let refused = |why: String| Refusal::Check(n, format!("the check '{label}' {why}"), false);
+    let Some((program, args)) = run.split_first() else {
+        return Err(refused(
+            "has an empty 'run', which names no program".to_owned(),
+        ));
+    };
+    if let Some(why) = program_refusal(program, windows) {
+        return Err(refused(why));
+    }
+    for arg in args {
+        if let Some(why) = word_refusal(arg) {
+            return Err(refused(format!("passes the argument '{arg}', {why}")));
+        }
+    }
+    Ok(Declared {
+        line: n,
+        label,
+        program: program.clone(),
+        args: args.to_vec(),
     })
+}
+
+/// Why `nuc` refuses the program of a declared check, judged as on Windows where `windows` says
+/// so: one that names a path, by a slash, a backslash, or a drive's `:` as in `C:tool.exe`; one
+/// with `=`, which a shell reads as an assignment in a step's `run`; one with a character outside
+/// the plain set; or, on Windows, one with another ending than `.exe`
+/// (SEC-gate-runs-declared-commands §3, §8). The same file reads alike on every platform but for
+/// the ending.
+pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
+    if program.contains(['/', '\\', ':']) {
+        return Some(format!(
+            "names the program '{program}' by a path; a program is found on the PATH, and a \
+             script of the repository runs only as its argument"
+        ));
+    }
+    if program.contains('=') {
+        return Some(format!(
+            "names the program '{program}', which holds '=', and a shell reads a first word with \
+             '=' in a step's run as an assignment, not as the program"
+        ));
+    }
+    if let Some(why) = word_refusal(program) {
+        return Some(format!("names the program '{program}', {why}"));
+    }
+    let ending = program.rsplit_once('.').map(|(_, ending)| ending);
+    if windows && ending.is_some_and(|ending| !ending.eq_ignore_ascii_case("exe")) {
+        return Some(format!(
+            "names the program '{program}', whose ending is no '.exe', and on Windows nuc runs \
+             only a program that ends in '.exe'"
+        ));
+    }
+    None
+}
+
+/// Why a word of a declared check is refused: it is empty, or it holds a character outside the
+/// plain set of [`is_plain`], named: among them each a POSIX shell reads specially, a space, a
+/// tab, and one that is no ASCII (SEC-gate-runs-declared-commands §8).
+fn word_refusal(word: &str) -> Option<String> {
+    if word.is_empty() {
+        return Some("which is empty".to_owned());
+    }
+    let c = word.chars().find(|&c| !is_plain(c))?;
+    let named = match c {
+        ' ' => "a space".to_owned(),
+        '\t' => "a tab".to_owned(),
+        c => format!("'{c}'"),
+    };
+    Some(format!(
+        "which holds {named}, a character outside the plain set of ASCII letters, digits, and \
+         ._-/=:,+@%"
+    ))
+}
+
+fn parse_label(n: usize, value: &str) -> Result<String, Refusal> {
+    let label = string(value)
+        .ok_or(Refusal::Unreadable(n, "'label' is not a string"))?
+        .to_owned();
+    if label.is_empty() {
+        return Err(Refusal::Check(
+            n,
+            "a [[check]] table with an empty 'label'".to_owned(),
+            false,
+        ));
+    }
+    Ok(label)
 }
 
 /// The line without a comment that starts outside a string.
@@ -240,46 +483,82 @@ fn parse_minimum(n: usize, value: &str) -> Result<(Version, String), Refusal> {
         ))
 }
 
-/// The strings of an array that opens on line `n` and may close on a later line of `lines`.
-fn parse_rules<'a>(
+/// The strings of the array `key` that opens on line `n` and may close on a later line of
+/// `lines`.
+fn parse_array<'a>(
     n: usize,
     value: &'a str,
+    key: &str,
     lines: &mut impl Iterator<Item = (usize, &'a str)>,
 ) -> Result<Vec<String>, Refusal> {
+    let unreadable = |line: usize, why: &'static str| Refusal::Unreadable(line, why);
+    let (not_array, not_closed, after, entry) = match key {
+        "run" => (
+            "'run' is not an array",
+            "'run' is not closed by ']'",
+            "text after the closing ']' of 'run'",
+            "an entry of 'run' is not a string",
+        ),
+        _ => (
+            "'rules' is not an array",
+            "'rules' is not closed by ']'",
+            "text after the closing ']' of 'rules'",
+            "an entry of 'rules' is not a string",
+        ),
+    };
     let mut text = value
         .strip_prefix('[')
-        .ok_or(Refusal::Unreadable(n, "'rules' is not an array"))?
+        .ok_or(unreadable(n, not_array))?
         .to_owned();
     let mut last = n;
-    while !text.contains(']') {
-        let (m, line) = lines
-            .next()
-            .ok_or(Refusal::Unreadable(last, "'rules' is not closed by ']'"))?;
+    while closing(&text).is_none() {
+        let (m, line) = lines.next().ok_or(unreadable(last, not_closed))?;
         text.push(' ');
         text.push_str(strip_comment(line));
         last = m;
     }
-    let (items, rest) = text.split_once(']').unwrap_or((&text, ""));
+    let close = closing(&text).unwrap_or(text.len());
+    let (items, rest) = (&text[..close], &text[close + 1..]);
     if !rest.trim().is_empty() {
-        return Err(Refusal::Unreadable(
-            last,
-            "text after the closing ']' of 'rules'",
-        ));
+        return Err(unreadable(last, after));
     }
-    let mut entries: Vec<&str> = items.split(',').map(str::trim).collect();
+    let mut entries: Vec<&str> = outside_strings(items, ',').map(str::trim).collect();
     // An empty last entry is a trailing comma, or the whole of an empty array.
     if entries.last() == Some(&"") {
         entries.pop();
     }
     entries
         .into_iter()
-        .map(|entry| {
-            string(entry).map(str::to_owned).ok_or(Refusal::Unreadable(
-                last,
-                "an entry of 'rules' is not a string",
-            ))
+        .map(|item| {
+            string(item)
+                .map(str::to_owned)
+                .ok_or(unreadable(last, entry))
         })
         .collect()
+}
+
+/// The offset of the first `]` of the text outside a string, if one stands there.
+fn closing(text: &str) -> Option<usize> {
+    let mut in_string = false;
+    text.char_indices().find_map(|(i, c)| {
+        match c {
+            '"' => in_string = !in_string,
+            ']' if !in_string => return Some(i),
+            _ => {}
+        }
+        None
+    })
+}
+
+/// The parts of the text between the separators that stand outside a string.
+fn outside_strings(text: &str, separator: char) -> impl Iterator<Item = &str> {
+    let mut in_string = false;
+    text.split(move |c| {
+        if c == '"' {
+            in_string = !in_string;
+        }
+        c == separator && !in_string
+    })
 }
 
 /// The rule ID and the reason `nuc explain` gives for `id`, where this `nuc` knows it: a rule
@@ -293,7 +572,7 @@ pub fn explanation(id: &str) -> Option<(&'static str, &'static str)> {
 
 /// The first rule ID the configuration names that this `nuc` does not know, which `nuc check`
 /// and `nuc hook` refuse alike (API-releases-decided-from-v0-11).
-fn known(config: &Config) -> Result<(), Refusal> {
+pub fn known(config: &Config) -> Result<(), Refusal> {
     match config.rules.iter().find(|id| explanation(id).is_none()) {
         Some(unknown) => Err(Refusal::UnknownRule(unknown.clone())),
         None => Ok(()),
@@ -309,7 +588,7 @@ mod tests {
     #[test]
     fn a_file_with_both_keys_reads() {
         let text = "# Shipped by the template.\nminimum = \"0.1.0\" # floor\nrules = [\n  \"docs/a\", # first\n  \"docs/b\",\n]\n";
-        let config = parse(text).unwrap();
+        let config = parse(text, false).unwrap();
         assert_eq!(config.minimum, V);
         assert_eq!(config.minimum_text, "0.1.0");
         assert_eq!(config.rules, ["docs/a", "docs/b"]);
@@ -318,11 +597,13 @@ mod tests {
     #[test]
     fn an_empty_list_and_a_list_on_one_line_read() {
         assert_eq!(
-            parse("minimum = \"1.2.3\"\nrules = []\n").unwrap().rules,
+            parse("minimum = \"1.2.3\"\nrules = []\n", false)
+                .unwrap()
+                .rules,
             Vec::<String>::new()
         );
         assert_eq!(
-            parse("rules = [\"x/y\"]\nminimum = \"1.2.3\"")
+            parse("rules = [\"x/y\"]\nminimum = \"1.2.3\"", false)
                 .unwrap()
                 .rules,
             ["x/y"]
@@ -345,11 +626,236 @@ mod tests {
             ("minimum = \"0.1.0\"\n[table]\nrules = []", 2),
             ("minimum = \"0.1.0\"\nrules = [\"a\\\"b\"]", 2),
         ] {
-            match parse(text) {
+            match parse(text, false) {
                 Err(Refusal::Unreadable(n, _)) => assert_eq!(n, line, "in: {text:?}"),
                 other => panic!("{text:?} read as {other:?}"),
             }
         }
+    }
+
+    /// A file with the tables of the declared checks, after `minimum` and `rules`.
+    fn tables(minimum: &str, tables: &str) -> String {
+        format!("minimum = \"{minimum}\"\nrules = []\n{tables}")
+    }
+
+    #[test]
+    fn the_check_tables_read_in_their_order() {
+        let text = tables(
+            "0.3.0",
+            "\n[[check]] # the formatting\nlabel = \"Rust formatting\"\nrun = [\"cargo\", \"fmt\", \
+             \"--all\", \"--check\"]\n[[check]]\nrun = [\n  \"cargo\", # the program\n  \"test\",\n]\n\
+             label = \"Tests\"\n",
+        );
+        let config = parse(&text, false).unwrap();
+        assert_eq!(
+            config.checks,
+            [
+                Declared {
+                    line: 4,
+                    label: "Rust formatting".to_owned(),
+                    program: "cargo".to_owned(),
+                    args: vec!["fmt".into(), "--all".into(), "--check".into()],
+                },
+                Declared {
+                    line: 7,
+                    label: "Tests".to_owned(),
+                    program: "cargo".to_owned(),
+                    args: vec!["test".into()],
+                },
+            ]
+        );
+        assert_eq!(
+            config.checks[0].words().collect::<Vec<_>>(),
+            ["cargo", "fmt", "--all", "--check"]
+        );
+    }
+
+    #[test]
+    fn a_table_no_nuc_reads_is_refused_with_its_line() {
+        let check = "[[check]]\nlabel = \"L\"\nrun = [\"cargo\"]\n";
+        // Syntax after the first table: a refusal of the tables, with the install hint only for a
+        // key or a header a newer nuc may know; before it, a refusal of the file.
+        for (tail, line, newer) in [
+            (
+                "[[check]]\nlabel = \"L\"\nrun = [\"cargo\"]\nshell = \"sh\"\n",
+                6,
+                true,
+            ),
+            (&format!("{check}[[checks]]\n"), 6, true),
+            (&format!("{check}foo\n"), 6, false),
+            (
+                "[[check]]\nlabel = \"L\"\nlabel = \"M\"\nrun = [\"cargo\"]\n",
+                5,
+                false,
+            ),
+            ("[[check]]\nlabel = \"L\"\nrun = \"cargo\"\n", 5, false),
+            ("[[check]]\nlabel = \"L\"\nrun = [\"cargo\", 1]\n", 5, false),
+            (&format!("{check}minimum = \"0.3.0\"\n"), 6, false),
+            (&format!("{check}rules = []\n"), 6, false),
+            ("[check]\nlabel = \"L\"\n", 3, true),
+            ("[[checks]]\n", 3, true),
+        ] {
+            match parse(&tables("0.3.0", tail), false) {
+                Err(refusal @ Refusal::Check(n, _, hint)) if tail.starts_with("[[check]]") => {
+                    assert_eq!((n, hint), (line, newer), "in: {tail:?}");
+                    assert_eq!(refusal.to_string().contains(INSTALL), newer, "{refusal}");
+                }
+                Err(Refusal::Unreadable(n, _)) if !tail.starts_with("[[check]]") => {
+                    assert_eq!(n, line, "in: {tail:?}");
+                }
+                other => panic!("{tail:?} read as {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_wrong_table_is_refused_naming_the_check_and_the_cause_without_the_hint() {
+        let check = "[[check]]\nlabel = \"L\"\nrun = [\"cargo\"]\n";
+        // A file that is wrong: unreadable, naming the check and the cause, without the hint.
+        for (minimum, tail, line, cause) in [
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = []\n",
+                3,
+                "'L' has an empty 'run'",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nrun = [\"cargo\"]\n",
+                3,
+                "table without 'label'",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\n",
+                3,
+                "table without 'run'",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"\"\nrun = [\"x\"]\n",
+                4,
+                "an empty 'label'",
+            ),
+            (
+                "0.3.0",
+                &format!("{check}{check}"),
+                6,
+                "carries the label of the check on line 3",
+            ),
+            ("0.2.2", check, 3, "needs 'minimum' at 0.3.0 at least"),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = [\"scripts/x.sh\"]\n",
+                3,
+                "by a path",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = [\"./tool\"]\n",
+                3,
+                "by a path",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = [\"C:tool.exe\"]\n",
+                3,
+                "by a path",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = [\"A=b\", \"cargo\"]\n",
+                3,
+                "holds '=', and a shell reads",
+            ),
+            (
+                "0.3.0",
+                "[[check]]\nlabel = \"L\"\nrun = [\"cargo\", \"\"]\n",
+                3,
+                "which is empty",
+            ),
+        ] {
+            match parse(&tables(minimum, tail), false) {
+                Err(refusal @ Refusal::Check(n, _, false)) => {
+                    assert_eq!(n, line, "in: {tail:?}");
+                    let shown = refusal.to_string();
+                    assert!(shown.contains(cause), "{shown}");
+                    assert!(!shown.contains(INSTALL), "{shown}");
+                    assert!(shown.ends_with("[config/toml:unreadable]"), "{shown}");
+                }
+                other => panic!("{tail:?} read as {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn an_argument_a_shell_reads_otherwise_is_refused_naming_the_check_and_the_character() {
+        for (arg, named) in [
+            ("a b", "a space"),
+            ("a\tb", "a tab"),
+            ("$HOME", "'$'"),
+            (";", "';'"),
+            ("*", "'*'"),
+            ("a&b", "'&'"),
+            ("~", "'~'"),
+            ("é", "'é'"),
+        ] {
+            let text = tables(
+                "0.3.0",
+                &format!("[[check]]\nlabel = \"Odd\"\nrun = [\"tool\", \"{arg}\"]\n"),
+            );
+            match parse(&text, false) {
+                Err(refusal @ Refusal::Check(3, _, false)) => {
+                    let shown = refusal.to_string();
+                    assert!(shown.contains("the check 'Odd'"), "{shown}");
+                    assert!(shown.contains(&format!("which holds {named}")), "{shown}");
+                }
+                other => panic!("{arg:?} read as {other:?}"),
+            }
+        }
+        let plain = tables(
+            "0.3.0",
+            "[[check]]\nlabel = \"Plain\"\nrun = [\"tool\", \"--a=b\", \"x:y,z\", \"p/q.r\", \"+@%\"]\n",
+        );
+        assert!(parse(&plain, false).is_ok(), "{:?}", parse(&plain, false));
+    }
+
+    #[test]
+    fn on_windows_a_program_ends_in_exe_or_in_nothing() {
+        for program in ["cargo", "cargo.exe", "CARGO.EXE"] {
+            assert_eq!(program_refusal(program, true), None, "{program}");
+        }
+        for program in ["tool.cmd", "tool.bat", "tool.ps1", "python3.12"] {
+            let why = program_refusal(program, true).expect("refused");
+            assert!(why.contains("no '.exe'"), "{why}");
+            assert_eq!(program_refusal(program, false), None, "{program}");
+        }
+        assert!(
+            program_refusal("C:tool.exe", false)
+                .unwrap()
+                .contains("by a path")
+        );
+        assert!(program_refusal("A=b", false).unwrap().contains("holds '='"));
+        assert!(
+            program_refusal("a\\b.exe", true)
+                .unwrap()
+                .contains("by a path")
+        );
+        assert!(program_refusal("a;b", false).unwrap().contains("';'"));
+    }
+
+    #[test]
+    fn a_minimum_after_a_table_is_not_read_as_the_minimum() {
+        let text = "rules = []\n[[check]]\nminimum = \"9.0.0\"\n";
+        assert!(matches!(
+            load(text, Version(0, 3, 0)),
+            Err(Refusal::Check(3, _, false))
+        ));
+        let newer = "minimum = \"9.0.0\"\nrules = []\n[[check]]\nlabel = \"L\"\nrun = []\n";
+        assert!(matches!(
+            load(newer, Version(0, 3, 0)),
+            Err(Refusal::TooOld { .. })
+        ));
     }
 
     #[test]
@@ -420,6 +926,7 @@ mod tests {
             minimum: V,
             minimum_text: V.to_string(),
             rules: rules.iter().map(|r| (*r).to_owned()).collect(),
+            checks: Vec::new(),
         };
         assert_eq!(
             known(&config(&["docs/template-release", "hook/commit-on-main"])),

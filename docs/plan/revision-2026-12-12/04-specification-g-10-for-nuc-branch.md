@@ -53,7 +53,7 @@ Q-11 needs no change: these commands are not checks, hooks, or take-ups.
 The accepted ADRs the change would move: API-branch-commands-keep-remote-hooks and
 SEC-git-transport-on-users-route, whose basis would then cite G-10, and for Q-7 and Q-8
 API-branch-commands-keep-remote-hooks again. The supersession of
-API-command-line-with-sense is ticket 03 of this revision.
+API-command-line-declares-checks is ticket 03 of this revision.
 
 ## Acceptance criteria
 

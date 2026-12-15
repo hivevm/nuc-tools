@@ -1,0 +1,1590 @@
+//! The decisions of `nuc gate` (API-gate-runs-check-all-list): its list, read from the `run` lines
+//! of `scripts/check-all.sh` as the rule `docs/check-lists` reads them; its plan, how each check
+//! of the list runs; and the report of a run, from what each check returned. The shell reads the
+//! runner and `nuc.toml`, runs the plan, and prints the report
+//! (ARCH-rules-hooks-and-command-plans).
+//!
+//! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
+//! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
+//! `needs_run` decides.
+
+use std::collections::BTreeMap;
+
+use crate::bash;
+use crate::config::{self, Declared, Version};
+use crate::finding::Finding;
+use crate::rules::checks_declared;
+use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
+use crate::sense;
+
+/// The runner whose list `nuc gate` runs.
+pub const RUNNER: &str = "scripts/check-all.sh";
+
+/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-check-all-list §6).
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
+                         the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
+                         runs at most n checks at once, 1 one after another, by default as many \
+                         as the machine has processors; one run holds a lock in the git \
+                         directory, and another waits for it; NUC_GATE_LOCK=<dir> names another \
+                         place, the user's own choice; a run of scripts/check-all.sh holds a lock \
+                         of its own, and the two do not wait for each other";
+
+/// The variable that names how many checks `nuc gate` runs at once.
+pub const JOBS: &str = "NUC_GATE_JOBS";
+
+/// How many checks run at once: the value of `NUC_GATE_JOBS`, a number from 1 up as the runner's
+/// `^[1-9][0-9]*$` reads it, or `processors` where it is unset or empty, as the runner's `${:-}`
+/// takes it. Any other value is not decided.
+pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
+    match value {
+        None | Some("") => Ok(processors.max(1)),
+        Some(value) => value
+            .strip_prefix(|c: char| ('1'..='9').contains(&c))
+            .filter(|rest| rest.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|_| value.parse().ok())
+            .ok_or_else(|| {
+                format!("{JOBS} is '{value}', not a number of checks from 1 up — not decided")
+            }),
+    }
+}
+
+/// The earliest template release `nuc` decides, from which a script of `PORTED` has a rule unless
+/// the table names a later one.
+const EARLIEST: Version = RELEASES[0];
+
+/// The rule that reports a README without a release line, the one `nuc check` places such a tree
+/// for.
+const TEMPLATE_RELEASE: &str = "docs/template-release";
+
+/// How `nuc gate` runs a script it ports in-process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Port {
+    /// As these rules of `nuc check`, each with the earliest template release whose bash script
+    /// has it. A rule a release's script lacks is not named for that release.
+    Rules(&'static [(&'static str, Version)]),
+    /// As this sensor of `nuc sense`, with the arguments of its `run` line.
+    Sensor(&'static str),
+}
+
+/// The table of the scripts `nuc gate` runs in-process (API-gate-runs-check-all-list §2), from
+/// template release v0.11.0 on, the earliest `nuc` decides. The rules a script of an earlier
+/// release dropped, such as `docs/inherited-adrs`, are none of them. `scripts/check-shell.sh` is
+/// not here: ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
+/// (ARCH-rules-git-gate-runs-bash).
+pub const PORTED: &[(&str, Port)] = &[
+    (
+        "scripts/check-docs.sh",
+        Port::Rules(&[
+            ("docs/adr-index", EARLIEST),
+            ("docs/adr-identifiers", EARLIEST),
+            ("docs/adr-header", EARLIEST),
+            ("docs/adr-supersessions", EARLIEST),
+            ("docs/adr-refs", EARLIEST),
+            ("docs/adr-link-targets", EARLIEST),
+            ("docs/links", EARLIEST),
+            ("docs/section-refs", EARLIEST),
+            ("docs/check-lists", EARLIEST),
+            ("docs/project-layout", EARLIEST),
+            ("docs/skill-pointers", EARLIEST),
+            ("docs/base-blobs", EARLIEST),
+            ("docs/template-identity", EARLIEST),
+            ("docs/prose-width", EARLIEST),
+            ("docs/opens-no-issue", EARLIEST),
+            ("docs/template-release", EARLIEST),
+        ]),
+    ),
+    (
+        "scripts/check-traceability.sh",
+        Port::Rules(&[
+            ("traceability/criteria", EARLIEST),
+            ("traceability/citations", EARLIEST),
+            ("traceability/coverage", EARLIEST),
+            ("traceability/sensor-tests", EARLIEST),
+        ]),
+    ),
+    (
+        "scripts/check-devcontainer.sh",
+        Port::Rules(&[
+            ("devcontainer/definition", EARLIEST),
+            ("devcontainer/socket", EARLIEST),
+            ("devcontainer/lock", EARLIEST),
+            ("devcontainer/settings", EARLIEST),
+            ("devcontainer/mount-path", EARLIEST),
+            ("devcontainer/git-settings", EARLIEST),
+            ("devcontainer/nuc", HOOK_PINS),
+        ]),
+    ),
+    (
+        "scripts/check-hooks.sh",
+        Port::Rules(&[("hooks/pin", HOOK_PINS), ("hooks/toml", HOOK_PINS)]),
+    ),
+    ("scripts/sensor-tests-kept.sh", Port::Sensor("tests-kept")),
+    (
+        "scripts/sensor-binding-adrs.sh",
+        Port::Sensor("binding-adrs"),
+    ),
+    ("scripts/sensor-plain-rules.sh", Port::Sensor("plain-rules")),
+    (
+        "scripts/sensor-revision-due.sh",
+        Port::Sensor("revision-due"),
+    ),
+    (
+        "scripts/sensor-plan-frontier.sh",
+        Port::Sensor("plan-frontier"),
+    ),
+    ("scripts/sensor-backlog.sh", Port::Sensor("backlog")),
+    ("scripts/sensor-action-refs.sh", Port::Sensor("action-refs")),
+    (
+        "scripts/sensor-review-binding.sh",
+        Port::Sensor("review-binding"),
+    ),
+];
+
+/// The blob of each script of `PORTED`, and of each library under `scripts/lib/` such a script
+/// sources, at each template release from v0.11.0 to the newest `nuc` knows
+/// (API-gate-runs-check-all-list §2): `<release> <blob> <file> [<library>...]` a line, each named
+/// as in the template's `scripts/`; after the file, the libraries the template's file of that
+/// release sources. `scripts/check-parity.sh` holds each to the template's tag.
+const BLOBS: &str = include_str!("gate.blobs");
+
+/// A line of the blob list: its release, its blob, its file, and the libraries that file sources,
+/// each by its path from the root.
+type BlobLine = (Version, &'static str, String, Vec<String>);
+
+/// The lines of the blob list, comments and blank lines left out. A line that does not read so is
+/// none of them, which the test of the list refuses.
+fn blob_lines() -> impl Iterator<Item = BlobLine> {
+    BLOBS
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| {
+            let mut fields = line.split(' ');
+            let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
+            let blob = fields.next()?;
+            let file = fields.next()?;
+            let sources = fields.map(|library| format!("scripts/{library}")).collect();
+            Some((release, blob, format!("scripts/{file}"), sources))
+        })
+}
+
+/// The template's blob of `file`, a script or a library, at `release`, none where `nuc` carries
+/// none: a release it does not know, or one whose `scripts/` lacks the file.
+pub fn template_blob(release: Version, file: &str) -> Option<&'static str> {
+    blob_lines()
+        .find(|(at, _, named, _)| *at == release && named == file)
+        .map(|(_, blob, _, _)| blob)
+}
+
+/// The template's files of `script` at `release`, each with its blob: the script, then each
+/// library it sources, directly or through another library, once. None where `nuc` carries no
+/// blob of one of them at that release.
+pub fn template_files(release: Version, script: &str) -> Option<Vec<(String, &'static str)>> {
+    let mut files = vec![script.to_owned()];
+    let mut found = Vec::new();
+    while let Some(file) = files.get(found.len()).cloned() {
+        let (_, blob, _, sources) =
+            blob_lines().find(|(at, _, named, _)| *at == release && *named == file)?;
+        found.push((file, blob));
+        for library in sources {
+            if !files.contains(&library) {
+                files.push(library);
+            }
+        }
+    }
+    Some(found)
+}
+
+/// The newest template release `nuc` knows, the newest of the blob list: `nuc gate` places a tree
+/// that names `unreleased`, or no release, at it.
+pub fn newest() -> Version {
+    blob_lines()
+        .map(|(release, _, _, _)| release)
+        .max()
+        .expect("the blob list names a release")
+}
+
+/// The files the shell hashes for the plan of `list`, with the tree as `placed`: each script of
+/// the list that `nuc gate` ports, and each library the template's script of the release it
+/// compares that script at sources; none where the list names no ported script.
+pub fn to_hash(list: &[Line], placed: Placed) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for line in list {
+        let Some(port) = ported(&line.script) else {
+            continue;
+        };
+        let template = compared_at(port, placed)
+            .and_then(|release| template_files(release, &line.script))
+            .unwrap_or_default();
+        let named =
+            std::iter::once(line.script.clone()).chain(template.into_iter().map(|(f, _)| f));
+        for file in named {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+    }
+    files
+}
+
+/// The blob git would store for each file of [`to_hash`], by its path, as the shell hashed it, or
+/// why it has none: no file, or one git cannot hash without running a command.
+pub type Blobs = BTreeMap<String, Result<String, String>>;
+
+/// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
+/// leaves to CI whatever the tree (API-gate-runs-check-all-list §4).
+const PORTED_ELSEWHERE: &[(&str, &str)] = &[
+    ("scripts/check-all.sh", "nuc gate"),
+    ("scripts/ready-for-main.sh", "nuc branch ready"),
+    ("scripts/drop-merged-branch.sh", "nuc branch drop"),
+];
+
+/// One `run` line of the runner: its number, its label, its script, its arguments, and its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    pub number: usize,
+    pub label: String,
+    pub script: String,
+    pub args: Vec<String>,
+    pub text: String,
+}
+
+/// How a check of the plan runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum How {
+    /// In-process, as `nuc check` with these rules.
+    InProcess(Vec<&'static str>),
+    /// In-process, as `nuc sense` with this sensor and these arguments.
+    Sense(&'static str, Vec<String>),
+    /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
+    Skipped(String),
+    /// As bash, `bash` with the script and the line's arguments, for why it does not run
+    /// in-process (API-gate-runs-check-all-list §3).
+    Bash {
+        script: String,
+        args: Vec<String>,
+        why: String,
+    },
+    /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
+    /// (SEC-gate-runs-declared-commands §2).
+    Declared(Declared),
+    /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
+    /// what the file declares, and fails closed (Q-1).
+    Failed(String),
+    /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
+    /// `checks/declared` on it, which `nuc gate` writes as a finding
+    /// (SEC-gate-runs-declared-commands §8).
+    Unmatched(Finding),
+}
+
+/// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
+/// its first line: a script `scripts/sensor-*.sh` whose line passes no `--require`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Check {
+    pub label: String,
+    pub how: How,
+    pub sensor: bool,
+}
+
+/// What a check returned: passed or failed, with the bytes it printed, or skipped. The report
+/// passes the bytes on unchanged, as the runner's `cat` does (Q-10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    Passed(Vec<u8>),
+    Failed(Vec<u8>),
+    Skipped(Vec<u8>),
+}
+
+/// A check run: its label, the whole seconds it ran, none where it was skipped, its verdict, and
+/// whether the runner shows it as a sensor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ran {
+    pub label: String,
+    pub seconds: Option<u64>,
+    pub verdict: Verdict,
+    pub sensor: bool,
+}
+
+/// Whether a byte stands in an argument as a word of its own, without a shell reading it.
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"._-/=:,+@%".contains(&b)
+}
+
+/// The words after the script of a `run` line, each separated by spaces or tabs; none where a byte
+/// is no plain word byte, which a shell might read otherwise.
+fn plain_words(rest: &[u8]) -> Option<Vec<String>> {
+    rest.split(|&b| b == b' ' || b == b'\t')
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            word.iter()
+                .all(|&b| is_word_byte(b))
+                .then(|| String::from_utf8_lossy(word).into_owned())
+        })
+        .collect()
+}
+
+/// The `run` lines of the runner's text, in their order, as `docs/check-lists` reads them: each
+/// line whose first word is `run`, its label in double quotes, its script under `scripts/`, and
+/// plain words as its arguments. A line the bash would run otherwise than so read is refused, as
+/// is one the rule does not read, such as a last line without its newline, and a runner without
+/// any; each refusal is not decided (Q-1).
+pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
+    let terminated = bash::read_lines(text).len();
+    let mut list = Vec::new();
+    for (i, line) in bash::awk_lines(text).into_iter().enumerate() {
+        // A line the bash runs as `run`, or one the rule reads as a `run` line.
+        if bash::first_word(line) != b"run" && docs_check_lists::run_line(line).is_none() {
+            continue;
+        }
+        let number = i + 1;
+        let shown = String::from_utf8_lossy(line);
+        if i >= terminated {
+            return Err(format!(
+                "{RUNNER}:{number}: '{shown}' has no newline at its end, so the rule \
+                 docs/check-lists does not read it — not decided"
+            ));
+        }
+        let read = docs_check_lists::run_line(line).and_then(|(label, script, rest)| {
+            let blank = rest.first().is_none_or(|&b| b == b' ' || b == b'\t');
+            let plain = !label
+                .iter()
+                .any(|b| b"$`\\".contains(b) || b.is_ascii_control());
+            let indented = line
+                .iter()
+                .take_while(|&&b| bash::is_space(b))
+                .all(|&b| b == b' ' || b == b'\t');
+            (blank && plain && indented).then_some(())?;
+            Some(Line {
+                number,
+                label: String::from_utf8_lossy(label).into_owned(),
+                script: String::from_utf8_lossy(script).into_owned(),
+                args: plain_words(rest)?,
+                text: shown.clone().into_owned(),
+            })
+        });
+        match read {
+            Some(line) => list.push(line),
+            None => {
+                return Err(format!(
+                    "{RUNNER}:{number}: cannot read '{shown}' as 'run \"<label>\" <script> \
+                     [<argument>...]' with plain words alone, as the bash would run it — not \
+                     decided"
+                ));
+            }
+        }
+    }
+    if list.is_empty() {
+        return Err(format!(
+            "{RUNNER}: no 'run <label> <script>' line found — nuc gate has no check to run — not \
+             decided"
+        ));
+    }
+    Ok(list)
+}
+
+/// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
+/// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
+/// (API-releases-decided-from-v0-11 §7), the refusal names that release and how to get a `nuc`
+/// that may read its runner (API-command-line-declares-checks). It stays not decided either way.
+pub fn unread_list(why: String, placed: Placed) -> String {
+    match placed {
+        Placed::At(release) if release > newest() => format!(
+            "{why}; README.md names template release v{release}, newer than v{}, the newest this \
+             nuc knows; a newer nuc may read its runner: {}",
+            newest(),
+            config::INSTALL
+        ),
+        _ => why,
+    }
+}
+
+/// How `nuc gate` ports a script, where it does.
+fn ported(script: &str) -> Option<Port> {
+    PORTED
+        .iter()
+        .find(|(ported, _)| *ported == script)
+        .map(|(_, port)| *port)
+}
+
+/// The script a self-test `scripts/test-<name>.sh` tests, `scripts/<name>.sh`.
+fn tested(script: &str) -> Option<String> {
+    let name = script.strip_prefix("scripts/test-")?;
+    Some(format!("scripts/{name}"))
+}
+
+/// The first of the rules `nuc.toml` leaves off, none where it turns on every one. Where
+/// `nuc.toml` cannot be read, `turned_on` is none and no rule is off: the check runs in-process
+/// and fails on it, since no refusal of `nuc.toml` falls back to bash.
+fn first_off(rules: &[&'static str], turned_on: Option<&[String]>) -> Option<&'static str> {
+    let turned_on = turned_on?;
+    rules
+        .iter()
+        .copied()
+        .find(|id| !turned_on.iter().any(|on| on == id))
+}
+
+/// Where `nuc check` and `nuc sense` place the tree, by its README.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placed {
+    /// At the release the README names, or at the newest `nuc` knows where it names `unreleased`.
+    At(Version),
+    /// A README that names no release: `nuc check` places the tree only for a selection with
+    /// `docs/template-release`, which reports the line, and `nuc sense` reports as the newest
+    /// release.
+    NoLine,
+    /// No README: `nuc check` cannot place the tree, and `nuc sense` reports as the newest release.
+    NoReadme,
+    /// A README whose line names a tag past the range of a version: `nuc check` cannot place the
+    /// tree, and `nuc sense` reports as the newest release, as for a line that names none.
+    Unplaceable,
+    /// Before the earliest release `nuc` decides: neither places the tree.
+    Before,
+}
+
+/// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
+/// tree as `placed`: where `nuc check` or `nuc sense` places it; none where that command places it
+/// nowhere.
+fn compared_at(port: Port, placed: Placed) -> Option<Version> {
+    match (placed, port) {
+        (Placed::At(release), _) => Some(release),
+        (Placed::NoLine, _) | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor(_)) => {
+            Some(newest())
+        }
+        (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_)) | (Placed::Before, _) => None,
+    }
+}
+
+/// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
+/// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
+/// that release has no rule `nuc` ports, a check's line has arguments, `nuc.toml` leaves one of
+/// its rules off, `nuc sense` does not take a sensor's arguments, or the tree's script is not the
+/// template's of that release, by its blob.
+fn in_process(
+    line: &Line,
+    turned_on: Option<&[String]>,
+    placed: Placed,
+    blobs: &Blobs,
+) -> Result<How, String> {
+    let script = line.script.as_str();
+    let port =
+        ported(script).ok_or_else(|| format!("nuc gate runs {script} in-process nowhere"))?;
+    let unplaced = |command: &str, verb: &str| {
+        format!(
+            "{command} cannot place the template release the tree carries, which {script} {verb} \
+             as"
+        )
+    };
+    let (how, release) = match port {
+        Port::Rules(table) => {
+            let release =
+                compared_at(port, placed).ok_or_else(|| unplaced("nuc check", "checks"))?;
+            let rules: Vec<&'static str> = table
+                .iter()
+                .filter(|(_, since)| *since <= release)
+                .map(|(id, _)| *id)
+                .collect();
+            if rules.is_empty() {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, has no rule \
+                     nuc ports"
+                ));
+            }
+            if placed == Placed::NoLine && !rules.contains(&TEMPLATE_RELEASE) {
+                return Err(format!(
+                    "README.md names no template release, so nuc check places the tree only for \
+                     {TEMPLATE_RELEASE}, which {script} lacks"
+                ));
+            }
+            if !line.args.is_empty() {
+                return Err("nuc gate runs it in-process only without arguments".to_owned());
+            }
+            if let Some(rule) = first_off(&rules, turned_on) {
+                return Err(format!("nuc.toml leaves the rule '{rule}' of {script} off"));
+            }
+            (How::InProcess(rules), release)
+        }
+        Port::Sensor(name) => {
+            let release =
+                compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
+            let args: Vec<&str> = line.args.iter().map(String::as_str).collect();
+            if !sense::takes(name, &args) {
+                return Err(format!(
+                    "nuc sense {name} does not take the arguments '{}'",
+                    line.args.join(" ")
+                ));
+            }
+            (How::Sense(name, line.args.clone()), release)
+        }
+    };
+    let Some(files) = template_files(release, script) else {
+        return Err(format!(
+            "nuc carries no blob of {script} of template release v{release}"
+        ));
+    };
+    for (file, template) in files {
+        let hashed = blobs.get(&file).map_or(Err("it was not hashed"), |blob| {
+            blob.as_ref().map_err(String::as_str)
+        });
+        let (named, kind) = if file == script {
+            (file, "script")
+        } else {
+            (format!("{file}, which {script} sources,"), "library")
+        };
+        match hashed {
+            Ok(blob) if blob == template => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{named} is not the template's {kind} of release v{release}, by its blob"
+                ));
+            }
+            Err(why) => return Err(format!("{named} has no blob to compare: {why}")),
+        }
+    }
+    Ok(how)
+}
+
+/// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
+/// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
+/// names for that release, and the script's blob, of `blobs`, is the template's of that release;
+/// skipped as the self-test of a script a line of the list runs in-process, or of one another
+/// command of `nuc` ports; and as bash otherwise, with why. `turned_on` is none where `nuc.toml`
+/// cannot be read.
+pub fn plan(
+    list: &[Line],
+    turned_on: Option<&[String]>,
+    placed: Placed,
+    blobs: &Blobs,
+) -> Vec<Check> {
+    let runs = |line: &Line| in_process(line, turned_on, placed, blobs);
+    let bash = |line: &Line, why: String| How::Bash {
+        script: line.script.clone(),
+        args: line.args.clone(),
+        why,
+    };
+    list.iter()
+        .map(|line| {
+            let script = line.script.as_str();
+            let how = runs(line).unwrap_or_else(|why| {
+                let Some(tested) = tested(script) else {
+                    return bash(line, why);
+                };
+                if let Some((_, command)) = PORTED_ELSEWHERE.iter().find(|(s, _)| *s == tested) {
+                    return How::Skipped(format!("{command} ports {tested}"));
+                }
+                if ported(&tested).is_none() {
+                    return bash(line, why);
+                }
+                let mut lines = list.iter().filter(|other| other.script == tested);
+                if lines.clone().any(|other| runs(other).is_ok()) {
+                    return How::Skipped(format!("nuc gate runs {tested} in-process"));
+                }
+                let why = match lines.next() {
+                    Some(other) => runs(other).expect_err("no line runs it in-process"),
+                    None => format!("no line of the list runs {tested} in-process"),
+                };
+                bash(line, why)
+            });
+            Check {
+                label: line.label.clone(),
+                how,
+                sensor: script.starts_with("scripts/sensor-")
+                    && !line.args.iter().any(|arg| arg == "--require"),
+            }
+        })
+        .collect()
+}
+
+/// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
+/// the file, none of them a sensor (API-command-line-declares-checks). A check no step of the
+/// workflow `checks.yml`, none where it is absent, runs as one line of its words fails with the
+/// finding of the rule `checks/declared`, and does not run (SEC-gate-runs-declared-commands §8).
+/// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
+/// be read, for why, one check under [`UNREAD`] fails in their place.
+pub fn declared(
+    checks: Result<&[Declared], &str>,
+    workflow: Result<Option<&[u8]>, &str>,
+) -> Vec<Check> {
+    match checks {
+        Ok(checks) => {
+            let unmatched = workflow.map(|workflow| checks_declared::unmatched(checks, workflow));
+            checks
+                .iter()
+                .map(|check| Check {
+                    label: check.label.clone(),
+                    how: match &unmatched {
+                        Err(why) => How::Failed(format!(
+                            "nuc: {why}; the check cannot be held to a step of CI\n"
+                        )),
+                        Ok(unmatched) if unmatched.contains(&check) => {
+                            How::Unmatched(checks_declared::finding(check))
+                        }
+                        Ok(_) => How::Declared(check.clone()),
+                    },
+                    sensor: false,
+                })
+                .collect()
+        }
+        Err(why) => vec![Check {
+            label: UNREAD.to_owned(),
+            how: How::Failed(format!("nuc: {why}\n")),
+            sensor: false,
+        }],
+    }
+}
+
+/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a line of the
+/// runner's list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
+/// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
+/// declares are unknown (API-hook-contract-runs-gate).
+pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Result<(), String> {
+    let checks = checks.map_err(|why| {
+        format!(
+            "--only: the label '{label}' cannot be told from the labels nuc.toml declares, since \
+             {why} — not decided"
+        )
+    })?;
+    let carriers: Vec<String> = list
+        .iter()
+        .filter(|line| line.label == label)
+        .map(|line| format!("line {} of {RUNNER}", line.number))
+        .chain(
+            checks
+                .iter()
+                .filter(|check| check.label == label)
+                .map(|check| format!("the check of nuc.toml:{}", check.line)),
+        )
+        .collect();
+    match carriers.as_slice() {
+        [_] => Ok(()),
+        [] => Err(format!(
+            "--only: no check carries the label '{label}', byte for byte — not decided"
+        )),
+        _ => Err(format!(
+            "--only: the label '{label}' names no one check, as {} carry it — not decided",
+            carriers.join(" and ")
+        )),
+    }
+}
+
+/// The workflow each declared check stands in as a step (SEC-gate-runs-declared-commands §8).
+pub const WORKFLOW: &str = ".github/workflows/checks.yml";
+
+/// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
+pub const UNREAD: &str = "The checks nuc.toml declares";
+
+/// Whether the labels of the declared checks differ from those of the runner's list: a label
+/// names one check, so a declared check that carries the label of a `run` line is not decided
+/// (API-command-line-declares-checks).
+pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
+    for check in checks {
+        if let Some(line) = list.iter().find(|line| line.label == check.label) {
+            return Err(format!(
+                "nuc.toml:{}: the check '{}' carries the label of line {} of {RUNNER}, and a \
+                 label names one check — not decided",
+                check.line, check.label, line.number
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// What a self-test skipped in changed mode prints, as the runner's `echo` writes it.
+pub const UNCHANGED: &str =
+    "skipped — neither it nor its inputs changed against main; CI runs it\n";
+
+/// Whether `script` is a self-test, as the runner's glob `scripts/test-*.sh` matches it: the
+/// one kind of script changed mode may skip.
+pub fn is_self_test(script: &str) -> bool {
+    script.starts_with("scripts/test-") && script.ends_with(".sh")
+}
+
+/// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
+/// `scripts/test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
+/// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
+/// exist, as `exists` tests it from the root; or a path of `changed` is the self-test itself, a
+/// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
+/// runs, and so does an `# Inputs:` line that is no UTF-8: grep takes the one for binary and, in a
+/// UTF-8 locale, suppresses the other, and prints no line the runner could read inputs from.
+pub fn needs_run(
+    script: &str,
+    text: Option<&[u8]>,
+    exists: impl Fn(&[u8]) -> bool,
+    changed: &[Vec<u8>],
+) -> bool {
+    if !is_self_test(script) {
+        return true;
+    }
+    let Some(text) = text.filter(|text| !text.contains(&0)) else {
+        return true;
+    };
+    let Some(line) = bash::sed_lines(text).find(|line| line.starts_with(b"# Inputs:")) else {
+        return true;
+    };
+    if std::str::from_utf8(line).is_err() {
+        return true;
+    }
+    let inputs = bash::awk_fields(&line[b"# Inputs:".len()..]);
+    if inputs.is_empty() || !inputs.iter().all(|path| exists(path)) {
+        return true;
+    }
+    changed.iter().any(|c| {
+        c.as_slice() == script.as_bytes()
+            || inputs.iter().any(|path| {
+                if path.ends_with(b"/") {
+                    c.starts_with(path)
+                } else {
+                    c.as_slice() == *path
+                }
+            })
+    })
+}
+
+/// What a skipped self-test prints, for why it is skipped, a line as the runner's `echo` writes.
+pub fn skipped(why: &str) -> String {
+    format!("skipped — {why}; CI runs it\n")
+}
+
+/// The report of a run on the standard error, as the runner words it: each check's line in the
+/// order of the list, its last line where it passed, or all it printed where it failed or the run
+/// is `verbose`; the slowest check and the seconds of the run; and that all checks passed, or
+/// which failed. Whether one failed comes with it. What a check printed stands in it byte for
+/// byte, each line ending at a line feed as `grep` reads it (Q-10). All it printed follows its
+/// header unchanged, with no line feed added, as the runner's `cat` passes it on.
+pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
+    let mut out = Vec::new();
+    let mut failed = Vec::new();
+    let mut slowest: Option<(&str, u64)> = None;
+    for run in runs {
+        let took_s = run.seconds.map(|s| format!(" ({s} s)")).unwrap_or_default();
+        if let Some(s) = run.seconds
+            && slowest.is_none_or(|(_, most)| s > most)
+        {
+            slowest = Some((&run.label, s));
+        }
+        let printed = match &run.verdict {
+            Verdict::Passed(printed) | Verdict::Skipped(printed) => printed,
+            Verdict::Failed(printed) => {
+                failed.push(run.label.as_str());
+                printed
+            }
+        };
+        if verbose || matches!(run.verdict, Verdict::Failed(_)) {
+            out.extend_from_slice(format!("\n==> {}{took_s}\n", run.label).as_bytes());
+            out.extend_from_slice(printed);
+            continue;
+        }
+        let lines: Vec<&[u8]> = printed
+            .strip_suffix(b"\n")
+            .unwrap_or(printed)
+            .split(|&b| b == b'\n')
+            .collect();
+        let shown: Vec<&[u8]> = lines
+            .iter()
+            .copied()
+            .filter(|line| !line.iter().all(|&b| bash::is_space(b)))
+            .collect();
+        if run.sensor {
+            // A sensor shows its first line and how many more it has.
+            out.extend_from_slice(format!("sensor: {}{took_s}", run.label).as_bytes());
+            if let Some(first) = shown.first() {
+                out.extend_from_slice(" — ".as_bytes());
+                out.extend_from_slice(first);
+            }
+            match shown.len().saturating_sub(1) {
+                0 => {}
+                1 => out.extend_from_slice(b" (+1 line; --verbose shows them)"),
+                n => {
+                    out.extend_from_slice(format!(" (+{n} lines; --verbose shows them)").as_bytes())
+                }
+            }
+            out.push(b'\n');
+            continue;
+        }
+        // A check shows its last line, and each other line that says it skipped something.
+        let last = shown.last().copied().unwrap_or(b"");
+        out.extend_from_slice(format!("ok: {}{took_s}", run.label).as_bytes());
+        if !last.is_empty() {
+            out.extend_from_slice(" — ".as_bytes());
+            out.extend_from_slice(last);
+        }
+        out.push(b'\n');
+        for line in &lines {
+            if *line != last && bash::contains(&line.to_ascii_lowercase(), b"skip") {
+                out.extend_from_slice(b"    ");
+                out.extend_from_slice(line);
+                out.push(b'\n');
+            }
+        }
+    }
+    out.push(b'\n');
+    if let Some((label, s)) = slowest {
+        out.extend_from_slice(
+            format!("Slowest: {label}, {s} s; the run took {took} s.\n").as_bytes(),
+        );
+    }
+    if failed.is_empty() {
+        out.extend_from_slice(b"All checks passed.\n");
+    } else {
+        out.extend_from_slice(b"FAILED:\n");
+        for label in &failed {
+            out.extend_from_slice(format!("  - {label}\n").as_bytes());
+        }
+    }
+    (out, !failed.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_declared_checks_follow_the_list_and_a_label_of_the_list_is_not_decided() {
+        let text = "minimum = \"0.3.0\"\nrules = []\n[[check]]\nlabel = \"Format\"\n\
+                    run = [\"cargo\", \"fmt\"]\n";
+        let checks = crate::config::load(text, Version(0, 3, 0))
+            .expect("read")
+            .checks;
+        let workflow = b"jobs:\n  build:\n    steps:\n      - run: cargo fmt\n";
+        let planned = declared(Ok(&checks), Ok(Some(workflow)));
+        assert_eq!(planned.len(), 1);
+        assert_eq!(planned[0].label, "Format");
+        assert_eq!(planned[0].how, How::Declared(checks[0].clone()));
+        assert!(!planned[0].sensor);
+        assert_eq!(
+            declared(Ok(&checks), Ok(None))[0].how,
+            How::Unmatched(checks_declared::finding(&checks[0]))
+        );
+        assert!(matches!(
+            &declared(Ok(&checks), Err("unreadable"))[0].how,
+            How::Failed(why) if why == "nuc: unreadable; the check cannot be held to a step of CI\n"
+        ));
+        let failed = declared(Err("why"), Ok(Some(workflow)));
+        assert_eq!(failed[0].label, UNREAD);
+        assert_eq!(failed[0].how, How::Failed("nuc: why\n".to_owned()));
+        let list = read_list(b"run \"Docs\" scripts/check-docs.sh\nrun \"Format\" scripts/f.sh\n")
+            .expect("read");
+        assert_eq!(
+            clash(&list, &checks),
+            Err(
+                "nuc.toml:3: the check 'Format' carries the label of line 2 of \
+                 scripts/check-all.sh, and a label names one check — not decided"
+                    .to_owned()
+            )
+        );
+        assert_eq!(clash(&list[..1], &checks), Ok(()));
+    }
+
+    #[test]
+    fn the_job_count_is_a_number_from_one_up_or_the_processors() {
+        assert_eq!(jobs(None, 8), Ok(8));
+        assert_eq!(jobs(Some(""), 8), Ok(8));
+        assert_eq!(jobs(None, 0), Ok(1));
+        assert_eq!(jobs(Some("1"), 8), Ok(1));
+        assert_eq!(jobs(Some("40"), 8), Ok(40));
+        for refused in [
+            "0",
+            "01",
+            "-1",
+            "+2",
+            " 2",
+            "2 ",
+            "four",
+            "1.5",
+            "99999999999999999999999",
+        ] {
+            assert_eq!(
+                jobs(Some(refused), 8),
+                Err(format!(
+                    "NUC_GATE_JOBS is '{refused}', not a number of checks from 1 up — not decided"
+                )),
+                "{refused}"
+            );
+        }
+    }
+
+    const LIST: &[u8] = b"#!/usr/bin/env bash\nrun() {\n  :\n}\n\
+        run \"Documentation self-test\" scripts/test-check-docs.sh\n\
+        \trun  \"Documentation consistency\"  scripts/check-docs.sh \n";
+
+    /// The rules the table names for a script at every release.
+    fn rules_of(script: &str) -> Vec<String> {
+        let Some(Port::Rules(table)) = ported(script) else {
+            panic!("{script} maps to rules");
+        };
+        table.iter().map(|(id, _)| (*id).to_owned()).collect()
+    }
+
+    fn docs_on() -> Vec<String> {
+        rules_of("scripts/check-docs.sh")
+    }
+
+    const NEWEST: Placed = Placed::At(HOOK_PINS);
+
+    /// The template's blob of every ported script at `release`, and of each library it sources,
+    /// as a tree that carries each unchanged; none for a script that release lacks.
+    fn kept(release: Version) -> Blobs {
+        PORTED
+            .iter()
+            .filter_map(|(script, _)| template_files(release, script))
+            .flatten()
+            .map(|(file, blob)| (file, Ok(blob.to_owned())))
+            .collect()
+    }
+
+    /// The plan of a tree that carries the template's scripts of the release it is placed at.
+    fn planned(
+        list: &[Line],
+        turned_on: Option<&[String]>,
+        placed: Placed,
+    ) -> Result<Vec<Check>, String> {
+        let release = match placed {
+            Placed::At(release) => release,
+            _ => newest(),
+        };
+        plan_of(list, turned_on, placed, &kept(release))
+    }
+
+    /// The plan, or the label and why of its first line that runs as bash.
+    fn plan_of(
+        list: &[Line],
+        turned_on: Option<&[String]>,
+        placed: Placed,
+        blobs: &Blobs,
+    ) -> Result<Vec<Check>, String> {
+        let plan = super::plan(list, turned_on, placed, blobs);
+        let first = plan.iter().find_map(|check| match &check.how {
+            How::Bash { why, .. } => Some(format!("{}: {why}", check.label)),
+            _ => None,
+        });
+        first.map_or(Ok(plan), Err)
+    }
+
+    #[test]
+    fn the_list_is_read_as_the_rule_reads_it_with_its_line_numbers() {
+        let list = read_list(LIST).expect("readable");
+        let read: Vec<_> = list
+            .iter()
+            .map(|line| (line.number, line.label.as_str(), line.script.as_str()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (5, "Documentation self-test", "scripts/test-check-docs.sh"),
+                (6, "Documentation consistency", "scripts/check-docs.sh"),
+            ]
+        );
+        let args = read_list(b"run \"Ref\" scripts/sensor-action-refs.sh --require sha\n")
+            .expect("readable");
+        assert_eq!(args[0].args, ["--require", "sha"]);
+    }
+
+    #[test]
+    fn a_line_a_shell_would_read_otherwise_is_not_decided() {
+        for line in [
+            &b"run \"A\" scripts/a.sh 'x'\n"[..],
+            b"run \"A\" scripts/a.sh>out\n",
+            b"run \"A\" scripts/a.sh-x\n",
+            b"run \"A\" scripts/a.sh # note\n",
+            b"run \"A`x`\" scripts/a.sh\n",
+            b"run \"A\" scripts/a.sh\r\n",
+            b"\x0brun \"A\" scripts/a.sh\n",
+            b"run \"A\" lib/a.sh\n",
+            b"run\n",
+        ] {
+            let refusal = read_list(line).expect_err("not decided");
+            assert!(
+                refusal.starts_with("scripts/check-all.sh:1: cannot read"),
+                "{refusal}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_ported_check_runs_in_process_only_where_every_rule_is_on() {
+        let list = read_list(LIST).expect("readable");
+        let on = docs_on();
+        let plan = planned(&list, Some(&on), NEWEST).expect("planned");
+        assert_eq!(
+            plan[0].how,
+            How::Skipped("nuc gate runs scripts/check-docs.sh in-process".to_owned())
+        );
+        assert!(matches!(&plan[1].how, How::InProcess(rules) if rules.len() == on.len()));
+        // nuc.toml unreadable: in-process, where the check fails on it.
+        assert!(planned(&list, None, NEWEST).is_ok());
+        let off: Vec<String> = on.iter().skip(1).cloned().collect();
+        let refusal = planned(&list, Some(&off), NEWEST).expect_err("as bash");
+        assert!(
+            refusal.starts_with("Documentation self-test: ") && refusal.contains(&on[0]),
+            "{refusal}"
+        );
+    }
+
+    #[test]
+    fn a_line_with_arguments_or_a_script_nuc_does_not_port_runs_as_bash() {
+        let on = docs_on();
+        for (text, why) in [
+            (
+                &b"run \"D\" scripts/check-docs.sh --x\n"[..],
+                "in-process only without arguments",
+            ),
+            (b"run \"S\" scripts/check-shell.sh\n", "in-process nowhere"),
+            (
+                b"run \"T\" scripts/test-check-shell.sh\n",
+                "in-process nowhere",
+            ),
+        ] {
+            let list = read_list(text).expect("readable");
+            let refusal = planned(&list, Some(&on), NEWEST).expect_err("as bash");
+            assert!(refusal.contains(why), "{refusal}");
+        }
+    }
+
+    #[test]
+    fn a_self_test_is_skipped_only_where_a_line_runs_its_script_in_process() {
+        let on = docs_on();
+        let alone = read_list(b"run \"T\" scripts/test-check-docs.sh\n").expect("readable");
+        let refusal = planned(&alone, Some(&on), NEWEST).expect_err("as bash");
+        assert!(
+            refusal.contains("no line of the list runs scripts/check-docs.sh in-process"),
+            "{refusal}"
+        );
+        let list = read_list(LIST).expect("readable");
+        let refusal = planned(&list, Some(&on), Placed::NoReadme).expect_err("as bash");
+        assert!(
+            refusal.starts_with("Documentation self-test: ")
+                && refusal.contains("cannot place the template release"),
+            "{refusal}"
+        );
+    }
+
+    #[test]
+    fn the_report_words_each_check_as_the_runner_does() {
+        let runs = [
+            Ran {
+                label: "Self-test".to_owned(),
+                seconds: None,
+                verdict: Verdict::Skipped(skipped("nuc gate runs scripts/a.sh in-process").into()),
+                sensor: false,
+            },
+            Ran {
+                label: "A".to_owned(),
+                seconds: Some(2),
+                verdict: Verdict::Passed(b"first\nlast\n\n".to_vec()),
+                sensor: false,
+            },
+            Ran {
+                label: "B".to_owned(),
+                seconds: Some(1),
+                verdict: Verdict::Failed(b"why".to_vec()),
+                sensor: false,
+            },
+        ];
+        let (text, failed) = report(&runs, 3, false);
+        let text = String::from_utf8(text).expect("UTF-8");
+        assert!(failed);
+        assert_eq!(
+            text,
+            "ok: Self-test — skipped — nuc gate runs scripts/a.sh in-process; CI runs it\n\
+             ok: A (2 s) — last\n\n==> B (1 s)\nwhy\n\
+             Slowest: A, 2 s; the run took 3 s.\nFAILED:\n  - B\n"
+        );
+        let (text, failed) = report(&runs[..2], 2, true);
+        let text = String::from_utf8(text).expect("UTF-8");
+        assert!(!failed);
+        assert!(
+            text.starts_with(
+                "\n==> Self-test\nskipped — nuc gate runs scripts/a.sh in-process; CI runs it\n\
+                 \n==> A (2 s)\nfirst\nlast\n\n\n"
+            ),
+            "{text}"
+        );
+        assert!(text.ends_with("All checks passed.\n"), "{text}");
+    }
+
+    /// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
+    /// places in the same script, not gone before v0.11.0, and first changed at the release the
+    /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script;
+    /// every rule that table places in a script of the table, and every sensor, stands in it; and
+    /// the shell lint is none of them.
+    /// Verifies: API-gate-runs-check-all-list, ARCH-rules-git-gate-runs-bash
+    #[test]
+    fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
+        let rows: Vec<Vec<&str>> = include_str!("../tests/parity/releases.tsv")
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(|line| line.split('\t').collect())
+            .collect();
+        let mut named = Vec::new();
+        for (script, port) in PORTED {
+            match port {
+                Port::Rules(table) => {
+                    for (id, since) in *table {
+                        assert!(crate::rules::find(id).is_some(), "{id}: no rule nuc knows");
+                        let row = rows
+                            .iter()
+                            .find(|row| row[0] == *id)
+                            .unwrap_or_else(|| panic!("{id}: no row of releases.tsv"));
+                        assert_eq!(row[1], *script, "{id}");
+                        assert_ne!(row[3], "gone", "{id}");
+                        if *since > EARLIEST {
+                            assert_eq!(
+                                row[3].split(',').next(),
+                                Some(format!("v{since}").as_str()),
+                                "{id}"
+                            );
+                        }
+                        named.push(*id);
+                    }
+                }
+                Port::Sensor(name) => {
+                    assert!(
+                        sense::find(name).is_some(),
+                        "{name}: no sensor nuc sense knows"
+                    );
+                    assert_eq!(*script, format!("scripts/sensor-{name}.sh"));
+                }
+            }
+        }
+        for row in &rows {
+            let in_table = PORTED
+                .iter()
+                .any(|(script, port)| *script == row[1] && matches!(port, Port::Rules(_)));
+            if in_table && row[3] != "gone" {
+                assert!(named.contains(&row[0]), "{}: not in the table", row[0]);
+            }
+        }
+        for sensor in sense::ALL {
+            assert_eq!(
+                ported(&format!("scripts/sensor-{}.sh", sensor.name)),
+                Some(Port::Sensor(sensor.name))
+            );
+        }
+        assert_eq!(ported("scripts/check-shell.sh"), None);
+    }
+
+    #[test]
+    fn an_unread_list_names_a_newer_nuc_only_past_the_newest_release() {
+        let Version(major, minor, patch) = newest();
+        let why = || String::from("cannot read it — not decided");
+        let newer = unread_list(why(), Placed::At(Version(major, minor, patch + 1)));
+        assert!(newer.starts_with("cannot read it — not decided; README.md names"));
+        assert!(newer.ends_with(config::INSTALL), "{newer}");
+        for placed in [
+            Placed::At(newest()),
+            Placed::At(EARLIEST),
+            Placed::NoLine,
+            Placed::NoReadme,
+            Placed::Unplaceable,
+            Placed::Before,
+        ] {
+            assert_eq!(unread_list(why(), placed), why(), "{placed:?}");
+        }
+    }
+
+    #[test]
+    fn a_rule_the_script_of_the_carried_release_lacks_is_not_named() {
+        let list = read_list(
+            b"run \"Dev Container\" scripts/check-devcontainer.sh\nrun \"Hooks pin\" scripts/check-hooks.sh\n",
+        )
+        .expect("readable");
+        let mut on = rules_of("scripts/check-devcontainer.sh");
+        on.retain(|id| id != "devcontainer/nuc");
+        on.extend(rules_of("scripts/check-hooks.sh"));
+        let v0_11_1 = Placed::At(Version(0, 11, 1));
+        let plan_dc = planned(&list[..1], Some(&on), v0_11_1).expect("in-process");
+        assert!(
+            matches!(&plan_dc[0].how, How::InProcess(rules) if rules.len() == 6 && !rules.contains(&"devcontainer/nuc"))
+        );
+        let refusal = planned(&list[..1], Some(&on), NEWEST).expect_err("as bash");
+        assert!(refusal.contains("'devcontainer/nuc'"), "{refusal}");
+        let refusal = planned(&list[1..], Some(&on), v0_11_1).expect_err("as bash");
+        assert!(
+            refusal.contains("scripts/check-hooks.sh of template release v0.11.1, which the tree carries, has no rule nuc ports"),
+            "{refusal}"
+        );
+        assert!(planned(&list[1..], Some(&on), NEWEST).is_ok());
+    }
+
+    #[test]
+    fn a_sensor_runs_in_process_with_the_arguments_nuc_sense_takes() {
+        let list = read_list(
+            b"run \"A\" scripts/sensor-action-refs.sh --require sha\n\
+              run \"B\" scripts/sensor-backlog.sh\n\
+              run \"C\" scripts/test-check-all.sh\n\
+              run \"D\" scripts/test-ready-for-main.sh\n\
+              run \"E\" scripts/test-drop-merged-branch.sh\n",
+        )
+        .expect("readable");
+        let plan = planned(&list, None, NEWEST).expect("planned");
+        assert_eq!(
+            plan[0].how,
+            How::Sense(
+                "action-refs",
+                vec!["--require".to_owned(), "sha".to_owned()]
+            )
+        );
+        assert!(!plan[0].sensor, "a --require shows as a check");
+        assert_eq!(plan[1].how, How::Sense("backlog", vec![]));
+        assert!(plan[1].sensor);
+        assert_eq!(
+            plan[2..].iter().map(|c| c.how.clone()).collect::<Vec<_>>(),
+            [
+                How::Skipped("nuc gate ports scripts/check-all.sh".to_owned()),
+                How::Skipped("nuc branch ready ports scripts/ready-for-main.sh".to_owned()),
+                How::Skipped("nuc branch drop ports scripts/drop-merged-branch.sh".to_owned()),
+            ]
+        );
+        let list =
+            read_list(b"run \"R\" scripts/sensor-review-binding.sh --root .\n").expect("readable");
+        let refusal = planned(&list, None, NEWEST).expect_err("as bash");
+        assert!(
+            refusal.contains("nuc sense review-binding does not take the arguments '--root .'"),
+            "{refusal}"
+        );
+        let list = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
+        let refusal = planned(&list, None, Placed::Before).expect_err("as bash");
+        assert!(
+            refusal.contains("nuc sense cannot place the template release"),
+            "{refusal}"
+        );
+        // Without a README, nuc sense reports as the newest release, where nuc check refuses.
+        assert!(planned(&list, None, Placed::NoReadme).is_ok());
+    }
+
+    #[test]
+    fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
+        let sensor = |printed: &str| Ran {
+            label: "S".to_owned(),
+            seconds: Some(0),
+            verdict: Verdict::Passed(printed.as_bytes().to_vec()),
+            sensor: true,
+        };
+        let runs = [
+            sensor("head\n  - one\n\n  - two\n"),
+            sensor("head\n  - one\n"),
+            sensor("head\n"),
+            sensor(""),
+        ];
+        let (text, _) = report(&runs, 0, false);
+        let text = String::from_utf8(text).expect("UTF-8");
+        assert_eq!(
+            text,
+            "sensor: S (0 s) — head (+2 lines; --verbose shows them)\n\
+             sensor: S (0 s) — head (+1 line; --verbose shows them)\n\
+             sensor: S (0 s) — head\nsensor: S (0 s)\n\n\
+             Slowest: S, 0 s; the run took 0 s.\nAll checks passed.\n"
+        );
+        let check = Ran {
+            label: "C".to_owned(),
+            seconds: Some(0),
+            verdict: Verdict::Passed(b"skipped x\nSKIP y\nlast\n".to_vec()),
+            sensor: false,
+        };
+        let (text, _) = report(&[check], 0, false);
+        let text = String::from_utf8(text).expect("UTF-8");
+        assert!(
+            text.starts_with("ok: C (0 s) — last\n    skipped x\n    SKIP y\n\n"),
+            "{text}"
+        );
+    }
+
+    /// The blob list reads whole: each line a release, a blob of 40 hex digits, a script of the
+    /// table or a library under `scripts/lib/`, and the libraries it sources, each with a line of
+    /// its own at that release. Each release from v0.11.0 to the newest has a blob of every sensor,
+    /// and of each check whose script has a rule there, and of no other script; a library has a
+    /// line only where a file of that release sources it. The newest is no earlier than the last
+    /// release a ported check changed at.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn the_blob_list_names_each_ported_script_at_each_release_nuc_decides() {
+        let lines: Vec<&str> = BLOBS
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        assert_eq!(blob_lines().count(), lines.len(), "a line does not read");
+        let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
+        releases.dedup();
+        assert_eq!(releases.first(), Some(&EARLIEST));
+        assert!(newest() >= *RELEASES.last().expect("a release"));
+        let library = |file: &str| {
+            file.strip_prefix("scripts/lib/")
+                .and_then(|name| name.strip_suffix(".sh"))
+                .is_some_and(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                })
+        };
+        for (release, blob, file, sources) in blob_lines() {
+            assert!(
+                blob.len() == 40 && blob.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                "{blob}"
+            );
+            assert!(
+                ported(&file).is_some() || library(&file),
+                "{file}: neither in the table nor a library"
+            );
+            let same = blob_lines().filter(|(r, _, f, _)| *r == release && *f == file);
+            assert_eq!(same.count(), 1, "v{release} {file}: named twice");
+            for source in &sources {
+                assert!(library(source), "v{release} {file}: {source} is no library");
+                assert!(
+                    template_blob(release, source).is_some(),
+                    "v{release} {file}: {source} has no line"
+                );
+            }
+            if library(&file) {
+                assert!(
+                    blob_lines().any(|(r, _, _, s)| r == release && s.contains(&file)),
+                    "v{release} {file}: no file sources it"
+                );
+            }
+        }
+        for release in releases {
+            for (script, port) in PORTED {
+                let has = match port {
+                    Port::Rules(table) => table.iter().any(|(_, since)| *since <= release),
+                    Port::Sensor(_) => true,
+                };
+                assert_eq!(
+                    template_blob(release, script).is_some(),
+                    has,
+                    "v{release} {script}"
+                );
+            }
+        }
+    }
+
+    /// The files of a script are the script and each library it sources, once, a library sourced
+    /// through another one included.
+    #[test]
+    fn a_script_s_files_are_it_and_each_library_it_sources() {
+        let files: Vec<String> = template_files(HOOK_PINS, "scripts/check-docs.sh")
+            .expect("carried")
+            .into_iter()
+            .map(|(file, _)| file)
+            .collect();
+        assert_eq!(
+            files,
+            [
+                "scripts/check-docs.sh",
+                "scripts/lib/bash.sh",
+                "scripts/lib/adr.sh",
+                "scripts/lib/check.sh",
+                "scripts/lib/git.sh",
+                "scripts/lib/pin.sh",
+                "scripts/lib/root.sh",
+            ]
+        );
+        assert_eq!(
+            template_files(Version(9, 0, 0), "scripts/check-docs.sh"),
+            None
+        );
+        let list = read_list(LIST).expect("readable");
+        let hashed = |placed| to_hash(&list, placed);
+        // The libraries of the release the tree is placed at alone: check-docs.sh of v0.11.0
+        // sources no lib/pin.sh, and no check-docs.sh sources lib/ticket.sh.
+        assert_eq!(hashed(NEWEST), files);
+        let older = hashed(Placed::At(Version(0, 11, 0)));
+        assert!(
+            older.starts_with(&["scripts/check-docs.sh".to_owned()])
+                && older.contains(&"scripts/lib/check.sh".to_owned())
+                && !older.contains(&"scripts/lib/pin.sh".to_owned()),
+            "{older:?}"
+        );
+        // Placed nowhere, or at a release nuc carries no blob of: the scripts alone.
+        for placed in [Placed::Before, Placed::At(Version(9, 0, 0))] {
+            assert!(
+                hashed(placed)
+                    .iter()
+                    .all(|file| !file.starts_with("scripts/lib/")),
+                "{placed:?}"
+            );
+        }
+        assert_eq!(to_hash(&list[..0], Placed::NoLine), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_script_that_is_not_the_template_s_runs_as_bash_with_its_self_test() {
+        let list = read_list(LIST).expect("readable");
+        let on = docs_on();
+        let mut blobs = kept(Version(0, 12, 3));
+        assert!(plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).is_ok());
+        // The blob of v0.12.0 on a tree of v0.12.3: the script changed in between.
+        let refusal = plan_of(
+            &list,
+            Some(&on),
+            Placed::At(Version(0, 12, 3)),
+            &kept(HOOK_PINS),
+        )
+        .expect_err("as bash");
+        assert!(
+            refusal.starts_with("Documentation self-test: ")
+                && refusal.contains(
+                    "scripts/check-docs.sh is not the template's script of release v0.12.3, by \
+                     its blob"
+                ),
+            "{refusal}"
+        );
+        // A library the project changed, and one it lacks: the script is the template's.
+        for (library, why) in [
+            (
+                Ok("0".repeat(40)),
+                "is not the template's library of release v0.12.3, by its blob",
+            ),
+            (
+                Err("it is no file".to_owned()),
+                "has no blob to compare: it is no file",
+            ),
+        ] {
+            let mut changed = blobs.clone();
+            changed.insert("scripts/lib/adr.sh".to_owned(), library);
+            let refusal = plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &changed)
+                .expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
+                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources, {why}"
+                )),
+                "{refusal}"
+            );
+        }
+        let mut unhashed = blobs.clone();
+        unhashed.remove("scripts/lib/root.sh");
+        let refusal = plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &unhashed)
+            .expect_err("as bash");
+        assert!(
+            refusal.contains("has no blob to compare: it was not hashed"),
+            "{refusal}"
+        );
+        blobs.insert(
+            "scripts/check-docs.sh".to_owned(),
+            Err("it is no file".to_owned()),
+        );
+        let refusal =
+            plan_of(&list, Some(&on), Placed::At(Version(0, 12, 3)), &blobs).expect_err("bash");
+        assert!(
+            refusal.contains("has no blob to compare: it is no file"),
+            "{refusal}"
+        );
+        let refusal =
+            plan_of(&list, Some(&on), Placed::At(Version(9, 0, 0)), &blobs).expect_err("as bash");
+        assert!(
+            refusal.contains(
+                "nuc carries no blob of scripts/check-docs.sh of template release v9.0.0"
+            ),
+            "{refusal}"
+        );
+    }
+
+    /// A line the plan runs as bash carries its script, its arguments, and why.
+    #[test]
+    fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
+        let list = read_list(b"run \"S\" scripts/check-shell.sh --x a=b\n").expect("readable");
+        let plan = super::plan(&list, None, NEWEST, &Blobs::new());
+        assert_eq!(
+            plan[0].how,
+            How::Bash {
+                script: "scripts/check-shell.sh".to_owned(),
+                args: vec!["--x".to_owned(), "a=b".to_owned()],
+                why: "nuc gate runs scripts/check-shell.sh in-process nowhere".to_owned(),
+            }
+        );
+    }
+
+    /// `needs_run` decides as the runner's: a check always runs; a self-test without its text,
+    /// with a NUL byte, without an `# Inputs:` line, with an empty one, one that is no UTF-8, or
+    /// naming a path that does not exist runs; otherwise it runs only where a changed path is the
+    /// self-test, a file it names, or lies under a directory it names with a trailing `/`, not
+    /// under a name it merely starts. The first `# Inputs:` line counts, its words split at spaces,
+    /// tabs, and nothing else.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
+        let test = "scripts/test-x.sh";
+        let exists = |path: &[u8]| path != b"gone/" && path != b"a\r";
+        let changed = |paths: &[&str]| -> Vec<Vec<u8>> {
+            paths.iter().map(|path| path.as_bytes().to_vec()).collect()
+        };
+        let runs = |script: &str, text: Option<&[u8]>, paths: &[&str]| {
+            needs_run(script, text, exists, &changed(paths))
+        };
+        let inputs: &[u8] = b"#!/bin/sh\n# Inputs: src/a.sh\tlib/\n# Inputs: other.sh\n";
+        assert!(runs("scripts/check-x.sh", Some(inputs), &[]));
+        assert!(runs(test, None, &[]));
+        assert!(runs(test, Some(b"#!/bin/sh\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs:  \n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: src/a.sh gone/\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: a\r\n"), &[]));
+        assert!(runs(test, Some(b"\0# Inputs: src/a.sh\n"), &[]));
+        assert!(runs(test, Some(b"# Inputs: src/\xff.sh\n"), &[]));
+        assert!(!runs(test, Some(inputs), &[]));
+        assert!(!runs(
+            test,
+            Some(inputs),
+            &["other.sh", "library.sh", "src/a.sh.bak"]
+        ));
+        assert!(runs(test, Some(inputs), &["src/a.sh"]));
+        assert!(runs(test, Some(inputs), &["lib/deep/b.sh"]));
+        assert!(runs(test, Some(inputs), &[test]));
+        // The last line without its newline is read, as grep reads it.
+        assert!(runs(test, Some(b"# Inputs: src/a.sh"), &["src/a.sh"]));
+        assert!(!runs(test, Some(b"# Inputs: src/a.sh"), &[]));
+    }
+
+    #[test]
+    fn a_readme_without_a_release_line_places_only_the_documentation_check() {
+        let mut on: Vec<String> = Vec::new();
+        for (script, port) in PORTED {
+            if matches!(port, Port::Rules(_)) {
+                on.extend(rules_of(script));
+            }
+        }
+        let docs = read_list(LIST).expect("readable");
+        assert!(planned(&docs, Some(&on), Placed::NoLine).is_ok());
+        for script in [
+            "scripts/check-traceability.sh",
+            "scripts/check-devcontainer.sh",
+            "scripts/check-hooks.sh",
+        ] {
+            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
+            let refusal = planned(&list, Some(&on), Placed::NoLine).expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
+                    "README.md names no template release, so nuc check places the tree only for \
+                     docs/template-release, which {script} lacks"
+                )),
+                "{refusal}"
+            );
+        }
+        let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
+        assert!(planned(&sensor, None, Placed::NoLine).is_ok());
+    }
+
+    /// A README whose tag `nuc check` cannot place runs every check as bash, the documentation
+    /// check among them; a sensor reports as the newest release, as `nuc sense` does.
+    #[test]
+    fn a_tag_nuc_cannot_place_runs_every_check_as_bash() {
+        let mut on: Vec<String> = Vec::new();
+        for (script, port) in PORTED {
+            if matches!(port, Port::Rules(_)) {
+                on.extend(rules_of(script));
+            }
+        }
+        for (script, port) in PORTED {
+            if !matches!(port, Port::Rules(_)) {
+                continue;
+            }
+            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
+            let refusal = planned(&list, Some(&on), Placed::Unplaceable).expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
+                    "nuc check cannot place the template release the tree carries, which {script} \
+                     checks as"
+                )),
+                "{refusal}"
+            );
+        }
+        let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
+        assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
+    }
+}

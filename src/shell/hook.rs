@@ -1,5 +1,5 @@
 //! `nuc hook <name>`: the git state a hook decides on, read through git, and the answer the
-//! reference shim acts on (API-hook-contract-keyed-shims). It runs no command but git and no
+//! reference shim acts on (API-hook-contract-runs-gate). It runs no command but git and no
 //! script of the repository (Q-7): where a hook's check runs, it exits 3, or 4 for the
 //! documentation check of `pre-commit`, and the shim runs it.
 
@@ -9,6 +9,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config;
+use crate::gate;
 use crate::hook::{self, Answer, HookRule};
 
 use super::tree::Tree;
@@ -72,14 +73,31 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
         root.as_ref()
             .is_some_and(|root| root.join(script).is_file())
     };
+    // Without a work tree there is no runner, and no check script either.
+    let runner = root.as_deref().map_or(Ok(None), runner);
     let state = hook::Commit {
         branch: git::probe(&dir, &["symbolic-ref", "--short", "-q", "HEAD"])?
             .map(|branch| line(&branch).to_owned()),
         merging: git::probe(&dir, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])?.is_some(),
         check_script: has(script),
         docs_script: has("scripts/check-docs.sh"),
+        docs_listed: hook::lists_docs(match &runner {
+            Ok(text) => Ok(text.as_deref()),
+            Err(why) => Err(why.as_str()),
+        }),
     };
     carry_out(decide(&state, &is_on(&on)))
+}
+
+/// The runner's bytes in the work tree at `root`, read through the tree so that no read leaves the
+/// repository (Q-12): none where the runner is no file, as `-f` finds it; why where it cannot be
+/// read, one that resolves outside the repository included.
+fn runner(root: &Path) -> Result<Option<Vec<u8>>, String> {
+    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(gate::RUNNER));
+    if !tree.is_file_inside(&path)? {
+        return Ok(None);
+    }
+    tree.read_bytes(&path)
 }
 
 /// The directory git runs the hook in.
@@ -99,7 +117,7 @@ fn is_on<'a>(on: &'a [&HookRule]) -> impl Fn(&HookRule) -> bool + 'a {
 
 /// The exit code of an answer, its finding printed on the standard output; not decided where the
 /// finding's reason is not one its rule declares, whose key no list holds
-/// (API-command-line-with-sense, Q-1).
+/// (API-command-line-declares-checks, Q-1).
 fn carry_out(answer: Answer) -> Result<u8, String> {
     match answer {
         Answer::Pass => Ok(PASSED),

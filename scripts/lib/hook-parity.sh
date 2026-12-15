@@ -12,8 +12,10 @@
 # Compared per scenario and tree: the exit status of the git command; the hook's lines, those that
 # start with the hook's name and a colon, each mapped by tests/parity/hooks.tsv to a hook/ rule ID
 # and the ref it guards, or to a notice/ ID and the fields it carries, and the findings nuc writes
-# in the line form of API-command-line-with-sense, as sets; the lines of the stand-in checks,
-# verbatim; and the record of green trees the run leaves in the git directory, as a set of its
+# in the line form of API-command-line-declares-checks, as sets; the text of the stand-in checks,
+# from where it starts to the end of its line, verbatim, whether it stands alone, as the bash hook
+# prints a check it runs itself, or in a line of the runner or of nuc gate, which run the stand-ins
+# of a list; and the record of green trees the run leaves in the git directory, as a set of its
 # lines; and the ADR index the run leaves, byte for byte, for the merge driver, which runs through
 # the configuration 'merge.adr-index.driver' rather than the hooks path. Git's own lines are not
 # compared. A hook's line no row maps, and a rule of nuc the table maps no line to, is a difference.
@@ -69,17 +71,48 @@ hp_git() {
   git -C "${dir:?}" -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null "$@"
 }
 
-# hp_checks <dir> <exit code> — give the fixture a scripts/check-all.sh that exits as told.
-hp_checks() {
-  mkdir -p "$1/scripts"
-  # shellcheck disable=SC2016 # the stand-in's own expansion
-  printf '#!/usr/bin/env bash\necho "check output for the test, args: $*"\nexit %s\n' "$2" > "$1/scripts/check-all.sh"
+# hp_runner <dir> — give the fixture the runner of the tree the scenario runs on, hp_tree, its
+# scripts/check-all.sh and the libraries under scripts/lib/, with its run lines replaced by those
+# of the stand-in checks the fixture has: scripts/checks.sh after a self-test of its own, and
+# scripts/check-docs.sh under the label every template tree gives the documentation check, which
+# the shims run by. The self-test names an input the branch never changes, and both are excluded,
+# so that changed mode skips it on both sides and a run without --changed shows its line. The bash
+# hook runs this runner itself, and the shim through nuc gate.
+hp_runner() {
+  local dir="$1" exclude
+  mkdir -p "$dir/scripts/lib"
+  cp "$hp_tree"/scripts/lib/*.sh "$dir/scripts/lib/"
+  printf '#!/usr/bin/env bash\n# Inputs: scripts/checks-input\necho "check output for the test: the self-test ran"\n' \
+    > "$dir/scripts/test-checks.sh"
+  : > "$dir/scripts/checks-input"
+  exclude="$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+  mkdir -p "${exclude%/*}"
+  grep -qxF /scripts/test-checks.sh "$exclude" 2> /dev/null \
+    || printf '/scripts/test-checks.sh\n/scripts/checks-input\n' >> "$exclude"
+  HP_LINES="$([[ -f "$dir/scripts/checks.sh" ]] \
+    && printf 'run "Checks self-test" scripts/test-checks.sh\nrun "Checks" scripts/checks.sh\n'
+    [[ -f "$dir/scripts/check-docs.sh" ]] \
+    && printf 'run "Documentation consistency" scripts/check-docs.sh\n')" \
+    awk '/^run "/ { if (!done) print ENVIRON["HP_LINES"]; done = 1; next } { print }' \
+    "$hp_tree/scripts/check-all.sh" > "$dir/scripts/check-all.sh"
 }
 
-# hp_docs <dir> <exit code> — give the fixture a scripts/check-docs.sh that exits as told.
+# hp_checks <dir> <exit code> — give the fixture a stand-in check, scripts/checks.sh on its
+# runner's list, that exits as told.
+hp_checks() {
+  mkdir -p "$1/scripts"
+  printf '#!/usr/bin/env bash\necho "check output for the test"\nexit %s\n' "$2" > "$1/scripts/checks.sh"
+  hp_runner "$1"
+}
+
+# hp_docs <dir> <exit code> — give the fixture a scripts/check-docs.sh on its runner's list that
+# prints two lines and exits as told: the bash hook shows both where it runs the check itself, so a
+# shim that showed only the last line of a pass would differ.
 hp_docs() {
   mkdir -p "$1/scripts"
-  printf '#!/usr/bin/env bash\necho "docs output for the test"\nexit %s\n' "$2" > "$1/scripts/check-docs.sh"
+  printf '#!/usr/bin/env bash\necho "docs output for the test: first"\necho "docs output for the test"\nexit %s\n' \
+    "$2" > "$1/scripts/check-docs.sh"
+  hp_runner "$1"
 }
 
 # hp_repo <dir> — a fixture with one commit on main, the Dev Container's merge settings, and a
@@ -95,13 +128,17 @@ hp_repo() {
 }
 
 # hp_lines <hook> <output> — the compared lines of one run, one key per line, sorted: 'rule' with
-# the rule ID and the ref, or 'out' with a stand-in's line; and 'unknown' with a line that is the
-# hook's but no row maps, or a rule of nuc the table does not know.
+# the rule ID and the ref, or 'out' with a stand-in's text, from where it starts to the end of its
+# line; and 'unknown' with a line that is the hook's but no row maps, or a rule of nuc the table
+# does not know.
 hp_lines() {
-  local hook="$1" line i matched field g
+  local hook="$1" line i matched field g marker
   while IFS= read -r line; do
-    if [[ "$line" == "check output for the test"* || "$line" == "docs output for the test"* ]]; then
-      printf 'out\t%s\n' "$line"
+    marker=""
+    [[ "$line" == *"check output for the test"* ]] && marker="check output for the test"
+    [[ "$line" == *"docs output for the test"* ]] && marker="docs output for the test"
+    if [[ -n "$marker" ]]; then
+      printf 'out\t%s\n' "$marker${line#*"$marker"}"
     elif [[ "$line" == "$hook: "* ]]; then
       matched=""
       for i in "${!hp_patterns[@]}"; do
@@ -117,7 +154,7 @@ hp_lines() {
     elif [[ "$line" =~ ^([^\ :]+):\ (hook/[a-z0-9-]+):\ (.*)$ ]]; then
       local location="${BASH_REMATCH[1]}" rule="${BASH_REMATCH[2]}" message="${BASH_REMATCH[3]}"
       # The key the line ends in, '[<rule>:<reason>]', is no part of the bash's wording; a
-      # finding without it is a difference (API-command-line-with-sense).
+      # finding without it is a difference (API-command-line-declares-checks).
       if [[ "$message" =~ \ \["$rule":[a-z]+\]$ ]]; then
         message="${message% \["$rule":*\]}"
       else
@@ -352,6 +389,8 @@ rules = [$ids]"
     for tree in "${trees[@]}"; do
       release="$(release_of "$tree/README.md")"
       ((hs_bare[s])) && [[ "$tree" != "$newest" ]] && continue
+      # The tree whose runner the stand-in checks run in (hp_runner).
+      hp_tree="$tree"
       if [[ ! -f "$tree/.githooks/$hook" ]]; then
         echo "Parity check: hooks — the tree at $release has no .githooks/$hook" >&2
         failed=1

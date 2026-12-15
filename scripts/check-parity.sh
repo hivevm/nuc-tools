@@ -24,7 +24,8 @@
 # sequence of about equal cost. A comparison costs the 'cost' of its tree in the corpus.
 # WHOLE_COST, the seconds of the parts that read all the template's trees at once, the pins of the
 # copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the branch
-# scenarios, the hook scenarios, and the replay of the take-ups, which run in the last shard alone,
+# scenarios, the gate scenarios, the hook scenarios, and the replay of the take-ups, which run in
+# the last shard alone,
 # n/n, is appended at the end of the sequence.
 # The deal reads the corpus and the variants alone, so that every shard deals the same, a tree it
 # refuses or cannot fetch included. A slice that starts inside a tree also compares that tree as
@@ -32,7 +33,8 @@
 # its own; the n runs from 1/n to n/n report every comparison once, on as many machines, and a
 # shard fails only on its own. A variant whose tree as pinned gave no whole bash output fails.
 # Every shard fills and checks the whole cache, so that a malformed corpus, a tree it refuses or
-# cannot fetch, and a variant that names a tree the corpus lacks are reported by and fail each.
+# cannot fetch, a variant that names a tree the corpus lacks, and a gate scenario that names a tree
+# the corpus has no template tree of are reported by and fail each.
 # For each repository and each variant:
 #   1. The bash scripts with a ported rule run in the tree, one after the other, with the
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
@@ -70,7 +72,9 @@
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
-# (TEST-template-tables-alone).
+# (TEST-template-tables-alone). So is each blob of src/gate.blobs, the template's scripts that nuc
+# gate runs in-process, to the blob its release's tag has at scripts/
+# (API-gate-runs-check-all-list).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -78,6 +82,15 @@
 # scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
+#
+# The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
+# (API-gate-runs-check-all-list): each row of tests/parity/gates.tsv on a fixture repository of
+# each template tree of the corpus, built from the tree's HEAD with its scripts stubbed but those
+# nuc gate runs in-process and the libraries, run by the tree's scripts/check-all.sh and by nuc
+# gate, and compared on the exit status and on each check's result, passed, failed, or skipped. A
+# self-test nuc gate leaves to CI agrees where the runner's run of it passes or the runner skips it
+# in changed mode. Wording, order, and timings are not compared, and a scenario whose runner does
+# not fail the labels its row names, or skips nothing with --changed, fails.
 #
 # Then the hook scenarios run on the template's trees of the corpus, through
 # scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
@@ -94,7 +107,15 @@
 # The tree of the corpus runs its own bash scripts: the corpus is pinned by commit, and a pull
 # request that moves a pin is reviewed like code. nuc is built from the working tree by
 # 'cargo build --locked'; the harness is a test of the build, as scripts/check-build.sh is
-# (SEC-gates-run-released-nuc).
+# (SEC-gates-switch-per-check).
+#
+# Run as scripts/check-all.sh runs it, with no option but --root, and outside CI, the harness
+# leaves the comparison out where the change against the merge base with main is documentation
+# it does not read: each path that differs in the working tree, or that git does not track, is
+# under docs/ or a file *.md at the top, but none is under docs/adr/, docs/GLOSSARY.md, AGENTS.md,
+# or README.md. The sensor scenarios copy the first three into their trees. It says so and passes,
+# as nothing it reads moved. Without a merge base, on main at its merge base, with no path
+# changed, under CI, or with PARITY_ALWAYS set to any value, it runs.
 #
 # Pure bash + coreutils/git/awk, and cargo for the build. Usage:
 #     scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>]
@@ -106,6 +127,9 @@
 #                             <nuc output> <nuc exit>
 #     scripts/check-parity.sh --branch-compare <bash state> <nuc state>
 #     scripts/check-parity.sh --branch-scenarios <nuc> <template tree>...
+#     scripts/check-parity.sh --gate-compare <runner> <runner output> <runner exit> <gate output>
+#                             <gate exit>
+#     scripts/check-parity.sh --gate-scenarios <nuc> <template tree>...
 # --root names the repository whose corpus, tables, and build it reads, this one by default; the
 # harness changes into it, so a relative path given to an option or in PARITY_TABLE or
 # PARITY_RELEASES is read from that root, not from the directory it was called in.
@@ -114,19 +138,26 @@
 # --compare compares one pair of outputs, --sense-compare one pair of a sensor's, and
 # --branch-compare one pair of the states a subcommand of nuc branch and its script left, and
 # --branch-scenarios runs the branch scenarios alone with the given nuc on the given trees, for
-# scripts/test-check-parity.sh. PARITY_TABLE names
+# scripts/test-check-parity.sh; --gate-compare compares the outputs of one run of a runner and of
+# nuc gate, and --gate-scenarios runs the gate scenarios alone with the given nuc on the given
+# trees, each named by its directory, PARITY_JOBS at once, for the same. PARITY_GATE_TABLE and
+# PARITY_GATE_SCENARIOS name other files of the gate scenarios. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
-# another list of the blobs of the copied fixture tables, PARITY_JOBS the number of comparisons,
+# another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
+# blobs of the scripts nuc gate runs in-process, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
-# last shard alone runs.
-# Exit code 0 when every repository and variant agrees, 1 on a difference, a refused tree, a
-# variant that fits no tree or does not fire, a cache that cannot be filled, a pin of a copied
-# table the template's tag does not bear out, or a take-up that differs or cannot be replayed, 2 on
-# a missing or malformed list of pins, a malformed corpus, table, variants file, or table of the
-# take-ups, a cost of a tree that is no number of seconds above 0, a
-# PARITY_JOBS that is no number of jobs, a PARITY_WHOLE_COST that is none, a shard that is not
-# <k>/<n> with 1 <= k <= n, a deal of the comparisons that does not come out whole, a root that
-# does not exist, or an argument it does not read.
+# last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
+# Exit code 0 when every repository and variant agrees, or when a change that is documentation
+# alone leaves the comparison out, 1 on a difference, a refused tree, a variant that fits no tree
+# or does not fire, a cache that cannot be filled, a pin of a copied table or of a script nuc gate
+# runs in-process that the template's tag does not bear out, or a take-up that differs or cannot
+# be replayed, or a gate scenario that differs, does not reach its state, cannot be built, or names
+# a tree the corpus has no template tree of, 2 on a missing or malformed list of pins, a malformed
+# corpus, table, variants file, table of the gate scenarios, or table of the take-ups, a cost of a
+# tree that is no number of seconds above 0, a PARITY_JOBS that is no number of jobs, a
+# PARITY_WHOLE_COST that is none, a shard that is not <k>/<n> with 1 <= k <= n, a deal of the
+# comparisons that does not come out whole, a root that does not exist, or an argument it does not
+# read.
 
 set -uo pipefail
 
@@ -142,11 +173,12 @@ LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/root.sh
 source "$LIB/root.sh"
 # The usage is one line, as enter_root reads which options take a value from it.
-usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>..."
+usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>... | --gate-compare <runner> <runner output> <runner exit> <gate output> <gate exit> | --gate-scenarios <nuc> <template tree>..."
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
 TABLE_BLOBS="${PARITY_TABLE_BLOBS:-$ROOT/tests/tables.blobs}"
+GATE_BLOBS="${PARITY_GATE_BLOBS:-$ROOT/src/gate.blobs}"
 RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
 
 # shellcheck source-path=SCRIPTDIR source=lib/check.sh
@@ -161,6 +193,10 @@ source "$LIB/take-up-parity.sh"
 source "$LIB/sensor-parity.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/branch-parity.sh
 source "$LIB/branch-parity.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/gate-parity.sh
+source "$LIB/gate-parity.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/git.sh
+source "$LIB/git.sh"
 
 # Git hands a hook its repository through variables that would bind the cache's git commands to
 # this repository; they are not the harness's (scripts/lib/selftest.sh does the same).
@@ -243,7 +279,7 @@ compare() {
     fi
     if [[ -n "$rule" ]]; then
       n="" text="${line#"$file: $rule: "}"
-      # The line ends in its key, '[<rule>:<reason>]' (API-command-line-with-sense), which
+      # The line ends in its key, '[<rule>:<reason>]' (API-command-line-declares-checks), which
       # is no part of the bash's wording before v0.9.1; a finding without it is a difference.
       reason=""
       if [[ "$text" =~ \ \["$rule":([a-z]+)\]$ ]]; then
@@ -361,6 +397,62 @@ release_of() {
   [[ "$value" =~ $re ]] && echo "${BASH_REMATCH[1]}"
 }
 
+# The environment of a pull request into main marked ready, in which both run, so that a check
+# that reads where a change lands (check 16) speaks as it does in CI.
+CI_ENV=(GITHUB_BASE_REF=main PULL_REQUEST_DRAFT=false)
+
+# tree_config <dir> — the nuc.toml of the harness for the tree: every rule the table maps to; and
+# where the tree has a nuc.toml of its own, its minimum in place of the lowest and its hook/ rules
+# after them, read as scripts/check-hooks.sh reads them, so that the check of the file's clause 3
+# (NUC-hooks-run-nuc §3) decides the tree's own minimum and hook/ rules on both sides.
+tree_config() {
+  local minimum="0.0.0" hooks=""
+  if [[ -f "$1/nuc.toml" ]]; then
+    local own
+    own="$(sed -nE 's/^[[:space:]]*minimum[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$1/nuc.toml" | head -n 1)"
+    [[ -n "$own" ]] && minimum="$own"
+    hooks="$(awk '
+      {
+        line = ""; quoted = 0
+        for (i = 1; i <= length($0); i++) {
+          c = substr($0, i, 1)
+          if (c == "\"") quoted = !quoted
+          else if (c == "#" && !quoted) break
+          line = line c
+        }
+      }
+      !open && line ~ /^[[:space:]]*rules[[:space:]]*=/ { open = 1; sub(/^[^=]*=/, "", line) }
+      open { text = text " " line; if (index(line, "]")) open = 0 }
+      END { print text }' "$1/nuc.toml" | grep -oE '"hook/[^"]*"' | paste -sd, -)"
+  fi
+  printf 'minimum = "%s"\nrules = [%s%s]\n' "$minimum" "$ported" "${hooks:+,$hooks}"
+}
+
+# ported_rules — every rule the table maps to, quoted and separated by commas, for tree_config.
+ported_rules() {
+  printf '%s\n' "${rules[@]}" | grep -vx -- '-' | sort -u | sed 's/.*/"&"/' | paste -sd, -
+}
+
+if [[ "${1:-}" == "--gate-scenarios" ]]; then
+  (($# >= 3)) || die "--gate-scenarios takes <nuc> <template tree>..."
+  load_table
+  ported="$(ported_rules)"
+  load_gate_tables || exit 2
+  gate_names=() rc=0
+  for tree in "${@:3}"; do gate_names+=("$(basename "$tree")"); done
+  gate_check_trees "${gate_names[@]}" || rc=1
+  gate_work="$(mktemp -d)" || exit 2
+  trap 'rm -rf "$gate_work"' EXIT
+  GATE_JOBS="${PARITY_JOBS:-1}" gate_scenarios "$2" "$gate_work" "${@:3}" || rc=1
+  exit "$rc"
+fi
+
+if [[ "${1:-}" == "--gate-compare" ]]; then
+  (($# == 6)) || die "--gate-compare takes <runner> <runner output> <runner exit> <gate output> <gate exit>"
+  gate_compare "pair" "$2" "$3" "$4" "$5" "$6"
+  exit
+fi
+
 if [[ "${1:-}" == "--branch-scenarios" ]]; then
   (($# >= 3)) || die "--branch-scenarios takes <nuc> <template tree>..."
   load_branch_tables || exit 2
@@ -388,6 +480,56 @@ if [[ "${1:-}" == "--compare" ]]; then
   load_table
   compare "pair" "$2" "$3" "$4" "$5"
   exit
+fi
+
+# docs_only — whether the change is documentation the comparison does not read: the paths that
+# differ between the merge base of HEAD with origin/main, else main, and the working tree, and
+# those git does not track and does not ignore, read as scripts/check-all.sh reads them for
+# --changed, are at least one, and each is under docs/ or a file *.md at the top, but none is one
+# the harness reads from this repository. Sets DOCS_ONLY to their number. Fails without a merge
+# base, where git fails, and on main at its merge base, so that the comparison runs: there the
+# commits of main itself, which origin/main may lack where there is no remote, are no part of the
+# change. On a main ahead of origin/main the change is read as on a branch.
+# scripts/test-check-parity.sh fails where a read of the harness written '$ROOT/<path>' or
+# '${ROOT}/<path>' is a path this function lets pass; a read written otherwise it does not see.
+docs_only() {
+  local base path
+  local -a paths
+  base="$(main_merge_base HEAD)" || return 1
+  if [[ "$(git symbolic-ref --short -q HEAD 2>/dev/null)" == main \
+    && "$base" == "$(git rev-parse -q --verify HEAD)" ]]; then
+    return 1
+  fi
+  # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
+  # the process substitution so, and wait returns its status.
+  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --)
+  wait "$!" || return 1
+  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard)
+  wait "$!" || return 1
+  ((${#paths[@]})) || return 1
+  for path in "${paths[@]}"; do
+    case "$path" in
+      # tests/parity/sensor-scenarios.sh copies them into the scenarios of plain-rules and
+      # binding-adrs, where bash and nuc read them.
+      docs/adr/* | docs/GLOSSARY.md | AGENTS.md) return 1 ;;
+      docs/*) ;;
+      README.md | */*) return 1 ;;
+      *.md) ;;
+      *) return 1 ;;
+    esac
+  done
+  DOCS_ONLY="${#paths[@]}"
+}
+
+# The run scripts/check-all.sh makes, the harness given no option but --root, outside CI: the
+# comparison reads the nuc built from src/, the harness, its tables and pins under tests/, the
+# corpus by URL and commit, and of this repository's documentation the ADRs, the glossary, and
+# AGENTS.md alone. A change to other documentation cannot move its result, so the run leaves the
+# comparison out, says so, and passes. CI runs it on every pull request, every shard; CI or
+# PARITY_ALWAYS set to any value runs it here too.
+if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
+  echo "Parity: skipped — the change is documentation the comparison does not read, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it, and so does PARITY_ALWAYS=1 here"
+  exit 0
 fi
 
 corpus="$ROOT/tests/parity/corpus.toml" cache="$ROOT/.scratch/parity" nuc=""
@@ -423,6 +565,7 @@ whole=$((shard_k == shard_n))
 load_table
 load_sensor_tables || exit 2
 load_branch_tables || exit 2
+load_gate_tables || exit 2
 # The tables of the take-ups, read before any comparison by every shard, so that a malformed table
 # fails each, though only the last replays them.
 take_up_load || exit 2
@@ -466,8 +609,10 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # runner of CI with PARITY_JOBS=4, as tests/parity/corpus.toml measures the cost of a tree, the
 # hook scenarios took 129 to 155 s in six runs, the pins of the copied tables and the releases a
 # few more. The sensor scenarios, which ran one at a time then, run PARITY_JOBS at once since; the
-# cost is not measured again on CI.
-WHOLE_COST=150
+# cost is not measured again on CI. The gate scenarios add 80 s: 23.3 s in two runs on a
+# workstation with PARITY_JOBS=4, scaled by 3.5, the ratio of the hook scenarios' seconds on CI to
+# their 40 s there, as both start processes alone; not measured on CI.
+WHOLE_COST=230
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 
@@ -492,34 +637,7 @@ if [[ -z "$nuc" ]]; then
 fi
 
 # The nuc.toml of the harness: every rule the table maps to, at the lowest minimum.
-ported="$(printf '%s\n' "${rules[@]}" | grep -vx -- '-' | sort -u | sed 's/.*/"&"/' | paste -sd, -)"
-
-# tree_config <dir> — the nuc.toml of the harness for the tree: every rule the table maps to; and
-# where the tree has a nuc.toml of its own, its minimum in place of the lowest and its hook/ rules
-# after them, read as scripts/check-hooks.sh reads them, so that the check of the file's clause 3
-# (NUC-hooks-run-nuc §3) decides the tree's own minimum and hook/ rules on both sides.
-tree_config() {
-  local minimum="0.0.0" hooks=""
-  if [[ -f "$1/nuc.toml" ]]; then
-    local own
-    own="$(sed -nE 's/^[[:space:]]*minimum[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$1/nuc.toml" | head -n 1)"
-    [[ -n "$own" ]] && minimum="$own"
-    hooks="$(awk '
-      {
-        line = ""; quoted = 0
-        for (i = 1; i <= length($0); i++) {
-          c = substr($0, i, 1)
-          if (c == "\"") quoted = !quoted
-          else if (c == "#" && !quoted) break
-          line = line c
-        }
-      }
-      !open && line ~ /^[[:space:]]*rules[[:space:]]*=/ { open = 1; sub(/^[^=]*=/, "", line) }
-      open { text = text " " line; if (index(line, "]")) open = 0 }
-      END { print text }' "$1/nuc.toml" | grep -oE '"hook/[^"]*"' | paste -sd, -)"
-  fi
-  printf 'minimum = "%s"\nrules = [%s%s]\n' "$minimum" "$ported" "${hooks:+,$hooks}"
-}
+ported="$(ported_rules)"
 
 work="$(mktemp -d)"
 # kill_tree <pid> — stop the process and every process it started, the deepest first, so that no
@@ -592,10 +710,6 @@ at_least_floor() {
   [[ -n "$1" ]] && [[ "$(printf '%s\n%s\n' "$FLOOR" "$1" | sort -V | head -1)" == "$FLOOR" ]]
 }
 
-# The environment of a pull request into main marked ready, in which both run, so that a check
-# that reads where a change lands (check 16) speaks as it does in CI.
-CI_ENV=(GITHUB_BASE_REF=main PULL_REQUEST_DRAFT=false)
-
 # The bash scripts whose rules nuc ports, run in this order; check-hooks.sh and
 # check-devcontainer.sh, each run where the tree has it; and check-shell.sh, run where it has the
 # one rule of it nuc ports, whose finding lines end in a key of shell/.
@@ -641,7 +755,7 @@ run_pair() {
   # check-shell.sh of a tree that has the rule shell/mode, from v0.10.0 on: its findings are the
   # lines that end in a key of shell/, read as findings of the other scripts are; the rest of its
   # output, ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are
-  # not compared (ARCH-rules-need-only-git).
+  # not compared (ARCH-rules-git-gate-runs-bash).
   if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qF '[shell/mode:exec]' "$dir/$SHELL_CHECK"; then
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
@@ -808,6 +922,10 @@ for entry in "${repositories[@]}"; do
 
   ready["$name"]=1
 done
+# A gate scenario that names a tree the corpus has no template tree of, reported by every shard.
+template_names=()
+for tree in "${template_trees[@]}"; do template_names+=("$(basename "${tree#* }")"); done
+gate_check_trees "${template_names[@]}" || failed=1
 # The newest template tree, whose bash sensors a tree or variant that names no release is compared
 # with, as nuc sense reports there as the newest release it knows.
 if ((${#template_trees[@]})); then
@@ -815,42 +933,91 @@ if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
 fi
 
-# check_table_blobs — the pins of the copies of the template's fixture tables
-# (TEST-template-tables-alone): each line '<release> <blob> <file>' of TABLE_BLOBS names the
-# blob of scripts/fixtures/<file> at the release's tag of the template, which a repository of its
-# own in the cache fetches from the corpus's template where it lacks the tag. A tag it cannot read
-# fails, and so does a blob the tag does not hold; no tree of that release need be pinned.
-check_table_blobs() {
-  local line release blob file extra at tags="$cache/.tables"
-  [[ -f "$TABLE_BLOBS" ]] || { echo "Parity check: $TABLE_BLOBS — not found" >&2; exit 2; }
+# check_blobs <list> <dir> [sources] — the pins of a list of blobs of the template's files: each
+# line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of
+# the template, which a repository of its own in the cache fetches from the corpus's template where
+# it lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
+# that release need be pinned. With sources, a file may be a library, 'lib/<name>', and its line
+# names after it the libraries the file at the tag sources, 'lib/<name>' each, in the order of its
+# source lines: a library it sources that the line lacks fails, as does one the line names that it
+# does not source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
+# start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
+# '$( )'.
+# TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
+# (TEST-template-tables-alone), and GATE_BLOBS, with sources, the template's scripts that nuc gate
+# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list).
+check_blobs() {
+  local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
+  local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
+  local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
+  local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
+  [[ -n "$sources" ]] && form='^(lib/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
+  [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
     read -r release blob file extra <<< "$line"
     if ! [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$blob" =~ ^[0-9a-f]{40}$ \
-      && "$file" =~ ^[A-Za-z0-9._-]+$ && -z "$extra" ]]; then
-      echo "Parity check: $TABLE_BLOBS — the line '$line' is not '<release> <blob> <file>'" >&2
+      && "$file" =~ $form && "$extra" =~ $libs ]]; then
+      if [[ -n "$sources" ]]; then
+        echo "Parity check: $list — the line '$line' is not '<release> <blob> <file> [<library>...]'" >&2
+      else
+        echo "Parity check: $list — the line '$line' is not '<release> <blob> <file>'" >&2
+      fi
       exit 2
     fi
     if [[ -z "$template_url" ]]; then
-      echo "Parity check: $TABLE_BLOBS — no tree of the template in the corpus to read $release from" >&2
+      echo "Parity check: $list — no tree of the template in the corpus to read $release from" >&2
       failed=1
       return
     fi
     if ! cgit "$tags" rev-parse -q --verify "refs/tags/$release" > /dev/null 2>&1 \
       && ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
         && cgit "$tags" fetch -q --depth 1 "$template_url" "refs/tags/$release:refs/tags/$release"; } 2> /dev/null; then
-      echo "Parity check: $TABLE_BLOBS — the tag $release cannot be read from $template_url" >&2
+      echo "Parity check: $list — the tag $release cannot be read from $template_url" >&2
       failed=1
       continue
     fi
-    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:scripts/fixtures/$file" 2> /dev/null)"
+    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:$dir/$file" 2> /dev/null)"
     if [[ "$at" != "$blob" ]]; then
-      echo "Parity check: $TABLE_BLOBS — $file is not the blob $release holds at scripts/fixtures/$file (${at:-none there})" >&2
+      echo "Parity check: $list — $file is not the blob $release holds at $dir/$file (${at:-none there})" >&2
+      failed=1
+      continue
+    fi
+    [[ -n "$sources" ]] || continue
+    if ! text="$(cgit "$tags" cat-file blob "$at" 2> /dev/null)"; then
+      echo "Parity check: $list — $dir/$file of $release cannot be read" >&2
+      failed=1
+      continue
+    fi
+    got=""
+    while IFS= read -r src; do
+      # Each readable source on the line names a library and gives way to ':'; a source left over
+      # is one the harness cannot read, and fails, so that the list fails closed.
+      rest="$src" left=""
+      while [[ "$rest" =~ $sourced ]]; do
+        name="${BASH_REMATCH[2]}"
+        [[ "$file" == */* ]] && name="${file%/*}/$name"
+        got+="${got:+ }$name"
+        left+="${rest%%"${BASH_REMATCH[0]}"*}:"
+        rest="${rest#*"${BASH_REMATCH[0]}"}"
+      done
+      if [[ "$left$rest" =~ $starts ]]; then
+        echo "Parity check: $list — $file of $release has a source line the harness cannot read: $src" >&2
+        failed=1
+        continue 2
+      fi
+    done < <(grep -Ev '^[[:space:]]*#' <<< "$text" | grep -E "$starts")
+    if [[ "$got" != "$extra" ]]; then
+      echo "Parity check: $list — $file of $release sources '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
       failed=1
     fi
-  done < "$TABLE_BLOBS"
+  done < "$list"
 }
-((whole)) && check_table_blobs
+if ((whole)); then
+  check_blobs "$TABLE_BLOBS" scripts/fixtures
+  check_blobs "$GATE_BLOBS" scripts sources
+fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant
 # applied, in a directory of its own, never on the cache; fails on a difference, on an edit that
@@ -1064,6 +1231,11 @@ fi
 # (API-branch-commands-keep-remote-hooks).
 if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
+fi
+
+# The gate scenarios, on the template's trees of the corpus (API-gate-runs-check-all-list).
+if ((whole)); then
+  GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
 # The hook scenarios, on the template's trees of the corpus (TEST-hook-scenarios-on-bash-hooks).

@@ -25,22 +25,24 @@ runs as a hook, or CI. What crosses its boundary:
   three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
   directory outside the repository; for `nuc sense review-binding`, the hand-off its caller names,
   wherever it lies; for `nuc upgrade`, the template's release tags a maintainer fetched into
-  `refs/template/`; and for `nuc branch`, the refs and objects its fetch brings from the remote
-  `origin`, or from the remote the claim names. The tree, the tags, the fetched refs, and the
-  transcripts are untrusted input.
+  `refs/template/`; for `nuc branch`, the refs and objects its fetch brings from the remote
+  `origin`, or from the remote the claim names; and for `nuc gate`, the list of
+  `scripts/check-all.sh` and the output and exit code of each script it runs as bash. The tree, the
+  tags, the fetched refs, and the transcripts are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
   trees in the git directory, and the merge driver writes the merged index over ours, after git
   merged the prose in a scratch directory it makes fresh in the git directory and removes. `nuc
+  gate` writes its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc
   upgrade` writes and deletes files of the working tree, and nothing else: no index, no ref, no
   commit. `nuc branch` prints on the standard output what the script it ports prints there, and
   changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
   the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit of its own that
   creates the ticket's branch there and nothing else.
 - **Beside it:** the template's bash scripts and hooks, the oracle the parity harness compares
-  `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which run the
-  project's checks where `nuc hook` answers that they run; the release workflow, which
+  `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which have `nuc
+  gate` run the project's checks where `nuc hook` answers that they run; the release workflow, which
   publishes the binaries the Action installs; the remote `origin` that `nuc branch` fetches
   from, and the remote a claim pushes to; and `hivevm/features`, which is to take each release
   into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
@@ -91,6 +93,15 @@ golden path and the test pattern an agent copies from are named here.
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
   key up to the next one, as the bash's awk reads them, never as JSON. A file of the Dev Container
   with a NUL byte is not decided.
+  `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
+  has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run`
+  key of a step of `checks.yml`, one line of the same words, read by the columns of the lines: a
+  job's `steps:`, the items at the column of its first, and their own keys, every deeper line
+  skipped; a step whose shell or directory a key of its own, a job's `defaults:` or Windows
+  `runs-on:`, or the workflow's `defaults:` may set matches nothing, and a `runs-on:` whose value
+  stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
+  through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
+  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
   rules of the record and of `traceability/`, and the shell for their inputs, read the record named
   by category alone; `docs/prose-width` alone reads the inactive ADRs by the numbered names.
@@ -109,16 +120,19 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`
   where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-with-sense, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-declares-checks, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
   the shell reads in `shell::hook`, which finds each hook in its one table `HOOKS`, and holds the
   `hook/` rules, `hook::ALL`, which `nuc check` knows and runs never. The reference shims under
-  `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and run the project's check where it
-  answers 3, and the documentation check where `pre-commit` answers 4; each refusal of a shim's
+  `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and have `nuc gate` run the hook's
+  check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
+  --verbose` for the documentation check, and that check where `pre-commit` answers 4; `nuc hook`
+  answers that the documentation check runs only where `hook::lists_docs` finds the label on a
+  line of the runner's list, which `shell::hook` reads through the `Tree`. Each refusal of a shim's
   own ends in its key, `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-keyed-shims](adr/API-hook-contract-keyed-shims.md)). The hooks of every
+  ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The hooks of every
   release from v0.11.0 on decide alike, so none reads the README's release, and a tree of an
   earlier release is decided as v0.11.0. A hook's function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
@@ -243,6 +257,57 @@ golden path and the test pattern an agent copies from are named here.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
+- **Gate** — `src/gate.rs` decides `nuc gate`
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)): its list, the `run` lines
+  of `scripts/check-all.sh` read through `docs_check_lists::run_line`, the reading of the rule
+  `docs/check-lists`, a line the bash would run otherwise than so read refused as not decided; its
+  plan, from the table `PORTED` of the scripts it runs in-process, each check mapped to its rules
+  with the template release from which its script has each, and each sensor to its name in `nuc
+  sense`; and the report of a run on the standard error, worded as the runner words it. A check runs
+  in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
+  rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
+  not needed, and `sense::takes` accepts the line's arguments. A README without a release line
+  places only a check whose rules include `docs/template-release`; one whose tag `nuc check` cannot
+  place, as one past the range of a version, places no check. Either runs in-process only where the
+  tree's script, and each library under `scripts/lib/` the template's script of that release
+  sources, is the template's blob of that release, of the list `src/gate.blobs`. That list names the
+  libraries of each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
+  The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
+  runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
+  `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
+  its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
+  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
+  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks of
+  the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a
+  thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
+  sense`, or as bash; the findings and the report follow the order of the list. While it runs, it
+  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
+  the platform locks and releases when the process ends, with the holder's process id beside it; a
+  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its scripts
+  through the foreground process group, and the next run takes over the `pid` file a killed run
+  leaves. A script that has exited takes no place while the run awaits the rest of its output. No
+  module of `src/` uses `unsafe` or declares a foreign function
+  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
+  `nuc` that spawns a process other than git
+  ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
+  absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root, and
+  after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
+  on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
+  its output kept in one pipe and passed on as bytes. On Windows the first `bash.exe` may be
+  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve`
+  takes it as any other, and the README names the order of the `PATH` that avoids it.
+  `src/config.rs` reads the `[[check]]` tables, refuses a program or an argument the ADR refuses,
+  and alone builds a `config::Declared`, whose program is the one name `shell::gate` resolves
+  besides bash; the structural tests hold both.
+  `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
+  with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
+  of a `run` line. With `--only`, `gate::only` refuses a label no check or two checks carry, and the
+  shell keeps the one check of the plan of the whole list, so that a self-test is skipped as in a
+  full run, and leaves out each declared check but the one selected. Where `--changed` could skip
+  a self-test run as bash, it asks git for the merge base through `git::main_merge_base`, which
+  `nuc sense` shares and which holds the mains it tries, and for the changed and untracked paths;
+  where a filter, a checked-out submodule, or the caller's environment would decide a change, every
+  self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
@@ -276,26 +341,42 @@ golden path and the test pattern an agent copies from are named here.
   `HEAD`, the refs and the remote's, each by all of its history but the committer's dates and,
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
-  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)). A
-  tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
-  on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
+  A tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
+  on, carries nuc's own shims and no bash hook. The hook scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree
   later than the bound `HOOKS_PORTED`, v0.11.1, and the scenario of the defaults runs on the newest
-  tree left in. Before the comparisons it holds each pin of `tests/tables.blobs` to the template's
-  tag of its release. With `--shard <k>/<n>` a run makes a contiguous slice of the comparisons,
-  tree by tree in the order of the corpus, each tree as pinned first and then its variants. The
-  slices are of about equal cost by the `cost` of each tree in the corpus, the seconds one of its
-  comparisons takes, measured with four jobs. The cost of the parts that read all the template's
-  trees at once, which the last shard alone runs, is appended at the end of the sequence. A slice
-  that starts inside a tree also compares that tree as pinned, since its variants are measured
-  against it, but only the slice that holds that comparison reports it. The deal reads the corpus
-  and the variants alone, so every shard deals the same, a refused or unfetched tree included.
-  Every shard reports such a tree, and a variant that names a tree the corpus lacks, and fails on
-  it. CI runs six shards, one required check run each, since the comparisons are bound by the
-  processor. The last shard also replays this repository's take-ups of `tests/parity/take-ups.tsv`
-  with `nuc upgrade`, through `scripts/lib/take-up-parity.sh`, and compares each path it writes
-  with the take-up a human committed, a difference `tests/parity/take-up-differences.tsv` lists
-  with its reason aside; `--take-ups` runs the replay alone.
+  tree left in. `scripts/lib/gate-parity.sh` runs each scenario of `tests/parity/gates.tsv` on a
+  fixture of each of the template's trees: the tree's files from its `HEAD`, the harness's
+  `nuc.toml`, and every script a `run` line names stubbed but those `nuc gate` runs in-process and
+  the libraries, one commit on `main`, then edited by its function in
+  `tests/parity/gate-scenarios.sh`. The tree's `scripts/check-all.sh` and `nuc gate` run on it, one
+  check at a time and each with a lock of its own. It compares the exit status and each check's
+  result by the labels of the runner's list; a self-test `nuc gate` leaves to CI agrees where the
+  runner passes it or skips it in changed mode, and nothing else may be left to CI. A scenario fails
+  where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
+  those the row names for it, or, with `--changed`, where the runner skips nothing
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). The harness holds,
+  before the comparisons, each pin of `tests/tables.blobs` to the template's tag of its release.
+  With `--shard <k>/<n>` a run makes a contiguous slice of the comparisons, tree by tree in the
+  order of the corpus, each tree as pinned first and then its variants. The slices are of about
+  equal cost by the `cost` of each tree in the corpus, the seconds one of its comparisons takes,
+  measured with four jobs. The cost of the parts that read all the template's trees at once, which
+  the last shard alone runs, is appended at the end of the sequence. A slice that starts inside a
+  tree also compares that tree as pinned, since its variants are measured against it, but only the
+  slice that holds that comparison reports it. The deal reads the corpus and the variants alone, so
+  every shard deals the same, a refused or unfetched tree included. Every shard reports such a tree,
+  a variant that names a tree the corpus lacks, and a gate scenario that names one the corpus has no
+  template tree of, and fails on it. CI runs six shards, one required check run each, since the
+  comparisons are bound by the processor. Run as `scripts/check-all.sh` runs it, outside CI, it
+  leaves the comparison out where the change against `main` is documentation it does not read, and
+  says so: each path is under `docs/` or a `*.md` at the top, and none is under `docs/adr/`,
+  `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the sensor scenarios
+  copy. `PARITY_ALWAYS` runs it there too. The last shard also replays this repository's take-ups of
+  `tests/parity/take-ups.tsv` with `nuc upgrade`, through `scripts/lib/take-up-parity.sh`, and
+  compares each path it writes with the take-up a human committed, a difference
+  `tests/parity/take-up-differences.tsv` lists with its reason aside; `--take-ups` runs the replay
+  alone.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the newest release `nuc` ports and pinned by their
   blobs in `tests/tables.blobs`, runs `nuc check` on it, or `nuc sense plain-rules` for the
@@ -315,7 +396,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-all.sh` runs, and the hooks under `.githooks/`. The hooks are the reference shims
   of the release that `.githooks/nuc.blobs` pins, and the template's `scripts/check-hooks.sh`
   fails on a hook that differs from its blob. The hooks run a released `nuc`, never the one being
-  built ([SEC-gates-run-released-nuc](adr/SEC-gates-run-released-nuc.md)). In CI each job that
+  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)). In CI each job that
   runs a hook installs it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one
   release committed under `release/gate/`. The Dev Container installs it by the Feature
   `ghcr.io/hivevm/features/nuc`, which its lock pins. Two checks are this project's own:
@@ -396,9 +477,9 @@ them for `--format json` or `sarif`, and exits 0 without a finding and 1 with on
 the standard error carries the rules' notes, as the criteria no marker cites, which change no exit
 code. Every cause it can name that keeps it from deciding ends the run with exit 2 and a message on
 the standard error: before any rule runs for what it reads, a missing README, which names no
-release, a release before v0.11.0, whatever rules are turned on, an input that resolves outside the
-repository, one the bash would read otherwise, a release a rule that checks by it cannot place;
-after the rules run, before any finding is printed, for a
+release, a release before v0.11.0 or a tag past the range of a version, whatever rules are turned
+on, an input that resolves outside the repository, one the bash would read otherwise, a release a
+rule that checks by it cannot place; after the rules run, before any finding is printed, for a
 rule's own refusal, for a finding a rule reports under another rule's ID, and for a finding that
 names a path of no UTF-8. A panic ends it with exit 101, non-zero as well (Q-1). Nothing is written
 and no state is kept between runs.

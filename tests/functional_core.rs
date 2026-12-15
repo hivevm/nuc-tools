@@ -1240,13 +1240,26 @@ fn spawns(source: &str) -> Vec<String> {
     violations(source, "std::process::Command\n")
 }
 
-/// Verifies: ARCH-rules-need-only-git
+/// Only two modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, and the
+/// module of `nuc gate` in the shell, `src/shell/gate.rs`. The test reads their text, not a syntax
+/// tree. It holds the rule against a slip, and proves nothing against a start written to evade it.
+/// In the gate's module it decides what `resolved_only` names:
+/// - `Command` stands only in a `use` or as `Command::new(`;
+/// - each start takes a name bound to what `resolve(BASH)` or `resolve(&<name>.program)`
+///   returned, the latter the program of a check `nuc.toml` declares;
+/// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
+///
+/// It does not see a start or an option the text does not spell. A macro, a function of another
+/// module, or an option built by `concat!` or an escape passes it.
+/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-runs-declared-commands
 #[test]
-fn the_one_process_src_starts_is_git_in_its_one_module() {
+fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
+    let shell = src.join("shell");
+    let (git_rs, gate_rs) = (shell.join("git.rs"), shell.join("gate.rs"));
     let found: Vec<String> = rust_files(&src, None)
         .into_iter()
-        .filter(|path| path != &src.join("shell").join("git.rs"))
+        .filter(|path| path != &git_rs && path != &gate_rs)
         .flat_map(|path| {
             let source = fs::read_to_string(&path).expect("a source is readable");
             spawns(&source)
@@ -1256,10 +1269,11 @@ fn the_one_process_src_starts_is_git_in_its_one_module() {
         .collect();
     assert!(
         found.is_empty(),
-        "only src/shell/git.rs starts a process, git (ARCH-rules-need-only-git):\n{}",
+        "only src/shell/git.rs and src/shell/gate.rs start a process \
+         (ARCH-rules-git-gate-runs-bash, SEC-gate-runs-declared-commands):\n{}",
         found.join("\n")
     );
-    let git = fs::read_to_string(src.join("shell").join("git.rs")).expect("readable");
+    let git = fs::read_to_string(&git_rs).expect("readable");
     assert!(
         !spawns(&git).is_empty(),
         "src/shell/git.rs no longer names Command"
@@ -1269,6 +1283,396 @@ fn the_one_process_src_starts_is_git_in_its_one_module() {
         started > 0 && started == git.matches("Command::new(\"git\")").count(),
         "src/shell/git.rs starts another program than git"
     );
+    let gate = fs::read_to_string(&gate_rs).expect("readable");
+    assert_eq!(resolved_only(&gate), Ok(2), "src/shell/gate.rs");
+}
+
+/// The program `nuc gate` resolves for a declared check comes from `nuc.toml` as `src/config.rs`
+/// read it, never from a literal: outside `src/config.rs`, no code of `src/` but its tests builds a
+/// `Declared` or sets its field `program`. The test reads text, as the one above.
+/// Verifies: SEC-gate-runs-declared-commands
+#[test]
+fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
+    let config_rs = root().join("src/config.rs");
+    let found: Vec<String> = rust_files(&root().join("src"), None)
+        .into_iter()
+        .filter(|path| path != &config_rs)
+        .flat_map(|path| {
+            let source = fs::read_to_string(&path).expect("a source is readable");
+            builds_declared(&source)
+                .into_iter()
+                .map(move |line| format!("{}: {line}", path.display()))
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "only src/config.rs builds a declared check (SEC-gate-runs-declared-commands):\n{}",
+        found.join("\n")
+    );
+    let config = fs::read_to_string(&config_rs).expect("readable");
+    assert!(
+        !builds_declared(&config).is_empty(),
+        "src/config.rs no longer builds a Declared"
+    );
+}
+
+/// Each line of the source's code before its tests, comments and literals dropped, that builds a
+/// `Declared` or sets a field `program`.
+fn builds_declared(source: &str) -> Vec<String> {
+    let code = code(source);
+    let code = code.split("#[cfg(test)]").next().unwrap_or_default();
+    code.lines()
+        .filter(|line| {
+            let assigned = words(line, "program").into_iter().any(|at| {
+                let after = line[at + "program".len()..].trim_start();
+                (after.starts_with('=') && !after.starts_with("=="))
+                    || (after.starts_with(':') && !after.starts_with("::"))
+            });
+            assigned || !words(line, "Declared").is_empty() && line.contains("Declared {")
+        })
+        .map(|line| line.trim().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_declared_check_built_or_its_program_set_is_found() {
+    for source in [
+        "fn f() { let d = Declared { line: 1, label, program: p, args }; }",
+        "fn f(d: &mut Declared) { d.program = \"sh\".to_owned(); }",
+        "fn f() -> config::Declared { config::Declared { program, ..todo!() } }",
+    ] {
+        assert!(
+            !builds_declared(source).is_empty(),
+            "not found in: {source}"
+        );
+    }
+    for source in [
+        "fn f(d: &Declared) { resolve(&d.program); }",
+        "fn f(d: &Declared) -> bool { d.program == \"x\" }",
+        "// Declared { program: x }\nfn f() {}",
+        "fn f() {}\n#[cfg(test)]\nmod tests { fn g() { Declared { program: p }; } }",
+    ] {
+        assert!(builds_declared(source).is_empty(), "found in: {source}");
+    }
+}
+
+/// No file of `src/` names `unsafe` or `extern` in its code, comments and literals dropped: `nuc`
+/// calls no foreign function, such as a `system` or `posix_spawn` that would start a process past
+/// `Command`. The test reads text, as the one above. It refuses a function's ABI (`extern "C" fn`)
+/// as well, which `src/` has no need of.
+/// Verifies: ARCH-rules-git-gate-runs-bash
+#[test]
+fn no_source_names_unsafe_or_extern() {
+    let mut found = Vec::new();
+    for path in rust_files(&root().join("src"), None) {
+        let source = code(&fs::read_to_string(&path).expect("a source is readable"));
+        for word in ["unsafe", "extern"] {
+            if !words(&source, word).is_empty() {
+                found.push(format!("{}: names '{word}'", path.display()));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "src/ uses no unsafe and declares no foreign function (ARCH-rules-git-gate-runs-bash):\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn unsafe_and_extern_are_found_in_code_alone() {
+    let source = code("// unsafe\nlet s = \"extern\";\nunsafe extern \"C\" { fn kill(); }\n");
+    assert_eq!(words(&source, "unsafe").len(), 1);
+    assert_eq!(words(&source, "extern").len(), 1);
+    assert!(words("unsafe_code externs", "unsafe").is_empty());
+    assert!(words("unsafe_code externs", "extern").is_empty());
+}
+
+/// How many processes the source starts, each the program it resolved, read on its code with
+/// comments and literals dropped. `Err` names the first start or value that breaks the rule:
+/// - `Command::new` takes something other than a name, or `&` and a name, such as a literal, a
+///   constant, or a path built in place;
+/// - the function that starts the name binds it otherwise than once, by
+///   `let Some(<name>) = resolve(..) else` or `let Some(<name>) = &self.found else`, before the
+///   start: every other mention there is a use, followed by `.`, so a shadowing `let`, an
+///   assignment, or a closure's parameter is refused;
+/// - the field `found` stands other than as its type `found: Option<`, as `found: resolve(..)`
+///   that ends the field's value, or read through `&self.found`: a shorthand, a `let found`, or an
+///   assignment is refused;
+/// - `Command` stands other than as `Command::new(` or in a line that starts with `use`, followed
+///   by `,`, `}`, or `;`: a path passed as a function, such as `map(Command::new)`, or an alias by
+///   `as` or `type` is refused;
+/// - `resolve` stands other than as its definition, as `resolve(BASH)`, or as
+///   `resolve(&<name>.program)`, the program of a declared check, and `BASH` other than there or
+///   as its one definition `BASH_DEFINED`: `resolve("sh")` and `resolve(&name)` are refused;
+/// - a string literal is a shell's command option: `/c`, `/C`, or `-` and letters among them `c`,
+///   such as `-c`, `-ec`, or `-lc`.
+fn resolved_only(source: &str) -> Result<usize, String> {
+    let code = code(source);
+    let line = |at: usize| {
+        code[at..]
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_owned()
+    };
+    for at in words(&code, "Command") {
+        let after = &code[at + "Command".len()..];
+        let start = code[..at].rfind('\n').map_or(0, |n| n + 1);
+        let imported =
+            code[start..].trim_start().starts_with("use ") && after.starts_with([',', '}', ';']);
+        if !(after.starts_with("::new(") || imported) {
+            return Err(format!(
+                "names Command otherwise than to start a program: {}",
+                line(start).trim_start()
+            ));
+        }
+    }
+    for at in words(&code, "resolve") {
+        let defined = code[..at].ends_with("fn ");
+        if !(defined || code[at..].starts_with("resolve(BASH)") || declared_program(&code[at..])) {
+            return Err(format!(
+                "resolves another program than bash or a declared check's: {}",
+                line(at)
+            ));
+        }
+    }
+    let mut defined = 0;
+    for at in words(&code, "BASH") {
+        if code[..at].ends_with("const ") {
+            defined += 1;
+        } else if !(code[..at].ends_with("resolve(") && code[at..].starts_with("BASH)")) {
+            return Err(format!(
+                "names BASH otherwise than to resolve it: {}",
+                line(at)
+            ));
+        }
+    }
+    if defined != 1 || !source.contains(BASH_DEFINED) {
+        return Err(format!("defines BASH otherwise than as {BASH_DEFINED}"));
+    }
+    let mut started = 0;
+    for (at, _) in code.match_indices("Command::new(") {
+        let rest = &code[at + "Command::new(".len()..];
+        let program = rest[..rest.find(')').unwrap_or(rest.len())].trim();
+        let name = program.strip_prefix('&').unwrap_or(program).trim();
+        let function = words(&code[..at], "fn").last().copied().unwrap_or(0);
+        if !is_name(name) || !bound_once(&code[function..at], name) {
+            return Err(format!(
+                "starts a program that is no binding of what resolve returned: {}",
+                line(at)
+            ));
+        }
+        started += 1;
+    }
+    for at in words(&code, "found") {
+        let value = &code[at + "found".len()..];
+        let read = code[..at].ends_with("&self.");
+        let typed = value.starts_with(": Option<");
+        let resolved = value
+            .strip_prefix(": ")
+            .and_then(|value| after_call(value, "resolve("))
+            .is_some_and(|after| after.trim_start().starts_with([',', '}']));
+        if !(read || typed || resolved) {
+            return Err(format!(
+                "sets found to what resolve did not return: {}",
+                line(at)
+            ));
+        }
+    }
+    for literal in string_literals(source) {
+        let cluster = literal.strip_prefix('-').is_some_and(|options| {
+            options.contains('c') && options.bytes().all(|b| b.is_ascii_alphabetic())
+        });
+        if cluster || ["/c", "/C"].contains(&literal.as_str()) {
+            return Err(format!(
+                "passes \"{literal}\", which a shell reads as its command"
+            ));
+        }
+    }
+    Ok(started)
+}
+
+/// Whether the code starts with `resolve(&<name>.program)`: the program of a check `nuc.toml`
+/// declares, the field of `config::Declared` that only `src/config.rs` sets, as
+/// `the_program_of_a_declared_check_is_set_by_the_parser_alone` holds.
+fn declared_program(code: &str) -> bool {
+    code.strip_prefix("resolve(&")
+        .and_then(|rest| rest.split_once(".program)"))
+        .is_some_and(|(name, _)| is_name(name))
+}
+
+/// The one definition of the constant the gate's module resolves bash by.
+const BASH_DEFINED: &str = r#"const BASH: &str = if cfg!(windows) { "bash.exe" } else { "bash" };"#;
+
+/// Whether `name` is a binding's name: lowercase letters, digits, and `_`, not led by a digit.
+fn is_name(name: &str) -> bool {
+    name.bytes().next().is_some_and(|b| !b.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Whether the function's code up to a start binds `name` once, to what `resolve` returned, and
+/// otherwise only uses it, each mention followed by `.`.
+fn bound_once(function: &str, name: &str) -> bool {
+    let mut bound = 0;
+    for at in words(function, name) {
+        let after = &function[at + name.len()..];
+        let binding = function[..at].ends_with("let Some(")
+            && after.strip_prefix(") = ").is_some_and(|value| {
+                after_call(value, "resolve(")
+                    .or_else(|| value.strip_prefix("&self.found"))
+                    .is_some_and(|after| after.starts_with(" else"))
+            });
+        if binding {
+            bound += 1;
+        } else if !after.starts_with('.') {
+            return false;
+        }
+    }
+    bound == 1
+}
+
+/// The code after a call `call...)` that `code` starts with, its parentheses balanced.
+fn after_call<'a>(code: &'a str, call: &str) -> Option<&'a str> {
+    let mut depth = 1;
+    let args = code.strip_prefix(call)?;
+    for (at, c) in args.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth == 1 => return Some(&args[at + 1..]),
+            ')' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The byte offsets where `word` stands in `code` as a whole identifier.
+fn words(code: &str, word: &str) -> Vec<usize> {
+    code.match_indices(word)
+        .map(|(at, _)| at)
+        .filter(|&at| {
+            !code[..at].chars().next_back().is_some_and(is_ident)
+                && !code[at + word.len()..].chars().next().is_some_and(is_ident)
+        })
+        .collect()
+}
+
+/// The text of each string literal of the source, outside comments, without its prefix, its
+/// hashes, and its quotes; escapes are left as written.
+fn string_literals(source: &str) -> Vec<String> {
+    let chars: Vec<char> = source.chars().collect();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some(end) = skip_comment(&chars, i).or_else(|| skip_char(&chars, i)) {
+            i = end;
+        } else if let Some(end) = skip_string(&chars, i) {
+            let literal: String = chars[i..end].iter().collect();
+            let open = literal.find('"').unwrap_or(0);
+            let close = literal.rfind('"').unwrap_or(literal.len());
+            found.push(literal[open + 1..close.max(open + 1)].to_owned());
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    found
+}
+
+#[test]
+fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
+    let field = format!(
+        "use std::process::{{Command, Stdio}};\n{BASH_DEFINED}\n\
+         struct Bash {{ found: Option<PathBuf> }}\n\
+         fn new() -> Bash {{ Bash {{ found: resolve(BASH), }} }}\n\
+         fn resolve(name: &str) -> Option<PathBuf> {{ None }}\n"
+    );
+    let run = "fn run(&self) {\nlet Some(bash) = &self.found else { return };\n\
+               let shown = bash.display();\n";
+    let resolved = format!("{field}{run}");
+    assert_eq!(
+        resolved_only(&format!("{resolved}Command::new(bash).arg(&path) }}")),
+        Ok(1)
+    );
+    assert_eq!(
+        resolved_only(&format!(
+            "{BASH_DEFINED}\n\
+                 fn f() {{ let Some(program) = resolve(BASH) else {{ return }};\n\
+                 Command::new(&program).args([\"-e\", \"--changed\", \"-C\"]) }}"
+        )),
+        Ok(1)
+    );
+    // The program of a declared check, beside bash, in one function.
+    assert_eq!(
+        resolved_only(&format!(
+            "{resolved}Command::new(bash) }}\n\
+             fn g(declared: &Declared) {{ let Some(resolved) = resolve(&declared.program) else \
+             {{ return }};\nCommand::new(&resolved).args(&declared.args) }}"
+        )),
+        Ok(2)
+    );
+    // A comment or a string literal that reads like code is no start, no value, and no shell.
+    let prose = "// the bash found: none, Command::new(BASH), \"-c\"\n\
+                 /* let bash = BASH; */ fn m() { e(\"bash not found: {x}\", '\"'); }\n";
+    assert_eq!(
+        resolved_only(&format!("{prose}{resolved}Command::new(bash) }}")),
+        Ok(1)
+    );
+    for start in [
+        "Command::new(\"sh\").arg(x)",
+        "Command::new( r\"cmd\")",
+        "Command::new(BASH)",
+        "Command::new(&program)",
+        "Command::new(Path::new(bash))",
+        "Command::new(&bash).args([\"-c\", line])",
+        "Command::new(bash).arg(r#\"/c\"#)",
+        // A shadowing binding, an assignment, and a closure's parameter.
+        "let bash = BASH;\nCommand::new(bash)",
+        "let bash: &str = BASH;\nCommand::new(&bash)",
+        "bash = Path::new(BASH);\nCommand::new(bash)",
+        "[BASH].map(|bash| Command::new(bash))",
+        // A binding in another function.
+        "}\nfn other(bash: &Path) { Command::new(bash)",
+        // A shell's command option in a cluster, and cmd's in either case.
+        "Command::new(bash).args([\"-ec\", line])",
+        "Command::new(bash).arg(\"-lc\")",
+        "Command::new(bash).arg(\"/C\")",
+        // Another program resolved, or a name other than BASH.
+        "let Some(sh) = resolve(\"sh\") else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(name) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&name) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&declared.label) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&d.program.clone()) else { return };\nCommand::new(sh)",
+        "let _ = [BASH].iter().map(|p| resolve(p));\nCommand::new(bash)",
+        // Command passed as a function, or aliased.
+        "[BASH].into_iter().map(Command::new)",
+        "std::process::Command::new (bash)",
+        "use std::process::Command as Cm;\nCm::new(bash)",
+        "type Cm = Command;\nCm::new(bash)",
+    ] {
+        let source = format!("{resolved}{start} }}");
+        assert!(resolved_only(&source).is_err(), "not found in: {source}");
+    }
+    for value in [
+        "fn new() -> Bash { Bash { found: Some(PathBuf::from(BASH)) } }",
+        "fn new() -> Bash { Bash { found: resolve(BASH).or(Some(PathBuf::from(BASH))) } }",
+        "fn new() -> Bash { let found = Some(PathBuf::from(BASH)); Bash { found } }",
+        "fn set(b: &mut Bash) { b.found = Some(PathBuf::from(BASH)); }",
+        "fn set(&mut self) { self.found = Some(PathBuf::from(BASH)); }",
+        "fn set(&mut self) { std::mem::swap(&mut self.found, &mut other); }",
+        // BASH defined a second time, in a scope of its own.
+        "fn f() { const BASH: &str = \"sh\"; }",
+    ] {
+        let source = format!("{resolved}Command::new(bash) }}\n{value}");
+        assert!(resolved_only(&source).is_err(), "not found in: {source}");
+    }
+    let source = format!("{resolved}Command::new(bash) }}")
+        .replace(BASH_DEFINED, "const BASH: &str = \"sh\";");
+    assert!(resolved_only(&source).is_err(), "not found in: {source}");
 }
 
 #[test]

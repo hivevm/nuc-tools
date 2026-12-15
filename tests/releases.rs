@@ -133,8 +133,14 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
     let mut found = Vec::new();
     for rule in all {
         let n = rows.iter().filter(|row| row.rule == rule.id).count();
-        if n != 1 {
-            found.push(format!("{}: {n} rows, not one", rule.id));
+        // A rule of nuc's own ports no bash check, and has no row.
+        let (due, named) = if rules::OWN.contains(&rule.id) {
+            (0, "none")
+        } else {
+            (1, "one")
+        };
+        if n != due {
+            found.push(format!("{}: {n} rows, not {named}", rule.id));
         }
     }
     for row in &rows {
@@ -489,4 +495,17 @@ fn a_malformed_row_covers_nothing_and_is_named() {
     ];
     expected.extend(uncovered.iter().cloned());
     assert_eq!(disagreements(seven, &all, &known), expected);
+}
+
+/// A rule of `nuc`'s own, `rules::OWN`, has no row: one with a row is named, as a rule of the
+/// template's without a row is.
+#[test]
+fn a_rule_of_nuc_s_own_has_no_row() {
+    let known = [Version(0, 6, 0)];
+    let all = [rules::checks_declared::RULE];
+    assert_eq!(disagreements("", &all, &known), Vec::<String>::new());
+    assert_eq!(
+        disagreements("checks/declared\ts.sh\tf\t-\n", &all, &known),
+        ["checks/declared: 1 rows, not none"]
+    );
 }

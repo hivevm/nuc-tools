@@ -11,6 +11,7 @@
 #![allow(dead_code)]
 
 pub mod branch;
+pub mod gate;
 pub mod sources;
 pub mod upgrade;
 
@@ -229,6 +230,39 @@ pub fn write_script(path: &Path, text: &str) {
         .expect("the script reaches sh");
     let status = child.wait().expect("sh ends");
     assert!(status.success(), "{} is written: {status}", path.display());
+}
+
+/// A directory that holds git and no bash: git's exec path where it does, else, on Unix, one with
+/// a link to the git on the `PATH`.
+pub fn git_alone(beside: &Fixture) -> PathBuf {
+    let exec = cleared(&mut Command::new("git"))
+        .arg("--exec-path")
+        .output()
+        .expect("git runs");
+    let exec = PathBuf::from(stdout(&exec).trim_end());
+    let has = |dir: &Path, name: &str| {
+        dir.join(name).exists() || dir.join(format!("{name}.exe")).exists()
+    };
+    if has(&exec, "git") && !has(&exec, "bash") {
+        return exec;
+    }
+    #[cfg(unix)]
+    {
+        let dir = beside.root().with_extension("git");
+        std::fs::create_dir_all(&dir).expect("the directory of git");
+        let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+            .map(|dir| dir.join("git"))
+            .find(|git| git.is_file())
+            .expect("git is on the PATH");
+        let _ = std::fs::remove_file(dir.join("git"));
+        std::os::unix::fs::symlink(git, dir.join("git")).expect("git linked");
+        dir
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = beside;
+        panic!("git's exec path {} holds no git, or a bash", exec.display());
+    }
 }
 
 /// A git repository of its own, removed when it is dropped.

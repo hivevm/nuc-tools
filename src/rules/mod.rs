@@ -5,6 +5,7 @@
 use crate::config::Version;
 use crate::finding::Finding;
 
+pub mod checks_declared;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
 pub mod devcontainer_lock;
@@ -197,7 +198,7 @@ pub enum Input {
 pub struct Rule {
     pub id: &'static str,
     /// The reasons its findings carry, each with the ID the key `<id>:<reason>` of a line
-    /// (API-command-line-with-sense); a finding with another is refused.
+    /// (API-command-line-declares-checks); a finding with another is refused.
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
@@ -220,7 +221,7 @@ impl Outcome {
     /// out: its own refusal; a finding it reports under another rule's ID, which every format
     /// would name wrongly and the SARIF could not place in its list of rules
     /// (API-output-formats-carry-reason); or a finding with a reason it does not declare, whose key
-    /// no list holds (API-command-line-with-sense). Each ends the run not decided (Q-1).
+    /// no list holds (API-command-line-declares-checks). Each ends the run not decided (Q-1).
     pub fn refusal_of(&self, id: &str, reasons: &[&str]) -> Option<String> {
         if let Some(refusal) = &self.refusal {
             return Some(refusal.clone());
@@ -289,7 +290,13 @@ pub const ALL: &[Rule] = &[
     traceability_citations::RULE,
     traceability_coverage::RULE,
     traceability_sensor_tests::RULE,
+    checks_declared::RULE,
 ];
+
+/// The rules of `nuc` that port no bash check of the template, which neither the table of
+/// releases nor the parity harness holds: the rule of the fourth list
+/// (SEC-gate-runs-declared-commands §8).
+pub const OWN: &[&str] = &[checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.
 pub fn find(id: &str) -> Option<&'static Rule> {

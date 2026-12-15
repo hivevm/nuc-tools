@@ -53,7 +53,7 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 - **Lint:** `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings`
 - **Run:** `cargo run --locked -- <command>`, such as `cargo run --locked -- check`; for
   development only, since the gates never run the build
-  ([SEC-gates-run-released-nuc](docs/adr/SEC-gates-run-released-nuc.md))
+  ([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md))
 
 [`scripts/check-build.sh`](scripts/check-build.sh) runs the lint, the build, and the tests;
 [`scripts/check-deps.sh`](scripts/check-deps.sh) audits the dependencies.
@@ -120,6 +120,35 @@ each `hook/` rule its list leaves out is off, as the example above turns off all
 one's reason. A `nuc` built from source carries the version of its `Cargo.toml`, which the
 minimum holds like a release's.
 
+After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
+each a `[[check]]` table with a `label` and a `run`, the program and its arguments
+([API-command-line-declares-checks](docs/adr/API-command-line-declares-checks.md)):
+
+```toml
+minimum = "0.3.0"
+rules = ["checks/declared"]
+
+[[check]]
+label = "Rust formatting"
+run = ["cargo", "fmt", "--all", "--check"]
+```
+
+A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads one. The program
+is a name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument
+holds ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a
+shell reads specially
+([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)). Every command
+refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
+declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
+same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
+root without a shell between. So a step that sets its own `shell:` or `working-directory:`, even
+`shell: bash`, matches nothing; nor does a step of a job with `defaults:`, with a `runs-on:` that
+names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
+a block list), which is not read and holds the job's steps as Windows does; nor any step of a
+workflow with `defaults:`. A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not
+read. `nuc gate` holds each declared check to it whatever
+`rules` turns on: one without its step fails with that finding and does not run.
+
 ### Commands
 
 - `nuc check [--repo <path>] [--format text|json|sarif]` runs the rules `nuc.toml` turns on over the
@@ -135,6 +164,63 @@ minimum holds like a release's.
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
+- `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
+  `run` lines in their order
+  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs the
+  documentation, traceability, Dev Container, and hooks pin checks in-process as their rules of
+  `nuc check`, where `nuc.toml` turns on every rule the check's script of the tree's template
+  release has, and the eight sensors of `nuc sense` with the line's arguments. It skips the
+  self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
+  other line runs as bash, its script with the line's arguments, from the root, with git's local
+  variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
+  leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
+  v0.11.0, one whose tag has a number too large for `nuc` to read, or without a README; a sensor on
+  a tree before v0.11.0; and a ported script the project changed, or whose library under
+  `scripts/lib/` it changed, with its self-test. After the list it runs each check `nuc.toml`
+  declares, its program with its arguments, from the root; one that no step of `checks.yml` runs
+  fails with the finding of `checks/declared`, on the standard output, instead of running; where
+  `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
+  absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no
+  shell between
+  ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
+  program it cannot start, as without bash, fails. On Windows with WSL installed, the first
+  `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
+  launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
+  `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories
+  come first. With `--changed`, a self-test run as bash runs only where the branch changed it or a
+  path its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
+  files included, as the runner decides; on `main`, without a merge base, and where git would
+  compare a file through a filter, a submodule, or a driver the caller's environment names, every
+  one runs, and a notice says why. With `--only <label>` it runs
+  the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
+  run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
+  under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
+  does ([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md)). The shims run the
+  documentation check so. The findings stand on the
+  standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
+  stand on the standard error, a sensor by its first line; with `--verbose`, all each check printed,
+  byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml`
+  cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only` without a
+  label or given twice, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
+  it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
+  or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
+  or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
+  a tree whose README names a template release newer than any this `nuc` knows, such as one of
+  v0.13.x with its `"${range_base[@]}"` arguments, names that release and where to update `nuc`.
+  Where `nuc.toml` cannot be read otherwise, one check under the label
+  `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
+  once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows
+  them in the order of the list. One run holds a lock, `nuc-gate.lock` in the common git directory,
+  and a second waits for it and says so; a lock whose run ended is taken over, and a run beneath the
+  holder, which inherits `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names another
+  place, the user's own choice, where `nuc gate` then writes. It reads none of the runner's
+  `CHECK_ALL_` variables, and a run of `scripts/check-all.sh`, which holds a lock of its own, and
+  one of `nuc gate` do not wait for each other. It installs no signal handler: Ctrl-C in a terminal
+  stops its scripts as well, and the next run takes over the lock of a run that was killed. A TERM
+  sent to `nuc gate` alone, as by `kill <pid>` or `timeout --foreground`, ends it alone; a script it
+  left running dies of SIGPIPE at its next write, and a silent one runs on. It is the one command of
+  `nuc` that executes a script of the repository or a declared check, and only on the call of a user
+  or a shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures
@@ -190,19 +276,33 @@ checks it: `devcontainer/definition`, `devcontainer/socket`, `devcontainer/lock`
 `devcontainer/settings`, `devcontainer/git-settings`, `devcontainer/mount-path`, and from v0.12.0
 on `devcontainer/nuc`. A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
+`checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
+to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.
 
 ### Git hooks
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs from release v0.12.0 on
-([API-hook-contract-keyed-shims](docs/adr/API-hook-contract-keyed-shims.md),
+([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 its template release.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
-the shim runs the project's `scripts/check-all.sh` or `scripts/check-docs.sh` itself. Without `nuc`
-on the `PATH`, or with one older than `nuc.toml` requires, every shim refuses and names where to
-install it, ending in the key `[shim/<hook>:missing]` or `[config/toml:old]`. They rely on the same
-git settings as the template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
+the shim has `nuc gate` run it from the root of the work tree, with git's local variables unset:
+`nuc gate --changed`, the list of `scripts/check-all.sh`, on the commit that concludes a conflicted
+merge and before a push, and `nuc gate --only "Documentation consistency" --verbose`, the
+documentation check with all it prints, as the bash hooks showed it, on every other commit off
+`main` and on a merge. `nuc hook` answers that the documentation check runs only where the
+runner's list carries that label on a `run` line; a runner it cannot read counts as carrying it,
+and `nuc gate` then refuses it, naming a newer `nuc` where the README names a newer release.
+
+A red check, or one that cannot run, refuses with the key of the hook's rule, such as
+`[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
+its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later: a project
+that takes them up names `"0.3.0"` as the `minimum` of `nuc.toml`. An older `nuc` then refuses with
+`[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
+it does not know, and the shim refuses red. Without `nuc` on the `PATH` every shim refuses and
+names where to install it, ending in the key `[shim/<hook>:missing]`. They rely on the same git
+settings as the template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
 
 ## Template
 

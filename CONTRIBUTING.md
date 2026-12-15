@@ -70,9 +70,9 @@ scripts/lib/          # what the scripts share: the bash floor (bash.sh), the AD
                       # reads (root.sh): every scripts/*.sh but the self-tests and check-all.sh
                       # takes it, as check-shell.sh checks; the plain rules (rules.sh), the
                       # self-tests (selftest.sh), the ticket path (ticket.sh), the hook
-                      # scenarios of the parity harness (hook-parity.sh), its replay of the
-                      # take-ups (take-up-parity.sh), and the files the hooks' blob list pins
-                      # (pin.sh)
+                      # scenarios of the parity harness (hook-parity.sh), its gate scenarios
+                      # (gate-parity.sh), its replay of the take-ups (take-up-parity.sh), and
+                      # the files the hooks' blob list pins (pin.sh)
 scripts/fixtures/     # the cases of a check as a table, which its self-test reads
 scripts/*.sh          # run by hand, steps 7 and 8 of the integration branches: ready-for-main.sh,
                       # drop-merged-branch.sh
@@ -95,14 +95,14 @@ Cargo.lock            # the resolved dependencies, built with --locked
 rust-toolchain.toml   # the pinned Rust toolchain
 deny.toml             # what cargo deny allows: advisories, bans, licenses, sources
 src/                  # the library's functional core, its shell in src/shell/, and the binary
-shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-hook-contract-keyed-shims)
+shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-hook-contract-runs-gate)
 action.yml            # the GitHub Action: installs the nuc of its release and runs it
 release/              # the release tooling: build, checksums, the installer, and the release commit;
                       # gate/ holds the checksums and version of the nuc the gates install
 tests/                # the integration tests, their fixture helpers and the readings of the
                       # crate's sources in tests/support/, the corpus, variants, tables, hook
-                      # scenarios, and take-ups of the parity harness in tests/parity/, and the
-                      # benchmark of Q-5 in tests/bench/
+                      # and gate scenarios, and take-ups of the parity harness in tests/parity/,
+                      # and the benchmark of Q-5 in tests/bench/
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts, templates, and maps (claim.sh, remap.sh, ticket.md)
 .claude/CLAUDE.md     # pointer for Claude Code to read AGENTS.md
@@ -273,7 +273,7 @@ A hook needs `nuc` on the `PATH`, no older than the `minimum` of [`nuc.toml`](nu
 `nuc` by its Feature. CI installs it by `release/install-nuc.sh` from the `SHA256SUMS` and
 `VERSION` committed under `release/gate/`, not by this repository's Action, whose SHA pin would
 move to a source commit
-([SEC-gates-run-released-nuc](docs/adr/SEC-gates-run-released-nuc.md)). Outside the Dev Container,
+([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md)). Outside the Dev Container,
 install a release from the [releases](https://github.com/hivevm/nuc-tools/releases) before the
 first commit, never a build of this tree. A hook runs the `nuc` that comes first on the `PATH`.
 Without it, or with one too old, every hook refuses in a key, such as `[shim/pre-commit:missing]`
@@ -299,7 +299,11 @@ append conflicts.
 | `pre-push` | a push to the remote's `main`, a deletion included; any other push while `scripts/check-all.sh --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
 
 With `--changed`, the self-tests of what the branch left untouched since `main` are skipped; CI runs
-every one before anything reaches `main`. A bypass is a deliberate act, not a default;
+every one before anything reaches `main`. Outside CI, the parity harness leaves its comparison out
+of a change to documentation it does not read: under `docs/` or a `*.md` at the top, but not
+`docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
+[`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1` runs it, and CI runs
+every shard on every pull request. A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
 [`scripts/test-git-hooks.sh`](scripts/test-git-hooks.sh) exercises every row, and asserts

@@ -8,7 +8,7 @@ name: Checks
 # pins, with llvm-tools-preview, for the sensor of the lines no test runs.
 # The git hooks hand their work to a released nuc, which each job that runs a hook installs first
 # by release/install-nuc.sh from release/gate/, never a build of this tree
-# (SEC-gates-run-released-nuc).
+# (SEC-gates-switch-per-check).
 # scripts/check-all.sh is the local equivalent; the rule docs/check-lists of scripts/check-docs.sh
 # holds its list, the jobs of this workflow, and the required checks named in CONTRIBUTING.md
 # together. Each job runs a check after its own self-test, and each script's header says what it
@@ -265,7 +265,7 @@ jobs:
 
   # The rules of the gates themselves: the workflows store no secret and set permissions per job
   # (SEC-no-stored-secrets), and no gate runs a build of the working tree
-  # (SEC-gates-run-released-nuc).
+  # (SEC-gates-switch-per-check).
   gates:
     runs-on: ubuntu-latest
     timeout-minutes: 10
