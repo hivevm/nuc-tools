@@ -306,6 +306,10 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Format, lint, build, and test
         run: bash scripts/check-build.sh
+      # The check nuc.toml declares, run by its own words, as the rule checks/declared holds it;
+      # cargo reads the toolchain rust-toolchain.toml pins (OPS-rust-behind-scripts-or-declared).
+      - name: Rust formatting
+        run: cargo fmt --all --check
       # The release tooling under release/, with stub binaries; release-test.yml builds the real
       # ones (OPS-feature-in-hivevm-features).
       - name: Self-test the release tooling

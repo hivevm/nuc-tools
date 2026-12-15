@@ -1,7 +1,11 @@
 # The nuc the git hooks hand their work to (NUC-hooks-run-nuc §3): the minimum release, at least
 # the one the shims under .githooks/ come from, and every hook/ rule of it, none of which a
-# project removes.
-minimum = "0.2.2"
+# project removes. The rules of the table of nuc gate turn on the checks it runs in-process
+# (API-gate-runs-check-all-list §2, SEC-gates-switch-per-check §1), where the script is also the
+# template's by its blob. scripts/check-devcontainer.sh is not, since it adds the project's own
+# reason devcontainer/git-settings:split, so nuc gate runs it as bash. checks/declared holds each
+# declared check to its step in .github/workflows/checks.yml (SEC-gate-runs-declared-commands §8).
+minimum = "0.3.0"
 rules = [
   "hook/commit-docs",
   "hook/commit-on-main",
@@ -13,4 +17,46 @@ rules = [
   "hook/merge-on-main",
   "hook/push-checks",
   "hook/push-to-main",
+  # scripts/check-docs.sh
+  "docs/adr-index",
+  "docs/adr-identifiers",
+  "docs/adr-header",
+  "docs/adr-supersessions",
+  "docs/adr-refs",
+  "docs/adr-link-targets",
+  "docs/links",
+  "docs/section-refs",
+  "docs/check-lists",
+  "docs/project-layout",
+  "docs/skill-pointers",
+  "docs/base-blobs",
+  "docs/template-identity",
+  "docs/prose-width",
+  "docs/opens-no-issue",
+  "docs/template-release",
+  # scripts/check-traceability.sh
+  "traceability/criteria",
+  "traceability/citations",
+  "traceability/coverage",
+  "traceability/sensor-tests",
+  # scripts/check-devcontainer.sh
+  "devcontainer/definition",
+  "devcontainer/socket",
+  "devcontainer/lock",
+  "devcontainer/settings",
+  "devcontainer/mount-path",
+  "devcontainer/git-settings",
+  "devcontainer/nuc",
+  # scripts/check-hooks.sh
+  "hooks/pin",
+  "hooks/toml",
+  # the declared checks below
+  "checks/declared",
 ]
+
+# The format of the code, the example of a declared check: nuc gate runs it after the list of
+# scripts/check-all.sh, and the build job of checks.yml runs it as its own step
+# (OPS-rust-behind-scripts-or-declared).
+[[check]]
+label = "Rust formatting"
+run = ["cargo", "fmt", "--all", "--check"]

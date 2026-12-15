@@ -410,16 +410,24 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
-// The shim of release 0.2.2, which `.githooks/` holds, runs `scripts/check-docs.sh` by its path on
-// 4. With this `nuc`, `nuc hook pre-commit` answers 4 only where the runner lists the documentation
-// check by its label, so an old shim loses the check where the runner labels it otherwise.
+// The shim of release 0.2.2, a copy under `tests/shims/` held to its blob there, runs
+// `scripts/check-docs.sh` by its path on 4. With this `nuc`, `nuc hook pre-commit` answers 4 only
+// where the runner lists the documentation check by its label, so an old shim loses the check
+// where the runner labels it otherwise.
 #[test]
 fn the_released_pre_commit_shim_runs_the_documentation_check_only_where_the_runner_labels_it() {
     let fixture = shimmed("hooks-old-shim-docs");
     let dir = fixture.root().with_extension("hooks");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
-    let old = support::sources::root().join(".githooks/pre-commit");
+    let old = support::sources::root().join("tests/shims/pre-commit.v0-2-2");
+    let blob = fixture.git(&["hash-object", "--", &old.display().to_string()]);
+    assert_eq!(
+        stdout(&blob).trim(),
+        "52f4c0c748c7a392f346a46a823a4488079f497e",
+        "tests/shims/pre-commit.v0-2-2 is the shim of release 0.2.2 unchanged; copy it again \
+         from shims/ of v0.2.2, never edit it"
+    );
     #[cfg(unix)]
     support::write_script(
         &dir.join("pre-commit"),

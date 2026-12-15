@@ -3,11 +3,6 @@
 # entries are grouped by why the identifier stands. An entry that names no citation fails the
 # test, and so does one whose ADR is in force again.
 
-# The hooks of the released nuc v0.2.2, pinned by .githooks/nuc.blobs: another repository's files,
-# held by their blobs, which keep their references as that release wrote them. Ticket 10 of
-# docs/plan/nuc-gate replaces them, and these entries go with them.
-.githooks/merge-adr-index	API-hook-contract-keyed-shims
-.githooks/pre-commit	API-hook-contract-keyed-shims
-.githooks/pre-merge-commit	API-hook-contract-keyed-shims
-.githooks/pre-push	API-hook-contract-keyed-shims
-.githooks/reference-transaction	API-hook-contract-keyed-shims
+# The pre-commit shim of the released nuc v0.2.2, copied unchanged for tests/hooks.rs, which holds
+# it to its blob: another repository's file, which keeps its references as that release wrote them.
+tests/shims/pre-commit.v0-2-2	API-hook-contract-keyed-shims
