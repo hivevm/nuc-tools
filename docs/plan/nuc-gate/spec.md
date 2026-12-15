@@ -136,7 +136,7 @@ and every project pays for the template's own tests.
   skipped with CI named. They run in every CI run. The self-test of the git hooks still runs
   locally: it tests the shims every commit runs.
 - **The output.** Findings of in-process checks on the standard output, in the line form of
-  API-command-line-with-sense. Every check's line, the slowest, and the summary on the standard
+  API-command-line-declares-checks. Every check's line, the slowest, and the summary on the standard
   error, as the runner words them where it can. The runner prints these on the standard output;
   `nuc gate` moves them on purpose, since its standard output carries findings alone. Verbose mode
   adds each check's whole output.
@@ -218,7 +218,7 @@ file of `nuc`, the parity harness, and the shell:
 - SEC-gates-switch-per-check, SEC-git-transport-on-users-route,
   SEC-repository-commands-neutralized-in-submodules, SEC-actions-pinned-by-sha,
   SEC-no-stored-secrets;
-- API-hook-contract-keyed-shims, API-command-line-with-sense, API-config-refusals-keyed,
+- API-hook-contract-runs-gate, API-command-line-declares-checks, API-config-refusals-keyed,
   API-releases-decided-from-v0-11, API-reads-outside-without-repo-links;
 - ARCH-rules-hooks-and-command-plans, ARCH-rules-git-gate-runs-bash;
 - TEST-parity-corpus-from-v0-11, TEST-hook-scenarios-on-bash-hooks, TEST-fixtures-with-own-home,

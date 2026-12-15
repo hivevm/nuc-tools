@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are compared with the bash sensors by the parity harness.
-//! Verifies: API-command-line-with-sense, API-sensor-cores-ask-the-shell, G-9
+//! Verifies: API-command-line-declares-checks, API-sensor-cores-ask-the-shell, G-9
 
 mod support;
 
@@ -329,7 +329,7 @@ fn every_rule_keeps_its_id_and_is_explained() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-hook-contract-keyed-shims):
+/// The keys the shims under `shims/` write (API-hook-contract-runs-gate):
 /// `[shim/<hook>:<reason>]` for a refusal of a shim's own, its hook the shim's own name, and
 /// `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
@@ -369,7 +369,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-with-sense, API-hook-contract-keyed-shims, G-6
+/// Verifies: API-command-line-declares-checks, API-hook-contract-runs-gate, G-6
 /// Verifies: API-config-refusals-keyed, API-sensor-cores-ask-the-shell
 /// Verifies: API-upgrade-by-blob-toml-optional
 #[test]

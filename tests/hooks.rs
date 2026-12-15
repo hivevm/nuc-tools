@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-with-sense API-hook-contract-keyed-shims
+//! Verifies: API-command-line-declares-checks API-hook-contract-runs-gate
 //! Verifies: API-releases-decided-from-v0-11
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -883,7 +883,7 @@ fn every_shim() -> Vec<String> {
     names
 }
 
-/// Verifies: API-hook-contract-keyed-shims, API-config-refusals-keyed
+/// Verifies: API-hook-contract-runs-gate, API-config-refusals-keyed
 #[test]
 fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
     for hook in every_shim() {
@@ -1114,7 +1114,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-hook-contract-keyed-shims
+/// Verifies: API-hook-contract-runs-gate
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");

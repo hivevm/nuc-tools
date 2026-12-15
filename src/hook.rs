@@ -1,5 +1,5 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-hook-contract-keyed-shims). The shell reads the state;
+//! the bash hook of the release does (API-hook-contract-runs-gate). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The hooks of every release from v0.11.0 on decide alike, so none of them reads the release
 //! the tree carries, and a tree of an earlier release is decided as v0.11.0
@@ -12,7 +12,7 @@ use crate::gate;
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
 pub struct HookRule {
     pub id: &'static str,
-    /// The reasons of the findings it refuses with, as a rule's (API-command-line-with-sense).
+    /// The reasons of the findings it refuses with, as a rule's (API-command-line-declares-checks).
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
 }
@@ -135,7 +135,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with a finding, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-hook-contract-keyed-shims).
+/// (API-hook-contract-runs-gate).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,

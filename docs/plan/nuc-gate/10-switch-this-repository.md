@@ -24,11 +24,13 @@ documents name `nuc gate` as what the hooks run, and the overview names it.
   the ported checks in-process and their self-tests show as skipped with CI named.
 - [ ] Given the gates check, when it runs, then it passes: no gate runs the `nuc` being built.
 - [ ] Given CI on the pull request, when it runs, then every self-test runs as before.
+- [ ] Given the switched hooks, when `tests/adr_citations.rs` runs, then it passes with the five
+  entries for `.githooks/` gone from `tests/adr_citations.template`.
 
 ## Read first
 
 - Touches: `.githooks/`, `nuc.toml`, `release/gate/`, `.devcontainer/devcontainer-lock.json`,
-  `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `README.md`
+  `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `README.md`, `tests/adr_citations.template`
 - The successor of SEC-gates-switch-per-check, NUC-hooks-run-nuc, API-gate-runs-check-all-list §9,
   OPS-feature-in-hivevm-features, OPS-nuc-version-by-change
 - The steps of a release in `CONTRIBUTING.md`
