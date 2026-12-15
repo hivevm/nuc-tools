@@ -410,6 +410,50 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
+// The shim of release 0.2.2, which `.githooks/` holds, runs `scripts/check-docs.sh` by its path on
+// 4. With this `nuc`, `nuc hook pre-commit` answers 4 only where the runner lists the documentation
+// check by its label, so an old shim loses the check where the runner labels it otherwise.
+#[test]
+fn the_released_pre_commit_shim_runs_the_documentation_check_only_where_the_runner_labels_it() {
+    let fixture = shimmed("hooks-old-shim-docs");
+    let dir = fixture.root().with_extension("hooks");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the hooks directory");
+    let old = support::sources::root().join(".githooks/pre-commit");
+    #[cfg(unix)]
+    support::write_script(
+        &dir.join("pre-commit"),
+        &std::fs::read_to_string(old).expect("the shim reads"),
+    );
+    #[cfg(not(unix))]
+    std::fs::copy(old, dir.join("pre-commit")).expect("the shim is copied");
+    fixture.git(&[
+        "config",
+        "core.hooksPath",
+        &dir.display().to_string().replace('\\', "/"),
+    ]);
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    docs(&fixture, 1);
+    let output = commit(&fixture, Some(&built()));
+    assert!(
+        !output.status.success() && both(&output).contains("docs output for the test"),
+        "the old shim did not run the red documentation check: {}",
+        both(&output)
+    );
+
+    fixture.write(
+        "scripts/check-all.sh",
+        "#!/usr/bin/env bash\nrun \"Docs\" scripts/check-docs.sh\n",
+    );
+    let output = commit(&fixture, Some(&built()));
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        !both(&output).contains("docs output for the test"),
+        "the documentation check ran under another label"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The README of a fixture that carries the release.
 fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
