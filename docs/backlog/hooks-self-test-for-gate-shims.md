@@ -10,11 +10,9 @@ The maintainer had this repository's copy adapted. Its fixtures write a runner w
 and the two cases assert what changed mode skips and runs. The file no longer matches its blob in
 `scripts/template.blobs`, so `scripts/check-comment-width.sh` holds it like a file of the project.
 
-The fix: a template release ships a hooks self-test for the shims of `nuc gate`. The draft of a
-finding is under `.scratch/template-findings/hooks-self-test-for-gate-shims.md` (not sent; the
-next design revision marks it drafted). At the take-up of that release, this repository's copy
-goes back to the template's.
+The fix lies with this repository, which ships those shims, not with the template, whose shims run
+the runner itself. A self-test of the shims that run `nuc gate` comes from here, for this
+repository and for each project that takes up the shims. The design revision of 2026-12-15 drafted
+a finding for the template, and the maintainer dropped it as this repository's concern.
 
 Where: `scripts/test-git-hooks.sh`.
-
-Drafted: 2026-12-15
