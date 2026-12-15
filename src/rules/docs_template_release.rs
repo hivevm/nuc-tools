@@ -76,13 +76,9 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 
 /// The findings of a change that moves the release line while a `NUC-` ADR is proposed: one at
 /// each proposed `NUC-` ADR, where the README at the merge base with `main` names another release
-/// than the README now, or none. A line whose tag `carried` cannot place, as one past the range
-/// of a version, reports nothing here, where the bash compares the line as text: a known gap,
-/// `docs/backlog/unplaceable-release-tag-passes.md`.
+/// than the README now, or none. It compares the line as text, as the bash does, a tag `carried`
+/// cannot place among them.
 fn moved(inputs: &Inputs, readme: &str) -> Vec<Finding> {
-    if carried(readme).is_none() {
-        return Vec::new();
-    }
     let (Some(now), Some(base)) = (release_of(readme), inputs.release_base.as_deref()) else {
         return Vec::new();
     };
@@ -168,6 +164,16 @@ fn names_release(value: &str) -> bool {
 /// `Unreleased`; none when no line names one, as this rule reports.
 pub fn carried(readme: &str) -> Option<Carried> {
     release_at(readme.as_bytes()).map(|(carried, _)| carried)
+}
+
+/// The tag the first Template release line names where `carried` cannot place it, as one past the
+/// range of a version: the rule reads it as a release, so it reports no finding on it. None where
+/// the line names a release `carried` places, names none, or is missing.
+pub fn unplaceable(readme: &str) -> Option<String> {
+    if carried(readme).is_some() {
+        return None;
+    }
+    release_of(readme).filter(|tag| tag != "-")
 }
 
 /// The release the first Template release line of the README's bytes names, as `carried` reads
@@ -398,13 +404,42 @@ mod tests {
         assert!(moved("v0.11.1", base, "🟡 proposed").is_empty());
         assert!(moved("v0.12.0", base, "🟢 accepted").is_empty());
         assert!(moved("v0.12.0", None, "🟡 proposed").is_empty());
-        // A tag the line names and nuc cannot place, as one past the range of a version, reports
-        // no moved line; the bash would (docs/backlog/unplaceable-release-tag-passes.md).
+        // A tag the line names and nuc cannot place, as one past the range of a version, is
+        // compared as text, as the bash compares it.
         let unplaced = "v99999999999999999999.0.0";
         assert_eq!(
             carried(&readme(&format!("- **Template release:** {unplaced}"))),
             None
         );
-        assert!(moved(unplaced, base, "🟡 proposed").is_empty());
+        assert!(
+            moved(unplaced, base, "🟡 proposed")[0]
+                .contains(&format!("from v0.11.1 to {unplaced}"))
+        );
+        assert!(
+            moved(
+                unplaced,
+                Some(&format!("- **Template release:** {unplaced}")),
+                "🟡 proposed"
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_tag_past_the_range_of_a_version_is_named_as_one_nuc_cannot_place() {
+        let tag = "v99999999999999999999.0.0";
+        for (line, want) in [
+            (format!("- **Template release:** `{tag}`."), Some(tag)),
+            (
+                format!("- **Template release:** v0.1.{}", &tag[1..21]),
+                Some("v0.1.99999999999999999999"),
+            ),
+            ("- **Template release:** v0.12.0".to_owned(), None),
+            ("- **Template release:** unreleased".to_owned(), None),
+            ("- **Template release:** soon".to_owned(), None),
+            ("No release line.".to_owned(), None),
+        ] {
+            assert_eq!(unplaceable(&readme(&line)).as_deref(), want, "{line}");
+        }
     }
 }

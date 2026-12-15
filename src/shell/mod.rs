@@ -210,6 +210,13 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // The release its Template release line names, read once, for every use of it.
     let carried = rules::docs_template_release::carried(&readme);
     refuse_before_earliest(carried)?;
+    // A tag past the range of a version names a release that `docs/template-release` passes and
+    // nuc cannot place, so no rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    if let Some(tag) = rules::docs_template_release::unplaceable(&readme) {
+        return Err(format!(
+            "README.md: the Template release line names {tag}, which nuc cannot place — not decided"
+        ));
+    }
     if needs(Input::Readme) {
         inputs.readme = Some(readme);
     }
@@ -217,7 +224,8 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.toml = Some(config);
     }
     // A README whose line names no release is not decided whatever rules are turned on, unless
-    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9).
+    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9): with no
+    // tag left that it cannot place, the rule reports each line that names none.
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);

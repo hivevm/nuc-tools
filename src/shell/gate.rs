@@ -373,9 +373,9 @@ fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
 /// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the
 /// newest release `nuc` knows where it names `unreleased`, as `nuc sense` reports for it; for a
 /// README that names no release, only where `docs/template-release` reports the line; nowhere for
-/// `nuc check` without a README; and nowhere before the earliest release whose checks this `nuc`
-/// ports. A README that cannot be read is placed at the newest release, and the check in-process
-/// fails on it.
+/// `nuc check` without a README or with a tag it cannot place; and nowhere before the earliest
+/// release whose checks this `nuc` ports. A README that cannot be read is placed at the newest
+/// release, and the check in-process fails on it.
 fn placed(tree: &Tree) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(None) => Placed::NoReadme,
@@ -385,6 +385,9 @@ fn placed(tree: &Tree) -> Placed {
             }
             Some(rules::Carried::Release(release)) => Placed::At(release),
             Some(rules::Carried::Unreleased) => Placed::At(gate::newest()),
+            None if rules::docs_template_release::unplaceable(&readme).is_some() => {
+                Placed::Unplaceable
+            }
             None => Placed::NoLine,
         },
         Err(_) => Placed::At(gate::newest()),

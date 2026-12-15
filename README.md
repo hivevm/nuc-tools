@@ -173,13 +173,13 @@ read. `nuc gate` holds each declared check to it whatever
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
   leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
-  v0.11.0 or without a README; a sensor on a tree before v0.11.0; and a ported script the project
-  changed, or whose library under `scripts/lib/` it changed, with its self-test. After the list it
-  runs each check `nuc.toml` declares, its program with its arguments, from the root; one that no
-  step of `checks.yml` runs fails with the finding of `checks/declared`, on the standard output,
-  instead of running; where `checks.yml` cannot be read, each declared check fails. It finds bash
-  and each program on an absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows,
-  and spawns it with no shell between
+  v0.11.0, one past the range of a version, or without a README; a sensor on a tree before
+  v0.11.0; and a ported script the project changed, or whose library under `scripts/lib/` it
+  changed, with its self-test. After the list it runs each check `nuc.toml` declares, its program
+  with its arguments, from the root; one that no step of `checks.yml` runs fails with the finding
+  of `checks/declared`, on the standard output, instead of running; where `checks.yml` cannot be
+  read, each declared check fails. It finds bash and each program on an absolute entry of the
+  `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no shell between
   ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
   program it cannot start, as without bash, fails. With `--changed`, a self-test run as bash runs
   only where the branch changed it or a path its `# Inputs:` line names, against the merge base with

@@ -5256,15 +5256,16 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     }
 }
 
-/// A tree whose template release `nuc check` cannot place, one before v0.11.0 or without a README,
-/// runs the documentation check and its self-test as bash: without bash on the `PATH`, each fails
-/// naming why, and nothing runs.
-/// Verifies: API-gate-runs-check-all-list, Q-1
+/// A tree whose template release `nuc check` cannot place, one before v0.11.0, one whose tag is
+/// past the range of a version, or one without a README, runs the documentation check and its
+/// self-test as bash: without bash on the `PATH`, each fails naming why, and nothing runs.
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11, Q-1
 #[test]
 fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bash() {
     let fixture = gate_fixture("gate-unplaced", "");
     for readme in [
         Some("# Fixture\n\n## Template\n\n- **Template release:** v0.10.0\n"),
+        Some("# Fixture\n\n## Template\n\n- **Template release:** v99999999999999999999.0.0\n"),
         None,
     ] {
         match readme {

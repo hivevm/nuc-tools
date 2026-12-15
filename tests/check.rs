@@ -976,6 +976,34 @@ fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on()
     }
 }
 
+/// A README whose line names a tag nuc cannot place, as one past the range of a version, is not
+/// decided whichever rules are turned on, `docs/template-release` alone among them: the rule reads
+/// the tag by its text and does not fail the run on it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
+    let tag = "v99999999999999999999.0.0";
+    for rules in ["docs/template-release", "docs/adr-header"] {
+        let config = format!("minimum = \"0.0.0\"\nrules = [\"{rules}\"]\n");
+        let fixture = Fixture::project(
+            &format!("unplaceable-{}", rules.replace('/', "-")),
+            &config,
+            &format!("# Fixture\n\n- **Template release:** {tag}\n"),
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{rules}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{rules}");
+        assert!(
+            stderr(&output).contains(&format!(
+                "README.md: the Template release line names {tag}, which nuc cannot place — not \
+                 decided"
+            )),
+            "{rules}: {}",
+            stderr(&output)
+        );
+    }
+}
+
 /// A tree before v0.11.0 is not decided whichever rules are turned on: with a rule that reads the
 /// release, and with only rules that do not read it.
 /// Verifies: API-releases-decided-from-v0-11

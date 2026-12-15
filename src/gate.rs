@@ -416,6 +416,9 @@ pub enum Placed {
     NoLine,
     /// No README: `nuc check` cannot place the tree, and `nuc sense` reports as the newest release.
     NoReadme,
+    /// A README whose line names a tag past the range of a version: `nuc check` cannot place the
+    /// tree, and `nuc sense` reports as the newest release, as for a line that names none.
+    Unplaceable,
     /// Before the earliest release `nuc` decides: neither places the tree.
     Before,
 }
@@ -426,8 +429,10 @@ pub enum Placed {
 fn compared_at(port: Port, placed: Placed) -> Option<Version> {
     match (placed, port) {
         (Placed::At(release), _) => Some(release),
-        (Placed::NoLine, _) | (Placed::NoReadme, Port::Sensor(_)) => Some(newest()),
-        (Placed::NoReadme, Port::Rules(_)) | (Placed::Before, _) => None,
+        (Placed::NoLine, _) | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor(_)) => {
+            Some(newest())
+        }
+        (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_)) | (Placed::Before, _) => None,
     }
 }
 
@@ -1483,5 +1488,33 @@ mod tests {
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
         assert!(planned(&sensor, None, Placed::NoLine).is_ok());
+    }
+
+    /// A README whose tag `nuc check` cannot place runs every check as bash, the documentation
+    /// check among them; a sensor reports as the newest release, as `nuc sense` does.
+    #[test]
+    fn a_tag_nuc_cannot_place_runs_every_check_as_bash() {
+        let mut on: Vec<String> = Vec::new();
+        for (script, port) in PORTED {
+            if matches!(port, Port::Rules(_)) {
+                on.extend(rules_of(script));
+            }
+        }
+        for (script, port) in PORTED {
+            if !matches!(port, Port::Rules(_)) {
+                continue;
+            }
+            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
+            let refusal = planned(&list, Some(&on), Placed::Unplaceable).expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
+                    "nuc check cannot place the template release the tree carries, which {script} \
+                     checks as"
+                )),
+                "{refusal}"
+            );
+        }
+        let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
+        assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
     }
 }
