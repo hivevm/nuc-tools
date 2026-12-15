@@ -2,13 +2,13 @@
 //! plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
 //! or as bash, prints the findings on the standard output and the core's report on the standard
-//! error, both in the order of the list, and exits 0, 1, or 2. It installs no signal handler:
-//! Ctrl-C reaches its scripts through the foreground process group, and the operating system
-//! releases the lock however the run ends (API-gate-runs-check-all-list §6). It is the one module
-//! of `nuc` that spawns a process other than git: the bash it finds on an absolute entry of the
-//! `PATH`, with the script and the line's arguments, and after the list the program of each check
-//! `nuc.toml` declares, found the same way, with its arguments, each never through a shell
-//! (SEC-gate-runs-declared-commands).
+//! error, both in the order of the list, each check's as soon as it and every check before it have
+//! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
+//! the foreground process group, and the operating system releases the lock however the run ends
+//! (API-gate-runs-check-all-list §6). It is the one module of `nuc` that spawns a process other
+//! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
+//! arguments, and after the list the program of each check `nuc.toml` declares, found the same
+//! way, with its arguments, each never through a shell (SEC-gate-runs-declared-commands).
 
 use std::env;
 use std::ffi::OsString;
@@ -121,18 +121,26 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         processes: processes.as_ref(),
         changed: changed.as_deref(),
     };
-    let ran = jobs.run(plan, max_jobs);
+    let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
+    jobs.run(plan, max_jobs, |n, findings, run| {
+        shown(report.ended(n, findings, run));
+    });
     drop(lock);
-    let mut runs = Vec::new();
-    for (findings, run) in ran {
-        // The findings of the checks in-process, in the order of the list.
-        let _ = std::io::stdout().write_all(&findings);
-        runs.push(run);
-    }
-    let (report, failed) = gate::report(&runs, started.elapsed().as_secs(), verbose);
-    // A standard error that cannot be written takes the report with it, as it would the runner's.
-    let _ = std::io::stderr().write_all(&report);
+    let (due, end, failed) = report.end(started.elapsed().as_secs());
+    shown(due);
+    let _ = std::io::stderr().write_all(&end);
     Ok(if failed { FOUND } else { PASSED })
+}
+
+/// The findings of each check due on the standard output and its line on the standard error, one
+/// check after another, each check's once it and every check before it have ended. A stream that
+/// cannot be written takes them with it, as it would the runner's.
+fn shown(due: gate::Due) {
+    for (findings, line) in due {
+        let mut out = std::io::stdout();
+        let _ = out.write_all(&findings).and_then(|()| out.flush());
+        let _ = std::io::stderr().write_all(&line);
+    }
 }
 
 /// The options of a run: `--changed`, `--verbose`, and the label of `--only`.
@@ -222,11 +230,10 @@ const POLL: Duration = Duration::from_millis(10);
 
 impl Jobs<'_> {
     /// Each check of the plan run, at most `max` at once, as the runner's `run` starts them in
-    /// the order of the list, a skipped one taking no place: its findings on the standard output
-    /// and how it ran, in the order of the list. A script that has exited takes no place while the
-    /// run awaits the rest of its output.
-    fn run(&self, plan: Vec<gate::Check>, max: usize) -> Vec<(Vec<u8>, Ran)> {
-        let mut done: Vec<Option<(Vec<u8>, Ran)>> = plan.iter().map(|_| None).collect();
+    /// the order of the list, a skipped one taking no place, and handed to `on_end` as it ends, by
+    /// its place in the plan, with its findings on the standard output and how it ran. A script
+    /// that has exited takes no place while the run awaits the rest of its output.
+    fn run(&self, plan: Vec<gate::Check>, max: usize, mut on_end: impl FnMut(usize, Vec<u8>, Ran)) {
         let mut running: Vec<(usize, gate::Check, Instant, Job)> = Vec::new();
         let mut next = plan.into_iter().enumerate();
         let mut more = true;
@@ -252,7 +259,7 @@ impl Jobs<'_> {
                             (findings, verdict, start.elapsed())
                         }
                     };
-                    done[n] = Some((findings, ran(check, Some(took), verdict)));
+                    on_end(n, findings, ran(check, Some(took), verdict));
                 } else {
                     i += 1;
                 }
@@ -276,7 +283,7 @@ impl Jobs<'_> {
                     }
                     Err((timed, verdict, findings)) => {
                         let took = timed.then(|| start.elapsed());
-                        done[n] = Some((findings, ran(check, took, verdict)));
+                        on_end(n, findings, ran(check, took, verdict));
                     }
                 }
             }
@@ -285,9 +292,6 @@ impl Jobs<'_> {
             }
             std::thread::sleep(POLL);
         }
-        done.into_iter()
-            .map(|run| run.expect("each check of the plan ran"))
-            .collect()
     }
 
     /// The check started, or, where it does not run or cannot start, whether it shows a time, its
