@@ -3,10 +3,10 @@
 # (API-gate-runs-check-all-list §10), sourced by scripts/check-parity.sh.
 #
 # Each row of tests/parity/gates.tsv names a scenario, the template trees of the corpus it runs on,
-# the option both sides take, a function of tests/parity/gate-scenarios.sh, and the labels the
-# runner must fail. A row runs on the trees it names, or on every template tree it is given where
-# it names '-'; a row that names a tree the corpus has no template tree of fails
-# (gate_check_trees). A tree without scripts/check-all.sh runs none.
+# the option both sides take, a function of tests/parity/gate-scenarios.sh, the labels the runner
+# must fail, and the labels nuc gate must leave to CI. A row runs on the trees it names, or on
+# every template tree it is given where it names '-'; a row that names a tree the corpus has no
+# template tree of fails (gate_check_trees). A tree without scripts/check-all.sh runs none.
 #
 # The fixture of a tree is a repository of its own, built once per tree and copied per scenario,
 # never in the cache: the tree's files as its HEAD holds them, read by 'git archive'; the
@@ -30,17 +30,20 @@
 # run lines, read from the summary each side prints, the standard output and error as one: a label
 # in the list after the last 'FAILED:' line failed; one whose 'ok:' or 'sensor:' line shows its
 # seconds passed; one whose line shows none was skipped. On the gate side a skip other than the
-# runner's own of changed mode is a self-test left to CI, which agrees where the runner's run of
-# it passed or the runner skipped it in changed mode, and nowhere else. A label either side shows
+# runner's own of changed mode is left to CI. It agrees where the line's script is a self-test,
+# scripts/test-*.sh, as nuc gate reads one, and the runner's run of it passed or the runner
+# skipped it in changed mode; anywhere else it is a difference. A label either side shows
 # twice or not at all, a label of the list named twice, an 'ok:' or 'sensor:' line or a FAILED
 # entry that names no label of the list, and an exit of either side other than 0 and 1 are each
 # a difference. Wording, order, and timings are not compared. A sensor's exit, 1 or 2 as
 # tests/parity/sensor-exits.tsv lists, is a failure on either side alike. nuc.toml declares no
 # check in a fixture, so nuc gate runs the runner's list alone.
 #
-# A scenario reaches its state where the runner fails exactly the labels the row names, and, with
-# --changed, skips one check at least: a scenario that does not reach it fails, since agreement on
-# a state never reached decides nothing.
+# A scenario reaches its state where the runner fails exactly the labels the row names, in the
+# order of the list, as the row names them; where nuc gate leaves to CI each label the row names
+# for it, so that a nuc gate that runs every line as bash fails; and, with --changed, where the
+# runner skips one check at least. A scenario that does not reach it fails, since agreement on a
+# state never reached decides nothing.
 #
 # PARITY_GATE_TABLE and PARITY_GATE_SCENARIOS name other files, for scripts/test-check-parity.sh.
 # GATE_JOBS is the number of scenarios that run at once.
@@ -57,21 +60,21 @@ GATE_SCENARIOS="${PARITY_GATE_SCENARIOS:-$ROOT/tests/parity/gate-scenarios.sh}"
 GATE_DATE="2026-01-01T00:00:00Z"
 
 # The rows of the table.
-gt_names=() gt_trees=() gt_options=() gt_functions=() gt_fails=()
+gt_names=() gt_trees=() gt_options=() gt_functions=() gt_fails=() gt_to_ci=()
 
 # load_gate_tables — read the scenarios' rows, and source their functions.
 load_gate_tables() {
-  local row name trees option function fails extra i
-  gt_names=() gt_trees=() gt_options=() gt_functions=() gt_fails=()
+  local row name trees option function fails to_ci extra i
+  gt_names=() gt_trees=() gt_options=() gt_functions=() gt_fails=() gt_to_ci=()
   [[ -r "$GATE_TABLE" && -r "$GATE_SCENARIOS" ]] \
     || { echo "Parity check: the tables of the gate scenarios are unreadable" >&2; return 2; }
   while IFS= read -r row || [[ -n "$row" ]]; do
     [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
-    IFS=$'\t' read -r name trees option function fails extra <<< "$row"
+    IFS=$'\t' read -r name trees option function fails to_ci extra <<< "$row"
     if ! [[ "$name" =~ ^[a-z0-9-]+$ && "$trees" =~ ^(-|[a-z0-9-]+(,[a-z0-9-]+)*)$ \
       && "$option" =~ ^(-|--changed)$ && "$function" =~ ^[a-z_]+$ && -n "$fails" \
-      && -z "$extra" ]]; then
-      echo "Parity check: $GATE_TABLE: a row needs a name, trees or '-', '--changed' or '-', a function, and labels or '-': '$row'" >&2
+      && -n "$to_ci" && -z "$extra" ]]; then
+      echo "Parity check: $GATE_TABLE: a row needs a name, trees or '-', '--changed' or '-', a function, the labels the runner fails or '-', and those nuc gate leaves to CI or '-': '$row'" >&2
       return 2
     fi
     if _contains "$name" "${gt_names[@]}"; then
@@ -79,7 +82,7 @@ load_gate_tables() {
       return 2
     fi
     gt_names+=("$name") gt_trees+=("$trees") gt_options+=("$option") gt_functions+=("$function")
-    gt_fails+=("$fails")
+    gt_fails+=("$fails") gt_to_ci+=("$to_ci")
   done < "$GATE_TABLE"
   # shellcheck source=/dev/null # the scenarios are the table's, named by a variable
   source "$GATE_SCENARIOS" || return 2
@@ -109,14 +112,15 @@ gate_check_trees() {
   return "$rc"
 }
 
-# gate_results <labels> <output> — the result of each label of the file, one per line, in the
+# gate_results <labels> <output> — the result of each label of the file, '<label><TAB><script>' a
+# line as gate_labels writes them, one per line, in the
 # summary of a run: '<label><TAB><result>', the result passed, failed, skipped, a skip's text
 # after 'skipped — ' for one other than changed mode's, 'twice', or 'none'; then '?<TAB><line>'
 # for each 'ok:' or 'sensor:' line and each FAILED entry that names no label of the file. The
 # output is read byte for byte, as both sides write it under LC_ALL=C.
 gate_results() {
   LC_ALL=C awk '
-    FNR == NR { label[++n] = $0; next }
+    FNR == NR { split($0, field, "\t"); label[++n] = field[1]; next }
     { line[++m] = $0; if ($0 == "FAILED:") at = m }
     END {
       unchanged = "skipped — neither it nor its inputs changed against main; CI runs it"
@@ -161,25 +165,34 @@ gate_said() {
   esac
 }
 
-# gate_labels <runner> — the labels of the runner's run lines, in their order.
+# gate_labels <runner> — the label and the script of each of the runner's run lines, in their
+# order, separated by a tab.
 gate_labels() {
-  sed -nE 's/^run[[:space:]]+"([^"]*)"([[:space:]].*)?$/\1/p' "$1"
+  sed -nE 's/^run[[:space:]]+"([^"]*)"([[:space:]]+([^[:space:]]+))?.*$/\1\t\3/p' "$1"
+}
+
+# gate_left <result> — whether gate_results reads the result as a check left to CI: a skip in
+# other words than changed mode's.
+gate_left() {
+  [[ "$1" != passed && "$1" != failed && "$1" != skipped && "$1" != twice && "$1" != none ]]
 }
 
 # gate_compare <label> <runner> <runner output> <runner exit> <gate output> <gate exit> — print
 # the differences of one run of both sides on a fixture, and return 1 where there are any.
 gate_compare() {
   local label="$1" runner="$2" runner_out="$3" runner_rc="$4" gate_out="$5" gate_rc="$6"
-  local labels l r g line
+  local labels l r g line script
   local -a diffs=() order=()
-  local -A from_runner=() from_gate=()
+  local -A from_runner=() from_gate=() scripts=()
   labels="$(mktemp)" || return 1
   gate_labels "$runner" > "$labels"
-  mapfile -t order < "$labels"
+  while IFS=$'\t' read -r l script; do
+    order+=("$l") scripts["$l"]="$script"
+  done < "$labels"
   ((${#order[@]})) || diffs+=("the runner's list names no check")
   while IFS= read -r l; do
     diffs+=("the runner's list names the label '$l' twice")
-  done < <(sort "$labels" | uniq -d)
+  done < <(cut -f1 "$labels" | sort | uniq -d)
   while IFS=$'\t' read -r l r; do
     if [[ "$l" == "?" ]]; then
       diffs+=("the runner shows a check its list lacks: $r")
@@ -202,9 +215,9 @@ gate_compare() {
       *) diffs+=("'$l': the runner $(gate_said "$r")"); continue ;;
     esac
     [[ "$r" == "$g" ]] && continue
-    # A self-test nuc gate leaves to CI agrees where the runner did not fail it.
-    if [[ "$g" != passed && "$g" != failed && "$g" != skipped && "$g" != twice && "$g" != none \
-      && "$r" != failed ]]; then
+    # A self-test nuc gate leaves to CI agrees where the runner did not fail it; nothing else
+    # may be left to CI.
+    if gate_left "$g" && [[ "$r" != failed && "${scripts["$l"]}" == scripts/test-*.sh ]]; then
       continue
     fi
     diffs+=("'$l': the runner $(gate_said "$r"), nuc gate $(gate_said "$g")")
@@ -269,8 +282,11 @@ gate_fixture() {
   mkdir -p "$repo" || return 1
   git -C "$tree" archive HEAD | tar -x -C "$repo" || return 1
   release="$(release_of "$repo/README.md")"
+  # The lines of the release, its libraries' lines left out: those name no run line's script.
   [[ -n "$release" && -r "$GATE_BLOBS" ]] \
     && mapfile -t inproc < <(awk -v at="$release" '$1 == at && $3 !~ /^lib\// { print "scripts/" $3 }' "$GATE_BLOBS")
+  ((${#inproc[@]})) \
+    || echo "Parity check: gate scenarios on ${tree##*/} — ${GATE_BLOBS#"$ROOT/"} names no script of template release '${release:-none}', which the tree carries; every script its list runs is stubbed, and nuc gate runs none in-process"
   while IFS= read -r script; do
     [[ -f "$repo/$script" ]] && ! _contains "$script" "${inproc[@]}" && { gate_stub "$repo/$script" || return 1; }
   done < <(sed -nE 's/^run[[:space:]]+"[^"]*"[[:space:]]+(scripts\/[^[:space:]]+).*$/\1/p' "$repo/scripts/check-all.sh" | sort -u)
@@ -293,8 +309,9 @@ gate_scenario() {
   mkdir -p "$dir"
   if ! { cp -a "$base/repo" "$repo" \
     && GATE_TREE="$tree" GIT_AUTHOR_DATE="$GATE_DATE" GIT_COMMITTER_DATE="$GATE_DATE" \
-      "${gt_functions[i]}" "$repo"; } > /dev/null 2>&1; then
+      "${gt_functions[i]}" "$repo"; } > /dev/null 2> "$dir/build.err"; then
     echo "Parity check: $label — the scenario could not be built" >&2
+    sed 's/^/    /' "$dir/build.err" >&2
     rm -rf "$dir"
     return 3
   fi
@@ -314,6 +331,15 @@ gate_scenario() {
     echo "Parity check: $label — the runner fails '${got:-none}', not '${want:-none}' as the row says; the scenario does not reach its state" >&2
     rc=1
   fi
+  # Each label the row names for nuc gate, left to CI on its side.
+  local -a to_ci=()
+  [[ "${gt_to_ci[i]}" == - ]] || IFS=, read -ra to_ci <<< "${gt_to_ci[i]}"
+  for r in "${to_ci[@]}"; do
+    if ! gate_left "$(gate_results "$dir/labels" "$dir/gate.out" | awk -F'\t' -v l="$r" '$1 == l { print $2 }')"; then
+      echo "Parity check: $label — nuc gate does not leave '$r' to CI as the row says; the scenario does not reach its state" >&2
+      rc=1
+    fi
+  done
   if ((${#option[@]})); then
     r="$(gate_results "$dir/labels" "$dir/runner.out" | awk -F'\t' '$2 == "skipped"' | wc -l)"
     if ((r == 0)); then
@@ -342,11 +368,13 @@ gate_scenarios() {
     [[ "$tree" == /* ]] || tree="$PWD/$tree"
     name="${tree##*/}"
     [[ -f "$tree/scripts/check-all.sh" ]] || continue
-    if ! gate_fixture "$tree" "$dir/base-$name" > /dev/null 2>&1; then
+    if ! gate_fixture "$tree" "$dir/base-$name" > "$dir/base-$name.log" 2>&1; then
       echo "Parity check: gate scenarios on $name — the fixture could not be built" >&2
+      sed 's/^/    /' "$dir/base-$name.log" >&2
       rc=1
       continue
     fi
+    grep '^Parity check: ' "$dir/base-$name.log"
     for i in "${!gt_names[@]}"; do
       [[ "${gt_trees[i]}" == - || ",${gt_trees[i]}," == *",$name,"* ]] || continue
       k=$((k + 1))

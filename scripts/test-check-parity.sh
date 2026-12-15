@@ -51,16 +51,17 @@
 # The gate cases compare the summaries of the runner and of nuc gate through '--gate-compare', by
 # the labels of the runner's list: the same result of each check passes, and so does a self-test
 # nuc gate leaves to CI where the runner passes or skips it in changed mode, as does a sensor both
-# fail; a self-test left to CI that the runner fails, a skip as unchanged of a check the runner
-# runs, a check passed where the runner fails it, an exit that differs or is 2, a label shown
-# twice or not at all, a check or a FAILED entry the list lacks, and a list that names a label
-# twice each fail. Then they run the scenarios through '--gate-scenarios' on a tree whose runner
-# is this repository's, its list cut to three lines, with a stand-in nuc: one that runs the
-# runner, its streams swapped, passes, on every row, and leaves the tree as its HEAD has it; one
-# that passes every line fails and names the scenario and the check. A tree without the runner
-# runs none; a row that names a tree the corpus lacks fails, also in a shard that runs no
-# scenario, and so do a scenario whose runner fails other labels than its row names, one with
-# --changed whose runner skips nothing, and one whose edit does not apply; a malformed row, an
+# fail; a self-test left to CI that the runner fails, a check or a sensor left to CI, a skip as
+# unchanged of a check the runner runs, a check passed where the runner fails it, an exit that
+# differs or is 2, a label shown twice or not at all, a check or a FAILED entry the list lacks,
+# and a list that names a label twice each fail. Then they run the scenarios through
+# '--gate-scenarios' on a tree whose runner is this repository's, its list cut to three lines,
+# with a stand-in nuc: one that runs the runner, its streams swapped, passes, on every row, and
+# leaves the tree as its HEAD has it; one that passes every line fails and names the scenario and
+# the check. A tree without the runner runs none; a row that names a tree the corpus lacks fails,
+# also in a shard that runs no scenario, and so do a scenario whose runner fails other labels than
+# its row names, one whose nuc gate leaves to CI no label the row names for it, one with --changed
+# whose runner skips nothing, and one whose edit does not apply; a malformed row, an
 # unknown function, and a name used twice exit 2. The pin cases pass a pin of a
 # copied fixture table that the tag of a template tree bears out, and fail one the tag does not, one
 # whose tag cannot be read, and one without a template tree, and exit 2 on a malformed or missing
@@ -633,6 +634,12 @@ expect pass "a self-test nuc gate leaves to CI agrees where the runner skips it 
   gate_pair "$GR" "$SKIPS" 0 "$TO_CI" 0
 expect fail "a self-test nuc gate leaves to CI where the runner's run of it fails is a difference" \
   "'A self-test': the runner failed, nuc gate left it to CI" gate_pair "$GR" "$TEST_FAILS" 1 "$TO_CI" 0
+expect fail "a check that is no self-test nuc gate leaves to CI is a difference" \
+  "'A': the runner passed, nuc gate left it to CI" gate_pair "$GR" "$PASSES" 0 \
+  "$(gate_says check-to-ci 'ok: A self-test (1 s) — passed' 'ok: A — skipped — x; CI runs it' 'sensor: S (0 s) — head' '' 'All checks passed.')" 0
+expect fail "a sensor nuc gate leaves to CI is a difference" "'S': the runner passed, nuc gate left it to CI" \
+  gate_pair "$GR" "$PASSES" 0 \
+  "$(gate_says sensor-to-ci 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'sensor: S — skipped — x; CI runs it' '' 'All checks passed.')" 0
 expect fail "a self-test nuc gate skips as unchanged where the runner runs it is a difference" \
   "'A self-test': the runner passed, nuc gate skipped" gate_pair "$GR" "$PASSES" 0 "$SKIPS" 0
 expect fail "a check nuc gate passes where the runner fails it is a difference" \
@@ -689,8 +696,8 @@ gt_no_stub() { gate_stub_fails "$1" README.md; }
 SCENARIOS
 : > "$work/gt-no-blobs"
 gate_table() { local f="$work/gt-$1.tsv"; shift; printf '%s\n' "$@" > "$f"; echo "$f"; }
-GT_TABLE="$(gate_table table $'as-is\t-\t-\tgt_none\t-' $'lint-red\tgt-tree\t-\tgt_lint_fails\tLint' \
-  $'changed\t-\t--changed\tgt_branch\t-' $'both-red\t-\t-\tgt_docs_fail\tDocs,Lint')"
+GT_TABLE="$(gate_table table $'as-is\t-\t-\tgt_none\t-\t-' $'lint-red\tgt-tree\t-\tgt_lint_fails\tLint\t-' \
+  $'changed\t-\t--changed\tgt_branch\t-\t-' $'both-red\t-\t-\tgt_docs_fail\tDocs,Lint\t-')"
 # A nuc that runs the runner, and one that passes every line of the list.
 # shellcheck disable=SC2016 # the scripts are the stand-ins'
 printf '%s\n' '#!/bin/sh' '[ "$1" = gate ] || exit 2' 'shift' \
@@ -718,18 +725,21 @@ out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$work" 2>&1)"
 check "a tree without the runner runs none" grep -qF "0 run(s)" <<< "$out"
 expect fail "a gate scenario that names a tree the corpus lacks fails" \
   "gate other — it names the tree 'no-such-tree'" \
-  gate_runs "$(gate_table lacks $'other\tgt-tree,no-such-tree\t-\tgt_none\t-')" "$work/gt-nuc-runs" "$gt"
+  gate_runs "$(gate_table lacks $'other\tgt-tree,no-such-tree\t-\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
 expect fail "a scenario whose runner fails no check where the row names one does not reach its state" \
   "the runner fails 'none', not 'Lint' as the row says" \
-  gate_runs "$(gate_table unreached $'unreached\t-\t-\tgt_none\tLint')" "$work/gt-nuc-runs" "$gt"
+  gate_runs "$(gate_table unreached $'unreached\t-\t-\tgt_none\tLint\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a scenario whose nuc gate leaves to CI no label the row names for it does not reach its state" \
+  "nuc gate does not leave 'Docs self-test' to CI as the row says" \
+  gate_runs "$(gate_table all-bash $'all-bash\t-\t-\tgt_none\t-\tDocs self-test')" "$work/gt-nuc-runs" "$gt"
 expect fail "a scenario with --changed whose runner skips nothing does not reach its state" \
   "the runner skips no check with --changed" \
-  gate_runs "$(gate_table on-main $'on-main\t-\t--changed\tgt_none\t-')" "$work/gt-nuc-runs" "$gt"
+  gate_runs "$(gate_table on-main $'on-main\t-\t--changed\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
 expect fail "a scenario whose edit does not apply fails" "gate no-stub on gt-tree — the scenario could not be built" \
-  gate_runs "$(gate_table no-stub $'no-stub\t-\t-\tgt_no_stub\t-')" "$work/gt-nuc-runs" "$gt"
-for row in $'bad\t-\t--verbose\tgt_none\t-' $'bad\t-\t-\tgt_none' $'bad\t-\t-\tno_such_function\t-' \
-  $'bad\t-\t-\tgt_none\t-' ; do
-  f="$(gate_table bad "$row" $'bad\t-\t-\tgt_none\t-')"
+  gate_runs "$(gate_table no-stub $'no-stub\t-\t-\tgt_no_stub\t-\t-')" "$work/gt-nuc-runs" "$gt"
+for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
+  $'bad\t-\t-\tno_such_function\t-\t-' $'bad\t-\t-\tgt_none\t-\t-' ; do
+  f="$(gate_table bad "$row" $'bad\t-\t-\tgt_none\t-\t-')"
   out="$(gate_runs "$f" "$work/gt-nuc-runs" "$gt" 2>&1)"; rc=$?
   check "a malformed row of the gate scenarios exits 2: ${row//$'\t'/ }" test "$rc" -eq 2
 done
@@ -1085,7 +1095,7 @@ run_shard() {
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
 # ones that run no scenario included (API-gate-runs-check-all-list).
-printf 'x\tno-such-tree\t-\tgate_as_is\t-\n' > "$work/gt-lacks-corpus.tsv"
+printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
 gc="$(corpus "$work/gt-lacks.toml" agree)"

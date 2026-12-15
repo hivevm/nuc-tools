@@ -333,21 +333,23 @@ golden path and the test pattern an agent copies from are named here.
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
   ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
-  `scripts/lib/gate-parity.sh` runs each scenario of `tests/parity/gates.tsv` on a fixture of each
-  of the template's trees: the tree's files from its `HEAD`, the harness's `nuc.toml`, and every
-  script a `run` line names stubbed but those `nuc gate` runs in-process and the libraries, one
-  commit on `main`, then edited by its function in `tests/parity/gate-scenarios.sh`. The tree's
-  `scripts/check-all.sh` and `nuc gate` run on it, one check at a time and each with a lock of its
-  own, and it compares the exit status and each check's result by the labels of the runner's list,
-  a self-test `nuc gate` leaves to CI agreeing where the runner passes or skips it. A scenario
-  whose runner does not fail the labels its row names fails
-  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). A
-  tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
-  on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
+  A tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
+  on, carries nuc's own shims and no bash hook. The hook scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree
   later than the bound `HOOKS_PORTED`, v0.11.1, and the scenario of the defaults runs on the newest
-  tree left in. Before the comparisons it holds each pin of `tests/tables.blobs` to the template's
-  tag of its release. With `--shard <k>/<n>` a run makes a contiguous slice of the comparisons,
+  tree left in. `scripts/lib/gate-parity.sh` runs each scenario of `tests/parity/gates.tsv` on a
+  fixture of each of the template's trees: the tree's files from its `HEAD`, the harness's
+  `nuc.toml`, and every script a `run` line names stubbed but those `nuc gate` runs in-process and
+  the libraries, one commit on `main`, then edited by its function in
+  `tests/parity/gate-scenarios.sh`. The tree's `scripts/check-all.sh` and `nuc gate` run on it, one
+  check at a time and each with a lock of its own. It compares the exit status and each check's
+  result by the labels of the runner's list; a self-test `nuc gate` leaves to CI agrees where the
+  runner passes it or skips it in changed mode, and nothing else may be left to CI. A scenario fails
+  where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
+  those the row names for it, or, with `--changed`, where the runner skips nothing
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). Before the comparisons it
+  holds each pin of `tests/tables.blobs` to the template's tag of its release. With `--shard
+  <k>/<n>` a run makes a contiguous slice of the comparisons,
   tree by tree in the order of the corpus, each tree as pinned first and then its variants. The
   slices are of about equal cost by the `cost` of each tree in the corpus, the seconds one of its
   comparisons takes, measured with four jobs. The cost of the parts that read all the template's

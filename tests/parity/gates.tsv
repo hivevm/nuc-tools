@@ -1,17 +1,18 @@
 # The gate scenarios (API-gate-runs-check-all-list §10), read by scripts/lib/gate-parity.sh. One
-# row per scenario, five fields separated by tabs: its name; the template trees of the corpus it
+# row per scenario, six fields separated by tabs: its name; the template trees of the corpus it
 # runs on, by name, separated by commas, or '-' for every one; the option both the runner and nuc
 # gate take, '--changed' or '-' for none; the function of tests/parity/gate-scenarios.sh that
-# edits the fixture; and the labels of the runner's list the runner must fail there, separated by
-# commas in the order of the list, or '-' for none.
+# edits the fixture; the labels of the runner's list the runner must fail there, separated by
+# commas in the order of the list, or '-' for none; and the labels nuc gate must leave to CI
+# there, among others, separated by commas, or '-' for none.
 
-as-is	-	-	gate_as_is	-
-as-is-changed	-	--changed	gate_readme_on_branch	-
-ported-red	-	-	gate_broken_link	Documentation consistency
-ported-red-changed	-	--changed	gate_broken_link_on_branch	Documentation consistency
-bash-red	-	-	gate_shell_lint_fails	Shell lint
-rule-off	-	-	gate_links_off	-
-rule-off-red	-	-	gate_links_off_broken	Documentation consistency
-script-changed	-	-	gate_docs_script_changed	-
-library-changed	-	-	gate_docs_library_changed	-
-script-changed-on-branch	-	--changed	gate_docs_script_changed_on_branch	-
+as-is	-	-	gate_as_is	-	Documentation self-test
+as-is-changed	-	--changed	gate_readme_on_branch	-	Documentation self-test
+ported-red	-	-	gate_broken_link	Documentation consistency	Documentation self-test
+ported-red-changed	-	--changed	gate_broken_link_on_branch	Documentation consistency	Documentation self-test
+bash-red	-	-	gate_shell_lint_fails	Shell lint	Documentation self-test
+rule-off	-	-	gate_links_off	Documentation self-test	-
+rule-off-red	-	-	gate_links_off_broken	Documentation consistency	-
+script-changed	-	-	gate_docs_script_changed	Documentation self-test	-
+library-changed	-	-	gate_docs_library_changed	Documentation self-test	-
+script-changed-on-branch	-	--changed	gate_docs_script_changed_on_branch	Documentation self-test	-

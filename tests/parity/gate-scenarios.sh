@@ -38,30 +38,44 @@ gate_shell_lint_fails() {
   gate_stub_fails "$1" scripts/check-shell.sh
 }
 
-# nuc.toml leaves the rule docs/links off: nuc gate runs check-docs.sh and its self-test as bash.
-gate_links_off() {
+# The self-test of check-docs.sh fails: nuc gate leaves it to CI where it runs the script
+# in-process, so a row whose state runs the script as bash shows that nuc gate ran the self-test,
+# and a nuc gate that left it to CI there differs.
+gp_docs_self_test_fails() {
+  gate_stub_fails "$1" scripts/test-check-docs.sh
+}
+
+# gp_links_off <dir> — nuc.toml leaves the rule docs/links off.
+gp_links_off() {
   grep -q '"docs/links",' "$1/nuc.toml" || return 1
   sed 's|"docs/links",||' "$1/nuc.toml" > "$1/nuc.toml.new" && mv "$1/nuc.toml.new" "$1/nuc.toml"
 }
 
-# The same, with the link to a missing file: check-docs.sh fails as bash on both sides.
+# nuc.toml leaves the rule docs/links off: nuc gate runs check-docs.sh and its self-test, which
+# fails, as bash.
+gate_links_off() {
+  gp_links_off "$1" && gp_docs_self_test_fails "$1"
+}
+
+# The rule off, with the link to a missing file: check-docs.sh fails as bash on both sides.
 gate_links_off_broken() {
-  gate_links_off "$1" && gate_broken_link "$1"
+  gp_links_off "$1" && gate_broken_link "$1"
 }
 
 # A comment line appended to check-docs.sh: its blob is not the template's, so nuc gate runs it
-# and its self-test as bash.
+# and its self-test, which fails, as bash.
 gate_docs_script_changed() {
-  echo "# A line the project adds." >> "$1/scripts/check-docs.sh"
+  echo "# A line the project adds." >> "$1/scripts/check-docs.sh" && gp_docs_self_test_fails "$1"
 }
 
 # A comment line appended to a library check-docs.sh sources: the same.
 gate_docs_library_changed() {
-  echo "# A line the project adds." >> "$1/scripts/lib/adr.sh"
+  echo "# A line the project adds." >> "$1/scripts/lib/adr.sh" && gp_docs_self_test_fails "$1"
 }
 
-# The script changed on a branch, for --changed: the runner runs its self-test, and so does nuc
-# gate, as bash.
+# The script changed on a branch, for --changed: the runner runs its self-test, which fails, and so
+# does nuc gate, as bash. The failing stub is on main, so that the branch changes the script alone.
 gate_docs_script_changed_on_branch() {
-  gp_branch "$1" && gate_docs_script_changed "$1" && gp_commit "$1" script
+  gp_docs_self_test_fails "$1" && gp_commit "$1" stub && gp_branch "$1" \
+    && echo "# A line the project adds." >> "$1/scripts/check-docs.sh" && gp_commit "$1" script
 }
