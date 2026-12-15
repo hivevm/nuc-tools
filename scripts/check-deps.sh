@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Dependency audit for this repository (OPS-rust-stable-behind-scripts).
+# Dependency audit for this repository (OPS-rust-behind-scripts-or-declared).
 # Verifies: OPS-crates-pass-deny-and-audit
 #
 # Runs 'cargo deny check' against deny.toml — advisories, bans, licenses, and sources — and
