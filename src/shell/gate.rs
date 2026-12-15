@@ -53,7 +53,6 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             gate::RUNNER
         )
     })?;
-    // A list it cannot read names a newer nuc where the README names a newer release.
     let list = gate::read_list(&runner).map_err(|why| gate::unread_list(why, placed(&tree)))?;
     let Toml {
         turned_on,

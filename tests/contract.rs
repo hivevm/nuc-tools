@@ -7308,19 +7308,24 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     }
 }
 
-/// A runner whose list `nuc gate` cannot read in a tree of a release `nuc` knows, or of
-/// `unreleased`, is not decided as before, and its refusal names no newer `nuc`.
+/// A runner whose list `nuc gate` cannot read in a tree of a release `nuc` knows, of
+/// `unreleased`, or with a README that cannot be read, which `nuc gate` places at the newest
+/// release, is not decided as before, and its refusal names no newer `nuc`.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
     let newest = format!("v{}", nuc::gate::newest());
-    for release in [newest.as_str(), "unreleased"] {
+    for release in [newest.as_str(), "unreleased", "README.md a directory"] {
         let fixture = gate_tree(
-            &format!("gate-known-release-{release}"),
+            &format!("gate-known-release-{}", release.replace(' ', "-")),
             release,
             &[],
             &[V013_LINE],
         );
+        if release == "README.md a directory" {
+            std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
+            fixture.write("README.md/x", "- **Template release:** v99.0.0\n");
+        }
         let output = gate(&fixture, true, &[]);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(2), "{release}: {err}");

@@ -200,23 +200,23 @@ read. `nuc gate` holds each declared check to it whatever
   label or given twice, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
-  or a job count that is no number from 1 up; each before any check runs. A `run` line it cannot
-  read, in a tree whose README names a template release newer than any this `nuc` knows, such as
-  one of v0.13.x with its `"${range_base[@]}"` arguments, names that release and where to update
-  `nuc`. Where
-  `nuc.toml` cannot be read otherwise, one check under the label `The checks nuc.toml declares`
-  fails in place of the checks it declares. It runs as many checks at once as the machine has
-  processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows them in the order of
-  the list. One run holds a lock, `nuc-gate.lock` in the common git directory, and a second waits
-  for it and says so; a lock whose run ended is taken over, and a run beneath the holder, which
-  inherits `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names another place, the user's
-  own choice, where `nuc gate` then writes. It reads none of the runner's `CHECK_ALL_` variables,
-  and a run of `scripts/check-all.sh`, which holds a lock of its own, and one of `nuc gate` do not
-  wait for each other. It installs no signal handler: Ctrl-C in a terminal stops its scripts as
-  well, and the next run takes over the lock of a run that was killed. A TERM sent to `nuc gate`
-  alone, as by `kill <pid>` or `timeout --foreground`, ends it alone; a script it left running dies
-  of SIGPIPE at its next write, and a silent one runs on. It is the one command of `nuc` that
-  executes a script of the repository or a declared check, and only on the call of a user or a shim.
+  or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
+  a tree whose README names a template release newer than any this `nuc` knows, such as one of
+  v0.13.x with its `"${range_base[@]}"` arguments, names that release and where to update `nuc`.
+  Where `nuc.toml` cannot be read otherwise, one check under the label
+  `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
+  once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows
+  them in the order of the list. One run holds a lock, `nuc-gate.lock` in the common git directory,
+  and a second waits for it and says so; a lock whose run ended is taken over, and a run beneath the
+  holder, which inherits `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names another
+  place, the user's own choice, where `nuc gate` then writes. It reads none of the runner's
+  `CHECK_ALL_` variables, and a run of `scripts/check-all.sh`, which holds a lock of its own, and
+  one of `nuc gate` do not wait for each other. It installs no signal handler: Ctrl-C in a terminal
+  stops its scripts as well, and the next run takes over the lock of a run that was killed. A TERM
+  sent to `nuc gate` alone, as by `kill <pid>` or `timeout --foreground`, ends it alone; a script it
+  left running dies of SIGPIPE at its next write, and a silent one runs on. It is the one command of
+  `nuc` that executes a script of the repository or a declared check, and only on the call of a user
+  or a shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures
