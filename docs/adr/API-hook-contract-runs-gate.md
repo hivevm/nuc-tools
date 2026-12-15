@@ -88,12 +88,21 @@ the git state, and run the hook's check through `nuc gate`.
   - the hook's check script present, a test of existence, which reads nothing (Q-12);
   - the `hook/` rule that runs the check turned on;
   - for `pre-push`, a tree the record does not hold;
-  - for the documentation check, the label `Documentation consistency` on a line of the runner's
-    list.
+  - for the documentation check, the label `Documentation consistency`, byte for byte, on a `run`
+    line of the runner's list.
+
+  For the label, `nuc hook` reads `scripts/check-all.sh` through the tree, inside the repository
+  (Q-12). It reads no other file of the repository for a check. A check `nuc.toml` declares under
+  that label does not count.
 
   Where the runner's list lacks that label, or the runner is missing, the hook answers as the bash
   hook does without the documentation check. So `pre-commit` answers 0 there in place of 4, and
-  `pre-merge-commit` answers 0 in place of 3, where they do not refuse (G-2).
+  `pre-merge-commit` answers 0 in place of 3, where they do not refuse (G-2). A runner that is no
+  file counts as missing, as the bash's `-f` finds it.
+
+  A runner `nuc hook` cannot read counts as carrying the label. So does a runner whose list `nuc
+  gate` cannot read, and one that leads outside the repository. The hook then answers the check,
+  `nuc gate` refuses the same runner, and the shim refuses red (Q-1).
 
   Otherwise the hook answers 0 where it does not refuse. Only `pre-commit` answers 4, on a commit
   off `main` that concludes no merge.
@@ -102,16 +111,17 @@ the git state, and run the hook's check through `nuc gate`.
   ([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)).
 - **What the shim runs:** on 3, the check of its hook:
   - `nuc gate --changed` for `pre-commit` and `pre-push`;
-  - `nuc gate --only "Documentation consistency"` for `pre-merge-commit`.
+  - `nuc gate --only "Documentation consistency" --verbose` for `pre-merge-commit`.
 
-  On 4, `nuc gate --only "Documentation consistency"`. A shim of a hook that never answers 4
-  refuses on it as on any code it does not name.
+  On 4, `nuc gate --only "Documentation consistency" --verbose`. A shim of a hook that never
+  answers 4 refuses on it as on any code it does not name. With `--verbose`, the shim shows all
+  the documentation check prints, as the bash hook did when it ran `scripts/check-docs.sh` itself.
 
-  The shim runs the check with the variables `git rev-parse --local-env-vars` names unset, as the
-  bash does. On red it refuses with a line that cites
-  [NUC-checks-are-bash §6](NUC-checks-are-bash.md), the clause that runs the checks before a
-  commit, a merge, and a push. The line ends in the key of the `hook/` rule that ran the check,
-  with the reason `red`:
+  The shim runs `nuc gate` from the root of the work tree, as `cd "$root"` reaches it. It runs the
+  check with the variables `git rev-parse --local-env-vars` names unset, as the bash does. On red
+  it refuses with a line that cites [NUC-checks-are-bash §6](NUC-checks-are-bash.md), the clause
+  that runs the checks before a commit, a merge, and a push. The line ends in the key of the
+  `hook/` rule that ran the check, with the reason `red`:
   - `[hook/merge-checks:red]` and `[hook/commit-docs:red]` from `pre-commit`;
   - `[hook/merge-docs:red]` from `pre-merge-commit`;
   - `[hook/push-checks:red]` from `pre-push`.
@@ -123,6 +133,14 @@ the git state, and run the hook's check through `nuc gate`.
     equals `<label>` byte for byte.
   - Where no check has that label, or more than one has, `nuc gate` exits 2 before any check runs.
     Its refusal names the label.
+  - `nuc gate` exits 2 as well before any check runs, and before it takes the lock, in these cases:
+    - `--only` without a label, given twice, or written `--only=<label>`;
+    - a `run` line of the list it cannot read, as a full run reads the list whole;
+    - a `nuc.toml` it cannot read, which hides the labels it declares.
+
+    A full run exits 1 on such a `nuc.toml`, with one check that fails in place of the declared
+    ones. Under `--only` no label can be decided, so the run is not decided.
+  - A declared check that `--only` leaves out is neither held to `checks.yml` nor run.
   - The check runs as it runs in a full run: in-process, as bash, or skipped as a self-test left to
     CI.
   - With `--changed`, changed mode holds for that one check as for every line. A self-test whose
@@ -271,7 +289,11 @@ the git state, and run the hook's check through `nuc gate`.
   - the shims name a line of the runner by its label. A tree whose runner lacks the label runs no
     documentation check in its hooks, as a bash hook without the check;
   - a second file in the git directory carries state between two calls, and a push the user
-    aborts leaves it behind, which only a later push overwrites.
+    aborts leaves it behind, which only a later push overwrites;
+  - every check a hook runs takes the lock of `nuc gate`. A commit off `main` or a merge waits
+    while another `nuc gate` runs in any worktree of the repository, a full run for minutes. The
+    bash documentation check took no lock. The lock keeps the check from running beside one that
+    writes the tree. A run that inherits `NUC_GATE_LOCK_HOLDER` takes no lock.
 - Follow-ups: the template's take-up of the shims that run `nuc gate`.
 
 ## Enforcement
@@ -294,6 +316,9 @@ Tests in `tests/hooks.rs`, cited with `Verifies: API-hook-contract-runs-gate`, c
 - that `nuc hook pre-commit` answers 4 on a commit off `main` that concludes no merge;
 - that `nuc hook pre-commit` and `nuc hook pre-merge-commit` answer 0 in place of 4 and 3 where the
   runner's list lacks the label `Documentation consistency`, or the runner is missing;
+- that they answer the check where the runner or its list cannot be read, or the runner leads
+  outside the repository;
+- that the shim then refuses red;
 - that a canary script stays unrun when `nuc hook <name>` is called directly;
 - that `--record` records the pending tree, not one computed after a check changed the working
   tree;

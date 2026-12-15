@@ -139,12 +139,19 @@ bash.
 8. **Exit codes.** `nuc gate` exits 0 when every check passes, 1 when one of them fails, and 2 when
    it cannot decide. It cannot decide in these cases:
    - an unknown argument;
+   - an option without its value, or one given twice, such as `--only`;
    - a job count that is no number from 1 up;
    - no readable `scripts/check-all.sh`;
+   - a `run` line it cannot read;
    - an `--only` label that no check or two checks carry;
+   - an `--only` label while `nuc.toml` cannot be read;
    - a declared label equal to the label of a line of the runner's list.
 
    A check that cannot run is a check that fails.
+
+   A `nuc.toml` that cannot be read fails a full run with exit 1, as clause 2 decides. One check
+   fails there in place of the checks it declares. Under `--only` the same file is exit 2. It hides
+   the labels it declares, so `nuc gate` cannot decide which check the label names.
 9. **The hooks.** What the shims run, and when the hooks of this repository switch, the
    superseding ADRs of the Context decide. CI keeps each script as a step of its own.
 10. **Parity.** The parity harness must compare `nuc gate` with `scripts/check-all.sh` of each
