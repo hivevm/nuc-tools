@@ -743,79 +743,149 @@ pub fn skipped(why: &str) -> String {
     format!("skipped — {why}; CI runs it\n")
 }
 
-/// The report of a run on the standard error, as the runner words it: each check's line in the
-/// order of the list, its last line where it passed, or all it printed where it failed or the run
-/// is `verbose`; the slowest check and the seconds of the run; and that all checks passed, or
-/// which failed. Whether one failed comes with it. What a check printed stands in it byte for
+/// The report of a run on the standard error, written as its checks end
+/// (API-gate-runs-check-all-list §7): each check's line once it and every check before it in the
+/// list have ended, with its findings for the standard output, and the slowest check and the
+/// summary once all have. The bytes of each stream are those of a report written at the end; only
+/// the moment each line is written moves.
+pub struct Report {
+    verbose: bool,
+    labels: Vec<String>,
+    waiting: Vec<Option<(Vec<u8>, Ran)>>,
+    shown: Vec<Ran>,
+}
+
+/// The findings and the line of each check due, in the order of the list.
+pub type Due = Vec<(Vec<u8>, Vec<u8>)>;
+
+/// What a check of the plan that never ended prints, which fails it: a defect of `nuc`, which
+/// fails closed rather than leaving the check out of the report.
+pub const NEVER_ENDED: &str = "nuc gate: the check never ended, a defect of nuc\n";
+
+impl Report {
+    /// The report of a plan whose checks carry `labels`, in its order, each shown whole where the
+    /// run is `verbose`.
+    pub fn new(labels: Vec<String>, verbose: bool) -> Self {
+        Self {
+            verbose,
+            waiting: labels.iter().map(|_| None).collect(),
+            labels,
+            shown: Vec::new(),
+        }
+    }
+
+    /// The check `n` of the plan has ended, with its `findings` and how it ran: the findings and
+    /// the line of each check now due, in the order of the list. None is due while a check before
+    /// it has not ended; once it has, each that ended after it is due with it.
+    pub fn ended(&mut self, n: usize, findings: Vec<u8>, run: Ran) -> Due {
+        self.waiting[n] = Some((findings, run));
+        let mut due = Vec::new();
+        while let Some(slot) = self.waiting.get_mut(self.shown.len())
+            && let Some((findings, run)) = slot.take()
+        {
+            due.push((findings, line(&run, self.verbose)));
+            self.shown.push(run);
+        }
+        due
+    }
+
+    /// The end of the report once the run is over, the run having taken `took` seconds: the
+    /// findings and the line of each check still due, and the slowest check and the summary, and
+    /// whether a check failed. A check of the plan that never ended fails with
+    /// [`NEVER_ENDED`], so that the run cannot pass without it.
+    pub fn end(mut self, took: u64) -> (Due, Vec<u8>, bool) {
+        let mut due = Vec::new();
+        for n in 0..self.waiting.len() {
+            if n >= self.shown.len() && self.waiting[n].is_none() {
+                let never = Ran {
+                    label: self.labels[n].clone(),
+                    seconds: None,
+                    verdict: Verdict::Failed(NEVER_ENDED.into()),
+                    sensor: false,
+                };
+                due.extend(self.ended(n, Vec::new(), never));
+            }
+        }
+        let (end, failed) = summary(&self.shown, took);
+        (due, end, failed)
+    }
+}
+
+/// A check's line in the report, as the runner words it: its last line where it passed, or all it
+/// printed where it failed or the run is `verbose`. What a check printed stands in it byte for
 /// byte, each line ending at a line feed as `grep` reads it (Q-10). All it printed follows its
 /// header unchanged, with no line feed added, as the runner's `cat` passes it on.
-pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
+fn line(run: &Ran, verbose: bool) -> Vec<u8> {
     let mut out = Vec::new();
-    let mut failed = Vec::new();
+    let took_s = run.seconds.map(|s| format!(" ({s} s)")).unwrap_or_default();
+    let printed = match &run.verdict {
+        Verdict::Passed(printed) | Verdict::Skipped(printed) | Verdict::Failed(printed) => printed,
+    };
+    if verbose || matches!(run.verdict, Verdict::Failed(_)) {
+        out.extend_from_slice(format!("\n==> {}{took_s}\n", run.label).as_bytes());
+        out.extend_from_slice(printed);
+        return out;
+    }
+    let lines: Vec<&[u8]> = printed
+        .strip_suffix(b"\n")
+        .unwrap_or(printed)
+        .split(|&b| b == b'\n')
+        .collect();
+    let shown: Vec<&[u8]> = lines
+        .iter()
+        .copied()
+        .filter(|line| !line.iter().all(|&b| bash::is_space(b)))
+        .collect();
+    if run.sensor {
+        // A sensor shows its first line and how many more it has.
+        out.extend_from_slice(format!("sensor: {}{took_s}", run.label).as_bytes());
+        if let Some(first) = shown.first() {
+            out.extend_from_slice(" — ".as_bytes());
+            out.extend_from_slice(first);
+        }
+        match shown.len().saturating_sub(1) {
+            0 => {}
+            1 => out.extend_from_slice(b" (+1 line; --verbose shows them)"),
+            n => out.extend_from_slice(format!(" (+{n} lines; --verbose shows them)").as_bytes()),
+        }
+        out.push(b'\n');
+        return out;
+    }
+    // A check shows its last line, and each other line that says it skipped something.
+    let last = shown.last().copied().unwrap_or(b"");
+    out.extend_from_slice(format!("ok: {}{took_s}", run.label).as_bytes());
+    if !last.is_empty() {
+        out.extend_from_slice(" — ".as_bytes());
+        out.extend_from_slice(last);
+    }
+    out.push(b'\n');
+    for line in &lines {
+        if *line != last && bash::contains(&line.to_ascii_lowercase(), b"skip") {
+            out.extend_from_slice(b"    ");
+            out.extend_from_slice(line);
+            out.push(b'\n');
+        }
+    }
+    out
+}
+
+/// The end of the report: the slowest check and the seconds of the run, and that all checks passed,
+/// or which failed. Whether one failed comes with it.
+fn summary(runs: &[Ran], took: u64) -> (Vec<u8>, bool) {
+    let mut out = vec![b'\n'];
     let mut slowest: Option<(&str, u64)> = None;
     for run in runs {
-        let took_s = run.seconds.map(|s| format!(" ({s} s)")).unwrap_or_default();
         if let Some(s) = run.seconds
             && slowest.is_none_or(|(_, most)| s > most)
         {
             slowest = Some((&run.label, s));
         }
-        let printed = match &run.verdict {
-            Verdict::Passed(printed) | Verdict::Skipped(printed) => printed,
-            Verdict::Failed(printed) => {
-                failed.push(run.label.as_str());
-                printed
-            }
-        };
-        if verbose || matches!(run.verdict, Verdict::Failed(_)) {
-            out.extend_from_slice(format!("\n==> {}{took_s}\n", run.label).as_bytes());
-            out.extend_from_slice(printed);
-            continue;
-        }
-        let lines: Vec<&[u8]> = printed
-            .strip_suffix(b"\n")
-            .unwrap_or(printed)
-            .split(|&b| b == b'\n')
-            .collect();
-        let shown: Vec<&[u8]> = lines
-            .iter()
-            .copied()
-            .filter(|line| !line.iter().all(|&b| bash::is_space(b)))
-            .collect();
-        if run.sensor {
-            // A sensor shows its first line and how many more it has.
-            out.extend_from_slice(format!("sensor: {}{took_s}", run.label).as_bytes());
-            if let Some(first) = shown.first() {
-                out.extend_from_slice(" — ".as_bytes());
-                out.extend_from_slice(first);
-            }
-            match shown.len().saturating_sub(1) {
-                0 => {}
-                1 => out.extend_from_slice(b" (+1 line; --verbose shows them)"),
-                n => {
-                    out.extend_from_slice(format!(" (+{n} lines; --verbose shows them)").as_bytes())
-                }
-            }
-            out.push(b'\n');
-            continue;
-        }
-        // A check shows its last line, and each other line that says it skipped something.
-        let last = shown.last().copied().unwrap_or(b"");
-        out.extend_from_slice(format!("ok: {}{took_s}", run.label).as_bytes());
-        if !last.is_empty() {
-            out.extend_from_slice(" — ".as_bytes());
-            out.extend_from_slice(last);
-        }
-        out.push(b'\n');
-        for line in &lines {
-            if *line != last && bash::contains(&line.to_ascii_lowercase(), b"skip") {
-                out.extend_from_slice(b"    ");
-                out.extend_from_slice(line);
-                out.push(b'\n');
-            }
-        }
     }
-    out.push(b'\n');
+    let failed: Vec<&str> = runs
+        .iter()
+        .filter(|run| matches!(run.verdict, Verdict::Failed(_)))
+        .map(|run| run.label.as_str())
+        .collect();
     if let Some((label, s)) = slowest {
         out.extend_from_slice(
             format!("Slowest: {label}, {s} s; the run took {took} s.\n").as_bytes(),
@@ -835,6 +905,109 @@ pub fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The report of `runs` as a run that printed it at the end wrote it on the standard error, and
+    /// whether a check failed.
+    fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
+        let labels = runs.iter().map(|run| run.label.clone()).collect();
+        let mut report = Report::new(labels, verbose);
+        let mut out = Vec::new();
+        for (n, run) in runs.iter().enumerate() {
+            for (_, line) in report.ended(n, Vec::new(), run.clone()) {
+                out.extend(line);
+            }
+        }
+        let (due, end, failed) = report.end(took);
+        assert!(due.is_empty(), "each check ended");
+        out.extend(end);
+        (out, failed)
+    }
+
+    /// A check of the plan that never ended fails at the end of the run, shown in its place in
+    /// the list with the checks after it that ended, and named under the failed ones, so that a
+    /// run whose other checks all passed does not pass.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn a_check_that_never_ended_fails_the_run() {
+        let passed = |label: &str| Ran {
+            label: label.to_owned(),
+            seconds: Some(0),
+            verdict: Verdict::Passed(format!("{label}\n").into_bytes()),
+            sensor: false,
+        };
+        let labels = ["A", "B", "C"].map(str::to_owned).to_vec();
+        let mut report = Report::new(labels, false);
+        assert_eq!(report.ended(0, Vec::new(), passed("A")).len(), 1);
+        assert!(
+            report
+                .ended(2, b"finding\n".to_vec(), passed("C"))
+                .is_empty()
+        );
+        let (due, end, failed) = report.end(0);
+        assert!(failed);
+        assert_eq!(
+            due,
+            [
+                (Vec::new(), format!("\n==> B\n{NEVER_ENDED}").into_bytes()),
+                (
+                    b"finding\n".to_vec(),
+                    b"ok: C (0 s) \xe2\x80\x94 C\n".to_vec()
+                ),
+            ]
+        );
+        assert_eq!(
+            String::from_utf8(end).expect("UTF-8"),
+            "\nSlowest: A, 0 s; the run took 0 s.\nFAILED:\n  - B\n"
+        );
+    }
+
+    /// Each check's findings and line are due once it and every check before it in the list have
+    /// ended, in the order of the list, whatever order the checks end in; what is due, put
+    /// together, and the end are byte for byte the report of a run that printed it at the end.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
+        let check = |label: &str, seconds: u64, verdict: Verdict| Ran {
+            label: label.to_owned(),
+            seconds: Some(seconds),
+            verdict,
+            sensor: false,
+        };
+        let runs = [
+            check("A", 0, Verdict::Failed(b"why\n".to_vec())),
+            check("B", 9, Verdict::Passed(b"b\n".to_vec())),
+            check("C", 9, Verdict::Passed(b"c\n".to_vec())),
+            check("D", 1, Verdict::Failed(b"d\n".to_vec())),
+        ];
+        let findings = |n: usize| format!("finding {n}\n").into_bytes();
+        for verbose in [false, true] {
+            for order in [[0, 1, 2, 3], [3, 1, 0, 2], [2, 3, 1, 0], [1, 0, 3, 2]] {
+                let labels = runs.iter().map(|run| run.label.clone()).collect();
+                let mut printing = Report::new(labels, verbose);
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let mut shown = 0;
+                for (i, &n) in order.iter().enumerate() {
+                    let due = printing.ended(n, findings(n), runs[n].clone());
+                    for (found, line_) in due {
+                        assert_eq!(found, findings(shown), "{order:?}");
+                        assert_eq!(line_, line(&runs[shown], verbose), "{order:?}");
+                        out.extend(found);
+                        err.extend(line_);
+                        shown += 1;
+                    }
+                    // Shown are all checks up to the first that has not ended.
+                    let waiting = (0..runs.len()).find(|k| !order[..=i].contains(k));
+                    assert_eq!(shown, waiting.unwrap_or(runs.len()), "{order:?} after {n}");
+                }
+                let (due, end, failed) = printing.end(7);
+                assert!(due.is_empty(), "{order:?}");
+                err.extend(end);
+                assert!(failed);
+                assert_eq!(out, (0..runs.len()).flat_map(findings).collect::<Vec<u8>>());
+                assert_eq!(err, report(&runs, 7, verbose).0, "{order:?}");
+            }
+        }
+    }
 
     #[test]
     fn the_declared_checks_follow_the_list_and_a_label_of_the_list_is_not_decided() {

@@ -6471,7 +6471,8 @@ impl Drop for HeldLock {
 }
 
 /// `nuc gate` started on the fixture with bash on its `PATH` and the variables given, its standard
-/// error piped and read line by line on a thread: the child and the lines as they come.
+/// output piped, read once it ends, and its standard error piped and read line by line on a
+/// thread: the child and the lines as they come.
 fn gate_started(
     fixture: &Fixture,
     vars: &[(&str, &str)],
@@ -6482,7 +6483,7 @@ fn gate_started(
         .env("PATH", gate_path(fixture))
         .envs(vars.iter().copied())
         .arg("gate")
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .expect("nuc runs");
@@ -6563,6 +6564,104 @@ fn gate_shows_its_checks_in_the_order_of_the_list_whatever_the_job_count() {
          Slowest: First, N s; the run took N s.\nAll checks passed.\n"
     );
     assert_eq!(shown[0], shown[1]);
+}
+
+/// A check's script that waits until the file `go` appears at the root, and writes `gave-up` and
+/// fails where it has not after two minutes, longer than [`until`] waits.
+const WAITS_FOR_GO: &str = "until [[ -e go ]]; do\n  ((SECONDS < 120)) || { : > gave-up; exit 3; }\n\
+                            done\necho waited\n";
+
+/// `nuc gate` started as [`gate_started`] does, once the run ends: its whole standard error, the
+/// lines read before, then the rest, each ended by a line feed; its exit code; and its standard
+/// output.
+fn gate_ended(
+    child: std::process::Child,
+    lines: &std::sync::mpsc::Receiver<String>,
+    seen: Vec<String>,
+) -> (String, Option<i32>, String) {
+    let output = child.wait_with_output().expect("nuc ends");
+    let mut err = String::new();
+    for line in seen.into_iter().chain(lines.iter()) {
+        err.push_str(&line);
+        err.push('\n');
+    }
+    (untimed(&err), code(&output), stdout(&output))
+}
+
+/// A check that fails at once is shown while a later one still runs: its line stands on the
+/// standard error while the last check waits for a file, and once the test writes it, the whole
+/// output and the exit code are those of a run that printed it all at the end. Which of the two
+/// is the slowest depends on the clock, so either may be named.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
+    let fixture = bash_tree(
+        "gate-early",
+        &[
+            ("Fails", "fails", "echo why\nexit 1\n"),
+            ("Waits", "waits", WAITS_FOR_GO),
+        ],
+    );
+    let (mut child, lines) = gate_started(&fixture, &[]);
+    let seen = until(&lines, "why");
+    let still_runs = child.try_wait().expect("nuc is asked").is_none();
+    std::fs::write(fixture.root().join("go"), "").expect("the last check may end");
+    let shown = seen.clone().unwrap_or_else(|seen| seen);
+    let (err, code, out) = gate_ended(child, &lines, shown);
+    assert!(
+        seen.is_ok(),
+        "the failed check was not shown before the run ended: {err}"
+    );
+    assert!(still_runs, "nuc gate had ended: {err}");
+    assert!(
+        !fixture.root().join("gave-up").exists(),
+        "the last check stopped waiting: {err}"
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "", "a check run as bash has no findings");
+    assert_eq!(
+        err.replace("Slowest: Waits,", "Slowest: Fails,"),
+        "\n==> Fails (N s)\nwhy\nok: Waits (N s) — waited\n\n\
+         Slowest: Fails, N s; the run took N s.\nFAILED:\n  - Fails\n"
+    );
+}
+
+/// A check that ends before one above it in the list is not shown before it: with two checks at
+/// once, the second fails at once while the first waits for a file, and the third and the fourth
+/// run in its place one after another, so that the run has taken the end of the second in by the
+/// time the fourth starts. Nothing of the second stands on the standard error before the test
+/// writes the file, and then each line stands in the order of the list.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_shows_no_check_before_one_above_it_has_ended() {
+    let fixture = bash_tree(
+        "gate-early-order",
+        &[
+            ("Waits", "waits", WAITS_FOR_GO),
+            ("Fails", "fails", "echo why\nexit 1\n"),
+            ("After", "after", "echo after\n"),
+            ("Last", "last", ": > last-ran\necho last\n"),
+        ],
+    );
+    let (child, lines) = gate_started(&fixture, &[("NUC_GATE_JOBS", "2")]);
+    let last = fixture.root().join("last-ran");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while !last.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let ran_last = last.exists();
+    let before: Vec<String> = lines.try_iter().collect();
+    std::fs::write(fixture.root().join("go"), "").expect("the first check may end");
+    let (err, code, out) = gate_ended(child, &lines, before.clone());
+    assert!(ran_last, "the last check never ran: {err}");
+    assert_eq!(before, Vec::<String>::new(), "{err}");
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "", "a check run as bash has no findings");
+    assert_eq!(
+        err,
+        "ok: Waits (N s) — waited\n\n==> Fails (N s)\nwhy\nok: After (N s) — after\n\
+         ok: Last (N s) — last\n\nSlowest: Waits, N s; the run took N s.\nFAILED:\n  - Fails\n"
+    );
 }
 
 /// A job count of 0, or one that is no number, is not decided: `nuc gate` exits 2 before it

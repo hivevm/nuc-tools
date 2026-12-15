@@ -284,7 +284,8 @@ golden path and the test pattern an agent copies from are named here.
   hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks of
   the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a
   thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
-  sense`, or as bash; the findings and the report follow the order of the list. While it runs, it
+  sense`, or as bash; the findings and the report follow the order of the list, each check's
+  written through `gate::Report` once it and every check before it have ended. While it runs, it
   holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
   the platform locks and releases when the process ends, with the holder's process id beside it; a
   run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its scripts
