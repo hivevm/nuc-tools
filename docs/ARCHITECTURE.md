@@ -293,9 +293,12 @@ golden path and the test pattern an agent copies from are named here.
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root, and
   after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
   on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
-  its output kept in one pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables,
-  refuses a program or an argument the ADR refuses, and alone builds a `config::Declared`, whose
-  program is the one name `shell::gate` resolves besides bash; the structural tests hold both.
+  its output kept in one pipe and passed on as bytes. On Windows the first `bash.exe` may be
+  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve`
+  takes it as any other, and the README names the order of the `PATH` that avoids it.
+  `src/config.rs` reads the `[[check]]` tables, refuses a program or an argument the ADR refuses,
+  and alone builds a `config::Declared`, whose program is the one name `shell::gate` resolves
+  besides bash; the structural tests hold both.
   `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
   with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
   of a `run` line. With `--only`, `gate::only` refuses a label no check or two checks carry, and the

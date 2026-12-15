@@ -183,11 +183,15 @@ read. `nuc gate` holds each declared check to it whatever
   absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no
   shell between
   ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
-  program it cannot start, as without bash, fails. With `--changed`, a self-test run as bash runs
-  only where the branch changed it or a path its `# Inputs:` line names, against the merge base with
-  `origin/main`, else `main`, untracked files included, as the runner decides; on `main`, without a
-  merge base, and where git would compare a file through a filter, a submodule, or a driver the
-  caller's environment names, every one runs, and a notice says why. With `--only <label>` it runs
+  program it cannot start, as without bash, fails. On Windows with WSL installed, the first
+  `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
+  launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
+  `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories
+  come first. With `--changed`, a self-test run as bash runs only where the branch changed it or a
+  path its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
+  files included, as the runner decides; on `main`, without a merge base, and where git would
+  compare a file through a filter, a submodule, or a driver the caller's environment names, every
+  one runs, and a notice says why. With `--only <label>` it runs
   the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
   run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
   under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
