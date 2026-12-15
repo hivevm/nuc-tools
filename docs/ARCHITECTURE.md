@@ -332,7 +332,16 @@ golden path and the test pattern an agent copies from are named here.
   `HEAD`, the refs and the remote's, each by all of its history but the committer's dates and,
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
-  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)). A
+  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
+  `scripts/lib/gate-parity.sh` runs each scenario of `tests/parity/gates.tsv` on a fixture of each
+  of the template's trees: the tree's files from its `HEAD`, the harness's `nuc.toml`, and every
+  script a `run` line names stubbed but those `nuc gate` runs in-process and the libraries, one
+  commit on `main`, then edited by its function in `tests/parity/gate-scenarios.sh`. The tree's
+  `scripts/check-all.sh` and `nuc gate` run on it, one check at a time and each with a lock of its
+  own, and it compares the exit status and each check's result by the labels of the runner's list,
+  a self-test `nuc gate` leaves to CI agreeing where the runner passes or skips it. A scenario
+  whose runner does not fail the labels its row names fails
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). A
   tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
   on, carries nuc's own shims and no bash hook. The scenarios and their coverage leave it out,
   whatever release it names, and its checks are compared as any tree's. They also leave out a tree
@@ -346,9 +355,10 @@ golden path and the test pattern an agent copies from are named here.
   that starts inside a tree also compares that tree as pinned, since its variants are measured
   against it, but only the slice that holds that comparison reports it. The deal reads the corpus
   and the variants alone, so every shard deals the same, a refused or unfetched tree included.
-  Every shard reports such a tree, and a variant that names a tree the corpus lacks, and fails on
-  it. CI runs six shards, one required check run each, since the comparisons are bound by the
-  processor. Run as `scripts/check-all.sh` runs it, outside CI, it leaves the comparison out where
+  Every shard reports such a tree, a variant that names a tree the corpus lacks, and a gate
+  scenario that names one the corpus has no template tree of, and fails on it. CI runs six shards,
+  one required check run each, since the comparisons are bound by the processor. Run as
+  `scripts/check-all.sh` runs it, outside CI, it leaves the comparison out where
   the change against `main` is documentation it does not read, and says so: each path is under
   `docs/` or a `*.md` at the top, and none is under `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`,
   or `README.md`, the first three of which the sensor scenarios copy. `PARITY_ALWAYS` runs it there

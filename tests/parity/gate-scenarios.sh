@@ -1,0 +1,67 @@
+# shellcheck shell=bash
+# The edits the gate scenarios make (API-gate-runs-check-all-list §10), sourced by
+# scripts/lib/gate-parity.sh, one function per row of tests/parity/gates.tsv. Each gets the
+# checkout of a fixture of a template tree: the tree's files, its scripts stubbed but those nuc
+# gate runs in-process and the libraries, committed on main at a fixed date. GATE_TREE names the
+# tree. Each edits the checkout, on main or on a branch it creates, and fails where its edit does
+# not apply. gp_git and gate_stub_fails are the library's.
+
+# The tree as the fixture has it: nuc gate runs each ported script in-process and leaves its
+# self-test to CI.
+gate_as_is() { :; }
+
+# gp_branch <dir> — a branch off main, 'work', checked out.
+gp_branch() { gp_git "$1" switch -q -c work; }
+
+# gp_commit <dir> <message> — every change committed.
+gp_commit() { gp_git "$1" add -A && gp_git "$1" commit -q -m "$2"; }
+
+# A branch that changes a file no self-test names under '# Inputs:': with --changed, both skip the
+# self-tests the runner skips.
+gate_readme_on_branch() {
+  gp_branch "$1" && echo "A line the branch adds." >> "$1/README.md" && gp_commit "$1" readme
+}
+
+# A link to a file the tree lacks: the rule docs/links of check-docs.sh fails, in-process on the
+# side of nuc gate.
+gate_broken_link() {
+  printf '\nSee [the missing file](no-such-file.md).\n' >> "$1/README.md"
+}
+
+# The same, on a branch, for --changed.
+gate_broken_link_on_branch() {
+  gp_branch "$1" && gate_broken_link "$1" && gp_commit "$1" link
+}
+
+# The stub of the shell lint, a script nuc gate does not port, fails: both run it as bash.
+gate_shell_lint_fails() {
+  gate_stub_fails "$1" scripts/check-shell.sh
+}
+
+# nuc.toml leaves the rule docs/links off: nuc gate runs check-docs.sh and its self-test as bash.
+gate_links_off() {
+  grep -q '"docs/links",' "$1/nuc.toml" || return 1
+  sed 's|"docs/links",||' "$1/nuc.toml" > "$1/nuc.toml.new" && mv "$1/nuc.toml.new" "$1/nuc.toml"
+}
+
+# The same, with the link to a missing file: check-docs.sh fails as bash on both sides.
+gate_links_off_broken() {
+  gate_links_off "$1" && gate_broken_link "$1"
+}
+
+# A comment line appended to check-docs.sh: its blob is not the template's, so nuc gate runs it
+# and its self-test as bash.
+gate_docs_script_changed() {
+  echo "# A line the project adds." >> "$1/scripts/check-docs.sh"
+}
+
+# A comment line appended to a library check-docs.sh sources: the same.
+gate_docs_library_changed() {
+  echo "# A line the project adds." >> "$1/scripts/lib/adr.sh"
+}
+
+# The script changed on a branch, for --changed: the runner runs its self-test, and so does nuc
+# gate, as bash.
+gate_docs_script_changed_on_branch() {
+  gp_branch "$1" && gate_docs_script_changed "$1" && gp_commit "$1" script
+}

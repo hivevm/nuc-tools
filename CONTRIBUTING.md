@@ -70,9 +70,9 @@ scripts/lib/          # what the scripts share: the bash floor (bash.sh), the AD
                       # reads (root.sh): every scripts/*.sh but the self-tests and check-all.sh
                       # takes it, as check-shell.sh checks; the plain rules (rules.sh), the
                       # self-tests (selftest.sh), the ticket path (ticket.sh), the hook
-                      # scenarios of the parity harness (hook-parity.sh), its replay of the
-                      # take-ups (take-up-parity.sh), and the files the hooks' blob list pins
-                      # (pin.sh)
+                      # scenarios of the parity harness (hook-parity.sh), its gate scenarios
+                      # (gate-parity.sh), its replay of the take-ups (take-up-parity.sh), and
+                      # the files the hooks' blob list pins (pin.sh)
 scripts/fixtures/     # the cases of a check as a table, which its self-test reads
 scripts/*.sh          # run by hand, steps 7 and 8 of the integration branches: ready-for-main.sh,
                       # drop-merged-branch.sh
@@ -101,8 +101,8 @@ release/              # the release tooling: build, checksums, the installer, an
                       # gate/ holds the checksums and version of the nuc the gates install
 tests/                # the integration tests, their fixture helpers and the readings of the
                       # crate's sources in tests/support/, the corpus, variants, tables, hook
-                      # scenarios, and take-ups of the parity harness in tests/parity/, and the
-                      # benchmark of Q-5 in tests/bench/
+                      # and gate scenarios, and take-ups of the parity harness in tests/parity/,
+                      # and the benchmark of Q-5 in tests/bench/
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts, templates, and maps (claim.sh, remap.sh, ticket.md)
 .claude/CLAUDE.md     # pointer for Claude Code to read AGENTS.md
