@@ -23,3 +23,5 @@ and corrects the sources with the links above.
 
 Where: `docs/adr/SEC-gate-runs-declared-commands.md`, `docs/adr/API-gate-runs-check-all-list.md`,
 `docs/adr/API-hook-contract-runs-gate.md`.
+
+Drafted: 2026-12-15

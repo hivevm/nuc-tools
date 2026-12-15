@@ -6,7 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-12, due after 50 changes. The revision that took the count
+> **Last design revision:** 2026-12-15, due after 50 changes. The revision that took the count
 > moves the date; the number is this project's to set; a sensor counts the changes outside
 > `docs/` since the commit that set the date and says when the next is due
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
@@ -103,13 +103,17 @@ golden path and the test pattern an agent copies from are named here.
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
-  rules of the record and of `traceability/`, and the shell for their inputs, read the record named
-  by category alone; `docs/prose-width` alone reads the inactive ADRs by the numbered names.
+  other rules of the record and of `traceability/`, and the shell for their inputs, read the record
+  named by category alone; `docs/prose-width` reads the inactive ADRs by the numbered names, and
+  `docs/adr-identifiers` reads those names only to refuse a numbered file.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
   its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
-  reason there, after a field that names the releases the reason covers, or `-` for all.
+  reason there, after a field that names the releases the reason covers, or `-` for all. The row of
+  a check the template dropped before v0.11.0, as those of the three retired rules, reads `gone`:
+  the harness compares nothing for it and fails a template tree of the corpus that still has its
+  function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)), each refusal
@@ -459,9 +463,15 @@ golden path and the test pattern an agent copies from are named here.
   are built by `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract
   and the rule IDs that stay (G-6). `tests/hooks.rs` runs the shims through git with the built `nuc`
   or a stand-in, and calls `nuc hook` directly for every shim, on every platform of Q-4 (G-2, G-3,
-  G-5, Q-1, Q-7 to Q-11). `tests/adr_citations.rs` fails on a citation of a superseded or rejected
-  ADR outside `docs/adr/` and `docs/plan/`, but where its list `tests/adr_citations.template` names
-  it.
+  G-5, Q-1, Q-7 to Q-11); it holds the released 0.2.2 shim of `pre-commit` by its copy
+  `tests/shims/pre-commit.v0-2-2`. The tests of `nuc gate` in `tests/contract.rs` and
+  `tests/hooks.rs` build their trees through `tests/support/gate.rs`, which writes a template's
+  script of a release, and each library it sources, from this repository's `scripts/` or from a
+  copy under `tests/gate/` whose blob `nuc` carries. `tests/declared_steps.rs` holds each declared
+  check that runs cargo to a step of the job `build` of `checks.yml`, on the pinned toolchain
+  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).
+  `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
+  and `docs/plan/`, but where its list `tests/adr_citations.template` names it.
 
 ## How it runs
 
