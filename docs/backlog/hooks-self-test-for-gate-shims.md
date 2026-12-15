@@ -16,3 +16,5 @@ next design revision marks it drafted). At the take-up of that release, this rep
 goes back to the template's.
 
 Where: `scripts/test-git-hooks.sh`.
+
+Drafted: 2026-12-15
