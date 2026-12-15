@@ -103,13 +103,17 @@ golden path and the test pattern an agent copies from are named here.
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
-  rules of the record and of `traceability/`, and the shell for their inputs, read the record named
-  by category alone; `docs/prose-width` alone reads the inactive ADRs by the numbered names.
+  other rules of the record and of `traceability/`, and the shell for their inputs, read the record
+  named by category alone; `docs/prose-width` reads the inactive ADRs by the numbered names, and
+  `docs/adr-identifiers` reads those names only to refuse a numbered file.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
   its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
-  reason there, after a field that names the releases the reason covers, or `-` for all.
+  reason there, after a field that names the releases the reason covers, or `-` for all. The row of
+  a check the template dropped before v0.11.0, as those of the three retired rules, reads `gone`:
+  the harness compares nothing for it and fails a template tree of the corpus that still has its
+  function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)), each refusal
