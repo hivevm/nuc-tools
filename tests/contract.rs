@@ -7255,6 +7255,87 @@ fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     undecided(&["--only", "Three"], "the label 'Three'");
 }
 
+/// A `run` line of template release v0.13.2's runner, whose array argument `nuc gate` cannot read
+/// with plain words alone.
+const V013_LINE: &str =
+    "run \"Tests-kept sensor\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"";
+
+/// What `nuc gate` adds to its refusal of a list it cannot read where the README names `release`,
+/// newer than any `nuc` knows: the release, and how to get a `nuc` that may read the list.
+fn newer_hint(release: &str) -> String {
+    format!(
+        "README.md names template release {release}, newer than v{}, the newest this nuc knows; a \
+         newer nuc may read its runner: {}",
+        nuc::gate::newest(),
+        nuc::config::INSTALL
+    )
+}
+
+/// A runner whose list `nuc gate` cannot read, in a tree whose README names a release newer than
+/// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
+/// the full run of a merge's shim, and the documentation check the commit's shim runs, since
+/// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
+/// Verifies: API-gate-runs-check-all-list, API-command-line-declares-checks,
+/// API-releases-decided-from-v0-11
+#[test]
+fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
+    let fixture = gate_tree(
+        "gate-newer-release",
+        "v0.13.2",
+        &["hook/commit-docs"],
+        &[
+            "run \"Documentation consistency\" scripts/check-docs.sh",
+            V013_LINE,
+        ],
+    );
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    let output = fixture.nuc(&["hook", "pre-commit"]);
+    assert_eq!(code(&output), Some(4), "{}", stderr(&output));
+    let refusal = format!(
+        "nuc: scripts/check-all.sh:3: cannot read '{V013_LINE}' as 'run \"<label>\" <script> \
+         [<argument>...]' with plain words alone, as the bash would run it — not decided; {}\n",
+        newer_hint("v0.13.2")
+    );
+    for args in [
+        &["--only", "Documentation consistency", "--verbose"][..],
+        &["--changed"],
+    ] {
+        let output = gate(&fixture, true, args);
+        assert_eq!(code(&output), Some(2), "{args:?}: {}", stderr(&output));
+        assert_eq!(stderr(&output), refusal, "{args:?}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{args:?}");
+    }
+}
+
+/// A runner whose list `nuc gate` cannot read in a tree of a release `nuc` knows, or of
+/// `unreleased`, is not decided as before, and its refusal names no newer `nuc`.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
+    let newest = format!("v{}", nuc::gate::newest());
+    for release in [newest.as_str(), "unreleased"] {
+        let fixture = gate_tree(
+            &format!("gate-known-release-{release}"),
+            release,
+            &[],
+            &[V013_LINE],
+        );
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{release}: {err}");
+        assert!(
+            err.starts_with(&format!(
+                "nuc: scripts/check-all.sh:2: cannot read '{V013_LINE}'"
+            )),
+            "{release}: {err}"
+        );
+        assert!(err.ends_with(" — not decided\n"), "{release}: {err}");
+        assert!(!err.contains(nuc::config::INSTALL), "{release}: {err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{release}");
+    }
+}
+
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
 /// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
 /// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.

@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::bash;
-use crate::config::{Declared, Version};
+use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
 use crate::rules::checks_declared;
 use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
@@ -379,6 +379,22 @@ pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
         ));
     }
     Ok(list)
+}
+
+/// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
+/// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
+/// (API-releases-decided-from-v0-11 §7), the refusal names that release and how to get a `nuc`
+/// that may read its runner (API-command-line-declares-checks). It stays not decided either way.
+pub fn unread_list(why: String, placed: Placed) -> String {
+    match placed {
+        Placed::At(release) if release > newest() => format!(
+            "{why}; README.md names template release v{release}, newer than v{}, the newest this \
+             nuc knows; a newer nuc may read its runner: {}",
+            newest(),
+            config::INSTALL
+        ),
+        _ => why,
+    }
 }
 
 /// How `nuc gate` ports a script, where it does.
@@ -1143,6 +1159,25 @@ mod tests {
             );
         }
         assert_eq!(ported("scripts/check-shell.sh"), None);
+    }
+
+    #[test]
+    fn an_unread_list_names_a_newer_nuc_only_past_the_newest_release() {
+        let Version(major, minor, patch) = newest();
+        let why = || String::from("cannot read it — not decided");
+        let newer = unread_list(why(), Placed::At(Version(major, minor, patch + 1)));
+        assert!(newer.starts_with("cannot read it — not decided; README.md names"));
+        assert!(newer.ends_with(config::INSTALL), "{newer}");
+        for placed in [
+            Placed::At(newest()),
+            Placed::At(EARLIEST),
+            Placed::NoLine,
+            Placed::NoReadme,
+            Placed::Unplaceable,
+            Placed::Before,
+        ] {
+            assert_eq!(unread_list(why(), placed), why(), "{placed:?}");
+        }
     }
 
     #[test]

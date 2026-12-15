@@ -200,7 +200,10 @@ read. `nuc gate` holds each declared check to it whatever
   label or given twice, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
-  or a job count that is no number from 1 up; each before any check runs. Where
+  or a job count that is no number from 1 up; each before any check runs. A `run` line it cannot
+  read, in a tree whose README names a template release newer than any this `nuc` knows, such as
+  one of v0.13.x with its `"${range_base[@]}"` arguments, names that release and where to update
+  `nuc`. Where
   `nuc.toml` cannot be read otherwise, one check under the label `The checks nuc.toml declares`
   fails in place of the checks it declares. It runs as many checks at once as the machine has
   processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows them in the order of
@@ -286,7 +289,7 @@ merge and before a push, and `nuc gate --only "Documentation consistency" --verb
 documentation check with all it prints, as the bash hooks showed it, on every other commit off
 `main` and on a merge. `nuc hook` answers that the documentation check runs only where the
 runner's list carries that label on a `run` line; a runner it cannot read counts as carrying it,
-and `nuc gate` then refuses it.
+and `nuc gate` then refuses it, naming a newer `nuc` where the README names a newer release.
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
