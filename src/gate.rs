@@ -21,12 +21,13 @@ use crate::sense;
 pub const RUNNER: &str = "scripts/check-all.sh";
 
 /// The usage of `nuc gate`, with the variables it reads (API-gate-runs-check-all-list §6).
-pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] — NUC_GATE_JOBS=<n> runs at most n \
-                         checks at once, 1 one after another, by default as many as the machine has \
-                         processors; one run holds a lock in the git directory, and another waits \
-                         for it; NUC_GATE_LOCK=<dir> names another place, the user's own choice; a \
-                         run of scripts/check-all.sh holds a lock of its own, and the two do not \
-                         wait for each other";
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
+                         the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
+                         runs at most n checks at once, 1 one after another, by default as many \
+                         as the machine has processors; one run holds a lock in the git \
+                         directory, and another waits for it; NUC_GATE_LOCK=<dir> names another \
+                         place, the user's own choice; a run of scripts/check-all.sh holds a lock \
+                         of its own, and the two do not wait for each other";
 
 /// The variable that names how many checks `nuc gate` runs at once.
 pub const JOBS: &str = "NUC_GATE_JOBS";
@@ -611,6 +612,40 @@ pub fn declared(
             how: How::Failed(format!("nuc: {why}\n")),
             sensor: false,
         }],
+    }
+}
+
+/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a line of the
+/// runner's list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
+/// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
+/// declares are unknown (API-hook-contract-runs-gate).
+pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Result<(), String> {
+    let checks = checks.map_err(|why| {
+        format!(
+            "--only: the label '{label}' cannot be told from the labels nuc.toml declares, since \
+             {why} — not decided"
+        )
+    })?;
+    let carriers: Vec<String> = list
+        .iter()
+        .filter(|line| line.label == label)
+        .map(|line| format!("line {} of {RUNNER}", line.number))
+        .chain(
+            checks
+                .iter()
+                .filter(|check| check.label == label)
+                .map(|check| format!("the check of nuc.toml:{}", check.line)),
+        )
+        .collect();
+    match carriers.as_slice() {
+        [_] => Ok(()),
+        [] => Err(format!(
+            "--only: no check carries the label '{label}', byte for byte — not decided"
+        )),
+        _ => Err(format!(
+            "--only: the label '{label}' names no one check, as {} carry it — not decided",
+            carriers.join(" and ")
+        )),
     }
 }
 

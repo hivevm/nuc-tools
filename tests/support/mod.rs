@@ -11,6 +11,7 @@
 #![allow(dead_code)]
 
 pub mod branch;
+pub mod gate;
 pub mod sources;
 pub mod upgrade;
 

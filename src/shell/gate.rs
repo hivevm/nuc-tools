@@ -28,17 +28,14 @@ use crate::rules;
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
 
-/// `nuc gate [--changed] [--verbose]` in the repository `nuc` runs in, each option as often as
-/// the runner takes it.
+/// `nuc gate [--changed] [--verbose] [--only <label>]` in the repository `nuc` runs in, the first
+/// two as often as the runner takes them, `--only` once, with its label as the next argument.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
-    let (mut changed_mode, mut verbose) = (false, false);
-    for option in options {
-        match *option {
-            "--changed" => changed_mode = true,
-            "--verbose" => verbose = true,
-            _ => return Err(gate::USAGE.to_owned()),
-        }
-    }
+    let Options {
+        changed: changed_mode,
+        verbose,
+        only,
+    } = read_options(options)?;
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -64,6 +61,15 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     if let Ok(checks) = &declared {
         gate::clash(&list, checks)?;
     }
+    // `--only` selects from the plan of the whole list, since a self-test's skip depends on how
+    // another line runs; a declared check it leaves out is neither held to the workflow nor run.
+    let mut declared = declared;
+    if let Some(label) = only {
+        gate::only(&list, declared.as_deref().map_err(String::as_str), label)?;
+        if let Ok(checks) = &mut declared {
+            checks.retain(|check| check.label == label);
+        }
+    }
     let placed = placed(&tree);
     let mut plan = gate::plan(
         &list,
@@ -71,6 +77,9 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         placed,
         &blobs(&tree, &list, placed),
     );
+    if let Some(label) = only {
+        plan.retain(|check| check.label == label);
+    }
     // The workflow the declared checks are held to, read only where the file declares one.
     // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read does.
     let workflow = match &declared {
@@ -124,6 +133,35 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     // A standard error that cannot be written takes the report with it, as it would the runner's.
     let _ = std::io::stderr().write_all(&report);
     Ok(if failed { FOUND } else { PASSED })
+}
+
+/// The options of a run: `--changed`, `--verbose`, and the label of `--only`.
+struct Options<'a> {
+    changed: bool,
+    verbose: bool,
+    only: Option<&'a str>,
+}
+
+/// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
+/// with its label as the next argument; anything else is not decided, with the usage.
+fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
+    let mut read = Options {
+        changed: false,
+        verbose: false,
+        only: None,
+    };
+    let mut options = options.iter();
+    while let Some(option) = options.next() {
+        match *option {
+            "--changed" => read.changed = true,
+            "--verbose" => read.verbose = true,
+            "--only" if read.only.is_none() => {
+                read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
+            }
+            _ => return Err(gate::USAGE.to_owned()),
+        }
+    }
+    Ok(read)
 }
 
 /// The rules `nuc.toml` turns on, and the checks it declares, as `nuc gate` reads the file. Without

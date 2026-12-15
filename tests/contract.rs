@@ -6,6 +6,7 @@
 
 mod support;
 
+use support::gate::{copy_name, docs_rules, gate_fixture, stub, table_rules, template_script};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, stderr, stdout};
 
@@ -4869,102 +4870,6 @@ fn branch_ready_refuses_without_a_committer() {
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
 
-/// The rules of `nuc check` the table of `nuc gate` maps a script to, on every release.
-fn table_rules(script: &str) -> Vec<&'static str> {
-    match nuc::gate::PORTED
-        .iter()
-        .find(|(ported, _)| *ported == script)
-    {
-        Some((_, nuc::gate::Port::Rules(table))) => table.iter().map(|(id, _)| *id).collect(),
-        _ => panic!("{script} maps to no rules"),
-    }
-}
-
-/// The rules of `nuc check` the documentation check maps to.
-fn docs_rules() -> Vec<&'static str> {
-    table_rules("scripts/check-docs.sh")
-}
-
-/// A tree every `docs/` rule passes, whose runner lists the documentation check, the template's
-/// script of the newest release, and its self-test, a stub that would write the canary
-/// `canary-<script>` at the root if it ran, and whose `nuc.toml` turns on the `docs/` rules but
-/// `off`, committed.
-fn gate_fixture(name: &str, off: &str) -> Fixture {
-    let fixture = Fixture::new(name);
-    let rules: Vec<String> = docs_rules()
-        .into_iter()
-        .filter(|id| *id != off)
-        .map(|id| format!("\"{id}\""))
-        .collect();
-
-    let table = "| ADR | Title | Applies to | Status |\n|-----|-------|------------|--------|\n";
-    let mut rows = String::new();
-    for role in ["harness", "toolchain"] {
-        let id = format!("OPS-fixture-{role}");
-        fixture.write(
-            &format!("docs/adr/{id}.md"),
-            &format!(
-                "# {id}: decision\n\n- **Status:** 🟢 accepted\n- **Role:** {role}\n- **Applies to:** everything\n"
-            ),
-        );
-        rows.push_str(&format!(
-            "| [{id}]({id}.md) | Decision | everything | 🟢 accepted |\n"
-        ));
-    }
-    fixture
-        .write(
-            "nuc.toml",
-            &format!("minimum = \"0.0.0\"\nrules = [{}]\n", rules.join(", ")),
-        )
-        .write(
-            "AGENTS.md",
-            "# Agent Guide\n\n## 1. Principles\n\nBe simple.\n\n## 2. Rules\n\nFollow them.\n",
-        )
-        .write(
-            "README.md",
-            "# Fixture\n\n## Template\n\n- **Template release:** unreleased\n",
-        )
-        .write(
-            "CONTRIBUTING.md",
-            "# Contributing\n\n## Project Layout\n\n```\n\
-             README.md             # for those who use it\n\
-             CONTRIBUTING.md       # this file\n\
-             AGENTS.md             # the rule file\n\
-             nuc.toml              # the rules\n\
-             docs/adr/             # decisions\n\
-             scripts/              # the checks\n\
-             .github/              # the workflows\n\
-             ```\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n\
-             <!-- required-checks end -->\n",
-        )
-        .write(
-            ".github/workflows/checks.yml",
-            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/test-check-docs.sh\n      \
-             - run: bash scripts/check-docs.sh\n",
-        )
-        .write(
-            "scripts/check-all.sh",
-            "#!/usr/bin/env bash\nrun \"Documentation self-test\" scripts/test-check-docs.sh\n\
-             run \"Documentation consistency\" scripts/check-docs.sh\n",
-        )
-        .write(
-            "docs/adr/template.md",
-            "# <CAT>-<slug>: title\n\n- **Status:** 🟡 proposed\n\n*Complete the header and delete this paragraph.*\n",
-        )
-        .write(
-            "docs/adr/README.md",
-            &format!(
-                "# ADRs\n\n### Categories\n\n- **NUC** — the template.\n\n### Binding\n\n\
-                 {table}{rows}### Superseded and rejected\n\n{table}"
-            ),
-        )
-        ;
-    template_script(&fixture, "scripts/check-docs.sh", nuc::gate::newest());
-    stub(&fixture, "test-check-docs");
-    fixture.commit("Initial commit");
-    fixture
-}
-
 /// The template release a README's release value places `nuc gate` at, for the blobs of its
 /// scripts: the release it names, or the newest `nuc` knows for `unreleased`.
 fn gate_release(release: &str) -> nuc::config::Version {
@@ -4972,70 +4877,6 @@ fn gate_release(release: &str) -> nuc::config::Version {
         .strip_prefix('v')
         .and_then(nuc::config::Version::parse)
         .unwrap_or_else(nuc::gate::newest)
-}
-
-/// Writes the template's `script` of `release` into the fixture, byte for byte, and each library
-/// under `scripts/lib/` it sources, where a copy this repository holds is the blob `nuc` carries
-/// for it: the file of this repository's own `scripts/`, or a copy under `tests/gate/` named
-/// `<name>.<release>`, `lib-<name>` for a library. False, with nothing written, where `nuc` carries
-/// no blob of the script at that release. Each file is excluded in `.git/info/exclude`, so that no
-/// rule reads it as a file of the tree: it cites the template's ADRs and sections, which the
-/// fixture lacks, while `nuc gate` hashes it all the same.
-fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Version) -> bool {
-    let Some(files) = nuc::gate::template_files(release, script) else {
-        return false;
-    };
-    for (file, blob) in files {
-        template_copy(fixture, &file, blob, release);
-    }
-    true
-}
-
-/// The name of the copies of the template's `file` under `tests/gate/`: `<name>` for
-/// `scripts/<name>.sh`, `lib-<name>` for `scripts/lib/<name>.sh`.
-fn copy_name(file: &str) -> String {
-    file.strip_prefix("scripts/")
-        .and_then(|s| s.strip_suffix(".sh"))
-        .expect("a file under scripts/")
-        .replace('/', "-")
-}
-
-/// Writes the copy of the template's `file` whose blob is `blob` into the fixture, excluded.
-fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::config::Version) {
-    let name = copy_name(file);
-    let root = support::sources::root();
-    let mut candidates = vec![root.join(file)];
-    for entry in std::fs::read_dir(root.join("tests/gate")).expect("tests/gate/ is read") {
-        let path = entry.expect("an entry").path();
-        let copy = path
-            .file_name()
-            .expect("a name")
-            .to_string_lossy()
-            .into_owned();
-        if copy
-            .strip_prefix(&name)
-            .is_some_and(|rest| rest.starts_with('.'))
-        {
-            candidates.push(path);
-        }
-    }
-    for candidate in candidates {
-        let text = std::fs::read_to_string(&candidate).expect("a copy is read");
-        fixture.write(file, &text);
-        let hashed = fixture.git(&["hash-object", "--", file]);
-        if stdout(&hashed).trim() == blob {
-            let exclude = fixture.root().join(".git/info/exclude");
-            let mut text = std::fs::read_to_string(&exclude).unwrap_or_default();
-            text.push_str(&format!("/{file}\n"));
-            std::fs::create_dir_all(exclude.parent().expect("a parent")).expect("directories");
-            std::fs::write(&exclude, text).expect("the exclude is written");
-            return;
-        }
-    }
-    panic!(
-        "{file}: no copy is the blob {blob} nuc carries for template release v{release}; copy it \
-         from the template's tag into tests/gate/{name}.v<release>, never edit it"
-    );
 }
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, so
@@ -5068,18 +4909,6 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
             "tests/gate/{file} is not the blob nuc carries for {script} of v{release}"
         );
     }
-}
-
-/// A stub `scripts/<name>.sh` that, run by bash or spawned directly, writes the canary
-/// `canary-<name>` at the root, by its own path, whatever directory it runs in, with no program
-/// but the shell; executable where the platform has the bit.
-fn stub(fixture: &Fixture, name: &str) {
-    let text = format!("#!/bin/sh\necho ran > \"${{0%/*}}/../canary-{name}\"\n");
-    let path = format!("scripts/{name}.sh");
-    #[cfg(unix)]
-    support::write_script(&fixture.root().join(&path), &text);
-    #[cfg(not(unix))]
-    fixture.write(&path, &text);
 }
 
 /// The output with each count of whole seconds, `<n> s`, written `N s`, since no test decides
@@ -7279,6 +7108,200 @@ fn gate_does_not_decide_a_declared_label_of_the_runner_s_list() {
         "{err}"
     );
     assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// The lines of the runner of the `--only` cases: three checks, each writing its canary, one a
+/// label of two words, one red.
+fn only_tree(name: &str) -> Fixture {
+    bash_tree(
+        name,
+        &[
+            ("One", "one", "echo ran > canary-one\necho first\n"),
+            ("Two words", "two", "echo ran > canary-two\necho second\n"),
+            (
+                "Three",
+                "three",
+                "echo ran > canary-three\necho third\nexit 1\n",
+            ),
+        ],
+    )
+}
+
+/// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
+/// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
+/// check does, and takes the lock as a full run does, with the option before or after another.
+/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list
+#[test]
+fn gate_only_runs_exactly_the_check_of_its_label() {
+    let fixture = only_tree("gate-only");
+    for (args, name, out) in [
+        (&["--only", "One"][..], "one", "ok: One (N s) — first\n"),
+        (
+            &["--verbose", "--only", "Two words"],
+            "two",
+            "\n==> Two words (N s)\nsecond\n",
+        ),
+        (
+            &["--only", "Three", "--changed"],
+            "three",
+            "\n==> Three (N s)\nthird\n",
+        ),
+    ] {
+        let lock = default_lock(&fixture);
+        let _ = std::fs::remove_dir_all(&lock);
+        let output = gate(&fixture, true, args);
+        let err = untimed(&stderr(&output));
+        let red = name == "three";
+        assert_eq!(
+            code(&output),
+            Some(if red { 1 } else { 0 }),
+            "{args:?}: {err}"
+        );
+        assert_eq!(ran(&fixture), [name], "{args:?}: {err}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        let label = &args[args.iter().position(|a| *a == "--only").expect("--only") + 1];
+        let summary = if red {
+            format!("\nSlowest: {label}, N s; the run took N s.\nFAILED:\n  - {label}\n")
+        } else {
+            format!("\nSlowest: {label}, N s; the run took N s.\nAll checks passed.\n")
+        };
+        assert_eq!(err, format!("{out}{summary}"), "{args:?}");
+        assert!(lock.join("lock").is_file(), "{args:?}: no lock taken");
+        std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
+    }
+    #[cfg(unix)]
+    {
+        let fixture = declared_tree("gate-only-declared", &table("Record", &["record"]));
+        support::write_script(
+            &programs(&fixture).join("record"),
+            "#!/bin/sh\necho ran > canary-record\necho recorded\n",
+        );
+        let output = gate_with_programs(&fixture, &[programs(&fixture)], &["--only", "Record"]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{err}");
+        assert!(err.starts_with("ok: Record (N s) — recorded\n\n"), "{err}");
+        assert_eq!(ran(&fixture), ["record"]);
+        std::fs::remove_file(fixture.root().join("canary-record")).expect("removed");
+        let output = gate_with_programs(&fixture, &[programs(&fixture)], &["--only", "Stub"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(ran(&fixture), ["stub"]);
+    }
+}
+
+/// `--only` with a label no check carries, byte for byte, or one two checks carry, exits 2 before
+/// any check runs and before the lock is taken, and names the label. So do `--only` without a
+/// label, given twice, or as `--only=<label>`, with the usage, and a label whose list holds a line
+/// `nuc gate` cannot read, as a full run reads the list whole, and a `nuc.toml` that cannot be
+/// read, which hides the labels it declares.
+/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list, Q-1
+#[test]
+fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
+    let fixture = bash_tree(
+        "gate-only-undecided",
+        &[
+            ("Twice", "one", "echo ran > canary-one\n"),
+            ("Twice", "two", "echo ran > canary-two\n"),
+            ("Three", "three", "echo ran > canary-three\n"),
+        ],
+    );
+    let undecided = |args: &[&str], named: &str| {
+        let output = gate(&fixture, true, args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.contains(named), "{args:?}: {err}");
+        assert!(
+            err.trim_end().ends_with("not decided") || named.starts_with("usage"),
+            "{args:?}: {err}"
+        );
+        assert_eq!(stdout(&output), "", "{args:?}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{args:?}");
+        assert!(
+            !default_lock(&fixture).exists(),
+            "{args:?}: the lock was taken"
+        );
+    };
+    for label in ["Missing", "Thre", "three", "Three ", " Three", ""] {
+        undecided(
+            &["--only", label],
+            &format!("no check carries the label '{label}'"),
+        );
+    }
+    undecided(
+        &["--only", "Twice"],
+        "the label 'Twice' names no one check, as line 2 of scripts/check-all.sh and line 3 of \
+         scripts/check-all.sh carry it",
+    );
+    for args in [
+        &["--only"][..],
+        &["--only=Three"],
+        &["--only", "Three", "--only", "Three"],
+        &["--changed", "--only"],
+    ] {
+        undecided(
+            args,
+            "usage: nuc gate [--changed] [--verbose] [--only <label>]",
+        );
+    }
+    fixture.write(
+        "scripts/check-all.sh",
+        "run \"Three\" scripts/three.sh\nrun \"Odd $x\" scripts/one.sh\n",
+    );
+    undecided(
+        &["--only", "Three"],
+        "cannot read 'run \"Odd $x\" scripts/one.sh'",
+    );
+    fixture.write("scripts/check-all.sh", "run \"Three\" scripts/three.sh\n");
+    fixture.write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
+    undecided(&["--only", "Three"], "the label 'Three'");
+}
+
+/// `--only` runs its check as a full run does: a self-test whose script another line runs
+/// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
+/// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.
+/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list
+#[test]
+fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
+    let fixture = gate_fixture("gate-only-docs", "");
+    let output = fixture.nuc(&["gate", "--only", "Documentation self-test"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(
+            "ok: Documentation self-test — skipped — nuc gate runs scripts/check-docs.sh \
+             in-process; CI runs it\n\n"
+        ),
+        "{err}"
+    );
+    assert!(!err.contains("Documentation consistency"), "{err}");
+    let output = fixture.nuc(&["gate", "--only", "Documentation consistency"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(&format!(
+            "ok: Documentation consistency (N s) — nuc check passed ({} rules).\n\n",
+            docs_rules().len()
+        )),
+        "{err}"
+    );
+    assert!(!err.contains("Documentation self-test"), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+
+    let fixture = changed_tree("gate-only-changed");
+    let skipped = "ok: By file — skipped — neither it nor its inputs changed against main; CI \
+                   runs it\n";
+    let output = gate(&fixture, true, &["--changed", "--only", "By file"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(err.starts_with(skipped), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new(), "{err}");
+    let output = gate(&fixture, true, &["--changed", "--only", "Check"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), ["check-x"], "the check always runs");
+    std::fs::remove_file(fixture.root().join("canary-check-x")).expect("removed");
+    fixture.write("src/by-file.sh", "change\n");
+    let output = gate(&fixture, true, &["--changed", "--only", "By file"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), ["test-by-file"]);
 }
 
 /// Every command reads the `[[check]]` tables, not `nuc gate` alone (Q-1): an empty `run`, a key

@@ -164,9 +164,10 @@ read. `nuc gate` holds each declared check to it whatever
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
-- `nuc gate [--changed] [--verbose]` runs the list of `scripts/check-all.sh`, its `run` lines in
-  their order ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs
-  the documentation, traceability, Dev Container, and hooks pin checks in-process as their rules of
+- `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
+  `run` lines in their order
+  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs the
+  documentation, traceability, Dev Container, and hooks pin checks in-process as their rules of
   `nuc check`, where `nuc.toml` turns on every rule the check's script of the tree's template
   release has, and the eight sensors of `nuc sense` with the line's arguments. It skips the
   self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
@@ -186,13 +187,20 @@ read. `nuc gate` holds each declared check to it whatever
   only where the branch changed it or a path its `# Inputs:` line names, against the merge base with
   `origin/main`, else `main`, untracked files included, as the runner decides; on `main`, without a
   merge base, and where git would compare a file through a filter, a submodule, or a driver the
-  caller's environment names, every one runs, and a notice says why. The findings stand on the
+  caller's environment names, every one runs, and a notice says why. With `--only <label>` it runs
+  the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
+  run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
+  under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
+  does ([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md)). The shims run the
+  documentation check so. The findings stand on the
   standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
   stand on the standard error, a sensor by its first line; with `--verbose`, all each check printed,
   byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml`
-  cannot be read among them, and 2 where it cannot decide: an unknown argument, no
-  `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table it cannot read, a
-  declared check with the label of a `run` line, or a job count that is no number from 1 up. Where
+  cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only` without a
+  label or given twice, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
+  it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
+  or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
+  or a job count that is no number from 1 up; each before any check runs. Where
   `nuc.toml` cannot be read otherwise, one check under the label `The checks nuc.toml declares`
   fails in place of the checks it declares. It runs as many checks at once as the machine has
   processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows them in the order of

@@ -295,10 +295,13 @@ golden path and the test pattern an agent copies from are named here.
   program is the one name `shell::gate` resolves besides bash; the structural tests hold both.
   `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
   with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
-  of a `run` line. Where `--changed` could skip a self-test run as bash, it asks git for the merge
-  base through `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries,
-  and for the changed and untracked paths; where a filter, a checked-out submodule, or the caller's
-  environment would decide a change, every self-test runs.
+  of a `run` line. With `--only`, `gate::only` refuses a label no check or two checks carry, and the
+  shell keeps the one check of the plan of the whole list, so that a self-test is skipped as in a
+  full run, and leaves out each declared check but the one selected. Where `--changed` could skip
+  a self-test run as bash, it asks git for the merge base through `git::main_merge_base`, which
+  `nuc sense` shares and which holds the mains it tries, and for the changed and untracked paths;
+  where a filter, a checked-out submodule, or the caller's environment would decide a change, every
+  self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
