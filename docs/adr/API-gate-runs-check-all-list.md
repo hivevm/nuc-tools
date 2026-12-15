@@ -98,8 +98,9 @@ bash.
    - Every other refusal of `nuc check` or `nuc sense` is a check that cannot run, and it fails
      (clause 8). Such are a `nuc.toml` that is unreadable, a minimum above the running `nuc`, and
      an unknown rule. Each fails closed, and no script falls back to bash for it.
-   - A script with a rule that `nuc` leaves to the bash
-     ([ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md)) never runs in-process.
+   - A script with a rule that `nuc` leaves to the bash never runs in-process.
+     [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md), which supersedes
+     [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md), leaves such a rule to the bash.
 3. **As bash.** `nuc gate` runs every other `run` line as `scripts/check-all.sh` does: the script
    by bash with its arguments, from the root of the repository.
 4. **The self-tests.** The self-test of a script `scripts/<name>.sh` is `scripts/test-<name>.sh`.
