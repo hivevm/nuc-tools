@@ -1251,7 +1251,7 @@ fn spawns(source: &str) -> Vec<String> {
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
 /// module, or an option built by `concat!` or an escape passes it.
-/// Verifies: ARCH-rules-need-only-git, SEC-gate-runs-declared-commands
+/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-runs-declared-commands
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
@@ -1270,7 +1270,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert!(
         found.is_empty(),
         "only src/shell/git.rs and src/shell/gate.rs start a process \
-         (ARCH-rules-need-only-git, SEC-gate-runs-declared-commands):\n{}",
+         (ARCH-rules-git-gate-runs-bash, SEC-gate-runs-declared-commands):\n{}",
         found.join("\n")
     );
     let git = fs::read_to_string(&git_rs).expect("readable");

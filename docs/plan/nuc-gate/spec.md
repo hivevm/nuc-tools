@@ -220,7 +220,7 @@ file of `nuc`, the parity harness, and the shell:
   SEC-no-stored-secrets;
 - API-hook-contract-keyed-shims, API-command-line-with-sense, API-config-refusals-keyed,
   API-releases-decided-from-v0-11, API-reads-outside-without-repo-links;
-- ARCH-rules-hooks-and-command-plans, ARCH-rules-need-only-git;
+- ARCH-rules-hooks-and-command-plans, ARCH-rules-git-gate-runs-bash;
 - TEST-parity-corpus-from-v0-11, TEST-hook-scenarios-on-bash-hooks, TEST-fixtures-with-own-home,
   TEST-copies-keep-old-identifiers, TEST-template-tables-alone;
 - OPS-rust-stable-behind-scripts, OPS-coverage-names-unrun-lines,

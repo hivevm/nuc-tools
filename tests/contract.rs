@@ -461,7 +461,7 @@ fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     }
 }
 
-/// Verifies: ARCH-rules-need-only-git
+/// Verifies: ARCH-rules-git-gate-runs-bash
 #[test]
 fn a_rule_left_to_the_bash_is_refused_as_one_this_nuc_does_not_know() {
     for rule in ["shell/bash-floor", "shell/root"] {
@@ -5794,7 +5794,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 
 /// The shell lint and its self-test never run in-process, even with `shell/mode` turned on: they
 /// run as bash, and without bash on the `PATH` each fails naming why.
-/// Verifies: API-gate-runs-check-all-list, ARCH-rules-need-only-git
+/// Verifies: API-gate-runs-check-all-list, ARCH-rules-git-gate-runs-bash
 #[test]
 fn gate_never_runs_the_shell_lint_in_process() {
     for (line, script) in [

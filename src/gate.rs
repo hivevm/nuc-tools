@@ -69,7 +69,7 @@ pub enum Port {
 /// template release v0.11.0 on, the earliest `nuc` decides. The rules a script of an earlier
 /// release dropped, such as `docs/inherited-adrs`, are none of them. `scripts/check-shell.sh` is
 /// not here: ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-need-only-git).
+/// (ARCH-rules-git-gate-runs-bash).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -1054,7 +1054,7 @@ mod tests {
     /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script;
     /// every rule that table places in a script of the table, and every sensor, stands in it; and
     /// the shell lint is none of them.
-    /// Verifies: API-gate-runs-check-all-list, ARCH-rules-need-only-git
+    /// Verifies: API-gate-runs-check-all-list, ARCH-rules-git-gate-runs-bash
     #[test]
     fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
         let rows: Vec<Vec<&str>> = include_str!("../tests/parity/releases.tsv")

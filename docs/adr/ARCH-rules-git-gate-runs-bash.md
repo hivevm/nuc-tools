@@ -1,6 +1,6 @@
 # ARCH-rules-git-gate-runs-bash: `nuc` ports no bash rule whose decision needs a process other than git and leaves such a rule to the bash; besides git, `nuc gate` alone starts bash and the declared checks' programs
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-14
 - **Deciders:** Markus Brigl
 - **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the processes `src/shell/` spawns, `unsafe` and foreign functions in `src/`, and the cases `tests/tables.cases` lists as not ported

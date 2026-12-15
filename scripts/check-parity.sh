@@ -755,7 +755,7 @@ run_pair() {
   # check-shell.sh of a tree that has the rule shell/mode, from v0.10.0 on: its findings are the
   # lines that end in a key of shell/, read as findings of the other scripts are; the rest of its
   # output, ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are
-  # not compared (ARCH-rules-need-only-git).
+  # not compared (ARCH-rules-git-gate-runs-bash).
   if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qF '[shell/mode:exec]' "$dir/$SHELL_CHECK"; then
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
