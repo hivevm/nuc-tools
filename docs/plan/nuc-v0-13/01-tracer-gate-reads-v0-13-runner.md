@@ -8,14 +8,15 @@ API-gate-reads-closed-runner-forms decides, clauses 1 to 3, 6, 7, and 9:
 - the words `"${range_base[@]}"`, `"${range_review[@]}"`, and `"${range_fixups[@]}"`, each a
   whole word after the script, as no argument; every other word with `$`, a quote, a brace, or a
   backslash stays not decided;
-- the words only where the runner holds the template's four lines of the arrays exactly, and the
-  names `range_base`, `range_review`, `range_fixups`, and `ci` stand on no line of code but the
-  template's lines and the `run` lines' words: a closed rule, whatever the other line does;
-  otherwise the runner is not decided (clause 2). `nuc` carries the template's lines that name
-  them;
+- the words only where the runner holds the template's four lines of the arrays and its `ci=()`
+  exactly, and the names `range_base`, `range_review`, `range_fixups`, and `ci` stand on no line
+  of code but the template's lines and the `run` lines clause 1 reads: a closed rule, whatever
+  the other line does; otherwise the runner is not decided (clause 2). The rule holds only for a
+  runner with a range word or the loop. `nuc` carries the template's lines that name them;
 - the host loop, recognised by its four lines exactly, replaced at its place by one check per
   host script: each file `scripts/host/<host>/<name>.sh` named `test-*.sh` or `check-*.sh`, or
-  `sensor-*.sh` without a `# On instruction:` line in the comment lines it starts with, in the
+  `sensor-*.sh` without a `# On instruction:` line in its header, read as `host_on_instruction`
+  reads it (lines that start with `#` in the first column, up to the first other line), in the
   order of the bytes of their paths, labelled `<host>: <name>.sh`, without arguments. As
   `host_scripts` finds them: in the working tree, untracked and ignored files included; no name
   that starts with a `.`; a regular file or a link to one, never a directory; a linked
@@ -46,17 +47,24 @@ lines land last, in ticket 21.
   `nuc gate` runs, then each script runs without an argument from an array, and the run passes or
   fails as the runner's does.
 - [ ] Given the host loop and a directory `scripts/host/github/` with a self-test, a check, a
-  sensor, a sensor whose header says `# On instruction:`, a file `lib.sh`, and a script in a
-  subdirectory, when `nuc gate` runs, then exactly the self-test, the check, and the first sensor
-  run at the loop's place, in C order, labelled `github: <file>`.
+  sensor, a sensor whose header says `# On instruction:`, a sensor whose `# On instruction:` line
+  follows a blank line after its first line, a file `lib.sh`, and a script in a
+  subdirectory, when `nuc gate` runs, then exactly the self-test, the check, the first sensor, and
+  the sensor whose header the blank line ends run at the loop's place, in C order, labelled
+  `github: <file>`, as the runner runs them.
 - [ ] Given a loop line changed by one byte, or a `run` line with a word `"${other[@]}"`, when
   `nuc gate` runs, then it exits 2, names the line, and runs nothing.
 - [ ] Given a runner with the range words whose array lines differ from the template's by one byte,
   or one more line `range_fixups=(main origin/main HEAD)`, `range_base+=(x)`, `ci=(main a b)`,
   `printf -v range_fixups %s main`, `eval 'range_fixups=(x)'`, or `: "${ci[0]:=main}"`, when
   `nuc gate` runs, then it exits 2, names the line, and runs nothing.
-- [ ] Given a comment line that names `ci`, and the template's `--ci` lines, when `nuc gate` runs,
-  then neither makes the runner not decided.
+- [ ] Given a comment line that names `ci`, the template's `--ci` lines, and a line
+  `run "Lint the ci config" scripts/check-ci-config.sh ci`, when `nuc gate` runs, then none makes
+  the runner not decided, and the `run` line runs with its argument `ci`.
+- [ ] Given a runner of v0.12.3 with a project's line that names `ci`, when `nuc gate` runs, then
+  it reads the list as before, since the runner has no range word and no loop.
+- [ ] Given a runner with the range words but without the template's `ci=()`, when `nuc gate`
+  runs, then it exits 2.
 - [ ] Given a runner that defines `host_scripts()` after its `source` lines, or sources another
   file for it, when `nuc gate` runs, then it exits 2 and names the line.
 - [ ] Given an untracked `scripts/host/github/check-u.sh`, a gitignored `check-i.sh` beside it, a

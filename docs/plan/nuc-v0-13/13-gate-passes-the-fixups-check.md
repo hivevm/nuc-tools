@@ -15,8 +15,14 @@ As API-gate-reads-closed-runner-forms clause 4 decides, the gate's table maps th
 - `nuc.toml` turns nothing on for it, as it turns nothing on for a sensor;
 - its self-test is skipped with CI named, as for every script the gate runs in-process.
 
-The mapping is a third kind in the gate's table beside rules and sensors. Its blob lines land in
-ticket 21 with the others; this ticket tests it with blobs a test gives.
+The mapping is a third kind in the gate's table beside rules and sensors, with its first
+release, v0.13.0: before it the template has no fixups check. Its blob lines land in ticket 21
+with the others; this ticket tests it with blobs a test gives.
+
+The unit test `the_blob_list_names_each_ported_script_at_each_release_nuc_decides` asks a blob of
+every entry at every release of the blob list, through its `Port::Sensor(_) => true` arm for a
+sensor. The new kind has no file before v0.13.0. So this ticket changes the test: it asks a blob
+of an entry only from the entry's first release on. The reason stands in the test.
 
 `nuc check` gains no rule for it. Its table `check-fixups.txt` serves the hook rule of ticket 19.
 
@@ -33,6 +39,8 @@ ticket 21 with the others; this ticket tests it with blobs a test gives.
   then the check still passes in-process.
 - [ ] Given the test of the gate's table, when it runs, then it holds the new kind to a script
   whose bash passes without arguments, by the cases of `check-fixups.txt` without a pull request.
+- [ ] Given the blob-list test, when it runs, then it asks the fixups entry for a blob from v0.13.0
+  on and no earlier, and it still fails on an entry that lacks a blob at a release in its range.
 
 ## Read first
 

@@ -31,7 +31,6 @@ tags, and the names in `nuc sense`'s list. The gate's table names both in ticket
   work-measures sensor reads first. A tree that says `unreleased` is then placed at v0.13.2 by
   `nuc sense`, as the gate places it after ticket 21, and the blob-list test of ticket 03 still
   passes, v0.13.2 being on its list of releases ahead of the blob list.
-
 - [ ] Given a history with merges whose branches carry hand-off commits with Measures lines, when
   `nuc sense work-measures` runs on v0.13.1 and on v0.13.2, then its report equals the bash's of
   that release, byte for byte.

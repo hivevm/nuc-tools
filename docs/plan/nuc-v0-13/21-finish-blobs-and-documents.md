@@ -16,6 +16,19 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   - the fixups check's pass of ticket 13;
   - the sensors rule-load, work-measures, and release-notes;
   - the action references sensor at `scripts/host/github/sensor-action-refs.sh` from v0.13.1 on.
+
+  A sensor's entry gets a first release, and a last one where the template moved its file:
+  - rule-load from v0.13.2;
+  - work-measures and release-notes from v0.13.1, since their bash before asks the host;
+  - action-refs at `scripts/sensor-action-refs.sh` up to v0.13.0, and at
+    `scripts/host/github/sensor-action-refs.sh` from v0.13.1.
+
+  The blob-list unit test asks a blob of an entry only between its first and last release, as
+  ticket 13 began it for the fixups kind. Its `library` predicate admits the binding ADRs sensor
+  as a script the rule-load sensor runs. This ticket names both changes of the existing test,
+  with their reason. Without the first release, the obvious fix would add blob lines of earlier
+  releases for work-measures, and the gate would run `nuc sense work-measures` in-process on trees
+  where it refuses with `[sense/work-measures:release]`.
 - **The blob-list test, tightened.** Ticket 03 relaxed
   `the_blob_list_names_each_ported_script_at_each_release_nuc_decides`: it names v0.13.0 to
   v0.13.2 as ahead of the blob list and compares `newest()` with the last release of
@@ -47,6 +60,10 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   at its release, and each sensor one `nuc sense` knows.
 - [ ] Given the blob-list test, when it runs, then its list of releases ahead of the blob list is
   empty, and it fails on a blob list whose newest release is older than the last of `RELEASES`.
+- [ ] Given a runner of v0.12.3 that lists the work-measures sensor, when `nuc gate` runs, then the
+  sensor runs as bash, since its entry begins at v0.13.1.
+- [ ] Given the blob-list test, when it runs, then it asks each entry for a blob only between its
+  first and last release, and it fails on an entry that lacks one in that range.
 - [ ] Given the template's tree of v0.13.2, when the parity harness runs `nuc sense rule-load` and
   the bash, then they agree byte for byte.
 - [ ] Given the gate scenarios of v0.13.2, when the parity harness runs them, then `nuc gate` and
