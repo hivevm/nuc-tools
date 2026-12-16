@@ -103,7 +103,9 @@ a closed set of forms.
      clause 3. A runner without either is read as clause 1 reads it, whatever lines name them.
    - The closed names hold against an edit of the runner, not against an evasion. A name built at
      run time, as `eval "${p}fixups=(main)"` builds one, names no closed name on any line. Nor
-     does a name split over a continuation line. The gate sees neither.
+     does a name split over a continuation line. A template line moved elsewhere
+     stays a template line, since the rule checks a line, not its place. An example is
+     `ci=("$2" "$3" "$4")` in a function the runner calls. The gate sees none of these.
 3. **The host loop.** `nuc gate` must recognise the host loop by these four lines alone, each
    exactly so, one after the other:
 
@@ -138,8 +140,9 @@ a closed set of forms.
      `source "$(dirname "${BASH_SOURCE[0]}")/lib/host.sh"`.
    - The names `host_scripts`, `host_on_instruction`, and `host.sh` are closed as the four names of
      clause 2 are, for a runner that carries the loop. A line of code that names one of them must be
-     a line of the template's runner, byte for byte. So a runner that defines either function, or
-     sources another file for it, is not decided.
+     one of the two kinds of clause 2. It is a line of the template's runner, byte for byte, or a
+     `run` line that clause 1 reads. So a runner that defines either function, or sources another
+     file for it, is not decided. A line `run "Lint lib/host.sh" scripts/check-host-lib.sh` is read.
    - Any other line of the loop, and a loop whose library differs, is not decided.
 4. **In-process.** A table beside the source of `nuc gate` maps a script to `nuc check` rules or
    to a `nuc sense` sensor. A script is a path the list names, under `scripts/` or under
@@ -292,7 +295,8 @@ None.
 - **An open list of the forms that assign to the arrays** — the first draft of clause 2 named
   `=`, `+=`, `[`, and some commands. It missed `printf -v`, `eval`, and `${ci[0]:=…}`, each of
   which fills an array the gate reads as empty. The closed rule names no form. It fails closed on
-  every line that names a closed name as written, not on a name built at run time.
+  every line that names a closed name as written and is neither a template line nor a `run` line
+  clause 1 reads. It does not see a name built at run time, nor a template line moved elsewhere.
 - **The range arrays as empty whatever the runner assigns to them** — one comparison less, but a
   project that fills `range_fixups` for its local run would fail a fixup in the runner, and the
   gate would pass the line without arguments. That fails open.
@@ -351,8 +355,9 @@ None.
 - Positive: a contributor on macOS commits and pushes without bash wherever the list runs only
   ported checks and declared commands (Q-4).
 - Positive: a project that changes a ported script or a library it sources keeps the runner's
-  verdict, since its script runs as bash. So does one that changes `scripts/lib/host.sh` or the
-  runner's lines of the arrays or of the loop, since the run is then not decided.
+  verdict, since its script runs as bash. One that changes `scripts/lib/host.sh` or the runner's
+  lines of the arrays or of the loop gets no pass the runner would not give, since the run is
+  then not decided.
 - Negative: `nuc gate` reads a bash file by a fixed set of forms. A template release that writes
   another form, or that changes `scripts/lib/host.sh`, makes the gate exit 2 there until a release
   of `nuc` reads the form or carries the library's blob.
@@ -393,6 +398,8 @@ None.
   - a sensor on instruction, a hidden name, and a directory named as a script left out;
   - an untracked and an ignored host script run, and a linked directory followed;
   - a sensor whose `# On instruction:` line follows a blank line runs, as the runner runs it;
+  - so does one whose `# On instruction:` line follows a line with blanks before its `#`;
+  - a `run` line whose label names `host.sh` read as any other line;
   - a `run` line whose label or plain argument is `ci` read as any other line;
   - a runner of v0.12.x with a line that names `ci` read as before.
 
