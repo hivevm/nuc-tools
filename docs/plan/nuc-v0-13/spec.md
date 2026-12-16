@@ -201,7 +201,7 @@ ported sensor today, and their verdicts are the bash's.
   sensor, or a library of it, is not the template's file, as the maintainer decided on
   2026-12-16. Its blobs are the gate's, so the harness compares it from the finish on.
 - **The hook rule** `hook/push-fixups`, as API-hook-refuses-fixups-for-main decides. It ships
-  off and refuses only where `nuc.toml` lists it, with or without `nuc.toml` (Q-6), as
+  off, with or without `nuc.toml`, and refuses only where `nuc.toml` lists it (Q-6), as
   API-releases-decided-new-hooks-off decides for a `hook/` rule added after the port of the bash
   hooks. This repository's guide gets its row in Part B, when this repository lists the rule.
 - **`nuc measure`** (#147):
@@ -221,6 +221,13 @@ ported sensor today, and their verdicts are the bash's.
 - **The finish, fail closed.** The blob lines of v0.13.0, v0.13.1, and v0.13.2 land last, with the
   gate's table, its release constants, and the moved action references sensor. A blob line before
   the ports would run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
+  - Each entry of the gate's table gets a first release, and a last one where the template moved
+    or dropped its file: a sensor from the release that brings it, the fixups pass from v0.13.0,
+    the action references sensor at its old path up to v0.13.0 and at the host's from v0.13.1.
+    Today a sensor's entry carries no release.
+  - So the blob-list unit test asks a blob of an entry only between its first and last release.
+    The tickets that add such entries name that change of the existing test, with its reason. A
+    sensor's line on a tree before its first release runs as bash, never in-process.
 - **The documents.** The README names the releases `nuc` decides, v0.11.0 to v0.13.2, and the new
   rules and sensors. The overview names the host scripts and the new modules. The specification
   changes only in the release range and the names of newly ported checks, in a commit of its
@@ -307,5 +314,5 @@ stands.
 
 The maintainer flips each of the four once the tickets that implement it are implemented, reviewed,
 and green: the gate's and the sensors' successors after the finish, which brings the blob lines rule
-load's parity needs, and the two of the hook rule after it. The flip of a successor moves the
+load's parity needs, and the two of the hook rule after ticket 19. The flip of a successor moves the
 citations of its predecessor.
