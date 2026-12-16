@@ -222,14 +222,13 @@ ported sensor today, and their verdicts are the bash's.
   gate's table, its release constants, and the moved action references sensor. A blob line before
   the ports would run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   - Each entry of the gate's table gets a first release, and a last one where the template moved
-    or dropped its file: a sensor from the release whose runner lists it, the fixups pass from
-    v0.13.0,
-    the action references sensor at its old path up to v0.13.0 and at the host's from v0.13.1.
-    Today a sensor's entry carries no release.
+    or dropped its file: a sensor from the release whose runner runs it, by a `run` line or the
+    host loop; the fixups pass from v0.13.0; the action references sensor at its old path up to
+    v0.13.0 and at the host's from v0.13.1. Today a sensor's entry carries no release.
   - So the blob-list unit test asks a blob of each entry exactly between its first and last
-    release: it fails on a missing blob in the range and on a blob outside it.
-    The tickets that add such entries name that change of the existing test, with its reason. A
-    sensor's line on a tree before its first release runs as bash, never in-process.
+    release: it fails on a missing blob in the range and on a blob outside it. The tickets that
+    add such entries name that change of the existing test, with its reason. A sensor's line on
+    a tree before its first release runs as bash, never in-process.
 - **The documents.** The README names the releases `nuc` decides, v0.11.0 to v0.13.2, and the new
   rules and sensors. The overview names the host scripts and the new modules. The specification
   changes only in the release range and the names of newly ported checks, in a commit of its
