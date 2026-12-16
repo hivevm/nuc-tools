@@ -87,14 +87,23 @@ a closed set of forms.
      fi
      ```
 
+     The runner also holds the template's line `ci=()` before them. Without it, a `ci` of the
+     environment would reach the arrays.
    - Second, the four names `range_base`, `range_review`, `range_fixups`, and `ci` are closed.
      A line names one of them where it stands with no letter, digit, `_`, or `-` on either side.
    - A line of code that names one of them must be one of two kinds. Every other such line is not
      decided, whatever it does with the name.
      - It is a line of the template's runner of a release that has the arrays, byte for byte.
        `nuc` carries those lines of the template.
-     - It is a `run` line that names them only by a word of this clause.
+     - It is a `run` line that clause 1 reads. Such a line assigns nothing: its label holds no
+       `$`, backtick, or backslash, and its arguments are plain words or the words of this
+       clause. So a label or a plain word `ci` is no use of the name.
    - A comment line, whose first character past its blanks is `#`, is not read.
+   - The closed names hold only for a runner that carries a word of this clause or the loop of
+     clause 3. A runner without either is read as clause 1 reads it, whatever lines name them.
+   - The closed names hold against an edit of the runner, not against an evasion. A name built at
+     run time, as `eval "${p}fixups=(main)"` builds one, names no closed name on any line. Nor
+     does a name split over a continuation line. The gate sees neither.
 3. **The host loop.** `nuc gate` must recognise the host loop by these four lines alone, each
    exactly so, one after the other:
 
@@ -116,7 +125,10 @@ a closed set of forms.
    - A symbolic link, of a file or of such a directory, whose target lies outside the repository
      is not decided (Q-12).
    - Its name must match `test-*.sh` or `check-*.sh`, or `sensor-*.sh` without a line
-     `# On instruction:` among the comment lines the file starts with.
+     `# On instruction:` in its header.
+   - The header is read as `host_on_instruction` reads it: from the first line on, while a line
+     starts with `#` in its first column. The first other line ends it, a blank line or a line
+     with blanks before its `#` included. A last line without a newline is not read.
    - `nuc gate` orders the host scripts by the bytes of their paths, as the C locale sorts them.
    - The label of each is `<host>: <name>.sh`. It runs without arguments.
    - `nuc gate` must accept the loop only where `scripts/lib/host.sh` is the template's file of a
@@ -125,9 +137,9 @@ a closed set of forms.
    - The runner must source that file by the template's line, byte for byte:
      `source "$(dirname "${BASH_SOURCE[0]}")/lib/host.sh"`.
    - The names `host_scripts`, `host_on_instruction`, and `host.sh` are closed as the four names of
-     clause 2 are. A line of code that names one of them must be a line of the template's runner,
-     byte for byte. So a runner that defines either function, or sources another file for it, is
-     not decided.
+     clause 2 are, for a runner that carries the loop. A line of code that names one of them must be
+     a line of the template's runner, byte for byte. So a runner that defines either function, or
+     sources another file for it, is not decided.
    - Any other line of the loop, and a loop whose library differs, is not decided.
 4. **In-process.** A table beside the source of `nuc gate` maps a script to `nuc check` rules or
    to a `nuc sense` sensor. A script is a path the list names, under `scripts/` or under
@@ -222,7 +234,7 @@ a closed set of forms.
      - a `run` line it cannot read, a word outside the closed forms included;
      - range arrays whose lines are not the template's, or that another line assigns;
      - a host loop it does not recognise, or one whose library is not the template's;
-     - a host script whose symbolic link leads outside the repository;
+     - a host script, or a directory of them, whose symbolic link leads outside the repository;
      - an `--only` label that no check or two checks carry;
      - an `--only` label while `nuc.toml` cannot be read;
      - a declared label equal to the label of a check of the runner's list.
@@ -279,8 +291,8 @@ None.
     SEC-gates-switch-per-check §1 says how CI runs the checks.
 - **An open list of the forms that assign to the arrays** — the first draft of clause 2 named
   `=`, `+=`, `[`, and some commands. It missed `printf -v`, `eval`, and `${ci[0]:=…}`, each of
-  which fills an array the gate reads as empty. The closed rule names no form and fails closed on
-  every one.
+  which fills an array the gate reads as empty. The closed rule names no form. It fails closed on
+  every line that names a closed name as written, not on a name built at run time.
 - **The range arrays as empty whatever the runner assigns to them** — one comparison less, but a
   project that fills `range_fixups` for its local run would fail a fixup in the runner, and the
   gate would pass the line without arguments. That fails open.
@@ -338,10 +350,12 @@ None.
   it, and their self-tests leave the local gate with it.
 - Positive: a contributor on macOS commits and pushes without bash wherever the list runs only
   ported checks and declared commands (Q-4).
-- Positive: a project that changes a ported script, a library it sources, or the discovery of the
-  host scripts keeps the runner's verdict. Its script runs as bash, or the run is not decided.
+- Positive: a project that changes a ported script or a library it sources keeps the runner's
+  verdict, since its script runs as bash. So does one that changes `scripts/lib/host.sh` or the
+  runner's lines of the arrays or of the loop, since the run is then not decided.
 - Negative: `nuc gate` reads a bash file by a fixed set of forms. A template release that writes
-  another form makes the gate exit 2 there until a release of `nuc` reads it.
+  another form, or that changes `scripts/lib/host.sh`, makes the gate exit 2 there until a release
+  of `nuc` reads the form or carries the library's blob.
 - Negative: a project that changes `scripts/lib/host.sh` cannot run `nuc gate` while its runner
   carries the host loop. Its hooks refuse until it restores the library or drops the loop.
 - Negative: CI runs the range a pull request hands the runner, and the local gate never does. A
@@ -361,10 +375,13 @@ None.
   edit after the checkout leaves such a script.
 - Negative: a run of `scripts/check-all.sh` and a run of `nuc gate` do not exclude each other.
   Their locks lie in different places, so both may run at once and overload the machine.
-- Negative: the gate compares no library the runner itself sources but `scripts/lib/host.sh`. A
-  function of another such library, such as `scripts/lib/git.sh`, could fill an array or change
-  the discovery, and the gate would not see it. The closed names catch every line of the runner,
-  not the libraries.
+- Negative: the gate trusts the runner outside its forms, as API-gate-runs-check-all-list did:
+  its `run` function, its changed mode, and the libraries `scripts/lib/bash.sh` and
+  `scripts/lib/git.sh` it sources.
+  - A function there, such as one named `bash` or `git`, can change the arguments of every check.
+  - A `shopt -s dotglob` in `scripts/lib/bash.sh` changes the discovery of the host scripts.
+  - The gate sees neither. The closed names hold against an edit of the runner's own lines, not
+    of those libraries.
 - Follow-ups: `--ci` for `nuc gate`, should CI run the gate; the template's take-up of the shims
   that run `nuc gate`.
 
@@ -374,11 +391,14 @@ None.
   to 3. It cites this ADR. It holds:
   - the range arrays read as empty, and the host scripts in their place, order, and labels;
   - a sensor on instruction, a hidden name, and a directory named as a script left out;
-  - an untracked and an ignored host script run, and a linked directory followed.
+  - an untracked and an ignored host script run, and a linked directory followed;
+  - a sensor whose `# On instruction:` line follows a blank line runs, as the runner runs it;
+  - a `run` line whose label or plain argument is `ci` read as any other line;
+  - a runner of v0.12.x with a line that names `ci` read as before.
 
   It holds the exit 2 on each of these:
   - another `${…}` word;
-  - array lines that differ from the template's;
+  - array lines that differ from the template's, or a runner without its `ci=()`;
   - another line that names a closed name, such as `printf -v range_fixups`;
   - a changed line of the loop, and a `scripts/lib/host.sh` that differs;
   - a runner that defines `host_scripts` or sources another file for it;

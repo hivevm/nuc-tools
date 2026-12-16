@@ -114,7 +114,6 @@ None.
 - **Turn the new rule on without `nuc.toml` only from a template release that lists it** — the
   release line would stand in for `nuc.toml`, but a tree without `nuc.toml` carries no list to
   read, and `nuc` would keep a table from release to rules, which the non-goals exclude.
-
 - **Keep the floor at v0.5.0** — what API-version-coupling-hook-defaults decided on 2026-11-06. A
   project on any release from v0.5.0 on gets the findings of its own release. But no such project
   runs `nuc`, and every rule, sensor, and hook carries branches, tests, and corpus trees for

@@ -56,6 +56,8 @@ fixup commit, under the rule `hook/push-fixups`.
 
 1. **The branches judged.** `nuc hook pre-push` judges each ref the push sends whose remote ref is
    `refs/heads/<name>`.
+   - It judges a push to any remote alike. The commits of clause 3 are bounded by `origin/main`
+     whatever the remote.
    - It must not judge a deletion.
    - It must not judge `main`. The rule `hook/push-to-main` refuses that push.
    - It must not judge a name that starts with `ticket/` or with `feat/`. Such a branch may carry
@@ -96,7 +98,7 @@ fixup commit, under the rule `hook/push-fixups`.
 
 - the check of a pull request in CI, which `scripts/check-fixups.sh` keeps;
 - a branch name a project chooses outside the two prefixes;
-- a remote other than `origin`;
+- a `main` of a remote other than `origin` as the bound of the commits;
 - when the template lists the rule in its `nuc.toml`;
 - this repository's table of the git hooks in `CONTRIBUTING.md`, which names the rule once this
   repository takes up v0.13.0 or later and lists it.
