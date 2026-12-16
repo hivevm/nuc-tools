@@ -22,7 +22,9 @@ with the others; this ticket tests it with blobs a test gives.
 The unit test `the_blob_list_names_each_ported_script_at_each_release_nuc_decides` asks a blob of
 every entry at every release of the blob list, through its `Port::Sensor(_) => true` arm for a
 sensor. The new kind has no file before v0.13.0. So this ticket changes the test: it asks a blob
-of an entry only from the entry's first release on. The reason stands in the test.
+of each entry exactly from its first release on, and fails both on a missing blob in that range
+and on a blob before it. The reason stands in the test. The blob list holds no line of v0.13.x
+until ticket 21, so the test checks the fixups entry over a blob list it gives.
 
 `nuc check` gains no rule for it. Its table `check-fixups.txt` serves the hook rule of ticket 19.
 
@@ -39,8 +41,9 @@ of an entry only from the entry's first release on. The reason stands in the tes
   then the check still passes in-process.
 - [ ] Given the test of the gate's table, when it runs, then it holds the new kind to a script
   whose bash passes without arguments, by the cases of `check-fixups.txt` without a pull request.
-- [ ] Given the blob-list test, when it runs, then it asks the fixups entry for a blob from v0.13.0
-  on and no earlier, and it still fails on an entry that lacks a blob at a release in its range.
+- [ ] Given a blob list the test gives, with fixups lines of v0.13.0 and later, when the check of
+  the blob-list test runs over it, then it passes. Given the same list without the line of
+  v0.13.1, or with a fixups line of v0.12.3, then it fails, once for each direction.
 
 ## Read first
 

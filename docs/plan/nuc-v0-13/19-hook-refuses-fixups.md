@@ -34,6 +34,8 @@ changes G-2 on their own; this ticket claims nothing under G-2.
   when it is pushed, then `nuc hook pre-push` exits 1 with `[hook/push-fixups:fixup]` at
   `refs/heads/fix/x`, naming the commit.
 - [ ] Given two fixups, when the push runs, then each is a finding of its own.
+- [ ] Given the same branch pushed to a remote named `fork`, when the push runs, then the hook
+  refuses it alike, with the commits bounded by `origin/main`.
 - [ ] Given the same commits on `ticket/s/01-x` or `feat/topic`, when they are pushed, then the hook
   does not refuse them.
 - [ ] Given a deletion, a fixup already on `origin/main`, a body that names `fixup!`, and a subject

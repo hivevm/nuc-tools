@@ -23,7 +23,8 @@ API-gate-reads-closed-runner-forms decides, clauses 1 to 3, 6, 7, and 9:
   `scripts/host/` or `scripts/host/<host>/` followed. A link, of a file or a directory, that leads
   outside the repository is not decided (Q-12);
 - the loop only where the runner sources `scripts/lib/host.sh` by the template's `source` line and
-  names `host_scripts`, `host_on_instruction`, and `host.sh` on no other line of code (clause 3);
+  names `host_scripts`, `host_on_instruction`, and `host.sh` on no other line of code but the
+  `run` lines clause 1 reads (clause 3);
 - the loop only where `scripts/lib/host.sh` is the template's file of a release whose runner has
   the loop, by its blob (a581f1e… at v0.13.1 and v0.13.2). `nuc` carries that blob in a list of
   its own, `src/gate.host.blobs`, not in `src/gate.blobs`: a line there would move `newest()` to
@@ -48,10 +49,11 @@ lines land last, in ticket 21.
   fails as the runner's does.
 - [ ] Given the host loop and a directory `scripts/host/github/` with a self-test, a check, a
   sensor, a sensor whose header says `# On instruction:`, a sensor whose `# On instruction:` line
-  follows a blank line after its first line, a file `lib.sh`, and a script in a
-  subdirectory, when `nuc gate` runs, then exactly the self-test, the check, the first sensor, and
-  the sensor whose header the blank line ends run at the loop's place, in C order, labelled
-  `github: <file>`, as the runner runs them.
+  follows a blank line after its first line, a sensor whose `# On instruction:` line follows a
+  line `  # x` with blanks before its `#`, a file `lib.sh`, and a script in a subdirectory, when
+  `nuc gate` runs, then exactly the self-test, the check, the first sensor, and the two sensors
+  whose header ended early run at the loop's place, in C order, labelled `github: <file>`, as the
+  runner runs them.
 - [ ] Given a loop line changed by one byte, or a `run` line with a word `"${other[@]}"`, when
   `nuc gate` runs, then it exits 2, names the line, and runs nothing.
 - [ ] Given a runner with the range words whose array lines differ from the template's by one byte,
@@ -67,6 +69,8 @@ lines land last, in ticket 21.
   runs, then it exits 2.
 - [ ] Given a runner that defines `host_scripts()` after its `source` lines, or sources another
   file for it, when `nuc gate` runs, then it exits 2 and names the line.
+- [ ] Given a runner with the loop and a line `run "Lint lib/host.sh" scripts/check-host-lib.sh`,
+  when `nuc gate` runs, then it reads the line and runs the check.
 - [ ] Given an untracked `scripts/host/github/check-u.sh`, a gitignored `check-i.sh` beside it, a
   `scripts/host/.x/check-h.sh`, a directory `scripts/host/github/check-d.sh`, a link `check-l.sh` to
   a check in the tree, and a `scripts/host/gl` that links to a directory in the tree, when
