@@ -162,7 +162,9 @@ Tests in `tests/hooks.rs`, cited with `Verifies: API-hook-refuses-fixups-for-mai
 
 - that a push of a branch outside `ticket/` and `feat/` that carries a commit `fixup! `,
   `squash! `, or `amend! ` is refused with `[hook/push-fixups:fixup]`, each fixup named;
-- that the same push to a remote named `fork` is refused alike, bounded by `origin/main`;
+- that a push of `fix/x` to a remote named `fork` names a fixup that `refs/remotes/fork/main`
+  already holds and `origin/main` and the local `main` do not, since `origin/main` bounds the
+  commits;
 - that a branch under `ticket/` or `feat/` with the same commits passes;
 - that a deletion, a fixup already on `origin/main`, a body that names `fixup!`, and a subject
   without the blank pass;

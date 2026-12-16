@@ -104,8 +104,9 @@ a closed set of forms.
    - The closed names hold against an edit of the runner, not against an evasion. A name built at
      run time, as `eval "${p}fixups=(main)"` builds one, names no closed name on any line. Nor
      does a name split over a continuation line. A template line moved elsewhere
-     stays a template line, since the rule checks a line, not its place. An example is
-     `ci=("$2" "$3" "$4")` in a function the runner calls. The gate sees none of these.
+     stays a template line, since the rule checks a line, not its place. The rule compares a line
+     with its indentation. So the example is the line `ci=("$2" "$3" "$4")` with the template's
+     six blanks before it, in a function the runner calls. The gate sees none of these.
 3. **The host loop.** `nuc gate` must recognise the host loop by these four lines alone, each
    exactly so, one after the other:
 
