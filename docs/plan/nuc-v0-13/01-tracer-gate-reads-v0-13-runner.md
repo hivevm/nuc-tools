@@ -58,8 +58,10 @@ lines land last, in ticket 21.
   `nuc gate` runs, then it exits 2, names the line, and runs nothing.
 - [ ] Given a runner with the range words whose array lines differ from the template's by one byte,
   or one more line `range_fixups=(main origin/main HEAD)`, `range_base+=(x)`, `ci=(main a b)`,
-  `printf -v range_fixups %s main`, `eval 'range_fixups=(x)'`, or `: "${ci[0]:=main}"`, when
-  `nuc gate` runs, then it exits 2, names the line, and runs nothing.
+  `printf -v range_fixups %s main`, `eval 'range_fixups=(x)'`, `: "${ci[0]:=main}"`, or the
+  template's `ci=("$2" "$3" "$4")` without its six blanks at the top level, when `nuc gate` runs,
+  then it exits 2, names the line, and runs nothing. The last case holds that a line is compared
+  with its indentation.
 - [ ] Given a comment line that names `ci`, the template's `--ci` lines, and a line
   `run "Lint the ci config" scripts/check-ci-config.sh ci`, when `nuc gate` runs, then none makes
   the runner not decided, and the `run` line runs with its argument `ci`.
