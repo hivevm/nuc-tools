@@ -408,6 +408,8 @@ None.
   - another `${…}` word;
   - array lines that differ from the template's, or a runner without its `ci=()`;
   - another line that names a closed name, such as `printf -v range_fixups`;
+  - the template's line `ci=("$2" "$3" "$4")` without its six blanks, at the top level of the
+    runner, since a line is compared with its indentation;
   - a changed line of the loop, and a `scripts/lib/host.sh` that differs;
   - a runner that defines `host_scripts` or sources another file for it;
   - a host script, or a directory of them, whose link leads outside the repository.
