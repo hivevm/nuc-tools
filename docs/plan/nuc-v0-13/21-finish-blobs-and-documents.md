@@ -65,7 +65,8 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   sensor runs as bash, since its entry begins at v0.13.1.
 - [ ] Given the blob-list test, when it runs on `src/gate.blobs`, then it asks each entry for a
   blob exactly between its first and last release. Given a list that lacks a blob in an entry's
-  range, or one with a work-measures line of v0.12.3, then it fails.
+  range, one with a work-measures line of v0.12.3, before its first release, or one with an
+  action-refs line at `scripts/sensor-action-refs.sh` of v0.13.1, after its last, then it fails.
 - [ ] Given the template's tree of v0.13.2, when the parity harness runs `nuc sense rule-load` and
   the bash, then they agree byte for byte.
 - [ ] Given the gate scenarios of v0.13.2, when the parity harness runs them, then `nuc gate` and

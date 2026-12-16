@@ -41,9 +41,11 @@ until ticket 21, so the test checks the fixups entry over a blob list it gives.
   then the check still passes in-process.
 - [ ] Given the test of the gate's table, when it runs, then it holds the new kind to a script
   whose bash passes without arguments, by the cases of `check-fixups.txt` without a pull request.
-- [ ] Given a blob list the test gives, with fixups lines of v0.13.0 and later, when the check of
-  the blob-list test runs over it, then it passes. Given the same list without the line of
-  v0.13.1, or with a fixups line of v0.12.3, then it fails, once for each direction.
+- [ ] Given the check of one entry of the blob-list test, run on the fixups entry over a blob list
+  the test gives and a set of releases it gives, v0.12.3 to v0.13.2: where the list holds a
+  fixups line at each of v0.13.0 to v0.13.2 and none before, then the check passes. Where it
+  lacks the line of v0.13.1, or holds one of v0.12.3, then it fails, once for each direction.
+  The test names this split of the check into one per entry as its change.
 
 ## Read first
 
