@@ -35,6 +35,11 @@ pub const RELEASE: &str = "release";
 /// The reason a subcommand refuses with where an active filter covers a path it would write.
 pub const FILTER: &str = "filter";
 
+/// The reason a subcommand refuses with where the caller's environment names a filter or a diff
+/// driver that the git of `nuc` does not see, but the bash's git would run on the status it decides
+/// on (SEC-repository-commands-neutralized-in-submodules).
+pub const ENVIRONMENT: &str = "environment";
+
 /// The reason a subcommand refuses with where a submodule is checked out, whose own configuration
 /// a git of the subcommand would run in it.
 pub const SUBMODULE: &str = "submodule";

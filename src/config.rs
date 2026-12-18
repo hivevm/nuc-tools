@@ -1,6 +1,6 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-releases-decided-new-hooks-off), and the checks it declares for `nuc gate`
-//! (API-command-line-declares-checks, SEC-gate-runs-declared-commands).
+//! (API-command-line-with-branch, SEC-gate-runs-declared-commands).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the two keys
 //! `minimum`, a string `"X.Y.Z"`, and `rules`, an array of strings that may span lines, and after
@@ -51,7 +51,7 @@ pub struct Config {
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
 /// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
-/// (API-command-line-declares-checks).
+/// (API-command-line-with-branch).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
@@ -103,7 +103,7 @@ pub enum Refusal {
     /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
     /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
     /// that names a path makes the file wrong. Its reason is the unreadable file's
-    /// (API-command-line-declares-checks).
+    /// (API-command-line-with-branch).
     Check(usize, String, bool),
 }
 
@@ -203,7 +203,7 @@ impl Named for HookRule {
 /// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
 /// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
 /// key this `nuc` does not know, refuses it as too old rather than as unreadable
-/// (API-command-line-declares-checks).
+/// (API-command-line-with-branch).
 pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });

@@ -24,7 +24,7 @@ The texts:
     the decision rests on Q-7 and stands;
   - API-hook-contract-runs-gate cites pre-commit and lefthook from memory as well, unverified.
 - From `nuc-v0-13`:
-  - API-command-line-declares-checks, its clause on `nuc measure`: it says that "a breakdown or a
+  - API-command-line-with-branch, its clause on `nuc measure`: it says that "a breakdown or a
     draft it is asked for" stands before the last line `tokens <n>`, and does not name the split
     of `--split`, which ticket 20 added before that line. The hand-off of ticket 20 left it to the
     maintainer;
@@ -35,7 +35,6 @@ The texts:
     - API-releases-decided-from-v0-11 gave way to API-releases-decided-new-hooks-off.
 
     The lines of their accepted text, which no change moves:
-    - API-command-line-declares-checks, lines 97 and 103 (*Decision*);
     - API-hook-contract-runs-gate, lines 179 and 204 (*Decision*) and 285 (*Consequences*);
     - ARCH-rules-hooks-plans-with-findings, line 134 (*Decision*);
     - SEC-gates-switch-per-check, lines 61 and 64 (*Decision*);
@@ -43,6 +42,9 @@ The texts:
     - API-sensors-ported-while-git-only, line 131 (*Decision*).
 
     A citation in a *Context* or among the *Alternatives* tells the history and stays as text.
+- From the revision of 2026-12-12: API-branch-commands-keep-remote-hooks, line 134
+  (*Consequences*), says "Q-7 holds for every command", while Q-7 now excepts the hooks of the
+  remote the claim of `nuc branch` pushes to, which that ADR lets run.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above
@@ -55,7 +57,7 @@ are the ones a reader checks after it, not the whole of its work.
 - [ ] Given the restated SEC-gate-runs-declared-commands and API-hook-contract-runs-gate, when a
   reader reads their *Sources*, then each cited project is linked, and no line says it was
   consulted from memory.
-- [ ] Given the restated API-command-line-declares-checks, when a reader reads its clause on `nuc
+- [ ] Given the restated API-command-line-with-branch, when a reader reads its clause on `nuc
   measure`, then it names the split of the tokens and where it stands.
 - [ ] Given the normalization's commit, when `scripts/check-adr-text.sh` runs, then it passes by
   the commit's `ADR map:` line.
@@ -63,7 +65,7 @@ are the ones a reader checks after it, not the whole of its work.
 ## Read first
 
 - Touches: `docs/adr/SEC-gate-runs-declared-commands.md`,
-  `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-declares-checks.md`,
+  `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-with-branch.md`,
   `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
   `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
   and what the normalization renames

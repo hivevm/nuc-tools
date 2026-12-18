@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-declares-checks API-hook-contract-runs-gate
+//! Verifies: API-command-line-with-branch API-hook-contract-runs-gate
 //! Verifies: API-releases-decided-new-hooks-off
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!

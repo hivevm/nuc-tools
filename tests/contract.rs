@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are compared with the bash sensors by the parity harness.
-//! Verifies: API-command-line-declares-checks, API-sensors-ported-while-git-only, G-9
+//! Verifies: API-command-line-with-branch, API-sensors-ported-while-git-only, G-9
 
 mod support;
 
@@ -384,7 +384,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-declares-checks, API-hook-contract-runs-gate, G-6
+/// Verifies: API-command-line-with-branch, API-hook-contract-runs-gate, G-6
 /// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
 /// Verifies: API-upgrade-by-blob-toml-optional
 #[test]
@@ -5405,7 +5405,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -5435,7 +5435,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-with-branch §8
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5553,7 +5553,7 @@ fn branch_drop_reads_no_attributes_file_the_index_lacks() {
 }
 
 /// A tree whose release has no drop script is not decided.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_drop_refuses_a_release_without_the_script() {
     let merged = support::branch::Merged::new(
@@ -5681,6 +5681,35 @@ fn branch_drop_refuses_a_transport_the_repository_directs() {
     }
 }
 
+/// The refusal of a key of the transport that the repository's own configuration sets names the
+/// key in full, a space in its subsection included.
+/// Verifies: SEC-git-transport-on-users-route
+#[test]
+fn branch_drop_names_a_transport_key_with_a_space_in_full() {
+    let merged = support::branch::Merged::new("branch-spaced", support::branch::RELEASE);
+    merged
+        .checkout
+        .git(&["config", "url.a b.insteadOf", "elsewhere"]);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(
+            "url.a b.insteadof: the local configuration names a command, a rewrite, or a route \
+             of the transport"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/drop:transport]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.head(), "feat/work");
+}
+
 /// A submodule checked out is refused before any step: a status would ask its own git.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
@@ -5757,6 +5786,31 @@ fn branch_drop_refuses_a_filter_that_only_smudges() {
     );
     assert_eq!(merged.rev("HEAD"), head);
     assert!(!canary.exists(), "the filter ran");
+}
+
+/// A filter driver that only smudges is emptied for a step of `nuc branch`, which writes, and
+/// left alone by a status and a hash, which only read: `git::quiet_filters` names it, while
+/// `git::filters` and `git::refuse_filtered_hash` do not count it.
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
+#[test]
+fn a_filter_that_only_smudges_is_quieted_for_a_step_and_left_to_a_status_and_a_hash() {
+    use nuc::shell::git;
+    let repo = Fixture::new("smudge-only-readings");
+    repo.write(".gitattributes", "*.bin filter=s\n")
+        .write("data.bin", "data\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["config", "filter.s.smudge", "cat"]);
+    let quiet = git::quiet_filters(repo.root()).expect("read");
+    assert!(quiet.contains(&"filter.s.smudge=".to_owned()), "{quiet:?}");
+    // The runner's own configuration may name drivers of its own, such as git-lfs's; only the
+    // driver of this repository is decided here.
+    let filters = git::filters(repo.root()).expect("read").expect("decided");
+    assert!(
+        !filters.keys.iter().any(|key| key.starts_with("filter.s."))
+            && !filters.paths.contains(b"data.bin".as_slice()),
+        "{filters:?}"
+    );
+    git::refuse_filtered_hash(repo.root(), &["data.bin"]).expect("not refused");
 }
 
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
@@ -6000,7 +6054,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
 /// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-with-branch §8
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -6042,9 +6096,54 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     );
 }
 
+/// The ends of `nuc branch` that carry no key: a refusal of the script's, exit 1, and a lost claim,
+/// exit 2, whose line opens with the script's label. A refusal before the subcommand runs exits 2
+/// with a line that opens with `nuc:` and no `branch/` key.
+/// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
+/// Verifies: API-command-line-with-branch §8
+#[test]
+fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
+    let (checkout, _remote, _origin) = claim_fixture("branch-no-key");
+    let output = checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with("drop-merged-branch: refused — the checkout is on main"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+
+    checkout.git(&["branch", "ticket/s/01-first"]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        "claim: ticket/s/01-first exists here — another session was first\n"
+    );
+
+    let output = checkout.nuc(&["branch", "claim", "--bogus"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+
+    let dir = std::env::temp_dir().join(format!("nuc-branch-no-repo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    let output = support::cleared(&mut std::process::Command::new(support::NUC))
+        .current_dir(&dir)
+        .args(["branch", "claim", "docs/plan/s/01-first.md"])
+        .output()
+        .expect("nuc runs");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+}
+
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -6619,7 +6718,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -6700,7 +6799,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
@@ -7015,11 +7114,12 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 }
 
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
-/// only `origin/main` brings, and one a commit of the branch adds and a later one deletes.
+/// only `origin/main` brings, also where its driver only smudges, and one a commit of the branch
+/// adds and a later one deletes.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
-    for case in ["brought", "between"] {
+    for case in ["brought", "smudged", "between"] {
         let diverged = support::branch::Diverged::new(
             &format!("branch-ready-{case}"),
             support::branch::RELEASE,
@@ -7027,7 +7127,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
         );
         let (run, canary) = ready_canary(&diverged);
         let checkout = &diverged.checkout;
-        if case == "brought" {
+        if case != "between" {
             checkout.git(&["switch", "-q", "main"]);
             checkout.write(
                 ".gitattributes",
@@ -7044,7 +7144,12 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
             checkout.git(&["rm", "-q", "data.bin"]);
             checkout.git(&["commit", "-q", "-m", "drop data"]);
         }
-        for key in ["clean", "smudge", "process"] {
+        let keys: &[&str] = if case == "smudged" {
+            &["smudge"]
+        } else {
+            &["clean", "smudge", "process"]
+        };
+        for key in keys {
             checkout.git(&["config", &format!("filter.canary.{key}"), &run]);
         }
         let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
@@ -9528,7 +9633,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks, Q-1
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-with-branch, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -9650,7 +9755,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-with-branch
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -9705,7 +9810,7 @@ fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
 
 /// A declared check whose label is that of a line of the runner's list is not decided: `nuc gate`
 /// exits 2 before any check runs.
-/// Verifies: API-command-line-declares-checks
+/// Verifies: API-command-line-with-branch
 #[test]
 fn gate_does_not_decide_a_declared_label_of_the_runner_s_list() {
     let fixture = declared_tree("gate-declared-clash", &table("Stub", &["record"]));
@@ -9886,7 +9991,7 @@ fn newer_hint(release: &str) -> String {
 /// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
 /// the full run of a merge's shim, and the documentation check the commit's shim runs, since
 /// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
-/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-declares-checks
+/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-with-branch
 /// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
@@ -10007,7 +10112,7 @@ fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-declares-checks, API-config-refusals-keyed, Q-1
+/// Verifies: API-command-line-with-branch, API-config-refusals-keyed, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
@@ -10085,7 +10190,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
 /// a `$` matches no declared check, and neither does one in a block, one that goes on, one of a
 /// step with its own `shell:` or `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-runs-declared-commands, API-command-line-declares-checks
+/// Verifies: SEC-gate-runs-declared-commands, API-command-line-with-branch
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -10203,7 +10308,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the runner's list run as before (Q-1).
-/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-declares-checks, Q-1
+/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-with-branch, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");

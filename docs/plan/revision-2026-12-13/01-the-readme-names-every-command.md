@@ -45,7 +45,7 @@ both commands.
 ## Read first
 
 - Touches: `README.md`, `src/shell/mod.rs` (the usage line, read only), `tests/overview.rs`
-- API-command-line-declares-checks, API-branch-commands-keep-remote-hooks,
+- API-command-line-with-branch, API-branch-commands-keep-remote-hooks,
   SEC-git-transport-on-users-route (*Decision*, *Transport*), NUC-documents-are-fixed
 - `README.md`: *Usage* › *Commands*, the line of `nuc upgrade` as the form to copy
 
@@ -56,6 +56,6 @@ both commands.
 ## Mode
 
 with the human: DEV-one-agent-one-ticket allows no unattended work. The stop: where the README's
-wording of exit codes would differ from API-command-line-declares-checks for `nuc branch`, the
+wording of exit codes would differ from API-command-line-with-branch for `nuc branch`, the
 session takes the wording of API-branch-commands-keep-remote-hooks, names the difference under
 ticket 03 of `docs/plan/revision-2026-12-12/`, and decides nothing more of it here.

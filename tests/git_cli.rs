@@ -590,6 +590,28 @@ mod stand_in {
         }
     }
 
+    /// Checks that each step among `calls` that switches, merges, rebases, fetches, or pushes
+    /// leaves the submodules alone: `submodule.recurse` of the repository would have it check one
+    /// out under its own configuration, behind the refusal of a submodule checked out.
+    fn steps_leave_the_submodules_alone(calls: &[Vec<String>]) {
+        let steps: Vec<&Vec<String>> = calls
+            .iter()
+            .filter(|call| {
+                command_of(call).0.is_some_and(|command| {
+                    ["switch", "merge", "rebase", "fetch", "push"].contains(&command)
+                })
+            })
+            .collect();
+        assert!(steps.len() >= 4, "too few steps: {steps:?}");
+        for step in steps {
+            assert!(
+                step.windows(2)
+                    .any(|pair| pair[0] == "-c" && pair[1] == "submodule.recurse=false"),
+                "the step lacks -c submodule.recurse=false: {step:?}"
+            );
+        }
+    }
+
     /// Whether a call allows a transport, a `protocol.<name>.allow` beside `protocol.allow=never`.
     fn allows(call: &[String]) -> bool {
         call.windows(2).any(|pair| {
@@ -647,7 +669,8 @@ mod stand_in {
     /// push of `nuc branch` allow a transport, the scheme of the remote's URL alone, `file` for a
     /// local path, and only they get `SSH_AUTH_SOCK` beside the allowlist. No call gets another
     /// variable of the parent. Where the configuration defines a hook, every call but the one that
-    /// lists them turns it off.
+    /// lists them turns it off. Every step that switches, merges, rebases, fetches, or pushes sets
+    /// `submodule.recurse=false`.
     /// Verifies: SEC-git-transport-on-users-route
     #[test]
     fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
@@ -719,6 +742,7 @@ mod stand_in {
             );
         }
         transport_environments_checked(&envs, &calls);
+        steps_leave_the_submodules_alone(&calls);
         let allowing: Vec<&Vec<String>> = calls.iter().filter(|call| allows(call)).collect();
         let commands: Vec<Option<&str>> = allowing.iter().map(|call| command_of(call).0).collect();
         assert_eq!(

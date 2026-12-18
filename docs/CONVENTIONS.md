@@ -92,25 +92,33 @@ skimmed. The design revision drops what prevented nothing
   hook of `tests/hooks.rs`, for a sensor of `tests/contract.rs`, that shows exit 2.
   Which readings of the bash's tools a port takes from `src/bash.rs` is stated in
   `tests/functional_core.rs`.
-- **A git command a port adds is tried against the repository's own commands** — the author of a
-  port must test each git command the port adds against a repository whose configuration names a
-  command git could run, or that makes git look into a submodule:
-  - a clean filter and a process filter;
-  - a textconv driver;
-  - an external diff;
-  - `diff.submodule`;
-  - a checked-out submodule;
-  - a hook the configuration defines by `hook.<name>.command`;
-  - for a step that writes the working tree, a filter that only smudges;
-  - for a step that merges, a merge driver, `merge.default` included;
-  - for a step that writes a commit, a signing program;
-  - for a fetch or a push, in the clone's own configuration: `core.askPass`, a credential helper,
-    `core.sshCommand`, an upload or receive pack, a URL rewrite, a proxy or a key under `http.`,
-    `core.alternateRefsCommand`, `fetch.bundleURI`, and a maintenance task the fetch would start;
-  - for a push, each place that says where it goes: a `pushurl`, a second `url`, a
-    `pushInsteadOf`, an empty one included, and a remote under `.git/remotes/`.
+- **A git command a port adds is tried against the repository's own commands** — the bait
+  repository of `tests/support/bait.rs` holds each command a repository can name for git to run,
+  and each place git reads attributes from. Each of them writes a canary file. Its list `BAITS`
+  names them: filters, a filter that only smudges, diff drivers and `diff.submodule`, merge drivers
+  and `merge.default`, the template's ADR-index driver, a checked-out submodule and
+  `submodule.recurse`, the hooks of both directories and of `hook.<name>.command`, the signers and
+  `log.showSignature` on a signed commit, the transport's commands and routes, a bundle URI and
+  `core.askPass`, the places a push goes, an alternate store, `attr.tree`, a maintenance, a filter
+  on the path of a conflict, and a driver on a renamed path. A row may also run under an
+  environment that names drivers of its own. A review that finds one more bait adds it there, as
+  one more entry, so that every command meets it.
+  - The table `ROWS` of `tests/isolation.rs` runs every command of `nuc` on that repository. Each
+    row names the arguments and the git state that reach the command's git calls. The author of a
+    port must add a row for each git call the port adds that no row reaches yet. A command,
+    subcommand, sensor, or hook without a row fails `every_command_has_a_row`.
+  - A row may spare bait that the command refuses, to reach the git calls past the refusal. The
+    row that keeps all of it stays beside the one that spares it.
+  - A bait that a command runs is a defect of the command, not a row to adjust.
+  - Some keys `nuc` neutralizes show no canary, since a refusal stands before every state that
+    would run their command. They are `core.askPass`, which a local transport never asks,
+    `diff.submodule` and `submodule.recurse`, which have no submodule to reach in any state a
+    command accepts, the `process=` of `git::filters`, behind the refusal of a stat-dirty path,
+    and `protocol.allow=never`, which only a partial clone reaches. `tests/git_cli.rs` checks that
+    each call carries them, and `tests/contract.rs` holds `diff.submodule`.
 
-  Rounds 1 to 4 of the review of `nuc branch claim` each found one more of the last two kinds.
+  Rounds 1 to 4 of the review of `nuc branch claim` each found one more transport or push bait,
+  and each stood in that command's tests alone until the fixture held them.
 
   For a step that writes the working tree, git reads attributes from more places than a checked
   tree shows. Examples are an ignored or untracked `.gitattributes`, one in a nested repository, and
@@ -119,12 +127,13 @@ skimmed. The design revision drops what prevented nothing
   SEC-branch-merges-through-own-driver decides so. Rounds 3 to 6 of the review of
   `nuc branch ready` each found one more such place before the step did so.
 
-  The test must run the command in every form the port calls it, a range of commits and the working
-  tree alike. The list of neutralized keys guards only a key whose name is fixed
+  The rows must run the command in every form the port calls it, a range of commits and the
+  working tree alike. The list of neutralized keys guards only a key whose name is fixed
   (SEC-git-transport-on-users-route). A driver's name changes from repository to repository, so
-  only such a test sees a command run under it (Q-7). For a sensor, the stand-in test of
-  `tests/git_cli.rs` is that test for everything but a checked-out submodule. The author of a port
-  must add each form of a sensor the port adds to the runs of that test.
+  only such a run sees a command run under it (Q-7). For a sensor, the stand-in test of
+  `tests/git_cli.rs` also checks the flags of every diff, which a refusal before the diff hides from
+  a canary. The author of a port must add each form of a sensor the port adds to the runs of that
+  test too.
 - **A check's cases are a table** — a new or changed check writes its cases into a table under
   `scripts/fixtures/` before its code, and its self-test reads the table, so a port of the
   checks is held to the same cases. A case expects a key, a rule identifier and a reason word that

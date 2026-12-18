@@ -142,7 +142,7 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`
   where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-declares-checks, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-with-branch, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
@@ -291,11 +291,12 @@ golden path and the test pattern an agent copies from are named here.
   `branch/<name>:<reason>`. `shell::branch` reads `nuc.toml` and the README's release line,
   implements the trait through git, and prints what the core returns; only it takes a step
   ([ARCH-branch-cores-act-through-shell](adr/ARCH-branch-cores-act-through-shell.md)). Every call
-  runs with the hooks path at the null device. A subcommand refuses a submodule checked out and a
-  path under an active filter before the step that would write it. Each step that writes the
-  working tree reads its attributes from one commit, through git's `--attr-source`, so that the
-  checks read the attributes the step applies, and runs no filter driver. Only the fetches and the
-  claim's push reach a remote, with the scheme of the remote's URL alone allowed. Before each,
+  runs with the hooks path at the null device. A subcommand refuses a submodule checked out, a
+  driver the caller's environment names, and a path under an active filter before the step that
+  would write it. Each step that writes the working tree reads its attributes from one commit,
+  through git's `--attr-source`, so that the checks read the attributes the step applies, and runs
+  no filter driver. Only the fetches and the claim's push reach a remote, with the scheme of the
+  remote's URL alone allowed. Before each,
   `shell::git` refuses a transport the user's configuration does not set alone. From any scope, it
   refuses a remote helper or a `remote.<name>.vcs`, and a URL that a rewrite, global ones
   included, turns into another. From the clone's own configuration, it refuses a credential
@@ -532,13 +533,14 @@ golden path and the test pattern an agent copies from are named here.
   `tests/functional_core.rs` holds the shape, and inside the shell lets only the functions
   `tests/functional_core.guarded` names read, list, or resolve a path and only those
   `tests/functional_core.writers` names write. `tests/overview.rs` fails on a module of the crate
-  this overview does not name. `tests/isolation.rs` runs `nuc check` on a tree of bait and without
-  the network (Q-7, Q-11), and `nuc upgrade` against a filter and a textconv driver of the
-  repository, the paths its guards refuse, a decoy in the environment, a canary token, and a README
-  or a `nuc.toml` that links out, and without the network (Q-7 to Q-12); the fixtures of `nuc
-  upgrade`, a template repository with an annotated tag per release and a project derived from it,
-  are built by `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract
-  and the rule IDs that stay (G-6). `tests/hooks.rs` runs the shims through git with the built `nuc`
+  this overview does not name. `tests/isolation.rs` runs every command of `nuc`, by a table of rows
+  that a command without one fails, on the bait repository `tests/support/bait.rs` builds (Q-7),
+  `nuc check` without the network (Q-11), and `nuc upgrade` against the paths its guards refuse,
+  a decoy in the environment, a canary token, and a README or a `nuc.toml` that links out, and
+  without the network (Q-7 to Q-12); the fixtures of `nuc upgrade`, a template repository with an
+  annotated tag per release and a project derived from it, are built by
+  `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract and the
+  rule IDs that stay (G-6). `tests/hooks.rs` runs the shims through git with the built `nuc`
   or a stand-in, and calls `nuc hook` directly for every shim, on every platform of Q-4 (G-2, G-3,
   G-5, Q-1, Q-7 to Q-11); it holds the released 0.2.2 shim of `pre-commit` by its copy
   `tests/shims/pre-commit.v0-2-2`. The tests of `nuc gate` in `tests/contract.rs` and
@@ -657,9 +659,10 @@ keeps no state.
 names, read `nuc.toml` as `nuc check` does and the README's release line, and refuse a release
 whose script they do not act as. The core then asks and steps in its script's order: a detached
 `HEAD`, `main`, a merge or a rebase in progress, and a tree that is not clean are refused as the
-script refuses them, exit 1; a checked-out submodule and a path under an active filter are not
-decided, exit 2, before the status. Then it fetches `origin`, the one call that reaches a remote;
-a transport the user's configuration does not set alone is not decided, exit 2, before the fetch.
+script refuses them, exit 1; a checked-out submodule, a driver the caller's environment names,
+and a path under an active filter are not decided, exit 2, before the status. Then it fetches
+`origin`, the one call that reaches a remote; a transport the user's configuration does not set
+alone is not decided, exit 2, before the fetch.
 `drop` refuses a branch `origin/main` lacks, switches to `main`, takes up `origin/main` by a
 fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit `origin/main`
 lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses

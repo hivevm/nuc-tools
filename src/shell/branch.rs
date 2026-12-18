@@ -174,6 +174,10 @@ impl BranchRepo<'_> {
             .is_some())
     }
 
+    fn environment(&self) -> Result<Option<String>, Refusal> {
+        git::environment_driver(self.root).map_err(self.refusal(GIT))
+    }
+
     fn submodule(&self) -> Result<Option<String>, Refusal> {
         Ok(git::checked_out_submodule(self.root)
             .map_err(self.refusal(GIT))?
@@ -185,7 +189,7 @@ impl BranchRepo<'_> {
         if targets.is_empty() {
             let tracked =
                 git::run_bytes(self.root, &["ls-files", "-z"]).map_err(self.refusal(GIT))?;
-            return Ok(git::first_filtered(self.root, &tracked, None)
+            return Ok(git::first_filtered(self.root, &tracked, None, git::READS)
                 .map_err(self.refusal(GIT))?
                 .map(spelled));
         }
@@ -195,7 +199,7 @@ impl BranchRepo<'_> {
         revs.extend(targets);
         let paths = self.paths_of(&revs, &[])?;
         let source = targets.last().copied();
-        Ok(git::first_filtered(self.root, &paths, source)
+        Ok(git::first_filtered(self.root, &paths, source, git::WRITES)
             .map_err(self.refusal(GIT))?
             .map(spelled))
     }
@@ -314,6 +318,9 @@ impl drop::Repo for BranchRepo<'_> {
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::submodule(self)
     }
+    fn environment(&mut self) -> Result<Option<String>, Refusal> {
+        BranchRepo::environment(self)
+    }
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal> {
         BranchRepo::filtered(self, targets)
     }
@@ -366,14 +373,19 @@ impl ready::Repo for BranchRepo<'_> {
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::submodule(self)
     }
+    fn environment(&mut self) -> Result<Option<String>, Refusal> {
+        BranchRepo::environment(self)
+    }
     fn filtered(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::filtered(self, &[])
     }
     fn rewritten(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal> {
         let paths = self.rebased(base, onto)?;
-        Ok(git::first_filtered(self.root, &paths, Some(onto))
-            .map_err(self.refusal(GIT))?
-            .map(|path| String::from_utf8_lossy(&path).into_owned()))
+        Ok(
+            git::first_filtered(self.root, &paths, Some(onto), git::WRITES)
+                .map_err(self.refusal(GIT))?
+                .map(|path| String::from_utf8_lossy(&path).into_owned()),
+        )
     }
     fn clean(&mut self) -> Result<bool, Refusal> {
         BranchRepo::clean(self)

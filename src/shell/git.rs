@@ -148,21 +148,228 @@ pub fn transport_quiet(repo: &Path, scheme: &str, args: &[&str]) -> Result<bool,
 /// them, as `git config --get-regexp` matches them, lower-cased.
 const TRANSPORT_KEYS: &str = r"^(credential\.(.*\.)?helper|core\.sshcommand|ssh\.variant|http\..*|remote\..*\.(uploadpack|receivepack|vcs|proxy)|url\..*\.(pushinsteadof|insteadof))$";
 
-/// The scope and the key of each entry of the configuration whose key `pattern` matches, as
-/// `git config --show-scope --get-regexp` lists them, the key lower-cased.
-fn scoped_keys(repo: &Path, pattern: &str) -> Result<Vec<(String, String)>, String> {
-    // `<scope> TAB <key> SP <value>` for each key; none, and exit 1, where none is set.
-    let (code, out) =
-        status_and_output(repo, &["config", "--show-scope", "--get-regexp", pattern])?;
+/// An entry of git's configuration, as `git config -z --get-regexp` lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Entry {
+    /// The scope `--show-scope` names, such as `local` or `global`; empty without it.
+    scope: String,
+    /// The key, its section and variable lower-cased, as git writes it.
+    key: Vec<u8>,
+    /// The value; none where the key has none, as a bare boolean, or where `--name-only` asks for
+    /// none.
+    value: Option<Vec<u8>>,
+}
+
+impl Entry {
+    /// The value, empty where the key has none.
+    fn text(&self) -> &[u8] {
+        self.value.as_deref().unwrap_or_default()
+    }
+}
+
+/// The entries of the output of `git config -z --get-regexp`, in the order git lists them:
+/// `<key> LF <value> NUL` each, the key alone where it has no value, each led by `<scope> NUL`
+/// where `scoped` says `--show-scope` asked for it. The one reading of that output: a key may hold
+/// a space and a value a newline, so the entries are read by their NULs, and a key ends at its
+/// first LF, which no key holds.
+fn config_entries(out: &[u8], scoped: bool) -> Vec<Entry> {
+    let fields: Vec<&[u8]> = out.split(|&b| b == 0).collect();
+    fields
+        .chunks_exact(if scoped { 2 } else { 1 })
+        .filter_map(|chunk| {
+            let (entry, scope) = chunk.split_last()?;
+            if entry.is_empty() {
+                return None;
+            }
+            let (key, value) = match entry.iter().position(|&b| b == b'\n') {
+                Some(at) => (&entry[..at], Some(entry[at + 1..].to_vec())),
+                None => (&entry[..], None),
+            };
+            Some(Entry {
+                scope: String::from_utf8_lossy(scope.first().copied().unwrap_or_default())
+                    .into_owned(),
+                key: key.to_vec(),
+                value,
+            })
+        })
+        .collect()
+}
+
+/// The entries of the configuration whose key `pattern` matches, as `git config -z
+/// --get-regexp` lists them, each with its scope where `scoped` says so; none, where git exits 1
+/// for a pattern no key matches.
+fn config_regexp(repo: &Path, pattern: &str, scoped: bool) -> Result<Vec<Entry>, String> {
+    let mut args = vec!["config", "-z"];
+    if scoped {
+        args.push("--show-scope");
+    }
+    args.extend(["--get-regexp", pattern]);
+    let (code, out) = status_and_output(repo, &args)?;
     if code > 1 {
         return Err("git config --get-regexp failed".to_owned());
     }
-    Ok(String::from_utf8_lossy(&out)
-        .lines()
-        .map(|line| {
-            let (scope, rest) = line.split_once('\t').unwrap_or(("", line));
-            let key = rest.split(' ').next().unwrap_or_default();
-            (scope.to_owned(), key.to_owned())
+    Ok(config_entries(&out, scoped))
+}
+
+/// A driver an entry of the configuration names a command of, by its key
+/// `<kind>.<name>.<command>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Driver<'e> {
+    /// The driver's name, between the first and the last dot of the key.
+    name: &'e [u8],
+    /// The variable after the last dot, the command the entry gives the driver.
+    command: &'e [u8],
+    /// The entry's value; none where the key has none.
+    value: Option<&'e [u8]>,
+}
+
+/// The drivers of `kind`, the section of the key, such as `filter`, `diff`, or `merge`, that an
+/// entry of `entries` gives one of `commands`, in the order of the entries. The one reading of
+/// git's configured drivers: each caller names the commands that make a driver count for it.
+fn drivers<'e>(entries: &'e [Entry], kind: &str, commands: &[&str]) -> Vec<Driver<'e>> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let rest = entry
+                .key
+                .strip_prefix(kind.as_bytes())?
+                .strip_prefix(b".")?;
+            let dot = rest.iter().rposition(|&b| b == b'.')?;
+            let (name, command) = (&rest[..dot], &rest[dot + 1..]);
+            commands
+                .iter()
+                .any(|counted| counted.as_bytes() == command)
+                .then_some(Driver {
+                    name,
+                    command,
+                    value: entry.value.as_deref(),
+                })
+        })
+        .collect()
+}
+
+/// The commands of a filter driver git runs to read a file of the working tree, for a status or
+/// a hash.
+pub const READS: &[&str] = &["clean", "process"];
+
+/// The commands of a filter driver git runs for a step that writes a file of the working tree as
+/// well as reads one: `smudge` among them.
+pub const WRITES: &[&str] = &["clean", "smudge", "process"];
+
+/// The filter drivers git may run, of `entries` of the configuration, for `commands`, [`READS`] or
+/// [`WRITES`]: those that any entry gives one of them, not empty. An entry that empties one later
+/// leaves it active, the side that never passes.
+fn filter_drivers(entries: &[Entry], commands: &[&str]) -> std::collections::BTreeSet<Vec<u8>> {
+    drivers(entries, "filter", commands)
+        .into_iter()
+        .filter(|driver| !driver.value.unwrap_or_default().is_empty())
+        .map(|driver| driver.name.to_vec())
+        .collect()
+}
+
+/// The filter drivers of the repository's configuration git may run for `commands`, as
+/// [`filter_drivers`] reads them.
+pub fn active_filters(
+    root: &Path,
+    commands: &[&str],
+) -> Result<std::collections::BTreeSet<Vec<u8>>, String> {
+    Ok(filter_drivers(
+        &config_regexp(root, r"^filter\.", false)?,
+        commands,
+    ))
+}
+
+/// What of the configuration changes what the bash's porcelain diff compares, where `nuc`'s,
+/// under `--no-textconv`, `--no-ext-diff`, and `diff.submodule=short`, compares the raw bytes.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct DiffDrivers {
+    /// The drivers any entry gives a `textconv`.
+    pub textconv: std::collections::BTreeSet<Vec<u8>>,
+    /// The drivers any entry gives a `command`.
+    pub command: std::collections::BTreeSet<Vec<u8>>,
+    /// Whether an entry sets `diff.external`.
+    pub external: bool,
+    /// Whether an entry sets `diff.submodule` to `diff` or `log`, which prints a submodule's hunks.
+    pub submodule: bool,
+}
+
+impl DiffDrivers {
+    /// Whether a path's hunks can read otherwise than its raw bytes: a driver is active, or
+    /// `diff.external` set.
+    pub fn any(&self) -> bool {
+        self.external || !self.textconv.is_empty() || !self.command.is_empty()
+    }
+}
+
+/// The diff drivers of `entries` of the configuration, `git config -z --get-regexp '^diff\.'`.
+/// The `diff.submodule=short` that `nuc` sets itself with `-c` is among them, and reads as no
+/// driver. A command set empty counts too: git runs it and fails, and the bash can report as
+/// though the diff were empty, so its report is not decided either.
+fn diff_drivers(entries: &[Entry]) -> DiffDrivers {
+    let mut found = DiffDrivers::default();
+    for entry in entries {
+        match entry.key.as_slice() {
+            b"diff.external" => found.external = true,
+            b"diff.submodule" => {
+                found.submodule |= entry.text() == b"diff" || entry.text() == b"log";
+            }
+            _ => {}
+        }
+    }
+    for driver in drivers(entries, "diff", &["textconv", "command"]) {
+        match driver.command {
+            b"textconv" => found.textconv.insert(driver.name.to_vec()),
+            _ => found.command.insert(driver.name.to_vec()),
+        };
+    }
+    found
+}
+
+/// The diff drivers of the repository's configuration, as [`diff_drivers`] reads them
+/// (SEC-repository-commands-neutralized-in-submodules).
+pub fn configured_diff_drivers(root: &Path) -> Result<DiffDrivers, String> {
+    Ok(diff_drivers(&config_regexp(root, r"^diff\.", false)?))
+}
+
+/// An attribute of a path, as `git check-attr -z` tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Attribute<'a> {
+    /// The path, as git was given it.
+    pub path: &'a [u8],
+    /// The attribute's name, such as `filter`.
+    pub name: &'a [u8],
+    /// The value git prints for it: `set`, `unset`, `unspecified`, or the value given.
+    pub value: &'a [u8],
+}
+
+/// The attributes of the output of `git check-attr -z`, `<path> NUL <attribute> NUL <value> NUL`
+/// each, in the order git tells them. The one reading of that output, and the one rule for its
+/// values: git prints `set` both for an attribute set bare, which names no driver, and for a
+/// driver named `set`, as it prints `unspecified` and `unset` both for none and for a driver of
+/// that name. A caller reads the value as the name of a driver, so that a path counts as under a
+/// driver where one of that name counts, the side that never passes. `Tree::hash_files` reads it
+/// so too, and refuses every value but `unspecified` and `unset` besides, whatever the
+/// configuration.
+pub fn attributes(out: &[u8]) -> Vec<Attribute<'_>> {
+    let fields: Vec<&[u8]> = out.split(|&b| b == 0).collect();
+    fields
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|&[path, name, value]| Attribute { path, name, value })
+        .collect()
+}
+
+/// The scope and the key of each entry of the configuration whose key `pattern` matches, as
+/// `git config --show-scope --get-regexp` lists them, the key lower-cased and whole.
+fn scoped_keys(repo: &Path, pattern: &str) -> Result<Vec<(String, String)>, String> {
+    Ok(config_regexp(repo, pattern, true)?
+        .into_iter()
+        .map(|entry| {
+            (
+                entry.scope,
+                String::from_utf8_lossy(&entry.key).into_owned(),
+            )
         })
         .collect())
 }
@@ -193,14 +400,8 @@ pub fn local_key(repo: &Path, pattern: &str) -> Result<Option<String>, String> {
 /// system or global configuration is the user's, and stays in effect, also where a global
 /// `includeIf` pulls it from a file in the working tree: the user chose to include it.
 pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>, String> {
-    for (scope, key) in scoped_keys(repo, TRANSPORT_KEYS)? {
-        if own_scope(&scope) || key == format!("remote.{remote}.vcs") {
-            return Ok(Err(format!(
-                "{key}: the {scope} configuration names a command, a rewrite, or a route of the \
-                 transport, which nuc does not take; only the system and global configuration's \
-                 stay in effect"
-            )));
-        }
+    if let Some(why) = directed(&scoped_keys(repo, TRANSPORT_KEYS)?, remote) {
+        return Ok(Err(why));
     }
     // A protocol the repository's own configuration allows would undo the `protocol.allow=never`
     // of every call; nuc's own `-c` keys are of the command's scope.
@@ -223,6 +424,27 @@ pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>
     };
     let resolved = run(repo, &["ls-remote", "--get-url", remote])?;
     let resolved = resolved.trim_end_matches(['\n', '\r']);
+    // A remote git knows by no url key may take its URL from a file of the git directory, under
+    // `remotes/` or `branches/`: its URL is the file's, not a rewrite of its name. git reads such
+    // a file only for a name that is no path, as its `valid_remote_nick` holds: none with a
+    // directory separator, and neither `.` nor `..`. A test of existence at the path git gives
+    // reads nothing.
+    let nick = !remote.contains(['/', '\\']) && remote != "." && remote != "..";
+    if named == remote && nick {
+        for dir in ["remotes", "branches"] {
+            let path = run(
+                repo,
+                &["rev-parse", "--git-path", &format!("{dir}/{remote}")],
+            )?;
+            let path = path.trim_end_matches(['\n', '\r']);
+            if repo.join(path).is_file() {
+                return Ok(Err(format!(
+                    "{remote}: a remote the file {path} defines, whose URL '{resolved}' nuc does \
+                     not take from the git directory"
+                )));
+            }
+        }
+    }
     if configured.trim_end() != resolved {
         return Ok(Err(format!(
             "{named}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \
@@ -232,6 +454,21 @@ pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>
         )));
     }
     Ok(Ok(resolved.to_owned()))
+}
+
+/// Why the keys of the transport, `(scope, key)` as [`scoped_keys`] reads them, keep nuc from
+/// taking the transport of `remote`: a key of the repository's own configuration, or the remote's
+/// `vcs` from any scope. None where none does.
+fn directed(keys: &[(String, String)], remote: &str) -> Option<String> {
+    keys.iter()
+        .find(|(scope, key)| own_scope(scope) || *key == format!("remote.{remote}.vcs"))
+        .map(|(scope, key)| {
+            format!(
+                "{key}: the {scope} configuration names a command, a rewrite, or a route of the \
+                 transport, which nuc does not take; only the system and global configuration's \
+                 stay in effect"
+            )
+        })
 }
 
 /// Whether the git command exits 0, run with its standard output and error passed on.
@@ -286,22 +523,12 @@ pub fn push_refusal(repo: &Path, remote: &str, url: &str) -> Result<Option<Strin
         }
         return Ok(None);
     }
-    // `<key> LF <value> NUL` for each key, the key alone where it has no value; none, and exit 1,
-    // where none is set. A base may hold a space, so the entries are read by their NULs.
-    let (code, out) = status_and_output(
-        repo,
-        &["config", "-z", "--get-regexp", r"^url\..*\.pushinsteadof$"],
-    )?;
-    if code > 1 {
-        return Err("git config --get-regexp failed".to_owned());
-    }
-    for entry in out.split(|&b| b == 0).filter(|entry| !entry.is_empty()) {
-        let entry = String::from_utf8_lossy(entry);
+    for entry in config_regexp(repo, r"^url\..*\.pushinsteadof$", false)? {
         // An empty prefix, or none, is the start of every URL, as git matches it.
-        let (key, prefix) = entry.split_once('\n').unwrap_or((&entry, ""));
-        if remote.starts_with(prefix) {
+        if remote.starts_with(String::from_utf8_lossy(entry.text()).as_ref()) {
             return Ok(Some(format!(
-                "{key}: rewrites the push to '{remote}', which nuc does not follow"
+                "{}: rewrites the push to '{remote}', which nuc does not follow",
+                String::from_utf8_lossy(&entry.key)
             )));
         }
     }
@@ -361,8 +588,9 @@ fn configured_hooks(repo: &Path, blocks: bool) -> Result<Vec<String>, String> {
         ));
     }
     let mut names = Vec::new();
-    for key in output.stdout.split(|&b| b == 0) {
-        let Some(name) = key
+    for entry in config_entries(&output.stdout, false) {
+        let Some(name) = entry
+            .key
             .strip_prefix(b"hook.")
             .and_then(|rest| rest.strip_suffix(b".command"))
         else {
@@ -452,41 +680,13 @@ pub fn attr_source(root: &Path, rev: &str) -> Result<String, String> {
     ))
 }
 
-/// The filter drivers a step of `nuc branch` may run as it writes or hashes a file: those any
-/// entry of the configuration gives a `clean`, `smudge`, or `process` command that is not empty.
-fn writing_filters(root: &Path) -> Result<std::collections::BTreeSet<Vec<u8>>, String> {
-    // `<key> LF <value> NUL` for each key; none, and exit 1, where the configuration has none.
-    let (code, config) = status_and_output(root, &["config", "-z", "--get-regexp", r"^filter\."])?;
-    if code > 1 {
-        return Err("git config --get-regexp failed".to_owned());
-    }
-    let mut active = std::collections::BTreeSet::new();
-    for entry in config.split(|&b| b == 0).filter(|e| !e.is_empty()) {
-        let Some(at) = entry.iter().position(|&b| b == b'\n') else {
-            continue;
-        };
-        let (key, value) = (&entry[..at], &entry[at + 1..]);
-        let Some(rest) = key.strip_prefix(b"filter.") else {
-            continue;
-        };
-        let Some(dot) = rest.iter().rposition(|&b| b == b'.') else {
-            continue;
-        };
-        let (name, variable) = (&rest[..dot], &rest[dot + 1..]);
-        if matches!(variable, b"clean" | b"smudge" | b"process") && !value.is_empty() {
-            active.insert(name.to_vec());
-        }
-    }
-    Ok(active)
-}
-
 /// The keys a step of `nuc branch` sets so that no filter driver runs, each emptied and not
 /// required: a path the checks before it found under none may still be one only the step names,
 /// such as the path merge-ort moves a side of a conflict to (Q-7). A driver whose name holds a
 /// `=`, which `-c` would split there, or is no UTF-8, is not decided.
 pub fn quiet_filters(root: &Path) -> Result<Vec<String>, String> {
     let mut keys = Vec::new();
-    for name in writing_filters(root)? {
+    for name in active_filters(root, WRITES)? {
         let Some(name) = String::from_utf8(name.clone())
             .ok()
             .filter(|name| !name.contains('='))
@@ -551,18 +751,14 @@ fn refuse_promisor(repo: &Path) -> Result<(), String> {
     let output = bare(repo, false)
         .args([
             "config",
+            "-z",
             "--get-regexp",
             r"^(extensions\.partialclone|remote\..*\.promisor)$",
         ])
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("git could not be run ({e}) — install git and put it on the PATH"))?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let promisor = text.lines().any(|line| {
-        let (key, value) = line.split_once(' ').unwrap_or((line, ""));
-        key == "extensions.partialclone" || value.trim() != "false"
-    });
-    if promisor {
+    if names_promisor(&config_entries(&output.stdout, false)) {
         let (x, y, z) = NO_LAZY_FETCH;
         return Err(format!(
             "{}: a partial clone, whose objects this git would fetch through a transport the \
@@ -573,6 +769,16 @@ fn refuse_promisor(repo: &Path) -> Result<(), String> {
     }
     asked.push(repo.to_path_buf());
     Ok(())
+}
+
+/// Whether `entries` of `extensions.partialclone` and `remote.<name>.promisor` make the repository
+/// a partial clone: the first set at all, or the second set to anything but `false`, a key without
+/// a value among them.
+fn names_promisor(entries: &[Entry]) -> bool {
+    entries.iter().any(|entry| {
+        entry.key == b"extensions.partialclone"
+            || String::from_utf8_lossy(entry.text()).trim() != "false"
+    })
 }
 
 /// The variables that hand git configuration on, or move where git reads it: what `git -c` sets,
@@ -637,34 +843,12 @@ fn ask_environment(repo: &Path) -> Result<Option<String>, String> {
             "{names}: a git configuration of the environment that git cannot read"
         )));
     };
-    let mut seen = ours.clone();
-    for (key, value) in &theirs {
-        if let Some(at) = seen
-            .iter()
-            .position(|entry| entry == &(key.clone(), value.clone()))
-        {
-            seen.remove(at);
-            continue;
-        }
-        if names_driver(key) {
-            return Ok(Some(format!(
-                "{}: configured by {names} in the environment, which the bash's git reads and \
-                 nuc's does not",
-                String::from_utf8_lossy(key)
-            )));
-        }
-    }
-    // A filter nuc's git sees that the caller's variables take away: the bash's git hashes raw
-    // where nuc's runs the filter. A diff driver taken away changes no answer, since nuc's diffs
-    // run none.
-    if let Some((key, _)) = seen
-        .iter()
-        .find(|(key, _)| key.starts_with(b"filter.") && names_driver(key))
-    {
+    if let Some((key, added)) = changed_driver(&ours, &theirs) {
+        let how = if added { "configured" } else { "taken away" };
         return Ok(Some(format!(
-            "{}: taken away by {names} in the environment, which the bash's git reads and nuc's \
-             does not",
-            String::from_utf8_lossy(key)
+            "{}: {how} by {names} in the environment, which the bash's git reads and nuc's does \
+             not",
+            String::from_utf8_lossy(&key)
         )));
     }
     let tracked = run_bytes(repo, &["ls-files", "-z"])?;
@@ -676,6 +860,30 @@ fn ask_environment(repo: &Path) -> Result<Option<String>, String> {
         )));
     }
     Ok(None)
+}
+
+/// The first key of a driver that the caller's configuration, `theirs`, changes against nuc's,
+/// `ours`, with whether `theirs` adds it: an entry, by its key and value, that only `theirs` lists
+/// and that names a driver; else a filter's entry that only `ours` lists. The bash's git hashes raw
+/// where nuc's runs a filter taken away; a diff driver taken away changes no answer, since nuc's
+/// diffs run none.
+fn changed_driver(ours: &[Entry], theirs: &[Entry]) -> Option<(Vec<u8>, bool)> {
+    let mut seen = ours.to_vec();
+    for entry in theirs {
+        if let Some(at) = seen
+            .iter()
+            .position(|known| known.key == entry.key && known.text() == entry.text())
+        {
+            seen.remove(at);
+            continue;
+        }
+        if names_driver(&entry.key) {
+            return Some((entry.key.clone(), true));
+        }
+    }
+    seen.iter()
+        .find(|entry| entry.key.starts_with(b"filter.") && names_driver(&entry.key))
+        .map(|entry| (entry.key.clone(), false))
 }
 
 /// The variables of [`CONFIGURING`] and the entries of `GIT_CONFIG_COUNT` the caller set.
@@ -711,9 +919,6 @@ pub fn attributes_under_caller(
     with_input(git, &args, input).map(Some)
 }
 
-/// Entries of git's configuration, `(key, value)` in the order git lists them.
-type Entries = Vec<(Vec<u8>, Vec<u8>)>;
-
 /// Whether a configuration key names a command git runs on a diff, a filtered file, or a hash of
 /// the working tree, as git writes the key, its section and variable in lower case.
 fn names_driver(key: &[u8]) -> bool {
@@ -723,13 +928,13 @@ fn names_driver(key: &[u8]) -> bool {
     key.starts_with(b"diff.") && (key.ends_with(b".textconv") || key.ends_with(b".command"))
 }
 
-/// The entries of git's configuration that name a filter or a diff driver, `(key, value)` in
-/// the order git lists them, read under the cleared environment and the variables of `carried`;
+/// The entries of git's configuration that name a filter or a diff driver, in the order git lists
+/// them, read under the cleared environment and the variables of `carried`;
 /// none where git cannot read it.
 fn configured(
     repo: &Path,
     carried: &[(std::ffi::OsString, std::ffi::OsString)],
-) -> Result<Option<Entries>, String> {
+) -> Result<Option<Vec<Entry>>, String> {
     let mut git = bare(repo, blocks_lazy_fetch()?);
     git.envs(carried.iter().map(|(name, value)| (name, value)));
     git.args(["config", "-z", "--get-regexp", r"^(filter\.|diff\.)"])
@@ -742,17 +947,7 @@ fn configured(
         _ if carried.is_empty() => return Err(failure(&["config"], &output.stderr)),
         _ => return Ok(None),
     }
-    // `<key> LF <value> NUL` an entry.
-    let entries = output
-        .stdout
-        .split(|&b| b == 0)
-        .filter(|entry| !entry.is_empty())
-        .map(|entry| match entry.iter().position(|&b| b == b'\n') {
-            Some(at) => (entry[..at].to_vec(), entry[at + 1..].to_vec()),
-            None => (entry.to_vec(), Vec::new()),
-        })
-        .collect();
-    Ok(Some(entries))
+    Ok(Some(config_entries(&output.stdout, false)))
 }
 
 /// Not decided where git tells a `filter` or `diff` attribute of one of `paths` otherwise under the
@@ -809,49 +1004,58 @@ pub fn attributed_under_caller(
 fn attributed_driver(
     repo: &Path,
     carried: &[(std::ffi::OsString, std::ffi::OsString)],
-    ours_config: &Entries,
-    theirs: &Entries,
+    ours_config: &[Entry],
+    theirs: &[Entry],
     tracked: &[u8],
 ) -> Result<Option<Vec<u8>>, String> {
     if tracked.is_empty() {
         return Ok(None);
     }
-    let attributes = |carried: &[(std::ffi::OsString, std::ffi::OsString)]| {
+    let told = |carried: &[(std::ffi::OsString, std::ffi::OsString)]| {
         let mut git = bare(repo, blocks_lazy_fetch()?);
         git.envs(carried.iter().map(|(name, value)| (name, value)));
         let args = ["check-attr", "-z", "--stdin", "filter", "diff"];
         git.args(args);
         with_input(git, &args, tracked)
     };
-    let ours = attributes(&[])?;
-    let theirs_attributes = attributes(carried)?;
-    // `<path> NUL <attribute> NUL <value> NUL` for each path and attribute, in the order given.
-    let ours: Vec<&[u8]> = ours.split(|&b| b == 0).collect();
-    let mine: Vec<&[u8]> = theirs_attributes.split(|&b| b == 0).collect();
-    for (our, their) in ours.chunks(3).zip(mine.chunks(3)) {
-        let ([_, _, our_value], [path, attribute, value]) = (our, their) else {
-            continue;
-        };
-        if our_value == value {
+    let ours = told(&[])?;
+    let theirs_told = told(carried)?;
+    Ok(differently_attributed(
+        ours_config,
+        &attributes(&ours),
+        theirs,
+        &attributes(&theirs_told),
+    ))
+}
+
+/// The first path whose `filter` or `diff` attribute `theirs_told` tells otherwise than
+/// `ours_told`, where either value names a driver that its side's configuration gives a command:
+/// `clean` or `process` for a filter, `textconv` or `command` for a diff, an empty one included.
+fn differently_attributed(
+    ours: &[Entry],
+    ours_told: &[Attribute<'_>],
+    theirs: &[Entry],
+    theirs_told: &[Attribute<'_>],
+) -> Option<Vec<u8>> {
+    for (our, their) in ours_told.iter().zip(theirs_told) {
+        if our.value == their.value {
             continue;
         }
-        let variables: &[&[u8]] = match *attribute {
-            b"filter" => &[b"clean", b"process"],
-            b"diff" => &[b"textconv", b"command"],
+        let (kind, commands) = match their.name {
+            b"filter" => ("filter", READS),
+            b"diff" => ("diff", &["textconv", "command"][..]),
             _ => continue,
         };
-        let names = |config: &Entries, value: &[u8]| {
-            config.iter().any(|(key, _)| {
-                variables
-                    .iter()
-                    .any(|variable| *key == [&attribute[..], b".", value, b".", variable].concat())
-            })
+        let names = |config: &[Entry], value: &[u8]| {
+            drivers(config, kind, commands)
+                .iter()
+                .any(|driver| driver.name == value)
         };
-        if names(theirs, value) || names(ours_config, our_value) {
-            return Ok(Some(path.to_vec()));
+        if names(theirs, their.value) || names(ours, our.value) {
+            return Some(their.path.to_vec());
         }
     }
-    Ok(None)
+    None
 }
 
 /// The active filters of the repository: the keys that keep git from running one, and the tracked
@@ -870,12 +1074,10 @@ pub struct Filters {
 /// `required` off, so that git does not fail for want of either (Q-7). A driver no entry makes
 /// active runs no command and is left as the bash's git reads it. An active driver whose name holds
 /// a `=`, which `-c` would split there and so neutralize another key, or is no UTF-8, is not
-/// decided: the inner error names it. `check-attr` prints `set` both for a bare `filter`, which
-/// names no driver, and for a driver named `set`, so such a path counts as under a filter only
-/// where a driver of that name is active, the side that never passes.
+/// decided: the inner error names it. A value of the attribute counts as [`attributes`] reads it.
 pub fn filters(root: &Path) -> Result<Result<Filters, String>, String> {
     let mut filters = Filters::default();
-    let active = active_filters(root)?;
+    let active = active_filters(root, READS)?;
     for name in &active {
         let Some(name) = String::from_utf8(name.clone())
             .ok()
@@ -898,36 +1100,20 @@ pub fn filters(root: &Path) -> Result<Result<Filters, String>, String> {
         return Ok(Ok(filters));
     }
     let attrs = run_bytes_with_input(root, &["check-attr", "-z", "--stdin", "filter"], &tracked)?;
-    // `<path> NUL filter NUL <value> NUL` for each path.
-    let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
-    for entry in fields.chunks(3) {
-        let [path, _, value] = entry else {
-            continue;
-        };
-        if active.contains(*value) {
-            filters.paths.insert(path.to_vec());
+    for attribute in attributes(&attrs) {
+        if active.contains(attribute.value) {
+            filters.paths.insert(attribute.path.to_vec());
         }
     }
     Ok(Ok(filters))
 }
 
-/// The filter drivers git may run: those any entry of the configuration gives a `clean` or
-/// `process` command that is not empty.
-fn active_filters(root: &Path) -> Result<std::collections::BTreeSet<Vec<u8>>, String> {
-    // `<key> LF <value> NUL` for each key; none, and exit 1, where the configuration has none.
-    let (code, config) = status_and_output(root, &["config", "-z", "--get-regexp", r"^filter\."])?;
-    if code > 1 {
-        return Err("git config --get-regexp failed".to_owned());
-    }
-    Ok(crate::sense::plain_rules::filter_drivers(&config))
-}
-
 /// Not decided where one of `paths`, tracked or not, is under an active filter, whose driver git
 /// would run to hash it: a check that hashes a file of the working tree to compare its blob is not
-/// decided there (SEC-repository-commands-neutralized-in-submodules). Asked before any hash. As for
-/// [`filters`], a value `set` counts where a driver of that name is active.
+/// decided there (SEC-repository-commands-neutralized-in-submodules). Asked before any hash: a
+/// driver counts that has one of the commands of [`READS`].
 pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
-    let active = active_filters(root)?;
+    let active = active_filters(root, READS)?;
     if active.is_empty() || paths.is_empty() {
         return Ok(());
     }
@@ -937,38 +1123,30 @@ pub fn refuse_filtered_hash(root: &Path, paths: &[&str]) -> Result<(), String> {
         input.push(0);
     }
     let attrs = run_bytes_with_input(root, &["check-attr", "-z", "--stdin", "filter"], &input)?;
-    // `<path> NUL filter NUL <value> NUL` for each path.
-    let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
-    for entry in fields.chunks(3) {
-        if let [path, _, value] = entry
-            && active.contains(*value)
-        {
-            return Err(format!(
-                "{}: its attributes name a filter, whose driver git would run to hash it — not \
-                 decided",
-                String::from_utf8_lossy(path)
-            ));
-        }
+    if let Some(attribute) = attributes(&attrs)
+        .into_iter()
+        .find(|attribute| active.contains(attribute.value))
+    {
+        return Err(format!(
+            "{}: its attributes name a filter, whose driver git would run to hash it — not \
+             decided",
+            String::from_utf8_lossy(attribute.path)
+        ));
     }
     Ok(())
 }
 
 /// The first of `paths`, each ended by a NUL, under a filter git may run on it; none where no path
-/// is. Where `source` names a tree-ish, by its attributes, as `git check-attr --source` reads them,
-/// for a step that writes: a driver with a `clean`, `smudge`, or `process` command counts. Without
-/// one, by the attributes of the working tree, for the status that hashes: a driver with a `clean`
-/// or `process` command counts, as [`active_filters`] reads them. As for [`filters`], a value
-/// `set` counts where a driver of that name is active.
+/// is. A driver counts that has one of `commands`: [`WRITES`] for a step that writes, [`READS`]
+/// for a status or a hash. Where `source` names a tree-ish, by its attributes, as `git check-attr
+/// --source` reads them; without one, by the attributes of the working tree.
 pub fn first_filtered(
     root: &Path,
     paths: &[u8],
     source: Option<&str>,
+    commands: &[&str],
 ) -> Result<Option<Vec<u8>>, String> {
-    let active = if source.is_some() {
-        writing_filters(root)?
-    } else {
-        active_filters(root)?
-    };
+    let active = active_filters(root, commands)?;
     if active.is_empty() || paths.is_empty() {
         return Ok(None);
     }
@@ -978,12 +1156,10 @@ pub fn first_filtered(
     }
     args.push("filter");
     let attrs = run_bytes_with_input(root, &args, paths)?;
-    // `<path> NUL filter NUL <value> NUL` for each path.
-    let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
-    Ok(fields.chunks(3).find_map(|entry| match entry {
-        [path, _, value] if active.contains(*value) => Some(path.to_vec()),
-        _ => None,
-    }))
+    Ok(attributes(&attrs)
+        .into_iter()
+        .find(|attribute| active.contains(attribute.value))
+        .map(|attribute| attribute.path.to_vec()))
 }
 
 /// The command the template's contributing guide sets for the ADR-index merge driver
@@ -992,35 +1168,30 @@ pub const TEMPLATE_MERGE_DRIVER: &str = ".githooks/merge-adr-index %O %A %B %S %
 
 /// The merge drivers the configuration gives a command, by name, with the command.
 fn merge_drivers(root: &Path) -> Result<std::collections::BTreeMap<Vec<u8>, Vec<u8>>, String> {
-    // `<key> LF <value> NUL` for each key; none, and exit 1, where the configuration has none.
-    let (code, config) = status_and_output(
+    Ok(merge_commands(&config_regexp(
         root,
-        &["config", "-z", "--get-regexp", r"^merge\..*\.driver$"],
-    )?;
-    if code > 1 {
-        return Err("git config --get-regexp failed".to_owned());
-    }
-    let mut drivers = std::collections::BTreeMap::new();
-    for entry in config.split(|&b| b == 0) {
-        let Some(newline) = entry.iter().position(|&b| b == b'\n') else {
-            continue;
-        };
-        let (key, command) = (&entry[..newline], &entry[newline + 1..]);
-        let name = key
-            .strip_prefix(b"merge.")
-            .and_then(|rest| rest.strip_suffix(b".driver"));
-        match name {
-            Some(name) if !command.is_empty() => {
-                drivers.insert(name.to_vec(), command.to_vec());
+        r"^merge\..*\.driver$",
+        false,
+    )?))
+}
+
+/// The merge drivers `entries` give a command, by name, with the command: the last entry of a name
+/// decides, an empty one included; a key without a value, which git does not take for a command,
+/// leaves it as it was.
+fn merge_commands(entries: &[Entry]) -> std::collections::BTreeMap<Vec<u8>, Vec<u8>> {
+    let mut configured = std::collections::BTreeMap::new();
+    for driver in drivers(entries, "merge", &["driver"]) {
+        match driver.value {
+            Some(command) if !command.is_empty() => {
+                configured.insert(driver.name.to_vec(), command.to_vec());
             }
-            // The last entry of a name decides, an empty one included.
-            Some(name) => {
-                drivers.remove(name);
+            Some(_) => {
+                configured.remove(driver.name);
             }
             None => {}
         }
     }
-    Ok(drivers)
+    configured
 }
 
 /// Why one of `paths`, each ended by a NUL, would run a merge driver of the configuration that is
@@ -1045,13 +1216,8 @@ pub fn foreign_driver(
         }
         args.push("merge");
         let attrs = run_bytes_with_input(root, &args, paths)?;
-        // `<path> NUL merge NUL <value> NUL` for each path.
-        let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
-        for entry in fields.chunks(3) {
-            let [path, _, value] = entry else {
-                continue;
-            };
-            let value = match (*value, &default) {
+        for Attribute { path, value, .. } in attributes(&attrs) {
+            let value = match (value, &default) {
                 (b"unspecified", Some(default)) => default.as_slice(),
                 (value, _) => value,
             };
@@ -1393,4 +1559,203 @@ pub fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, St
         ));
     }
     run_bytes(repo, &["cat-file", "blob", &object]).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// The diff drivers of the output of `git config -z --get-regexp '^diff\.'`.
+    fn diff_drivers_of(config: &[u8]) -> DiffDrivers {
+        diff_drivers(&config_entries(config, false))
+    }
+
+    #[test]
+    fn the_drivers_read_as_git_writes_them() {
+        let config = config_entries(b"filter.lfs.clean\ngit-lfs clean\0filter.a.b.process\nx\0filter.off.clean\n\0filter.req.required\ntrue\0", false);
+        let drivers = filter_drivers(&config, READS);
+        let names = |set: &BTreeSet<Vec<u8>>| {
+            set.iter()
+                .map(|n| String::from_utf8_lossy(n).into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&drivers), ["a.b", "lfs"]);
+    }
+
+    #[test]
+    fn a_driver_that_only_smudges_counts_for_a_step_that_writes_alone() {
+        let config = config_entries(b"filter.s.smudge\ncat\0filter.c.clean\ncat\0", false);
+        let names = |commands| {
+            filter_drivers(&config, commands)
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(READS), [b"c".to_vec()]);
+        assert_eq!(names(WRITES), [b"c".to_vec(), b"s".to_vec()]);
+    }
+
+    #[test]
+    fn the_diff_drivers_are_the_repository_s() {
+        let config = b"diff.bait.textconv\nconv\0diff.empty.textconv\n\0diff.cmd.command\nx\0diff.submodule\nshort\0diff.x.xfuncname\n^f\0";
+        let drivers = diff_drivers_of(config);
+        assert_eq!(
+            drivers.textconv,
+            BTreeSet::from([b"bait".to_vec(), b"empty".to_vec()])
+        );
+        assert_eq!(drivers.command, BTreeSet::from([b"cmd".to_vec()]));
+        assert!(!drivers.external && !drivers.submodule);
+        let drivers =
+            diff_drivers_of(b"diff.submodule\nlog\0diff.external\n\0diff.submodule\nshort\0");
+        assert!(drivers.external && drivers.submodule && drivers.any());
+        assert!(!diff_drivers_of(b"diff.submodule\nshort\0").any());
+    }
+
+    #[test]
+    fn an_entry_is_read_whole_by_its_nuls() {
+        let entries = config_entries(
+            b"local\0url.a b.insteadof\nx y\0global\0remote.o.promisor\0command\0k\nmulti\nline\0",
+            true,
+        );
+        let entry = |scope: &str, key: &[u8], value: Option<&[u8]>| Entry {
+            scope: scope.to_owned(),
+            key: key.to_vec(),
+            value: value.map(<[u8]>::to_vec),
+        };
+        assert_eq!(
+            entries,
+            [
+                entry("local", b"url.a b.insteadof", Some(b"x y")),
+                entry("global", b"remote.o.promisor", None),
+                entry("command", b"k", Some(b"multi\nline")),
+            ]
+        );
+        let names = config_entries(b"hook.a b.command\0hook.c.command\0", false);
+        assert_eq!(names[0].key, b"hook.a b.command");
+        assert_eq!(names[1].text(), b"");
+        assert!(config_entries(b"", true).is_empty());
+    }
+
+    #[test]
+    fn the_attributes_are_read_by_threes() {
+        let told = attributes(b"a b\0filter\0set\0c\nd\0diff\0x\0");
+        assert_eq!(
+            told,
+            [
+                Attribute {
+                    path: b"a b",
+                    name: b"filter",
+                    value: b"set"
+                },
+                Attribute {
+                    path: b"c\nd",
+                    name: b"diff",
+                    value: b"x"
+                },
+            ]
+        );
+        assert!(attributes(b"").is_empty());
+    }
+
+    /// The entries `config_entries` reads from the output given, unscoped.
+    fn read(config: &[u8]) -> Vec<Entry> {
+        config_entries(config, false)
+    }
+
+    #[test]
+    fn a_merge_driver_is_decided_by_its_last_entry_with_a_value() {
+        let commands = merge_commands(&read(
+            b"merge.a.driver\nrun-a\0merge.a.driver\0merge.b.driver\nrun-b\0merge.b.driver\n\0",
+        ));
+        assert_eq!(
+            commands.into_iter().collect::<Vec<_>>(),
+            [(b"a".to_vec(), b"run-a".to_vec())]
+        );
+    }
+
+    #[test]
+    fn an_attribute_the_environment_changes_counts_where_a_driver_with_a_command_is_named() {
+        let ours_told = attributes(b"f\0filter\0unspecified\0d\0diff\0unspecified\0");
+        let theirs_told = attributes(b"f\0filter\0x\0d\0diff\0y\0");
+        let differs = |theirs: &[u8]| {
+            differently_attributed(&[], &ours_told, &read(theirs), &theirs_told)
+                .map(|path| String::from_utf8_lossy(&path).into_owned())
+        };
+        assert_eq!(differs(b"filter.x.smudge\ncat\0"), None);
+        assert_eq!(differs(b"filter.x.clean\ncat\0").as_deref(), Some("f"));
+        assert_eq!(differs(b"filter.x.process\n\0").as_deref(), Some("f"));
+        assert_eq!(differs(b"diff.y.command\ncat\0").as_deref(), Some("d"));
+        assert_eq!(differs(b"diff.y.textconv\ncat\0").as_deref(), Some("d"));
+        assert_eq!(differs(b"diff.y.xfuncname\nx\0"), None);
+        // Our side's driver counts too, by our side's value.
+        let ours = read(b"filter.unspecified.clean\ncat\0");
+        assert!(differently_attributed(&ours, &ours_told, &[], &theirs_told).is_some());
+    }
+
+    #[test]
+    fn the_environment_changes_a_driver_by_its_key_and_its_value() {
+        let ours = read(b"filter.lfs.clean\ncat\0user.name\nx\0");
+        let key = |pair: Option<(Vec<u8>, bool)>| {
+            pair.map(|(key, added)| (String::from_utf8_lossy(&key).into_owned(), added))
+        };
+        assert_eq!(key(changed_driver(&ours, &ours)), None);
+        assert_eq!(
+            key(changed_driver(
+                &ours,
+                &read(b"filter.lfs.clean\nrun\0user.name\nx\0")
+            )),
+            Some(("filter.lfs.clean".to_owned(), true))
+        );
+        assert_eq!(
+            key(changed_driver(&ours, &read(b"user.name\nx\0"))),
+            Some(("filter.lfs.clean".to_owned(), false))
+        );
+        assert_eq!(
+            key(changed_driver(
+                &ours,
+                &read(b"filter.lfs.clean\ncat\0user.name\ny\0")
+            )),
+            None
+        );
+        // A diff driver taken away changes no answer: nuc's diffs run none.
+        assert_eq!(
+            key(changed_driver(&read(b"diff.x.textconv\ncat\0"), &[])),
+            None
+        );
+    }
+
+    #[test]
+    fn a_promisor_remote_is_read_by_its_whole_key_and_value() {
+        assert!(!names_promisor(&read(b"remote.a b.promisor\nfalse\0")));
+        assert!(names_promisor(&read(b"remote.a b.promisor\ntrue\0")));
+        assert!(names_promisor(&read(b"remote.o.promisor\0")));
+        assert!(names_promisor(&read(b"extensions.partialclone\nfalse\0")));
+        assert!(!names_promisor(&[]));
+    }
+
+    #[test]
+    fn the_vcs_of_a_remote_whose_name_holds_a_space_is_refused_from_any_scope() {
+        let keys = |config: &[u8]| -> Vec<(String, String)> {
+            config_entries(config, true)
+                .into_iter()
+                .map(|entry| {
+                    (
+                        entry.scope,
+                        String::from_utf8_lossy(&entry.key).into_owned(),
+                    )
+                })
+                .collect()
+        };
+        let global = keys(b"global\0remote.a b.vcs\ncanary\0");
+        let why = directed(&global, "a b").expect("refused");
+        assert!(
+            why.starts_with("remote.a b.vcs: the global configuration"),
+            "{why}"
+        );
+        assert_eq!(directed(&global, "a"), None);
+        let local = keys(b"local\0url.a b.insteadof\nx\0");
+        assert!(
+            directed(&local, "origin").is_some_and(|why| why.starts_with("url.a b.insteadof:"))
+        );
+    }
 }

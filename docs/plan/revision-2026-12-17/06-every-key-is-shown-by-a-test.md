@@ -49,7 +49,7 @@ The other findings are readings that a key does not name, which the ticket
 
 - Touches: `tests/contract.rs`, `tests/contract.rule-keys` (read only), a new list beside it,
   tests the session adds under `tests/`
-- API-command-line-declares-checks (the key and the list of keys), API-config-refusals-keyed,
+- API-command-line-with-branch (the key and the list of keys), API-config-refusals-keyed,
   NUC-decisions-cite-tests, TEST-template-tables-alone
 - `docs/CONVENTIONS.md`: *A port copies the bash, quirks included* (the byte classes `nuc`
   refuses, each pinned by a fixture that shows exit 2)

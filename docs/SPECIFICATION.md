@@ -79,7 +79,12 @@ Only a normalization renumbers them
    git, it prints the report the bash sensor of the release the project carries prints on the
    same tree, byte for byte, from v0.11.0 on, or stops with exit 2 where it cannot decide or the
    release is earlier, configuration of the caller's environment that names no command aside.
-10. **G-11** — When a user or a shim runs `nuc gate`, it runs the list of the runner the tree
+10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
+    `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
+    tree, the remote's refs, and the standard output as the template's script of the release the
+    project carries leaves them on the same repository and remote, runs no hook of the repository
+    it runs in, and stops with exit 2 where it cannot decide.
+11. **G-11** — When a user or a shim runs `nuc gate`, it runs the list of the runner the tree
     carries, and passes or fails on it as that runner does on the same tree, a self-test it leaves
     to CI aside; it runs the checks `nuc.toml` declares too, and fails where one of them fails; and
     it stops with exit 2 where it cannot decide.
@@ -119,13 +124,14 @@ from the threats below.
   `nuc.toml` and template release; a new check ships off, and only a template release turns it
   on.
 - **Q-7** — No execution of repository content: fixtures carrying content that would run if
-  interpreted leave a canary file uncreated after every command but `nuc gate`. `nuc gate`
-  executes only the scripts of the runner's list it does not run in-process and the checks
-  `nuc.toml` declares, each spawned directly and never through a shell. A fixture leaves the
-  canary uncreated and shows a non-zero exit where a declared check names its program by a path,
-  or as a `.bat` or `.cmd` on Windows, or carries an argument a shell would read. Where an empty
-  or relative entry of the `PATH` holds a program of the declared name that would write it, the
-  canary stays uncreated.
+  interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks
+  of the remote that `nuc branch claim` pushes to, which run as they run for the script's push
+  (API-branch-commands-keep-remote-hooks). `nuc gate` executes only the scripts of the runner's
+  list it does not run in-process and the checks `nuc.toml` declares, each spawned directly and
+  never through a shell. A fixture leaves the canary uncreated and shows a non-zero exit where a
+  declared check names its program by a path, or as a `.bat` or `.cmd` on Windows, or carries an
+  argument a shell would read. Where an empty or relative entry of the `PATH` holds a program of
+  the declared name that would write it, the canary stays uncreated.
 - **Q-8** — Writes stay inside: across the test suite, no file outside the repository and its
   git directory is created or changed, but for the refs and objects the push of
   `nuc branch claim` hands the remote it names. `nuc gate` writes only its lock, inside the git
@@ -167,8 +173,9 @@ What this project explicitly does not try to do.
   ADR on releases, not this tool's.
 - **No writes beyond the repository without a human's instruction.** `nuc` pushes nothing,
   writes nothing to GitHub, and applies no repository settings unless a human explicitly
-  instructs it; sensors only read. A lock the user places elsewhere with `NUC_GATE_LOCK`, and what
-  a process `nuc gate` spawns writes, are the user's.
+  instructs it; the one push it makes is the claim of a ticket, which a harness ADR may grant as a
+  standing instruction; sensors only read. A lock the user places elsewhere with `NUC_GATE_LOCK`,
+  and what a process `nuc gate` spawns writes, are the user's.
 - **No network access in checks, hooks, and take-ups,** except in a sensor that names it, and in
   a process `nuc gate` spawns.
 
@@ -217,7 +224,8 @@ exist for an agent. One a test can decide is restated as a `Q-n`, so that it is 
     private. The boundary is the adapter of each harness, which reads numbers and names and lets no
     other text out: a subagent's type and description, the names of tools, and session identifiers,
     as API-reads-outside-without-repo-links allows.
-- The system shall never execute repository content, but as Q-7 allows for `nuc gate` (Q-7).
+- The system shall never execute repository content, but as Q-7 allows for `nuc gate` and for the
+  hooks of the remote that `nuc branch claim` pushes to (Q-7).
 - The system shall never write outside the repository and its git directory, but as Q-8 allows
   (Q-8).
 - The system shall never act on a repository other than the one it was pointed at (Q-9).

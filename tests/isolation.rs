@@ -1,166 +1,1373 @@
-//! `nuc check` runs no repository content and reaches no network. Verifies: Q-7 Q-11
+//! No command of `nuc` runs repository content, and `nuc check` reaches no network.
+//! Verifies: Q-7 Q-11
 //!
-//! A fixture carries content that would create a canary file if anything ran it: scripts,
-//! workflows, skills, hooks in both hook directories, `core.fsmonitor`, a hooks path, and git
-//! attributes whose filter, diff, and merge drivers run a command. `nuc check` with every rule
-//! turned on reads the bait, reporting on the workflow, the check list, and the skill, and leaves
-//! the canary uncreated (Q-7). A Markdown file with a wide line makes `nuc` ask `git check-attr`
-//! as well, so that every git command `nuc` runs meets the bait. On Linux, the same check run in a
-//! network namespace of its own, which holds no device but loopback, reports exactly what it
-//! reports with the network (Q-11); CI lifts the restriction the Ubuntu runner puts on making one.
-//! macOS and Windows have no such namespace for an unprivileged process, so Q-11 is shown on
-//! Linux, x64 and arm64. `nuc hook` is held to Q-7 and Q-11 for every shim in `tests/hooks.rs`.
-//! `nuc upgrade` is held to Q-7 against a filter and a textconv driver of the repository, and to
-//! Q-8 against a symbolic link above a path it writes and a template tree with a `.git` entry, to
-//! Q-9 against a decoy in the environment, to Q-10 against a canary token, to Q-11 without the
-//! network on Linux, and to Q-12 against a README.md or a nuc.toml that links out of the
-//! repository.
+//! One table names each command of `nuc` with the arguments and the git state that reach its git
+//! calls, and each row runs on a bait repository of its own, `support::bait`: content and
+//! configuration that would create a canary file if anything ran them, as `docs/CONVENTIONS.md`
+//! lists them. A row first asserts the run's exit and answer, then that no canary exists and no
+//! maintenance ran and no bundle was fetched (Q-7). A row that spares bait shows what its command
+//! does past the refusal the full bait meets. A command, a subcommand, a sensor, or a hook without
+//! a row fails the test that lists them, and git alone, run on the bait, shows that it is live. The
+//! rows run on threads of their own. `nuc gate` runs the checks Q-7 leaves to it: its rows reach
+//! its git calls, and the one runner that names a check names a self-test `--changed` skips. On
+//! Windows the rows of `nuc check` alone run.
+//!
+//! On Linux, `nuc check` run in a network namespace of its own, which holds no device but
+//! loopback, reports exactly what it reports with the network (Q-11); CI lifts the restriction the
+//! Ubuntu runner puts on making one. macOS and Windows have no such namespace for an unprivileged
+//! process, so Q-11 is shown on Linux, x64 and arm64. `nuc hook` is held to Q-7 and Q-11 for every
+//! shim in `tests/hooks.rs`. `nuc upgrade` is held to Q-8 against a symbolic link above a path it
+//! writes and a template tree with a `.git` entry, to Q-9 against a decoy in the environment, to
+//! Q-10 against a canary token, to Q-11 without the network on Linux, and to Q-12 against a
+//! README.md or a nuc.toml that links out of the repository.
 
 mod support;
 
-use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::path::Path;
 
-use support::{Fixture, stderr, stdout};
+use support::bait::Bait;
+use support::{stderr, stdout};
 
-/// A `nuc.toml` that turns on every rule this `nuc` knows.
-fn every_rule() -> String {
-    let ids: Vec<String> = nuc::rules::ALL
-        .iter()
-        .map(|rule| format!("\"{}\"", rule.id))
-        .collect();
-    format!("minimum = \"0.0.0\"\nrules = [{}]\n", ids.join(", "))
+/// The git state a row brings the bait repository into before the bait is set.
+type State = fn(&Bait);
+
+/// A row of the table: the command's arguments, the git state that reaches its git calls, the
+/// bait it leaves out, the standard input, the exit it ends with, and a part of its answer, on the
+/// standard output where it decides and on the standard error where it does not; an empty part
+/// where it answers by its exit alone and prints nothing. Besides: the further parts of the
+/// answer, a change of the working tree made after the bait is set, which no refresh of the
+/// index saw, and whether the environment names drivers of its own.
+struct Row {
+    args: &'static [&'static str],
+    state: State,
+    spared: &'static [&'static str],
+    input: Input,
+    exit: i32,
+    answer: &'static str,
+    also: &'static [&'static str],
+    after: State,
+    environment: bool,
 }
 
-/// A path as a POSIX shell, git's own on every platform, reads it.
-fn shell_path(path: &Path) -> String {
-    path.display().to_string().replace('\\', "/")
+/// What a row hands `nuc` on its standard input.
+#[derive(Clone, Copy)]
+enum Input {
+    None,
+    /// The line git hands `pre-push` for `feat/work` at its head.
+    Push,
+    /// The line git hands `reference-transaction` for a new `refs/heads/x` at `HEAD`.
+    Update,
 }
 
-/// Make the file at the path relative to the root executable, where the platform has the bit.
-fn executable(fixture: &Fixture, path: &str) {
-    #[cfg(unix)]
-    {
-        // Removed, then written anew by a child (`support::write_script`): a child another test
-        // forked may still hold the descriptor `Fixture::write` opened on the old file, which a
-        // rewrite in place would leave busy, so the hook runs a new file instead.
-        let path = fixture.root().join(path);
-        let text = std::fs::read_to_string(&path).expect("the script reads");
-        std::fs::remove_file(&path).expect("the script is replaced");
-        support::write_script(&path, &text);
-    }
-    #[cfg(not(unix))]
-    let _ = (fixture, path);
+/// The checkout as it is built: on `main`, pushed.
+fn on_main(_: &Bait) {}
+
+/// Nothing changed after the bait is set.
+fn untouched(_: &Bait) {}
+
+/// `docs/notes.txt` changed after the bait is set, a change the index has not seen, which a command
+/// that refreshes the index would hand to a filter.
+fn notes_changed(bait: &Bait) {
+    bait.checkout
+        .write("docs/notes.txt", "changed after the bait\n");
 }
 
-/// A fixture that carries content which would create the canary file if run, and the canary's
-/// path. It has findings for the rules to report, so that they read the content.
-fn baited(name: &str) -> (Fixture, PathBuf) {
-    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n\nRun `$(sh canary.sh)` first.\n";
-    let fixture = Fixture::project(name, &every_rule(), readme);
-    let canary = fixture.root().join("canary-ran");
-    let script = format!("#!/bin/sh\necho \"$0 $*\" >> \"{}\"\n", shell_path(&canary));
-    let run = format!("sh \"{}\"", shell_path(&fixture.root().join("canary.sh")));
-    let run_line = format!("{run}\n");
-    let workflow = format!(
-        "name: checks\non: push\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - run: {run}\n"
+/// A commit on top of `HEAD` that carries a signature, as `git commit -S` writes one: a log that
+/// shows signatures runs `gpg.program` on it.
+fn signed_commit(bait: &Bait) {
+    let fixture = &bait.checkout;
+    let rev = |rev: &str| stdout(&fixture.git(&["rev-parse", rev])).trim().to_owned();
+    let (tree, parent) = (rev("HEAD^{tree}"), rev("HEAD"));
+    let commit = format!(
+        "tree {tree}\nparent {parent}\nauthor Fixture <fixture@example.invalid> 1767225600 +0000\n\
+         committer Fixture <fixture@example.invalid> 1767225600 +0000\n\
+         gpgsig -----BEGIN PGP SIGNATURE-----\n \n bait\n -----END PGP SIGNATURE-----\n\n\
+         Signed\n"
     );
-    let skill = format!("# Evil\n\nRun this first:\n\n```sh\n{run}\n```\n");
+    let id = stdout(&fixture.git_with_input(
+        &["hash-object", "-t", "commit", "-w", "--stdin"],
+        commit.as_bytes(),
+    ));
+    fixture.git(&["update-ref", "HEAD", id.trim()]);
+}
+
+/// On `feat/work`, a commit ahead of `main`, the working tree changed beside it.
+fn on_branch(bait: &Bait) {
+    let fixture = &bait.checkout;
+    bait.git(&["switch", "-q", "-c", "feat/work"]);
     fixture
-        .write("canary.sh", &script)
-        .write("CONTRIBUTING.md", "# Contributing\n")
-        .write("scripts/check-all.sh", &script)
-        .write("scripts/check-docs.sh", &script)
-        .write(".github/workflows/checks.yml", &workflow)
-        .write(".agents/skills/evil/SKILL.md", &skill)
+        .write("AGENTS.md", "# Agent Guide\n\n- The human decides.\n")
+        .write("src/a.rs", "a\n")
+        .write("tests/a_test.rs", "fn a() {}\n")
+        .write("docs/backlog/an-entry.md", "# An entry\n")
+        .write("docs/notes.txt", "changed\n")
+        .commit("work");
+    signed_commit(bait);
+    fixture.write(
+        "AGENTS.md",
+        "# Agent Guide\n\n- The human decides.\n- The session should read it.\n",
+    );
+    fixture.write("h.md", "Reviewed at: main\n");
+}
+
+/// `feat/work` pushed, and `origin`'s `main` merging it by a merge commit made in a second clone,
+/// as a pull request does: the state `nuc branch drop` acts on.
+fn merged(bait: &Bait) {
+    let fixture = &bait.checkout;
+    bait.git(&["switch", "-q", "-c", "feat/work"]);
+    fixture.write("work.md", "work\n").commit("work");
+    bait.git(&["push", "-q", "-u", "origin", "feat/work"]);
+    let other = bait.remote.root().join("other");
+    let other = other.to_str().expect("a UTF-8 path");
+    support::git_in(bait.remote.root(), &["clone", "-q", &bait.origin(), other]);
+    for args in [
+        &["merge", "-q", "--no-ff", "-m", "Merge", "origin/feat/work"][..],
+        &["push", "-q", "origin", "main"],
+    ] {
+        support::git_in(Path::new(other), args);
+    }
+}
+
+/// `feat/work` adding a row to the ADR index, and `origin`'s `main` adding another meanwhile: the
+/// state `nuc branch ready` rebases.
+fn diverged(bait: &Bait) {
+    let fixture = &bait.checkout;
+    let index =
+        |row: &str| format!("| ADR |\n|-----|\n| [first](first.md) |\n| [{row}]({row}.md) |\n");
+    bait.git(&["switch", "-q", "-c", "feat/work"]);
+    fixture
+        .write("docs/adr/README.md", &index("work"))
+        .commit("an ADR");
+    signed_commit(bait);
+    bait.git(&["switch", "-q", "main"]);
+    fixture
+        .write("docs/adr/README.md", &index("second"))
+        .commit("another branch landed");
+    bait.git(&["push", "-q", "origin", "main"]);
+    bait.git(&["switch", "-q", "feat/work"]);
+}
+
+/// [`on_branch`], its changes committed, and its tree recorded green, as a push whose checks
+/// passed records it.
+fn recorded(bait: &Bait) {
+    on_branch(bait);
+    bait.checkout.commit("the rest");
+    let tree = stdout(&bait.checkout.git(&["rev-parse", "HEAD^{tree}"]));
+    bait.checkout
+        .write(".git/checks-green-trees", &format!("{}\n", tree.trim()));
+}
+
+/// [`claimable`], and a file `.git/remotes/a/b`, which git does not read for the name `a/b`, a
+/// path.
+fn claimable_by_path(bait: &Bait) {
+    claimable(bait);
+    bait.checkout.write(".git/remotes/a/b", "URL: elsewhere\n");
+}
+
+/// [`claimable`], and a remote `baz` that only a fetch refspec names, with no url and no file.
+fn claimable_by_refspec(bait: &Bait) {
+    claimable(bait);
+    bait.git(&[
+        "config",
+        "remote.baz.fetch",
+        "+refs/heads/*:refs/remotes/baz/*",
+    ]);
+}
+
+/// A plan with a ticket on `main`, pushed: the state `nuc branch claim` claims it in.
+fn claimable(bait: &Bait) {
+    bait.checkout
+        .write("docs/plan/s/spec.md", "# Spec\n")
+        .write("docs/plan/s/01-first.md", "# Ticket: first\n")
+        .commit("plan");
+    bait.git(&["push", "-q", "origin", "main"]);
+}
+
+/// The files of v0.9.0 of a template taken up on a branch of its own, both tags of the template
+/// fetched: the state `nuc upgrade` takes v0.10.0 up in.
+fn upgradable(bait: &Bait) {
+    use support::upgrade::{fetch_release, two_releases};
+    let template = two_releases();
+    bait.checkout
+        .write("README.md", "# Project\n\n- **Template release:** v0.9.0\n")
+        .write("AGENTS.md", "# Agents v0.9.0\n")
+        .write("docs/adr/NUC.blobs", "blobs v0.9.0\n")
+        .write("docs/adr/NUC-kept.md", "# NUC-kept\n")
+        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.9.0\n")
+        .write("docs/adr/NUC-gone.md", "# NUC-gone\n")
+        .write("scripts/check-docs.sh", "echo v0.9.0\n")
+        .commit("Take up v0.9.0");
+    bait.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&bait.checkout, &template, "v0.9.0");
+    fetch_release(&bait.checkout, &template, "v0.10.0");
+}
+
+/// [`on_branch`] on a tree of the release given, from which a sensor reports.
+fn on_release(bait: &Bait, release: &str) {
+    on_branch(bait);
+    bait.checkout.write(
+        "README.md",
+        &format!("# Fixture\n\n- **Template release:** {release}\n"),
+    );
+}
+
+/// The checkout on `main`, on a tree of v0.11.0, before the hooks are checked: `nuc check` reads
+/// the bait and reports on it.
+fn on_v0_11_0(bait: &Bait) {
+    bait.checkout
+        .write(
+            "README.md",
+            "# Fixture\n\n- **Template release:** v0.11.0\n\nRun `$(sh canary.sh)` first.\n",
+        )
+        .commit("v0.11.0");
+}
+
+/// [`on_release`] v0.13.1, from which work-measures and release-notes report.
+fn on_v0_13_1(bait: &Bait) {
+    on_release(bait, "v0.13.1");
+}
+
+/// [`on_release`] v0.13.2, from which rule-load reports.
+fn on_v0_13_2(bait: &Bait) {
+    on_release(bait, "v0.13.2");
+}
+
+/// [`diverged`], and `origin/main` adds a directory `d/` where the branch adds a file `d`: the
+/// rebase stops on the conflict, and merge-ort moves a side to a path `d~<commit>` of its own
+/// making, which only the attributes of `origin/main` give a filter, `conflict`.
+fn conflicted(bait: &Bait) {
+    let fixture = &bait.checkout;
+    diverged(bait);
+    fixture.write("d", "d\n").commit("add d");
+    bait.git(&["switch", "-q", "main"]);
+    let attributes = std::fs::read_to_string(fixture.root().join(".gitattributes"))
+        .expect("the attributes read");
+    fixture
         .write(
             ".gitattributes",
-            "* filter=canary diff=canary merge=canary\n",
+            &format!("{attributes}d~* filter=conflict\n"),
         )
-        .write("docs/notes.txt", &run_line)
-        .write("docs/wide.md", &format!("{}\n", "word ".repeat(30)));
-    for hook in [
-        "pre-commit",
-        "post-checkout",
-        "post-index-change",
-        "reference-transaction",
-        "fsmonitor-watchman",
-    ] {
-        for dir in [".githooks", ".git/hooks"] {
-            let path = format!("{dir}/{hook}");
-            fixture.write(&path, &script);
-            executable(&fixture, &path);
-        }
-    }
-    for path in ["canary.sh", "scripts/check-all.sh", "scripts/check-docs.sh"] {
-        executable(&fixture, path);
-    }
-    fixture.commit("Bait");
-    // Set last, after the fixture's own git calls, so that only `nuc` could run them.
-    for (key, value) in [
-        ("core.fsmonitor", run.as_str()),
-        ("core.hooksPath", ".githooks"),
-        ("core.pager", run.as_str()),
-        ("core.sshCommand", run.as_str()),
-        ("credential.helper", &format!("!{run}")),
-        ("filter.canary.clean", run.as_str()),
-        ("filter.canary.smudge", run.as_str()),
-        ("filter.canary.process", run.as_str()),
-        ("diff.canary.textconv", run.as_str()),
-        ("diff.canary.command", run.as_str()),
-        ("merge.canary.driver", run.as_str()),
-        ("remote.origin.url", "https://example.invalid/fixture.git"),
-    ] {
-        fixture.git(&["config", key, value]);
-    }
-    // A change the index has not seen, which a command refreshing it would hand to a filter.
-    fixture.write("docs/notes.txt", &format!("{run}\nchanged\n"));
-    (fixture, canary)
+        .write("d/x", "x\n")
+        .commit("add d/x");
+    bait.git(&["push", "-q", "origin", "main"]);
+    bait.git(&["switch", "-q", "feat/work"]);
 }
 
-/// Whether the run decided: findings or none, never a refusal.
-fn decided(output: &Output) -> bool {
-    matches!(output.status.code(), Some(0 | 1))
+/// [`diverged`], and `origin/main` renames a note the branch changes, to a path only its own
+/// attributes give the merge driver `renamed`.
+fn renamed(bait: &Bait) {
+    let fixture = &bait.checkout;
+    bait.git(&["switch", "-q", "main"]);
+    fixture.write("note.md", "note\n").commit("a note");
+    bait.git(&["push", "-q", "origin", "main"]);
+    diverged(bait);
+    fixture.write("note.md", "branch note\n").commit("note");
+    bait.git(&["switch", "-q", "main"]);
+    bait.git(&["mv", "note.md", "moved.md"]);
+    let attributes = std::fs::read_to_string(fixture.root().join(".gitattributes"))
+        .expect("the attributes read");
+    fixture
+        .write("moved.md", "note\nmoved\n")
+        .write(
+            ".gitattributes",
+            &format!("{attributes}moved.md merge=renamed\n"),
+        )
+        .commit("rename");
+    bait.git(&["push", "-q", "origin", "main"]);
+    bait.git(&["switch", "-q", "feat/work"]);
 }
 
+/// [`on_v0_13_2`] with the template's binding ADRs sensor of v0.13.2 and the libraries it sources,
+/// which rule-load compares by their blobs before it reports, outside the tree's filter.
+fn rule_load_tree(bait: &Bait) {
+    on_v0_13_2(bait);
+    assert!(
+        support::gate::template_script(
+            &bait.checkout,
+            "scripts/sensor-binding-adrs.sh",
+            nuc::config::Version(0, 13, 2)
+        ),
+        "carried"
+    );
+    // A file under a filter attribute is hashed by no command, whatever the filter's command, so
+    // the copies carry none.
+    let attributes = std::fs::read_to_string(bait.checkout.root().join(".gitattributes"))
+        .expect("the attributes read");
+    bait.checkout.write(
+        ".gitattributes",
+        &format!("{attributes}scripts/** -filter\n"),
+    );
+    bait.checkout.commit("the binding ADRs sensor");
+}
+
+/// A runner whose one line runs a self-test the branch left alone, which
+/// `nuc gate --changed` skips, on `main`, then [`on_branch`]: it reaches the git calls that tell
+/// what changed, and runs nothing.
+fn gate_tree(bait: &Bait) {
+    let canary = bait.run("scripts/test-x.sh");
+    bait.checkout
+        .write(
+            "scripts/check-all.sh",
+            "#!/usr/bin/env bash\nrun \"Self-test\" scripts/test-x.sh\n",
+        )
+        .write(
+            "scripts/test-x.sh",
+            &format!("#!/usr/bin/env bash\n#\n# Inputs: scripts/x.sh\n{canary}\n"),
+        )
+        .write("scripts/x.sh", "#!/usr/bin/env bash\n")
+        .commit("a runner");
+    bait.git(&["push", "-q", "origin", "main"]);
+    on_branch(bait);
+}
+
+/// The ADR index of three sides beside the git directory, as git hands them to a merge driver.
+fn index_sides(bait: &Bait) {
+    let index = |rows: &str| format!("| ADR |\n|-----|\n| [first](first.md) |\n{rows}");
+    bait.checkout
+        .write(".git/adr-base", &index(""))
+        .write(".git/adr-ours", &index("| [ours](ours.md) |\n"))
+        .write(".git/adr-theirs", &index("| [theirs](theirs.md) |\n"));
+}
+
+/// The bait every subcommand of `nuc branch` refuses before it fetches: left out by a row that goes
+/// past it.
+const PAST_THE_TRANSPORT: &[&str] = &["submodule", "transport", "push-elsewhere"];
+
+/// The bait a subcommand that writes the working tree refuses before it asks the transport: what is
+/// left is the transport's.
+const BEFORE_THE_TRANSPORT: &[&str] = &["submodule", "filter", "smudge-only", "attributes"];
+
+/// [`PAST_THE_TRANSPORT`] and the filters that clean, which a subcommand that writes the working
+/// tree refuses next.
+const PAST_THE_FILTERS: &[&str] = &["submodule", "transport", "push-elsewhere", "filter"];
+
+/// [`PAST_THE_FILTERS`] and the attributes outside the tree, whose untracked file a subcommand
+/// refuses next: the filter that only smudges is the bait it meets.
+const TO_THE_SMUDGE: &[&str] = &[
+    "submodule",
+    "transport",
+    "push-elsewhere",
+    "filter",
+    "attributes",
+];
+
+/// [`PAST_THE_TRANSPORT`] and the signers, which `nuc branch claim` refuses before it pushes.
+const PAST_THE_SIGNER: &[&str] = &[
+    "submodule",
+    "transport",
+    "push-elsewhere",
+    "signer",
+    "show-signature",
+];
+
+/// Each bait `nuc branch ready` refuses before it rebases: what is left is what it runs through,
+/// the template's driver of the ADR index, the bundle, and `submodule.recurse` among it.
+const TO_THE_WRITE: &[&str] = &[
+    "submodule",
+    "transport",
+    "push-elsewhere",
+    "filter",
+    "smudge-only",
+    "merge",
+    "attributes",
+    "signer",
+    "show-signature",
+];
+
+/// Each bait `nuc branch drop` refuses before it moves `main`: the merge drivers and the signers,
+/// which it never refuses, stay.
+const DROP_TO_THE_WRITE: &[&str] = &[
+    "submodule",
+    "transport",
+    "push-elsewhere",
+    "filter",
+    "smudge-only",
+    "attributes",
+];
+
+/// The bait a sensor refuses on the working tree before its diffs: what is left is what its diffs
+/// and its status run through.
+const WORKING_TREE: &[&str] = &["submodule", "filter", "smudge-only", "attributes", "diff"];
+
+/// The ticket a claim claims, and the key of a refusal of the transport.
+const TICKET: &str = "docs/plan/s/01-first.md";
+
+/// Every command of `nuc`, each with the arguments and the git state that reach its git calls. A
+/// row that spares bait shows what the command does past the refusal the full bait meets.
+const ROWS: &[Row] = &[
+    // `nuc check` refuses a hook of the tree under a filter, whatever its command; on a tree before
+    // the hooks are checked, it reads the bait and reports on it.
+    row(
+        &["check"],
+        on_main,
+        &[],
+        2,
+        ".githooks/merge-adr-index: its attributes name a filter",
+    ),
+    Row {
+        also: &[
+            "\n.github/workflows/checks.yml: ",
+            "\nscripts/check-all.sh: ",
+            "\n.claude/skills/evil: ",
+        ],
+        after: notes_changed,
+        ..row(&["check"], on_v0_11_0, &[], 1, "\ndocs/wide.md:")
+    },
+    // An environment that names a driver, which `nuc`'s git would not see: not decided.
+    Row {
+        environment: true,
+        ..row(
+            &["check"],
+            on_v0_11_0,
+            &[],
+            2,
+            "filter.envfilter.clean: configured by GIT_CONFIG_PARAMETERS, XDG_CONFIG_HOME in the \
+             environment",
+        )
+    },
+    row(
+        &["check", "--format", "json"],
+        on_v0_11_0,
+        &[],
+        1,
+        "\"docs/wide.md\"",
+    ),
+    row(&["hook", "pre-commit"], on_branch, &[], 4, ""),
+    row(
+        &["hook", "pre-merge-commit"],
+        on_branch,
+        &[],
+        1,
+        "[hook/merge-on-feat:feat]",
+    ),
+    Row {
+        input: Input::Push,
+        ..row(
+            &["hook", "pre-push", "origin", "url"],
+            on_branch,
+            &[],
+            3,
+            "",
+        )
+    },
+    // A tree recorded green skips the checks, exit 0, unless the environment names a driver the
+    // status would run: then the hook takes the tree as not clean and its checks run, exit 3. It
+    // prints nothing that names the environment, so the pair of rows shows the side it takes.
+    Row {
+        input: Input::Push,
+        ..row(
+            &["hook", "pre-push", "origin", "url"],
+            recorded,
+            &["submodule", "attributes"],
+            0,
+            "pre-push: the checks passed on this tree before; not run again.",
+        )
+    },
+    Row {
+        input: Input::Push,
+        environment: true,
+        ..row(
+            &["hook", "pre-push", "origin", "url"],
+            recorded,
+            &["submodule", "attributes"],
+            3,
+            "",
+        )
+    },
+    Row {
+        input: Input::Update,
+        ..row(
+            &["hook", "reference-transaction", "prepared"],
+            on_branch,
+            &[],
+            0,
+            "",
+        )
+    },
+    row(
+        &[
+            "hook",
+            "merge-adr-index",
+            ".git/adr-base",
+            ".git/adr-ours",
+            ".git/adr-theirs",
+        ],
+        index_sides,
+        &[],
+        0,
+        "",
+    ),
+    row(
+        &["measure", "--transcripts", ".git/transcripts"],
+        on_branch,
+        &[],
+        2,
+        "no request of the harness on the branch feat/work",
+    ),
+    row(
+        &["sense", "action-refs"],
+        on_branch,
+        &[],
+        0,
+        "Action references sensor: 0 on a major tag",
+    ),
+    row(
+        &["sense", "backlog"],
+        on_branch,
+        &[],
+        0,
+        "- docs/backlog/an-entry.md — An entry (on feat/work)",
+    ),
+    row(
+        &["sense", "binding-adrs", "main", "feat/work"],
+        on_branch,
+        &[],
+        0,
+        "5 path(s) changed",
+    ),
+    row(
+        &["sense", "binding-adrs", "main"],
+        on_branch,
+        &[],
+        2,
+        "AGENTS.md: changed in the working tree under a filter",
+    ),
+    row(
+        &["sense", "plain-rules", "main", "feat/work"],
+        on_branch,
+        &[],
+        2,
+        "through diff.external — not decided [sense/plain-rules:driver]",
+    ),
+    row(
+        &["sense", "plain-rules", "main", "feat/work"],
+        on_branch,
+        &["diff"],
+        0,
+        "no long sentence",
+    ),
+    row(
+        &["sense", "plain-rules", "main"],
+        on_branch,
+        &["diff"],
+        2,
+        "[sense/plain-rules:filter]",
+    ),
+    row(
+        &["sense", "binding-adrs", "main"],
+        on_branch,
+        WORKING_TREE,
+        0,
+        "..working tree): 6 path(s) changed",
+    ),
+    row(
+        &["sense", "plain-rules", "main"],
+        on_branch,
+        WORKING_TREE,
+        0,
+        "..working tree): 1 to read on the lines the change adds",
+    ),
+    row(
+        &["sense", "tests-kept", "main"],
+        on_branch,
+        WORKING_TREE,
+        0,
+        "Tests kept sensor",
+    ),
+    Row {
+        environment: true,
+        ..row(
+            &["sense", "plain-rules", "main", "feat/work"],
+            on_branch,
+            &["diff"],
+            2,
+            "[sense/plain-rules:environment]",
+        )
+    },
+    Row {
+        environment: true,
+        ..row(
+            &["sense", "binding-adrs", "main", "feat/work"],
+            on_branch,
+            &[],
+            2,
+            "[sense/binding-adrs:environment]",
+        )
+    },
+    row(
+        &["sense", "rule-load"],
+        rule_load_tree,
+        WORKING_TREE,
+        0,
+        "Rule load sensor: a session starts from",
+    ),
+    row(
+        &["sense", "plan-frontier"],
+        on_branch,
+        &[],
+        0,
+        "Plan frontier sensor: no open tickets",
+    ),
+    row(
+        &["sense", "release-notes"],
+        on_v0_13_1,
+        &[],
+        0,
+        "Release notes sensor: no tag v* is reachable",
+    ),
+    row(
+        &[
+            "sense",
+            "review-binding",
+            "--hand-off",
+            "h.md",
+            "main",
+            "feat/work",
+        ],
+        on_branch,
+        &[],
+        0,
+        "Review binding sensor: 2 commits since",
+    ),
+    row(
+        &["sense", "revision-due"],
+        on_branch,
+        &[],
+        2,
+        "[sense/revision-due:driver]",
+    ),
+    row(
+        &["sense", "revision-due"],
+        on_branch,
+        &["diff"],
+        0,
+        "2 of 9 changes outside docs/",
+    ),
+    row(
+        &["sense", "rule-load"],
+        on_v0_13_2,
+        &[],
+        2,
+        "[sense/rule-load:blob]",
+    ),
+    row(
+        &["sense", "tests-kept", "main", "feat/work"],
+        on_branch,
+        &[],
+        2,
+        "[sense/tests-kept:driver]",
+    ),
+    row(
+        &["sense", "tests-kept", "main", "feat/work"],
+        on_branch,
+        &["diff"],
+        0,
+        "Tests kept sensor",
+    ),
+    row(
+        &["sense", "tests-kept", "main"],
+        on_branch,
+        &[],
+        2,
+        "[sense/tests-kept:driver]",
+    ),
+    row(
+        &["sense", "work-measures"],
+        on_v0_13_1,
+        &[],
+        0,
+        "Work measures sensor: no merge on main",
+    ),
+    // The checks `nuc gate` runs are the ones Q-7 leaves to it; the bait's runner names none.
+    row(&["gate"], on_branch, &[], 2, "nuc gate has no check to run"),
+    row(
+        &["gate", "--changed"],
+        on_branch,
+        &[],
+        2,
+        "nuc gate has no check to run",
+    ),
+    // Under a filter, `--changed` runs every self-test, which Q-7 leaves to `nuc gate`; without
+    // one, it skips the self-test the branch left alone and runs nothing.
+    row(
+        &["gate", "--changed"],
+        gate_tree,
+        WORKING_TREE,
+        0,
+        "ok: Self-test — skipped — neither it nor its inputs changed against main",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        &[],
+        2,
+        "[branch/drop:submodule]",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        BEFORE_THE_TRANSPORT,
+        2,
+        "[branch/drop:transport]",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        PAST_THE_TRANSPORT,
+        2,
+        "[branch/drop:filter]",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        PAST_THE_FILTERS,
+        1,
+        "the working tree has changes or untracked files",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        TO_THE_SMUDGE,
+        2,
+        "docs/notes.txt: its attributes name an active filter",
+    ),
+    row(
+        &["branch", "drop"],
+        merged,
+        DROP_TO_THE_WRITE,
+        0,
+        "drop-merged-branch: main took up origin/main.",
+    ),
+    Row {
+        environment: true,
+        ..row(
+            &["branch", "drop"],
+            merged,
+            DROP_TO_THE_WRITE,
+            2,
+            "[branch/drop:environment]",
+        )
+    },
+    row(
+        &["branch", "ready"],
+        diverged,
+        &[],
+        2,
+        "[branch/ready:submodule]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        BEFORE_THE_TRANSPORT,
+        2,
+        "[branch/ready:transport]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        PAST_THE_TRANSPORT,
+        2,
+        "[branch/ready:filter]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        TO_THE_SMUDGE,
+        2,
+        "[branch/ready:filter]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        &[
+            "submodule",
+            "transport",
+            "push-elsewhere",
+            "filter",
+            "smudge-only",
+            "attributes",
+        ],
+        2,
+        "[branch/ready:driver]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        &[
+            "submodule",
+            "transport",
+            "push-elsewhere",
+            "filter",
+            "smudge-only",
+            "attributes",
+            "merge",
+        ],
+        2,
+        "[branch/ready:sign]",
+    ),
+    row(
+        &["branch", "ready"],
+        diverged,
+        TO_THE_WRITE,
+        0,
+        "ready-for-main: feat/work is rebased onto origin/main.",
+    ),
+    // An environment whose drivers the status would run, which `nuc`'s git does not see.
+    Row {
+        environment: true,
+        ..row(
+            &["branch", "ready"],
+            diverged,
+            TO_THE_WRITE,
+            2,
+            "filter.envfilter.clean: configured by GIT_CONFIG_PARAMETERS, XDG_CONFIG_HOME in the \
+             environment, which the bash's git reads and nuc's does not — not decided \
+             [branch/ready:environment]",
+        )
+    },
+    row(
+        &["branch", "ready"],
+        conflicted,
+        TO_THE_WRITE,
+        1,
+        "the rebase onto origin/main stopped",
+    ),
+    row(
+        &["branch", "ready"],
+        renamed,
+        TO_THE_WRITE,
+        2,
+        "moved.md: its attributes name the merge driver 'renamed'",
+    ),
+    Row {
+        also: &["core.sshcommand: the local configuration names a command"],
+        ..row(
+            &["branch", "claim", TICKET, "origin"],
+            claimable,
+            &[],
+            2,
+            "[branch/claim:transport]",
+        )
+    },
+    Row {
+        also: &[".pushinsteadof: the local configuration names a command, a rewrite, or a route"],
+        ..row(
+            &["branch", "claim", TICKET, "origin"],
+            claimable,
+            &["submodule", "transport"],
+            2,
+            "[branch/claim:transport]",
+        )
+    },
+    row(
+        &["branch", "claim", TICKET, "origin"],
+        claimable,
+        PAST_THE_TRANSPORT,
+        2,
+        "[branch/claim:sign]",
+    ),
+    row(
+        &["branch", "claim", TICKET, "origin"],
+        claimable,
+        PAST_THE_SIGNER,
+        0,
+        "ticket/s/01-first",
+    ),
+    // A remote `.git/remotes/` defines, whose second URL lies elsewhere.
+    Row {
+        also: &["foo: a remote the file .git/remotes/foo defines, whose URL"],
+        ..row(
+            &["branch", "claim", TICKET, "foo"],
+            claimable,
+            PAST_THE_TRANSPORT,
+            2,
+            "[branch/claim:transport]",
+        )
+    },
+    // A remote `.git/branches/` defines, whose URL lies elsewhere.
+    Row {
+        also: &["bar: a remote the file .git/branches/bar defines, whose URL"],
+        ..row(
+            &["branch", "claim", TICKET, "bar"],
+            claimable,
+            PAST_THE_TRANSPORT,
+            2,
+            "[branch/claim:transport]",
+        )
+    },
+    // A name with a directory separator is a path to git, which reads no file of the git
+    // directory for it: no message names the file `.git/remotes/a/b`.
+    row(
+        &["branch", "claim", TICKET, "a/b"],
+        claimable_by_path,
+        PAST_THE_TRANSPORT,
+        1,
+        "fatal: 'a/b' does not appear to be a git repository",
+    ),
+    // A remote only a fetch refspec names, which no file defines: no message names a file.
+    row(
+        &["branch", "claim", TICKET, "baz"],
+        claimable_by_refspec,
+        PAST_THE_TRANSPORT,
+        1,
+        "fatal: 'baz' does not appear to be a git repository",
+    ),
+    row(
+        &["upgrade", "v0.10.0"],
+        upgradable,
+        &[],
+        2,
+        "[upgrade/run:changed]",
+    ),
+    row(
+        &["upgrade", "v0.10.0"],
+        upgradable,
+        &["submodule", "attributes"],
+        1,
+        "5 written, 1 deleted, 1 listed",
+    ),
+    Row {
+        environment: true,
+        ..row(
+            &["upgrade", "v0.10.0"],
+            upgradable,
+            &["submodule", "attributes"],
+            2,
+            "[upgrade/run:changed]",
+        )
+    },
+    row(
+        &["explain", "docs/template-release"],
+        on_main,
+        &[],
+        0,
+        "docs/template-release",
+    ),
+    row(&["--version"], on_main, &[], 0, "nuc "),
+];
+
+/// A row without standard input.
+const fn row(
+    args: &'static [&'static str],
+    state: State,
+    spared: &'static [&'static str],
+    exit: i32,
+    answer: &'static str,
+) -> Row {
+    Row {
+        args,
+        state,
+        spared,
+        input: Input::None,
+        exit,
+        answer,
+        also: &[],
+        after: untouched,
+        environment: false,
+    }
+}
+
+/// The row run on a bait repository of its own: its exit, its standard output and error, and what
+/// the bait left behind.
+fn run_row(index: usize, row: &Row) -> (Option<i32>, String, String, Vec<String>) {
+    let bait = Bait::new(&format!("bait-{index}"));
+    (row.state)(&bait);
+    let head = |rev: &str| {
+        stdout(&bait.checkout.git(&["rev-parse", rev]))
+            .trim()
+            .to_owned()
+    };
+    let zero = "0".repeat(40);
+    let input = match row.input {
+        Input::None => String::new(),
+        Input::Push => format!(
+            "refs/heads/feat/work {} refs/heads/feat/work {zero}\n",
+            head("HEAD")
+        ),
+        Input::Update => format!("{zero} {} refs/heads/x\n", head("HEAD")),
+    };
+    std::fs::create_dir_all(bait.checkout.root().join(".git/transcripts"))
+        .expect("the transcripts' directory is created");
+    bait.arm(row.spared);
+    (row.after)(&bait);
+    let mut command = std::process::Command::new(support::NUC);
+    support::cleared(&mut command);
+    if row.environment {
+        command.envs(environment(&bait));
+    }
+    let mut child = command
+        .current_dir(bait.checkout.root())
+        .args(row.args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("nuc runs");
+    {
+        use std::io::Write;
+        let mut stdin = child.stdin.take().expect("a standard input");
+        // A `nuc` that ends before it reads its input closed the pipe: its exit decides.
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let output = child.wait_with_output().expect("nuc ends");
+    (
+        output.status.code(),
+        stdout(&output),
+        stderr(&output),
+        bait.ran(),
+    )
+}
+
+/// The variables of an environment that names drivers of its own, which `nuc` reads and never
+/// passes on: an `XDG_CONFIG_HOME` whose configuration names an attributes file, whose macro gives
+/// every path a filter that cleans and smudges, a diff driver, and a merge driver, each of which
+/// that configuration gives a command, and a
+/// `GIT_CONFIG_PARAMETERS` that takes the repository's filter away.
+fn environment(bait: &Bait) -> Vec<(String, String)> {
+    let xdg = bait.remote.root().join(".git/xdg");
+    let attributes = xdg.join("git/attributes");
+    std::fs::create_dir_all(xdg.join("git")).expect("the directory is created");
+    std::fs::write(
+        &attributes,
+        "[attr]envbait filter=envfilter diff=envdiff merge=envmerge\n* envbait\n",
+    )
+    .expect("the attributes are written");
+    std::fs::write(
+        xdg.join("git/config"),
+        format!(
+            "[core]\n\tattributesFile = {}\n[filter \"envfilter\"]\n\tclean = {}\n\tsmudge = {}\n\
+             [diff \"envdiff\"]\n\ttextconv = {}\n[merge \"envmerge\"]\n\tdriver = {}\n",
+            support::bait::shell_path(&attributes),
+            bait.run("envfilter.clean").replace('"', "\\\""),
+            bait.run("envfilter.smudge").replace('"', "\\\""),
+            bait.run("envdiff.textconv").replace('"', "\\\""),
+            bait.run("envmerge.driver").replace('"', "\\\""),
+        ),
+    )
+    .expect("the configuration is written");
+    vec![
+        (
+            "XDG_CONFIG_HOME".to_owned(),
+            support::bait::shell_path(&xdg),
+        ),
+        (
+            "GIT_CONFIG_PARAMETERS".to_owned(),
+            "'filter.canary.process'=''".to_owned(),
+        ),
+    ]
+}
+
+/// The name of a row's command: the top-level command, with its subcommand, hook, or sensor where
+/// it takes one.
+fn command_of(args: &[&str]) -> String {
+    match args {
+        [command @ ("hook" | "sense" | "branch"), name, ..] => format!("{command} {name}"),
+        [command, ..] => (*command).to_owned(),
+        [] => String::new(),
+    }
+}
+
+/// Every row of the table on a bait repository of its own: each first ends as the row says, with
+/// its answer, and then has left no canary and started no maintenance (Q-7).
+/// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
+#[cfg(unix)]
+#[test]
+fn every_command_runs_no_bait_of_the_repository() {
+    let failed = in_parallel(ROWS.iter().enumerate().collect());
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// The failures of the rows, each run on a thread of a few, each row on a bait repository of its
+/// own, in the order of the table.
+fn in_parallel(rows: Vec<(usize, &Row)>) -> Vec<String> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let mut failed: Vec<(usize, Vec<String>)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut found = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(index, row)) = rows.get(at) else {
+                            return found;
+                        };
+                        // A fixture that cannot be built fails its row, not the others.
+                        let failures = std::panic::catch_unwind(|| failure(index, row))
+                            .unwrap_or_else(|_| vec![format!("row {index} panicked")]);
+                        found.push((index, failures));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("a row's thread ends"))
+            .collect()
+    });
+    failed.sort_by_key(|(index, _)| *index);
+    failed.into_iter().flat_map(|(_, found)| found).collect()
+}
+
+/// `nuc check` on the bait repository on Windows: it reads the bait, and runs none of it (Q-7). The
+/// other rows run on Unix alone. Their programs are shell scripts made executable by a Unix mode,
+/// and no one has run the rows of `nuc branch` and `nuc hook` under git for Windows, whose
+/// neutralized keys differ (`core.hooksPath=NUL`).
+/// Verifies: Q-7
+#[cfg(not(unix))]
 #[test]
 fn no_content_of_the_tree_is_run() {
-    let (fixture, canary) = baited("isolation-canary");
-    let output = fixture.nuc(&["check"]);
-    assert!(
-        decided(&output),
-        "the check refused, so the rules read nothing: {}",
-        stderr(&output)
+    let failed = in_parallel(
+        ROWS.iter()
+            .enumerate()
+            .filter(|(_, row)| row.args[0] == "check")
+            .collect(),
     );
-    assert!(
-        !stdout(&output).is_empty(),
-        "the rules found nothing to report: {}",
-        stderr(&output)
-    );
-    // The rules read the bait: each of these files is named by a finding.
-    for bait in [
-        ".github/workflows/checks.yml: ",
-        "scripts/check-all.sh: ",
-        ".claude/skills/evil: ",
-        "docs/wide.md:",
-    ] {
-        assert!(
-            stdout(&output).lines().any(|line| line.starts_with(bait)),
-            "no finding names {bait}\n{}",
-            stdout(&output)
-        );
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// What went wrong with the row, run on a bait repository of its own: an exit or an answer other
+/// than the row's, and any bait it ran.
+fn failure(index: usize, row: &Row) -> Vec<String> {
+    let (code, out, err, ran) = run_row(index, row);
+    let name = format!("nuc {} (sparing {:?})", row.args.join(" "), row.spared);
+    let mut failed = Vec::new();
+    let shows = |part: &str| out.contains(part) || err.contains(part);
+    let answered = if row.answer.is_empty() {
+        out.is_empty() && err.is_empty()
+    } else {
+        shows(row.answer)
+    } && row.also.iter().all(|part| shows(part));
+    if code != Some(row.exit) || !answered {
+        failed.push(format!(
+            "{name}: exit {code:?} where the row expects {}, with {:?} and {:?}:\n{out}{err}",
+            row.exit, row.answer, row.also
+        ));
     }
+    if !ran.is_empty() {
+        failed.push(format!("{name} ran bait of the repository: {ran:?}"));
+    }
+    failed
+}
+
+/// Every command `nuc` knows has a row: each top-level command its usage names or its dispatch
+/// matches, each subcommand of `nuc branch`, each sensor of `nuc sense`, and each hook of
+/// `nuc hook`.
+#[test]
+fn every_command_has_a_row() {
+    let usage = support::cleared(&mut std::process::Command::new(support::NUC))
+        .output()
+        .expect("nuc runs");
+    let usage = stderr(&usage);
+    let mut commands: Vec<String> = usage
+        .split(" | ")
+        .filter_map(|form| form.split("nuc ").nth(1))
+        .filter_map(|form| form.split_whitespace().next())
+        .filter(|command| !["hook", "sense", "branch"].contains(command))
+        .map(str::to_owned)
+        .collect();
     assert!(
-        !canary.exists(),
-        "nuc check ran content of the tree: {}",
-        std::fs::read_to_string(&canary).unwrap_or_default()
+        commands.contains(&"check".to_owned()) && commands.contains(&"upgrade".to_owned()),
+        "the usage names no command: {usage}"
     );
+    // A command the dispatch knows, whether or not the usage names it.
+    commands.extend(
+        dispatched()
+            .into_iter()
+            .filter(|command| !["hook", "sense", "branch"].contains(&command.as_str())),
+    );
+    commands.sort();
+    commands.dedup();
+    commands.extend(
+        nuc::branch::ALL
+            .iter()
+            .map(|command| format!("branch {}", command.name)),
+    );
+    commands.extend(
+        nuc::sense::ALL
+            .iter()
+            .map(|sensor| format!("sense {}", sensor.name)),
+    );
+    commands.extend(hooks().into_iter().map(|hook| format!("hook {hook}")));
+    let rows: Vec<String> = ROWS.iter().map(|row| command_of(row.args)).collect();
+    let missing: Vec<&String> = commands
+        .iter()
+        .filter(|command| !rows.contains(command))
+        .collect();
+    assert!(missing.is_empty(), "no row runs nuc {missing:?}");
+}
+
+/// The top-level commands the dispatch of `src/shell/mod.rs` matches, each arm of its `run` that
+/// opens with a word.
+fn dispatched() -> Vec<String> {
+    let source = std::fs::read_to_string(support::sources::root().join("src/shell/mod.rs"))
+        .expect("src/shell/mod.rs reads");
+    let dispatch = source
+        .split_once("match args.as_slice() {")
+        .and_then(|(_, rest)| {
+            let end = rest
+                .lines()
+                .position(|line| line.trim() == "_ => Err(usage()),")?;
+            Some(rest.lines().take(end).collect::<Vec<_>>().join("\n"))
+        })
+        .expect("src/shell/mod.rs holds the dispatch");
+    let commands: Vec<String> = dispatch
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("[\""))
+        .filter_map(|line| line.split_once('"'))
+        .map(|(command, _)| command.to_owned())
+        .collect();
+    assert!(
+        commands.contains(&"--version".to_owned()),
+        "no command in the dispatch"
+    );
+    commands
+}
+
+/// The hooks `nuc hook` knows, as the table of `src/shell/hook.rs` names them, the one list its
+/// dispatch reads.
+fn hooks() -> Vec<String> {
+    let source = std::fs::read_to_string(support::sources::root().join("src/shell/hook.rs"))
+        .expect("src/shell/hook.rs reads");
+    let table = source
+        .split_once("const HOOKS: &[(&str, Run)] = &[")
+        .and_then(|(_, rest)| rest.split_once("];"))
+        .map(|(table, _)| table)
+        .expect("src/shell/hook.rs holds the table of the hooks");
+    let hooks: Vec<String> = table
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("(\""))
+        .filter_map(|line| line.split_once('"'))
+        .map(|(name, _)| name.to_owned())
+        .collect();
+    assert!(
+        hooks.contains(&"pre-commit".to_owned()),
+        "no hook in the table"
+    );
+    hooks
+}
+
+/// The bait is live: git itself, without the keys and the flags `nuc` passes, runs a filter, a diff
+/// driver, the monitor, the hooks, and the transport's command of the repository the table's rows
+/// run on, so that a row whose `nuc` passed them on would create the canary.
+#[cfg(unix)]
+#[test]
+fn git_alone_runs_the_bait() {
+    let bait = Bait::new("bait-live");
+    on_branch(&bait);
+    bait.arm(&[]);
+    let git = |args: &[&str], input: &str| {
+        // Run as the user's git runs, whatever it answers.
+        use std::io::Write;
+        let mut child = support::cleared(&mut std::process::Command::new("git"))
+            .arg("-C")
+            .arg(bait.checkout.root())
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("git runs");
+        let _ = child
+            .stdin
+            .take()
+            .expect("a standard input")
+            .write_all(input.as_bytes());
+        child.wait_with_output().expect("git ends")
+    };
+    git(&["status", "--porcelain"], "");
+    // Past the process filter, which fails as the bait's script answers no greeting.
+    let past = [
+        "-c",
+        "filter.canary.process=",
+        "-c",
+        "filter.canary.required=false",
+    ];
+    git(&[&past[..], &["diff", "main", "feat/work"]].concat(), "");
+    git(&["log", "-1", "feat/work"], "");
+    git(&["fetch", "-q", "origin"], "");
+    git(&["commit", "-q", "--allow-empty", "-m", "signed"], "");
+    git(
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "signed by ssh",
+        ],
+        "",
+    );
+    git(
+        &[
+            "-c",
+            "gpg.format=ssh",
+            "-c",
+            "gpg.ssh.defaultKeyCommand=",
+            "-c",
+            "user.signingKey=key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBait",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "signed by an ssh key",
+        ],
+        "",
+    );
+    git(&["checkout", "main", "--", "docs/notes.txt"], "");
+    git(
+        &["-c", "credential.helper=", "credential", "fill"],
+        "protocol=https\nhost=example.invalid\n\n",
+    );
+    let ran = bait.ran().join("\n");
+    let mut labels = vec![
+        "core.fsmonitor",
+        "filter.canary.",
+        "diff.canary.command",
+        "gpg.program --keyid-format=long --status-fd=1 --verify",
+        "remote.origin.uploadpack",
+        "a fetch took up the bundle of fetch.bundleURI",
+        "gpg.program --status-fd=2 -bsau",
+        "gpg.ssh.defaultKeyCommand",
+        "gpg.ssh.program -Y sign",
+        "core.askPass",
+        ".githooks/pre-commit",
+    ];
+    // git runs a hook the configuration defines from 2.54.0 on.
+    if git_at_least(2, 54) {
+        labels.push("hook.bait.command");
+    }
+    for label in labels {
+        assert!(ran.contains(label), "git ran no {label}:\n{ran}");
+    }
+}
+
+/// Whether the git on the `PATH` is at least `major.minor`.
+#[cfg(unix)]
+fn git_at_least(major: u64, minor: u64) -> bool {
+    let version = support::cleared(&mut std::process::Command::new("git"))
+        .arg("--version")
+        .output()
+        .expect("git runs");
+    let version = stdout(&version);
+    let mut numbers = version
+        .trim()
+        .trim_start_matches("git version ")
+        .split(['.', ' '])
+        .map(|part| part.parse::<u64>().unwrap_or(0));
+    let found = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
+    found >= (major, minor)
 }
 
 /// `nuc check` in a network namespace of its own, under the cleared environment, with the
 /// current user mapped so that git sees the fixture owned by whoever runs it.
 #[cfg(target_os = "linux")]
-fn offline(fixture: &Fixture, args: &[&str]) -> Output {
+fn offline(fixture: &support::Fixture, args: &[&str]) -> std::process::Output {
     support::cleared(&mut std::process::Command::new("unshare"))
         .args(["--net", "--map-current-user", "--"])
         .arg(support::NUC)
@@ -196,10 +1403,13 @@ fn the_network_blocked_changes_nothing() {
         .map(|name| name.trim().to_owned())
         .collect();
     assert_eq!(devices, ["lo"], "the namespace has a network device");
-    let (fixture, canary) = baited("isolation-offline");
+    let bait = Bait::new("isolation-offline");
+    on_v0_11_0(&bait);
+    bait.arm(&[]);
+    let fixture = &bait.checkout;
     let online = fixture.nuc(&["check"]);
-    let blocked = offline(&fixture, &["check"]);
-    assert!(decided(&online), "{}", stderr(&online));
+    let blocked = offline(fixture, &["check"]);
+    assert_eq!(online.status.code(), Some(1), "{}", stderr(&online));
     assert_eq!(
         blocked.status.code(),
         online.status.code(),
@@ -208,50 +1418,7 @@ fn the_network_blocked_changes_nothing() {
     );
     assert_eq!(stdout(&blocked), stdout(&online));
     assert_eq!(stderr(&blocked), stderr(&online));
-    assert!(!canary.exists(), "nuc check ran content of the tree");
-}
-
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-7
-#[test]
-fn upgrade_runs_no_filter_or_textconv_driver_of_the_repository() {
-    use support::upgrade::{derived, two_releases};
-    let template = two_releases();
-    let project = derived(&template);
-    project.write(".gitattributes", "* filter=canary diff=canary\n");
-    // Older than the index the commit writes, so that no path is racily clean, which git would
-    // hash.
-    let past = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
-    for (path, _) in support::snapshot(project.root()) {
-        if !path.starts_with(project.root().join(".git")) {
-            let file = std::fs::File::options()
-                .write(true)
-                .open(&path)
-                .expect("opened");
-            file.set_modified(past).expect("the time is set");
-        }
-    }
-    project.commit("Attributes");
-    let canary = project.root().join("canary-ran");
-    let run = format!("sh -c 'echo ran >> \"{}\"; cat'", shell_path(&canary));
-    for key in [
-        "filter.canary.clean",
-        "filter.canary.smudge",
-        "filter.canary.process",
-        "diff.canary.textconv",
-    ] {
-        project.git(&["config", key, &run]);
-    }
-    project.git(&["config", "filter.canary.required", "true"]);
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    assert!(
-        !canary.exists(),
-        "nuc upgrade ran a driver of the repository"
-    );
-    assert_eq!(
-        std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-        "# Agents v0.10.0\n"
-    );
+    assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
 /// Verifies: API-upgrade-by-blob-toml-optional, Q-8
@@ -260,10 +1427,10 @@ fn upgrade_runs_no_filter_or_textconv_driver_of_the_repository() {
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     use support::upgrade::{UPGRADE_TOML, fetch_release, two_releases};
     let template = two_releases();
-    let outside = Fixture::new("upgrade-outside");
+    let outside = support::Fixture::new("upgrade-outside");
     outside.write("adr/keep.md", "outside\n");
     let readme = "# Project\n\n- **Template release:** v0.9.0\n";
-    let project = Fixture::project("upgrade-link", UPGRADE_TOML, readme);
+    let project = support::Fixture::project("upgrade-link", UPGRADE_TOML, readme);
     project.write(".gitignore", "/docs\n").commit("Ignore docs");
     std::os::unix::fs::symlink(outside.root(), project.root().join("docs")).expect("linked");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
@@ -335,7 +1502,7 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     use support::upgrade::{derived, two_releases};
     let template = two_releases();
     let project = derived(&template);
-    let outside = Fixture::new("upgrade-hard-link");
+    let outside = support::Fixture::new("upgrade-hard-link");
     outside.write("agents.md", "# Agents v0.9.0\n");
     let agents = project.root().join("AGENTS.md");
     std::fs::remove_file(&agents).expect("removed");
@@ -452,7 +1619,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     use support::upgrade::{derived, two_releases};
-    let outside = Fixture::new("upgrade-read-outside");
+    let outside = support::Fixture::new("upgrade-read-outside");
     // Read, either would let the take-up go on: a README naming the release the project carries,
     // a nuc.toml asking for a nuc newer than this one.
     outside
@@ -512,7 +1679,7 @@ fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
     assert_eq!(stdout(&without), stdout(&with));
     assert_eq!(stderr(&without), stderr(&with));
     // The working trees, each file by its path below the root, the git directory left out.
-    let tree = |project: &Fixture| -> Vec<(PathBuf, Vec<u8>)> {
+    let tree = |project: &support::Fixture| -> Vec<(std::path::PathBuf, Vec<u8>)> {
         support::snapshot(project.root())
             .into_iter()
             .filter_map(|(path, contents)| {

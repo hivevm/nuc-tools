@@ -127,7 +127,7 @@ its `Cargo.toml`, which the minimum holds like a release's.
 
 After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
 each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-declares-checks](docs/adr/API-command-line-declares-checks.md)):
+([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)):
 
 ```toml
 minimum = "0.3.0"

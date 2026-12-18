@@ -6,7 +6,7 @@
 //! asks and acts through [`Repo`], which the shell answers with git, in the order the script asks
 //! (ARCH-branch-cores-act-through-shell).
 
-use super::{Command, End, FILTER, Outcome, Refusal, SUBMODULE};
+use super::{Command, ENVIRONMENT, End, FILTER, Outcome, Refusal, SUBMODULE};
 
 /// The label that opens each line the script prints.
 const LABEL: &str = "drop-merged-branch";
@@ -17,6 +17,7 @@ pub const COMMAND: Command = Command {
     script: "scripts/drop-merged-branch.sh",
     label: LABEL,
     reasons: &[
+        ENVIRONMENT,
         FILTER,
         SUBMODULE,
         super::TRANSPORT,
@@ -34,10 +35,15 @@ pub trait Repo {
     fn merging(&mut self) -> Result<bool, Refusal>;
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
-    /// The first path under an active filter: among the tracked paths by the attributes of the
-    /// working tree where `targets` is empty, else among the paths of `HEAD` and of every target,
-    /// which the steps write or hash, by the attributes of the last target, which the steps read
-    /// alone. None where no path is.
+    /// Why the caller's environment names a filter or a diff driver the git of `nuc` does not see,
+    /// which the bash's git would run on the status; none where it names none.
+    fn environment(&mut self) -> Result<Option<String>, Refusal>;
+    /// The first path under a filter git may run on it. Where `targets` is empty, among the
+    /// tracked paths by the attributes of the working tree, for the status that hashes them: a
+    /// driver counts that the configuration gives a `clean` or `process` command. Else among the
+    /// paths of `HEAD` and of every target, which the steps write or hash, by the attributes of the
+    /// last target, which the steps read alone: a driver counts that has a `clean`, `smudge`, or
+    /// `process` command. None where no path is.
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal>;
     /// Whether `git status --porcelain` prints nothing.
     fn clean(&mut self) -> Result<bool, Refusal>;
@@ -94,6 +100,11 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
             SUBMODULE,
             format!("{path}: a submodule checked out, whose configuration git would run in it"),
         ));
+    }
+    // The bash's git would read the status through a driver the environment names, which nuc's
+    // git does not see (SEC-repository-commands-neutralized-in-submodules).
+    if let Some(why) = repo.environment()? {
+        return Err(refusal(ENVIRONMENT, why));
     }
     if let Some(path) = repo.filtered(&[])? {
         return Err(filtered(&path));
