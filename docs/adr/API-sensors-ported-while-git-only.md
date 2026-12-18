@@ -47,8 +47,11 @@ on runtime dependencies and Q-11. The sensor of such a release is one `nuc` cann
 The rule-load sensor runs a script of the tree. `nuc` executes no repository content outside
 `nuc gate` (Q-7). Its port can take the binding ADRs report from `nuc`'s own port of that sensor
 instead. The report then equals the bash's wherever the tree's binding ADRs sensor is the
-template's of its release. Elsewhere `nuc` cannot tell the bash's figure, so G-9 has it stop with
-exit 2. The maintainer decided so on 2026-12-16.
+template's of its release, or the command exits 2 where `nuc`'s port of that sensor refuses the
+tree. The template's binding ADRs sensor fails on no tree that is a git repository, so the bash
+then reports a figure that `nuc` cannot tell. Where the tree's binding ADRs sensor is not the
+template's, `nuc` cannot tell the bash's figure either, so G-9 has it stop with exit 2. The
+maintainer decided so on 2026-12-16.
 [API-gate-reads-closed-runner-forms](API-gate-reads-closed-runner-forms.md) runs the rule-load
 sensor in-process only there, since it counts a script the template's script runs as a library.
 
@@ -74,8 +77,11 @@ only git.
   - The shell computes that report with `nuc`'s own port, as
     `nuc sense binding-adrs --sections --path <path>` reports it for the release the tree carries.
   - `nuc sense` must not run the tree's binding ADRs sensor, nor any other script.
-  - Where the port refuses, the rule-load report says that the binding ADRs sensor failed, as the
-    bash does.
+  - Where the port refuses, `nuc sense rule-load` must exit 2 with the key
+    `[sense/rule-load:binding]`, and its message must carry the port's refusal. `nuc` must never
+    print the bash's line of a failed binding ADRs sensor. Inside the rule-load sensor, the
+    template's binding ADRs sensor fails on no tree that is a git repository. So that line would
+    differ from the bash's figure, and exit 2 fails closed.
   - `nuc sense rule-load` must exit 2 with the key `[sense/rule-load:blob]` where the tree's
     `scripts/sensor-binding-adrs.sh` is not the template's file of the release the tree carries,
     by its blob. The same holds for each library under `scripts/lib/` that file sources.
@@ -112,8 +118,13 @@ only git.
     things hold for the history of the closed specs.
     The finder of the hand-off commit, `change::find_handoff`, asks through the trait
     `change::Log` for the trailers of each commit. The two things hold, since it stops at the first
-    hand-off commit it meets. `review_binding::Repo` extends `change::Log`, and review-binding uses
-    the finder from v0.13.1 on.
+    hand-off commit it meets. `change::handoff` asks for the merge base and the commits of the
+    range through the trait `change::Merges`, which extends `change::Log`, and then runs the
+    finder. `review_binding::Repo` extends `change::Merges`, and review-binding uses the finder
+    from v0.13.1 on. work-measures and release-notes ask through the traits
+    `work_measures::History` and `release_notes::History`, which extend `change::Merges`. The two
+    things hold for them, since they find the hand-off commit of each merge's branch with the
+    finder.
     binding-adrs takes as values the diffs of the paths `binding_adrs::checked_paths` names and
     the files of the ADRs `binding_adrs::superseded` names, which the shell reads first.
 - **Release:** `nuc sense` must report as the sensor of the release the tree carries, as the rules
@@ -166,6 +177,14 @@ one question, a trait for several.
 - **`nuc sense rule-load` reports `nuc`'s own figure on every tree** — no blob to compare, but on a
   tree whose binding ADRs sensor the project changed it would report another figure than the
   bash, where G-9 asks for the bash's report or exit 2.
+- **Where the port refuses, the run ends with the port's own key, such as
+  `[sense/binding-adrs:name]`** — no new key, but a key of another sensor would end a run of
+  rule-load, and a reader that branches on the sensor's keys would miss it. The rule-load key
+  carries the port's key in its message instead.
+- **Where the port refuses, the report says that the binding ADRs sensor failed** — the bash's
+  own line, decided on 2026-12-16. Inside the rule-load sensor the template's binding ADRs sensor
+  fails on no git repository, so on such a tree, such as one with an ADR whose name holds a
+  space, the bash reports a figure and the line would differ from it, against G-9.
 - **The rule-load sensor left to the bash** — no approximation at all, but the local gate keeps
   bash for a sensor whose every input is a file or git. `nuc gate` runs it in-process only where
   the tree's binding ADRs sensor is the template's, so the gate's report stays the runner's.
@@ -198,6 +217,9 @@ one question, a trait for several.
   byte for byte as the bash writes them (G-9, Q-2).
 - Negative: `nuc sense rule-load` exits 2 on a tree whose binding ADRs sensor, or a library of it,
   the project changed, where the bash reports. `nuc gate` runs the bash there.
+- Negative: `nuc sense rule-load` exits 2 on a tree whose ADRs `nuc`'s port of the binding ADRs
+  sensor refuses, such as one with an ADR whose name holds a space, where the bash reports a
+  figure.
 - Negative: `nuc sense rule-load` reads the blobs `nuc` carries for the gate, so it reports on a
   release only once that list carries its lines.
 - Negative: `nuc sense work-measures` and `release-notes` exit 2 on trees before v0.13.1, where
@@ -222,6 +244,8 @@ check the following:
   differs from the template's.
 - `nuc sense rule-load` exits 2 with that key where the blob list holds no line of the binding
   ADRs sensor at the tree's release. A test gives it such a list.
+- `nuc sense rule-load` exits 2 with the key `[sense/rule-load:binding]` where the port of the
+  binding ADRs sensor refuses the tree, the port's key in its message. A test gives the blobs.
 - With a `nuc.toml` above the running version, `nuc sense` exits 2 as too old before it judges the
   name.
 - `nuc sense` with `--root` exits 2.
