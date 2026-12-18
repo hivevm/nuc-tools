@@ -6465,6 +6465,53 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
     }
 }
 
+/// Each copy under `tests/passes/` is the blob its line of `tests/passes.blobs` names, and each
+/// line has its copy, so that a copy edited by hand fails here; `scripts/check-parity.sh` holds
+/// each line to the template's tag.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn each_copy_of_a_table_of_a_pass_is_the_blob_its_line_names() {
+    let root = support::sources::root();
+    let dir = root.join("tests/passes");
+    let list = std::fs::read_to_string(root.join("tests/passes.blobs")).expect("the list is read");
+    let mut listed = Vec::new();
+    for line in list
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let fields: Vec<&str> = line.split(' ').collect();
+        let [release, blob, name] = fields[..] else {
+            panic!("tests/passes.blobs: '{line}' is not '<release> <blob> <file>'");
+        };
+        assert!(release.starts_with('v') && blob.len() == 40, "{line}");
+        let output = support::git_in(&dir, &["hash-object", "--", name]);
+        assert_eq!(
+            stdout(&output).trim(),
+            blob,
+            "tests/passes/{name} is not the blob tests/passes.blobs names: copy it anew from the \
+             template's tag {release}, never edit it"
+        );
+        listed.push(name.to_owned());
+    }
+    let mut copies: Vec<String> = std::fs::read_dir(&dir)
+        .expect("tests/passes/ is read")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    copies.sort();
+    listed.sort();
+    assert!(!listed.is_empty());
+    assert_eq!(
+        copies, listed,
+        "a copy without its line, or a line without its copy"
+    );
+}
+
 /// The output with each count of whole seconds, `<n> s`, written `N s`, since no test decides
 /// how long a check runs.
 fn untimed(text: &str) -> String {
@@ -6815,7 +6862,7 @@ fn every_mapped_rule() -> Vec<&'static str> {
         .iter()
         .filter_map(|(_, port)| match port {
             nuc::gate::Port::Rules(table) => Some(table.iter().map(|(id, _)| *id)),
-            nuc::gate::Port::Sensor(_) => None,
+            nuc::gate::Port::Sensor(_) | nuc::gate::Port::Pass(..) => None,
         })
         .flatten()
         .collect()
@@ -6832,6 +6879,11 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
+        // A pass of a release after the newest of the blob list has no script there: the fixups
+        // check, until ticket 21 adds the lines of v0.13.x.
+        if matches!(port, nuc::gate::Port::Pass(since, _) if *since > nuc::gate::newest()) {
+            continue;
+        }
         let name = script
             .strip_prefix("scripts/")
             .and_then(|s| s.strip_suffix(".sh"))
@@ -9611,6 +9663,72 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
             let (out, exit) = by_the_runner(&fixture, &[]);
             assert_eq!(exit, Some(1), "{out}");
             assert!(out.ends_with(&format!("FAILED:\n  - {label}\n")), "{out}");
+        }
+    }
+}
+
+/// The fixups check's line runs as bash with its self-test where its script is not the template's,
+/// here a stub the test writes, with and without the argument `main`, on a tree of each release
+/// that has the check, with a `nuc.toml` that turns no rule on. Until ticket 21 adds the blob lines
+/// of v0.13.x, both run as bash for one reason, that the release is ahead of the blobs `nuc`
+/// carries, which names the fixups check as a script of the gate's table: a line of a script it
+/// does not port names another. Ticket 21 replaces that reason with the stub's, and adds the
+/// template's script, which passes in-process without an argument and runs as bash with `main`;
+/// the gate's unit tests hold both over a blob list they give.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_it() {
+    for release in ["v0.13.0", "v0.13.1", "v0.13.2"] {
+        for argument in ["", " main"] {
+            let line = format!("run \"Fixups check\" scripts/check-fixups.sh{argument}");
+            let fixture = gate_tree(
+                &format!("gate-fixups-{release}{}", argument.replace(' ', "-")),
+                release,
+                &[],
+                &[
+                    "run \"Fixups check self-test\" scripts/test-check-fixups.sh",
+                    &line,
+                ],
+            );
+            // The stub in place of the template's script, whatever blob nuc carries for it; today
+            // gate_tree wrote the same stub, so the commit may be empty.
+            stub(&fixture, "check-fixups");
+            fixture.git(&["add", "-A"]);
+            fixture.git(&[
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "A fixups check of the project's own",
+            ]);
+            // Without bash on the PATH, each line names why it runs as bash.
+            let output = gate(&fixture, false, &[]);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(1), "{release}{argument}: {err}");
+            let why = format!(
+                "template release {release}, which the tree is placed at, is ahead of the blobs nuc \
+                 carries"
+            );
+            for script in ["scripts/test-check-fixups.sh", "scripts/check-fixups.sh"] {
+                assert!(
+                    err.contains(&without_bash(script, &why)),
+                    "{release}{argument} {script}: {err}"
+                );
+            }
+            assert_eq!(ran(&fixture), Vec::<String>::new());
+            let output = gate(&fixture, true, &[]);
+            let err = untimed(&stderr(&output));
+            assert_eq!(code(&output), Some(0), "{release}{argument}: {err}");
+            assert_eq!(
+                ran(&fixture),
+                ["check-fixups", "test-check-fixups"],
+                "{release}{argument}: {err}"
+            );
+            assert!(
+                err.contains("ok: Fixups check self-test (N s)\n")
+                    && err.contains("ok: Fixups check (N s)\n"),
+                "{release}{argument}: {err}"
+            );
         }
     }
 }

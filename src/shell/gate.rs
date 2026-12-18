@@ -325,6 +325,7 @@ impl Jobs<'_> {
                 .start(&Run::Declared(declared))
                 .map(Job::Process)
                 .map_err(|verdict| (true, verdict, Vec::new())),
+            How::Pass(says) => Err((true, Verdict::Passed(says.as_bytes().to_vec()), Vec::new())),
             How::Failed(why) => Err((false, Verdict::Failed(why.clone().into_bytes()), Vec::new())),
             How::Unmatched(finding) => Err((
                 false,
@@ -924,4 +925,41 @@ fn holder(pid_file: &Path) -> Option<String> {
     let pid = String::from_utf8(text).ok()?;
     let pid = pid.trim_end();
     (!pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())).then(|| pid.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
+    /// mode too, where only a self-test run as bash may be skipped
+    /// (API-gate-reads-closed-runner-forms §4).
+    #[test]
+    fn a_pass_ends_at_once_as_passed_with_its_line() {
+        // The pass reads nothing, so any directory stands for the root.
+        let root = PathBuf::from(".");
+        let tree = Tree::new(root.clone()).expect("a directory is a tree");
+        let check = gate::Check {
+            label: "Fixups check".to_owned(),
+            how: How::Pass("passed\n"),
+            sensor: false,
+        };
+        for changed in [None, Some(&[][..])] {
+            let jobs = Jobs {
+                tree: &tree,
+                root: &root,
+                processes: None,
+                changed,
+            };
+            match jobs.start(&check) {
+                Err((timed, Verdict::Passed(printed), findings)) => {
+                    assert!(timed);
+                    assert_eq!(printed, b"passed\n");
+                    assert!(findings.is_empty());
+                }
+                Err((_, verdict, _)) => panic!("{verdict:?}"),
+                Ok(_) => panic!("a pass started a job"),
+            }
+        }
+    }
 }

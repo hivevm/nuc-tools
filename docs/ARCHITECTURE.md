@@ -298,7 +298,8 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules with the template
-  release from which its script has each, and each sensor to its name in `nuc sense`; and the
+  release from which its script has each, each sensor to its name in `nuc sense`, and the fixups
+  check, from v0.13.0, to a pass that runs no process, for its line without arguments; and the
   report of a run on the standard error, worded as the runner words it. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README

@@ -13,7 +13,8 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
 - **The gate's table.** It names, each from its release:
   - `docs/check-tables` among the rules of the documentation check;
   - the budget, boundary, and GitHub adapter checks with their rules;
-  - the fixups check's pass of ticket 13;
+  - the fixups check's pass, which ticket 13 named from v0.13.0 already, so its lines come with
+    the others;
   - the sensors rule-load, work-measures, and release-notes;
   - the action references sensor at `scripts/host/github/sensor-action-refs.sh` from v0.13.1 on.
 
@@ -57,7 +58,7 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
 - **The README** names the releases `nuc` decides, v0.11.0 to v0.13.2, the new rules, the new
   sensors, the hook rule, and the new option of `nuc measure`.
 - **The overview** names the host scripts, the closed forms of the runner, the new rule modules,
-  and the new sensors.
+  and the new sensors. Ticket 13 named the pass, the third kind of the gate's table, already.
 - **The specification**, in a commit of its own, changes only the supported release range and the
   names of newly ported checks, as the maintainer granted on 2026-12-16. Where it names neither,
   it stays as it is, and the hand-off says so.
@@ -69,6 +70,15 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   run passes as the runner does.
 - [ ] Given a tree of v0.13.1 whose budget check differs from the template's blob, when `nuc gate`
   runs, then that check runs as bash with its self-test.
+- [ ] Given the template's `scripts/check-fixups.sh` of v0.13.x, copied under `tests/gate/`, on a
+  tree of each of v0.13.0 to v0.13.2, when `nuc gate` runs the fixups line without arguments, then
+  the check passes in-process and its self-test shows as skipped with CI named, as the
+  *Enforcement* of API-gate-reads-closed-runner-forms asks of a contract test. With the same
+  script and the argument `main`, the line runs as bash with its self-test, the argument its only
+  reason. Ticket 13 held both at the unit seam alone, over a blob list its test gives. Its contract
+  test `gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_it` holds a
+  stub as bash, with and without `main`, and names the reason "ahead of the blobs" until this
+  ticket. This ticket words that reason as the stub's, that it is not the template's script.
 - [ ] Given `src/gate.blobs`, when `scripts/check-parity.sh` runs, then every line is borne out by
   its tag, and every `source` line and every script run by bash of a listed file is listed.
 - [ ] Given the test of the gate's table, when it runs, then each rule it names is one `nuc` knows

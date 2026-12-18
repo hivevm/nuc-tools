@@ -1,0 +1,7 @@
+# The blob of each copy under tests/passes/ at the tag of the template release it was copied
+# from, read by the test of the gate's table in src/gate.rs and by scripts/check-parity.sh
+# (API-gate-reads-closed-runner-forms §4): the fixture table of each script nuc gate passes
+# without arguments, whose cases without a pull request hold that its bash passes so.
+# '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
+
+v0.13.2 b3d588942203995ca8ca2e780c0375239b1cb797 check-fixups.txt

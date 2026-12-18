@@ -76,8 +76,10 @@
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
-# (TEST-template-tables-alone). So is each blob of src/gate.blobs, the template's scripts that nuc
-# gate runs in-process, to the blob its release's tag has at scripts/
+# (TEST-template-tables-alone), and so is each blob of tests/passes.blobs, the pins of the copies
+# under tests/passes/ of the tables of the scripts nuc gate passes without arguments
+# (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
+# that nuc gate runs in-process, to the blob its release's tag has at scripts/
 # (API-gate-runs-check-all-list), and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
 # (API-gate-reads-closed-runner-forms).
@@ -151,7 +153,8 @@
 # trees, each named by its directory, PARITY_JOBS at once, for the same. PARITY_GATE_TABLE and
 # PARITY_GATE_SCENARIOS name other files of the gate scenarios. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
-# another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
+# another list of the blobs of the copied fixture tables, PARITY_PASS_BLOBS another list of the
+# blobs of the copied tables of the scripts nuc gate passes, PARITY_GATE_BLOBS another list of the
 # blobs of the scripts nuc gate runs in-process, PARITY_GATE_HOST_BLOBS another list of the blobs
 # of the library of the host loop, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
@@ -187,6 +190,7 @@ enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
 TABLE_BLOBS="${PARITY_TABLE_BLOBS:-$ROOT/tests/tables.blobs}"
+PASS_BLOBS="${PARITY_PASS_BLOBS:-$ROOT/tests/passes.blobs}"
 GATE_BLOBS="${PARITY_GATE_BLOBS:-$ROOT/src/gate.blobs}"
 GATE_HOST_BLOBS="${PARITY_GATE_HOST_BLOBS:-$ROOT/src/gate.host.blobs}"
 RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
@@ -985,7 +989,8 @@ resolved() {
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
 # '$( )'.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
-# (TEST-template-tables-alone), GATE_BLOBS, with sources, the template's scripts that nuc gate
+# (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
+# GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list), and
 # GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
 # (API-gate-reads-closed-runner-forms).
@@ -1058,6 +1063,7 @@ check_blobs() {
 }
 if ((whole)); then
   check_blobs "$TABLE_BLOBS" scripts/fixtures
+  check_blobs "$PASS_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
   check_blobs "$GATE_HOST_BLOBS" scripts sources
 fi
