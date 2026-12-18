@@ -106,8 +106,16 @@ only git.
     [SEC-repository-commands-neutralized-in-submodules](SEC-repository-commands-neutralized-in-submodules.md),
     and `Tree::resolve`, as it gathers a value.
   - A sensor for which the two things do not hold must take its inputs as values.
-  - review-binding asks through the trait `review_binding::Repo`. binding-adrs takes as a value
-    the diffs of the paths `binding_adrs::checked_paths` names, which the shell reads first.
+  - review-binding asks through the trait `review_binding::Repo`. plain-rules asks through the
+    trait `plain_rules::History`, since the two things hold for the history of a project ADR.
+    revision-due asks through the trait `revision_due::History` from v0.13.0 on, since the two
+    things hold for the history of the closed specs.
+    The finder of the hand-off commit, `change::find_handoff`, asks through the trait
+    `change::Log` for the trailers of each commit. The two things hold, since it stops at the first
+    hand-off commit it meets. `review_binding::Repo` extends `change::Log`, and review-binding uses
+    the finder from v0.13.1 on.
+    binding-adrs takes as values the diffs of the paths `binding_adrs::checked_paths` names and
+    the files of the ADRs `binding_adrs::superseded` names, which the shell reads first.
 - **Release:** `nuc sense` must report as the sensor of the release the tree carries, as the rules
   do ([API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md)). Where the README
   names no release, it must report as the newest release `nuc` knows.
