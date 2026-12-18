@@ -10,9 +10,12 @@
 # a build of the working tree; those that pass show what is no build or not read. The rest hold
 # the hooks on a released nuc: a pinned hook and the version query of the hooks' self-test may run
 # nuc, the installer is read as a gate, a job that runs a hook installs nuc from release/gate/
-# first, and release/gate/VERSION is no older than the minimum of nuc.toml.
+# first, and release/gate/VERSION is no older than the minimum of nuc.toml. The cases of the Feature
+# nuc the Dev Container locks, held to that minimum too, stand in scripts/fixtures/check-gates.txt,
+# which says its format, so that a port of the check is held to them. The table is read twice, the
+# second time against a copy of the check that rewords its messages.
 #
-# Inputs: scripts/check-gates.sh scripts/lib/
+# Inputs: scripts/check-gates.sh scripts/lib/ scripts/fixtures/check-gates.txt
 #
 # Usage:
 #     scripts/test-check-gates.sh
@@ -224,6 +227,85 @@ printf 'minimum = "0.1.9"\n' > "$d/nuc.toml"
 expect pass "a release CI installs newer than the minimum" "$d"
 rm "$d/release/gate/VERSION"
 expect fail "a nuc.toml without release/gate/VERSION" "$d" "release/gate/VERSION: not found"
+
+# --- the locked Feature nuc, cases read from the fixture table ------------------------------
+
+TABLE="$ROOT/scripts/fixtures/check-gates.txt"
+NUC_ID="ghcr.io/hivevm/features/nuc:0"
+
+# locked <dir> <version> — the lock of the fixture, its entry for the Feature nuc at the version.
+locked() {
+  printf '%s\n' '{' '  "features": {' \
+    '    "ghcr.io/devcontainers/features/github-cli:1": {' '      "version": "1.0.0",' \
+    '      "resolved": "example@sha256:0000",' '      "integrity": "sha256:0000"' '    },' \
+    "    \"$NUC_ID\": {" "      \"version\": \"$2\"," '      "resolved": "example@sha256:0000",' \
+    '      "integrity": "sha256:0000"' '    }' '  }' '}' > "$1/.devcontainer/devcontainer-lock.json"
+}
+
+# minimum <dir> <version> — the minimum of nuc.toml and the release CI installs, both the version.
+minimum() {
+  mkdir -p "$1/release/gate"
+  printf 'minimum = "%s"\n' "$2" > "$1/nuc.toml"
+  echo "$2" > "$1/release/gate/VERSION"
+}
+
+# devcontainer <name> — a fixture of the gates whose Dev Container locks the Feature nuc at the
+# minimum, printed as its path.
+devcontainer() {
+  local dir
+  dir="$(gates "$1")"
+  mkdir -p "$dir/.devcontainer"
+  printf '%s\n' '{' '  "name": "fixture",' '  "features": {' '    // The Features.' \
+    '    "ghcr.io/devcontainers/features/github-cli:1": {},' "    \"$NUC_ID\": {}" '  }' '}' \
+    > "$dir/.devcontainer/devcontainer.json"
+  minimum "$dir" 0.3.0
+  locked "$dir" 0.3.0
+  echo "$dir"
+}
+
+# table_cases <prefix> — run each case of the table against $CHECK.
+table_cases() {
+  local n=0 line want needle name tree s op arg d path text out
+  while IFS= read -r line; do
+    table_row "$line" "^(pass|fail) \\| " || continue
+    n=$((n + 1))
+    IFS=$'\x1f' read -r want needle name tree <<< "${line// | /$'\x1f'}"
+    d="$(devcontainer "$1-$n")"
+    [[ "$tree" != - ]] || tree=""
+    while IFS= read -r s; do
+      [[ -n "$s" ]] || continue
+      read -r op arg <<< "$s"
+      case "$op" in
+        minimum) minimum "$d" "$arg" ;;
+        locked) locked "$d" "$arg" ;;
+        rm) rm -r "${d:?}/$arg" ;;
+        write)
+          path="${arg%% *}" text="${s#write "${arg%% *}" }"
+          mkdir -p "$(dirname "$d/$path")" && printf '%s' "${text//\\n/$'\n'}" > "$d/$path" ;;
+        *) echo "fixture table: unknown step '$op'" >&2; exit 1 ;;
+      esac
+    done <<< "${tree//; /$'\n'}"
+    out="$(bash "$CHECK" --root "$d" 2>&1)"
+    table_case "$name" "$want" "$needle" "$?" "$out"
+  done < "$TABLE"
+  ((n > 0)) || { echo "FAIL: no case read from $TABLE" >&2; failed=$((failed + 1)); }
+}
+table_cases table
+
+# The key decides, not the wording: every message the table expects, reworded in a copy of the
+# check, its keys and its data kept, still passes the table.
+copy="$work/reworded/scripts"
+mkdir -p "$copy"
+cp -R "$ROOT/scripts/lib" "$copy/"
+sed -E '/\[gates\//s/ (a|is|no|not|the|of) / reworded /g' "$CHECK" > "$copy/check-gates.sh"
+keyed="$(grep -c '\[gates/' "$CHECK")"
+check "a copy of the check rewords each message with a key" \
+  test "$keyed" -gt 0 -a "$keyed" -eq "$(grep -c ' reworded .*\[gates/' "$copy/check-gates.sh")"
+CHECK="$copy/check-gates.sh"
+table_cases reworded
+CHECK="$ROOT/scripts/check-gates.sh"
+
+# --- the rest ------------------------------------------------------------------------------
 
 d="$(gates no-gates)"
 rm -r "$d/scripts" "$d/.githooks" "$d/.github"

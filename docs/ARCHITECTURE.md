@@ -494,7 +494,9 @@ golden path and the test pattern an agent copies from are named here.
     - a line of a gate that would run a build of the working tree;
     - `nuc` run outside the hooks;
     - a job of `checks.yml` that runs a hook without first installing `nuc` from `release/gate/`;
-    - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`.
+    - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
+    - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version
+      of no plain form `X.Y.Z`, or locks older than that `minimum`.
   - `scripts/check-adr-text.sh` fails on a commit that changes a project ADR, accepted at its
     parent or flipped to accepted, beyond its Status and Date lines, unless the commit message
     carries an `ADR map:` line. The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.

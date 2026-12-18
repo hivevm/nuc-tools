@@ -27,6 +27,27 @@
 #      runs 'release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'.
 #   6. A nuc.toml whose minimum is newer than release/gate/VERSION, or a nuc.toml without that file.
 #
+# And where the Dev Container would install a 'nuc' its shims refuse (clause 4; NUC-hooks-run-nuc
+# §5). The keys of these findings end their messages, and their cases stand in
+# scripts/fixtures/check-gates.txt:
+#
+#   7. A .devcontainer/devcontainer.json that names the Feature ghcr.io/hivevm/features/nuc, on any
+#      tag or by a digest '@sha256:...', while .devcontainer/devcontainer-lock.json has no entry for
+#      that id (gates/feature:unlocked), locks it at a "version" of no plain form X.Y.Z, such as a
+#      tag of one or two parts, a pre-release, or none, which it cannot compare
+#      (gates/feature:form), or locks it older than the minimum of nuc.toml (gates/feature:older).
+#      A digest is held as a tag is: its entry must carry a plain version no older than the
+#      minimum, since the digest alone names no version. Each id the definition names is held.
+#      The lock's "version" is the Feature's, which is the version of the nuc it installs
+#      (OPS-feature-in-hivevm-features), so the two compare. A definition without the Feature, or
+#      a tree without nuc.toml, compares nothing; a lock no older than the minimum is named when
+#      the check passes (gates/feature:met).
+#
+#   The lock is read as one line, so an entry written on one line reads the same. The definition
+#   is read line by line, its lines that are '//' comments dropped, and two limits are known: a
+#   Feature id inside a block comment '/* ... */', and a key of that id outside 'features', are
+#   read as the Feature. Both fail closed, never open.
+#
 # Four scripts are not read. scripts/check-build.sh and scripts/check-parity.sh are the tests of
 # the build and run it; they judge nothing but the build. This check and its self-test write the
 # patterns above into fixtures and run none of them. Full-line comments are dropped, so a gate may
@@ -112,26 +133,63 @@ if [[ -f "$workflow" ]]; then
   done < <(grep -nvE '^[[:space:]]*#' "$workflow")
 fi
 
+# older <a> <b> — whether the version a, X.Y.Z, is older than the version b, part by part as
+# numbers.
+older() {
+  local -a a b
+  local i
+  IFS=. read -r -a a <<< "$1"
+  IFS=. read -r -a b <<< "$2"
+  for i in 0 1 2; do
+    ((10#${a[i]} > 10#${b[i]})) && return 1
+    ((10#${a[i]} < 10#${b[i]})) && return 0
+  done
+  return 1
+}
+
 # Rule 6: the release CI installs is no older than the minimum nuc.toml names.
-version_re='^([0-9]+)\.([0-9]+)\.([0-9]+)$'
+version_re='^[0-9]+\.[0-9]+\.[0-9]+$'
+minimum=""
 if [[ -f "$ROOT/nuc.toml" ]]; then
   minimum="$(sed -nE 's/^[[:space:]]*minimum[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "$ROOT/nuc.toml" | head -n 1)"
   gate_version="$(tr -d '[:space:]' < "$ROOT/release/gate/VERSION" 2>/dev/null)"
   if [[ ! -f "$ROOT/release/gate/VERSION" ]]; then
     add_error "release/gate/VERSION: not found, though nuc.toml names a minimum the hooks need — CI installs the release it names"
   elif [[ "$gate_version" =~ $version_re && "$minimum" =~ $version_re ]]; then
-    read -r -a g <<< "$(sed -E "s/$version_re/\1 \2 \3/" <<< "$gate_version")"
-    read -r -a m <<< "$(sed -E "s/$version_re/\1 \2 \3/" <<< "$minimum")"
-    for i in 0 1 2; do
-      ((10#${g[i]} > 10#${m[i]})) && break
-      if ((10#${g[i]} < 10#${m[i]})); then
-        add_error "release/gate/VERSION: $gate_version is older than the minimum $minimum of nuc.toml — the hooks in CI would refuse"
-        break
-      fi
-    done
+    older "$gate_version" "$minimum" \
+      && add_error "release/gate/VERSION: $gate_version is older than the minimum $minimum of nuc.toml — the hooks in CI would refuse"
   else
     add_error "release/gate/VERSION or nuc.toml: no version X.Y.Z to compare ('$gate_version', '$minimum')"
   fi
+fi
+
+# Rule 7: the Feature nuc the Dev Container locks is no older than that minimum. A minimum of
+# another form fails rule 6 already, through VERSION or its form, so it is not compared here.
+CONFIG=".devcontainer/devcontainer.json"
+LOCK=".devcontainer/devcontainer-lock.json"
+FEATURE_RE='"(ghcr\.io/hivevm/features/nuc([:@][^"]*)?)"[[:space:]]*:'
+met=()
+if [[ "$minimum" =~ $version_re && -f "$ROOT/$CONFIG" ]]; then
+  lock_text="$(tr '\n' ' ' < "$ROOT/$LOCK" 2>/dev/null)"
+  version_key='"version"[[:space:]]*:[[:space:]]*"([^"]*)"'
+  while IFS= read -r feature; do
+    [[ -n "$feature" ]] || continue
+    id_re="$(sed 's/[].[^$*+?(){}|\/]/\\&/g' <<< "$feature")"
+    entry_re="\"${id_re}\"[[:space:]]*:[[:space:]]*\\{([^}]*)\\}"
+    entry="" locked_version=""
+    # The space keeps an empty entry '{}' apart from none: it is an entry without a version.
+    [[ "$lock_text" =~ $entry_re ]] && entry="${BASH_REMATCH[1]} "
+    [[ "$entry" =~ $version_key ]] && locked_version="${BASH_REMATCH[1]}"
+    if [[ -z "$entry" ]]; then
+      add_error "$LOCK: has no entry for the Feature $feature that $CONFIG names — the Dev Container would install a nuc no check held to the minimum $minimum of nuc.toml [gates/feature:unlocked]"
+    elif ! [[ "$locked_version" =~ $version_re ]]; then
+      add_error "$LOCK: the Feature $feature is locked at the \"version\" \"$locked_version\", no plain X.Y.Z, which no check can hold to the minimum $minimum of nuc.toml [gates/feature:form]"
+    elif older "$locked_version" "$minimum"; then
+      add_error "$LOCK: locks the Feature $feature at $locked_version, older than the minimum $minimum of nuc.toml — the shims of the Dev Container would refuse that nuc, and every hook with them [gates/feature:older]"
+    else
+      met+=("$LOCK: locks the Feature $feature at $locked_version, no older than the minimum $minimum of nuc.toml [gates/feature:met]")
+    fi
+  done < <(grep -vE '^[[:space:]]*//' "$ROOT/$CONFIG" | grep -oE "$FEATURE_RE" | cut -d'"' -f2)
 fi
 
 if ((${#errors[@]})); then
@@ -139,4 +197,5 @@ if ((${#errors[@]})); then
   printf '  - %s\n' "${errors[@]}" >&2
   exit 1
 fi
-echo "Gates check passed (${#gates[@]} gates, none runs a build of the working tree)."
+((${#met[@]} == 0)) || printf '%s\n' "${met[@]}"
+echo "Gates check passed (${#gates[@]} gates, none runs a build of the working tree). [gates/check:passed]"

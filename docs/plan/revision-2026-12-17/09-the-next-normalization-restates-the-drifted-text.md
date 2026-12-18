@@ -45,6 +45,15 @@ The texts:
 - From the revision of 2026-12-12: API-branch-commands-keep-remote-hooks, line 134
   (*Consequences*), says "Q-7 holds for every command", while Q-7 now excepts the hooks of the
   remote the claim of `nuc branch` pushes to, which that ADR lets run.
+- From ticket 02 of the revision of 2026-12-15: SEC-gates-switch-per-check, *Applies to* and
+  *Enforcement*. Rule 7 of `scripts/check-gates.sh` holds the Feature `ghcr.io/hivevm/features/nuc`
+  that `.devcontainer/devcontainer-lock.json` locks to the `minimum` of `nuc.toml`, and so enforces
+  clause 4, the Dev Container's installation of `nuc` by the Feature its lock pins. *Applies to*
+  names neither `.devcontainer/devcontainer.json` nor `.devcontainer/devcontainer-lock.json`, so
+  `scripts/sensor-binding-adrs.sh` binds no change of the lock alone to the ADR, and its review
+  never reads clause 4. *Enforcement* names the comparison of `release/gate/VERSION` with the
+  `minimum` (rule 6) but not rule 7. Nothing in the *Decision* is contradicted; the restated ADR
+  names the two files in *Applies to* and rule 7 in *Enforcement*.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above

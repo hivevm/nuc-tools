@@ -287,7 +287,10 @@ install a release from the [releases](https://github.com/hivevm/nuc-tools/releas
 first commit, never a build of this tree. A hook runs the `nuc` that comes first on the `PATH`.
 Without it, or with one too old, every hook refuses in a key, such as `[shim/pre-commit:missing]`
 or `[config/toml:old]`, and falls back to nothing. A newer release
-replaces the hooks and the blob list from its `shims/` in one change, and the `minimum` with them.
+replaces the hooks and the blob list from its `shims/` in one change, and the `minimum` with them,
+together with the Feature's entry in `.devcontainer/devcontainer-lock.json`, as rule 7 of
+`scripts/check-gates.sh` holds; so a `minimum` rises only once the Feature of that `nuc` is
+published.
 
 `merge.ff false` makes every merge a merge commit, so that any merge on `main` is a merge commit
 the `pre-merge-commit` hook refuses, and any other merge one it gates; a fast-forward would make
