@@ -175,7 +175,6 @@ mod tests {
 
     #[test]
     fn a_hook_edited_by_hand_differs_and_names_the_hook() {
-        // bash: a hook edited by hand
         let mut edited = blobs();
         edited.insert("pre-push".to_owned(), Some("1".repeat(40)));
         assert_eq!(
@@ -190,7 +189,6 @@ mod tests {
 
     #[test]
     fn a_hook_the_list_does_not_pin_is_unlisted() {
-        // bash: a hook the list does not pin
         let text = list("").replace(&format!("{BLOB} pre-commit\n"), "");
         assert_eq!(
             keys(Some(&text), blobs()),
@@ -203,7 +201,6 @@ mod tests {
 
     #[test]
     fn a_hook_the_list_pins_and_the_tree_lacks_or_git_cannot_hash_is_missing() {
-        // bash: a hook the list pins and the tree lacks
         let mut lacking = blobs();
         lacking.remove("reference-transaction");
         lacking.insert("pre-commit".to_owned(), None);
@@ -219,7 +216,6 @@ mod tests {
 
     #[test]
     fn a_list_without_a_release_names_none_in_the_message_of_a_hook_that_differs() {
-        // bash: a list without a release
         let text = list("").replace("release v0.2.2\n", "");
         let mut edited = blobs();
         edited.insert("pre-push".to_owned(), Some("1".repeat(40)));
@@ -234,7 +230,6 @@ mod tests {
 
     #[test]
     fn a_line_the_list_cannot_read_is_no_entry() {
-        // bash: a line the list cannot read
         assert_eq!(
             keys(Some(&list("pre-push 1234\n")), blobs()),
             [
@@ -246,8 +241,6 @@ mod tests {
 
     #[test]
     fn a_list_that_pins_another_file_than_the_five_hooks_is_foreign() {
-        // bash: a list that pins a file of the project's own, though its blob holds
-        // bash: a list that pins a path outside the hooks
         for name in ["own", "../pre-push"] {
             assert_eq!(
                 keys(Some(&list(&format!("{BLOB} {name}\n"))), blobs()),
@@ -262,7 +255,6 @@ mod tests {
 
     #[test]
     fn no_blob_list_is_absent_and_nothing_else() {
-        // bash: no blob list
         assert_eq!(
             keys(None, BTreeMap::new()),
             [

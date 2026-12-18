@@ -1976,7 +1976,7 @@ fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(String) -> String) {
 /// Verifies: NUC-hooks-run-nuc
 #[test]
 fn the_hooks_their_blob_list_and_nuc_toml_pass_and_a_tree_before_v0_12_0_is_not_held() {
-    // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml pass
+    // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml
     let fixture = pinned_hooks("hooks-pass", "0.2.2");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));

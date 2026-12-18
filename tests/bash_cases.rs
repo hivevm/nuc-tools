@@ -6,15 +6,18 @@
 //! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
 //! rule's unit tests copy its cases instead, as the convention "A port copies the bash, quirks
 //! included" of `docs/CONVENTIONS.md` asks. `tests/bash_cases.tsv`, the list kept beside this test,
-//! names each case of `scripts/test-check-hooks.sh` of template release v0.12.0, the release that
-//! brings it, as its `expect` line writes it, with the rule whose part of the bash it tries, or `-`
-//! and the reason no rule of `nuc` decides it. A unit test under `src/` that copies a case says so
-//! in a comment `// bash: <name>`. The test fails on an `expect` line whose name it cannot read, on
-//! a case the list leaves out or a row whose case the scripts lack, on a case of a rule no such
-//! comment in that rule's module names, and on a comment that names no case of the list. A name
-//! the script assembles, as the one of a case inside a loop, is listed and named as the script
-//! writes it. It fails as well on a list under `tests/bash_cases/` frozen at a release before
-//! v0.11.0, the earliest `nuc` decides, whose cases describe behaviour no tree reaches.
+//! names each case of such a self-test at the release that brings it, as its `expect` line writes
+//! it, with the rule whose part of the bash it tries, or `-` and the reason no rule of `nuc`
+//! decides it. At v0.13.2, the release of the copies, no self-test of a check `nuc` ports keeps its
+//! cases inline: the cases of `scripts/test-check-hooks.sh` of v0.12.0 gave way to its table
+//! `check-hooks.txt` of v0.13.0, so the list and [`SCRIPTS`] are empty. A unit test under `src/`
+//! that copies a case says so in a comment `// bash: <name>`. The test fails on an `expect` line
+//! whose name it cannot read, on a case the list leaves out or a row whose case the scripts lack,
+//! on a case of a rule no such comment in that rule's module names, and on a comment that names no
+//! case of the list. A name the script assembles, as the one of a case inside a loop, is listed and
+//! named as the script writes it. It fails as well on a list under `tests/bash_cases/` frozen at a
+//! release before v0.11.0, the earliest `nuc` decides, whose cases describe behaviour no tree
+//! reaches.
 
 mod support;
 
@@ -30,7 +33,7 @@ const LIST: &str = include_str!("bash_cases.tsv");
 /// The self-tests whose cases the list holds, each with the release its case lines are frozen at.
 /// Those lines stand under [`FROZEN`] as `<name without .sh>.<release>`: the scripts under
 /// `scripts/` follow the release this repository carries, which `nuc` need not port.
-const SCRIPTS: [(&str, &str); 1] = [("test-check-hooks.sh", "v0-12-0")];
+const SCRIPTS: [(&str, &str); 0] = [];
 
 /// The directory of the frozen case lines.
 const FROZEN: &str = "tests/bash_cases";
@@ -260,8 +263,11 @@ fn each_case_of_a_rule_is_named_by_a_unit_test_that_copies_it() {
 
 #[test]
 fn no_list_is_frozen_before_the_earliest_release_nuc_decides() {
-    let names: Vec<String> = fs::read_dir(root().join(FROZEN))
-        .expect("the frozen lists are readable")
+    // Without a list, git keeps no directory of them.
+    let Ok(dir) = fs::read_dir(root().join(FROZEN)) else {
+        return;
+    };
+    let names: Vec<String> = dir
         .map(|entry| {
             entry
                 .expect("the entry is readable")
