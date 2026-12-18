@@ -386,7 +386,8 @@ golden path and the test pattern an agent copies from are named here.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
-  and from v0.12.0 on `check-hooks.sh`, all on template release v0.11.0 or later,
+  from v0.12.0 on `check-hooks.sh`, and from v0.13.1 on `check-budget.sh`, `check-boundary.sh`, and
+  the GitHub adapter's `check-github.sh`, all on template release v0.11.0 or later,
   and `nuc` on the same tree and on each variant of `tests/parity/variants.tsv` that is for it, both
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
@@ -404,7 +405,8 @@ golden path and the test pattern an agent copies from are named here.
   ([TEST-hook-scenarios-on-bash-hooks](adr/TEST-hook-scenarios-on-bash-hooks.md)).
   `scripts/lib/sensor-parity.sh` runs each sensor of `tests/parity/sensors.tsv` with the bash and
   with `nuc sense` on each tree and variant whose release has it, one whose README names no
-  release with the bash sensor of the newest template tree, and on the git states of
+  release with the bash sensor of the newest template tree, rule-load with the tree's own, since
+  `nuc` holds the tree's binding ADRs sensor to the template's blobs, and on the git states of
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
