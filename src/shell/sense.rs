@@ -93,8 +93,8 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
             sense::UNKNOWN
         ));
     };
-    let carried = super::template_release(&tree.root)?;
-    let release = sense::release(sensor, carried).map_err(|refusal| refusal.to_string())?;
+    let placed = super::placed(&tree.root)?;
+    let release = sense::release(sensor, &placed).map_err(|refusal| refusal.to_string())?;
     refuse_environment(sensor.name, &tree.root)?;
     let passed = |report| Sensed {
         report,

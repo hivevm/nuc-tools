@@ -51,8 +51,8 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let Some(command) = branch::find(name) else {
         return Err(super::usage());
     };
-    let carried = super::template_release(&tree.root)?;
-    let release = branch::release(command, carried).map_err(|refusal| refusal.to_string())?;
+    let placed = super::placed(&tree.root)?;
+    let release = branch::release(command, &placed).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,

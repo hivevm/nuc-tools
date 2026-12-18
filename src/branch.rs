@@ -12,7 +12,7 @@ pub mod ready;
 use std::fmt;
 
 use crate::config::Version;
-use crate::rules::{self, Carried};
+use crate::placement::{self, Placed};
 
 /// A subcommand `nuc branch` knows: its name, the script it ports, the label that opens each line
 /// the script prints, and the reasons of its refusals, each the end of a key
@@ -104,30 +104,20 @@ pub fn find(name: &str) -> Option<&'static Command> {
     ALL.iter().find(|command| command.name == name)
 }
 
-/// The release a subcommand acts as: the one the README names, or the newest `nuc` knows where it
-/// names none or `unreleased`; refused where that release is before the earliest whose script the
-/// subcommand acts as.
-pub fn release(command: &Command, carried: Option<Carried>) -> Result<Version, Refusal> {
-    let newest = *rules::RELEASES.last().expect("nuc knows a release");
-    let release = match carried {
-        Some(Carried::Release(release)) => release,
-        Some(Carried::Unreleased) | None => newest,
-    };
-    // Every subcommand refuses below the earliest release `nuc` decides
-    // (API-releases-decided-new-hooks-off §5).
-    let since = rules::RELEASES[0];
-    if release < since {
-        return Err(Refusal {
-            command: command.name,
-            reason: RELEASE,
-            message: format!(
-                "the tree carries template release v{release}, before v{since}, the earliest whose {} \
-                 nuc acts as",
-                command.script
-            ),
-        });
-    }
-    Ok(release)
+/// The release a subcommand acts as, where `placement::acted_as` places the tree; refused where
+/// that release is before the earliest whose script the subcommand acts as: every subcommand
+/// refuses below the earliest release `nuc` decides (API-releases-decided-new-hooks-off §5).
+pub fn release(command: &Command, placed: &Placed) -> Result<Version, Refusal> {
+    let since = crate::rules::EARLIEST;
+    placement::acted_as(placed, since).map_err(|release| Refusal {
+        command: command.name,
+        reason: RELEASE,
+        message: format!(
+            "the tree carries template release v{release}, before v{since}, the earliest whose {} \
+             nuc acts as",
+            command.script
+        ),
+    })
 }
 
 #[cfg(test)]
@@ -136,17 +126,14 @@ mod tests {
 
     #[test]
     fn a_release_before_the_script_is_refused_and_none_acts_as_the_newest() {
-        let early = Carried::Release(Version(0, 10, 0));
-        let refusal = release(&drop::COMMAND, Some(early)).expect_err("before v0.11.0");
+        let early = Placed::Before(Version(0, 10, 0));
+        let refusal = release(&drop::COMMAND, &early).expect_err("before v0.11.0");
         assert!(refusal.message.contains("before v0.11.0"), "{refusal}");
         assert_eq!(refusal.reason, RELEASE);
         assert!(refusal.to_string().ends_with("[branch/drop:release]"));
-        let newest = *rules::RELEASES.last().expect("a release");
-        assert_eq!(release(&drop::COMMAND, None), Ok(newest));
-        assert_eq!(
-            release(&drop::COMMAND, Some(Carried::Unreleased)),
-            Ok(newest)
-        );
+        let newest = placement::newest();
+        assert_eq!(release(&drop::COMMAND, &Placed::NoLine), Ok(newest));
+        assert_eq!(release(&drop::COMMAND, &Placed::Unreleased), Ok(newest));
     }
 
     #[test]

@@ -3,14 +3,13 @@
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules that port a bash hook decide every release from v0.11.0 on alike, and a tree of
 //! an earlier release is decided as v0.11.0. Only `hook/push-fixups` reads the release the hook
-//! decides as, the newest `nuc` knows where the README names none
-//! (API-releases-decided-new-hooks-off §11).
+//! decides as, which `placement::decided_as` places: the newest `nuc` knows where the README names
+//! none (API-releases-decided-new-hooks-off §11).
 
 use crate::branch::ready::is_fixup;
 use crate::config::Version;
 use crate::finding::Finding;
 use crate::gate;
-use crate::rules::{self, Carried};
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -374,16 +373,6 @@ pub const BOUNDS: [(&str, &str); 2] = [
 /// refuses on a tree the hook decides as this release or a later one
 /// (API-hook-refuses-fixups-for-main §6).
 pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
-
-/// The release a hook decides a tree as, from the one its README names: a release before v0.11.0
-/// as v0.11.0, and the newest `nuc` knows where there is no README, or its line names none or
-/// `unreleased` (API-releases-decided-new-hooks-off §11).
-pub fn decided_as(carried: Option<Carried>) -> Version {
-    match carried {
-        Some(Carried::Release(release)) => release.max(rules::EARLIEST),
-        Some(Carried::Unreleased) | None => *rules::RELEASES.last().expect("nuc knows a release"),
-    }
-}
 
 /// Whether `hook/push-fixups` judges a push on a tree decided as `release`: where it is turned on
 /// and the release is [`FIXUPS_SINCE`] or later. The shell reads the commits of a push only then.
@@ -1126,21 +1115,8 @@ mod tests {
 
     #[test]
     fn the_rule_judges_from_v0_13_0_on_and_a_tree_naming_no_release_as_the_newest() {
-        assert_eq!(decided_as(None), *rules::RELEASES.last().unwrap());
-        assert_eq!(
-            decided_as(Some(Carried::Unreleased)),
-            *rules::RELEASES.last().unwrap()
-        );
-        assert_eq!(
-            decided_as(Some(Carried::Release(Version(0, 4, 0)))),
-            Version(0, 11, 0)
-        );
-        assert_eq!(
-            decided_as(Some(Carried::Release(Version(9, 0, 0)))),
-            Version(9, 0, 0)
-        );
         assert!(judges_fixups(Version(0, 13, 0), &all));
-        assert!(judges_fixups(decided_as(None), &all));
+        assert!(judges_fixups(crate::placement::newest(), &all));
         assert!(!judges_fixups(Version(0, 12, 3), &all));
         let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
         assert!(!judges_fixups(Version(0, 13, 0), &off));

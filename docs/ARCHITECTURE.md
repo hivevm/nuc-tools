@@ -81,6 +81,12 @@ golden path and the test pattern an agent copies from are named here.
   nothing and report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
   (API-releases-decided-new-hooks-off). The releases the rules check by stand in `src/rules/mod.rs`,
   `rules::RELEASES`. Of the hooks, only `hook/push-fixups` reads the release.
+  Where a command places a tree is decided once, in `src/placement.rs`, from the form of its README
+  as `docs_template_release::carried` reads it: at a release, before the earliest, `unreleased`,
+  no line, a tag past the range of a version, no README, or one that cannot be read.
+  `placement::checked_as` places it for `nuc check`, or says why nowhere; `placement::acted_as`
+  for a sensor and a subcommand of `nuc branch`, from the first release of each; and
+  `placement::decided_as` for a hook. `nuc gate` asks the same functions and restates none.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
   rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the
@@ -132,8 +138,9 @@ golden path and the test pattern an agent copies from are named here.
   test holds the unit tests of each rule and sensor to the releases its row says it changed at and
   no reason covers, the template release just before each, and then v0.11.0; a module without a
   row, as a rule of `nuc`'s own, to none; `src/hook.rs` to `hook::FIXUPS_SINCE`, the release
-  before it, one before v0.11.0, and one past every release; and `src/sense.rs` to each sensor's
-  first release, the one before it, and one before v0.11.0. It reads a release where a test
+  before it, one before v0.11.0, and one past every release; `src/sense.rs` to each sensor's
+  first release, the one before it, and one before v0.11.0; and `src/placement.rs` to v0.11.0,
+  one before it, the newest release, and one past it. It reads a release where a test
   passes it to a parameter of a function, closure, or method that takes one, or gives it for a
   field or a binding named `release`, directly or through a variable, and no other version. The
   row of a check the template dropped before v0.11.0, as those of the three retired rules, reads
@@ -164,8 +171,8 @@ golden path and the test pattern an agent copies from are named here.
   ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The rules of `hook::ALL`
   that port a bash hook decide every release from `rules::EARLIEST` on alike, and a tree of an
   earlier release is decided as that one. `hook/push-fixups`, added later, refuses only on a tree
-  `hook::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the README
-  names none; `hook::pre_push` decides the release and the refs it judges from the values the
+  `placement::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the
+  README names none; `hook::pre_push` decides the release and the refs it judges from the values the
   shell reads, and the rule shares `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-refuses-fixups-for-main](adr/API-hook-refuses-fixups-for-main.md)). A hook's
   function returns an answer, not a rule's outcome
@@ -347,13 +354,16 @@ golden path and the test pattern an agent copies from are named here.
   included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
-  not needed, its entry has that release, and `sense::takes` accepts the line's arguments. A
+  not needed, its entry has that release, and `sense::takes` accepts the line's arguments; each
+  placed as `src/placement.rs` places it for that command. A
   README without a release line places only a check whose rules include `docs/template-release`;
   one whose tag `nuc check` cannot
   place, as one past the range of a version, places no check. Either runs in-process only where the
   tree's script, each library under `scripts/lib/` the template's script of that release sources,
   and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
-  template's blob of that release, of the list `src/gate.blobs`. That list names the libraries of
+  template's blob of that release, of the list `src/gate.blobs`. A README the gate cannot read is
+  placed at the newest release, so that a check and a sensor run in-process read it again and fail
+  on it. That list names the libraries of
   each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,

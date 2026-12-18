@@ -22,6 +22,7 @@ use std::process::ExitCode;
 use crate::config::{self, Version};
 use crate::finding::Finding;
 use crate::format::{self, Format};
+use crate::placement::{self, Placed};
 use crate::rules::{self, Carried, Input, Inputs, Outcome};
 
 use tree::Tree;
@@ -202,50 +203,34 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let mut unplaced = false;
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
-    // A tree without a README names no release, so no rule can say which bash it checks as,
-    // whatever rules are turned on (API-releases-decided-new-hooks-off).
-    let readme = tree
-        .read_checked(&tree.root.join("README.md"))?
-        .ok_or("README.md: not found — the tree names no template release — not decided")?;
-    // The release its Template release line names, read once, for every use of it.
-    let carried = rules::docs_template_release::carried(&readme);
-    refuse_before_earliest(carried)?;
-    // A tag past the range of a version names a release that `docs/template-release` passes and
-    // nuc cannot place (API-releases-decided-new-hooks-off, Decision: `nuc` refuses a tree whose
-    // release it cannot place; §9 gives no rule that fails the run on it).
-    if let Some(tag) = rules::docs_template_release::unplaceable(&readme) {
-        return Err(format!(
-            "README.md: the Template release line names {tag}, which nuc cannot place — not decided"
-        ));
-    }
+    // Where the README places the tree, read once, for every use of it: nowhere without a
+    // README, before the earliest release, for a tag nuc cannot place, or for a line that names no
+    // release unless the Template release rule fails the run on it, whatever rules are turned on
+    // (API-releases-decided-new-hooks-off §5, §9).
+    let readme = tree.read_checked(&tree.root.join("README.md"))?;
+    let reported = selected
+        .iter()
+        .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
+    let checked = placement::checked_as(&placement::of(readme.as_deref()), reported)?;
     if needs(Input::Readme) {
-        inputs.readme = Some(readme);
+        inputs.readme = readme;
     }
     if needs(Input::Toml) {
         inputs.toml = Some(config);
     }
-    // A README whose line names no release is not decided whatever rules are turned on, unless
-    // the Template release rule fails the run on it
-    // (API-releases-decided-new-hooks-off §9): with no
-    // tag left that it cannot place, the rule reports each line that names none.
-    let reported = selected
-        .iter()
-        .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
-    match carried_release(carried, reported)? {
-        Some(release) => inputs.release = release,
-        None => unplaced = needs(Input::Release),
+    match checked {
+        placement::Checked::At(release) => inputs.release = Some(release),
+        placement::Checked::Unreleased => {}
+        placement::Checked::OnEveryRelease => unplaced = needs(Input::Release),
     }
+    // The release whose bash reads the tree: the newest where the README names none.
+    let release = checked.release();
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
         read_record(&tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
-        unspelled = read_text(
-            &tree,
-            &mut inputs,
-            needs(Input::LinkTargets),
-            carried.as_ref(),
-        )?;
+        unspelled = read_text(&tree, &mut inputs, needs(Input::LinkTargets), release)?;
     }
     if needs(Input::Agents) {
         let agents = tree.root.join("AGENTS.md");
@@ -257,12 +242,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     }
     // The bash counts the scripts of a host's subdirectory from v0.13.1 on.
     if needs(Input::CheckLists) {
-        let host = carries_since(carried.as_ref(), rules::HOST_ADAPTERS);
+        let host = carries_since(release, rules::HOST_ADAPTERS);
         inputs.check_lists = tree.read_check_lists(host)?;
     }
     // The bash reads the checks for their tables from v0.13.0 on, a host's from v0.13.1 on.
-    if needs(Input::CheckTables) && carries_since(carried.as_ref(), rules::CHECK_TABLES) {
-        let host = carries_since(carried.as_ref(), rules::HOST_ADAPTERS);
+    if needs(Input::CheckTables) && carries_since(release, rules::CHECK_TABLES) {
+        let host = carries_since(release, rules::HOST_ADAPTERS);
         inputs.check_tables = tree.read_check_tables(host)?;
     }
     if needs(Input::Skills) {
@@ -270,23 +255,23 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     }
     let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
     // The bash holds the rule text to its budget from v0.13.1 on, the template's every item.
-    if needs(Input::Budget) && carries_since(carried.as_ref(), rules::RULE_TEXT_BUDGET) {
+    if needs(Input::Budget) && carries_since(release, rules::RULE_TEXT_BUDGET) {
         inputs.budget = tree.read_budget(setup_file)?;
     }
     // The bash holds the core scripts apart from the host from v0.13.1 on.
-    if needs(Input::CoreScripts) && carries_since(carried.as_ref(), rules::CORE_BOUNDARY) {
+    if needs(Input::CoreScripts) && carries_since(release, rules::CORE_BOUNDARY) {
         inputs.core_scripts = tree.read_core_scripts()?;
     }
     if needs(Input::SetupFile) {
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        let every = carries_since(carried.as_ref(), rules::CHECK_TABLES);
+        let every = carries_since(release, rules::CHECK_TABLES);
         inputs.generated = generated(&tree, &inputs.text_files, every);
     }
-    read_by_git(&tree, &mut inputs, &needs, carried.as_ref())?;
+    read_by_git(&tree, &mut inputs, &needs, release)?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs, carried.as_ref())?;
+    read_traceability(&tree, &mut inputs, &needs, release)?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
@@ -404,26 +389,22 @@ fn read_guide(
     Ok(())
 }
 
-/// The Template release the README at `root` names, read through the tree as every command reads
-/// the repository; none where the README is missing or its line names no release. `nuc branch`,
-/// `nuc measure`, and `nuc sense` ask it alike; each decides what a refusal of the read means for
-/// it.
-fn template_release(root: &Path) -> Result<Option<Carried>, String> {
-    let tree = Tree::new(root.to_path_buf())?;
-    let readme = tree.read_checked(&root.join("README.md"))?;
-    Ok(readme.and_then(|readme| rules::docs_template_release::carried(&readme)))
+/// The README at `root`, read through the tree as every command reads the repository; none where
+/// it is missing.
+fn readme(root: &Path) -> Result<Option<String>, String> {
+    Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))
 }
 
-/// A tree whose README names a release before the earliest is not decided, whatever rules are
-/// turned on (API-releases-decided-new-hooks-off §5).
-fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
-    match carried {
-        Some(Carried::Release(release)) if release < rules::EARLIEST => Err(format!(
-            "README.md: template release v{release} is before v{}, the earliest whose checks this nuc ports — not decided",
-            rules::EARLIEST
-        )),
-        _ => Ok(()),
-    }
+/// The Template release the README at `root` names, none where the README is missing or its line
+/// names no release: what `nuc measure` prints. It decides what a refusal of the read means for it.
+fn template_release(root: &Path) -> Result<Option<Carried>, String> {
+    Ok(readme(root)?.and_then(|readme| rules::docs_template_release::carried(&readme)))
+}
+
+/// The form of the README at `root`, which `placement` places the tree by. `nuc branch`, `nuc
+/// hook`, and `nuc sense` ask it alike; each decides what a refusal of the read means for it.
+fn placed(root: &Path) -> Result<Placed, String> {
+    Ok(placement::of(readme(root)?.as_deref()))
 }
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
@@ -492,36 +473,15 @@ fn uncited(message: &str) -> String {
     out
 }
 
-/// The template release the tree carries, as its README's line names it: none for `unreleased`,
-/// checked as the newest release. A README that names none is not decided, whatever rules are
-/// turned on, unless the rule `reported` on, the Template release rule, fails the run on it: then a
-/// rule that reads the release reports only what it reports on every release
-/// (API-releases-decided-new-hooks-off §9). The outer none is that case, a release the README does
-/// not name.
-fn carried_release(
-    carried: Option<Carried>,
-    reported: bool,
-) -> Result<Option<Option<Version>>, String> {
-    match carried {
-        Some(Carried::Unreleased) => Ok(Some(None)),
-        None if reported => Ok(None),
-        Some(Carried::Release(release)) => Ok(Some(Some(release))),
-        None => Err(
-            "README.md: no Template release line names the release the tree carries — not decided"
-                .to_owned(),
-        ),
-    }
-}
-
 /// Every text file, and the targets of their relative links where `links` asks for them; the paths
 /// that are no UTF-8, which no finding can name as the bash does.
 fn read_text(
     tree: &Tree,
     inputs: &mut Inputs,
     links: bool,
-    carried: Option<&rules::Carried>,
+    release: Version,
 ) -> Result<std::collections::BTreeSet<String>, String> {
-    let pinned = if hooks_pinned(carried) {
+    let pinned = if hooks_pinned(release) {
         tree.read_pinned()?
     } else {
         std::collections::BTreeSet::new()
@@ -540,7 +500,7 @@ fn read_traceability(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    carried: Option<&rules::Carried>,
+    release: Version,
 ) -> Result<(), String> {
     if needs(Input::Specification) {
         inputs.specification = tree.read_specification()?;
@@ -550,7 +510,7 @@ fn read_traceability(
     }
     // The bash holds the sensors of a host's subdirectory from v0.13.1 on.
     if needs(Input::Sensors) {
-        let host = carries_since(carried, rules::HOST_ADAPTERS);
+        let host = carries_since(release, rules::HOST_ADAPTERS);
         inputs.sensors = tree.read_sensors(host)?;
     }
     Ok(())
@@ -628,7 +588,7 @@ fn read_by_git(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    carried: Option<&rules::Carried>,
+    release: Version,
 ) -> Result<(), String> {
     if needs(Input::Base) {
         inputs.base = tree.read_base()?;
@@ -642,10 +602,10 @@ fn read_by_git(
     if needs(Input::IndexModes) {
         inputs.index_modes = read_index_modes(&tree.root)?;
     }
-    if needs(Input::HookList) && hooks_pinned(carried) {
+    if needs(Input::HookList) && hooks_pinned(release) {
         inputs.hooks.list = tree.read_hook_list()?;
     }
-    if needs(Input::HookBlobs) && hooks_pinned(carried) {
+    if needs(Input::HookBlobs) && hooks_pinned(release) {
         inputs.hooks.blobs = tree.read_hook_blobs()?;
     }
     if needs(Input::RuleKeys) {
@@ -704,21 +664,16 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(None)
 }
 
-/// Whether the blob list pins the hooks, from template release v0.12.0 on, and for `unreleased` or
-/// a README that names none, as the newest release (NUC-hooks-run-nuc §2): the files it pins are
-/// left out of the text files, and the list and the hooks' blobs are read for the rules of
-/// `scripts/check-hooks.sh`.
-fn hooks_pinned(carried: Option<&rules::Carried>) -> bool {
-    carries_since(carried, rules::HOOK_PINS)
+/// Whether the blob list pins the hooks of a tree whose bash is `release`'s, from template release
+/// v0.12.0 on (NUC-hooks-run-nuc §2): the files it pins are left out of the text files, and the
+/// list and the hooks' blobs are read for the rules of `scripts/check-hooks.sh`.
+fn hooks_pinned(release: Version) -> bool {
+    carries_since(release, rules::HOOK_PINS)
 }
 
-/// Whether the tree is read as the bash of `release` or of a later one: from that release on, and
-/// for `unreleased` or a README that names none, as the newest release.
-fn carries_since(carried: Option<&rules::Carried>, release: Version) -> bool {
-    match carried {
-        Some(rules::Carried::Release(carried)) => *carried >= release,
-        _ => true,
-    }
+/// Whether the tree is read as the bash of `since` or of a later one, its bash `release`'s.
+fn carries_since(release: Version, since: Version) -> bool {
+    release >= since
 }
 
 /// The files of the record and the targets of its index.

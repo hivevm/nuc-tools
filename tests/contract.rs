@@ -7844,7 +7844,6 @@ fn gate_runs_the_work_measures_sensor_of_v0_12_3_as_bash() {
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() {
-    assert_eq!(nuc::gate::unreleased(), nuc::gate::newest());
     let scripts = [
         "scripts/check-docs.sh",
         "scripts/check-traceability.sh",
@@ -10056,6 +10055,49 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
         assert!(!err.contains(nuc::config::INSTALL), "{release}: {err}");
         assert_eq!(ran(&fixture), Vec::<String>::new(), "{release}");
     }
+}
+
+/// A README that cannot be read, here a directory, is placed at the newest release: each script
+/// of that release runs in-process, so that the command that reads the README again refuses it.
+/// `nuc check` and `nuc sense` fail their checks on it; the fixups pass, which reads no README,
+/// passes. Nothing runs as bash.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
+    let newest = format!("v{}", nuc::gate::newest());
+    let fixture = gate_tree(
+        "gate-readme-unreadable",
+        &newest,
+        &every_mapped_rule(),
+        &[
+            "run \"Docs\" scripts/check-docs.sh",
+            "run \"Backlog\" scripts/sensor-backlog.sh",
+            "run \"Fixups\" scripts/check-fixups.sh",
+        ],
+    );
+    std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
+    fixture.write("README.md/x", "- **Template release:** v0.4.0\n");
+    let output = gate(&fixture, false, &["--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(!err.contains("runs as bash"), "{err}");
+    for label in ["Docs", "Backlog"] {
+        let shown = err
+            .split(&format!("==> {label} (N s)\n"))
+            .nth(1)
+            .and_then(|rest| rest.lines().next())
+            .unwrap_or_default();
+        assert!(
+            shown.starts_with("nuc: ") && shown.contains("README.md: unreadable"),
+            "{label}: {err}"
+        );
+    }
+    assert!(
+        err.contains("==> Fixups (N s)\nnuc gate passed it in-process"),
+        "{err}"
+    );
+    assert!(err.ends_with("FAILED:\n  - Docs\n  - Backlog\n"), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
 /// `--only` runs its check as a full run does: a self-test whose script another line runs

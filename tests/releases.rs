@@ -16,7 +16,8 @@
 //! which the row says the check changed and no reason covers it, the template release just before
 //! it, which `release >= X` tells apart, and then v0.11.0, which checks as the bash before the
 //! first change (API-releases-decided-new-hooks-off §6). A module without a row sets none;
-//! `src/hook.rs` and `src/sense.rs` set those the hook core and the sensors' refusal read.
+//! `src/hook.rs`, `src/sense.rs`, and `src/placement.rs` set those the hook core, the sensors'
+//! refusal, and the placement of a tree read.
 
 mod support;
 
@@ -697,7 +698,7 @@ fn parameters(code: &str, open: usize) -> Vec<(usize, usize)> {
 }
 
 /// Whether a parameter, `pattern: type` or a bare pattern, takes a tree's release: it is named
-/// `release`, or its type is a `Version` or a `Carried`, bare or in an `Option`.
+/// `release`, or its type is a `Version` or a `Carried`, bare or in an `Option`, or a `Placed`.
 fn takes_a_release(parameter: &str) -> bool {
     let (pattern, kind) = match parameter.find(':') {
         Some(at) => (&parameter[..at], &parameter[at + 1..]),
@@ -711,7 +712,14 @@ fn takes_a_release(parameter: &str) -> bool {
         .filter(|c| !c.is_whitespace() && *c != '&')
         .collect();
     pattern == "release"
-        || ["Version", "Option<Version>", "Carried", "Option<Carried>"].contains(&kind.as_str())
+        || [
+            "Version",
+            "Option<Version>",
+            "Carried",
+            "Option<Carried>",
+            "Placed",
+        ]
+        .contains(&kind.as_str())
 }
 
 /// Whether a parameter is the receiver of a method: `self`, `&self`, `&'a mut self`, `mut self`,
@@ -1257,12 +1265,14 @@ fn before(release: Version) -> Option<Version> {
 }
 
 /// What a module's unit tests may set: the releases its row allows, none for a module without a
-/// row, those the hooks are allowed, or those of the sensors' common module.
+/// row, those the hooks are allowed, those of the sensors' common module, or those of the
+/// placement.
 enum Held {
     Row(String, Vec<Version>),
     NoRow,
     Hooks,
     Sensors,
+    Placement,
 }
 
 /// What the module at `path` is held to.
@@ -1271,14 +1281,17 @@ enum Held {
 ///   the two apart, and then v0.11.0, the earliest release `nuc` decides, which checks as the
 ///   bash before the first change; a row `sense/<name>` holds the sensor `<name>` alike.
 /// - `src/hook.rs` may set `hook::FIXUPS_SINCE`, the release just before it, a release before
-///   v0.11.0, which `hook::decided_as` places at v0.11.0, and one past every release.
+///   v0.11.0, which `placement::decided_as` places at v0.11.0, and one past every release.
 /// - `src/sense.rs`, the sensors' common module, may set each sensor's first release, the one
 ///   just before it, and a release before v0.11.0, which every sensor refuses.
+/// - `src/placement.rs` may set v0.11.0, the earliest release `nuc` decides, a release before it,
+///   the newest release of the blob list, and one past it, the bounds its placements read.
 /// - A rule of `nuc`'s own and any other module have no row and are held to no release.
 fn held(path: &str, table: &str) -> Held {
     match path {
         "src/hook.rs" => return Held::Hooks,
         "src/sense.rs" => return Held::Sensors,
+        "src/placement.rs" => return Held::Placement,
         _ => {}
     }
     let stem = |id: &str| id.replace(['/', '-'], "_");
@@ -1335,6 +1348,8 @@ fn listed(releases: &[Version]) -> String {
 fn unread_releases(sources: &[Source], items: &[Item], table: &str) -> Vec<String> {
     let held = held(sources[0].path, table);
     let newest = *rules::RELEASES.last().expect("the rules know a release");
+    // The placement places a tree that names no release at the newest of the blob list.
+    let placed_newest = *template().last().expect("the blob list names a release");
     let fixups = before(hook::FIXUPS_SINCE).expect("a release comes before the fixups");
     let mut firsts: Vec<Version> = sense::ALL.iter().map(|sensor| sensor.since).collect();
     firsts.extend(sense::ALL.iter().filter_map(|sensor| before(sensor.since)));
@@ -1377,6 +1392,12 @@ fn unread_releases(sources: &[Source], items: &[Item], table: &str) -> Vec<Strin
                 hook::FIXUPS_SINCE,
                 rules::EARLIEST
             )),
+            Held::Placement if release <= rules::EARLIEST || release >= placed_newest => {}
+            Held::Placement => found.push(format!(
+                "{file}:{line}: sets v{release}, and the module has no row; the placement may set \
+                 v{}, a release before it, v{placed_newest}, or one after it",
+                rules::EARLIEST
+            )),
             Held::Sensors if firsts.contains(&release) || release < rules::EARLIEST => {}
             Held::Sensors => found.push(format!(
                 "{file}:{line}: sets v{release}, and the module has no row; the sensors' module \
@@ -1404,7 +1425,8 @@ fn relative(path: &std::path::Path) -> String {
 }
 
 /// The modules whose unit tests the check holds: each of `src/rules/` and `src/sense/`, with the
-/// files of its directory, `src/hook.rs`, and `src/sense.rs`; and every file of the crate.
+/// files of its directory, `src/hook.rs`, `src/sense.rs`, and `src/placement.rs`; and every file of
+/// the crate.
 fn held_modules() -> (Vec<Vec<Read>>, Vec<Read>) {
     let root = support::sources::root();
     let mut crate_files = Vec::new();
@@ -1420,7 +1442,11 @@ fn held_modules() -> (Vec<Vec<Read>>, Vec<Read>) {
             .cloned()
             .expect("the crate has the file")
     };
-    let mut modules = vec![vec![read("src/hook.rs")], vec![read("src/sense.rs")]];
+    let mut modules = vec![
+        vec![read("src/hook.rs")],
+        vec![read("src/sense.rs")],
+        vec![read("src/placement.rs")],
+    ];
     for dir in ["src/rules", "src/sense"] {
         let mut names: Vec<String> = std::fs::read_dir(root.join(dir))
             .expect("the directory is readable")
@@ -1781,6 +1807,33 @@ fn the_sensors_module_sets_the_first_releases_and_the_ones_before() {
             "src/sense.rs:10: sets v0.12.0, and the module has no row; the sensors' module may \
              set {firsts}, the first release of a sensor or the one just before it, or a release \
              before v0.11.0"
+        )]
+    );
+}
+
+/// The placement may set v0.11.0, a release before it, the newest, and one past it, the bounds
+/// its placements read, through a `Placed` among others; any other names the module.
+#[test]
+fn the_placement_sets_only_the_bounds_it_reads() {
+    let newest = template()
+        .last()
+        .copied()
+        .expect("the blob list names a release");
+    let past = format!("Version({}, 0, 0)", newest.0 + 1);
+    let newest_set = format!("Version({}, {}, {})", newest.0, newest.1, newest.2);
+    let body = format!(
+        "    fn decided_as(placed: &Placed) {{}}\n\
+         \x20   decided_as(&Placed::At(Version(0, 11, 0)));\n\
+         \x20   decided_as(&Placed::Before(Version(0, 10, 0)));\n\
+         \x20   decided_as(&Placed::At({newest_set}));\n\
+         \x20   decided_as(&Placed::At({past}));\n\
+         \x20   decided_as(&Placed::At(Version(0, 12, 0)));\n"
+    );
+    assert_eq!(
+        unread("src/placement.rs", &body),
+        [format!(
+            "src/placement.rs:9: sets v0.12.0, and the module has no row; the placement may set \
+             v0.11.0, a release before it, v{newest}, or one after it"
         )]
     );
 }

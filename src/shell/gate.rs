@@ -24,8 +24,8 @@ use std::time::{Duration, Instant};
 
 use crate::config;
 use crate::format::Format;
-use crate::gate::{self, How, Placed, Ran, Verdict};
-use crate::rules;
+use crate::gate::{self, How, Ran, Verdict};
+use crate::placement::{self, Placed};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
@@ -55,8 +55,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             gate::RUNNER
         )
     })?;
-    let runner = gate::read_runner(&runner)
-        .map_err(|why| gate::unread_list(why, placed(&tree, gate::newest())))?;
+    let runner =
+        gate::read_runner(&runner).map_err(|why| gate::unread_list(why, &placed(&tree)))?;
     let list = with_hosts(&tree, runner)?;
     let Toml {
         turned_on,
@@ -74,12 +74,12 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             checks.retain(|check| check.label == label);
         }
     }
-    let placed = placed(&tree, gate::unreleased());
+    let placed = placed(&tree);
     let mut plan = gate::plan(
         &list,
         turned_on.as_deref(),
-        placed,
-        &blobs(&tree, &list, placed),
+        &placed,
+        &blobs(&tree, &list, &placed),
     );
     if let Some(label) = only {
         plan.retain(|check| check.label == label);
@@ -124,7 +124,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         root: &root,
         processes: processes.as_ref(),
         changed: changed.as_deref(),
-        unchanged: gate::unchanged(placed),
+        unchanged: gate::unchanged(&placed),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -421,26 +421,13 @@ fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
     }
 }
 
-/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; for
-/// `unreleased`, at `unreleased`: the plan's `gate::unreleased`, as `nuc check` checks it, or the
-/// refusal's `gate::newest`, which names no newer `nuc`; for a README that names no release, only
-/// where `docs/template-release` reports the line; nowhere for `nuc check` without a README or with
-/// a tag it cannot place; and nowhere before the earliest release whose checks this `nuc` ports. A
-/// README that cannot be read is placed at the newest release, and the check in-process fails on
-/// it.
-fn placed(tree: &Tree, unreleased: config::Version) -> Placed {
+/// The form of the tree's README, which `placement` places the tree by for `nuc check` and `nuc
+/// sense`. A README that cannot be read is placed at the newest release, and the command
+/// in-process reads it again and fails on it.
+fn placed(tree: &Tree) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
-        Ok(None) => Placed::NoReadme,
-        Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
-            Some(rules::Carried::Release(release)) if release < rules::EARLIEST => Placed::Before,
-            Some(rules::Carried::Release(release)) => Placed::At(release),
-            Some(rules::Carried::Unreleased) => Placed::At(unreleased),
-            None => match rules::docs_template_release::unplaceable(&readme) {
-                Some(_) => Placed::Unplaceable,
-                None => Placed::NoLine,
-            },
-        },
-        Err(_) => Placed::At(gate::newest()),
+        Ok(readme) => placement::of(readme.as_deref()),
+        Err(_) => Placed::Unreadable,
     }
 }
 
@@ -491,7 +478,7 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 /// ports and the libraries the template's script of the release the tree is placed at sources,
 /// as git would store the file, or why it has none (API-gate-reads-closed-runner-forms §4). One
 /// `git check-attr` and one `git hash-object` hash them all.
-fn blobs(tree: &Tree, list: &[gate::Line], placed: Placed) -> gate::Blobs {
+fn blobs(tree: &Tree, list: &[gate::Line], placed: &Placed) -> gate::Blobs {
     hashed(tree, &gate::to_hash(list, placed))
 }
 

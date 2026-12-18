@@ -15,9 +15,10 @@ use crate::bash;
 use crate::check_lists;
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
+use crate::placement::{self, Checked, Placed};
 use crate::rules::checks_declared;
 use crate::rules::{
-    CHECK_TABLES, CORE_BOUNDARY, EARLIEST, HOOK_PINS, HOST_ADAPTERS, RELEASES, RULE_TEXT_BUDGET,
+    CHECK_TABLES, CORE_BOUNDARY, EARLIEST, HOOK_PINS, HOST_ADAPTERS, RULE_TEXT_BUDGET,
 };
 use crate::sense;
 
@@ -50,13 +51,6 @@ pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
                 format!("{JOBS} is '{value}', not a number of checks from 1 up — not decided")
             }),
     }
-}
-
-/// The release `nuc gate` places a tree of `unreleased` at: the newest release the rules check it
-/// as, the last of `RELEASES`, or the newest of the blob list where that is newer. The blob-list
-/// test holds the two to the same release.
-pub fn unreleased() -> Version {
-    newest().max(*RELEASES.last().expect("nuc knows a release"))
 }
 
 /// The rule that reports a README without a release line, the one `nuc check` places such a tree
@@ -302,8 +296,8 @@ fn files_of(
     Some(found)
 }
 
-/// The newest template release `nuc` knows, the newest of the blob list: `nuc gate` places a tree
-/// that names `unreleased`, or no release, at it.
+/// The newest template release `nuc` knows, the newest of the blob list: `placement::newest`, where
+/// every command places a tree that names `unreleased`, or no release it can place.
 pub fn newest() -> Version {
     blob_lines()
         .map(|(release, _, _, _)| release)
@@ -314,7 +308,7 @@ pub fn newest() -> Version {
 /// The files the shell hashes for the plan of `list`, with the tree as `placed`: each script of
 /// the list that `nuc gate` ports, and each library the template's script of the release it
 /// compares that script at sources; none where the list names no ported script.
-pub fn to_hash(list: &[Line], placed: Placed) -> Vec<String> {
+pub fn to_hash(list: &[Line], placed: &Placed) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     for line in list {
         let Some(port) = ported(&line.script) else {
@@ -849,9 +843,9 @@ pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
 /// (API-releases-decided-new-hooks-off §7), the refusal names that release and how to get a `nuc`
 /// that may read its runner (API-command-line-with-branch). It stays not decided either way.
-pub fn unread_list(why: String, placed: Placed) -> String {
+pub fn unread_list(why: String, placed: &Placed) -> String {
     match placed {
-        Placed::At(release) if release > newest() => format!(
+        Placed::At(release) if *release > newest() => format!(
             "{why}; README.md names template release v{release}, newer than v{}, the newest this \
              nuc knows; a newer nuc may read its runner: {}",
             newest(),
@@ -894,37 +888,20 @@ fn first_off(rules: &[&'static str], turned_on: Option<&[String]>) -> Option<&'s
         .find(|id| !turned_on.iter().any(|on| on == id))
 }
 
-/// Where `nuc check` and `nuc sense` place the tree, by its README.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Placed {
-    /// At the release the README names, or at the newest `nuc` knows where it names `unreleased`.
-    At(Version),
-    /// A README that names no release: `nuc check` places the tree only for a selection with
-    /// `docs/template-release`, which reports the line, and `nuc sense` reports as the newest
-    /// release.
-    NoLine,
-    /// No README: `nuc check` cannot place the tree, and `nuc sense` reports as the newest release.
-    NoReadme,
-    /// A README whose line names a tag past the range of a version: `nuc check` cannot place the
-    /// tree, and `nuc sense` reports as the newest release, as for a line that names none.
-    Unplaceable,
-    /// Before the earliest release `nuc` decides: neither places the tree.
-    Before,
-}
-
 /// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
-/// tree as `placed`: where `nuc check` or `nuc sense` places it, which for a tree that names no
-/// release they check and report as the newest release the rules know, as [`unreleased`] places
-/// it; none where that command places it nowhere. A pass, which neither command runs, is compared
-/// only at the release the README names, and a tree placed otherwise runs its script as bash.
-fn compared_at(port: Port, placed: Placed) -> Option<Version> {
-    match (placed, port) {
-        (Placed::At(release), _) => Some(release),
-        (Placed::NoLine, Port::Rules(_) | Port::Sensor { .. })
-        | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor { .. }) => Some(unreleased()),
-        (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_))
-        | (Placed::NoLine | Placed::NoReadme | Placed::Unplaceable, Port::Pass(..))
-        | (Placed::Before, _) => None,
+/// tree as `placed`: where `placement` places it for `nuc check`, which `docs/template-release`
+/// is taken to report on, or for `nuc sense`; none where that command places it nowhere. A pass,
+/// which neither command runs, is compared only where `nuc check` places the tree without that
+/// rule, and a tree placed otherwise runs its script as bash.
+fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
+    match port {
+        Port::Rules(_) => placement::checked_as(placed, true)
+            .ok()
+            .map(Checked::release),
+        Port::Pass(..) => placement::checked_as(placed, false)
+            .ok()
+            .map(Checked::release),
+        Port::Sensor { .. } => placement::acted_as(placed, EARLIEST).ok(),
     }
 }
 
@@ -938,7 +915,7 @@ fn in_process(
     carried: &'static str,
     line: &Line,
     turned_on: Option<&[String]>,
-    placed: Placed,
+    placed: &Placed,
     blobs: &Blobs,
 ) -> Result<How, String> {
     let script = line.script.as_str();
@@ -965,7 +942,7 @@ fn in_process(
                      nuc ports"
                 ));
             }
-            if placed == Placed::NoLine && !rules.contains(&TEMPLATE_RELEASE) {
+            if *placed == Placed::NoLine && !rules.contains(&TEMPLATE_RELEASE) {
                 return Err(format!(
                     "README.md names no template release, so nuc check places the tree only for \
                      {TEMPLATE_RELEASE}, which {script} lacks"
@@ -1075,7 +1052,7 @@ pub fn the_template_s(
 pub fn plan(
     list: &[Line],
     turned_on: Option<&[String]>,
-    placed: Placed,
+    placed: &Placed,
     blobs: &Blobs,
 ) -> Vec<Check> {
     plan_over(BLOBS, list, turned_on, placed, blobs)
@@ -1086,7 +1063,7 @@ fn plan_over(
     carried: &'static str,
     list: &[Line],
     turned_on: Option<&[String]>,
-    placed: Placed,
+    placed: &Placed,
     blobs: &Blobs,
 ) -> Vec<Check> {
     let runs = |line: &Line| in_process(carried, line, turned_on, placed, blobs);
@@ -1237,15 +1214,10 @@ const UNCHANGED_NOTE: &str = "skipped — neither it nor its inputs changed agai
 const NOTE_SINCE: Version = Version(0, 13, 2);
 
 /// What a self-test skipped in changed mode prints in a tree placed as `placed`, as the runner of
-/// that release words it: a tree placed at no release as one of [`unreleased`], and one before
-/// v0.11.0 as the earliest runners.
-pub fn unchanged(placed: Placed) -> &'static str {
-    let release = match placed {
-        Placed::At(release) => release,
-        Placed::NoLine | Placed::NoReadme | Placed::Unplaceable => unreleased(),
-        Placed::Before => EARLIEST,
-    };
-    if release >= NOTE_SINCE {
+/// that release words it, as `placement::decided_as` places it: a tree placed at no release as one
+/// of the newest, and one before v0.11.0 as the earliest runners.
+pub fn unchanged(placed: &Placed) -> &'static str {
+    if placement::decided_as(placed) >= NOTE_SINCE {
         UNCHANGED_NOTE
     } else {
         UNCHANGED
@@ -1468,6 +1440,7 @@ fn summary(runs: &[Ran], took: u64) -> (Vec<u8>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rules::RELEASES;
 
     /// The report of `runs` as a run that printed it at the end wrote it on the standard error, and
     /// whether a check failed.
@@ -1684,7 +1657,7 @@ mod tests {
             Placed::At(release) => release,
             _ => newest(),
         };
-        plan_of(list, turned_on, placed, &kept(release))
+        plan_of(list, turned_on, placed.clone(), &kept(release))
     }
 
     /// The plan, or the label and why of its first line that runs as bash.
@@ -1694,7 +1667,7 @@ mod tests {
         placed: Placed,
         blobs: &Blobs,
     ) -> Result<Vec<Check>, String> {
-        let plan = super::plan(list, turned_on, placed, blobs);
+        let plan = super::plan(list, turned_on, &placed, blobs);
         let first = plan.iter().find_map(|check| match &check.how {
             How::Bash { why, .. } => Some(format!("{}: {why}", check.label)),
             _ => None,
@@ -2165,7 +2138,7 @@ mod tests {
     fn an_unread_list_names_a_newer_nuc_only_past_the_newest_release() {
         let Version(major, minor, patch) = newest();
         let why = || String::from("cannot read it — not decided");
-        let newer = unread_list(why(), Placed::At(Version(major, minor, patch + 1)));
+        let newer = unread_list(why(), &Placed::At(Version(major, minor, patch + 1)));
         assert!(newer.starts_with("cannot read it — not decided; README.md names"));
         assert!(newer.ends_with(config::INSTALL), "{newer}");
         for placed in [
@@ -2173,10 +2146,10 @@ mod tests {
             Placed::At(EARLIEST),
             Placed::NoLine,
             Placed::NoReadme,
-            Placed::Unplaceable,
-            Placed::Before,
+            Placed::Unplaceable(String::new()),
+            Placed::Before(Version(0, 10, 0)),
         ] {
-            assert_eq!(unread_list(why(), placed), why(), "{placed:?}");
+            assert_eq!(unread_list(why(), &placed), why(), "{placed:?}");
         }
     }
 
@@ -2190,7 +2163,7 @@ mod tests {
         on.retain(|id| id != "devcontainer/nuc");
         on.extend(rules_of("scripts/check-hooks.sh"));
         let v0_11_1 = Placed::At(Version(0, 11, 1));
-        let plan_dc = planned(&list[..1], Some(&on), v0_11_1).expect("in-process");
+        let plan_dc = planned(&list[..1], Some(&on), v0_11_1.clone()).expect("in-process");
         assert!(
             matches!(&plan_dc[0].how, How::InProcess(rules) if rules.len() == 6 && !rules.contains(&"devcontainer/nuc"))
         );
@@ -2241,7 +2214,7 @@ mod tests {
             "{refusal}"
         );
         let list = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
-        let refusal = planned(&list, None, Placed::Before).expect_err("as bash");
+        let refusal = planned(&list, None, Placed::Before(Version(0, 10, 0))).expect_err("as bash");
         assert!(
             refusal.contains("nuc sense cannot place the template release"),
             "{refusal}"
@@ -2275,7 +2248,7 @@ mod tests {
             plan(
                 &line_of(script),
                 None,
-                Placed::At(release),
+                &Placed::At(release),
                 &given(release, script),
             )
             .remove(0)
@@ -2345,7 +2318,8 @@ mod tests {
     /// runs by bash, each with a line of its own at that release. Each entry of the table has a
     /// blob exactly at the releases from its first to its last, as [`entry_blobs`] holds it, and no
     /// other script has one; a library has a line only where a file of that release sources it.
-    /// The newest is the last release of `RELEASES`, as [`behind_the_rules`] holds it.
+    /// The newest is no older than the last release of `RELEASES`, as [`behind_the_rules`] holds
+    /// it, and is the newest release `placement` places a tree at.
     ///
     /// The changes of ticket 21 of `nuc-v0-13`: the newest release is held to the last of
     /// `RELEASES` again, since the list of releases ahead of the blob list is gone with their
@@ -2363,8 +2337,12 @@ mod tests {
         let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
         releases.dedup();
         assert_eq!(releases.first(), Some(&EARLIEST));
-        assert_eq!(behind_the_rules(newest(), RELEASES), None);
-        assert_eq!(newest(), unreleased());
+        assert_eq!(
+            behind_the_rules(newest(), RELEASES),
+            None,
+            "a tree that names no release is placed at the newest release of the blob list, which \
+             no rule may know a release past"
+        );
         let library = |file: &str| {
             file.strip_prefix("scripts/lib/")
                 .and_then(|name| name.strip_suffix(".sh"))
@@ -2568,7 +2546,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             let at = Placed::At(*release);
             let kept = fixups_blobs(*release, None);
             for turned_on in [Some(&none[..]), Some(&docs[..]), None] {
-                let plan = plan_over(FIXUPS_CARRIED, &list, turned_on, at, &kept);
+                let plan = plan_over(FIXUPS_CARRIED, &list, turned_on, &at, &kept);
                 let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
                 assert_eq!(hows, [&skipped, &How::Pass(says)], "v{release}");
                 assert!(!plan[1].sensor);
@@ -2580,7 +2558,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 "scripts/lib/root.sh",
             ] {
                 let blobs = fixups_blobs(*release, Some(changed));
-                let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), at, &blobs);
+                let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), &at, &blobs);
                 bash(&plan, changed);
                 bash(&plan, "is not the template's");
             }
@@ -2589,7 +2567,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 "scripts/lib/root.sh".to_owned(),
                 Err("it is no file".to_owned()),
             );
-            let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), at, &missing);
+            let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), &at, &missing);
             bash(&plan, "has no blob to compare: it is no file");
             for argument in ["main", "feat/x", "--root"] {
                 let line = format!(
@@ -2597,11 +2575,11 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                      run \"Fixups check\" scripts/check-fixups.sh {argument}\n"
                 );
                 let argued = read_list(line.as_bytes()).expect("readable");
-                let plan = plan_over(FIXUPS_CARRIED, &argued, Some(&none), at, &kept);
+                let plan = plan_over(FIXUPS_CARRIED, &argued, Some(&none), &at, &kept);
                 bash(&plan, "in-process only without arguments");
             }
             // The list nuc carries holds the same blobs, and passes it alike.
-            let plan = super::plan(&list, Some(&none), at, &kept);
+            let plan = super::plan(&list, Some(&none), &at, &kept);
             let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
             assert_eq!(hows, [&skipped, &How::Pass(says)], "v{release}");
         }
@@ -2610,7 +2588,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             FIXUPS_CARRIED,
             &list,
             Some(&none),
-            Placed::At(before),
+            &Placed::At(before),
             &fixups_blobs(Version(0, 13, 0), None),
         );
         bash(
@@ -2620,14 +2598,14 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         for placed in [
             Placed::NoLine,
             Placed::NoReadme,
-            Placed::Unplaceable,
-            Placed::Before,
+            Placed::Unplaceable(String::new()),
+            Placed::Before(Version(0, 10, 0)),
         ] {
             let plan = plan_over(
                 FIXUPS_CARRIED,
                 &list,
                 Some(&none),
-                placed,
+                &placed,
                 &fixups_blobs(Version(0, 13, 2), None),
             );
             bash(&plan, "places the tree at no template release nuc decides");
@@ -2869,11 +2847,11 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             None
         );
         let list = read_list(LIST).expect("readable");
-        let hashed = |placed| to_hash(&list, placed);
+        let hashed = |placed: &Placed| to_hash(&list, placed);
         // The libraries of the release the tree is placed at alone: check-docs.sh of v0.11.0
         // sources no lib/pin.sh, and no check-docs.sh sources lib/ticket.sh.
-        assert_eq!(hashed(NEWEST), files);
-        let older = hashed(Placed::At(Version(0, 11, 0)));
+        assert_eq!(hashed(&NEWEST), files);
+        let older = hashed(&Placed::At(Version(0, 11, 0)));
         assert!(
             older.starts_with(&["scripts/check-docs.sh".to_owned()])
                 && older.contains(&"scripts/lib/check.sh".to_owned())
@@ -2881,15 +2859,18 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             "{older:?}"
         );
         // Placed nowhere, or at a release nuc carries no blob of: the scripts alone.
-        for placed in [Placed::Before, Placed::At(Version(9, 0, 0))] {
+        for placed in [
+            Placed::Before(Version(0, 10, 0)),
+            Placed::At(Version(9, 0, 0)),
+        ] {
             assert!(
-                hashed(placed)
+                hashed(&placed)
                     .iter()
                     .all(|file| !file.starts_with("scripts/lib/")),
                 "{placed:?}"
             );
         }
-        assert_eq!(to_hash(&list[..0], Placed::NoLine), Vec::<String>::new());
+        assert_eq!(to_hash(&list[..0], &Placed::NoLine), Vec::<String>::new());
     }
 
     #[test]
@@ -2968,7 +2949,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
     #[test]
     fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
         let list = read_list(b"run \"S\" scripts/check-shell.sh --x a=b\n").expect("readable");
-        let plan = super::plan(&list, None, NEWEST, &Blobs::new());
+        let plan = super::plan(&list, None, &NEWEST, &Blobs::new());
         assert_eq!(
             plan[0].how,
             How::Bash {
@@ -3034,13 +3015,17 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             Version(0, 13, 0),
             Version(0, 13, 1),
         ] {
-            assert_eq!(unchanged(Placed::At(release)), up_to, "v{release}");
+            assert_eq!(unchanged(&Placed::At(release)), up_to, "v{release}");
         }
-        assert_eq!(unchanged(Placed::Before), up_to);
-        assert_eq!(unchanged(Placed::At(Version(0, 13, 2))), from);
-        for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
-            assert_eq!(unchanged(placed), unchanged(Placed::At(unreleased())));
-            assert_eq!(unchanged(placed), from, "{placed:?}");
+        assert_eq!(unchanged(&Placed::Before(Version(0, 10, 0))), up_to);
+        assert_eq!(unchanged(&Placed::At(Version(0, 13, 2))), from);
+        for placed in [
+            Placed::NoLine,
+            Placed::NoReadme,
+            Placed::Unplaceable(String::new()),
+        ] {
+            assert_eq!(unchanged(&placed), unchanged(&Placed::Unreleased));
+            assert_eq!(unchanged(&placed), from, "{placed:?}");
         }
     }
 
@@ -3097,8 +3082,12 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                     .to_owned(),
             ),
         );
-        for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
-            let hows: Vec<How> = plan(&list, None, placed, &kept(newest()))
+        for placed in [
+            Placed::NoLine,
+            Placed::NoReadme,
+            Placed::Unplaceable(String::new()),
+        ] {
+            let hows: Vec<How> = plan(&list, None, &placed, &kept(newest()))
                 .into_iter()
                 .map(|check| check.how)
                 .collect();
@@ -3110,7 +3099,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 ],
                 "{placed:?}"
             );
-            let plan = plan(&list, None, placed, &older);
+            let plan = plan(&list, None, &placed, &older);
             assert_eq!(plan[0].how, How::Sense("backlog", vec![]), "{placed:?}");
             assert!(
                 matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
@@ -3138,8 +3127,12 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             if !matches!(port, Port::Rules(_)) {
                 continue;
             }
-            let refusal =
-                planned(&line_of(script), Some(&on), Placed::Unplaceable).expect_err("as bash");
+            let refusal = planned(
+                &line_of(script),
+                Some(&on),
+                Placed::Unplaceable(String::new()),
+            )
+            .expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
                     "nuc check cannot place the template release the tree carries, which {script} \
@@ -3149,7 +3142,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             );
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
-        assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
+        assert!(planned(&sensor, None, Placed::Unplaceable(String::new())).is_ok());
     }
 
     /// A runner with the template's lines of `--ci`, the range arrays, the host library, and the
@@ -3266,7 +3259,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         assert_eq!(tested("scripts/check-docs.sh"), None);
         let mut host = read_list(b"run \"S\" scripts/sensor-x.sh\n").expect("readable");
         host[0].script = "scripts/host/github/sensor-action-refs.sh".to_owned();
-        let plan = plan(&host, None, Placed::At(newest()), &Blobs::new());
+        let plan = plan(&host, None, &Placed::At(newest()), &Blobs::new());
         assert!(plan[0].sensor);
     }
 

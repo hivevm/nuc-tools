@@ -20,7 +20,7 @@ pub mod work_measures;
 use std::fmt;
 
 use crate::config::Version;
-use crate::rules::{self, Carried};
+use crate::placement::{self, Placed};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
@@ -84,29 +84,20 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
     ALL.iter().find(|sensor| sensor.name == name)
 }
 
-/// The release a sensor reports as: the one the README names, or the newest `nuc` knows where it
-/// names none or `unreleased`; refused below the sensor's first release, the earliest `nuc`
-/// decides (API-releases-decided-new-hooks-off §5) or the one from which its bash needs only git
-/// (API-sensors-ported-while-git-only).
-pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Refusal> {
-    let newest = *rules::RELEASES.last().expect("nuc knows a release");
-    let release = match carried {
-        Some(Carried::Release(release)) => release,
-        Some(Carried::Unreleased) | None => newest,
-    };
+/// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
+/// the sensor's first release, the earliest `nuc` decides (API-releases-decided-new-hooks-off §5)
+/// or the one from which its bash needs only git (API-sensors-ported-while-git-only).
+pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
     let since = sensor.since;
-    if release < since {
-        return Err(Refusal {
-            sensor: sensor.name,
-            reason: RELEASE,
-            message: format!(
-                "the tree carries template release v{release}, before v{since}, the earliest whose \
-                 sensor-{}.sh nuc reports as",
-                sensor.name
-            ),
-        });
-    }
-    Ok(release)
+    placement::acted_as(placed, since).map_err(|release| Refusal {
+        sensor: sensor.name,
+        reason: RELEASE,
+        message: format!(
+            "the tree carries template release v{release}, before v{since}, the earliest whose \
+             sensor-{}.sh nuc reports as",
+            sensor.name
+        ),
+    })
 }
 
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
@@ -224,19 +215,17 @@ mod tests {
     #[test]
     fn a_release_before_v0_11_0_is_refused_and_none_reads_as_the_newest() {
         let sensor = &revision_due::SENSOR;
-        assert_eq!(release(sensor, None), Ok(*rules::RELEASES.last().unwrap()));
+        let newest = placement::newest();
+        assert_eq!(release(sensor, &Placed::NoLine), Ok(newest));
+        assert_eq!(release(sensor, &Placed::Unreleased), Ok(newest));
         assert_eq!(
-            release(sensor, Some(Carried::Unreleased)),
-            Ok(*rules::RELEASES.last().unwrap())
-        );
-        assert_eq!(
-            release(sensor, Some(Carried::Release(Version(0, 11, 0)))),
+            release(sensor, &Placed::At(Version(0, 11, 0))),
             Ok(Version(0, 11, 0))
         );
         // Every sensor refuses below the earliest release `nuc` decides, and one that needs more
         // than git before a later release below that one.
         for sensor in ALL {
-            let refusal = release(sensor, Some(Carried::Release(Version(0, 10, 0)))).unwrap_err();
+            let refusal = release(sensor, &Placed::Before(Version(0, 10, 0))).unwrap_err();
             assert_eq!(refusal.reason, RELEASE);
             let refusal = refusal.to_string();
             assert!(
@@ -247,18 +236,15 @@ mod tests {
                 refusal.ends_with(&format!("[sense/{}:release]", sensor.name)),
                 "{refusal}"
             );
-            assert_eq!(
-                release(sensor, Some(Carried::Release(sensor.since))),
-                Ok(sensor.since)
-            );
+            assert_eq!(release(sensor, &Placed::At(sensor.since)), Ok(sensor.since));
         }
         for sensor in [&work_measures::SENSOR, &release_notes::SENSOR] {
-            let before = Some(Carried::Release(Version(0, 13, 0)));
-            assert_eq!(release(sensor, before).unwrap_err().reason, RELEASE);
+            let before = Placed::At(Version(0, 13, 0));
+            assert_eq!(release(sensor, &before).unwrap_err().reason, RELEASE);
         }
-        let before = Some(Carried::Release(Version(0, 13, 1)));
+        let before = Placed::At(Version(0, 13, 1));
         assert_eq!(
-            release(&rule_load::SENSOR, before).unwrap_err().reason,
+            release(&rule_load::SENSOR, &before).unwrap_err().reason,
             RELEASE
         );
     }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::config::{self, Version};
 use crate::gate;
 use crate::hook::{self, Answer, HookRule};
-use crate::rules::Carried;
+use crate::placement::{self, Placed};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -270,7 +270,7 @@ fn judged(
     if !hook::reads_fixups(pushed, on) {
         return Ok((None, Vec::new()));
     }
-    let release = hook::decided_as(release_of(root)?);
+    let release = placement::decided_as(&placed_of(root)?);
     if !hook::judges_fixups(release, on) {
         return Ok((Some(release), Vec::new()));
     }
@@ -340,15 +340,15 @@ fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String>
     }
 }
 
-/// The release the README of the work tree at `root` names, read through the tree; none without a
-/// work tree or a README. Not decided where the README cannot be read, as one whose link leads
+/// The form of the README of the work tree at `root`, read through the tree; without a work tree,
+/// as without a README. Not decided where the README cannot be read, as one whose link leads
 /// outside the repository, one with a NUL byte, or an I/O error (API-releases-decided-new-hooks-off
 /// §11, Q-12).
-fn release_of(root: Option<&Path>) -> Result<Option<Carried>, String> {
+fn placed_of(root: Option<&Path>) -> Result<Placed, String> {
     let Some(root) = root else {
-        return Ok(None);
+        return Ok(Placed::NoReadme);
     };
-    super::template_release(root).map_err(|e| {
+    super::placed(root).map_err(|e| {
         format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
     })
 }
