@@ -169,7 +169,8 @@ a closed set of forms.
    - The fixups check `scripts/check-fixups.sh` of v0.13.0 and later maps to its pass, since its
      bash judges nothing without a pull request. `nuc gate` passes its line only where the line
      carries no argument and the script is the template's by clause 4's blobs. A line with any
-     plain argument runs as bash. `nuc.toml` turns nothing on for it.
+     plain argument runs as bash. `nuc.toml` turns nothing on for it. `nuc gate` compares it only
+     at the release the README names, and runs it as bash on a tree placed otherwise.
    - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.11.0,
      `nuc gate` runs that script as bash instead. Its self-test runs with it.
    - A README without a release line places the tree only for a script whose rules include
