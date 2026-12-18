@@ -986,6 +986,242 @@ fn explain_gives_the_reason_of_the_boundary_rule() {
     );
 }
 
+/// The rules of the GitHub adapter's check turned on, `docs/opens-no-issue` beside them, on a
+/// tree of `release` with the base of the template's table `check-github.txt`: the required checks
+/// name the one job, which calls the runner, and the runner runs one script.
+fn github_fixture(name: &str, release: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"github/check-lists\", \"github/template-identity\", \
+                  \"github/opens-no-issue\", \"docs/opens-no-issue\"]\n";
+    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project(name, config, &readme);
+    fixture
+        .write(
+            "CONTRIBUTING.md",
+            "# Contributing\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n\
+             <!-- required-checks end -->\n",
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n",
+        )
+        .write(
+            "scripts/check-all.sh",
+            "#!/usr/bin/env bash\nrun \"Documentation consistency\" scripts/check-docs.sh\n",
+        );
+    fixture
+}
+
+/// The findings of a run, each `<file>[:<line>] <key>`.
+fn github_keys(output: &std::process::Output) -> Vec<String> {
+    stdout(output)
+        .lines()
+        .map(|line| {
+            let (at, rest) = line.split_once(": ").expect("a finding");
+            let key = rest
+                .rsplit_once(" [")
+                .and_then(|(_, key)| key.strip_suffix(']'))
+                .expect("a key");
+            format!("{at} {key}")
+        })
+        .collect()
+}
+
+/// A job that runs a script beside the runner, a job that does not call it, and a job with a
+/// matrix that the required checks name by its bare name: on v0.13.1, `github/check-lists`
+/// reports them as the template's bash of v0.13.1 does on the same tree, worded as it words them;
+/// on v0.13.0 it reports nothing.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_name() {
+    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
+        let fixture = github_fixture("github-lists", release);
+        fixture
+            .write(
+                ".github/workflows/checks.yml",
+                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: \
+                 bash scripts/check-docs.sh\n  build:\n    steps:\n      - run: make\n  test:\n    \
+                 strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: bash \
+                 scripts/check-all.sh\n",
+            )
+            .write(
+                "CONTRIBUTING.md",
+                "# Contributing\n\n<!-- required-checks begin -->\n`docs`, `build`, `test`\n\
+                 <!-- required-checks end -->\n",
+            );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
+        if want == 0 {
+            assert_eq!(stdout(&output), "");
+            continue;
+        }
+        assert_eq!(
+            stdout(&output).lines().collect::<Vec<_>>(),
+            [
+                ".github/workflows/checks.yml: github/check-lists: job 'docs' runs \
+                 scripts/check-docs.sh itself — a gate job calls scripts/check-all.sh, which runs \
+                 it [github/check-lists:direct]",
+                ".github/workflows/checks.yml: github/check-lists: job 'build' does not call \
+                 scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the \
+                 local gate cannot run what it does [github/check-lists:inline]",
+                "CONTRIBUTING.md: github/check-lists: required check 'test' is a job with a \
+                 matrix, which reports as 'test (<values>)' — name each check run \
+                 [github/check-lists:matrix]",
+            ]
+        );
+    }
+}
+
+/// A workflow the runner names as no gate may run a script the host loop finds, but not one of a
+/// host's subdirectory the loop does not run, a sensor that runs on instruction among them; a gate
+/// job that runs a host's check beside the runner runs it directly. The keys are those the
+/// template's bash of v0.13.1 names on the same tree.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn github_check_lists_holds_a_published_script_to_the_runner_and_the_host_loop() {
+    let fixture = github_fixture("github-published", "v0.13.1");
+    let script = "#!/usr/bin/env bash\necho\n";
+    fixture
+        .write("scripts/host/github/check-github.sh", script)
+        .write("scripts/host/github/sign.sh", script)
+        .write(
+            "scripts/host/github/sensor-x.sh",
+            "#!/usr/bin/env bash\n# On instruction: x\necho\n",
+        )
+        .write(
+            ".github/workflows/release.yml",
+            "on: [push]\njobs:\n  publish:\n    steps:\n      - run: make dist\n      - run: bash \
+             scripts/host/github/check-github.sh\n      - run: bash scripts/host/github/sign.sh \
+             --key x\n      - run: bash scripts/host/github/sensor-x.sh\n      - run: bash \
+             scripts/check-docs.sh\n",
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: bash \
+             scripts/host/github/check-github.sh\n",
+        )
+        .write(
+            "scripts/check-all.sh",
+            "#!/usr/bin/env bash\nrun \"Documentation consistency\" scripts/check-docs.sh\n\
+             # Not a gate: .github/workflows/release.yml\n",
+        );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        github_keys(&output),
+        [
+            ".github/workflows/checks.yml github/check-lists:direct",
+            "scripts/check-all.sh github/check-lists:unrun",
+            "scripts/check-all.sh github/check-lists:unrun",
+        ]
+    );
+    assert!(
+        stdout(&output).contains(
+            "scripts/check-all.sh: github/check-lists: does not run \
+             'scripts/host/github/sensor-x.sh', which a workflow that is no gate runs — CI and the \
+             local gate disagree [github/check-lists:unrun]"
+        ),
+        "{}",
+        stdout(&output)
+    );
+}
+
+/// A tree done with its setup whose `.github/CODEOWNERS` still holds the TODO and no active rule:
+/// on v0.13.1, `github/template-identity` reports both, as the template's bash of v0.13.1 does on
+/// the same tree; on v0.13.0, `docs/template-identity` holds the file, and this rule reports
+/// nothing.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn github_template_identity_reports_the_code_owners_todo_after_setup() {
+    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
+        let fixture = github_fixture("github-identity", release);
+        fixture.write(
+            ".github/CODEOWNERS",
+            "# TODO: add a code owner and uncomment the rules.\n# /docs/ @owner\n",
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
+        if want == 0 {
+            assert_eq!(stdout(&output), "");
+            continue;
+        }
+        assert_eq!(
+            github_keys(&output),
+            [
+                ".github/CODEOWNERS github/template-identity:instruction",
+                ".github/CODEOWNERS github/template-identity:codeowners",
+            ]
+        );
+    }
+}
+
+/// An issue opener in a workflow of the template while the setup runs: on v0.13.1 it is
+/// `github/opens-no-issue`'s, at the line the template's bash of v0.13.1 names, and
+/// `docs/opens-no-issue` does not report it, while it still reports a script's; on v0.13.0 it is
+/// `docs/opens-no-issue`'s, and the rules of the adapter report nothing.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn github_opens_no_issue_takes_the_workflows_from_v0_13_1() {
+    for (release, want) in [
+        (
+            "v0.13.1",
+            [
+                ".github/workflows/checks.yml:5 github/opens-no-issue:cli",
+                "scripts/x.sh:2 docs/opens-no-issue:cli",
+            ],
+        ),
+        (
+            "v0.13.0",
+            [
+                ".github/workflows/checks.yml:5 docs/opens-no-issue:cli",
+                "scripts/x.sh:2 docs/opens-no-issue:cli",
+            ],
+        ),
+    ] {
+        let fixture = github_fixture("github-opens", release);
+        fixture
+            .write("TEMPLATE-SETUP.md", "# Setup\n")
+            .write(
+                ".github/workflows/checks.yml",
+                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: gh \
+                 issue create --title x\n",
+            )
+            .write("scripts/x.sh", "#!/usr/bin/env bash\ngh issue create\n");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        let mut keys = github_keys(&output);
+        keys.sort();
+        assert_eq!(keys, want, "{release}");
+    }
+}
+
+/// `nuc explain` gives the first sentence of the explanation of each rule of the adapter.
+/// Verifies: G-6
+#[test]
+fn explain_gives_the_reason_of_the_github_rules() {
+    let fixture = Fixture::new("explain-github");
+    for (rule, start) in [
+        (
+            "github/check-lists",
+            "github/check-lists: Every job of a workflow under .github/workflows/ calls the local \
+             runner scripts/check-all.sh",
+        ),
+        (
+            "github/template-identity",
+            "github/template-identity: Once TEMPLATE-SETUP.md is gone, .github/CODEOWNERS has an \
+             active rule",
+        ),
+        (
+            "github/opens-no-issue",
+            "github/opens-no-issue: While TEMPLATE-SETUP.md exists, no text file of the template \
+             under .github/",
+        ),
+    ] {
+        let output = fixture.nuc(&["explain", rule]);
+        assert_eq!(code(&output), Some(0));
+        assert!(stdout(&output).starts_with(start), "{}", stdout(&output));
+    }
+}
+
 /// `nuc explain docs/check-tables` gives the first sentence of the rule's explanation.
 /// Verifies: G-6
 #[test]

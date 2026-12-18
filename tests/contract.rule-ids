@@ -32,6 +32,9 @@ docs/section-refs
 docs/skill-pointers
 docs/template-identity
 docs/template-release
+github/check-lists
+github/opens-no-issue
+github/template-identity
 hook/commit-docs
 hook/commit-on-main
 hook/concluded-merge-on-feat

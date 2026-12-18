@@ -191,3 +191,22 @@ budget-list-absent-v13	budget/list	scripts/budget.txt	delete	-	nuc-v0-13-1,nuc-v
 boundary-core-cli-v13	boundary/core	scripts/lib/parity-variant	write	gh pr list\n    gh api x\ntrue;gh api x\ntrue && gh api x\necho x |gh api x\nbody="$(gh pr view 1)"\nx=`gh api y`\nGH="${GH:-gh}"\n: "${GH:=gh}"\nGH="${GH-gh}"\nGH=gh;"$GH" api x\nlocal cli='gh'\nif gh pr view 1;then :;fi\nwhile read -r l;do gh api "$l";done\n{ gh api x;}\n! gh api x\nexec gh api x\ncommand gh api x\nenv A=1 B=2 gh api x\ntime gh api x\necho x |xargs gh api\nGH_PAGER= gh api x\necho 'x;gh api'\necho "a # b";gh api x\ngh\x0d\nx;\x0bgh\x0capi\n# gh api\n  # gh api\ngit log # gh api\ngit log;# gh\nghost;gh-pages -d x;sigh\nNAME=ghost;branch=gh-pages\nsudo gh api\n9x=gh\n${x:+gh}\ngh\xa0api\ngh\xe2\x80\x83api\n\xffx=gh	nuc-v0-13-1,nuc-v0-13-2
 boundary-core-adapter-v13	boundary/core	.agents/skills/review/parity-variant.sh	write	cat .github/CODEOWNERS\n# cat .github/x\necho x # .github/y\nif gh api .github/x;then :;fi	nuc-v0-13-1,nuc-v0-13-2
 boundary-core-hook-v13	boundary/core	.githooks/parity-variant	write	#!/usr/bin/env bash\n# gh api\nenv GH_TOKEN= gh api x	nuc-v0-13-1,nuc-v0-13-2
+
+# github/check-lists, github/template-identity, github/opens-no-issue: check-github.sh of the
+# GitHub adapter, from v0.13.1 on. The gate job runs a check and a host's check beside the runner;
+# a job of its own runs its commands inline, under a strategy with a matrix, and is no required
+# check; the runner names the required checks' workflow and one that does not exist as no gate;
+# the required checks name the job by a check run, as a job with a matrix is named, and a job
+# that does not exist; checks.yml has no 'jobs:', the guide no opening marker, or checks.yml is
+# gone; the setup is done with the code owners' TODO and the template's issue
+# template of findings left; and a file of the template under .github/ opens an issue in four
+# forms, beside a comment line that is not read.
+github-check-lists-direct-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^(        run: bash scripts\/check-all\.sh .*)$/\1\n      - run: bash scripts\/check-docs.sh\n      - run:  bash  scripts\/host\/github\/check-github.sh --x/	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-inline-v13	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: make\n      - run: |\n          bash scripts\/check-all.sh/	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-not-a-gate-v13	github/check-lists	scripts/check-all.sh	sed	$s/$/\n# Not a gate: .github\/workflows\/checks.yml\n#Not a gate:.github\/workflows\/gone.yml x/	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-required-v13	github/check-lists	CONTRIBUTING.md	sed	s/^(  )`checks`$/\1`checks (ubuntu-latest)`, `variant`/	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-jobless-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^jobs:/jobz:/	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-unnamed-v13	github/check-lists	CONTRIBUTING.md	sed	/required-checks begin/d	nuc-v0-13-1,nuc-v0-13-2
+github-check-lists-absent-v13	github/check-lists	.github/workflows/checks.yml	delete	-	nuc-v0-13-1,nuc-v0-13-2
+github-template-identity-setup-done-v13	github/template-identity	TEMPLATE-SETUP.md	delete	-	nuc-v0-13-1,nuc-v0-13-2
+github-opens-no-issue-v13	github/opens-no-issue	.github/parity-variant.yml	write	run: gh issue create --title x\n  # gh issue create\ncurl -X POST \\\n  https://api.github.com/repos/o/r/issues -d x\nscript: await github.rest.issues.create({})\nmutation { createIssue (input: {}) }	nuc-v0-13-1,nuc-v0-13-2

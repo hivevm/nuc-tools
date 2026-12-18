@@ -36,6 +36,9 @@ pub mod docs_section_refs;
 pub mod docs_skill_pointers;
 pub mod docs_template_identity;
 pub mod docs_template_release;
+pub mod github_check_lists;
+pub mod github_opens_no_issue;
+pub mod github_template_identity;
 pub mod hooks_pin;
 pub mod hooks_toml;
 pub mod shell_mode;
@@ -69,7 +72,7 @@ pub struct Inputs {
     /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
     pub release: Option<Version>,
     /// The files of the check lists.
-    pub check_lists: docs_check_lists::CheckLists,
+    pub check_lists: crate::check_lists::CheckLists,
     /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
     pub check_tables: docs_check_tables::Checks,
     /// What the paths of the Project Layout name, and the top-level parts of the tree.
@@ -338,6 +341,9 @@ pub const ALL: &[Rule] = &[
     docs_no_draft_on_main::RULE,
     docs_opens_no_issue::RULE,
     docs_template_release::RULE,
+    github_check_lists::RULE,
+    github_template_identity::RULE,
+    github_opens_no_issue::RULE,
     devcontainer_definition::RULE,
     devcontainer_socket::RULE,
     devcontainer_lock::RULE,

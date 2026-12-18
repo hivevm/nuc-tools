@@ -194,3 +194,19 @@
 # v0.13.1 or as v0.13.2 words it.
 ^[^:]+:[0-9]+: calls gh, the host's CLI — a core script needs (git and bash only|no host); the call belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
 ^[^:]+:[0-9]+: names the adapter's directory \.github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
+
+# check-github.sh of the GitHub adapter, from v0.13.1 on: the rules that moved out of check-docs.sh
+# with the files under .github/. Most of their messages are worded as the documentation rules
+# worded them before v0.13.1, whose rows come first; the key of a bash message chooses its row.
+^[^:]+: not found — the check lists cannot be compared$	github/check-lists	-
+^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	github/check-lists	-
+^[^:]+: job '[^']*' does not call scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh' step — the local gate cannot run what it does$	github/check-lists	-
+^[^:]+: job '[^']*' runs .* itself — a gate job calls scripts/check-all\.sh, which runs it$	github/check-lists	-
+^\.github/workflows/checks\.yml: no jobs found under 'jobs:'	github/check-lists	-
+^scripts/check-all\.sh: does not run '.*', which a workflow that is no gate runs — CI and the local gate disagree$	github/check-lists	-
+^CONTRIBUTING\.md: no job names between the 'required-checks' markers	github/check-lists	-
+^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	github/check-lists	-
+^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	github/check-lists	-
+^\.github/CODEOWNERS: (no active rule|the instruction to add a code owner is still there)	github/template-identity	-
+^\.github/ISSUE_TEMPLATE/template-finding\.md: the template's form for findings about itself is still here; 	github/template-identity	-
+^[^:]+:[0-9]+: opens an issue on its own \((cli|api|graphql|http|script)\) — 	github/opens-no-issue	line

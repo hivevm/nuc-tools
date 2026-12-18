@@ -8,8 +8,9 @@
 //! only starts with it, such as `hivevm/nuc-tools`, is the project's own.
 
 use super::{HOST_ADAPTERS, Input, Inputs, Rule};
-use crate::bash::{awk_lines, contains, is_space};
+use crate::bash::{awk_lines, contains};
 use crate::finding::Finding;
+use crate::identity::{CODEOWNERS, FINDING_FORM, code_owners, finding_form};
 
 pub const RULE_ID: &str = "docs/template-identity";
 
@@ -62,17 +63,13 @@ pub const FILES: &[&str] = &[
     "LICENSE",
     "SECURITY.md",
     "CODE_OF_CONDUCT.md",
-    ".github/CODEOWNERS",
+    CODEOWNERS,
     "docs/SPECIFICATION.md",
     "docs/ARCHITECTURE.md",
     "docs/GLOSSARY.md",
     "docs/CONVENTIONS.md",
     FINDING_FORM,
 ];
-
-/// The template's issue template for findings about itself, which a derived project deletes
-/// (NUC-template-learns-from-projects §6); the shell tests it as `-f` does and reads none of it.
-pub const FINDING_FORM: &str = ".github/ISSUE_TEMPLATE/template-finding.md";
 
 /// The message of a badge that points at the template's repository.
 const BADGE: &str = "a badge still points at the template's repository; repoint or delete it";
@@ -137,12 +134,6 @@ const PLACEHOLDERS: &[Placeholder] = &[
         "the reporting contact is still the placeholder",
         "conduct",
     ),
-    (
-        ".github/CODEOWNERS",
-        |l| l.starts_with(b"# TODO: add a code owner"),
-        "the instruction to add a code owner is still there; remove it once the rules are active",
-        "instruction",
-    ),
 ];
 
 const TITLE: &str = "the title still carries '<Project Name>'; give the project its name";
@@ -184,6 +175,17 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     if inputs.setup_file {
         return Vec::new();
     }
+    // From v0.13.1 on, the code owners and the issue template of findings are the GitHub
+    // adapter's.
+    let adapter = inputs.carries_at_least(HOST_ADAPTERS);
+    let (owners, form) = if adapter {
+        (Vec::new(), None)
+    } else {
+        (
+            code_owners(RULE_ID, &inputs.identity),
+            finding_form(RULE_ID, &inputs.identity),
+        )
+    };
     let mut found = Vec::new();
     let mut report = |file: &str, reason: &'static str, message: &str| {
         found.push(Finding {
@@ -200,26 +202,13 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             .get(file)
             .is_some_and(|text| awk_lines(text).into_iter().any(matches))
     };
-    // From v0.13.1 on, the files under `.github/` are the GitHub adapter's.
-    let adapter =
-        |file: &str| inputs.carries_at_least(HOST_ADAPTERS) && file.starts_with(".github/");
     for &(file, matches, message, reason) in PLACEHOLDERS {
-        if !adapter(file) && any_line(file, matches) {
+        if any_line(file, matches) {
             report(file, reason, message);
         }
     }
-    let codeowners = ".github/CODEOWNERS";
-    if !adapter(codeowners)
-        && inputs.identity.contains_key(codeowners)
-        && !any_line(codeowners, |l| {
-            l.first().is_some_and(|&b| b != b'#' && !is_space(b))
-        })
-    {
-        report(
-            codeowners,
-            "codeowners",
-            "no active rule; name the code owner and uncomment the two rules",
-        );
+    for owners in &owners {
+        report(&owners.file, owners.reason, &owners.message);
     }
     for doc in ["SPECIFICATION", "ARCHITECTURE", "GLOSSARY", "CONVENTIONS"] {
         let file = format!("docs/{doc}.md");
@@ -234,14 +223,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             report(file, reason, message);
         }
     }
-    if !adapter(FINDING_FORM) && inputs.identity.contains_key(FINDING_FORM) {
-        report(
-            FINDING_FORM,
-            "finding",
-            "the template's form for findings about itself is still here; delete it, since a \
-             finding goes to the template's repository (NUC-template-learns-from-projects §6)",
-        );
-    }
+    found.extend(form);
     found.extend(roles(&inputs.adr));
     found
 }

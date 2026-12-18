@@ -1115,6 +1115,49 @@ expect fail "a finding of boundary/core on another line is a difference" "only b
   compare "$(bash_out boundary-line "$CLI_FINDING")" 1 \
   "$(raw_nuc_out boundary-line "scripts/lib/x.sh:3: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
 
+# check-github.sh of the GitHub adapter, from v0.13.1 on, of a tree that has it: its '  - ' lines
+# are findings, and it fails only with one. A message it words as the documentation check worded
+# it before v0.13.1 maps to the rule its key names, and is a difference where nuc reports it under
+# the other.
+# adapted <name> <script body> — a source repository whose check-github.sh runs the body.
+adapted() {
+  local src name="$1"
+  src="$(source_repo "$name")"
+  mkdir -p "$src/scripts/host/github"
+  printf '%s\n' '#!/usr/bin/env bash' "$2" > "$src/scripts/host/github/check-github.sh"
+  git -C "$src" add -A
+  git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m adapted
+  git -C "$src" rev-parse HEAD > "$work/src-$name.commit"
+  corpus "$work/$name.toml" "$name"
+}
+ABSENT_TEXT="not found — the check lists cannot be compared"
+expect pass "a check-github.sh that passes adds no finding" "" \
+  run "$(adapted github-passes 'echo "GitHub adapter checks passed."')" "$(reactive_nuc)"
+expect fail "a line of check-github.sh is read as a finding" "bash message the table does not know" \
+  run "$(adapted github-finding "printf 'GitHub adapter checks FAILED:\n  - %s\n' $(printf %q "CONTRIBUTING.md: $ABSENT_TEXT [github/check-lists:absent]"); exit 1")" "$(reactive_nuc)"
+expect fail "a check-github.sh that fails without a finding fails the harness" "check-github.sh exited 1 without a finding" \
+  run "$(adapted github-silent 'exit 1')" "$(reactive_nuc)"
+expect pass "a message of github/check-lists worded as docs/check-lists words it maps to the key's rule" "" \
+  compare "$(bash_out github-absent "CONTRIBUTING.md: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
+  "$(raw_nuc_out github-absent "CONTRIBUTING.md: github/check-lists: $ABSENT_TEXT [github/check-lists:absent]")" 1
+expect fail "a message of github/check-lists that nuc reports under docs/check-lists is a difference" \
+  "only bash reports: github/check-lists CONTRIBUTING.md" \
+  compare "$(bash_out github-as-docs "CONTRIBUTING.md: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
+  "$(raw_nuc_out github-as-docs "CONTRIBUTING.md: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
+expect pass "the same message keyed by docs/check-lists maps to that rule" "" \
+  compare "$(bash_out docs-absent "CONTRIBUTING.md: $ABSENT_TEXT [docs/check-lists:absent]")" 1 \
+  "$(raw_nuc_out docs-absent "CONTRIBUTING.md: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
+expect pass "both checks' alike message maps to both rules by their keys" "" \
+  compare "$(bash_out both-absent "scripts/check-all.sh: $ABSENT_TEXT [docs/check-lists:absent]" \
+    "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
+  "$(raw_nuc_out both-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]" \
+    "scripts/check-all.sh: github/check-lists: $ABSENT_TEXT [github/check-lists:absent]")" 1
+expect fail "both checks' alike message is a difference where nuc reports one rule alone" \
+  "only bash reports: github/check-lists scripts/check-all.sh" \
+  compare "$(bash_out one-absent "scripts/check-all.sh: $ABSENT_TEXT [docs/check-lists:absent]" \
+    "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
+  "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
+
 # The pins of the copied fixture tables (TEST-template-tables-alone): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"

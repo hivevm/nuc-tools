@@ -40,14 +40,12 @@
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
 #      ready (CI_ENV): scripts/check-docs.sh and scripts/check-traceability.sh (BASH_CHECKS),
 #      whose findings are their '  - ' lines; scripts/check-hooks.sh where the tree has it, from
-#      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh and
-#      scripts/check-boundary.sh where it has them, from v0.13.1 on, whose findings are their
-#      '  - ' lines too; and scripts/check-shell.sh where it has
-#      the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
-#      shell/.
-#      Their outputs are read as one, and bash fails when
-#      either fails; a tree that lacks one of them, or a script that fails without a finding,
-#      fails the harness.
+#      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh,
+#      scripts/check-boundary.sh, and scripts/host/github/check-github.sh where it has them, from
+#      v0.13.1 on, whose findings are their '  - ' lines too; and scripts/check-shell.sh where it
+#      has the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
+#      shell/. Their outputs are read as one, and bash fails when either fails; a tree that lacks
+#      one of them, or a script that fails without a finding, fails the harness.
 #   2. nuc runs 'check' on the tree, with a nuc.toml the harness writes beside it, ignored through
 #      the cache's .git/info/exclude, that turns on every rule the table maps to. Where the tree
 #      has a nuc.toml of its own, the harness's keeps its minimum and its hook/ rules, which
@@ -259,7 +257,26 @@ canonical() {
 }
 
 # The key that ends a bash message from v0.9.1 on, '[<rule>:<reason>]', as nuc's lines end.
-BASH_KEY_RE=' \[[a-z0-9]+/[a-z0-9-]+:([a-z]+)\]$'
+BASH_KEY_RE=' \[([a-z0-9]+/[a-z0-9-]+):([a-z]+)\]$'
+
+# row_of <message> <key's rule> — the row of the table the message maps to, in 'row', or none: the
+# first row whose pattern it matches and whose rule is the rule of its key, else the first row whose
+# pattern it matches. A message two checks word alike, as the documentation check before v0.13.1
+# and the GitHub adapter's check from then on word the rules that moved between them, maps to the
+# rule its key names.
+row_of() {
+  local i
+  row=""
+  for i in "${!patterns[@]}"; do
+    [[ "$1" =~ ${patterns[i]} ]] || continue
+    [[ -z "$row" ]] && row="$i"
+    if [[ -n "$2" && "${rules[i]}" == "$2" ]]; then
+      row="$i"
+      return
+    fi
+    [[ -z "$2" ]] && return
+  done
+}
 
 # unkeyed <message> — the bash message without its key: the table matches the wording before it.
 unkeyed() {
@@ -273,10 +290,11 @@ unkeyed() {
 compare() {
   local label="$1" bash_out="$2" bash_rc="$3" nuc_out="$4" nuc_rc="$5"
   local -a diffs=() bash_keys=() nuc_keys=() nuc_files=()
-  local line msg i f best rule file n text reason bash_any=0 k
+  local line msg i f best rule file n text reason bash_any=0 k key_rule row
   # The reason of each finding nuc reports, by its key; and of each the bash reports with a key,
   # from v0.9.1 on, whose reason is compared with nuc's. The key's rule ID is not compared, since
-  # it is the one of the bash's release.
+  # it is the one of the bash's release; it only chooses among the rows of a message two checks
+  # word alike (row_of).
   local -A nuc_reasons=() bash_reasons=()
   while IFS= read -r line; do
     # The location ends before the leftmost ': <rule ID>: ' of a rule the table knows, so that a
@@ -326,11 +344,10 @@ compare() {
   while IFS= read -r line; do
     case "$line" in
       "  - "*)
-        bash_any=1 msg="$(unkeyed "${line#  - }")" rule="" reason=""
-        [[ "$line" =~ $BASH_KEY_RE ]] && reason="${BASH_REMATCH[1]}"
-        for i in "${!patterns[@]}"; do
-          [[ "$msg" =~ ${patterns[i]} ]] && { rule="${rules[i]}"; break; }
-        done
+        bash_any=1 msg="$(unkeyed "${line#  - }")" rule="" reason="" key_rule=""
+        [[ "$line" =~ $BASH_KEY_RE ]] && key_rule="${BASH_REMATCH[1]}" reason="${BASH_REMATCH[2]}"
+        row_of "$msg" "$key_rule"
+        [[ -n "$row" ]] && { i="$row"; rule="${rules[i]}"; }
         if [[ -z "$rule" ]]; then
           diffs+=("bash message the table does not know: $msg")
         elif [[ "$rule" != "-" ]]; then
@@ -736,14 +753,15 @@ at_least_floor() {
 }
 
 # The bash scripts whose rules nuc ports, run in this order; check-hooks.sh,
-# check-devcontainer.sh, check-budget.sh, and check-boundary.sh, each run where the tree has it;
-# and check-shell.sh, run where it has the one rule of it nuc ports, whose finding lines end in a
-# key of shell/.
+# check-devcontainer.sh, check-budget.sh, check-boundary.sh, and the GitHub adapter's
+# check-github.sh, each run where the tree has it; and check-shell.sh, run where it has the one
+# rule of it nuc ports, whose finding lines end in a key of shell/.
 BASH_CHECKS=(scripts/check-docs.sh scripts/check-traceability.sh)
 HOOKS_CHECK=scripts/check-hooks.sh
 DEVCONTAINER_CHECK=scripts/check-devcontainer.sh
 BUDGET_CHECK=scripts/check-budget.sh
 BOUNDARY_CHECK=scripts/check-boundary.sh
+GITHUB_CHECK=scripts/host/github/check-github.sh
 SHELL_CHECK=scripts/check-shell.sh
 SHELL_FINDING_RE='^[^ ].* \[shell/[a-z-]+:[a-z]+\]$'
 
@@ -767,9 +785,10 @@ run_pair() {
     ((bash_rc)) || bash_rc=$rc
   done
   # check-hooks.sh of a tree that has it, from v0.12.0 on, check-devcontainer.sh, which every
-  # release from v0.11.0 on has, and check-budget.sh and check-boundary.sh, from v0.13.1 on: their
-  # findings are their '  - ' lines, as those of check-docs.sh are, and each fails only with one.
-  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK"; do
+  # release from v0.11.0 on has, and check-budget.sh, check-boundary.sh, and check-github.sh,
+  # from v0.13.1 on: their findings are their '  - ' lines, as those of check-docs.sh are, and
+  # each fails only with one.
+  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK" "$GITHUB_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
     rc=$?
@@ -855,16 +874,13 @@ apply_variant() {
 
 # rule_messages <bash output> <rule> — the bash messages the table maps to the rule, sorted.
 rule_messages() {
-  local line msg i
+  local line msg key_rule row
   while IFS= read -r line; do
     [[ "$line" == "  - "* ]] || continue
-    msg="$(unkeyed "${line#  - }")"
-    for i in "${!patterns[@]}"; do
-      if [[ "$msg" =~ ${patterns[i]} ]]; then
-        [[ "${rules[i]}" == "$2" ]] && printf '%s\n' "$msg"
-        break
-      fi
-    done
+    msg="$(unkeyed "${line#  - }")" key_rule=""
+    [[ "$line" =~ $BASH_KEY_RE ]] && key_rule="${BASH_REMATCH[1]}"
+    row_of "$msg" "$key_rule"
+    [[ -n "$row" && "${rules[row]}" == "$2" ]] && printf '%s\n' "$msg"
   done < "$1" | sort -u
 }
 

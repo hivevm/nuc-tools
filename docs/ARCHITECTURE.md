@@ -83,9 +83,16 @@ golden path and the test pattern an agent copies from are named here.
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
   rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the
   list `scripts/budget.txt` and of the words of the rule text in `src/budget.rs`.
-  The rule `docs/check-lists` shares with `nuc gate` the reading of which scripts of a host's
-  subdirectory of `scripts/` the runner finds, by their names and a sensor's header, in
-  `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
+  The rules of the GitHub adapter's check, `github/check-lists`, `github/template-identity`, and
+  `github/opens-no-issue`, read from v0.13.1 on what the documentation rules `docs/check-lists`,
+  `docs/template-identity`, and `docs/opens-no-issue` read before it, and share each reading with
+  its documentation rule beside them, so that no rule module calls another: the check lists, the
+  workflows' jobs, the runner's lines, and the required checks in `src/check_lists.rs`; the code
+  owners and the issue template of findings in `src/identity.rs`; and the forms of a command that
+  opens an issue in `src/issue.rs`, beside the template's `issue.sh`.
+  The rules `docs/check-lists` and `github/check-lists` share with `nuc gate` the reading of which
+  scripts of a host's subdirectory of `scripts/` the runner finds, by their names and a sensor's
+  header, in `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
   `traceability/sensor-tests` and `shell/mode` share there its `held_script`, which scripts of
   `scripts/` and of a host's subdirectory the template's rules hold alike.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
@@ -285,11 +292,11 @@ golden path and the test pattern an agent copies from are named here.
   ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md),
   [API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)): its list, the
   `run` lines of `scripts/check-all.sh` read by `gate::read_runner` through
-  `docs_check_lists::run_line`, the reading of the rule `docs/check-lists`, as a closed set of
-  forms, a line the bash would run otherwise than so read refused as not decided. The three words
-  of the range arrays pass no argument, where the runner holds the template's lines of the arrays
-  and its `ci=()`. The host loop is recognised by its four lines, where the runner sources the
-  template's `scripts/lib/host.sh` by its line and that library is a blob of the list
+  `check_lists::run_line`, the reading of the rules `docs/check-lists` and `github/check-lists`,
+  as a closed set of forms, a line the bash would run otherwise than so read refused as not decided.
+  The three words of the range arrays pass no argument, where the runner holds the template's lines
+  of the arrays and its `ci=()`. The host loop is recognised by its four lines, where the runner
+  sources the template's `scripts/lib/host.sh` by its line and that library is a blob of the list
   `src/gate.host.blobs`. In a runner with either form, a line of code that names one of the four
   names of the arrays must be one of the template's lines the core carries, or a `run` line it
   reads; with the loop, so must one that names `host_scripts`, `host_on_instruction`, `host.sh`,

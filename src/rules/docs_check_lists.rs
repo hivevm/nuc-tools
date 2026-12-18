@@ -9,11 +9,18 @@
 //! loop, which finds the scripts of each subdirectory of `scripts/host/` by their names, or on an
 //! `# On instruction:` line, of the runner for a script of `scripts/`, of its own header for a
 //! host's.
+//!
+//! The readings the rule shares with `github/check-lists` stand in `src/check_lists.rs`.
 
 use super::{HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
 use crate::adr::show;
 use crate::bash;
 use crate::bash::is_space;
+use crate::check_lists::CheckLists;
+use crate::check_lists::{
+    CHECK_ALL, CHECKS, comment_value, compared, finding_of, job_line, key_line, not_gate,
+    required_checks, run_line_script, script_at, space_then, strategy_matrix,
+};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "docs/check-lists";
@@ -51,39 +58,11 @@ pub const RULE: Rule = Rule {
     check: |inputs| check(inputs).into(),
 };
 
-/// The files check 9 compares, each as `-f` finds it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CheckLists {
-    /// `.github/workflows/checks.yml`.
-    pub checks: Option<Vec<u8>>,
-    /// `scripts/check-all.sh`.
-    pub check_all: Option<Vec<u8>>,
-    /// The workflows the bash's globs list, `*.yml` and then `*.yaml`, each sorted, by path.
-    pub workflows: Vec<(String, Vec<u8>)>,
-    /// The name of every file directly under `.github/workflows/`.
-    pub workflow_files: std::collections::BTreeSet<String>,
-    /// The name of every regular file `scripts/*.sh`, sorted, as `find -type f` lists them.
-    pub scripts: Vec<String>,
-    /// From v0.13.1 on, each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
-    /// as `-f` finds it, in the order of the bytes of their paths.
-    pub hosts: Vec<crate::host::Script>,
-}
-
-const CHECKS: &str = ".github/workflows/checks.yml";
-const CHECK_ALL: &str = "scripts/check-all.sh";
-/// The guide that holds the required checks.
-const GUIDE: &str = "CONTRIBUTING.md";
 /// What the messages `extra` and `orphan` say of a step from v0.12.2 on.
 const STEP: &str = " on a one-line 'run: bash' step";
 
 fn finding(reason: &'static str, file: &str, message: String) -> Finding {
-    Finding {
-        rule: RULE_ID,
-        reason,
-        file: file.to_owned(),
-        line: None,
-        message,
-    }
+    finding_of(RULE_ID, reason, file, message)
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
@@ -91,28 +70,15 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         return runner_runs_all(&inputs.check_lists);
     }
     let lists = &inputs.check_lists;
-    let guide_text = inputs.contributing.as_deref();
-    let (Some(checks), Some(all), Some(text)) = (&lists.checks, &lists.check_all, guide_text)
-    else {
-        let missing = [
-            (CHECKS, lists.checks.is_some()),
-            (CHECK_ALL, lists.check_all.is_some()),
-            (GUIDE, guide_text.is_some()),
-        ]
-        .into_iter()
-        .find(|(_, present)| !present)
-        .map_or(CHECKS, |(file, _)| file);
-        return vec![finding(
-            "absent",
-            missing,
-            "not found — the check lists cannot be compared".to_owned(),
-        )];
+    let (checks, all, text) = match compared(RULE_ID, lists, inputs.contributing.as_deref()) {
+        Ok(files) => files,
+        Err(absent) => return vec![absent],
     };
     // From v0.12.2 on, the bash names the one-line step it reads in three of its messages.
     let one_line = inputs.carries_at_least(ONE_LINE_STEPS);
     let step = if one_line { STEP } else { "" };
     let mut found = Vec::new();
-    let not_gate = not_gate(all, lists, &mut found);
+    let not_gate = not_gate(RULE_ID, all, lists, &mut found);
     let workflows = Workflows::read(lists, checks, &not_gate, one_line, &mut found);
     if workflows.jobs.is_empty() {
         found.push(finding(
@@ -182,7 +148,13 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             )));
         }
     }
-    required_checks(text.as_bytes(), &workflows, &mut found);
+    required_checks(
+        RULE_ID,
+        text.as_bytes(),
+        &workflows.jobs,
+        &workflows.matrix_jobs,
+        &mut found,
+    );
     found
 }
 
@@ -235,48 +207,6 @@ fn runner_runs_all(lists: &CheckLists) -> Vec<Finding> {
         }
     }
     found
-}
-
-/// The workflows named on `# Not a gate:` lines of `check-all.sh`, each one checked: no
-/// `checks.yml`, and a file of `.github/workflows/`.
-fn not_gate(all: &[u8], lists: &CheckLists, found: &mut Vec<Finding>) -> Vec<String> {
-    let mut names = Vec::new();
-    for line in bash::sed_lines(all) {
-        let Some(name) = not_gate_name(line) else {
-            continue;
-        };
-        let name = show(name);
-        if name == CHECKS {
-            found.push(finding(
-                "gate",
-                CHECK_ALL,
-                format!("'# Not a gate: {name}' names the workflow of the required checks"),
-            ));
-        } else if !is_workflow_path(&name)
-            || !lists
-                .workflow_files
-                .contains(&name[".github/workflows/".len()..])
-        {
-            found.push(finding(
-                "nonworkflow",
-                CHECK_ALL,
-                format!("'# Not a gate: {name}' names no workflow of this repository"),
-            ));
-        }
-        names.push(name);
-    }
-    names
-}
-
-/// Whether the name matches `^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$`.
-fn is_workflow_path(name: &str) -> bool {
-    let Some(file) = name.strip_prefix(".github/workflows/") else {
-        return false;
-    };
-    let stem = file
-        .strip_suffix(".yml")
-        .or_else(|| file.strip_suffix(".yaml"));
-    stem.is_some_and(|stem| !stem.is_empty() && stem.bytes().all(is_script_byte))
 }
 
 /// What the workflows say: the jobs of `checks.yml`, those with a matrix, and every script a
@@ -359,8 +289,7 @@ impl Workflows {
             if let Some(k) = key_line(line) {
                 key = Some(k);
             }
-            let matrix =
-                (key == Some(b"strategy") && indented(line, 6, b"matrix:")) || flow_matrix(line);
+            let matrix = strategy_matrix(key, line);
             if is_checks
                 && matrix
                 && let Some(name) = &job
@@ -377,181 +306,6 @@ impl Workflows {
     }
 }
 
-/// The required checks between the markers of the guide against the jobs of `checks.yml`.
-fn required_checks(text: &[u8], workflows: &Workflows, found: &mut Vec<Finding>) {
-    let mut in_block = false;
-    let mut names: Vec<Vec<u8>> = Vec::new();
-    for line in read_lines(text) {
-        if crate::bash::contains(line, b"required-checks begin") {
-            in_block = true;
-            continue;
-        }
-        if crate::bash::contains(line, b"required-checks end") {
-            in_block = false;
-            continue;
-        }
-        if in_block {
-            names.extend(check_names(line));
-        }
-    }
-    if names.is_empty() {
-        found.push(finding(
-            "unnamed",
-            GUIDE,
-            "no job names between the 'required-checks' markers — the required status checks are unverifiable"
-                .to_owned(),
-        ));
-        return;
-    }
-    let mut bases: Vec<&[u8]> = Vec::new();
-    for name in &names {
-        let base = crate::bash::find(name, b" (").map_or(name.as_slice(), |at| &name[..at]);
-        bases.push(base);
-        let (shown, shown_base) = (show(name), show(base));
-        let is_job = workflows.jobs.iter().any(|j| j == base);
-        let has_matrix = workflows.matrix_jobs.iter().any(|j| j == base);
-        let (reason, message) = if !is_job {
-            (
-                "unreported",
-                format!(
-                    "required check '{shown}' is not a job of {CHECKS} — a ruleset would wait for a check that never reports"
-                ),
-            )
-        } else if name.as_slice() == base && has_matrix {
-            (
-                "matrix",
-                format!(
-                    "required check '{shown}' is a job with a matrix, which reports as '{shown} (<values>)' — name each check run"
-                ),
-            )
-        } else if name.as_slice() != base && !has_matrix {
-            (
-                "nomatrix",
-                format!(
-                    "required check '{shown}' names a check run of '{shown_base}', which has no matrix and reports as '{shown_base}'"
-                ),
-            )
-        } else {
-            continue;
-        };
-        found.push(finding(reason, GUIDE, message));
-    }
-    for job in &workflows.jobs {
-        if !bases.contains(&job.as_slice()) {
-            found.push(finding("ungated", GUIDE, format!(
-                "job '{}' of {CHECKS} is missing from the required checks — it would run without gating a merge",
-                show(job)
-            )));
-        }
-    }
-}
-
-/// The names `grep -oE` finds on the line: `` `[a-z][a-z0-9-]*` ``, with an optional
-/// ` (<values>)` before the closing backquote.
-fn check_names(line: &[u8]) -> Vec<Vec<u8>> {
-    let mut names = Vec::new();
-    let mut i = 0;
-    while i < line.len() {
-        match check_name_at(&line[i..]) {
-            Some(length) => {
-                names.push(line[i + 1..i + length - 1].to_vec());
-                i += length;
-            }
-            None => i += 1,
-        }
-    }
-    names
-}
-
-/// The length of a backquoted check name at the start of `s`, the backquotes included.
-fn check_name_at(s: &[u8]) -> Option<usize> {
-    if s.first() != Some(&b'`') || !s.get(1).is_some_and(u8::is_ascii_lowercase) {
-        return None;
-    }
-    let name = 2 + s[2..]
-        .iter()
-        .take_while(|&&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        .count();
-    if s[name..].starts_with(b" (") {
-        let values = s[name + 2..]
-            .iter()
-            .take_while(|&&b| !matches!(b, b'`' | b'(' | b')'))
-            .count();
-        let close = name + 2 + values;
-        if values > 0 && s[close..].starts_with(b")`") {
-            return Some(close + 2);
-        }
-    }
-    (s.get(name) == Some(&b'`')).then_some(name + 1)
-}
-
-/// A job line, `^  ([a-z][a-z0-9-]*):[[:space:]]*$`: its name.
-fn job_line(line: &[u8]) -> Option<&[u8]> {
-    let rest = line.strip_prefix(b"  ")?;
-    if !rest.first()?.is_ascii_lowercase() {
-        return None;
-    }
-    let length = rest
-        .iter()
-        .take_while(|&&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        .count();
-    let after = rest[length..].strip_prefix(b":")?;
-    after
-        .iter()
-        .all(|&b| is_space(b))
-        .then_some(&rest[..length])
-}
-
-/// A key of the job, `^ {4}([a-z][a-z-]*):`: its name.
-fn key_line(line: &[u8]) -> Option<&[u8]> {
-    let rest = line.strip_prefix(b"    ")?;
-    if !rest.first()?.is_ascii_lowercase() {
-        return None;
-    }
-    let length = rest
-        .iter()
-        .take_while(|&&b| b.is_ascii_lowercase() || b == b'-')
-        .count();
-    rest[length..].starts_with(b":").then_some(&rest[..length])
-}
-
-/// Whether the line is `^ {n}<word>`: exactly `n` spaces, then the word.
-fn indented(line: &[u8], n: usize, word: &[u8]) -> bool {
-    line.len() > n && line[..n].iter().all(|&b| b == b' ') && line[n..].starts_with(word)
-}
-
-/// Whether the line is a strategy in flow style, `^ {4}strategy:.*[{,][[:space:]]*matrix:`.
-fn flow_matrix(line: &[u8]) -> bool {
-    if !indented(line, 4, b"strategy:") {
-        return false;
-    }
-    let rest = &line[4 + b"strategy:".len()..];
-    rest.iter().enumerate().any(|(i, &b)| {
-        matches!(b, b'{' | b',') && {
-            let after = &rest[i + 1..];
-            let spaces = after.iter().take_while(|&&b| is_space(b)).count();
-            after[spaces..].starts_with(b"matrix:")
-        }
-    })
-}
-
-/// Whether the byte is in `[A-Za-z0-9._-]`.
-fn is_script_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')
-}
-
-/// The script at the start of `s`, `scripts/[A-Za-z0-9._-]+\.sh` with `+` (or `*` when
-/// `empty`) as long as it can be.
-fn script_at(s: &[u8], empty: bool) -> Option<&[u8]> {
-    let rest = s.strip_prefix(b"scripts/")?;
-    let run = rest.iter().take_while(|&&b| is_script_byte(b)).count();
-    let least = if empty { 3 } else { 4 };
-    (least..=run)
-        .rev()
-        .find(|&end| rest[..end].ends_with(b".sh"))
-        .map(|end| &s[..b"scripts/".len() + end])
-}
-
 /// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/…\.sh)`, leftmost.
 fn step_script(line: &[u8]) -> Option<&[u8]> {
     (0..line.len()).find_map(|i| {
@@ -565,66 +319,15 @@ fn step_script(line: &[u8]) -> Option<&[u8]> {
     })
 }
 
-/// The text after one or more spaces and then the word.
-fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
-    let spaces = s.iter().take_while(|&&b| is_space(b)).count();
-    if spaces == 0 {
-        return None;
-    }
-    s[spaces..].strip_prefix(word)
-}
-
-/// The script a `run "<label>" <script>` line of `check-all.sh` runs.
-fn run_line_script(line: &[u8]) -> Option<&[u8]> {
-    run_line(line).map(|(_, script, _)| script)
-}
-
-/// A `run "<label>" <script>` line of `check-all.sh` as this rule reads it,
-/// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
-/// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list
-/// through it (API-gate-runs-check-all-list §1).
-pub fn run_line(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
-    let spaces = line.iter().take_while(|&&b| is_space(b)).count();
-    let rest = line[spaces..].strip_prefix(b"run")?;
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    if spaces == 0 {
-        return None;
-    }
-    let rest = rest[spaces..].strip_prefix(b"\"")?;
-    let close = rest.iter().position(|&b| b == b'"')?;
-    let label = &rest[..close];
-    let rest = &rest[close + 1..];
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    if spaces == 0 {
-        return None;
-    }
-    let script = script_at(&rest[spaces..], false)?;
-    Some((label, script, &rest[spaces + script.len()..]))
-}
-
-/// The text after `^#[[:space:]]*<label>[[:space:]]*`.
-fn comment_value<'a>(line: &'a [u8], label: &[u8]) -> Option<&'a [u8]> {
-    let rest = line.strip_prefix(b"#")?;
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    let rest = rest[spaces..].strip_prefix(label)?;
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    Some(&rest[spaces..])
-}
-
 /// The script an `# On instruction:` line names, `scripts/[A-Za-z0-9._-]*\.sh`.
 fn on_instruction_script(line: &[u8]) -> Option<&[u8]> {
     script_at(comment_value(line, b"On instruction:")?, true)
 }
 
-/// The workflow a `# Not a gate:` line names: everything up to the first space.
-fn not_gate_name(line: &[u8]) -> Option<&[u8]> {
-    let value = comment_value(line, b"Not a gate:")?;
-    Some(&value[..value.iter().take_while(|&&b| !is_space(b)).count()])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::check_lists::check_names;
 
     const CHECKS_YML: &str =
         "on: [push]\njobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n";

@@ -181,7 +181,7 @@ impl Tree {
         let mut identity = BTreeMap::new();
         for &file in rules::docs_template_identity::FILES {
             let path = self.root.join(file);
-            if file == rules::docs_template_identity::FINDING_FORM {
+            if file == crate::identity::FINDING_FORM {
                 if path.is_file() {
                     identity.insert(file.to_owned(), Vec::new());
                 }
@@ -1006,7 +1006,7 @@ impl Tree {
     pub(super) fn read_check_lists(
         &self,
         host: bool,
-    ) -> Result<rules::docs_check_lists::CheckLists, String> {
+    ) -> Result<crate::check_lists::CheckLists, String> {
         let file = |path: &str| -> Result<Option<Vec<u8>>, String> {
             let full = self.root.join(path);
             if full.is_file() {
@@ -1015,10 +1015,10 @@ impl Tree {
                 Ok(None)
             }
         };
-        let mut lists = rules::docs_check_lists::CheckLists {
+        let mut lists = crate::check_lists::CheckLists {
             checks: file(".github/workflows/checks.yml")?,
             check_all: file("scripts/check-all.sh")?,
-            ..rules::docs_check_lists::CheckLists::default()
+            ..crate::check_lists::CheckLists::default()
         };
         let dir = self.root.join(".github/workflows");
         let names = self.list(&dir)?;

@@ -12,10 +12,11 @@
 use std::collections::BTreeMap;
 
 use crate::bash;
+use crate::check_lists;
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
 use crate::rules::checks_declared;
-use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
+use crate::rules::{HOOK_PINS, RELEASES};
 use crate::sense;
 
 /// The runner whose list `nuc gate` runs.
@@ -559,7 +560,7 @@ pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
             continue;
         }
         // A line the bash runs as `run`, or one the rule reads as a `run` line.
-        if bash::first_word(line) != b"run" && docs_check_lists::run_line(line).is_none() {
+        if bash::first_word(line) != b"run" && check_lists::run_line(line).is_none() {
             continue;
         }
         if i >= terminated {
@@ -568,7 +569,7 @@ pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
                  docs/check-lists does not read it — not decided"
             ));
         }
-        let parsed = docs_check_lists::run_line(line).and_then(|(label, script, rest)| {
+        let parsed = check_lists::run_line(line).and_then(|(label, script, rest)| {
             let blank = rest.first().is_none_or(|&b| b == b' ' || b == b'\t');
             let plain = !label
                 .iter()
@@ -2468,6 +2469,9 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         "budget/list",
         "budget/size",
         "boundary/core",
+        "github/check-lists",
+        "github/template-identity",
+        "github/opens-no-issue",
     ];
 
     /// Why the blob list, whose newest release is `newest`, lags the rules that know `releases`:
