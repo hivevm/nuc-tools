@@ -1188,6 +1188,40 @@ printf '%s\n' '#!/usr/bin/env bash' '# then . lib/b.sh, a comment' \
   '[[ -d /x ]] || x="$(source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"; echo y)"' > "$src/scripts/midline.sh"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' 'if true; then . "$LIB/a.sh"; fi' > "$src/scripts/odd-midline.sh"
+# Scripts that run another by bash, as the rule-load sensor runs "$BINDING": through a variable a
+# line of its own sets, or by the path itself; and two the harness cannot read, through a variable
+# set to no such path and one set twice.
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' \
+  '# bash "$OTHER", a comment' 'B="$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' \
+  'out="$(bash "$B" --x 2>/dev/null)" || exit 0' > "$src/scripts/runner.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'bash "$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' \
+  'exec bash "$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' > "$src/scripts/runner-path.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'B="$1"' 'bash "$B"' > "$src/scripts/runner-odd.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'B="$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' \
+  '[[ -n "$1" ]] && B="$1"' 'bash "$B"' > "$src/scripts/runner-twice.sh"
+# A host script that runs another by bash from scripts/host/<host>/, and one that runs bash after a
+# prefix word and its options.
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'bash "$(dirname "${BASH_SOURCE[0]}")/../../sourcing.sh"' \
+  > "$src/scripts/host/gh/check-run.sh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'B="$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' \
+  'x="$(env -i LC_ALL=C bash "$B")"' > "$src/scripts/runner-env.sh"
+# Lines that run bash in forms the harness cannot read, each in a script of its own.
+n=0
+# shellcheck disable=SC2016
+for odd in 'env bash "$1"' 'x="$(time bash "$1")"' 'timeout 5 bash "$1"' '"$BASH" "$1"' \
+  '${BASH} "$1"' 'exec bash "$1"' 'B+=x; bash "$B"' 'read -r B; bash "$B"' \
+  'for B in a; do :; done; bash "$B"' 'printf -v B x; bash "$B"' 'unset B; bash "$B"' \
+  'f() { local B=x; }; bash "$B"' ': "${B:=x}"; bash "$B"'; do
+  n=$((n + 1))
+  printf '%s\n' '#!/usr/bin/env bash' 'B="$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' "$odd" \
+    > "$src/scripts/runner-odd-$n.sh"
+done
 git -C "$src" add -A
 git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tables
 git -C "$src" tag v9.9.9
@@ -1232,11 +1266,11 @@ pin_of() { printf 'v9.9.9 %s %s\n' "$(git -C "$src" rev-parse "v9.9.9:scripts/$1
 expect pass "a script whose line names each library it sources" "" gated "$work/gate-sources" "$tables"
 { pin_of sourcing.sh; pin_of lib/a.sh; } > "$work/gate-sources-lacking"
 expect fail "a script whose line lacks a library it sources" \
-  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  "sourcing.sh of v9.9.9 sources or runs 'lib/a.sh', not the libraries its line names, 'none'" \
   gated "$work/gate-sources-lacking" "$tables"
 { pin_of sourcing.sh lib/a.sh lib/b.sh; pin_of lib/a.sh; } > "$work/gate-sources-extra"
 expect fail "a script whose line names a library it does not source" \
-  "sourcing.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'lib/a.sh lib/b.sh'" \
+  "sourcing.sh of v9.9.9 sources or runs 'lib/a.sh', not the libraries its line names, 'lib/a.sh lib/b.sh'" \
   gated "$work/gate-sources-extra" "$tables"
 { pin_of midline.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-midline"
 expect pass "a script whose line names a library it sources in the middle of a line" "" \
@@ -1249,11 +1283,11 @@ expect pass "a host script whose source path has '.' segments names the library 
   gated "$work/gate-sources-host-dot" "$tables"
 pin_of host/gh/check-x.sh > "$work/gate-sources-host-lacking"
 expect fail "a host script whose line lacks the library it sources from scripts/host/<host>/" \
-  "host/gh/check-x.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  "host/gh/check-x.sh of v9.9.9 sources or runs 'lib/a.sh', not the libraries its line names, 'none'" \
   gated "$work/gate-sources-host-lacking" "$tables"
 pin_of midline.sh > "$work/gate-sources-midline-lacking"
 expect fail "a script whose line lacks a library it sources in the middle of a line" \
-  "midline.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  "midline.sh of v9.9.9 sources or runs 'lib/a.sh', not the libraries its line names, 'none'" \
   gated "$work/gate-sources-midline-lacking" "$tables"
 pin_of odd-midline.sh > "$work/gate-sources-odd-midline"
 expect fail "a script whose source in the middle of a line the harness cannot read" \
@@ -1262,6 +1296,42 @@ expect fail "a script whose source in the middle of a line the harness cannot re
 pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
+# A script that runs another by bash counts it beside the libraries it sources
+# (API-gate-reads-closed-runner-forms §4).
+{ pin_of runner.sh lib/a.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
+  > "$work/gate-runs"
+expect pass "a script whose line names the library it sources and the script it runs by bash" "" \
+  gated "$work/gate-runs" "$tables"
+{ pin_of runner.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-runs-lacking"
+expect fail "a script whose line lacks the script it runs by bash" \
+  "runner.sh of v9.9.9 sources or runs 'lib/a.sh sourcing.sh', not the libraries its line names, 'lib/a.sh'" \
+  gated "$work/gate-runs-lacking" "$tables"
+{ pin_of runner-path.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
+  > "$work/gate-runs-path"
+expect pass "a script that runs another by bash by its path, twice, names it once" "" \
+  gated "$work/gate-runs-path" "$tables"
+pin_of runner-odd.sh > "$work/gate-runs-odd"
+expect fail "a script that runs bash on a variable set to no path from its directory" \
+  "runner-odd.sh of v9.9.9 has a line that runs bash the harness cannot read" \
+  gated "$work/gate-runs-odd" "$tables"
+pin_of runner-twice.sh sourcing.sh > "$work/gate-runs-twice"
+expect fail "a script that runs bash on a variable set on two lines" \
+  "runner-twice.sh of v9.9.9 has a line that runs bash the harness cannot read" \
+  gated "$work/gate-runs-twice" "$tables"
+{ pin_of host/gh/check-run.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
+  > "$work/gate-runs-host"
+expect pass "a host script whose line names the script it runs by bash from scripts/host/<host>/" "" \
+  gated "$work/gate-runs-host" "$tables"
+{ pin_of runner-env.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
+  > "$work/gate-runs-env"
+expect pass "a script that runs another by bash after env and its options" "" \
+  gated "$work/gate-runs-env" "$tables"
+for i in $(seq 1 13); do
+  pin_of "runner-odd-$i.sh" sourcing.sh > "$work/gate-runs-odd-$i"
+  expect fail "a script that runs bash in a form the harness cannot read: $(sed -n 3p "$src/scripts/runner-odd-$i.sh")" \
+    "runner-odd-$i.sh of v9.9.9 has a line that runs bash the harness cannot read" \
+    gated "$work/gate-runs-odd-$i" "$tables"
+done
 # The pins of the library of the host loop nuc gate reads (API-gate-reads-closed-runner-forms),
 # read from the same tag at scripts/.
 # shellcheck disable=SC2317,SC2329 # run through expect

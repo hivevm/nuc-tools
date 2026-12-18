@@ -16,10 +16,14 @@
 # Both sides run in the fixture or tree, with the environment cleared to PATH, HOME, and LC_ALL=C:
 # the tree's bash sensor, given the fixture as its root as the release reads it, '--root <dir>'
 # before the arguments where the sensor calls enter_root, and the last argument after them before;
-# and 'nuc sense <name> --repo <dir>' with the same arguments. Compared: the standard output, byte
-# for byte, and the exit status. An exit that differs is a difference unless a row of
-# tests/parity/sensor-exits.tsv lists it, by the sensor, the releases it holds on, the two exits,
-# and the cause. The standard error is not compared: its wording is each side's own.
+# and 'nuc sense <name> --repo <dir>' with the same arguments. The bash gets no host's CLI: GH names
+# a command that does not exist, so that a sensor that asks the host through it, as work-measures
+# and release-notes do before v0.13.1, exits 2 before it writes anything, where nuc sense does not
+# decide the release and exits 2 (API-sensors-ported-while-git-only), and none reaches the
+# network. Compared: the standard output, byte for byte, and the exit status. An exit that differs
+# is a difference unless a row of tests/parity/sensor-exits.tsv lists it, by the sensor, the
+# releases it holds on, the two exits, and the cause. The standard error is not compared: its
+# wording is each side's own.
 #
 # PARITY_SENSOR_TABLE, PARITY_SENSOR_EXITS, and PARITY_SENSOR_SCENARIOS name other files, for
 # scripts/test-check-parity.sh. SENSOR_JOBS is the number of scenarios that run at once.
@@ -139,7 +143,8 @@ sensor_pair() {
   else
     root_args=("${args[@]}" "$dir")
   fi
-  (cd "$dir" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash "$script" "${root_args[@]}") \
+  (cd "$dir" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C GH=nuc-parity-no-host bash "$script" \
+    "${root_args[@]}") \
     > "$8.sb" 2> /dev/null < /dev/null
   brc=$?
   (cd "$dir" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$sensor" --repo "$dir" \

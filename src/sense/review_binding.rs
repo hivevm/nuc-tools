@@ -18,7 +18,7 @@
 
 use regex::bytes::Regex;
 
-use super::change::{self, Log};
+use super::change::{self, Merges};
 use super::{Refusal, Sensor};
 use crate::adr;
 use crate::bash;
@@ -36,6 +36,7 @@ macro_rules! regex {
 /// `HAND_OFF_COMMIT`.
 pub const SENSOR: Sensor = Sensor {
     name: "review-binding",
+    since: super::EARLIEST,
     changes: &[FOLD, HAND_OFF_COMMIT],
     reasons: &["ref", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };
@@ -93,9 +94,9 @@ pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
 }
 
 /// What the sensor asks the repository, each as the bash asks git; the shell answers. A revision is
-/// passed as the bash passes it, such as `<merge>^2`. It extends [`change::Log`], what the finder
-/// of the hand-off commit asks.
-pub trait Repo: Log {
+/// passed as the bash passes it, such as `<merge>^2`. It extends [`change::Merges`], what the
+/// finder of the hand-off commit asks.
+pub trait Repo: Merges {
     /// The commit `git rev-parse --verify -q <rev>^{commit}` names, none where it fails.
     fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal>;
     /// The object `git rev-parse <rev>` names.
@@ -123,8 +124,6 @@ pub trait Repo: Log {
     fn hand_off(&mut self) -> Result<Vec<u8>, Refusal>;
     /// The bytes of [`TEMPLATE`] in the tree where `-f` finds it, none where it is no file.
     fn template(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
-    /// The commit `git merge-base <one> <other>` writes, none where it exits 1, finding none.
-    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal>;
     /// Whether `git cat-file -e <object>` exits 0.
     fn exists(&mut self, object: &str) -> Result<bool, Refusal>;
     /// The object `git rev-parse <rev>` names, none where it fails, as for the parent of a root
@@ -808,9 +807,7 @@ fn by_commit(
         since,
     } = *range;
     // The bash asks `git merge-base` once for itself and once in `find_handoff`, alike.
-    let merge = repo.merge_base(head, base)?.unwrap_or_default();
-    let candidates = repo.rev_list(&["--no-merges"], &format!("{base}..{head}"))?;
-    let found = change::find_handoff(&merge, &candidates, repo)?;
+    let (merge, found) = change::handoff(repo, base, head)?;
     let Some(hand_off) = found.commit else {
         let Some(other) = found.passed_over else {
             return Ok(format!(

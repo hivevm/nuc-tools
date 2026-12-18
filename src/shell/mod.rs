@@ -65,6 +65,19 @@ pub fn main() -> ExitCode {
     run()
 }
 
+/// The report of `nuc sense rule-load` on the repository at `root`, at `release`, with the
+/// template's blobs of the list `carried` in place of those `nuc` carries, or its refusal. For the
+/// tests alone: `src/gate.blobs` carries no line of v0.13.2 until `nuc gate` runs the scripts of
+/// v0.13.x in-process, so a test gives the blobs (API-sensors-ported-while-git-only).
+#[doc(hidden)]
+pub fn rule_load_with(
+    root: &Path,
+    release: Version,
+    carried: &'static str,
+) -> Result<Vec<u8>, crate::sense::Refusal> {
+    sense::rule_load_with(root, release, carried)
+}
+
 /// The command named on the command line, run.
 fn run() -> ExitCode {
     // In a debug build only, the variable makes a panic for the test of Q-1 to show.
@@ -413,15 +426,13 @@ fn template_release(root: &Path) -> Result<Option<Carried>, String> {
     Ok(readme.and_then(|readme| rules::docs_template_release::carried(&readme)))
 }
 
-/// The earliest template release `nuc check` decides, whose bash checks the rules port.
-const EARLIEST_RELEASE: Version = rules::RELEASES[0];
-
 /// A tree whose README names a release before the earliest is not decided, whatever rules are
 /// turned on (API-releases-decided-from-v0-11 §5).
 fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
     match carried {
-        Some(Carried::Release(release)) if release < EARLIEST_RELEASE => Err(format!(
-            "README.md: template release v{release} is before v{EARLIEST_RELEASE}, the earliest whose checks this nuc ports — not decided"
+        Some(Carried::Release(release)) if release < rules::EARLIEST => Err(format!(
+            "README.md: template release v{release} is before v{}, the earliest whose checks this nuc ports — not decided",
+            rules::EARLIEST
         )),
         _ => Ok(()),
     }

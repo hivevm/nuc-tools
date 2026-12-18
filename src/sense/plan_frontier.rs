@@ -15,6 +15,7 @@ use crate::bash;
 /// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "plan-frontier",
+    since: super::EARLIEST,
     changes: &[],
     reasons: &["ticket", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };

@@ -427,9 +427,7 @@ fn placed(tree: &Tree, unreleased: config::Version) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(None) => Placed::NoReadme,
         Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
-            Some(rules::Carried::Release(release)) if release < super::EARLIEST_RELEASE => {
-                Placed::Before
-            }
+            Some(rules::Carried::Release(release)) if release < rules::EARLIEST => Placed::Before,
             Some(rules::Carried::Release(release)) => Placed::At(release),
             Some(rules::Carried::Unreleased) => Placed::At(unreleased),
             None => match rules::docs_template_release::unplaceable(&readme) {
@@ -489,7 +487,12 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 /// as git would store the file, or why it has none (API-gate-runs-check-all-list §2). One
 /// `git check-attr` and one `git hash-object` hash them all.
 fn blobs(tree: &Tree, list: &[gate::Line], placed: Placed) -> gate::Blobs {
-    let files = gate::to_hash(list, placed);
+    hashed(tree, &gate::to_hash(list, placed))
+}
+
+/// The blob of each of `files`, by its path from the root, as git would store the file, or why it
+/// has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash through it.
+pub(super) fn hashed(tree: &Tree, files: &[String]) -> gate::Blobs {
     let (present, absent): (Vec<&str>, Vec<&str>) = files
         .iter()
         .map(String::as_str)

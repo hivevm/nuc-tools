@@ -26,6 +26,7 @@ macro_rules! regex {
 /// `PROSE_WORDS`.
 pub const SENSOR: Sensor = Sensor {
     name: "binding-adrs",
+    since: super::EARLIEST,
     changes: &[DROPS, PROSE_WORDS],
     reasons: &[
         "ref",

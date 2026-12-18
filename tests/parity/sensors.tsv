@@ -184,3 +184,24 @@ review-binding	rb_commits	tip h-ticket
 review-binding	rb_commits	base h-feat
 review-binding	rb_commits	base h-merged
 review-binding	rb_commits	main h-apart
+work-measures	tree	-
+work-measures	wm_merges	-
+work-measures	wm_merges	extra
+work-measures	wm_origin	-
+work-measures	wm_one	-
+work-measures	wm_none	-
+work-measures	wm_no_main	-
+work-measures	backlog_no_commit	-
+release-notes	tree	-
+release-notes	rn_merges	-
+release-notes	rn_merges	--since v0.9.0
+release-notes	rn_merges	--since v0.11.0
+release-notes	rn_merges	--since v0.2.0
+release-notes	rn_merges	--since no-such-tag
+release-notes	rn_merges	--since side
+release-notes	rn_merges	--since
+release-notes	rn_merges	extra
+release-notes	rn_merges	--since v0.10.0 extra
+release-notes	rn_no_tag	-
+release-notes	rn_at_tag	-
+release-notes	backlog_no_commit	-

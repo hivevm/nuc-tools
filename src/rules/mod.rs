@@ -142,6 +142,10 @@ pub const RELEASES: &[Version] = &[
     CORE_NEEDS_NO_HOST,
 ];
 
+/// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
+/// the gate decide no tree before it (API-releases-decided-from-v0-11 §5).
+pub const EARLIEST: Version = RELEASES[0];
+
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
 /// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and

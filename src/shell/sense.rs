@@ -10,9 +10,10 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::config;
+use crate::gate;
 use crate::sense::{
     self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
-    review_binding, revision_due, tests_kept,
+    release_notes, review_binding, revision_due, rule_load, tests_kept, work_measures,
 };
 
 use super::tree::Tree;
@@ -31,12 +32,18 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     // is every other argument that reads as an option but the `--require` of `action-refs` and
     // `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding`
     // read their own options first, and refuse the rest by `sense::positional`, as the dispatch
-    // below does for `tests-kept` and `plain-rules`.
+    // below does for `tests-kept` and `plain-rules`; `release-notes` reads its `--since` and
+    // refuses the rest.
     let takes_require = [action_refs::SENSOR.name, plain_rules::SENSOR.name].contains(&name);
     let flag = |(at, arg): (usize, &&str)| {
         arg.starts_with('-') && !(takes_require && at == 0 && *arg == "--require")
     };
-    let own_options = [binding_adrs::SENSOR.name, review_binding::SENSOR.name].contains(&name);
+    let own_options = [
+        binding_adrs::SENSOR.name,
+        review_binding::SENSOR.name,
+        release_notes::SENSOR.name,
+    ]
+    .contains(&name);
     if !own_options && args.iter().enumerate().any(flag) {
         return Err(super::usage());
     }
@@ -140,10 +147,28 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
             failed: outcome.failed.then(Vec::new),
         });
     }
+    if sensor.name == release_notes::SENSOR.name {
+        let since = release_notes::parse(args).ok_or_else(super::usage)?;
+        let mut repo = MergeRepo {
+            root: &tree.root,
+            sensor: release_notes::SENSOR.name,
+        };
+        let report =
+            release_notes::report(&mut repo, since).map_err(|refusal| refusal.to_string())?;
+        return Ok(passed(report));
+    }
     let report = match (sensor.name, args) {
+        ("work-measures", []) => {
+            let mut repo = MergeRepo {
+                root: &tree.root,
+                sensor: work_measures::SENSOR.name,
+            };
+            work_measures::report(&mut repo, release)
+        }
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree, release),
+        ("rule-load", []) => rule_load(&tree, release, gate::BLOBS),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
             tests_kept(&tree, change)
@@ -1556,19 +1581,6 @@ impl review_binding::Repo for ReviewRepo<'_> {
         self.tree.read_bytes(&path).map_err(hand_off_refusal)
     }
 
-    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
-        let (code, out) = self.status(&["merge-base", one, other])?;
-        match code {
-            0 => Ok(Some(
-                String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned(),
-            )),
-            1 if out.is_empty() => Ok(None),
-            _ => Err(git_refusal(review_binding::SENSOR.name)(format!(
-                "git merge-base {one} {other} exited {code}"
-            ))),
-        }
-    }
-
     fn exists(&mut self, object: &str) -> Result<bool, Refusal> {
         let (code, _) = self.status(&["cat-file", "-e", object])?;
         Ok(code == 0)
@@ -1581,9 +1593,165 @@ impl review_binding::Repo for ReviewRepo<'_> {
     }
 }
 
+impl change::Merges for ReviewRepo<'_> {
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+        merge_base(&self.tree.root, review_binding::SENSOR.name, one, other)
+    }
+
+    fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        review_binding::Repo::rev_list(self, &["--no-merges"], range)
+    }
+}
+
 impl change::Log for ReviewRepo<'_> {
     fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
         self.git(&["log", "-1", &format!("--format={format}"), commit])
+    }
+}
+
+/// The commit `git merge-base <one> <other>` writes, as the sensors that find a hand-off commit ask
+/// it: none where git exits 1 without output, finding none; not decided on any other exit.
+fn merge_base(
+    root: &Path,
+    sensor: &'static str,
+    one: &str,
+    other: &str,
+) -> Result<Option<String>, Refusal> {
+    let (code, out) =
+        git::status_and_output(root, &["merge-base", one, other]).map_err(git_refusal(sensor))?;
+    match code {
+        0 => Ok(Some(
+            String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned(),
+        )),
+        1 if out.is_empty() => Ok(None),
+        _ => Err(git_refusal(sensor)(format!(
+            "git merge-base {one} {other} exited {code}"
+        ))),
+    }
+}
+
+/// The repository as `work-measures` and `release-notes` ask it: git as the bash asks it, for the
+/// merges on main and the branch of each. A call the bash reads whatever it exits with is read so
+/// where git fails before it writes anything, and is not decided where it fails after.
+struct MergeRepo<'a> {
+    root: &'a Path,
+    sensor: &'static str,
+}
+
+impl MergeRepo<'_> {
+    /// The exit code of git, for a call the bash tests by its status alone.
+    fn succeeds(&self, args: &[&str]) -> Result<bool, Refusal> {
+        let (code, _) =
+            git::status_and_output(self.root, args).map_err(git_refusal(self.sensor))?;
+        Ok(code == 0)
+    }
+
+    /// The output of git, as the bash reads it whatever git exits with: nothing where git fails
+    /// before it writes anything; not decided where it fails after.
+    fn written(&self, args: &[&str]) -> Result<Vec<u8>, Refusal> {
+        let (code, out) =
+            git::status_and_output(self.root, args).map_err(git_refusal(self.sensor))?;
+        if code != 0 && !out.is_empty() {
+            return Err(git_refusal(self.sensor)(format!(
+                "git {} exited {code} after it wrote its output",
+                args.join(" ")
+            )));
+        }
+        Ok(out)
+    }
+
+    /// The lines of the output, as `mapfile -t` reads them, an unterminated last one kept.
+    fn mapped(&self, args: &[&str]) -> Result<Vec<Vec<u8>>, Refusal> {
+        let out = self.written(args)?;
+        Ok(crate::bash::awk_lines(&out)
+            .into_iter()
+            .map(<[u8]>::to_vec)
+            .collect())
+    }
+
+    /// The first line of the output, as `| head -n 1` within a command substitution gives it.
+    fn first_line(out: &[u8]) -> Vec<u8> {
+        crate::bash::sed_lines(out)
+            .next()
+            .unwrap_or_default()
+            .to_vec()
+    }
+}
+
+impl change::Log for MergeRepo<'_> {
+    fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
+        git::run_bytes(
+            self.root,
+            &["log", "-1", &format!("--format={format}"), commit],
+        )
+        .map_err(git_refusal(self.sensor))
+    }
+}
+
+impl change::Merges for MergeRepo<'_> {
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+        merge_base(self.root, self.sensor, one, other)
+    }
+
+    fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        lines_of(
+            self.root,
+            &["rev-list", "--no-merges", range],
+            git_refusal(self.sensor),
+        )
+    }
+}
+
+impl work_measures::History for MergeRepo<'_> {
+    fn is_commit(&mut self, rev: &str) -> Result<bool, Refusal> {
+        self.succeeds(&["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")])
+    }
+
+    fn merges(&mut self, main: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&[
+            "log",
+            "--first-parent",
+            "--merges",
+            "--format=%H %s",
+            main,
+            "--",
+        ])
+    }
+
+    fn first_authored(&mut self, range: &str) -> Result<Vec<u8>, Refusal> {
+        let out = git::run_bytes(self.root, &["log", "--reverse", "--format=%at", range])
+            .map_err(git_refusal(self.sensor))?;
+        Ok(Self::first_line(&out))
+    }
+}
+
+impl release_notes::History for MergeRepo<'_> {
+    fn is_tag(&mut self, name: &str) -> Result<bool, Refusal> {
+        self.succeeds(&["rev-parse", "-q", "--verify", &format!("refs/tags/{name}")])
+    }
+
+    fn newest_tag(&mut self) -> Result<Vec<u8>, Refusal> {
+        let out = self.written(&[
+            "tag",
+            "--merged",
+            "HEAD",
+            "--list",
+            "v*",
+            "--sort=-v:refname",
+        ])?;
+        Ok(Self::first_line(&out))
+    }
+
+    fn merges_since(&mut self, since: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&[
+            "log",
+            "--reverse",
+            "--first-parent",
+            "--merges",
+            "--format=%H %s",
+            &format!("{since}..HEAD"),
+            "--",
+        ])
     }
 }
 
@@ -1752,6 +1920,75 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
         placed.push((ticket, place));
     }
     plan_frontier::report(tickets.len(), &placed, &errors)
+}
+
+/// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
+/// template's of the release by their blobs in the list `carried`: `AGENTS.md` where it is a file,
+/// as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor, given the bash's
+/// arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name that starts with
+/// no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where the port refuses,
+/// the sensor exits 2 with its own key; it runs no script of the tree
+/// (API-sensors-ported-while-git-only). A file the bash counts as 0 words since it cannot read
+/// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
+/// decided.
+fn rule_load(
+    tree: &Tree,
+    release: config::Version,
+    carried: &'static str,
+) -> Result<Vec<u8>, Refusal> {
+    let script = rule_load::BINDING_SCRIPT;
+    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
+    let names: Vec<String> = gate::files_of(carried, release, script)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    let blobs = super::gate::hashed(tree, &names);
+    gate::the_template_s(carried, release, script, &blobs)
+        .map_err(|why| rule_load::blob_refused(&why))?;
+    let refused = |message: String| Refusal {
+        sensor: rule_load::SENSOR.name,
+        reason: "file",
+        message: unwrapped(message),
+    };
+    // A file `-f` found that is gone before it is read counts 0 words, as the bash's `words`
+    // prints 0 where its redirect fails.
+    let read = |path: &Path| -> Result<Option<Vec<u8>>, Refusal> {
+        if !tree.is_file_inside(path).map_err(refused)? {
+            return Ok(None);
+        }
+        Ok(Some(
+            tree.read_bytes(path).map_err(refused)?.unwrap_or_default(),
+        ))
+    };
+    let agents = read(&tree.path("AGENTS.md"))?;
+    let args = binding_adrs::parse(&rule_load::BINDING_ARGS).expect("the bash's arguments");
+    let binding =
+        binding_adrs(tree, release, &args).map_err(|port| rule_load::binding_refused(&port))?;
+    let dir = tree.path(".agents/skills");
+    let mut skills = Vec::new();
+    for name in tree.list(&dir).map_err(refused)? {
+        if name.starts_with('.') {
+            continue;
+        }
+        if let Some(text) = read(&dir.join(&name).join("SKILL.md"))? {
+            skills.push(rule_load::Skill {
+                name: name.into_bytes(),
+                text,
+            });
+        }
+    }
+    rule_load::report(agents.as_deref(), &binding, &skills)
+}
+
+/// [`rule_load`] on the repository at `root`, for [`super::rule_load_with`].
+pub(super) fn rule_load_with(
+    root: &Path,
+    release: config::Version,
+    carried: &'static str,
+) -> Result<Vec<u8>, Refusal> {
+    let tree = Tree::new(root.to_path_buf()).expect("the tests give a repository");
+    rule_load(&tree, release, carried)
 }
 
 /// Whether the path under the root is a file, as the bash's `-f` tests it: it follows a symbolic

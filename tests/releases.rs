@@ -314,6 +314,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
+        since: sense::EARLIEST,
         changes: &[Version(0, 10, 0), Version(0, 11, 0)],
         reasons: &[],
     }];

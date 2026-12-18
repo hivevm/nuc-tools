@@ -118,13 +118,6 @@ impl Repo for Fake {
         self.asked.push("template".to_owned());
         Ok(self.template.clone().map(String::into_bytes))
     }
-    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
-        self.asked.push(format!("merge-base {one} {other}"));
-        Ok(self
-            .merge_bases
-            .get(&(one.to_owned(), other.to_owned()))
-            .cloned())
-    }
     fn exists(&mut self, object: &str) -> Result<bool, Refusal> {
         self.asked.push(format!("exists {object}"));
         Ok(self.objects.contains(object))
@@ -132,6 +125,19 @@ impl Repo for Fake {
     fn object(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
         self.asked.push(format!("object {rev}"));
         Ok(self.named.get(rev).cloned())
+    }
+}
+
+impl change::Merges for Fake {
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+        self.asked.push(format!("merge-base {one} {other}"));
+        Ok(self
+            .merge_bases
+            .get(&(one.to_owned(), other.to_owned()))
+            .cloned())
+    }
+    fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.rev_list(&["--no-merges"], range)
     }
 }
 

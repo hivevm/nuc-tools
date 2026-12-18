@@ -16,7 +16,7 @@ use crate::check_lists;
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
 use crate::rules::checks_declared;
-use crate::rules::{HOOK_PINS, RELEASES};
+use crate::rules::{EARLIEST, HOOK_PINS, RELEASES};
 use crate::sense;
 
 /// The runner whose list `nuc gate` runs.
@@ -49,10 +49,6 @@ pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
             }),
     }
 }
-
-/// The earliest template release `nuc` decides, from which a script of `PORTED` has a rule unless
-/// the table names a later one.
-const EARLIEST: Version = RELEASES[0];
 
 /// The template releases the rules know ahead of the blob list, whose lines land only once every
 /// port of them has: a blob line of v0.13.x before its port would run the rules of v0.12.x
@@ -174,8 +170,10 @@ pub const PORTED: &[(&str, Port)] = &[
 /// sources, at each template release from v0.11.0 to the newest `nuc` knows
 /// (API-gate-runs-check-all-list §2): `<release> <blob> <file> [<library>...]` a line, each named
 /// as in the template's `scripts/`; after the file, the libraries the template's file of that
-/// release sources. `scripts/check-parity.sh` holds each to the template's tag.
-const BLOBS: &str = include_str!("gate.blobs");
+/// release sources, and the scripts it runs by bash, which count as its libraries
+/// (API-gate-reads-closed-runner-forms §4). `scripts/check-parity.sh` holds each to the template's
+/// tag.
+pub const BLOBS: &str = include_str!("gate.blobs");
 
 /// A line of the blob list: its release, its blob, its file, and the libraries that file sources,
 /// each by its path from the root.
@@ -218,8 +216,9 @@ pub fn template_files(release: Version, script: &str) -> Option<Vec<(String, &'s
 }
 
 /// The files of `script` at `release` in the blob list `carried`, as [`template_files`] reads
-/// them.
-fn files_of(
+/// them. `nuc sense rule-load` reads the binding ADRs sensor's through it, from the list `BLOBS`
+/// is, or one a test gives (API-sensors-ported-while-git-only).
+pub fn files_of(
     carried: &'static str,
     release: Version,
     script: &str,
@@ -961,9 +960,10 @@ fn in_process(
     Ok(how)
 }
 
-/// Whether the tree's `script`, and each library the template's script of `release` sources, is
-/// the template's of that release by its blob in the list `carried`, of `blobs`; why it is not.
-fn the_template_s(
+/// Whether the tree's `script`, and each library the template's script of `release` sources or
+/// runs by bash, is the template's of that release by its blob in the list `carried`, of `blobs`;
+/// why it is not.
+pub fn the_template_s(
     carried: &'static str,
     release: Version,
     script: &str,
@@ -981,7 +981,10 @@ fn the_template_s(
         let (named, kind) = if file == script {
             (file, "script")
         } else {
-            (format!("{file}, which {script} sources,"), "library")
+            (
+                format!("{file}, which {script} sources or runs,"),
+                "library",
+            )
         };
         match hashed {
             Ok(blob) if blob == template => {}
@@ -1808,18 +1811,31 @@ mod tests {
             Vec::<&str>::new(),
             "not in the table"
         );
-        // A rule of COMING is one the table does not name yet, which comes at a release ahead of
-        // the blob list: once the table names it, it leaves the list.
+        // A rule or a sensor of COMING is one the table does not name yet, which comes at a
+        // release ahead of the blob list: once the table names it, it leaves the list. A sensor
+        // comes at the release it reports from, which its row lists among those its script
+        // changed at.
         for id in COMING {
             assert!(
                 !named.contains(id),
                 "{id}: in the table, and still in COMING"
             );
             let row = rows.iter().find(|row| row[0] == *id).expect("a row");
-            let first = row[3]
-                .split(',')
-                .next()
-                .and_then(|first| Version::parse(first.strip_prefix('v')?));
+            let first = match id.strip_prefix("sense/") {
+                Some(name) => {
+                    let since = sense::find(name).expect("a sensor nuc sense knows").since;
+                    assert!(row[3].split(',').any(|r| r == format!("v{since}")), "{id}");
+                    assert!(
+                        PORTED.iter().all(|(_, port)| *port != Port::Sensor(name)),
+                        "{id}: in the table, and still in COMING"
+                    );
+                    Some(since)
+                }
+                None => row[3]
+                    .split(',')
+                    .next()
+                    .and_then(|first| Version::parse(first.strip_prefix('v')?)),
+            };
             assert!(
                 first.is_some_and(|first| AHEAD.contains(&first)),
                 "{id}: {}",
@@ -1827,6 +1843,9 @@ mod tests {
             );
         }
         for sensor in sense::ALL {
+            if COMING.contains(&format!("sense/{}", sensor.name).as_str()) {
+                continue;
+            }
             assert_eq!(
                 ported(&format!("scripts/sensor-{}.sh", sensor.name)),
                 Some(Port::Sensor(sensor.name))
@@ -2459,11 +2478,11 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         );
     }
 
-    /// The rules that come at a release of [`AHEAD`], which the gate's table may leave out until
-    /// that release has its blob lines: ticket
+    /// The rules, and the sensors as `sense/<name>`, that come at a release of [`AHEAD`], which the
+    /// gate's table may leave out until that release has its blob lines: ticket
     /// `docs/plan/nuc-v0-13/21-finish-blobs-and-documents.md` adds their entries and empties the
-    /// list, and each ticket that ports a new rule of v0.13.x before it adds the rule here. A rule
-    /// the table named before stays held, whatever release its bash changed at.
+    /// list, and each ticket that ports a new rule or sensor of v0.13.x before it adds it here. A
+    /// rule the table named before stays held, whatever release its bash changed at.
     const COMING: &[&str] = &[
         "docs/check-tables",
         "budget/list",
@@ -2472,6 +2491,9 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         "github/check-lists",
         "github/template-identity",
         "github/opens-no-issue",
+        "sense/work-measures",
+        "sense/release-notes",
+        "sense/rule-load",
     ];
 
     /// Why the blob list, whose newest release is `newest`, lags the rules that know `releases`:
@@ -2605,7 +2627,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 .expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
-                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources, {why}"
+                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources or runs, {why}"
                 )),
                 "{refusal}"
             );

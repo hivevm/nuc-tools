@@ -1023,3 +1023,175 @@ rb_none() { rb_main "$1"; rb_note "$1" h.md "Reviewed at: work"; }
 
 # A history without a main: nothing to compare.
 rb_no_main() { rb_none "$1"; sp_git "$1" branch -q -m main trunk; }
+
+# wm_at <author date> <committer date> <dir> <git args...> — git in the fixture at the two dates.
+wm_at() {
+  local author="$1" committer="$2"
+  shift 2
+  GIT_AUTHOR_DATE="$author" GIT_COMMITTER_DATE="$committer" sp_git "$@"
+}
+
+# wm_main <dir> — main with one commit, at a date of its own.
+wm_main() {
+  echo base > "$1/base.txt"
+  sp_git "$1" add -A
+  wm_at 2026-11-01T08:00:00Z 2026-11-01T08:00:00Z "$1" commit -q -m base
+}
+
+# wm_merge <dir> <branch> <first authored> <first committed> <merged> <subject> [<message>
+# [<base>]] — the branch from main: a commit authored and committed at the first two dates, then
+# at the third a hand-off commit with the message and the trailers of a review against the base,
+# main's merge base by default, or without a message a fix; merged into main with the subject at
+# the third date. A message is committed verbatim, its carriage returns and spaces kept.
+wm_merge() {
+  local d="$1" branch="$2" authored="$3" committed="$4" merged="$5" subject="$6" message="${7:-}"
+  local base="${8:-}"
+  sp_git "$d" switch -q -c "$branch" main
+  echo "$branch" >> "$d/work.txt"
+  sp_git "$d" add -A
+  wm_at "$authored" "$committed" "$d" commit -q -m "work on $branch"
+  echo more >> "$d/work.txt"
+  if [[ -n "$message" ]]; then
+    [[ -n "$base" ]] || base="$(sp_git "$d" merge-base HEAD main)"
+    printf '%b\n' "docs(handoff): $branch\n\n$message\n\nReviewed-tree: abc1234\nReviewed-base: $base" \
+      > "$d/.git/handoff-message"
+    wm_at "$merged" "$merged" "$d" commit -q -a --cleanup=verbatim -F "$d/.git/handoff-message"
+  else
+    wm_at "$merged" "$merged" "$d" commit -q -am "fix $branch"
+  fi
+  sp_git "$d" switch -q main
+  wm_at "$merged" "$merged" "$d" merge -q --no-ff -m "$subject" "$branch"
+}
+
+# wm_merges <dir> — twelve merges on main, the oldest two past the ten read: a ticket whose dates
+# differ by author and committer and by time zone, with rounds and repeats; one without a hand-off;
+# one whose hand-off names another base; another subject; a subject echo reads as its option; a
+# first commit authored after the merge; rounds in octal and two repeats fields; a branch with a
+# merge and two hand-offs, the newest read; a merge of a branch main holds; and a line verbatim,
+# with a tab and a carriage return.
+wm_merges() {
+  local d="$1" side
+  wm_main "$d"
+  wm_merge "$d" fix/m1 2026-11-01T09:00:00Z 2026-11-01T09:00:00Z 2026-11-01T10:00:00Z \
+    "Merge pull request #1 from owner/fix/m1"
+  wm_merge "$d" fix/m2 2026-11-01T11:00:00Z 2026-11-01T11:00:00Z 2026-11-01T12:00:00Z \
+    "Merge pull request #2 from owner/fix/m2" "- Measures: review rounds 1"
+  wm_merge "$d" ticket/spec/01-one 2026-11-02T08:00:00+05:00 2026-11-02T20:00:00-08:00 \
+    2026-11-03T10:00:00Z "Merge pull request #3 from owner/ticket/spec/01-one" \
+    '## Proof\n\n- Measures: tokens 1200 | checks 24 s | review rounds 2 | repeats 1\n\n## Review'
+  wm_merge "$d" fix/four 2026-11-04T08:00:00-03:30 2026-11-04T08:00:00Z 2026-11-04T12:00:00+01:00 \
+    "Merge pull request #4 from owner/fix/four"
+  wm_merge "$d" ticket/spec/05-five 2026-11-05T08:00:00Z 2026-11-05T08:00:00Z \
+    2026-11-05T09:30:00Z "Merge pull request #5 from owner/ticket/spec/05-five" \
+    '- Measures: checks 20 s | review rounds 5' "$(sp_git "$d" rev-parse HEAD~1)"
+  wm_merge "$d" feature 2026-11-06T08:00:00Z 2026-11-06T08:00:00Z 2026-11-06T11:00:00Z \
+    "Merge branch 'feature' into 'main'" '- Measures: checks 20 s | review rounds 1'
+  wm_merge "$d" fix/seven 2026-11-07T08:00:00Z 2026-11-07T08:00:00Z 2026-11-07T18:59:59Z "-n" \
+    '- Measures: review rounds 08'
+  wm_merge "$d" fix/late 2026-12-01T08:00:00Z 2026-11-08T07:00:00Z 2026-11-08T08:00:00Z \
+    "Merge pull request #8 from owner/fix/late" '- Measures: review rounds 010 | repeats 2 | repeats 3'
+  sp_git "$d" switch -q -c feat/nine main
+  wm_at 2026-11-09T10:00:00Z 2026-11-09T12:00:00Z "$d" commit -q --allow-empty -m "nine a"
+  wm_at 2026-11-09T09:00:00Z 2026-11-09T13:00:00Z "$d" commit -q --allow-empty -m "nine b" \
+    -m "- Measures: review rounds 9" --trailer "Reviewed-tree: abc1234"
+  side="$(sp_git "$d" rev-parse HEAD)"
+  sp_git "$d" switch -q -c feat/nine-side main
+  wm_at 2026-11-09T07:00:00Z 2026-11-09T14:00:00Z "$d" commit -q --allow-empty -m "nine side"
+  sp_git "$d" switch -q feat/nine
+  wm_at 2026-11-09T15:00:00Z 2026-11-09T15:00:00Z "$d" merge -q --no-ff -m "Merge side" feat/nine-side
+  wm_at 2026-11-09T16:00:00Z 2026-11-09T16:00:00Z "$d" commit -q --allow-empty -m "nine c" \
+    -m "- Measures: checks 1 s | review rounds 4 | repeats 3" --trailer "Reviewed-tree: abc1234" \
+    --trailer "Reviewed-base: $(sp_git "$d" merge-base HEAD main)"
+  sp_git "$d" switch -q main
+  wm_at 2026-11-09T17:00:00Z 2026-11-09T17:00:00Z "$d" merge -q --no-ff \
+    -m "Merge pull request #9 from owner/feat/nine" feat/nine
+  sp_git "$d" update-ref refs/heads/main "$(wm_at 2026-11-10T08:00:00Z 2026-11-10T08:00:00Z "$d" \
+    commit-tree 'HEAD^{tree}' -p HEAD -p "$side" -m "Merge pull request #10 from owner/feat/held")"
+  wm_merge "$d" fix/eleven 2026-11-11T08:00:00Z 2026-11-11T08:00:00Z 2026-11-11T09:00:00Z \
+    "Merge pull request #11 from owner/fix/eleven" '- Measures: review rounds 3 \t| repeats 1\r'
+  wm_merge "$d" fix/twelve 2026-11-12T08:00:00Z 2026-11-12T08:00:00Z 2026-11-12T09:00:00Z \
+    "Merge pull request #12 from owner/fix/twelve" '- Measures: review rounds 6 | repeats 2 (ticket 03)'
+}
+
+# wm_origin <dir> — origin/main stands at the fourth merge of wm_merges: it is the one read.
+wm_origin() {
+  wm_merges "$1"
+  sp_git "$1" update-ref refs/remotes/origin/main 'HEAD~8'
+}
+
+# wm_one <dir> — one merge, of a branch with its hand-off.
+wm_one() {
+  wm_main "$1"
+  wm_merge "$1" fix/one 2026-11-01T09:00:00Z 2026-11-01T09:00:00Z 2026-11-03T09:00:00Z \
+    "Merge pull request #1 from owner/fix/one" '- Measures: checks 3 s | review rounds 2 | repeats 0'
+}
+
+# A history without a merge on main.
+wm_none() { wm_main "$1"; }
+
+# A history without a main: no merge to read.
+wm_no_main() { wm_one "$1"; sp_git "$1" branch -q -m main trunk; }
+
+# rn_merge <dir> <branch> <subject> <merge message> [<hand-off message> [<base>]] — the branch from
+# main: a commit, and a hand-off commit with the message and the trailers of a review against the
+# base, main's merge base by default, where one is given; merged into main with the subject and the
+# merge message after it. Each message is committed verbatim.
+rn_merge() {
+  local d="$1" branch="$2" subject="$3" message="$4" handoff="${5:-}" base="${6:-}"
+  sp_git "$d" switch -q -c "$branch" main
+  change "$d" "$branch.txt" "work on $branch"
+  if [[ -n "$handoff" ]]; then
+    [[ -n "$base" ]] || base="$(sp_git "$d" merge-base HEAD main)"
+    printf '%b\n' "docs(handoff): $branch\n\n$handoff\n\nReviewed-tree: abc1234\nReviewed-base: $base" \
+      > "$d/.git/handoff-message"
+    sp_git "$d" commit -q --allow-empty --cleanup=verbatim -F "$d/.git/handoff-message"
+  fi
+  sp_git "$d" switch -q main
+  printf '%b\n' "$subject${message:+\n\n$message}" > "$d/.git/merge-message"
+  sp_git "$d" merge -q --no-ff --no-commit "$branch"
+  sp_git "$d" commit -q --cleanup=verbatim -F "$d/.git/merge-message"
+}
+
+# rn_merges <dir> — tags v0.9.0 and then v0.10.0 on main, v0.11.0 on a branch main does not hold,
+# and v0.2.0 later, below v0.10.0; after v0.10.0, a merge for each way the field is found: in the
+# hand-off commit as none, as lines, empty, or not at all; in the merge message alone, or in
+# neither; a hand-off that names another base, its merge message read; and a field written with
+# carriage returns.
+rn_merges() {
+  local d="$1"
+  change "$d" README.md start
+  sp_git "$d" tag v0.9.0
+  rn_merge "$d" feat/a "Merge pull request #1 from owner/feat/a" '- A derived project acts on: early'
+  sp_git "$d" tag -a -m "Release v0.10.0" v0.10.0
+  sp_git "$d" switch -q -c side
+  change "$d" side.txt side
+  sp_git "$d" tag v0.11.0
+  sp_git "$d" switch -q main
+  rn_merge "$d" feat/none "Merge pull request #2 from owner/feat/none" \
+    '- A derived project acts on: ignored' '## Doubts\n\n- A derived project acts on: None.'
+  rn_merge "$d" feat/lines "Merge pull request #3 from owner/feat/lines" '' \
+    '- A derived project acts on:\n  - run nuc upgrade\n\t- then check\n\n## Next'
+  sp_git "$d" tag v0.2.0
+  rn_merge "$d" feat/message "Merge branch 'feat/message'" \
+    '- A derived project acts on: renames x\n  and y\nTrailer: z'
+  rn_merge "$d" feat/neither "Merge pull request #5 from owner/feat/neither" 'no field'
+  rn_merge "$d" feat/no-field "Merge pull request #6 from owner/feat/no-field" \
+    '- A derived project acts on: ignored' '## Doubts\n\n- Disagreed: none'
+  rn_merge "$d" feat/empty "-e" '' '- A derived project acts on:\n\n- Other: x'
+  rn_merge "$d" feat/other "Merge pull request #8 from owner/feat/other" \
+    '- A derived project acts on: Nothing.' '- A derived project acts on: hidden' \
+    "$(sp_git "$d" rev-parse HEAD~1)"
+  rn_merge "$d" feat/cr "Merge pull request #9 from owner/feat/cr" '' \
+    '- A derived project acts on: one\r\n  two \r\n'
+  sp_git "$d" tag x1
+}
+
+# rn_no_tag <dir> — merges, and no tag v* main holds.
+rn_no_tag() {
+  change "$1" README.md start
+  sp_git "$1" tag x1
+  rn_merge "$1" feat/a "Merge pull request #1 from owner/feat/a" '- A derived project acts on: x'
+}
+
+# rn_at_tag <dir> — a merge, then the tag v1.0.0 at the head: no merge since.
+rn_at_tag() { rn_no_tag "$1"; sp_git "$1" tag v1.0.0; }

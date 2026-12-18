@@ -40,6 +40,12 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   ticket 15; this ticket adds none.
 - **The rule-load sensor in the harness.** With the lines of v0.13.2, `nuc sense rule-load` reports
   on the template's tree. The parity harness compares it from here on, as ticket 18 deferred.
+- **The test seam of ticket 18.** `nuc::shell::rule_load_with`, `pub` and `#[doc(hidden)]`, lets
+  the contract tests give the blobs of v0.13.2, which `src/gate.blobs` lacks until here. This ticket
+  decides whether to keep it or drop it, and says why. Keeping it holds the refusals of rule-load
+  (`:blob`, `:binding`, `:name`, `:file`) on hand-made trees whose stand-in scripts no list
+  carries. Dropping it needs another way to give those trees blobs. The three tests that expect
+  `[sense/rule-load:blob]` on fixtures without the template's scripts hold either way.
 - **The gate scenarios** of ticket 12 run again, now with the ported scripts in-process. Ticket 12
   left seven rows of `tests/parity/gates.tsv` on the trees before v0.13.0, as none can reach its
   state on v0.13.x while `nuc` carries no blob of it: `as-is`, `as-is-changed`, and `bash-red` need

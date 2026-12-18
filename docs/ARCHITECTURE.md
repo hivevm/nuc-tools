@@ -195,15 +195,18 @@ golden path and the test pattern an agent copies from are named here.
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
-  `sense/<name>:<reason>`. Five of them take only the values the shell gathered: binding-adrs
+  `sense/<name>:<reason>`. Six of them take only the values the shell gathered: binding-adrs
   takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
-  each ADR `binding_adrs::superseded` names, which the shell reads before the report.
+  each ADR `binding_adrs::superseded` names, which the shell reads before the report; rule-load
+  takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.
   review-binding asks git through a trait, below, since each of its questions depends on the
   answer before, and so does plain-rules through `plain_rules::History` for the history of a
   project ADR, which its bash reads commit by commit until one has the ADR proposed, and
   revision-due through `revision_due::History` for the history of the closed specs, which its bash
-  reads spec by spec, each read named by the answer before; their cores read no file and run no
-  process. The *Core* of
+  reads spec by spec, each read named by the answer before, and work-measures and release-notes
+  through `work_measures::History` and `release_notes::History`, which extend `change::Merges`,
+  since they find the hand-off commit of each merge's branch commit by commit; their cores read no
+  file and run no process. The *Core* of
   [API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md) allows that where
   gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
@@ -231,17 +234,27 @@ golden path and the test pattern an agent copies from are named here.
   repository, or by way of a link the repository carries, is read through the tree, which refuses a
   link that leads outside; one named elsewhere is read where it lies. From v0.13.0 the trait also
   gives the pull request template, read through the tree as `-f` finds it. From v0.13.1 the hand-off
-  is a commit, and no file is read: `change::find_handoff` finds it by its trailers through the
-  trait `change::Log`, which `review_binding::Repo` extends and which asks `git log` commit by
-  commit, as `find_handoff` of the template's `scripts/lib/git.sh` does. `change::merge_name` names
-  a merge as `merge_name` does; no sensor uses it yet. `shell::sense` reads `nuc.toml` as
+  is a commit, and no file is read: `change::handoff` asks for the merge base and the commits of
+  the range through the trait `change::Merges`, which `review_binding::Repo` extends, and
+  `change::find_handoff` finds the hand-off by its trailers through `change::Log`, which `Merges`
+  extends and which asks `git log` commit by commit, as `find_handoff` of the template's
+  `scripts/lib/git.sh` does. `change::merge_name` names a merge as `merge_name` does, and
+  `change::merged_handoff` finds the hand-off commit of the branch a merge merged, for
+  work-measures and release-notes. `shell::sense` reads `nuc.toml` as
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree before v0.11.0, the earliest release `nuc` decides, is not decided;
   every sensor reports alike from it on but plain-rules, which reads an ADR identifier as one token
   from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
   binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
   *Applies to* by its words from v0.13.1
-  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)). The template's
+  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)). work-measures and
+  release-notes report from v0.13.1 on, before which their bash asks the host, and work-measures
+  reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
+  `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
+  runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
+  sensor or a library of it is not the template's by the blobs `gate::files_of` reads from
+  `src/gate.blobs`
+  ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)). The template's
   sensors that need a process other than git or the network are none of them
   ([API-sensor-cores-ask-the-shell](adr/API-sensor-cores-ask-the-shell.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release

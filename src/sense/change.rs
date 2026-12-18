@@ -2,8 +2,8 @@
 //! it from the base and the head it was given. The shell asks git; how the arguments read, what a
 //! sensor reports where there is nothing to compare, and what it refuses, stand here. So do the
 //! hand-off commit of a range and the name of a merge, as `find_handoff` and `merge_name` of that
-//! library give them from v0.13.1 on: review-binding finds the hand-off commit, and no sensor names
-//! a merge yet.
+//! library give them from v0.13.1 on: review-binding finds the hand-off commit, and work-measures
+//! and release-notes find the one of each merge's branch and name the merge.
 
 use super::Refusal;
 
@@ -82,7 +82,7 @@ pub struct HandOff {
 }
 
 /// What the finder of the hand-off commit asks git, which only the shell answers
-/// (API-sensors-ported-while-git-only). `review_binding::Repo` extends it.
+/// (API-sensors-ported-while-git-only). [`Merges`] extends it.
 pub trait Log {
     /// `git log -1 --format=<format> <commit>`, as git writes it.
     fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal>;
@@ -118,6 +118,57 @@ pub fn find_handoff(
         return Ok(found);
     }
     Ok(found)
+}
+
+/// What the finder of the hand-off commit of a range asks git beside [`Log`], which only the shell
+/// answers (API-sensors-ported-while-git-only). `review_binding::Repo`, `work_measures::History`,
+/// and `release_notes::History` extend it.
+pub trait Merges: Log {
+    /// The commit `git merge-base <one> <other>` writes, none where it exits 1, finding none.
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal>;
+    /// The lines of `git rev-list --no-merges <range>`.
+    fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal>;
+}
+
+/// The hand-off commit of `<base>..<head>` and the merge base it is held to, empty where git finds
+/// none, as `find_handoff <base> <head>` asks git: `git merge-base <head> <base>`, then
+/// `git rev-list --no-merges <base>..<head>`, then each commit's trailers.
+pub fn handoff(
+    repo: &mut dyn Merges,
+    base: &str,
+    head: &str,
+) -> Result<(String, HandOff), Refusal> {
+    let merge = repo.merge_base(head, base)?.unwrap_or_default();
+    let commits = repo.no_merges(&format!("{base}..{head}"))?;
+    let found = find_handoff(&merge, &commits, repo)?;
+    Ok((merge, found))
+}
+
+/// The hand-off commit of the branch the merge merged, as `find_handoff "$merge^1" "$merge^2"`
+/// finds it: none where it finds none, whatever it passed over.
+pub fn merged_handoff(repo: &mut dyn Merges, merge: &str) -> Result<Option<String>, Refusal> {
+    let (_, found) = handoff(repo, &format!("{merge}^1"), &format!("{merge}^2"))?;
+    Ok(found.commit)
+}
+
+/// A line of `git log --format='%H %s'` as the sensors that read the merges split it: the hash,
+/// `${entry%% *}`, and the subject, `${entry#* }`. A line with a NUL byte, which bash would cut
+/// there, is not decided.
+pub fn merge_entry(sensor: &'static str, line: &[u8]) -> Result<(String, Vec<u8>), Refusal> {
+    let refused = || Refusal {
+        sensor,
+        reason: "git",
+        message: format!(
+            "git log wrote the merge '{}', which nuc does not read as the bash does",
+            String::from_utf8_lossy(line)
+        ),
+    };
+    if line.contains(&0) {
+        return Err(refused());
+    }
+    let at = line.iter().position(|&b| b == b' ').ok_or_else(refused)?;
+    let hash = std::str::from_utf8(&line[..at]).map_err(|_| refused())?;
+    Ok((hash.to_owned(), line[at + 1..].to_vec()))
 }
 
 /// How a sensor names a merge by its subject, as `$(merge_name <subject>)` of the template's
@@ -659,6 +710,99 @@ mod tests {
             ],
         );
         assert_eq!(asked, ["c0", "c0", "c1", "c1"]);
+    }
+
+    /// The branch of a merge: the merge base `find_handoff "$merge^1" "$merge^2"` asks of the two
+    /// parents, the newest first, and the commits of the range, as [`Fake`] answers their trailers.
+    struct Branch<'a> {
+        fake: Fake<'a>,
+        base: Option<&'a str>,
+        asked: Vec<String>,
+    }
+
+    impl Log for Branch<'_> {
+        fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
+            self.fake.log(commit, format)
+        }
+    }
+
+    impl Merges for Branch<'_> {
+        fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+            self.asked.push(format!("merge-base {one} {other}"));
+            Ok(self.base.map(str::to_owned))
+        }
+
+        fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+            self.asked.push(format!("rev-list {range}"));
+            Ok(self
+                .fake
+                .commits
+                .iter()
+                .map(|c| c.0.as_bytes().to_vec())
+                .collect())
+        }
+    }
+
+    /// The hand-off commit of a merge's branch is the one `find_handoff` finds in
+    /// `<merge>^1..<merge>^2`, held to the merge base of the parents; one it passes over is none,
+    /// and where the parents have no merge base, as for a merge of an unrelated history, every
+    /// hand-off that names a hash is passed over and one that names none binds.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn a_merge_s_hand_off_is_found_in_its_branch_and_one_passed_over_is_none() {
+        type Case<'a> = (
+            Option<&'a str>,
+            &'a [(&'a str, &'a str, &'a str)],
+            Option<&'a str>,
+        );
+        let cases: [Case; 5] = [
+            (
+                Some("abcdef1"),
+                &[("c0", "1234567\n", "t\n"), ("c1", "abcdef1\n", "")],
+                Some("c1"),
+            ),
+            (Some("abcdef1"), &[("c0", "1234567\n", "t\n")], None),
+            (Some("abcdef1"), &[("c0", "", "")], None),
+            (None, &[("c0", "abcdef1\n", "t\n")], None),
+            (
+                None,
+                &[("c0", "abcdef1\n", ""), ("c1", "main\n", "")],
+                Some("c1"),
+            ),
+        ];
+        for (base, commits, want) in cases {
+            let mut branch = Branch {
+                fake: Fake {
+                    commits,
+                    asked: Vec::new(),
+                },
+                base,
+                asked: Vec::new(),
+            };
+            let found = merged_handoff(&mut branch, "m").expect("found");
+            assert_eq!(found.as_deref(), want, "{base:?} {commits:?}");
+            assert_eq!(branch.asked, ["merge-base m^2 m^1", "rev-list m^1..m^2"]);
+        }
+    }
+
+    /// A line of the merges splits at its first space, as `${entry%% *}` and `${entry#* }` split
+    /// it; one with a NUL byte, which bash would cut there, or with no space, which git's
+    /// `%H %s` never writes, is not decided.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn a_merge_s_line_splits_at_its_first_space_and_an_odd_one_is_not_decided() {
+        assert_eq!(
+            merge_entry("s", b"abc Merge a b").unwrap(),
+            ("abc".to_owned(), b"Merge a b".to_vec())
+        );
+        assert_eq!(
+            merge_entry("s", b"abc ").unwrap(),
+            ("abc".to_owned(), Vec::new())
+        );
+        for line in [&b"abc Merge\0 x"[..], b"abc", b"\xff\xfe x"] {
+            let refusal = merge_entry("s", line).unwrap_err();
+            assert_eq!((refusal.sensor, refusal.reason), ("s", "git"), "{line:?}");
+        }
     }
 
     /// A merge's name as `$(merge_name <subject>)` of v0.13.1 gives it.

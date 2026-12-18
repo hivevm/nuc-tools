@@ -79,7 +79,8 @@
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
 # (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-runs-check-all-list), and each blob of src/gate.host.blobs, the library of the host
+# (API-gate-runs-check-all-list), with the libraries each sources and the scripts it runs by bash,
+# and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
 # (API-gate-reads-closed-runner-forms).
 #
@@ -1002,12 +1003,23 @@ resolved() {
 # that release need be pinned. With sources, a file may be a library, 'lib/<name>', or a host
 # adapter's script, 'host/<host>/<name>', and its line names after it the libraries the file at
 # the tag sources, 'lib/<name>' each, in the order of its source lines, a path the source line
-# names from the file's directory, as a host script's '../../lib/<name>', read as from scripts/:
-# a library it sources that the line lacks fails, as does one the line names that it does not
-# source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# names from the file's directory, as a host script's '../../lib/<name>', read as from scripts/;
+# then the scripts the file runs by bash, each once in the order of the lines that run them, named
+# so too (API-gate-reads-closed-runner-forms §4): a library it sources or a script it runs that the
+# line lacks fails, as does one the line names that it neither sources nor runs, a source line
+# read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash otherwise
+# than on such a path or on a variable a line of its own sets to one, as the rule-load sensor runs
+# "$BINDING".
 # A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
-# '$( )'.
+# '$( )'. A line runs bash where 'bash', '$BASH', or '${BASH}' stands so, or after 'exec', or
+# after 'env', 'time', 'nohup', 'nice', 'xargs', or 'timeout' and their options; a variable that
+# names the script must be set by one line of its own, and by no other write the harness sees: a
+# second assignment, '+=', 'read', 'mapfile', 'readarray', 'for', 'printf -v', 'unset', 'declare',
+# 'typeset', 'local', 'export', 'readonly', or '${var:=…}'. It does not see a variable written
+# through 'eval' or a name built at run time, nor whether the line that sets it runs before the
+# line that runs bash, as a line in a function that is never called does not; the template's
+# scripts write none so.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
 # (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
@@ -1019,7 +1031,14 @@ check_blobs() {
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
   local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
   local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
-  [[ -n "$sources" ]] && form='^(lib/|host/[A-Za-z0-9_-]+/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
+  local pre='(env|time|nohup|nice|xargs|timeout)([[:space:]]+(-[^[:space:]]*|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9][0-9.]*[smhd]?))*[[:space:]]+'
+  local runs='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command|exec)[[:space:]]+)('"$pre"')?(bash|"?\$\{?BASH\}?"?)([[:space:]]|$)'
+  # shellcheck disable=SC2016 # a pattern of a line, not an expansion
+  local ran_by='bash[[:space:]]+"(\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)|\$([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\})"'
+  local set_to='^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)="\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"[[:space:]]*$'
+  local ran var code write
+  local -A paths=()
+  [[ -n "$sources" ]] && form='^(lib/|host/[A-Za-z0-9_-]+/)?[A-Za-z0-9._-]+$' libs='^((lib/)?[A-Za-z0-9._-]+( (lib/)?[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
@@ -1075,8 +1094,43 @@ check_blobs() {
         continue 2
       fi
     done < <(grep -Ev '^[[:space:]]*#' <<< "$text" | grep -E "$starts")
+    # The variables a line of their own sets to a path from the file's directory, which a line
+    # that runs bash may name; one written on another line too is no such variable.
+    code="$(grep -Ev '^[[:space:]]*#' <<< "$text")" paths=()
+    while IFS= read -r src; do
+      [[ "$src" =~ $set_to ]] || continue
+      var="${BASH_REMATCH[1]}"
+      # Each line that writes the variable, the one that sets it among them.
+      write="(^|[^A-Za-z0-9_])$var\+?=|\\{$var:?=|(^|[^A-Za-z0-9_])for[[:space:]]+$var([^A-Za-z0-9_]|$)"
+      write+="|-v[[:space:]]+$var([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])(read|mapfile|readarray|unset|declare|typeset|local|export|readonly)[[:space:]](.*[^A-Za-z0-9_$])?$var([^A-Za-z0-9_]|$)"
+      if (($(grep -cE "$write" <<< "$code") == 1)); then
+        paths["$var"]="${BASH_REMATCH[2]}"
+      fi
+    done <<< "$code"
+    ran=""
+    while IFS= read -r src; do
+      # As for a source: each readable run on the line names a script and gives way to ':'.
+      rest="$src" left=""
+      while [[ "$rest" =~ $ran_by ]]; do
+        name="${BASH_REMATCH[2]}" var="${BASH_REMATCH[4]}${BASH_REMATCH[5]}"
+        if [[ -n "$var" ]]; then
+          [[ -v "paths[$var]" ]] || break
+          name="${paths[$var]}"
+        fi
+        [[ "$file" == */* ]] && name="$(resolved "${file%/*}/$name")"
+        [[ " $ran " == *" $name "* ]] || ran+="${ran:+ }$name"
+        left+="${rest%%"${BASH_REMATCH[0]}"*}:"
+        rest="${rest#*"${BASH_REMATCH[0]}"}"
+      done
+      if [[ "$left$rest" =~ $runs ]]; then
+        echo "Parity check: $list — $file of $release has a line that runs bash the harness cannot read: $src" >&2
+        failed=1
+        continue 2
+      fi
+    done < <(grep -E "$runs" <<< "$code")
+    got+="${got:+${ran:+ }}$ran"
     if [[ "$got" != "$extra" ]]; then
-      echo "Parity check: $list — $file of $release sources '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
+      echo "Parity check: $list — $file of $release sources or runs '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
       failed=1
     fi
   done < "$list"

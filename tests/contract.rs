@@ -509,13 +509,7 @@ fn project(name: &str, readme: &str, overview: &str) -> Fixture {
 #[test]
 fn the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key() {
     let fixture = project("sense-unknown", README, LINE);
-    for name in [
-        "red-commits",
-        "release-notes",
-        "repo-settings",
-        "work-measures",
-        "no-such-sensor",
-    ] {
+    for name in ["red-commits", "repo-settings", "no-such-sensor"] {
         let output = fixture.nuc(&["sense", name]);
         assert_eq!(code(&output), Some(2), "{name}");
         assert_eq!(stdout(&output), "", "{name}");
@@ -573,6 +567,752 @@ fn a_tree_whose_release_has_no_such_sensor_is_not_decided() {
         "{}",
         stderr(&output)
     );
+}
+
+/// `release-notes` and `work-measures` ask the host before v0.13.1: on a tree of v0.13.0, each
+/// exits 2 with the key `[sense/<name>:release]` and writes nothing, whatever its arguments.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn the_sensors_that_asked_the_host_are_not_decided_before_v0_13_1() {
+    let fixture = project(
+        "sense-host",
+        "# Fixture\n\n- **Template release:** v0.13.0\n",
+        LINE,
+    );
+    for (name, args) in [
+        ("release-notes", &[][..]),
+        ("release-notes", &["--since", "v0.1.0"]),
+        ("work-measures", &[]),
+    ] {
+        let output = fixture.nuc(&[&["sense", name][..], args].concat());
+        assert_eq!(code(&output), Some(2), "{name}");
+        assert_eq!(stdout(&output), "", "{name}");
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with(&format!("[sense/{name}:release]")),
+            "{name}: {}",
+            stderr(&output)
+        );
+        assert!(stderr(&output).contains("before v0.13.1"), "{name}");
+    }
+}
+
+const V0_13_2: nuc::config::Version = nuc::config::Version(0, 13, 2);
+const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
+
+/// `rule-load` comes at v0.13.2: on a tree of v0.13.1 it exits 2 with `[sense/rule-load:release]`
+/// and writes nothing. On a tree of v0.13.2 it runs no script of the tree: a canary in place of the
+/// binding ADRs sensor stays unrun, and the command exits 2 with `[sense/rule-load:blob]`, as it
+/// does where `nuc` carries no blob of that sensor at the release. The tests below give the blobs
+/// through `nuc::shell::rule_load_with`, and hold the report to the bash's.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_is_not_decided_before_v0_13_2_and_runs_no_script_of_the_tree() {
+    let fixture = project(
+        "sense-rule-load",
+        "# Fixture\n\n- **Template release:** v0.13.1\n",
+        LINE,
+    );
+    let output = fixture.nuc(&["sense", "rule-load"]);
+    assert_eq!(code(&output), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[sense/rule-load:release]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output).contains("before v0.13.2"),
+        "{}",
+        stderr(&output)
+    );
+    let canary = fixture.root().join("canary-ran");
+    fixture.write(
+        BINDING_SCRIPT,
+        &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
+    );
+    for readme in ["v0.13.2", "unreleased"] {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {readme}\n"),
+        );
+        let output = fixture.nuc(&["sense", "rule-load"]);
+        assert_eq!(code(&output), Some(2), "{readme}");
+        assert_eq!(stdout(&output), "", "{readme}");
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[sense/rule-load:blob]"),
+            "{readme}: {}",
+            stderr(&output)
+        );
+        assert!(!canary.exists(), "{readme}: the canary ran");
+    }
+}
+
+/// The files whose blobs a test's list names for `rule-load`: the binding ADRs sensor, then the
+/// libraries it sources.
+const BINDING_FILES: [&str; 5] = [
+    BINDING_SCRIPT,
+    "scripts/lib/bash.sh",
+    "scripts/lib/adr.sh",
+    "scripts/lib/git.sh",
+    "scripts/lib/root.sh",
+];
+
+/// A repository for `rule-load` on v0.13.2: each file of `BINDING_FILES` a stand-in of its own,
+/// `AGENTS.md`, and an ADR in force whose *Applies to* is prose. Its report is held to the bash's
+/// with the blobs [`rule_load_blobs`] gives: the expected reports come from the template's
+/// `scripts/sensor-rule-load.sh` of v0.13.2 under `LC_ALL=C`, run on a copy of each fixture with
+/// the template's scripts in place of the stand-ins.
+fn rule_load_fixture(name: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    for file in BINDING_FILES {
+        fixture.write(file, &format!("# The stand-in of {file}.\n"));
+    }
+    fixture.write("AGENTS.md", "# Agents\n\nRead — and then work.\n");
+    fixture.write(
+        "docs/adr/OPS-p.md",
+        "# OPS-p: A\n\n- **Status:** 🟢 accepted\n- **Applies to:** every answer in prose\n\n\
+         ## Decision\n\nX.\n",
+    );
+    fixture
+}
+
+/// The blob list of v0.13.2 a test gives, `src/gate.blobs` carrying none: the blob each file of
+/// `BINDING_FILES` has in the fixture, the sensor's line naming the libraries.
+fn rule_load_blobs(fixture: &Fixture) -> &'static str {
+    let blob = |file: &str| {
+        stdout(&fixture.git(&["hash-object", "--", file]))
+            .trim_end()
+            .to_owned()
+    };
+    let mut list = format!(
+        "v0.13.2 {} sensor-binding-adrs.sh lib/bash.sh lib/adr.sh lib/git.sh lib/root.sh\n",
+        blob(BINDING_FILES[0])
+    );
+    for file in &BINDING_FILES[1..] {
+        let library = file.strip_prefix("scripts/").expect("under scripts/");
+        list.push_str(&format!("v0.13.2 {} {library}\n", blob(file)));
+    }
+    Box::leak(list.into_boxed_str())
+}
+
+fn rule_load(fixture: &Fixture, carried: &'static str) -> Result<String, nuc::sense::Refusal> {
+    nuc::shell::rule_load_with(fixture.root(), V0_13_2, carried)
+        .map(|report| String::from_utf8(report).expect("UTF-8"))
+}
+
+/// The refusal of `rule-load` with the reason, shown.
+fn rule_load_refused(result: Result<String, nuc::sense::Refusal>, reason: &str) -> String {
+    let refusal = result.expect_err("refused");
+    assert_eq!(
+        (refusal.sensor, refusal.reason),
+        ("rule-load", reason),
+        "{refusal}"
+    );
+    refusal.to_string()
+}
+
+/// The start counts `AGENTS.md` and what `nuc`'s port of the binding ADRs sensor prints, the
+/// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
+/// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
+/// left out.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
+    let fixture = rule_load_fixture("rule-load-report");
+    fixture
+        .write(
+            "docs/adr/README.md",
+            "# ADRs\n\n| ADR | Title |\n| --- | --- |\n",
+        )
+        .write(
+            "docs/adr/OPS-old.md",
+            "# OPS-old: B\n\n- **Status:** 🟢 accepted\n- **Applies to:** `src/a/`, \
+             `docs/x.md`, and the way a fixture is read\n",
+        )
+        .write(
+            "docs/adr/OPS-new.md",
+            "# OPS-new: C\n\n- **Status:** 🟡 proposed\n- **Applies to:** `src/a/`\n\
+             - **Supersedes:** [OPS-old](OPS-old.md)\n",
+        )
+        .write(
+            "docs/adr/OPS-gone.md",
+            "# OPS-gone: D\n\n- **Status:** 🔴 rejected\n- **Applies to:** all words here\n",
+        )
+        .write(
+            ".agents/skills/plan/SKILL.md",
+            "---\nname: plan\n---\n\n# Plan\n\nCut the work.\n",
+        )
+        .write(
+            ".agents/skills/review/SKILL.md",
+            "Review it, word by word.\n",
+        )
+        .write(".agents/skills/.hidden/SKILL.md", "Not counted at all.\n")
+        .write(".agents/skills/empty/SKILL.md", "")
+        .write(".agents/skills/notes/README.md", "No skill file.\n");
+    std::fs::create_dir_all(fixture.root().join(".agents/skills/odd/SKILL.md"))
+        .expect("a directory");
+    assert_eq!(
+        rule_load(&fixture, rule_load_blobs(&fixture)).unwrap(),
+        "Rule load sensor: a session starts from 67 words: AGENTS.md 7, the binding ADRs sensor \
+         60.\n  - a skill adds: plan 9, review 5, empty 0\n"
+    );
+}
+
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
+    let fixture = rule_load_fixture("rule-load-bare");
+    std::fs::remove_file(fixture.root().join("AGENTS.md")).expect("removed");
+    std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("an empty directory");
+    assert_eq!(
+        rule_load(&fixture, rule_load_blobs(&fixture)).unwrap(),
+        "Rule load sensor: a session starts from 49 words: AGENTS.md 0, the binding ADRs sensor \
+         49.\n"
+    );
+}
+
+/// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library,
+/// and a list without a line of the release or of a library, are not decided either.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s() {
+    let fixture = rule_load_fixture("rule-load-canary");
+    let given = rule_load_blobs(&fixture);
+    let canary = fixture.root().join("canary-ran");
+    fixture.write(
+        BINDING_SCRIPT,
+        &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
+    );
+    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    assert!(
+        shown.contains(
+            "scripts/sensor-binding-adrs.sh is not the template's script of release v0.13.2, by \
+             its blob"
+        ),
+        "{shown}"
+    );
+    assert!(!canary.exists(), "the canary ran");
+
+    let fixture = rule_load_fixture("rule-load-library");
+    let given = rule_load_blobs(&fixture);
+    fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
+    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    assert!(
+        shown.contains(
+            "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
+             template's library of release v0.13.2"
+        ),
+        "{shown}"
+    );
+    std::fs::remove_file(fixture.root().join("scripts/lib/adr.sh")).expect("removed");
+    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    assert!(
+        shown.contains("has no blob to compare: it is no file"),
+        "{shown}"
+    );
+
+    let fixture = rule_load_fixture("rule-load-unlisted");
+    let shown = rule_load_refused(rule_load(&fixture, nuc::gate::BLOBS), "blob");
+    assert!(
+        shown.contains(
+            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v0.13.2"
+        ),
+        "{shown}"
+    );
+    let list = rule_load_blobs(&fixture)
+        .lines()
+        .filter(|line| !line.ends_with(" lib/root.sh") || line.contains("sensor-"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let shown = rule_load_refused(
+        rule_load(&fixture, Box::leak(list.into_boxed_str())),
+        "blob",
+    );
+    assert!(shown.contains("nuc carries no blob"), "{shown}");
+}
+
+/// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
+/// and the sensor exits 2 with its own key, the port's in its message.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
+    for (name, file, text, key) in [
+        (
+            "rule-load-space",
+            "docs/adr/OPS-a b.md",
+            "# OPS-q: A\n\n- **Status:** 🟡 proposed\n- **Applies to:** x\n",
+            "[sense/binding-adrs:name]",
+        ),
+        (
+            "rule-load-nul",
+            "docs/adr/OPS-q.md",
+            "# OPS-q: A\n\n- **Status:** 🟢 accepted\n- **Applies to:** some\0 prose\n",
+            "[sense/binding-adrs:file]",
+        ),
+    ] {
+        let fixture = rule_load_fixture(name);
+        fixture
+            .write("AGENTS.md", "one two three\n")
+            .write(file, text);
+        let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "binding");
+        assert!(shown.contains(key), "{name}: {shown}");
+        assert!(
+            shown.ends_with("[sense/rule-load:binding]"),
+            "{name}: {shown}"
+        );
+    }
+}
+
+/// The bash's awk prints `a` of a skill named `a b`.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn rule_load_refuses_a_skill_whose_name_awk_splits() {
+    let fixture = rule_load_fixture("rule-load-skill-name");
+    fixture.write(".agents/skills/a b/SKILL.md", "one\n");
+    rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "name");
+}
+
+/// What the bash reads through a link outside the repository, or as 0 words since it cannot read
+/// it, is not decided.
+/// Verifies: API-sensors-ported-while-git-only
+#[cfg(unix)]
+#[test]
+fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let outside = Fixture::new("rule-load-outside");
+    outside
+        .write("AGENTS.md", "far away\n")
+        .write("skills/far/SKILL.md", "far away\n");
+    for (name, link, target) in [
+        ("rule-load-agents-out", "AGENTS.md", "AGENTS.md"),
+        (
+            "rule-load-skill-out",
+            ".agents/skills/far/SKILL.md",
+            "skills/far/SKILL.md",
+        ),
+        ("rule-load-skills-out", ".agents/skills", "skills"),
+    ] {
+        let fixture = rule_load_fixture(name);
+        let at = fixture.root().join(link);
+        let _ = std::fs::remove_file(&at);
+        std::fs::create_dir_all(at.parent().expect("a parent")).expect("made");
+        symlink(outside.root().join(target), &at).expect("linked");
+        let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+        assert!(shown.contains("outside"), "{name}: {shown}");
+    }
+    for (name, file) in [
+        ("rule-load-agents-locked", "AGENTS.md"),
+        ("rule-load-skill-locked", ".agents/skills/x/SKILL.md"),
+    ] {
+        let fixture = rule_load_fixture(name);
+        fixture.write(file, "one\n");
+        let path = fixture.root().join(file);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+        // Where the user reads it all the same, as root does, the case decides nothing.
+        if std::fs::read(&path).is_err() {
+            let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+            assert!(shown.contains("unreadable"), "{name}: {shown}");
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("chmod");
+    }
+}
+
+/// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
+/// name, where APFS refuses it.
+/// Verifies: API-sensors-ported-while-git-only
+#[cfg(target_os = "linux")]
+#[test]
+fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
+    use std::os::unix::ffi::OsStrExt;
+    let fixture = rule_load_fixture("rule-load-skill-utf-8");
+    let skill = fixture
+        .root()
+        .join(".agents/skills")
+        .join(std::ffi::OsStr::from_bytes(b"x\xff"));
+    std::fs::create_dir_all(&skill).expect("made");
+    std::fs::write(skill.join("SKILL.md"), "one\n").expect("written");
+    let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+    assert!(shown.contains("no UTF-8"), "{shown}");
+}
+
+/// git on the fixture, its author and committer dates those given.
+fn git_at(fixture: &Fixture, authored: &str, committed: &str, args: &[&str]) {
+    let output = support::cleared(&mut std::process::Command::new("git"))
+        .env("GIT_AUTHOR_DATE", authored)
+        .env("GIT_COMMITTER_DATE", committed)
+        .arg("-C")
+        .arg(fixture.root())
+        .args(["-c", &format!("core.hooksPath={}", support::NULL_DEVICE)])
+        .args(args)
+        .output()
+        .expect("git runs");
+    assert!(output.status.success(), "git {args:?}: {}", stderr(&output));
+}
+
+/// A merge into main of a branch with one commit, authored and committed at the first two dates;
+/// then where `hand_off` is given, a hand-off commit with it as its body and a `Reviewed-tree:`
+/// trailer, at the merge's date; merged with the subject and, where given, the body.
+fn merged(
+    fixture: &Fixture,
+    branch: &str,
+    (authored, committed, merged): (&str, &str, &str),
+    subject: &str,
+    body: Option<&str>,
+    hand_off: Option<&str>,
+) {
+    fixture.git(&["switch", "-q", "-c", branch, "main"]);
+    fixture.write(&format!("{branch}.txt"), "work\n");
+    fixture.git(&["add", "-A"]);
+    git_at(
+        fixture,
+        authored,
+        committed,
+        &["commit", "-q", "-m", "work"],
+    );
+    if let Some(hand_off) = hand_off {
+        let message = format!("docs(handoff): {branch}\n\n{hand_off}\n\nReviewed-tree: abc1234\n");
+        git_at(
+            fixture,
+            merged,
+            merged,
+            &["commit", "-q", "--allow-empty", "-m", &message],
+        );
+    }
+    fixture.git(&["switch", "-q", "main"]);
+    git_at(
+        fixture,
+        merged,
+        merged,
+        &["merge", "-q", "--no-ff", "--no-commit", branch],
+    );
+    let mut commit = vec!["commit", "-q", "-m", subject];
+    if let Some(body) = body {
+        commit.extend(["-m", body]);
+    }
+    git_at(fixture, merged, merged, &commit);
+}
+
+/// A history of six merges since the tag v0.1.0 on main: their branches' dates differ by author
+/// and committer and by time zone, one first commit is authored after its merge, one branch has a
+/// merge of its own with a hand-off's trailer, and the hand-off commits carry Measures lines with
+/// repeats, twice or as many as the rounds among them, and the field `A derived project acts on`,
+/// as does one merge message.
+/// A twin of it built in bash, run with the template's sensors of v0.13.1 and v0.13.2 under
+/// `LC_ALL=C`, gave the reports these tests expect.
+fn merges_fixture(name: &str, release: &str) -> Fixture {
+    let fixture = Fixture::project(
+        name,
+        CONFIG,
+        &format!("# Fixture\n\n- **Template release:** {release}\n"),
+    );
+    fixture.git(&["tag", "v0.1.0"]);
+    merged(
+        &fixture,
+        "ticket/a",
+        (
+            "2026-11-02T08:00:00+05:00",
+            "2026-11-02T20:00:00-08:00",
+            "2026-11-03T10:00:00Z",
+        ),
+        "Merge pull request #1 from owner/ticket/a",
+        None,
+        Some(
+            "- Measures: checks 24 s | review rounds 2 | repeats 1\n\n## Doubts\n\n- A derived \
+             project acts on: none",
+        ),
+    );
+    merged(
+        &fixture,
+        "b",
+        (
+            "2026-11-04T09:00:00Z",
+            "2026-11-04T09:00:00Z",
+            "2026-11-04T08:00:00Z",
+        ),
+        "Merge branch 'b'",
+        Some("- A derived project acts on:\n  - run x\n  - then y"),
+        None,
+    );
+    merged(
+        &fixture,
+        "c",
+        (
+            "2026-11-05T08:00:00Z",
+            "2026-11-05T08:00:00Z",
+            "2026-11-06T09:30:00+02:00",
+        ),
+        "Merge pull request #3 from owner/c",
+        Some("- A derived project acts on: ignored"),
+        Some("- Measures: review rounds 2 | repeats 1 | repeats 1"),
+    );
+    merged(
+        &fixture,
+        "d",
+        (
+            "2026-11-07T08:00:00Z",
+            "2026-11-07T08:00:00Z",
+            "2026-11-07T18:59:59Z",
+        ),
+        "Merge pull request #4 from owner/d",
+        None,
+        Some("- Measures: review rounds 2 | repeats 2\n- A derived project acts on: Nothing."),
+    );
+    merged(
+        &fixture,
+        "e",
+        (
+            "2026-11-08T08:00:00Z",
+            "2026-11-08T08:00:00Z",
+            "2026-11-08T09:00:00Z",
+        ),
+        "Merge pull request #5 from owner/e",
+        Some("no field"),
+        None,
+    );
+    merged_with_a_merge(&fixture);
+    fixture
+}
+
+/// The merge into main of a branch `f` with a merge of its own, which is no merge on the
+/// first-parent line of main and carries a hand-off's trailer and Measures line, which the finder
+/// leaves out.
+fn merged_with_a_merge(fixture: &Fixture) {
+    fixture.git(&["switch", "-q", "-c", "f", "main"]);
+    fixture.write("f.txt", "f\n").git(&["add", "-A"]);
+    let at = "2026-11-09T08:00:00Z";
+    git_at(fixture, at, at, &["commit", "-q", "-m", "f"]);
+    fixture.git(&["switch", "-q", "-c", "f-side", "main"]);
+    fixture.write("f-side.txt", "s\n").git(&["add", "-A"]);
+    let side = ["2026-11-09T07:00:00Z", "2026-11-09T09:00:00Z"];
+    git_at(fixture, side[0], side[1], &["commit", "-q", "-m", "f side"]);
+    fixture.git(&["switch", "-q", "f"]);
+    let at = "2026-11-09T10:00:00Z";
+    git_at(
+        fixture,
+        at,
+        at,
+        // The merge carries a hand-off's trailer and Measures line, which the finder leaves out.
+        &[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "Merge f-side",
+            "-m",
+            "- Measures: review rounds 5\n\nReviewed-tree: abc1234",
+            "f-side",
+        ],
+    );
+    fixture.git(&["switch", "-q", "main"]);
+    let at = "2026-11-09T12:00:00Z";
+    let subject = "Merge pull request #6 from owner/f";
+    git_at(
+        fixture,
+        at,
+        at,
+        &["merge", "-q", "--no-ff", "-m", subject, "f"],
+    );
+}
+
+/// The report of the bash of v0.13.2 on the twin of the history; that of v0.13.1 lacks the repeats.
+const MEASURES_V0_13_2: &str = "Work measures sensor: 6 merges on main, the newest 6 read.
+  - #6 f: 4 h from its first commit to its merge, rounds of review unknown
+  - #5 e: 1 h from its first commit to its merge, rounds of review unknown
+  - #4 d: 10 h from its first commit to its merge, 2 rounds of review, repeats unknown
+  - #3 c: 23 h from its first commit to its merge, 2 rounds of review, repeats unknown
+  - Merge branch 'b': -1 h from its first commit to its merge, rounds of review unknown
+  - #1 ticket/a: 31 h from its first commit to its merge, 2 rounds of review, 1 of them repeats
+";
+
+/// `nuc sense work-measures` on a history of merges whose branches carry hand-off commits reports
+/// as the bash of v0.13.1 and of v0.13.2, the repeats from v0.13.2 on, and as v0.13.2 where the
+/// README says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the
+/// same under two time zones, since git gives the times in seconds since the epoch.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn work_measures_reports_the_merges_as_the_bash_of_each_release() {
+    let v0_13_1 = MEASURES_V0_13_2
+        .replace(", repeats unknown", "")
+        .replace(", 1 of them repeats", "");
+    for (release, want) in [
+        ("v0.13.1", v0_13_1.as_str()),
+        ("v0.13.2", MEASURES_V0_13_2),
+        ("unreleased", MEASURES_V0_13_2),
+    ] {
+        let fixture = merges_fixture(&format!("sense-measures-{release}"), release);
+        for tz in ["UTC", "Asia/Kathmandu"] {
+            let output = fixture.nuc_with(&[("TZ", tz)], &["sense", "work-measures"]);
+            assert_eq!(
+                code(&output),
+                Some(0),
+                "{release} {tz}: {}",
+                stderr(&output)
+            );
+            assert_eq!(stdout(&output), want, "{release} {tz}");
+        }
+    }
+}
+
+/// `nuc sense release-notes` on v0.13.1 reads the field of each merge since the tag from the
+/// hand-off commit of its branch, else from the merge message, and says where neither has it; the
+/// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
+/// `--since` a name that is no tag exits 2.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
+    let fixture = merges_fixture("sense-notes", "v0.13.1");
+    fixture.git(&["branch", "side", "main"]);
+    fixture.git(&["tag", "v0.10.0", "HEAD~2"]);
+    fixture.git(&["tag", "v0.9.0", "HEAD"]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "after"]);
+    let output = fixture.nuc(&["sense", "release-notes"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Release notes sensor: what a derived project acts on, from the 2 merges listed since v0.10.0:
+  - #5 e: its branch has no hand-off commit, and its merge message has no field 'A derived project acts on'.
+  - #6 f: its branch has no hand-off commit, and its merge message has no field 'A derived project acts on'.
+"
+    );
+    let output = fixture.nuc(&["sense", "release-notes", "--since", "v0.1.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Release notes sensor: what a derived project acts on, from the 6 merges listed since v0.1.0:
+  - #1 ticket/a, from its hand-off commit: none
+  - Merge branch 'b', from its merge message, since its branch has no hand-off commit:
+      - run x
+      - then y
+  - #3 c: its hand-off commit has no field 'A derived project acts on'.
+  - #4 d, from its hand-off commit: Nothing.
+  - #5 e: its branch has no hand-off commit, and its merge message has no field 'A derived project acts on'.
+  - #6 f: its branch has no hand-off commit, and its merge message has no field 'A derived project acts on'.
+"
+    );
+    for since in ["side", "v9.9.9"] {
+        let output = fixture.nuc(&["sense", "release-notes", "--since", since]);
+        assert_eq!(code(&output), Some(2), "{since}");
+        assert_eq!(stdout(&output), "", "{since}");
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[sense/release-notes:tag]"),
+            "{since}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
+/// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
+/// the bash reports.
+/// Verifies: API-sensors-ported-while-git-only
+#[cfg(unix)]
+#[test]
+fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
+    use std::io::Write;
+    let fixture = merges_fixture("sense-notes-name", "v0.13.1");
+    // The tag stands in packed-refs alone: a file system that holds only UTF-8 names, as APFS on
+    // macOS, cannot hold it as a loose ref.
+    let head = stdout(&fixture.git(&["rev-parse", "HEAD"]));
+    let mut packed = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(fixture.root().join(".git/packed-refs"))
+        .expect("packed-refs opens");
+    packed
+        .write_all(&[head.trim_end().as_bytes(), b" refs/tags/v1\xff\n"].concat())
+        .expect("packed-refs is written");
+    drop(packed);
+    let tags = fixture.git(&["tag", "--list", "v1*"]);
+    assert_eq!(tags.stdout, b"v1\xff\n");
+    let loose: Vec<_> = std::fs::read_dir(fixture.root().join(".git/refs/tags"))
+        .expect("the loose tags are readable")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert!(
+        loose.iter().all(|name| name.to_str().is_some()),
+        "a loose tag of no UTF-8: {loose:?}"
+    );
+    let output = fixture.nuc(&["sense", "release-notes"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[sense/release-notes:name]"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// From v0.13.1 the hand-off commit of review-binding is no merge: a merge with a
+/// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
+/// `git rev-list --no-merges` leaves it out.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn review_binding_reads_no_merge_as_the_hand_off_commit() {
+    let fixture = Fixture::project(
+        "sense-rb-merge",
+        CONFIG,
+        "# Fixture\n\n- **Template release:** v0.13.1\n",
+    );
+    fixture.git(&["switch", "-q", "-c", "work"]);
+    fixture.write("a.txt", "a\n").commit("a");
+    fixture.git(&["switch", "-q", "-c", "side", "main"]);
+    fixture.write("s.txt", "s\n").commit("s");
+    fixture.git(&["switch", "-q", "work"]);
+    fixture.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge side",
+        "-m",
+        "Reviewed-tree: abc1234",
+        "side",
+    ]);
+    let output = fixture.nuc(&["sense", "review-binding", "main", "work"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(
+        text.contains(
+            ", bound only by a hand-off commit with the trailers Reviewed-tree and Reviewed-base \
+             (AGENTS.md, section 5); 1 finding below.\n"
+        ),
+        "{text}"
+    );
+}
+
+/// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
+/// holds, `nuc sense release-notes` reads none, as their bash says.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
+    let fixture = merges_fixture("sense-nothing", "v0.13.1");
+    fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
+    fixture.git(&["tag", "-d", "v0.1.0"]);
+    for (name, want) in [
+        (
+            "work-measures",
+            "Work measures sensor: no merge on main — nothing to report.\n",
+        ),
+        (
+            "release-notes",
+            "Release notes sensor: no tag v* is reachable from HEAD — nothing to report; --since \
+             <tag> names one.\n",
+        ),
+    ] {
+        let output = fixture.nuc(&["sense", name]);
+        assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
+        assert_eq!(stdout(&output), want, "{name}");
+    }
 }
 
 #[test]
@@ -2867,8 +3607,9 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eight sensors API-sensor-cores-ask-the-shell ports are known to `nuc sense`: none is
-/// refused as unknown, and the four it leaves to the bash are refused as unknown by
+/// The eleven sensors API-sensor-cores-ask-the-shell and API-sensors-ported-while-git-only port
+/// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
+/// refused as unknown by
 /// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
 #[test]
 fn every_sensor_the_adr_ports_is_known() {
@@ -2878,9 +3619,12 @@ fn every_sensor_the_adr_ports_is_known() {
         "binding-adrs",
         "plain-rules",
         "plan-frontier",
+        "release-notes",
         "review-binding",
         "revision-due",
+        "rule-load",
         "tests-kept",
+        "work-measures",
     ];
     let known: Vec<&str> = nuc::sense::ALL.iter().map(|sensor| sensor.name).collect();
     assert_eq!(known, ported);
@@ -2890,12 +3634,34 @@ fn every_sensor_the_adr_ports_is_known() {
         LINE,
     );
     for name in ported {
+        // The sensors that read git alone from v0.13.1 on report there, the rest on v0.12.0.
+        let release = match name {
+            "release-notes" | "work-measures" => "v0.13.1",
+            "rule-load" => "v0.13.2",
+            _ => "v0.12.0",
+        };
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
         let output = fixture.nuc(&["sense", name]);
         assert!(
             !stderr(&output).contains("[sense/unknown:name]"),
             "{name}: {}",
             stderr(&output)
         );
+        // The fixture carries no `scripts/sensor-binding-adrs.sh`, so rule-load exits 2 by blob
+        // whatever `src/gate.blobs` holds: the tests of `rule_load_with` hold its report.
+        if name == "rule-load" {
+            assert!(
+                stderr(&output)
+                    .trim_end()
+                    .ends_with("[sense/rule-load:blob]"),
+                "{name}: {}",
+                stderr(&output)
+            );
+            continue;
+        }
         assert_ne!(stdout(&output), "", "{name}: {}", stderr(&output));
     }
 }
@@ -7366,15 +8132,29 @@ fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
         &["--hand-off", "hand-off.md"],
         &["--hand-off", "hand-off.md", "HEAD", "HEAD"],
         &["--hand-off"],
+        &["--since", "sha"],
+        &["--since"],
+        &["--since", "sha", "HEAD"],
     ];
     for sensor in nuc::sense::ALL {
+        // A sensor that reports from a later release runs on a README of that release.
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** v{}\n", sensor.since),
+        );
         for args in shapes {
             let takes = nuc::sense::takes(sensor.name, args);
             let mut command = vec!["sense", sensor.name];
             command.extend_from_slice(args);
             let output = fixture.nuc(&command);
+            // rule-load exits 2 by blob on a shape it takes, whatever `src/gate.blobs` holds: the
+            // fixture carries no `scripts/sensor-binding-adrs.sh`. A shape it does not take exits
+            // with the usage before the blobs are read.
+            let by_blob = stderr(&output)
+                .trim_end()
+                .ends_with("[sense/rule-load:blob]");
             assert_eq!(
-                code(&output) != Some(2),
+                code(&output) != Some(2) || by_blob,
                 takes,
                 "nuc sense {} {args:?}: takes {takes}, exit {:?}: {}",
                 sensor.name,
@@ -7443,7 +8223,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
         as_bash(
             &gate(&fixture, false, &[]),
             &format!(
-                "{library}, which {script} sources, is not the template's library of release \
+                "{library}, which {script} sources or runs, is not the template's library of release \
                  v0.12.3, by its blob"
             ),
         );
@@ -7455,7 +8235,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
         assert_eq!(code(&output), Some(1), "{script}: {err}");
         assert!(
             err.contains(&format!(
-                "since {library}, which {script} sources, has no blob to compare: {library}: its \
+                "since {library}, which {script} sources or runs, has no blob to compare: {library}: its \
                  attributes name a filter"
             )),
             "{script}: {err}"
@@ -7476,7 +8256,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
                 assert_eq!(code(&output), Some(1), "{script}: {err}");
                 assert!(
                     err.contains(&format!(
-                        "since {library}, which {script} sources, has no blob to compare: git \
+                        "since {library}, which {script} sources or runs, has no blob to compare: git \
                          cannot hash it"
                     )),
                     "{script}: {err}"
@@ -7488,7 +8268,9 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
         std::fs::remove_file(fixture.root().join(library)).expect("removed");
         as_bash(
             &gate(&fixture, false, &[]),
-            &format!("{library}, which {script} sources, has no blob to compare: it is no file"),
+            &format!(
+                "{library}, which {script} sources or runs, has no blob to compare: it is no file"
+            ),
         );
         assert_eq!(ran(&fixture), Vec::<String>::new());
     }

@@ -216,6 +216,11 @@ sense/plan-frontier:file
 sense/plan-frontier:git
 sense/plan-frontier:release
 sense/plan-frontier:ticket
+sense/release-notes:environment
+sense/release-notes:git
+sense/release-notes:name
+sense/release-notes:release
+sense/release-notes:tag
 sense/review-binding:environment
 sense/review-binding:file
 sense/review-binding:git
@@ -230,6 +235,12 @@ sense/revision-due:number
 sense/revision-due:overview
 sense/revision-due:release
 sense/revision-due:unreadable
+sense/rule-load:binding
+sense/rule-load:blob
+sense/rule-load:environment
+sense/rule-load:file
+sense/rule-load:name
+sense/rule-load:release
 sense/tests-kept:driver
 sense/tests-kept:environment
 sense/tests-kept:git
@@ -237,6 +248,9 @@ sense/tests-kept:hunk
 sense/tests-kept:ref
 sense/tests-kept:release
 sense/unknown:name
+sense/work-measures:environment
+sense/work-measures:git
+sense/work-measures:release
 shell/mode:exec
 shim/merge-adr-index:missing
 shim/merge-adr-index:unknown
