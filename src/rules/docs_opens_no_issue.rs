@@ -149,7 +149,7 @@ mod tests {
 
     /// From v0.13.1 on, a file under `.github/` and a fixture of a host's subdirectory are not
     /// read; before, the first is and the second is a script's like any other.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn from_v0_13_1_the_adapter_s_files_and_a_host_s_fixtures_are_not_read() {
         let text = b"gh issue create\n".to_vec();

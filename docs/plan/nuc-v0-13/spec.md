@@ -281,10 +281,10 @@ rules, `nuc measure`, the parity harness, and the documents:
 
 - NUC-checks-are-bash, NUC-hooks-run-nuc, NUC-main-only-via-pr, NUC-releases-are-semver-tags,
   NUC-decisions-cite-tests, NUC-documents-are-fixed, NUC-design-is-revised;
-- API-command-line-declares-checks, API-config-refusals-keyed, API-releases-decided-from-v0-11,
+- API-command-line-declares-checks, API-config-refusals-keyed, API-releases-decided-new-hooks-off,
   API-hook-contract-runs-gate, API-reads-outside-without-repo-links,
   API-output-formats-carry-reason, API-branch-commands-keep-remote-hooks;
-- ARCH-rules-git-gate-runs-bash, ARCH-rules-hooks-and-command-plans,
+- ARCH-rules-git-gate-runs-bash, ARCH-rules-hooks-plans-with-findings,
   ARCH-branch-cores-act-through-shell;
 - SEC-gate-runs-declared-commands, SEC-gates-switch-per-check, SEC-git-transport-on-users-route,
   SEC-repository-commands-neutralized-in-submodules;
@@ -307,7 +307,7 @@ Four ADRs go with this plan, each in a commit of ADRs only:
 
 The ports of the existing and the new checks need no ADR of their own. The rules that need only
 git are ported under ARCH-rules-git-gate-runs-bash. A rule checks a tree as the bash of its
-release under API-releases-decided-from-v0-11, so a new rule reports nothing before its release.
+release under API-releases-decided-new-hooks-off, so a new rule reports nothing before its release.
 Their rows, variants, and pins follow TEST-parity-corpus-from-v0-11, their tables
 TEST-template-tables-alone, and their place in the gate API-gate-reads-closed-runner-forms.
 `nuc measure` keeps its last line, so API-command-line-declares-checks holds for #147 as it

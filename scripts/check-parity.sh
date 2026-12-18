@@ -60,13 +60,14 @@
 # trees of the corpus that are the template's, those that still carry TEMPLATE-SETUP.md, in the
 # order of their releases. A change the table does not list, or one it lists that the trees do not
 # show, fails the harness and names the rule; tests/releases.rs holds the rules to the table
-# (API-releases-decided-from-v0-11). A tree whose script lacks the function has no such check,
+# (API-releases-decided-new-hooks-off). A tree whose script lacks the function has no such check,
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is
 # later than every tree of the template is ahead of the corpus and not compared. Any other release
 # it names that no tree of the template carries fails: the corpus must pin a tree of each release
-# at which a check or sensor changed (API-releases-decided-from-v0-11 §10), as a later tree cannot
+# at which a check or sensor changed
+# (API-releases-decided-new-hooks-off §10), as a later tree cannot
 # tell the change of a release between two trees from that of another. A function no tree has
 # fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
 # the first a tree has being its script there, and the move is a change. With fewer than two trees
@@ -1342,7 +1343,7 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     r_changed="$(IFS=,; echo "${listed[*]:--}")"
     # A release the row names that no tree of the template carries, and that is not ahead of the
     # corpus, fails: a later tree would show its change together with that of the releases up to
-    # it, so the corpus must pin a tree of it (API-releases-decided-from-v0-11 §10).
+    # it, so the corpus must pin a tree of it (API-releases-decided-new-hooks-off §10).
     unpinned=()
     for t_release in "${listed[@]}"; do
       _contains "$t_release" "${template_releases[@]}" || unpinned+=("$t_release")

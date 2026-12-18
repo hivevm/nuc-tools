@@ -40,7 +40,7 @@ Evidence: the first whole-branch review of #146, finding 18.
 
 - Touches: `tests/parity/variants.tsv`, `scripts/check-parity.sh` only where the human agrees,
   `scripts/test-check-parity.sh` for a new form of variant, `tests/parity/normalize.tsv`
-- API-releases-decided-from-v0-11, TEST-parity-corpus-from-v0-11, TEST-template-tables-alone,
+- API-releases-decided-new-hooks-off, TEST-parity-corpus-from-v0-11, TEST-template-tables-alone,
   NUC-releases-are-semver-tags
 - `docs/ARCHITECTURE.md`, *Parity harness*: how a variant is written and compared as a pull
   request into `main`

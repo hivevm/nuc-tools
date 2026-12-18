@@ -59,7 +59,7 @@ golden path and the test pattern an agent copies from are named here.
   as its bash check would, and notes for the summary. Each has one rule ID, the reason `nuc explain`
   gives, and the inputs it reads; the list of every rule is `rules::ALL`. A rule reads no file and
   runs no process
-  ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)). The
+  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)). The
   rules of the decision record share one reading of it in `src/adr.rs` with the sensors
   binding-adrs, plain-rules, and review-binding. The rules of Markdown share one reading of its
   links in `src/markdown.rs`. Both stand outside `src/rules/`, the way the bash's
@@ -74,10 +74,10 @@ golden path and the test pattern an agent copies from are named here.
   through `src/glob.rs`. A rule whose bash check changed from v0.11.0 on reads the release the
   tree carries and checks as that release does: `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`,
   each at v0.12.0. Every other rule checks every release `nuc` decides alike and reads no release
-  (API-releases-decided-from-v0-11). The three rules the numbered record retired,
+  (API-releases-decided-new-hooks-off). The three rules the numbered record retired,
   `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read nothing and
   report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
-  (API-releases-decided-from-v0-11). The releases the rules check by stand in `src/rules/mod.rs`,
+  (API-releases-decided-new-hooks-off). The releases the rules check by stand in `src/rules/mod.rs`,
   `rules::RELEASES`. Of the hooks, only `hook/push-fixups` reads the release.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
@@ -131,7 +131,7 @@ golden path and the test pattern an agent copies from are named here.
   function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
-  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)), each refusal
+  ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)), each refusal
   ending in its key `[config/toml:<reason>]`
   ([API-config-refusals-keyed](adr/API-config-refusals-keyed.md)). It holds the
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
@@ -159,7 +159,7 @@ golden path and the test pattern an agent copies from are named here.
   `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-refuses-fixups-for-main](adr/API-hook-refuses-fixups-for-main.md)). A hook's
   function returns an answer, not a rule's outcome
-  ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
+  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
   `pre-commit`, `pre-merge-commit`, `pre-push`, `reference-transaction`, and the merge driver of the
   ADR index are ported; `tests/bench/hook-latency.sh` measures `reference-transaction` against Q-5
   in `benchmark.yml`, on a schedule, never as a gate.
@@ -252,7 +252,8 @@ golden path and the test pattern an agent copies from are named here.
   from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
   binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
   *Applies to* by its words from v0.13.1
-  ([API-releases-decided-from-v0-11](adr/API-releases-decided-from-v0-11.md)). work-measures and
+  ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)).
+  work-measures and
   release-notes report from v0.13.1 on, before which their bash asks the host, and work-measures
   reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
@@ -277,7 +278,7 @@ golden path and the test pattern an agent copies from are named here.
   git, refuses before the first write, and writes the plan in `write_plan`, the one writer of the
   working tree, naming what it wrote where a write fails after the first. The rules and the plan of
   `src/upgrade.rs` are the third kind of decision beside the rules and the hooks
-  ([ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md)).
+  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).

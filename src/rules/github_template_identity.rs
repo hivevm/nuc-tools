@@ -62,7 +62,7 @@ mod tests {
     /// A set-up tree with the TODO in `.github/CODEOWNERS` and no active rule, and the issue
     /// template of findings, fails with the keys the template's bash of v0.13.1 names; a tree in
     /// setup, one of v0.13.0, and one done pass.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn the_code_owners_and_the_finding_form_fail_after_setup_from_v0_13_1() {
         let files = [

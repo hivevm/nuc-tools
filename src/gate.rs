@@ -3,7 +3,7 @@
 //! reads them, its range arrays as no argument, and its host loop as the scripts the shell finds
 //! under `scripts/host/`, each a closed form; its plan, how each check of the list runs; and the
 //! report of a run, from what each check returned. The shell reads the runner and `nuc.toml`, finds
-//! the host scripts, runs the plan, and prints the report (ARCH-rules-hooks-and-command-plans).
+//! the host scripts, runs the plan, and prints the report (ARCH-rules-hooks-plans-with-findings).
 //!
 //! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
 //! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
@@ -783,7 +783,7 @@ pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
 
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
-/// (API-releases-decided-from-v0-11 §7), the refusal names that release and how to get a `nuc`
+/// (API-releases-decided-new-hooks-off §7), the refusal names that release and how to get a `nuc`
 /// that may read its runner (API-command-line-declares-checks). It stays not decided either way.
 pub fn unread_list(why: String, placed: Placed) -> String {
     match placed {

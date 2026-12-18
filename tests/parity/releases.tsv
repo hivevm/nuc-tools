@@ -15,7 +15,7 @@
 # lines left out, and fails where this table says otherwise, and where it names a release that is
 # not ahead of the corpus and of which the corpus pins no tree. tests/releases.rs fails on a rule
 # whose check changed at a release no reason covers and that does not read the release the tree
-# carries (API-releases-decided-from-v0-11). Only the named function is compared: a change to a
+# carries (API-releases-decided-new-hooks-off). Only the named function is compared: a change to a
 # helper it calls or a global it reads, as placeholder or add_error, shows in no row, and is found
 # by reading the release's diff. A row 'sense/<name>' is a sensor's, its check the whole script of
 # the sensor and each library under scripts/lib/ the script sources, and its reason covers the

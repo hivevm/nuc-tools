@@ -1,5 +1,5 @@
 //! `nuc`: the mechanics of the NUC template. The rules are pure functions over values; every
-//! effect lives in [`shell`] (ARCH-rules-hooks-and-command-plans).
+//! effect lives in [`shell`] (ARCH-rules-hooks-plans-with-findings).
 
 pub mod adr;
 pub mod bash;

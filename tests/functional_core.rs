@@ -1,4 +1,4 @@
-//! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-and-command-plans
+//! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-plans-with-findings
 //! Verifies: API-sensor-cores-ask-the-shell
 //! Verifies: ARCH-branch-cores-act-through-shell
 //!

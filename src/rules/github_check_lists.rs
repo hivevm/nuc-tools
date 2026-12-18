@@ -323,7 +323,7 @@ mod tests {
     /// A job that runs a script beside the runner, a job that does not call it, and a matrix job
     /// named by its bare name: the messages are those the template's bash of v0.13.1 prints on
     /// the same tree.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let mut tree = Tree::new();
@@ -347,7 +347,7 @@ mod tests {
     /// without jobs stops the rule before the required checks; a matrix of another workflow is
     /// no matrix of the required checks; and a step's script is the longest the pattern takes, of
     /// `scripts/` or of a host's subdirectory.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn the_runner_s_lines_the_jobs_the_matrix_and_the_script_read_as_the_bash_reads_them() {
         let mut tree = Tree::new();
@@ -393,7 +393,7 @@ mod tests {
     /// entry reads as a job before `jobs:`; a job whose last key is a strategy without a matrix,
     /// then a job whose first line under it is `matrix:`; and steps whose script is no script of
     /// the pattern: no space after `bash`, an empty host, and an empty name.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn what_stands_before_the_jobs_another_job_s_strategy_and_a_script_of_no_name_pass() {
         let mut tree = Tree::new();
@@ -420,7 +420,7 @@ mod tests {
     }
 
     /// Before v0.13.1, `docs/check-lists` holds the workflows, and this rule reports nothing.
-    /// Verifies: API-releases-decided-from-v0-11
+    /// Verifies: API-releases-decided-new-hooks-off
     #[test]
     fn before_v0_13_1_the_rule_reports_nothing() {
         let mut tree = Tree::new();

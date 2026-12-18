@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-decided-from-v0-11](docs/adr/API-releases-decided-from-v0-11.md)):
+([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)):
 
 ```toml
 minimum = "0.2.2"

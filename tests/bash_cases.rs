@@ -40,7 +40,7 @@ const FROZEN: &str = "tests/bash_cases";
 
 /// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
 /// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before the
-/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-decided-from-v0-11).
+/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-decided-new-hooks-off).
 fn frozen_too_early(names: &[String]) -> Vec<String> {
     let floor = rules::RELEASES[0];
     let mut found = Vec::new();

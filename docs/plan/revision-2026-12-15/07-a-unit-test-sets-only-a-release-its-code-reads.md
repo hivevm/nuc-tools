@@ -15,7 +15,7 @@ A release is allowed only in these cases:
 - The release is v0.11.0, and the row names a release at which the check changed and no reason
   covers it. A rule that
   reads the release checks a tree of v0.11.0 as the bash of v0.11.0 does
-  (API-releases-decided-from-v0-11 §6), so a test may pin the behaviour before the first change.
+  (API-releases-decided-new-hooks-off §6), so a test may pin the behaviour before the first change.
 
 No other release is allowed, the one before a change included. A row `sense/<name>` stands for
 the sensor `<name>`.
@@ -24,7 +24,8 @@ The ticket includes the hooks. The unit tests of `src/hook.rs` may set no releas
 none since the floor, and no row names them. A rule of `nuc`'s own has no row either, and it is
 held to no release.
 
-API-releases-decided-from-v0-11 §6 decides that a rule whose bash check never changed from v0.11.0
+API-releases-decided-new-hooks-off §6 decides that a rule whose bash check never changed
+from v0.11.0
 on does not read the release. `tests/releases.rs` already holds each rule and sensor to its row.
 The new test holds their unit tests, and those of the hooks, to what the code reads. A release the
 code never reads cannot pin anything, and the next floor raise or new release would otherwise
@@ -88,7 +89,8 @@ the entry was dropped for this ticket.
 - Touches: `tests/releases.rs`, `tests/parity/releases.tsv` (its header, where it says what reads
   the table), the unit tests under `src/rules/`, `src/sense/`, and in `src/hook.rs` that the test
   names
-- API-releases-decided-from-v0-11 §6, API-sensor-cores-ask-the-shell, TEST-parity-corpus-from-v0-11
+- API-releases-decided-new-hooks-off §6, API-sensor-cores-ask-the-shell,
+  TEST-parity-corpus-from-v0-11
 - `docs/ARCHITECTURE.md`, *Rules*: what `tests/releases.rs` holds the rules to
 
 ## Blocked by

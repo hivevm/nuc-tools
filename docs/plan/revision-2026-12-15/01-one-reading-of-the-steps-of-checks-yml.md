@@ -59,7 +59,7 @@ and the six mutations of `checks.yml` that review 2 of ticket 10 ran still fail 
 
 - Touches: `src/rules/checks_declared.rs`, `tests/declared_steps.rs`
 - SEC-gate-runs-declared-commands §8, OPS-rust-behind-scripts-or-declared,
-  ARCH-rules-hooks-and-command-plans
+  ARCH-rules-hooks-plans-with-findings
 - `docs/CONVENTIONS.md`: *The shell reads, the rules decide*
 - The mutations: the six of the third acceptance criterion, as review 2 of ticket 10 in #149
   listed them

@@ -1,5 +1,5 @@
 //! The imperative shell: the only module that spawns processes, touches the file system, reads
-//! the environment, or prints (ARCH-rules-hooks-and-command-plans). It reads the command line and
+//! the environment, or prints (ARCH-rules-hooks-plans-with-findings). It reads the command line and
 //! the repository, calls the rules, and reports what they return.
 
 mod branch;
@@ -216,7 +216,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
     // A tree without a README names no release, so no rule can say which bash it checks as,
-    // whatever rules are turned on (API-releases-decided-from-v0-11).
+    // whatever rules are turned on (API-releases-decided-new-hooks-off).
     let readme = tree
         .read_checked(&tree.root.join("README.md"))?
         .ok_or("README.md: not found — the tree names no template release — not decided")?;
@@ -224,7 +224,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let carried = rules::docs_template_release::carried(&readme);
     refuse_before_earliest(carried)?;
     // A tag past the range of a version names a release that `docs/template-release` passes and
-    // nuc cannot place (API-releases-decided-from-v0-11, Decision: `nuc` refuses a tree whose
+    // nuc cannot place (API-releases-decided-new-hooks-off, Decision: `nuc` refuses a tree whose
     // release it cannot place; §9 gives no rule that fails the run on it).
     if let Some(tag) = rules::docs_template_release::unplaceable(&readme) {
         return Err(format!(
@@ -238,7 +238,8 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.toml = Some(config);
     }
     // A README whose line names no release is not decided whatever rules are turned on, unless
-    // the Template release rule fails the run on it (API-releases-decided-from-v0-11 §9): with no
+    // the Template release rule fails the run on it
+    // (API-releases-decided-new-hooks-off §9): with no
     // tag left that it cannot place, the rule reports each line that names none.
     let reported = selected
         .iter()
@@ -427,7 +428,7 @@ fn template_release(root: &Path) -> Result<Option<Carried>, String> {
 }
 
 /// A tree whose README names a release before the earliest is not decided, whatever rules are
-/// turned on (API-releases-decided-from-v0-11 §5).
+/// turned on (API-releases-decided-new-hooks-off §5).
 fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
     match carried {
         Some(Carried::Release(release)) if release < rules::EARLIEST => Err(format!(
@@ -508,7 +509,7 @@ fn uncited(message: &str) -> String {
 /// checked as the newest release. A README that names none is not decided, whatever rules are
 /// turned on, unless the rule `reported` on, the Template release rule, fails the run on it: then a
 /// rule that reads the release reports only what it reports on every release
-/// (API-releases-decided-from-v0-11 §9). The outer none is that case, a release the README does
+/// (API-releases-decided-new-hooks-off §9). The outer none is that case, a release the README does
 /// not name.
 fn carried_release(
     carried: Option<Carried>,

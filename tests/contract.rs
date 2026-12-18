@@ -463,7 +463,7 @@ fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
     );
 }
 
-/// Verifies: ARCH-rules-hooks-and-command-plans, G-6
+/// Verifies: ARCH-rules-hooks-plans-with-findings, G-6
 #[test]
 fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     let mut seen = std::collections::BTreeSet::new();
@@ -1431,7 +1431,7 @@ fn not_due(count: u32, of: u32) -> String {
 /// From v0.13.0, the count leaves out the changes of a spec closed after two ticket branches'
 /// merges, a pull request's and git's, and names the spec, as the bash of that release reports
 /// it, the directories only what it counts; v0.12.3 counts every change.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
     let fixture = planned("sense-revision-closed", 2, &["s1"]);
@@ -1480,7 +1480,7 @@ fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
 
 /// Of four closed specs, the report names the three it met first, newest first, and the number of
 /// the rest, as the bash does.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
     let fixture = planned("sense-revision-many", 9, &["s1", "s2", "s3", "s4"]);
@@ -1513,7 +1513,7 @@ fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
 /// A closing merge whose range also carries a change whose message names a ticket of the open spec
 /// s2: from v0.13.1, s1 leaves out only its own change, as the bash of that release does; at
 /// v0.13.0, every change the merge brings in, as the bash of v0.13.0 does.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1() {
     let fixture = planned("sense-revision-gathered", 9, &["s1", "s2"]);
@@ -1554,7 +1554,7 @@ fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1(
 /// A change whose message names a ticket of a closed spec, or the spec, as a word of its own,
 /// across a wrapped line too, is left out as the bash leaves it out; one that names it inside
 /// another word, on either side, counts.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
     let fixture = planned("sense-revision-named", 9, &["s1"]);
@@ -1603,7 +1603,7 @@ fn left_line(n: u32, spec: &str) -> String {
 /// A spec closed on a side branch before the date was set there covers no change of the count,
 /// though the merge of that branch holds it: a change on main that names the spec counts, as the
 /// bash's skip of a spec closed before the line has it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_skips_a_spec_closed_before_the_line() {
     let fixture = Fixture::project("sense-revision-before", CONFIG, README);
@@ -1631,7 +1631,7 @@ fn revision_due_skips_a_spec_closed_before_the_line() {
 
 /// The closing merge is the innermost merge whose range holds the closing commit, and a merge of a
 /// `feat/` branch gives its spec none of its range: the bash's readings of the closing merge.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     // A branch that closes s1 merged into another, which a pull request merges into main: the
@@ -1678,7 +1678,7 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
 /// commit, so a later change that names it counts; and a change two closed specs cover stays with
 /// the spec that took it first, the one closed last, which alone is named.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change() {
     let bound = planned("sense-revision-bound", 9, &["s1"]);
@@ -1723,7 +1723,7 @@ fn gathered(name: &str, specs: &[&str], spec: &str, other_file: &str) -> Fixture
 /// From v0.13.1, a commit the closing merge of s1 brings in that deletes a file of the spec s2 is
 /// s2's, and counts while s2 is open; at v0.13.0 s1 takes it. awk compares the two names as
 /// numbers where both are, so `01` is the spec `1` itself and its deletion stays with `1`.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_leaves_a_deletion_of_another_spec_to_it_from_v0_13_1() {
     let named = gathered(
@@ -1756,7 +1756,7 @@ fn revision_due_leaves_a_deletion_of_another_spec_to_it_from_v0_13_1() {
 /// double, which mawk reads as text, are not decided; a name that only starts like a number, such
 /// as `infra`, compares as text, as every awk has it; and a plan directory that never held a
 /// `spec.md` is no spec, whatever its name.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
     let huge = gathered(
@@ -1809,7 +1809,7 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
 
 /// From v0.13.1, the commits the merge of a ticket branch of the open spec s2 brings in are s2's,
 /// though the same merge closes s1, so they count; at v0.13.0 s1 takes every one of them.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it_from_v0_13_1() {
     let fixture = planned("sense-revision-ticket-elsewhere", 9, &["s1", "s2"]);
@@ -2587,7 +2587,7 @@ fn plain_rules_at(fixture: &Fixture, release: &str) -> (Option<i32>, String) {
 /// From v0.13.0, `plain-rules --require` fails on a sentence of 26 words in a project ADR that is
 /// proposed at the change, at its base, or at one commit of the range only, as the bash of that
 /// release reports it; v0.12.3 reports it and exits 0. An ADR accepted throughout is reported only.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr_from_v0_13_0() {
     let long = "The session that reads this rule before it starts work must find every word of it \
@@ -2656,7 +2656,7 @@ fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr_from_v0_13_0()
 /// predecessor's *Applies to* that a proposed successor drops, as the bash of that release
 /// reports it, the *Supersedes* field read with its continuation line, and a symbolic link at a
 /// commit no successor; v0.12.3 lists none.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
     let fixture = Fixture::project("sense-binding-adrs-drops", CONFIG, README);
@@ -2736,7 +2736,7 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
 /// release reads it: one wrapped over several lines, whose first line holds paths alone, and a
 /// list joined by `or` are no longer printed; prose on the first line still is, whole. v0.13.0
 /// prints all three, as before.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn binding_adrs_sections_print_prose_by_its_words_from_v0_13_1() {
     let fixture = Fixture::project("sense-binding-adrs-prose", CONFIG, README);
@@ -3686,7 +3686,7 @@ fn review_branch(fixture: &Fixture) -> String {
 /// merge between the base and the head is listed, its message's review not read, and the hand-off
 /// of the branch alone binds the commits, as the bash of v0.11.0 reports it (the parity scenario
 /// `rb_merges` compares the bytes on the template's tree of v0.11.0).
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_lists_a_merge_on_a_tree_of_v0_11_0() {
     let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
@@ -4061,7 +4061,7 @@ fn review_binding_at(fixture: &Fixture, release: &str, hand_off: &str) -> (Optio
 /// item with the reviewed tree and base binds the review at the new head, in the clone that folded
 /// it and in one that no longer holds the folded head, as the bash of v0.13.0 reports it; v0.12.3
 /// reads the line as no fold.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_keeps_the_review_of_a_fold_from_v0_13_0() {
     let fixture = review_project("sense-review-fold", "v0.13.0", None);
@@ -4115,7 +4115,7 @@ fn review_binding_keeps_the_review_of_a_fold_from_v0_13_0() {
 /// From v0.13.0, a fold binds nothing where the head's tree or base differs from the recorded
 /// ones: the diff of the trees is shown where the recorded tree is in the clone, and a head
 /// without a merge base with the base stands on nothing, as the bash of v0.13.0 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_holds_a_fold_to_the_head_s_tree_and_base_from_v0_13_0() {
     let fixture = review_project("sense-review-fold-tree", "v0.13.0", None);
@@ -4184,7 +4184,7 @@ fn review_binding_holds_a_fold_to_the_head_s_tree_and_base_from_v0_13_0() {
 
 /// From v0.13.0, a `Reviewed at:` line that continues a paragraph is no field and binds nothing;
 /// v0.12.3 binds it as before, as the bash of each release reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_binds_a_reviewed_at_only_as_a_field_from_v0_13_0() {
     let fixture = review_project("sense-review-prose", "v0.13.0", None);
@@ -4219,7 +4219,7 @@ fn review_binding_binds_a_reviewed_at_only_as_a_field_from_v0_13_0() {
 /// From v0.13.0, the report lists each heading and field of the pull request template the hand-off
 /// lacks: a field inside an HTML comment of the hand-off counts as absent, and a `<!--` in inline
 /// code cuts nothing after it, as the bash's one cutter decides; v0.12.3 asks for none.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_lists_what_the_hand_off_lacks_of_the_template_from_v0_13_0() {
     let template =
@@ -4349,7 +4349,7 @@ fn reviewed(fixture: &Fixture, rev: &str) -> Vec<String> {
 /// commit with the trailers `Reviewed-tree:` and `Reviewed-base:` that name the head's tree and
 /// base binds the review, its values read in any case, in backticks, and as a prefix of the hash,
 /// as the bash of v0.13.1 reports it; v0.13.0 reads no hand-off commit.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
     let fixture = review_project("sense-review-commit", "v0.13.1", None);
@@ -4426,7 +4426,7 @@ fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
 /// From v0.13.1, the commits that change the tree after the newest one with the reviewed tree are
 /// listed, before the hand-off commit and after it, with their diff; a fold that keeps the tree
 /// and the base keeps the review, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-after", "v0.13.1", None);
@@ -4481,7 +4481,7 @@ fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold
 /// From v0.13.1, a hand-off commit binds nothing where it changes a file, where a trailer names no
 /// hash, or where no commit since the base has the tree it names, as the bash of v0.13.1 reports
 /// it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names_no_hash() {
     let fixture = review_project("sense-review-commit-nothing", "v0.13.1", None);
@@ -4560,7 +4560,7 @@ fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names
 /// its blanks and backticks, and one
 /// into the `feat/` branch is bound by it; a history apart from main stands on no merge base, as
 /// the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-ticket", "v0.13.1", None);
@@ -4625,7 +4625,7 @@ fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch_from_v0_13_1(
 
 /// From v0.13.1, a commit the review did not see is listed where its parent is none, as the root
 /// of a history merged in: its tree differs from no tree, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_lists_a_root_commit_merged_after_the_review_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-root", "v0.13.1", None);
@@ -4676,7 +4676,7 @@ fn review_binding_lists_a_root_commit_merged_after_the_review_from_v0_13_1() {
 
 /// From v0.13.1, the review saw the newest commit with the reviewed tree, a merge among them,
 /// whose own commits keep the tree, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-merge", "v0.13.1", None);
@@ -4720,7 +4720,7 @@ fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree_from
 /// From v0.13.1, the review saw the newest commit whose tree starts with an abbreviated reviewed
 /// tree, and the diff of what came after it reaches the head given, not the branch checked out, as
 /// the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-prefix", "v0.13.1", None);
@@ -5593,7 +5593,7 @@ fn branch_drop_refuses_a_release_without_the_script() {
 
 /// A tree before v0.11.0, the earliest release `nuc` decides, is not decided by a sensor or a
 /// subcommand of `nuc branch` whose own start is earlier, and the refusal names v0.11.0.
-/// Verifies: API-releases-decided-from-v0-11
+/// Verifies: API-releases-decided-new-hooks-off
 #[test]
 fn a_tree_before_v0_11_0_is_refused_by_sense_and_branch() {
     let readme = "# Fixture\n\n- **Template release:** v0.10.0\n";
@@ -7455,7 +7455,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
 /// A tree whose template release `nuc check` cannot place, one before v0.11.0, one whose tag is
 /// past the range of a version, or one without a README, runs the documentation check and its
 /// self-test as bash: without bash on the `PATH`, each fails naming why, and nothing runs.
-/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11, Q-1
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off, Q-1
 #[test]
 fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bash() {
     let fixture = gate_fixture("gate-unplaced", "");
@@ -7840,7 +7840,7 @@ fn gate_shows_the_review_binding_report_without_a_hand_off() {
 /// reports nothing of it. On a tree of v0.12.0 the same `nuc.toml` leaves the check to the bash.
 /// The hooks pin check has no rule before v0.12.0, so its line runs as bash there; without bash on
 /// the `PATH`, it fails naming why.
-/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off
 #[test]
 fn gate_runs_a_check_in_process_without_a_rule_its_release_lacks() {
     let mut rules = table_rules("scripts/check-devcontainer.sh");
@@ -7919,7 +7919,7 @@ fn ahead_why(release: nuc::config::Version) -> String {
 /// README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
 /// in-process there, its self-test is left to CI, and the check and its self-test run as bash.
 /// While that release is ahead of the blob list, until ticket 21, the sensor runs as bash too.
-/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off
 #[test]
 fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() {
     for (line, why) in [
@@ -8343,7 +8343,7 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
 /// and hooks pin checks, whose rules lack that one, each run as bash, and without bash on the
 /// `PATH` fail naming why. A sensor reports as the newest release. While that release is ahead
 /// of the blob list, until ticket 21, every script runs as bash, the documentation check's too.
-/// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
+/// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off
 #[test]
 fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
     for script in [
@@ -9851,7 +9851,7 @@ fn newer_hint(release: &str) -> String {
 /// the full run of a merge's shim, and the documentation check the commit's shim runs, since
 /// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
 /// Verifies: API-gate-runs-check-all-list, API-command-line-declares-checks,
-/// API-releases-decided-from-v0-11
+/// API-releases-decided-new-hooks-off
 #[test]
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     let fixture = gate_tree(

@@ -109,7 +109,7 @@ pub fn release(command: &Command, carried: Option<Carried>) -> Result<Version, R
         Some(Carried::Unreleased) | None => newest,
     };
     // Every subcommand refuses below the earliest release `nuc` decides
-    // (API-releases-decided-from-v0-11 §5).
+    // (API-releases-decided-new-hooks-off §5).
     let since = rules::RELEASES[0];
     if release < since {
         return Err(Refusal {

@@ -25,7 +25,7 @@ use crate::rules::{self, Carried};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
-/// (API-releases-decided-from-v0-11 §5), or a later one where the bash before it needs more than
+/// (API-releases-decided-new-hooks-off §5), or a later one where the bash before it needs more than
 /// git (API-sensors-ported-while-git-only); the releases after v0.11.0 from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
 /// template's trees, a later first release among them; and the reasons of its refusals, each the
@@ -87,7 +87,7 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 
 /// The release a sensor reports as: the one the README names, or the newest `nuc` knows where it
 /// names none or `unreleased`; refused below the sensor's first release, the earliest `nuc`
-/// decides (API-releases-decided-from-v0-11 §5) or the one from which its bash needs only git
+/// decides (API-releases-decided-new-hooks-off §5) or the one from which its bash needs only git
 /// (API-sensors-ported-while-git-only).
 pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Refusal> {
     let newest = *rules::RELEASES.last().expect("nuc knows a release");

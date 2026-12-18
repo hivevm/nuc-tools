@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-declares-checks API-hook-contract-runs-gate
-//! Verifies: API-releases-decided-from-v0-11
+//! Verifies: API-releases-decided-new-hooks-off
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -470,7 +470,7 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11
+// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off
 // §11): `nuc hook pre-commit` answers 4 on it as on v0.11.0, though the bash hooks of v0.8.1 and
 // earlier ran no documentation check on a commit.
 #[test]
@@ -1674,7 +1674,7 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11 §11): not
+/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off §11): not
 /// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]

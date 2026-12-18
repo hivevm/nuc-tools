@@ -1,5 +1,5 @@
 //! The rules: one module each, with one rule ID, unique across the crate (G-6,
-//! ARCH-rules-hooks-and-command-plans). A rule is a pure function from the [`Inputs`] the shell
+//! ARCH-rules-hooks-plans-with-findings). A rule is a pure function from the [`Inputs`] the shell
 //! gathered to its outcome: its findings, a refusal of its own, and notes for the summary.
 
 use crate::config::Version;
@@ -132,7 +132,8 @@ impl Inputs {
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
+/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did
+/// (API-releases-decided-new-hooks-off).
 pub const RELEASES: &[Version] = &[
     Version(0, 11, 0),
     HOOK_PINS,
@@ -143,7 +144,7 @@ pub const RELEASES: &[Version] = &[
 ];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
-/// the gate decide no tree before it (API-releases-decided-from-v0-11 §5).
+/// the gate decide no tree before it (API-releases-decided-new-hooks-off §5).
 pub const EARLIEST: Version = RELEASES[0];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
@@ -276,7 +277,7 @@ pub struct Rule {
 
 /// What a rule returns: its findings; a refusal of its own, the reason it cannot decide the tree
 /// as its bash check would; and notes for the summary of the run, which are no findings
-/// (ARCH-rules-hooks-and-command-plans).
+/// (ARCH-rules-hooks-plans-with-findings).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub findings: Vec<Finding>,

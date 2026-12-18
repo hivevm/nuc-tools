@@ -1901,7 +1901,7 @@ expect pass "a change at a release ahead of the corpus is not compared" "" \
   run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.12.0,v9.0.0)"
 # A release the table names between two trees of the template, of which the corpus pins none,
 # fails and is named: the later tree cannot tell its change from one of its own
-# (API-releases-decided-from-v0-11 §10).
+# (API-releases-decided-new-hooks-off §10).
 expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
   "r-between.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-between.tsv" v0.11.5)"

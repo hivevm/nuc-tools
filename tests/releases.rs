@@ -1,5 +1,5 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-releases-decided-from-v0-11
+//! Verifies: API-releases-decided-new-hooks-off
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
@@ -212,7 +212,7 @@ fn every_rule_whose_check_changed_reads_the_release() {
 }
 
 /// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
-/// change from v0.11.0 on (API-releases-decided-from-v0-11 §5, §6).
+/// change from v0.11.0 on (API-releases-decided-new-hooks-off §5, §6).
 #[test]
 fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
     assert_eq!(rules::RELEASES.first(), Some(&Version(0, 11, 0)));
@@ -272,7 +272,7 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
         }
         for release in sensor.changes {
             // A change at or before the earliest release `nuc` decides shows on no tree it decides,
-            // and the sensor knows no behaviour before it (API-releases-decided-from-v0-11 §5).
+            // and the sensor knows no behaviour before it (API-releases-decided-new-hooks-off §5).
             if *release <= rules::RELEASES[0] {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at or before v{}, the earliest release \
