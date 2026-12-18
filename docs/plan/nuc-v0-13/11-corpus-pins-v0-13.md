@@ -44,6 +44,13 @@ What the pins bring:
   Ticket 12 adds the gate scenarios and variants of v0.13.x.
 - **The branch scenarios** run on the new trees with the readiness message of ticket 10.
 - **The sensors' scenarios** run on the three trees, with the rows tickets 06 to 09 added.
+- **The two rows of the hand-off README.** Ticket 08 changed the rows
+  `review-binding tree --hand-off README.md` and `... HEAD HEAD` of `tests/parity/sensors.tsv` to
+  name `.github/PULL_REQUEST_TEMPLATE.md`, and ticket 09 removed both. On a tree without a release
+  line, the harness ran the bash of v0.12.0, which reads `--hand-off`, while `nuc` reports as
+  v0.13.1, which refuses it with exit 2 as the bash of v0.13.1 does. Once the corpus has the trees
+  of v0.13.x, the bash of the newest tree refuses it too: this ticket adds both rows back as
+  `--hand-off README.md`, and the comment above them goes.
 
 ## Acceptance criteria
 
@@ -64,7 +71,8 @@ What the pins bring:
 - Touches: `tests/parity/corpus.toml`, `tests/parity/releases.tsv`, `scripts/check-parity.sh`,
   `scripts/test-check-parity.sh`, `scripts/lib/sensor-parity.sh`, `scripts/lib/branch-parity.sh`,
   `scripts/lib/gate-parity.sh`, `tests/parity/branches.tsv`, `tests/parity/gates.tsv`,
-  `tests/parity/gate-scenarios.sh`, `tests/parity/variants.tsv`, `tests/releases.rs`
+  `tests/parity/gate-scenarios.sh`, `tests/parity/variants.tsv`, `tests/parity/sensors.tsv`,
+  `tests/releases.rs`
 - `docs/adr/TEST-parity-corpus-from-v0-11.md`: *Decision*, clauses 1 to 5;
   `docs/adr/API-sensors-ported-while-git-only.md`: *Release* and *Parity*;
   `docs/adr/API-gate-reads-closed-runner-forms.md`: clause 11

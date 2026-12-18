@@ -114,12 +114,18 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == binding_adrs::SENSOR.name {
         let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
-        let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
+        let report =
+            binding_adrs(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
-        let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
+        // From v0.13.1 on, the bash refuses `--hand-off` as an argument it does not read.
+        if parsed.hand_off.is_some() && !review_binding::takes_hand_off(release) {
+            return Err(super::usage());
+        }
+        let report =
+            review_binding(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
     if sensor.name == plain_rules::SENSOR.name {
@@ -137,7 +143,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     let report = match (sensor.name, args) {
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
-        ("revision-due", []) => revision_due(&tree),
+        ("revision-due", []) => revision_due(&tree, release),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
             tests_kept(&tree, change)
@@ -218,8 +224,11 @@ fn action_refs(
 
 /// What `revision-due` needs: the overview where it is a file, the commit that set the date, the
 /// count of the changes outside `docs/` since, and where the revision is due, the entries they
-/// touched that still exist; git asked as the bash asks it.
-fn revision_due(tree: &Tree) -> Result<Vec<u8>, Refusal> {
+/// touched that still exist; git asked as the bash of the release asks it. From
+/// `revision_due::CLOSED_SPECS` on, the shell lists the changes, and the core asks it which a
+/// closed spec covers through `revision_due::History`; the entries are those of the changes it
+/// counts.
+fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
     let refuse = |reason| {
         move |message: String| Refusal {
             sensor: revision_due::SENSOR.name,
@@ -238,8 +247,88 @@ fn revision_due(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     };
     let line = revision_due::read(overview.as_deref())?;
     let root = &tree.root;
+    let range = revision_range(root, line.date.as_deref())?;
+    let none = revision_due::LeftOut::default();
+    let Some(range) = range else {
+        return Ok(revision_due::report(&line, 0, &none, &[]));
+    };
+    let outside_docs = revision_due::OUTSIDE_DOCS;
+    if release < revision_due::CLOSED_SPECS {
+        let mut args = vec!["rev-list", "--count", "--no-merges", range.as_str(), "--"];
+        args.extend(outside_docs);
+        let count = git::run(root, &args).map_err(undecided)?;
+        let count: u64 = count
+            .trim_end()
+            .parse()
+            .map_err(|_| undecided(format!("git rev-list --count wrote '{}'", count.trim_end())))?;
+        if !revision_due::is_due(&line, count) {
+            return Ok(revision_due::report(&line, count, &none, &[]));
+        }
+        let mut args = vec![
+            "log",
+            "--no-merges",
+            "--name-only",
+            "--format=%x01",
+            range.as_str(),
+            "--",
+        ];
+        args.extend(outside_docs);
+        let log = git::run_bytes(root, &args).map_err(undecided)?;
+        return Ok(revision_due::report(
+            &line,
+            count,
+            &none,
+            &existing_scopes(root, &log),
+        ));
+    }
+    let mut history = RevisionHistory { root };
+    let changes =
+        revision_due::History::rev_list(&mut history, &["--no-merges"], &range, &outside_docs)?;
+    let left = revision_due::left_out(release, &range, &changes, &mut history)?;
+    let counted = revision_due::counted(&changes, &left);
+    let count = counted.len() as u64;
+    if !revision_due::is_due(&line, count) {
+        return Ok(revision_due::report(&line, count, &left, &[]));
+    }
+    // The changes counted, one a line, as `printf '%s\n'` writes them to `git log --stdin`.
+    let input: Vec<u8> = counted
+        .iter()
+        .flat_map(|commit| [commit.as_bytes(), b"\n"].concat())
+        .collect();
+    let mut args = vec![
+        "log",
+        "--no-walk=unsorted",
+        "--stdin",
+        "--name-only",
+        "--format=%x01",
+        "--",
+    ];
+    args.extend(outside_docs);
+    let log = git::run_bytes_with_input(root, &args, &input).map_err(undecided)?;
+    Ok(revision_due::report(
+        &line,
+        count,
+        &left,
+        &existing_scopes(root, &log),
+    ))
+}
+
+/// The top-level entries of `revision-due` from its log of the changes it counts, those that still
+/// exist.
+fn existing_scopes(root: &Path, log: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
+    revision_due::scopes(log)
+        .into_iter()
+        .filter(|(_, entry)| exists(root, revision_due::scope_path(entry)))
+        .collect()
+}
+
+/// The range the count of `revision-due` reads: all of HEAD where the line names no date, the
+/// commits after the one that set the date otherwise; none where there is no history or the date
+/// is not committed yet.
+fn revision_range(root: &Path, date: Option<&[u8]>) -> Result<Option<String>, Refusal> {
+    let undecided = git_refusal(revision_due::SENSOR.name);
     let head = git::probe(root, &["rev-parse", "--verify", "-q", "HEAD"]).map_err(undecided)?;
-    let range = match (&head, &line.date) {
+    Ok(match (&head, date) {
         (None, _) => None,
         (Some(_), None) => Some("HEAD".to_owned()),
         (Some(_), Some(date)) => {
@@ -273,35 +362,72 @@ fn revision_due(tree: &Tree) -> Result<Vec<u8>, Refusal> {
                 .filter(|anchor| !anchor.is_empty())
                 .map(|anchor| format!("{anchor}..HEAD"))
         }
-    };
-    let Some(range) = range else {
-        return Ok(revision_due::report(&line, 0, &[]));
-    };
-    let outside_docs = ["--", ".", ":(exclude)docs"];
-    let mut args = vec!["rev-list", "--count", "--no-merges", range.as_str()];
-    args.extend(outside_docs);
-    let count = git::run(root, &args).map_err(undecided)?;
-    let count: u64 = count
-        .trim_end()
-        .parse()
-        .map_err(|_| undecided(format!("git rev-list --count wrote '{}'", count.trim_end())))?;
-    if !revision_due::is_due(&line, count) {
-        return Ok(revision_due::report(&line, count, &[]));
+    })
+}
+
+/// The history of the closed specs, asked of git as the bash asks it
+/// (API-sensors-ported-while-git-only).
+struct RevisionHistory<'a> {
+    root: &'a Path,
+}
+
+impl RevisionHistory<'_> {
+    /// The standard output of git for the command, the options, the range, and the pathspecs.
+    fn git(
+        &self,
+        command: &str,
+        options: &[&str],
+        range: &str,
+        pathspecs: &[&str],
+    ) -> Result<Vec<u8>, Refusal> {
+        let mut args = vec![command];
+        args.extend(options);
+        args.push(range);
+        if !pathspecs.is_empty() {
+            args.push("--");
+            args.extend(pathspecs);
+        }
+        git::run_bytes(self.root, &args).map_err(git_refusal(revision_due::SENSOR.name))
     }
-    let mut args = vec![
-        "log",
-        "--no-merges",
-        "--name-only",
-        "--format=%x01",
-        range.as_str(),
-    ];
-    args.extend(outside_docs);
-    let log = git::run_bytes(root, &args).map_err(undecided)?;
-    let scopes: Vec<_> = revision_due::scopes(&log)
-        .into_iter()
-        .filter(|(_, entry)| exists(root, revision_due::scope_path(entry)))
-        .collect();
-    Ok(revision_due::report(&line, count, &scopes))
+}
+
+impl revision_due::History for RevisionHistory<'_> {
+    fn rev_list(
+        &mut self,
+        options: &[&str],
+        range: &str,
+        pathspecs: &[&str],
+    ) -> Result<Vec<String>, Refusal> {
+        let out = self.git("rev-list", options, range, pathspecs)?;
+        crate::bash::read_lines(&out)
+            .into_iter()
+            .map(|line| {
+                String::from_utf8(crate::bash::read_pair(line).0).map_err(|_| {
+                    git_refusal(revision_due::SENSOR.name)(format!(
+                        "git rev-list {range} wrote no UTF-8"
+                    ))
+                })
+            })
+            .collect()
+    }
+
+    fn log(
+        &mut self,
+        options: &[&str],
+        range: &str,
+        pathspecs: &[&str],
+    ) -> Result<Vec<u8>, Refusal> {
+        self.git("log", options, range, pathspecs)
+    }
+
+    fn is_ancestor(&mut self, ancestor: &str, commit: &str) -> Result<bool, Refusal> {
+        let (code, _) = git::status_and_output(
+            self.root,
+            &["merge-base", "--is-ancestor", ancestor, commit],
+        )
+        .map_err(git_refusal(revision_due::SENSOR.name))?;
+        Ok(code == 0)
+    }
 }
 
 /// The change a sensor reads, as `resolve_change` resolves it: the base and the head as named,
@@ -471,9 +597,52 @@ fn plain_rules(
     } else {
         Vec::new()
     };
-    Ok(plain_rules::report(
-        release, &range, &files, &glossary, &index, require,
-    ))
+    let mut history = PlainHistory {
+        root,
+        change: &change,
+    };
+    plain_rules::report(
+        release,
+        &range,
+        &files,
+        (&glossary, &index),
+        require,
+        &mut history,
+    )
+}
+
+/// The history of a project ADR as `plain-rules` asks for it, from git as the bash asks it.
+struct PlainHistory<'a> {
+    root: &'a Path,
+    change: &'a Change,
+}
+
+impl plain_rules::History for PlainHistory<'_> {
+    fn commits(&mut self, path: &[u8]) -> Result<Vec<String>, Refusal> {
+        let sensor = plain_rules::SENSOR.name;
+        let path = spelled_for(sensor, path)?;
+        let range = format!("{}..{}", self.change.base, self.change.head);
+        let out = git::run_bytes(self.root, &["rev-list", &range, "--", &path])
+            .map_err(git_refusal(sensor))?;
+        crate::bash::read_lines(&out)
+            .into_iter()
+            .filter(|line| !line.is_empty())
+            .map(|line| spelled_for(sensor, line))
+            .collect()
+    }
+
+    fn file_at(&mut self, at: plain_rules::At, path: &[u8]) -> Result<Option<Vec<u8>>, Refusal> {
+        let sensor = plain_rules::SENSOR.name;
+        let path = spelled_for(sensor, path)?;
+        let rev = match at {
+            plain_rules::At::Base => self.change.base.as_str(),
+            plain_rules::At::Commit(commit) => commit,
+        };
+        git::blob_at(self.root, rev, &path)
+            .map_err(git_refusal(sensor))?
+            .map(|bytes| without_nul(&path, bytes))
+            .transpose()
+    }
 }
 
 /// A file as the change has it, as `change_file` reads it: in the working tree where the change
@@ -848,7 +1017,11 @@ fn rule_file_added(
 /// keys, and a path under a filter there that is stat-dirty or racily clean is not decided, since
 /// the bash's git hashes it through the filter. A submodule not checked out is read under the
 /// repository's own `ignore` settings, as the bash's git reads it.
-fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refusal> {
+fn binding_adrs(
+    tree: &Tree,
+    release: config::Version,
+    args: &binding_adrs::Args,
+) -> Result<Vec<u8>, Refusal> {
     let root = &tree.root;
     let sensor = binding_adrs::SENSOR.name;
     let undecided = git_refusal(sensor);
@@ -891,12 +1064,41 @@ fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refus
             },
         )
     };
-    let adrs = if binding_adrs::reads_adrs(&listing, args.sections) {
+    // With nothing to compare, a head that names no commit has the bash's git read nothing at
+    // it, and fail silently: no ADR, and no index.
+    let unread = matches!(listing, binding_adrs::Listing::Nothing)
+        && !change.worktree
+        && git::status_and_output(
+            root,
+            &[
+                "rev-parse",
+                "--verify",
+                "-q",
+                &format!("{}^{{commit}}", change.head),
+            ],
+        )
+        .map_err(undecided)?
+        .0 != 0;
+    let adrs = if !unread && binding_adrs::reads_adrs(release, &listing, args.sections) {
         adrs_of(tree, &change)?
     } else {
         Vec::new()
     };
-    let record = binding_adrs::Record { adrs };
+    let mut record = binding_adrs::Record {
+        adrs,
+        worktree: change.worktree,
+        ..binding_adrs::Record::default()
+    };
+    binding_adrs::refuse_split_names(release, &record)?;
+    if !unread && release >= binding_adrs::DROPS {
+        record.index = shown(tree, &change, "docs/adr/README.md")?;
+    }
+    // The file of each ADR a proposed successor supersedes, read before the report.
+    for path in binding_adrs::superseded(release, &record) {
+        let spelled = spelled_for(sensor, &path)?;
+        let file = shown(tree, &change, &spelled)?;
+        record.superseded.insert(path, file);
+    }
     // The file and the diff of each path the bash runs `checked` on, read before the report.
     let mut drivers = None;
     let mut diffs = binding_adrs::Diffs::new();
@@ -916,7 +1118,7 @@ fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refus
         refuse_moved_submodule(sensor, drivers, &diff)?;
         diffs.insert(path, binding_adrs::Diffed { file, diff });
     }
-    binding_adrs::report(args.sections, &listing, &record, &diffs)
+    binding_adrs::report(release, args.sections, &listing, &record, &diffs)
 }
 
 /// The paths a change touches, as `git diff --name-only --no-renames` names them unquoted under
@@ -1030,7 +1232,7 @@ fn refuse_filtered_dirty(repo: &Path, shown: &Path, filters: &git::Filters) -> R
 /// reads as empty.
 fn adrs_of(tree: &Tree, change: &Change) -> Result<Vec<binding_adrs::Adr>, Refusal> {
     let sensor = binding_adrs::SENSOR.name;
-    let paths: Vec<String> = if change.worktree {
+    let paths: Vec<(String, bool)> = if change.worktree {
         let dir = tree.root.join(binding_adrs::DIR);
         let names = tree
             .regular_files(&dir, &|name| crate::adr::is_category_name(name))
@@ -1043,33 +1245,29 @@ fn adrs_of(tree: &Tree, change: &Change) -> Result<Vec<binding_adrs::Adr>, Refus
         names
             .into_iter()
             .filter(|name| !name.contains('\n'))
-            .map(|name| format!("{}/{name}", binding_adrs::DIR))
+            .map(|name| (format!("{}/{name}", binding_adrs::DIR), true))
             .collect()
     } else {
+        // The entries with their modes, so that a symbolic link, which `git grep` skips, is no
+        // successor; the tree and the names are those `ls-tree -r --name-only` reads.
         let ls_tree = git::run_bytes(
             &tree.root,
-            &[
-                "ls-tree",
-                "-r",
-                "--name-only",
-                &change.head,
-                "--",
-                "docs/adr/",
-            ],
+            &["ls-tree", "-r", &change.head, "--", "docs/adr/"],
         )
         .map_err(git_refusal(sensor))?;
-        binding_adrs::listed_adrs(&ls_tree)
-            .iter()
-            .map(|path| spelled_for(sensor, path))
-            .collect::<Result<_, _>>()?
+        binding_adrs::listed_entries(&ls_tree)
+            .into_iter()
+            .map(|(path, regular)| Ok((spelled_for(sensor, &path)?, regular)))
+            .collect::<Result<_, Refusal>>()?
     };
     paths
         .into_iter()
-        .map(|path: String| {
+        .map(|(path, searched)| {
             let text = shown(tree, change, &path)?;
             Ok(binding_adrs::Adr {
                 path: path.into_bytes(),
                 text,
+                searched,
             })
         })
         .collect()
@@ -1122,7 +1320,11 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
 /// What `review-binding` needs: the hand-off, a file named from where `nuc` runs, as the bash names
 /// it from where it runs, refused before the change is resolved where it is no file; and git asked
 /// as the bash asks it, in its order, through [`ReviewRepo`].
-fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, Refusal> {
+fn review_binding(
+    tree: &Tree,
+    release: config::Version,
+    args: &review_binding::Args,
+) -> Result<Vec<u8>, Refusal> {
     let sensor = review_binding::SENSOR.name;
     let hand_off = match args.hand_off {
         None => None,
@@ -1166,7 +1368,7 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
     };
     let given = hand_off.is_some();
     let mut repo = ReviewRepo { tree, hand_off };
-    review_binding::report(&mut repo, &change.base, &change.head, given)
+    review_binding::report(&mut repo, release, &change.base, &change.head, given)
 }
 
 /// The hand-off `--hand-off` names, read when the report needs it: named in the repository, read
@@ -1193,7 +1395,7 @@ fn read_hand_off(path: &Path, read: bool) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-/// A refusal of `review-binding` keyed `file`, for the hand-off.
+/// A refusal of `review-binding` keyed `file`, for the hand-off or the pull request template.
 fn hand_off_refusal(message: String) -> Refusal {
     Refusal {
         sensor: review_binding::SENSOR.name,
@@ -1246,13 +1448,6 @@ impl ReviewRepo<'_> {
         git::status_and_output(&self.tree.root, args)
             .map_err(git_refusal(review_binding::SENSOR.name))
     }
-}
-
-/// A message the sensor reads a `Reviewed at:` line from, as `$(…)` gives it to grep: its NUL
-/// bytes dropped, as bash drops them, and every other byte read as itself, as grep reads it in the
-/// C locale.
-fn reviewable(bytes: Vec<u8>) -> Vec<u8> {
-    bytes.into_iter().filter(|&b| b != 0).collect()
 }
 
 impl review_binding::Repo for ReviewRepo<'_> {
@@ -1347,10 +1542,48 @@ impl review_binding::Repo for ReviewRepo<'_> {
             HandOff::Inside(path) => (self.tree.read_bytes(path), path),
             HandOff::Outside(path) => (read_hand_off(path, true), path),
         };
-        let bytes = read
-            .map_err(hand_off_refusal)?
-            .ok_or_else(|| hand_off_refusal(format!("{}: no longer a file", path.display())))?;
-        Ok(reviewable(bytes))
+        read.map_err(hand_off_refusal)?
+            .ok_or_else(|| hand_off_refusal(format!("{}: no longer a file", path.display())))
+    }
+
+    fn template(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        // A file as `-f` finds it, through the tree, which refuses a link that leads outside
+        // before any file there is tested or read.
+        let path = self.tree.root.join(review_binding::TEMPLATE);
+        if !self.tree.is_file_inside(&path).map_err(hand_off_refusal)? {
+            return Ok(None);
+        }
+        self.tree.read_bytes(&path).map_err(hand_off_refusal)
+    }
+
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+        let (code, out) = self.status(&["merge-base", one, other])?;
+        match code {
+            0 => Ok(Some(
+                String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned(),
+            )),
+            1 if out.is_empty() => Ok(None),
+            _ => Err(git_refusal(review_binding::SENSOR.name)(format!(
+                "git merge-base {one} {other} exited {code}"
+            ))),
+        }
+    }
+
+    fn exists(&mut self, object: &str) -> Result<bool, Refusal> {
+        let (code, _) = self.status(&["cat-file", "-e", object])?;
+        Ok(code == 0)
+    }
+
+    fn object(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
+        let (code, out) = self.status(&["rev-parse", rev])?;
+        Ok((code == 0)
+            .then(|| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+    }
+}
+
+impl change::Log for ReviewRepo<'_> {
+    fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
+        self.git(&["log", "-1", &format!("--format={format}"), commit])
     }
 }
 

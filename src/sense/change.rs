@@ -1,6 +1,9 @@
 //! The change a sensor reads, as `resolve_change` of the template's `scripts/lib/git.sh` resolves
 //! it from the base and the head it was given. The shell asks git; how the arguments read, what a
-//! sensor reports where there is nothing to compare, and what it refuses, stand here.
+//! sensor reports where there is nothing to compare, and what it refuses, stand here. So do the
+//! hand-off commit of a range and the name of a merge, as `find_handoff` and `merge_name` of that
+//! library give them from v0.13.1 on: review-binding finds the hand-off commit, and no sensor names
+//! a merge yet.
 
 use super::Refusal;
 
@@ -48,9 +51,669 @@ pub fn unresolved(sensor: &'static str, reference: &str) -> Refusal {
     }
 }
 
+/// The format of `git log -1 --format=<format>` that prints the values of the trailer `key`, one a
+/// line, as `find_handoff` and the sensors that read a hand-off commit ask it.
+pub fn trailer_format(key: &str) -> String {
+    format!("%(trailers:key={key},valueonly,separator=%x0A)")
+}
+
+/// The first value of a trailer as the bash reads it from git's output: its first line, as
+/// `sed -n '1{s/[[:space:]`]//g;p;}'` cuts it, without its spaces and backticks, then as a command
+/// substitution gives it, each NUL byte dropped.
+pub fn first_value(output: &[u8]) -> Vec<u8> {
+    let Some(line) = crate::bash::sed_lines(output).next() else {
+        return Vec::new();
+    };
+    line.iter()
+        .copied()
+        .filter(|&b| !crate::bash::is_space(b) && b != b'`' && b != 0)
+        .collect()
+}
+
+/// The hand-off commit of a range and the newest one passed over, as `find_handoff <base> <head>`
+/// of the template's `scripts/lib/git.sh` finds them from v0.13.1 on.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct HandOff {
+    /// The newest commit with a `Reviewed-tree:` or `Reviewed-base:` trailer whose `Reviewed-base:`
+    /// is the merge base, or no hash.
+    pub commit: Option<String>,
+    /// The newest such commit whose `Reviewed-base:` names another hash, newer than the hand-off.
+    pub passed_over: Option<String>,
+}
+
+/// What the finder of the hand-off commit asks git, which only the shell answers
+/// (API-sensors-ported-while-git-only). `review_binding::Repo` extends it.
+pub trait Log {
+    /// `git log -1 --format=<format> <commit>`, as git writes it.
+    fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal>;
+}
+
+/// The hand-off commit among `commits`, the lines of `git rev-list --no-merges <base>..<head>`,
+/// newest first, held to `merge`, what `git merge-base <head> <base>` writes, empty where it finds
+/// none, as `find_handoff` finds it. It asks `repo` for each commit in turn, as `find_handoff` asks
+/// `git log -1 --format=<format> <commit>`, and stops at the hand-off: through a trait, since each
+/// question waits on the answer before it (API-sensors-ported-while-git-only).
+pub fn find_handoff(
+    merge: &str,
+    commits: &[Vec<u8>],
+    repo: &mut dyn Log,
+) -> Result<HandOff, Refusal> {
+    let mut found = HandOff::default();
+    for commit in commits {
+        let commit = String::from_utf8_lossy(commit).into_owned();
+        let at = first_value(&repo.log(&commit, &trailer_format("Reviewed-base"))?);
+        let tree = repo.log(&commit, "%(trailers:key=Reviewed-tree,valueonly)")?;
+        // A command substitution drops NUL bytes and the newlines that end it.
+        if at.is_empty() && tree.iter().all(|&b| b == b'\n' || b == 0) {
+            continue;
+        }
+        let at = at.to_ascii_lowercase();
+        let hash =
+            (7..=40).contains(&at.len()) && at.iter().all(|b| b"0123456789abcdef".contains(b));
+        if hash && !merge.as_bytes().starts_with(&at) {
+            found.passed_over.get_or_insert(commit);
+            continue;
+        }
+        found.commit = Some(commit);
+        return Ok(found);
+    }
+    Ok(found)
+}
+
+/// How a sensor names a merge by its subject, as `$(merge_name <subject>)` of the template's
+/// `scripts/lib/git.sh` gives it from v0.13.1 on: `#<n> <branch>` where the subject is GitHub's,
+/// `Merge pull request #<n> from <owner>/<branch>`, else the subject itself, which bash's `echo`
+/// prints as nothing where it reads as its options alone, such as `-n`.
+pub fn merge_name(subject: &[u8]) -> Vec<u8> {
+    static GITHUB: std::sync::OnceLock<regex::bytes::Regex> = std::sync::OnceLock::new();
+    let github = GITHUB.get_or_init(|| {
+        regex::bytes::Regex::new(r"(?s-u)^Merge pull request #([0-9]+) from [^/]+/(.+)$")
+            .expect("a valid pattern")
+    });
+    if let Some(caps) = github.captures(subject) {
+        let mut out = b"#".to_vec();
+        out.extend_from_slice(&caps[1]);
+        out.push(b' ');
+        out.extend_from_slice(&caps[2]);
+        return crate::bash::substituted(&out).to_vec();
+    }
+    let options =
+        subject.len() > 1 && subject[0] == b'-' && subject[1..].iter().all(|b| b"neE".contains(b));
+    if options {
+        return Vec::new();
+    }
+    crate::bash::substituted(subject).to_vec()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A case of the finder: its name; the merge base; each commit of the range, newest first, with
+    /// what git writes for its `Reviewed-base:` and its `Reviewed-tree:` trailers in the formats
+    /// `find_handoff` asks; and the hand-off and the commit passed over that `find_handoff` finds.
+    type Case<'a> = (
+        &'a str,
+        &'a str,
+        &'a [(&'a str, &'a str, &'a str)],
+        Option<&'a str>,
+        Option<&'a str>,
+    );
+
+    /// The commits of a case, which answer the finder in the formats `find_handoff` asks, and
+    /// the commits asked, in order.
+    struct Fake<'a> {
+        commits: &'a [(&'a str, &'a str, &'a str)],
+        asked: Vec<String>,
+    }
+
+    impl Log for Fake<'_> {
+        fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
+            self.asked.push(commit.to_owned());
+            let (_, base, tree) = self
+                .commits
+                .iter()
+                .find(|c| c.0 == commit)
+                .expect("a commit of the range");
+            Ok(match format {
+                "%(trailers:key=Reviewed-base,valueonly,separator=%x0A)" => base,
+                "%(trailers:key=Reviewed-tree,valueonly)" => tree,
+                other => panic!("the format {other}"),
+            }
+            .as_bytes()
+            .to_vec())
+        }
+    }
+
+    /// The finder on a case, its answers checked against the formats `find_handoff` asks.
+    fn found(merge: &str, commits: &[(&str, &str, &str)]) -> (HandOff, Vec<String>) {
+        let list: Vec<Vec<u8>> = commits.iter().map(|c| c.0.as_bytes().to_vec()).collect();
+        let mut fake = Fake {
+            commits,
+            asked: Vec::new(),
+        };
+        let found = find_handoff(merge, &list, &mut fake).expect("found");
+        (found, fake.asked)
+    }
+
+    fn check(cases: &[Case]) {
+        for (name, merge, commits, commit, passed_over) in cases {
+            let (found, _) = found(merge, commits);
+            assert_eq!(
+                found,
+                HandOff {
+                    commit: commit.map(str::to_owned),
+                    passed_over: passed_over.map(str::to_owned),
+                },
+                "{name}"
+            );
+        }
+    }
+
+    /// The cases of the sensor's self-test of v0.13.1, as git wrote what `find_handoff` reads there
+    /// and as it found the hand-off, its hashes replaced and the cases alike kept once.
+    const SELF_TEST: &[Case] = &[
+        (
+            "a branch without commits has nothing to read",
+            "1111111111111111111111111111111111111111",
+            &[],
+            None,
+            None,
+        ),
+        (
+            "commits without a hand-off are bound only by one, and the option is named",
+            "1111111111111111111111111111111111111111",
+            &[("c0", "\n", "\n"), ("c1", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "one commit is counted as one",
+            "1111111111111111111111111111111111111111",
+            &[("c0", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "the pull request's head is read, not the synthetic merge",
+            "1111111111111111111111111111111111111111",
+            &[
+                (
+                    "c0",
+                    "1111111111111111111111111111111111111111\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a hand-off commit at the head binds the review without a description",
+            "3333333333333333333333333333333333333333",
+            &[
+                (
+                    "c0",
+                    "3333333333333333333333333333333333333333\n",
+                    "4444444444444444444444444444444444444444\n\n",
+                ),
+                ("c1", "\n", "\n"),
+                ("c2", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a fold that keeps the tree and the base keeps the review",
+            "3333333333333333333333333333333333333333",
+            &[
+                (
+                    "c0",
+                    "3333333333333333333333333333333333333333\n",
+                    "4444444444444444444444444444444444444444\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "fixes between the review and the hand-off commit are listed",
+            "3333333333333333333333333333333333333333",
+            &[
+                (
+                    "c0",
+                    "3333333333333333333333333333333333333333\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c1", "\n", "\n"),
+                ("c2", "\n", "\n"),
+                ("c3", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a commit after the hand-off commit is listed",
+            "3333333333333333333333333333333333333333",
+            &[
+                ("c0", "\n", "\n"),
+                (
+                    "c1",
+                    "3333333333333333333333333333333333333333\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c2", "\n", "\n"),
+            ],
+            Some("c1"),
+            None,
+        ),
+        (
+            "a rebase onto a newer main needs a review of the whole branch",
+            "5555555555555555555555555555555555555555",
+            &[
+                (
+                    "c0",
+                    "3333333333333333333333333333333333333333\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            None,
+            Some("c0"),
+        ),
+        (
+            "a hand-off commit without its Reviewed-tree trailer names it",
+            "3333333333333333333333333333333333333333",
+            &[
+                ("c0", "3333333333333333333333333333333333333333\n", "\n"),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a hand-off commit without its Reviewed-base trailer names it",
+            "6666666666666666666666666666666666666666",
+            &[
+                ("c0", "\n", "2222222222222222222222222222222222222222\n\n"),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a hand-off commit that changes files binds nothing",
+            "6666666666666666666666666666666666666666",
+            &[
+                (
+                    "c0",
+                    "6666666666666666666666666666666666666666\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "on a feat/ branch the newest hand-off commit is read",
+            "6666666666666666666666666666666666666666",
+            &[
+                (
+                    "c0",
+                    "6666666666666666666666666666666666666666\n",
+                    "4444444444444444444444444444444444444444\n\n",
+                ),
+                ("c1", "\n", "\n"),
+                (
+                    "c2",
+                    "6666666666666666666666666666666666666666\n",
+                    "2222222222222222222222222222222222222222\n\n",
+                ),
+                ("c3", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a ticket's hand-off is no hand-off of the feat/ branch",
+            "6666666666666666666666666666666666666666",
+            &[
+                (
+                    "c0",
+                    "7777777777777777777777777777777777777777\n",
+                    "8888888888888888888888888888888888888888\n\n",
+                ),
+                ("c1", "\n", "\n"),
+                ("c2", "\n", "\n"),
+            ],
+            None,
+            Some("c0"),
+        ),
+        (
+            "a ticket's hand-off binds its pull request into the feat/ branch",
+            "7777777777777777777777777777777777777777",
+            &[
+                (
+                    "c0",
+                    "7777777777777777777777777777777777777777\n",
+                    "8888888888888888888888888888888888888888\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "the feat/ branch's own hand-off binds it into main",
+            "6666666666666666666666666666666666666666",
+            &[
+                (
+                    "c0",
+                    "6666666666666666666666666666666666666666\n",
+                    "8888888888888888888888888888888888888888\n\n",
+                ),
+                (
+                    "c1",
+                    "7777777777777777777777777777777777777777\n",
+                    "8888888888888888888888888888888888888888\n\n",
+                ),
+                ("c2", "\n", "\n"),
+                ("c3", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a trailer naming a tree the branch lacks binds nothing",
+            "9999999999999999999999999999999999999999",
+            &[
+                (
+                    "c0",
+                    "9999999999999999999999999999999999999999\n",
+                    "0123456789abcdef0123456789abcdef01234567\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a trailer value in backticks binds",
+            "9999999999999999999999999999999999999999",
+            &[
+                (
+                    "c0",
+                    "9999999999999999999999999999999999999999\n",
+                    "`2222222222222222222222222222222222222222`\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a merge on the branch is a finding",
+            "9999999999999999999999999999999999999999",
+            &[("c0", "\n", "\n"), ("c1", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "a hand-off commit at the head leaves the merge listed",
+            "9999999999999999999999999999999999999999",
+            &[
+                (
+                    "c0",
+                    "9999999999999999999999999999999999999999\n",
+                    "4444444444444444444444444444444444444444\n\n",
+                ),
+                ("c1", "\n", "\n"),
+                ("c2", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a commit changing ADR text and code is listed",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            &[("c0", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "ADRs and their implementation in commits apart are not listed",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            &[("c0", "\n", "\n"), ("c1", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "the flip to accepted, its date, and the index row landing with the implementation are not listed",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            &[("c0", "\n", "\n")],
+            None,
+            None,
+        ),
+        (
+            "a hand-off commit at the head still lists the mixed commit",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            &[
+                (
+                    "c0",
+                    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+                    "cccccccccccccccccccccccccccccccccccccccc\n\n",
+                ),
+                ("c1", "\n", "\n"),
+            ],
+            Some("c0"),
+            None,
+        ),
+    ];
+
+    /// The commit `find_handoff` of v0.13.1 finds in each case of the sensor's self-test of
+    /// v0.13.1, on what git wrote there, its hashes replaced and the cases alike kept once.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn the_finder_finds_the_commit_find_handoff_finds_in_each_case_of_the_self_test() {
+        check(SELF_TEST);
+    }
+
+    /// The merge base of the cases of [`EDGES`].
+    const MERGE: &str = "abcdef1234567890abcdef1234567890abcdef12";
+
+    /// The cases the self-test never makes git write, with the hand-off `find_handoff` of v0.13.1
+    /// finds, run on what each case answers.
+    const EDGES: &[Case] = &[
+        (
+            "upper case base",
+            MERGE,
+            &[("c0", "ABCDEF1234567890ABCDEF1234567890ABCDEF12\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "backticks and spaces",
+            MERGE,
+            &[("c0", "` abcdef 1 `\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "base on the second line only",
+            MERGE,
+            &[("c0", "\nabcdef1\n", ""), ("c1", "\n1111111\n", "t\n\n")],
+            Some("c1"),
+            None,
+        ),
+        (
+            "six digits",
+            MERGE,
+            &[("c0", "111111\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "forty-one digits",
+            MERGE,
+            &[("c0", "abcdef1234567890abcdef1234567890abcdef123\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "passed over twice",
+            MERGE,
+            &[("c0", "1111111\n", ""), ("c1", "2222222\n", "")],
+            None,
+            Some("c0"),
+        ),
+        (
+            "the newest passed over is named",
+            MERGE,
+            &[
+                ("c0", "1111111\n", ""),
+                ("c1", "2222222\n", ""),
+                ("c2", "abcdef1\n", ""),
+            ],
+            Some("c2"),
+            Some("c0"),
+        ),
+        (
+            "empty values",
+            MERGE,
+            &[("c0", "\n", "\n\n"), ("c1", " \t\n", "")],
+            None,
+            None,
+        ),
+        (
+            "nul bytes",
+            MERGE,
+            &[("c0", "", "\0\n"), ("c1", "abc\0def1\n", "")],
+            Some("c1"),
+            None,
+        ),
+        (
+            "carriage return",
+            MERGE,
+            &[("c0", "abcdef1\r\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "no merge base, a hash",
+            "",
+            &[("c0", "abcdef1\n", "")],
+            None,
+            Some("c0"),
+        ),
+        (
+            "no merge base, no hash",
+            "",
+            &[("c0", "none\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "not hex",
+            MERGE,
+            &[("c0", "gbcdef1\n", "")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "tree alone",
+            MERGE,
+            &[("c0", "", "1111111\n\n")],
+            Some("c0"),
+            None,
+        ),
+        (
+            "a base not at the start of the merge",
+            MERGE,
+            &[("c0", "bcdef12\n", "")],
+            None,
+            Some("c0"),
+        ),
+    ];
+
+    /// The commit `find_handoff` of v0.13.1 finds where git writes what the self-test never makes
+    /// it write: a base in any case, cut to its first line without spaces, backticks, and NUL
+    /// bytes; a base of fewer or more digits than a hash, or of no hex digits, as no hash; values
+    /// that are blanks alone as none; and no merge base, which every hash misses.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn the_finder_reads_each_trailer_as_find_handoff_reads_it() {
+        check(EDGES);
+    }
+
+    /// The finder asks no commit after the hand-off, as `find_handoff` returns there.
+    #[test]
+    fn the_finder_stops_at_the_hand_off() {
+        let (_, asked) = found(
+            "abcdef1",
+            &[
+                ("c0", "\n", "\n"),
+                ("c1", "abcdef1\n", ""),
+                ("c2", "abcdef1\n", ""),
+            ],
+        );
+        assert_eq!(asked, ["c0", "c0", "c1", "c1"]);
+    }
+
+    /// A merge's name as `$(merge_name <subject>)` of v0.13.1 gives it.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn a_merge_is_named_as_merge_name_names_it() {
+        for (subject, name) in [
+            ("Merge pull request #12 from owner/feat/x", "#12 feat/x"),
+            ("Merge pull request #012 from o/b", "#012 b"),
+            ("Merge pull request #7 from a b/c d", "#7 c d"),
+            (
+                "Merge pull request #12 from /b",
+                "Merge pull request #12 from /b",
+            ),
+            (
+                "Merge pull request #12 from o/",
+                "Merge pull request #12 from o/",
+            ),
+            (
+                "Merge pull request # from o/b",
+                "Merge pull request # from o/b",
+            ),
+            (
+                "merge pull request #7 from o/b",
+                "merge pull request #7 from o/b",
+            ),
+            ("Merge branch 'main'", "Merge branch 'main'"),
+            ("-n", ""),
+            ("-e", ""),
+            ("-E", ""),
+            ("-neE", ""),
+            ("-", "-"),
+            ("--", "--"),
+            ("-nx", "-nx"),
+            ("-n ", "-n "),
+            ("Merge topic\n", "Merge topic"),
+            ("Merge pull request #3 from o/b\n\n", "#3 b"),
+            ("\n", ""),
+        ] {
+            assert_eq!(merge_name(subject.as_bytes()), name.as_bytes(), "{subject}");
+        }
+    }
+
+    /// A trailer's first value as the bash's sed and command substitution give it.
+    #[test]
+    fn a_trailer_s_first_value_is_its_first_line_without_blanks_and_backticks() {
+        assert_eq!(first_value(b""), b"");
+        assert_eq!(first_value(b"\n"), b"");
+        assert_eq!(first_value(b" `a b`\t\r\x0b\x0c\nc\n"), b"ab");
+        assert_eq!(first_value(b"a\0b"), b"ab");
+        assert_eq!(
+            trailer_format("Reviewed-tree"),
+            "%(trailers:key=Reviewed-tree,valueonly,separator=%x0A)"
+        );
+    }
 
     #[test]
     fn zeros_and_nothing_are_no_base_and_the_head_defaults_to_head() {

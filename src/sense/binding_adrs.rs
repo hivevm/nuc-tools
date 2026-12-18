@@ -1,6 +1,7 @@
 //! `nuc sense binding-adrs`: the ADRs in force whose *Applies to* names a path the change touches,
 //! or a path named with `--path`, and with `--sections` what a session reads of the record, as the
-//! template's `scripts/sensor-binding-adrs.sh` reports them. The shell
+//! template's `scripts/sensor-binding-adrs.sh` reports them, and from [`DROPS`] on the paths a
+//! proposed ADR drops from the *Applies to* of an ADR it supersedes. The shell
 //! resolves the change, lists its paths, and reads the ADRs as the change has them; the sensor
 //! reads them as the bash's grep, awk, sed, and `[[ ]]` do, under `LC_ALL=C`.
 
@@ -11,6 +12,7 @@ use regex::bytes::Regex;
 use super::{Refusal, Sensor};
 use crate::adr;
 use crate::bash;
+use crate::config::Version;
 
 /// The expression, compiled once a run at the site that names it, as `src/adr.rs` keeps its own.
 macro_rules! regex {
@@ -20,10 +22,11 @@ macro_rules! regex {
     }};
 }
 
-/// The sensor, which reports alike on every release from v0.11.0 on.
+/// The sensor, which reports alike on every release from v0.11.0 on but at `DROPS` and
+/// `PROSE_WORDS`.
 pub const SENSOR: Sensor = Sensor {
     name: "binding-adrs",
-    changes: &[],
+    changes: &[DROPS, PROSE_WORDS],
     reasons: &[
         "ref",
         "git",
@@ -40,6 +43,14 @@ pub const SENSOR: Sensor = Sensor {
 
 /// The label that opens each line of the report.
 pub const LABEL: &str = "Binding ADRs sensor";
+
+/// The release from which the report lists, whatever paths the run asks about, each path of a
+/// predecessor's *Applies to* that a proposed ADR superseding it does not name.
+pub const DROPS: Version = Version(0, 13, 0);
+
+/// The release from which `--sections` prints the *Applies to* of an ADR in force where a word of
+/// it stands outside its code spans and the separators of a list (`has_prose`).
+pub const PROSE_WORDS: Version = Version(0, 13, 1);
 
 /// The directory of the record.
 pub const DIR: &str = "docs/adr";
@@ -103,30 +114,38 @@ pub enum Listing {
     Named(Vec<Vec<u8>>),
 }
 
-/// Whether the report reads the ADRs: where the change has a path to bind, and for `--sections`,
-/// which reads the prose from the ADRs' files.
-pub fn reads_adrs(listing: &Listing, sections: bool) -> bool {
+/// Whether the report reads the ADRs: where the change has a path to bind, for `--sections`,
+/// which reads the prose from the ADRs' files, and from [`DROPS`] on always, for the drops.
+pub fn reads_adrs(release: Version, listing: &Listing, sections: bool) -> bool {
     let paths = match listing {
         Listing::Nothing => false,
         Listing::Changed { paths, .. } | Listing::Named(paths) => !paths.is_empty(),
     };
-    paths || sections
+    paths || sections || release >= DROPS
 }
 
-/// Of the lines `git ls-tree -r --name-only` lists under `docs/adr/` at a head, those
-/// `ADR_FILE_RE` matches, as git quotes them: a name git quotes matches none.
-pub fn listed_adrs(ls_tree: &[u8]) -> Vec<Vec<u8>> {
+/// Of the lines `git ls-tree -r` lists under `docs/adr/` at a head,
+/// `<mode> <type> <object><TAB><path>`, the paths `ADR_FILE_RE` matches, as git quotes them, so
+/// that a name git quotes matches none; each with whether it is a regular file, of a mode
+/// `100644` or `100755`, the one kind `git grep` reads at a commit.
+pub fn listed_entries(ls_tree: &[u8]) -> Vec<(Vec<u8>, bool)> {
     bash::sed_lines(bash::substituted(ls_tree))
-        .filter(|line| adr::is_listed_adr(line))
-        .map(<[u8]>::to_vec)
+        .filter_map(|line| {
+            let tab = line.iter().position(|&b| b == b'\t')?;
+            let path = &line[tab + 1..];
+            adr::is_listed_adr(path).then(|| (path.to_vec(), line.starts_with(b"100")))
+        })
         .collect()
 }
 
-/// An ADR as the change has it: its path, `docs/adr/<name>`, and its bytes as `cat` or `git show`
-/// gives them, empty where they fail.
+/// An ADR as the change has it: its path, `docs/adr/<name>`, its bytes as `cat` or `git show`
+/// gives them, empty where they fail, and whether the bash's grep for the successors reads it: a
+/// regular file, where a symbolic link at a commit is read as its target's path by `git show`
+/// but skipped by `git grep`.
 pub struct Adr {
     pub path: Vec<u8>,
     pub text: Vec<u8>,
+    pub searched: bool,
 }
 
 /// The file at a path the change touches as `cat` or `git show` gives it, empty where they fail,
@@ -137,9 +156,163 @@ pub struct Diffed {
 }
 
 /// What the report reads of the record: the ADRs as the change has them, where [`reads_adrs`]
-/// says so.
+/// says so; and from [`DROPS`] on whether they are the working tree's, the index as the change has
+/// it, empty where it has none, and the file of each ADR [`superseded`] names, as `show` gives it.
+#[derive(Default)]
 pub struct Record {
     pub adrs: Vec<Adr>,
+    pub worktree: bool,
+    pub index: Vec<u8>,
+    pub superseded: BTreeMap<Vec<u8>, Vec<u8>>,
+}
+
+/// Whether `xargs` may read the path otherwise than as one name: it holds a space, a tab, or a
+/// newline, at which GNU `xargs` without `-0` splits, or a quote or a backslash, which it reads
+/// as a quote or an escape.
+fn splits_in_xargs(path: &[u8]) -> bool {
+    path.iter()
+        .any(|&b| matches!(b, b' ' | b'\t' | b'\n' | b'\'' | b'"' | b'\\'))
+}
+
+/// Refused from [`DROPS`] on where the ADRs are the working tree's and one is named so that
+/// `xargs` may split it or stop at it: the bash lists the proposed successors by
+/// `adr_list | xargs -r grep -l`, which then greps other names than the ADR's, or none after it.
+pub fn refuse_split_names(release: Version, record: &Record) -> Result<(), Refusal> {
+    if release < DROPS || !record.worktree {
+        return Ok(());
+    }
+    match record.adrs.iter().find(|adr| splits_in_xargs(&adr.path)) {
+        Some(adr) => Err(Refusal {
+            sensor: SENSOR.name,
+            reason: "name",
+            message: format!(
+                "'{}': an ADR whose name holds a space, a tab, a quote, or a backslash, which the bash's \
+                 xargs reads otherwise than as one name",
+                adr::show(&adr.path)
+            ),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// The proposed successors among the ADRs, as `successors` finds them and `drops` keeps them: a
+/// line of the file starts the item `- **Supersedes:**`, and the first status line names the ADR
+/// proposed.
+fn proposed_successors(record: &Record) -> impl Iterator<Item = (&Adr, Text<'_>)> {
+    record
+        .adrs
+        .iter()
+        .filter(|adr| adr.searched)
+        .filter_map(|adr| {
+            let text = Text::of(&adr.text);
+            let successor = text
+                .lines
+                .iter()
+                .any(|line| line.starts_with(b"- **Supersedes:**"));
+            let proposed = text
+                .field_line(b"Status")
+                .is_some_and(|line| bash::contains(line, "🟡".as_bytes()));
+            (successor && proposed).then_some((adr, text))
+        })
+}
+
+/// The identifiers a proposed successor's *Supersedes* field cites, its continuation lines
+/// included, as `adr_refs` reads them from `adr_field_block`, each once.
+fn cited(text: &Text, categories: &[String]) -> Vec<Vec<u8>> {
+    let block = adr::field_block(&text.lines, "Supersedes").join(&b'\n');
+    let mut cited: Vec<Vec<u8>> = Vec::new();
+    for id in adr::named_references(&block, categories) {
+        if !cited.iter().any(|seen| seen == id) {
+            cited.push(id.to_vec());
+        }
+    }
+    cited
+}
+
+/// The file of each ADR a proposed successor supersedes, `docs/adr/<id>.md`, each once in the
+/// order `drops` first reads it, which the shell reads for the report from [`DROPS`] on. Which
+/// files these are depends on the ADRs and the index alone (API-sensors-ported-while-git-only).
+pub fn superseded(release: Version, record: &Record) -> Vec<Vec<u8>> {
+    if release < DROPS {
+        return Vec::new();
+    }
+    let categories = adr::categories(Some(&record.index));
+    let mut paths: Vec<Vec<u8>> = Vec::new();
+    for (_, text) in proposed_successors(record) {
+        for id in cited(&text, &categories) {
+            let path = [b"docs/adr/".as_slice(), &id, b".md"].concat();
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    paths
+}
+
+/// The drops `drops` prints: each path of a predecessor's *Applies to* that its proposed successor
+/// names neither itself nor by a directory above it, the path as the predecessor writes it. A
+/// predecessor the shell did not read for [`superseded`] is refused, never read as empty.
+fn drops(out: &mut Vec<u8>, record: &Record) -> Result<(), Refusal> {
+    let categories = adr::categories(Some(&record.index));
+    let mut lines: Vec<Vec<u8>> = Vec::new();
+    for (adr, text) in proposed_successors(record) {
+        let cited = cited(&text, &categories);
+        if cited.is_empty() {
+            continue;
+        }
+        let own: Vec<Vec<u8>> = bound_paths(text.field_line(b"Applies to").unwrap_or_default())
+            .into_iter()
+            .map(|bound| bound.path)
+            .collect();
+        for id in cited {
+            let path = [b"docs/adr/".as_slice(), &id, b".md"].concat();
+            let Some(file) = record.superseded.get(&path) else {
+                return Err(Refusal {
+                    sensor: SENSOR.name,
+                    reason: "file",
+                    message: format!(
+                        "{}: a predecessor not read for the report",
+                        adr::show(&path)
+                    ),
+                });
+            };
+            let predecessor = Text::of(file);
+            let applies = predecessor.field_line(b"Applies to").unwrap_or_default();
+            for bound in bound_paths(applies) {
+                let mut p = bound.path;
+                if p.is_empty() {
+                    continue;
+                }
+                let named = own
+                    .iter()
+                    .any(|o| p == *o || p.starts_with(&[o.as_slice(), b"/"].concat()));
+                if named {
+                    continue;
+                }
+                if bash::contains(applies, &[b"`", p.as_slice(), b"/`"].concat()) {
+                    p.push(b'/');
+                }
+                p.extend(" — in the Applies to of ".as_bytes());
+                p.extend(&id);
+                p.extend(b", not of its successor ");
+                p.extend(adr::identifier(&adr.path));
+                lines.push(p);
+            }
+        }
+    }
+    if lines.is_empty() {
+        return Ok(());
+    }
+    out.extend(
+        b"\nPaths a proposed ADR drops from the Applies to of an ADR it supersedes; judge each \
+          drop:\n",
+    );
+    for line in &lines {
+        out.extend(b"  - ");
+        out.extend(line);
+        out.push(b'\n');
+    }
+    Ok(())
 }
 
 /// The file and the diff of each path [`checked_paths`] names, by its path.
@@ -179,16 +352,24 @@ pub fn checked_paths(listing: &Listing, record: &Record) -> Vec<Vec<u8>> {
 /// The report, as the bash writes it on the standard output. `diffs` holds the file and the diff
 /// of each path [`checked_paths`] names, which the shell read for it.
 pub fn report(
+    release: Version,
     sections: bool,
     listing: &Listing,
     record: &Record,
     diffs: &Diffs,
 ) -> Result<Vec<u8>, Refusal> {
+    let end = |out: &mut Vec<u8>, files: &[&Adr]| -> Result<(), Refusal> {
+        if release >= DROPS {
+            drops(out, record)?;
+        }
+        finish(out, release, sections, record, files);
+        Ok(())
+    };
     let mut out = Vec::new();
     let (paths, range, verb, named): (&[Vec<u8>], &str, &str, bool) = match listing {
         Listing::Nothing => {
             out.extend(super::change::nothing_to_compare(LABEL));
-            finish(&mut out, sections, record, &[]);
+            end(&mut out, &[])?;
             return Ok(out);
         }
         Listing::Changed { range, paths } => (paths, range, "changed", false),
@@ -202,7 +383,7 @@ pub fn report(
             )
             .bytes(),
         );
-        finish(&mut out, sections, record, &[]);
+        end(&mut out, &[])?;
         return Ok(out);
     }
     let (found, files) = bind(&record.adrs, paths, named, diffs)?;
@@ -241,7 +422,7 @@ pub fn report(
             out.push(b'\n');
         }
     }
-    finish(&mut out, sections, record, &files);
+    end(&mut out, &files)?;
     Ok(out)
 }
 
@@ -307,11 +488,11 @@ fn bind<'r>(
 
 /// What `finish` prints for `--sections`: the prose of the ADRs in force not listed, and of each
 /// ADR listed its header and the sections `ADR_RULE_SECTIONS` names.
-fn finish(out: &mut Vec<u8>, sections: bool, record: &Record, files: &[&Adr]) {
+fn finish(out: &mut Vec<u8>, release: Version, sections: bool, record: &Record, files: &[&Adr]) {
     if !sections {
         return;
     }
-    let (rows, prose) = prose_rows(record, files);
+    let (rows, prose) = prose_rows(release, record, files);
     out.push(b'\n');
     if rows == 0 {
         out.extend(
@@ -340,8 +521,9 @@ fn finish(out: &mut Vec<u8>, sections: bool, record: &Record, files: &[&Adr]) {
 }
 
 /// How many ADRs in force `finish` counts, and the prose of each it prints, read from the ADRs'
-/// files; an ADR listed left out.
-fn prose_rows(record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
+/// files; an ADR listed left out. Prose is what [`is_prose`] finds, and from [`PROSE_WORDS`] on
+/// what [`has_prose`] finds.
+fn prose_rows(release: Version, record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
     let mut rows = 0;
     let mut prose: Vec<Vec<u8>> = Vec::new();
     let mut listed = b" ".to_vec();
@@ -363,7 +545,12 @@ fn prose_rows(record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
             continue;
         }
         let applies = adr::applies_value(text.field_line(b"Applies to").unwrap_or_default());
-        if is_prose(applies) {
+        let holds_prose = if release >= PROSE_WORDS {
+            has_prose(applies)
+        } else {
+            is_prose(applies)
+        };
+        if holds_prose {
             let mut row = adr::identifier(&adr.path);
             row.extend(b": ");
             row.extend(applies);
@@ -447,6 +634,30 @@ fn is_prose(applies: &[u8]) -> bool {
     bash::substituted(&split)
         .split(|&b| b == b'\n')
         .any(|item| !is_one_path(item))
+}
+
+/// Whether an *Applies to* holds a word outside its code spans and the separators of a list, as
+/// `has_prose` reads it: each code span, from a backtick to the next, and each comma become a
+/// space, and a word `read -a` splits off at a space, a tab, or a newline is neither `and` nor
+/// `or`.
+fn has_prose(applies: &[u8]) -> bool {
+    let mut plain = Vec::new();
+    let mut i = 0;
+    while i < applies.len() {
+        if applies[i] == b'`'
+            && let Some(len) = applies[i + 1..].iter().position(|&b| b == b'`')
+        {
+            plain.push(b' ');
+            i += len + 2;
+            continue;
+        }
+        plain.push(if applies[i] == b',' { b' ' } else { applies[i] });
+        i += 1;
+    }
+    plain
+        .split(|&b| matches!(b, b' ' | b'\t' | b'\n'))
+        .filter(|word| !word.is_empty())
+        .any(|word| word != b"and" && word != b"or")
 }
 
 /// The bytes with each occurrence of the needle, leftmost first, replaced, as `sed s///g` does.

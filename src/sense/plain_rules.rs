@@ -2,9 +2,12 @@
 //! `scripts/sensor-plain-rules.sh` and `scripts/lib/rules.sh` of the tree's release read them:
 //! each sentence over 25 words that holds an added line, each soft modal verb, and each word the
 //! glossary lists under _Avoid:_ on an added line; with `--require`, a soft modal verb or an
-//! avoided word in a project ADR fails. The shell resolves the change, lists the files it touches,
-//! and reads each with its added lines, the glossary, and the ADR index as the change has them;
-//! the sensor reads them as the bash's awk does, byte by byte under `LC_ALL=C`, as mawk reads them.
+//! avoided word in a project ADR fails, and from [`PROPOSED`] on a long sentence in a project ADR
+//! proposed at the change, at its base, or at a commit of it. The shell resolves the change, lists
+//! the files it touches, and reads each with its added lines, the glossary, and the ADR index as
+//! the change has them; the sensor reads them as the bash's awk does, byte by byte under
+//! `LC_ALL=C`, as mawk reads them. It asks the shell for the history of a project ADR through
+//! [`History`], since the bash reads it commit by commit until one has the ADR proposed.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,10 +16,11 @@ use crate::adr;
 use crate::bash::{self, awk_lines, find, is_space};
 use crate::config::Version;
 
-/// The sensor, which reports alike on every release from v0.11.0 on but at `TOKENS`.
+/// The sensor, which reports alike on every release from v0.11.0 on but at `TOKENS` and
+/// `PROPOSED`.
 pub const SENSOR: Sensor = Sensor {
     name: "plain-rules",
-    changes: &[TOKENS],
+    changes: &[TOKENS, PROPOSED],
     reasons: &[
         "file",
         "filter",
@@ -36,6 +40,10 @@ pub const LABEL: &str = "Plain rules sensor";
 /// The release from which an ADR identifier of a category the index defines reads as one token.
 pub const TOKENS: Version = Version(0, 11, 1);
 
+/// The release from which `--require` fails on a long sentence in a project ADR that is proposed
+/// at the change, at its base, or at a commit of it, since it can still be revised.
+pub const PROPOSED: Version = Version(0, 13, 0);
+
 /// The longest sentence the rules may hold, `MAX_WORDS`.
 const MAX_WORDS: usize = 25;
 
@@ -49,6 +57,68 @@ pub fn is_rule_file(path: &[u8]) -> bool {
         return true;
     }
     adr::is_listed_adr(path)
+}
+
+/// Whether the file of rules is a project ADR, on whose findings `--require` fails: a file
+/// directly in `docs/adr/` that is no `NUC-` ADR, as the awk's and the loop's patterns read it.
+pub fn is_project_adr(path: &[u8]) -> bool {
+    path.strip_prefix(b"docs/adr/")
+        .is_some_and(|name| !name.is_empty() && !name.contains(&b'/'))
+        && !path.starts_with(b"docs/adr/NUC-")
+}
+
+/// Where the shell reads a project ADR for [`History::file_at`]: at the base of the change, or at
+/// a commit [`History::commits`] listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At<'a> {
+    Base,
+    Commit(&'a str),
+}
+
+/// What the sensor asks the shell, from [`PROPOSED`] on, of a project ADR the change touches whose
+/// text at the change has it not proposed. The bash reads it at the base and then at each commit
+/// of the range that touches it, and stops at the first that has it proposed, so no value read up
+/// front tells the shell what to read (API-sensors-ported-while-git-only). Only the shell
+/// implements it.
+pub trait History {
+    /// The commits `git rev-list <base>..<head> -- <path>` lists, in its order.
+    fn commits(&mut self, path: &[u8]) -> Result<Vec<String>, Refusal>;
+    /// The file as `git show <commit>:<path>` gives it, none where it fails.
+    fn file_at(&mut self, at: At, path: &[u8]) -> Result<Option<Vec<u8>>, Refusal>;
+}
+
+/// Whether the ADR's first status line, as `grep -m1` finds it, names it proposed.
+fn names_proposed(text: &[u8]) -> bool {
+    let opening: &[u8] = b"- **Status:**";
+    text.split(|&b| b == b'\n')
+        .find(|line| line.starts_with(opening))
+        .is_some_and(|line| bash::contains(line, "🟡".as_bytes()))
+}
+
+/// The project ADRs among the files that are proposed at the change, at its base, or at a commit
+/// of it that touches them, read in that order until one has it proposed.
+fn proposed(files: &[RuleFile], history: &mut dyn History) -> Result<BTreeSet<Vec<u8>>, Refusal> {
+    let mut found = BTreeSet::new();
+    for file in files.iter().filter(|file| is_project_adr(&file.path)) {
+        let mut proposed = names_proposed(&file.text);
+        if !proposed {
+            let base = history.file_at(At::Base, &file.path)?;
+            proposed = base.is_some_and(|text| names_proposed(&text));
+        }
+        if !proposed {
+            for commit in history.commits(&file.path)? {
+                let text = history.file_at(At::Commit(&commit), &file.path)?;
+                if text.is_some_and(|text| names_proposed(&text)) {
+                    proposed = true;
+                    break;
+                }
+            }
+        }
+        if proposed {
+            found.insert(file.path.clone());
+        }
+    }
+    Ok(found)
 }
 
 /// The files the change touches as `rule_stream` lists them: the last path of each line of
@@ -183,15 +253,21 @@ pub struct Outcome {
 }
 
 /// The report on the files of rules, in the order `listed` gives, with the glossary and the ADR
-/// index as the change has them, empty where it has none; `range` names the change.
+/// index as the change has them, empty where it has none; `range` names the change. From
+/// [`PROPOSED`] on, it asks `history` whether a project ADR among the files was proposed.
 pub fn report(
     release: Version,
     range: &str,
     files: &[RuleFile],
-    glossary: &[u8],
-    index: &[u8],
+    (glossary, index): (&[u8], &[u8]),
     require: bool,
-) -> Outcome {
+    history: &mut dyn History,
+) -> Result<Outcome, Refusal> {
+    let proposed = if release >= PROPOSED {
+        proposed(files, history)?
+    } else {
+        BTreeSet::new()
+    };
     let mut rows = Vec::new();
     for file in files {
         rows.push(Row::File(file.path.clone()));
@@ -204,7 +280,7 @@ pub fn report(
     } else {
         Vec::new()
     };
-    let findings = Findings::new(&avoid, categories).run(&rows);
+    let findings = Findings::new(&avoid, categories).run(&rows, &proposed);
     let mut failing = 0;
     let mut lines = Vec::new();
     for (fails, mut line) in findings {
@@ -227,10 +303,10 @@ pub fn report(
             )
             .as_bytes(),
         );
-        return Outcome {
+        return Ok(Outcome {
             report: out,
             failed: false,
-        };
+        });
     }
     out.extend_from_slice(
         format!(
@@ -246,18 +322,23 @@ pub fn report(
         out.push(b'\n');
     }
     if failing > 0 {
+        let long = if release >= PROPOSED {
+            ", or a long sentence in a proposed one"
+        } else {
+            ""
+        };
         out.extend_from_slice(
             format!(
                 "{LABEL}: {failing} of them fail: a soft modal verb or an avoided word in a \
-                 project ADR (NUC-documents-are-fixed §5).\n"
+                 project ADR{long} (NUC-documents-are-fixed §5).\n"
             )
             .as_bytes(),
         );
     }
-    Outcome {
+    Ok(Outcome {
         report: out,
         failed: failing > 0,
-    }
+    })
 }
 
 /// The position of the last occurrence of the needle.
@@ -722,6 +803,8 @@ struct Findings {
     terms: Vec<Vec<u8>>,
     unread: Vec<Vec<u8>>,
     categories: Vec<String>,
+    /// Whether `--require` fails on a long sentence of the file being read, `longfails`.
+    long_fails: bool,
     out: Vec<(bool, Vec<u8>)>,
 }
 
@@ -763,11 +846,13 @@ impl Findings {
             terms,
             unread,
             categories,
+            long_fails: false,
             out: Vec::new(),
         }
     }
 
-    fn run(mut self, rows: &[Row]) -> Vec<(bool, Vec<u8>)> {
+    /// The findings of the rows; a long sentence fails in a file of `proposed`.
+    fn run(mut self, rows: &[Row], proposed: &BTreeSet<Vec<u8>>) -> Vec<(bool, Vec<u8>)> {
         self.out = self.unread.drain(..).map(|line| (false, line)).collect();
         let mut file: Vec<u8> = Vec::new();
         let mut fails = false;
@@ -783,10 +868,8 @@ impl Findings {
                     file.clone_from(path);
                     prev.clear();
                     told.clear();
-                    fails = file.starts_with(b"docs/adr/")
-                        && !file[9..].is_empty()
-                        && !file[9..].contains(&b'/')
-                        && !file.starts_with(b"docs/adr/NUC-");
+                    fails = is_project_adr(&file);
+                    self.long_fails = proposed.contains(&file);
                 }
                 Row::Para => {
                     self.flush(&mut sentence, &file);
@@ -945,7 +1028,7 @@ impl Findings {
                 )
                 .as_bytes(),
             );
-            self.out.push((false, line));
+            self.out.push((self.long_fails, line));
         }
         *sentence = Sentence::default();
     }
@@ -1088,6 +1171,44 @@ mod tests {
         }
     }
 
+    /// A history the shell answers from a map: the commits of each path, newest first, and the
+    /// text of a path at the base and at each commit; it records each question.
+    #[derive(Default)]
+    struct Fake {
+        commits: BTreeMap<Vec<u8>, Vec<String>>,
+        texts: BTreeMap<(String, Vec<u8>), Vec<u8>>,
+        asked: Vec<String>,
+    }
+
+    impl History for Fake {
+        fn commits(&mut self, path: &[u8]) -> Result<Vec<String>, Refusal> {
+            self.asked.push(format!("commits {}", adr::show(path)));
+            Ok(self.commits.get(path).cloned().unwrap_or_default())
+        }
+
+        fn file_at(&mut self, at: At, path: &[u8]) -> Result<Option<Vec<u8>>, Refusal> {
+            let at = match at {
+                At::Base => "base".to_owned(),
+                At::Commit(commit) => commit.to_owned(),
+            };
+            self.asked.push(format!("{at}:{}", adr::show(path)));
+            Ok(self.texts.get(&(at, path.to_vec())).cloned())
+        }
+    }
+
+    /// The report on the files, with no glossary, under a history that has nothing.
+    fn run(release: Version, files: &[RuleFile], index: &[u8], require: bool) -> Outcome {
+        report(
+            release,
+            "a..b",
+            files,
+            (b"", index),
+            require,
+            &mut Fake::default(),
+        )
+        .expect("decided")
+    }
+
     fn lines(report: &[u8]) -> Vec<String> {
         String::from_utf8_lossy(report)
             .lines()
@@ -1214,7 +1335,7 @@ mod tests {
             file("docs/adr/FIX-x.md", adr, &[5]),
             file("docs/adr/NUC-x.md", adr, &[5]),
         ];
-        let outcome = report(NEWEST, "a..b", &files, b"", b"", true);
+        let outcome = run(NEWEST, &files, b"", true);
         assert!(outcome.failed);
         assert_eq!(
             lines(&outcome.report)[1..],
@@ -1224,9 +1345,81 @@ mod tests {
                 "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR (NUC-documents-are-fixed §5).",
             ]
         );
-        let outcome = report(NEWEST, "a..b", &files, b"", b"", false);
+        let outcome = run(NEWEST, &files, b"", false);
         assert!(!outcome.failed);
         assert_eq!(lines(&outcome.report).len(), 3);
+    }
+
+    /// From v0.13.0 a long sentence fails with `--require` in a project ADR proposed at the change,
+    /// at its base, or at a commit of the range that touches it, read in that order until one has
+    /// it proposed; before, and in a `NUC-` ADR or `AGENTS.md`, it is reported only.
+    #[test]
+    fn a_long_sentence_fails_in_a_project_adr_proposed_from_v0_13_0() {
+        let long = "one two three four five six seven eight nine ten eleven twelve thirteen";
+        let adr = |status: &str| {
+            format!("# X\n\n- **Status:** {status}\n\n## Decision\n\n{long} {long}.\n")
+        };
+        let accepted = adr("🟢 accepted");
+        let proposed = adr("🟡 proposed");
+        let x = b"docs/adr/FIX-x.md".to_vec();
+        let found = |release, text: &str, fake: &mut Fake| {
+            let files = [
+                file("docs/adr/FIX-x.md", text, &[7]),
+                file("docs/adr/NUC-x.md", &proposed, &[7]),
+                file("AGENTS.md", &format!("# A\n\n{long} {long}.\n"), &[3]),
+            ];
+            report(release, "a..b", &files, (b"", b""), true, fake).expect("decided")
+        };
+        // Proposed at the change: no question asked.
+        let mut fake = Fake::default();
+        let outcome = found(PROPOSED, &proposed, &mut fake);
+        assert!(outcome.failed);
+        assert_eq!(
+            lines(&outcome.report)[1..],
+            [
+                "  - docs/adr/FIX-x.md:7: a sentence of 26 words (fails) [rules/long-sentence:words]",
+                "  - docs/adr/NUC-x.md:7: a sentence of 26 words [rules/long-sentence:words]",
+                "  - AGENTS.md:3: a sentence of 26 words [rules/long-sentence:words]",
+                "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR, or a long sentence in a proposed one (NUC-documents-are-fixed §5).",
+            ]
+        );
+        assert!(fake.asked.is_empty(), "{:?}", fake.asked);
+        // Before v0.13.0, nothing is asked and nothing fails.
+        let outcome = found(Version(0, 12, 3), &proposed, &mut fake);
+        assert!(!outcome.failed);
+        assert!(fake.asked.is_empty(), "{:?}", fake.asked);
+        // Accepted at the change and proposed at the base.
+        let mut fake = Fake::default();
+        fake.texts
+            .insert(("base".into(), x.clone()), proposed.clone().into_bytes());
+        assert!(found(PROPOSED, &accepted, &mut fake).failed);
+        assert_eq!(fake.asked, ["base:docs/adr/FIX-x.md"]);
+        // Proposed at the second of three commits, the newest first: the oldest is not read.
+        let mut fake = Fake::default();
+        fake.commits
+            .insert(x.clone(), vec!["c3".into(), "c2".into(), "c1".into()]);
+        fake.texts
+            .insert(("c3".into(), x.clone()), accepted.clone().into_bytes());
+        fake.texts
+            .insert(("c2".into(), x.clone()), proposed.clone().into_bytes());
+        assert!(found(PROPOSED, &accepted, &mut fake).failed);
+        assert_eq!(
+            fake.asked,
+            [
+                "base:docs/adr/FIX-x.md",
+                "commits docs/adr/FIX-x.md",
+                "c3:docs/adr/FIX-x.md",
+                "c2:docs/adr/FIX-x.md",
+            ]
+        );
+        // Accepted everywhere: reported only.
+        let mut fake = Fake::default();
+        let outcome = found(PROPOSED, &accepted, &mut fake);
+        assert!(!outcome.failed);
+        assert_eq!(
+            lines(&outcome.report)[1],
+            "  - docs/adr/FIX-x.md:7: a sentence of 26 words [rules/long-sentence:words]"
+        );
     }
 
     #[test]
@@ -1249,28 +1442,14 @@ mod tests {
     fn a_long_sentence_counts_across_lines_and_ends_at_a_stop() {
         let long = "one two three four five six seven eight nine ten eleven twelve thirteen";
         let text = format!("# Agent Guide\n\n{long}\n{long}.\nShort.\n");
-        let outcome = report(
-            NEWEST,
-            "a..b",
-            &[file("AGENTS.md", &text, &[4])],
-            b"",
-            b"",
-            false,
-        );
+        let outcome = run(NEWEST, &[file("AGENTS.md", &text, &[4])], b"", false);
         assert_eq!(
             lines(&outcome.report)[1],
             "  - AGENTS.md:3: a sentence of 26 words [rules/long-sentence:words]"
         );
         // A token without a letter or a digit ends the sentence wherever it holds a stop.
         let text = format!("# Agent Guide\n\n{long} ).\n{long}\n");
-        let outcome = report(
-            NEWEST,
-            "a..b",
-            &[file("AGENTS.md", &text, &[3, 4])],
-            b"",
-            b"",
-            false,
-        );
+        let outcome = run(NEWEST, &[file("AGENTS.md", &text, &[3, 4])], b"", false);
         assert_eq!(
             lines(&outcome.report).len(),
             1,
@@ -1293,7 +1472,7 @@ mod tests {
         let files = [file("AGENTS.md", text, &[3])];
         let found = |release, categories: &[u8]| {
             let index = [b"## Categories\n\n".as_slice(), categories].concat();
-            lines(&report(release, "a..b", &files, b"", &index, false).report)
+            lines(&run(release, &files, &index, false).report)
         };
         let fix = b"- **FIX** - fixes.\n";
         assert_eq!(

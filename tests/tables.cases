@@ -45,8 +45,3 @@ check-shell | a self-test whose floor does not stop it | shell/bash-floor | not 
 check-shell | a skill script whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
 check-shell | an option a test reads a value after, written without one in the usage | shell/root | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
 check-shell | an option whose branch reads a value, written without one in the usage | shell/root | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
-plain-rules | a long sentence in a project ADR proposed at the base, accepted in the change | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
-plain-rules | a long sentence in a project ADR proposed in the working tree only, read there | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
-plain-rules | a long sentence in a project ADR proposed when it landed, accepted by a later commit | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
-plain-rules | a long sentence in a proposed project ADR's Decision | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
-plain-rules | a long sentence in a proposed project ADR's Enforcement | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md

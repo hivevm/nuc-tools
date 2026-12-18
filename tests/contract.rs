@@ -628,6 +628,473 @@ fn a_due_revision_names_the_entries_its_changes_touched() {
     );
 }
 
+/// A project whose overview carries a revision dated 2026-01-01, due after the number of changes,
+/// committed with the plan of each spec: its `spec.md` and two tickets.
+fn planned(name: &str, due_after: u32, specs: &[&str]) -> Fixture {
+    let fixture = Fixture::project(name, CONFIG, README);
+    fixture.write(
+        "docs/ARCHITECTURE.md",
+        &format!("# A\n\n**Last design revision:** 2026-01-01, due after {due_after} changes.\n"),
+    );
+    for spec in specs {
+        for file in ["spec.md", "01-a.md", "02-b.md"] {
+            fixture.write(&format!("docs/plan/{spec}/{file}"), "x\n");
+        }
+    }
+    fixture.commit("plan");
+    fixture
+}
+
+/// One commit on the fixture's branch that appends to each path, or removes it where it starts with
+/// `-`, with the message.
+fn change(fixture: &Fixture, message: &str, paths: &[&str]) {
+    for path in paths {
+        match path.strip_prefix('-') {
+            Some(gone) => {
+                fixture.git(&["rm", "-q", gone]);
+            }
+            None => {
+                let file = fixture.root().join(path);
+                let mut text = std::fs::read_to_string(&file).unwrap_or_default();
+                text.push_str("change\n");
+                fixture.write(path, &text);
+            }
+        }
+    }
+    fixture.commit(message);
+}
+
+/// Merge the branch into main without a fast-forward, with the message.
+fn merge(fixture: &Fixture, branch: &str, message: &str) {
+    fixture.git(&["switch", "-q", "main"]);
+    let output = fixture.git(&["merge", "-q", "--no-ff", "-m", message, branch]);
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
+/// `revision-due` on the fixture as the README's release names it: its exit and its report.
+fn revision_due_at(fixture: &Fixture, release: &str) -> (Option<i32>, String) {
+    fixture.write(
+        "README.md",
+        &format!("# Fixture\n\n- **Template release:** {release}\n"),
+    );
+    let output = fixture.nuc(&["sense", "revision-due"]);
+    (code(&output), stdout(&output))
+}
+
+/// The first line of a report that is not due.
+fn not_due(count: u32, of: u32) -> String {
+    format!(
+        "Design revision sensor: {count} of {of} changes outside docs/ since 2026-01-01 — not yet due.\n"
+    )
+}
+
+/// From v0.13.0, the count leaves out the changes of a spec closed after two ticket branches'
+/// merges, a pull request's and git's, and names the spec, as the bash of that release reports
+/// it, the directories only what it counts; v0.12.3 counts every change.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
+    let fixture = planned("sense-revision-closed", 2, &["s1"]);
+    fixture.git(&["switch", "-q", "-c", "ticket/s1/01-a"]);
+    change(&fixture, "work", &["src/a.rs", "-docs/plan/s1/01-a.md"]);
+    merge(
+        &fixture,
+        "ticket/s1/01-a",
+        "Merge pull request #1 from o/ticket/s1/01-a",
+    );
+    fixture.git(&["switch", "-q", "-c", "ticket/s1/02-b"]);
+    change(&fixture, "work", &["lib/b.rs"]);
+    merge(&fixture, "ticket/s1/02-b", "Merge branch 'ticket/s1/02-b'");
+    change(&fixture, "other", &["tools/t"]);
+    change(&fixture, "close", &["src/c.rs", "-docs/plan/s1/spec.md"]);
+    change(&fixture, "after", &["src/d.rs"]);
+    let due = "Design revision sensor: {n} changes outside docs/ since 2026-01-01, due after 2 — DUE: \
+               run the design-revision skill over the directories they touched, then move the line \
+               (NUC-design-is-revised §5).\n";
+    let left = "  3 changes of the closed spec s1 are left out: the spec's revision surveyed them \
+                (NUC-design-is-revised §4).\n";
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&fixture, release),
+            (
+                Some(0),
+                format!(
+                    "{}{left}  - tools/ (1 change)\n  - src/ (1 change)\n",
+                    due.replace("{n}", "2")
+                )
+            ),
+            "{release}"
+        );
+    }
+    assert_eq!(
+        revision_due_at(&fixture, "v0.12.3"),
+        (
+            Some(0),
+            format!(
+                "{}  - src/ (3 changes)\n  - tools/ (1 change)\n  - lib/ (1 change)\n",
+                due.replace("{n}", "5")
+            )
+        )
+    );
+}
+
+/// Of four closed specs, the report names the three it met first, newest first, and the number of
+/// the rest, as the bash does.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
+    let fixture = planned("sense-revision-many", 9, &["s1", "s2", "s3", "s4"]);
+    for spec in ["s1", "s2", "s3", "s4"] {
+        change(
+            &fixture,
+            &format!("ticket 01 of {spec}"),
+            &[&format!("src/{spec}.rs")],
+        );
+        change(
+            &fixture,
+            &format!("close {spec}"),
+            &[&format!("-docs/plan/{spec}/spec.md")],
+        );
+    }
+    change(&fixture, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&fixture, "v0.13.1"),
+        (
+            Some(0),
+            format!(
+                "{}  4 changes of the closed specs s4, s3, s2 and 1 more are left out: each spec's \
+                 revision surveyed them (NUC-design-is-revised §4).\n",
+                not_due(1, 9)
+            )
+        )
+    );
+}
+
+/// A closing merge whose range also carries a change whose message names a ticket of the open spec
+/// s2: from v0.13.1, s1 leaves out only its own change, as the bash of that release does; at
+/// v0.13.0, every change the merge brings in, as the bash of v0.13.0 does.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1() {
+    let fixture = planned("sense-revision-gathered", 9, &["s1", "s2"]);
+    fixture.git(&["switch", "-q", "-c", "revise"]);
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    change(&fixture, "ticket 01 of s2", &["src/a.rs"]);
+    change(&fixture, "survey", &["src/b.rs"]);
+    merge(
+        &fixture,
+        "revise",
+        "Merge pull request #5 from o/docs/revise",
+    );
+    change(&fixture, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&fixture, "v0.13.1"),
+        (
+            Some(0),
+            format!(
+                "{}  1 change of the closed spec s1 is left out: the spec's revision surveyed it \
+                 (NUC-design-is-revised §4).\n",
+                not_due(2, 9)
+            )
+        )
+    );
+    assert_eq!(
+        revision_due_at(&fixture, "v0.13.0"),
+        (
+            Some(0),
+            format!(
+                "{}  2 changes of the closed spec s1 are left out: the spec's revision surveyed \
+                 them (NUC-design-is-revised §4).\n",
+                not_due(1, 9)
+            )
+        )
+    );
+}
+
+/// A change whose message names a ticket of a closed spec, or the spec, as a word of its own,
+/// across a wrapped line too, is left out as the bash leaves it out; one that names it inside
+/// another word, on either side, counts.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
+    let fixture = planned("sense-revision-named", 9, &["s1"]);
+    change(&fixture, "ticket 03 of s1", &["src/a.rs"]);
+    change(&fixture, "Tickets 01, 02, and 03 of s1.", &["src/b.rs"]);
+    change(&fixture, "the revision of spec s1", &["src/c.rs"]);
+    change(
+        &fixture,
+        "land a\n\nLands ticket 01 of\ns1, wrapped.",
+        &["src/d.rs"],
+    );
+    change(&fixture, "cites NUC-s1", &["src/e.rs"]);
+    change(&fixture, "spec s1x and tickets 01 of s1-two", &["src/f.rs"]);
+    change(&fixture, "NUC-spec s1", &["src/g.rs"]);
+    change(&fixture, "xticket 01 of s1", &["src/h.rs"]);
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&fixture, release),
+            (
+                Some(0),
+                format!(
+                    "{}  4 changes of the closed spec s1 are left out: the spec's revision surveyed \
+                     them (NUC-design-is-revised §4).\n",
+                    not_due(4, 9)
+                )
+            ),
+            "{release}"
+        );
+    }
+}
+
+/// The line that the closed spec of a report leaves its changes out, one change or several.
+fn left_line(n: u32, spec: &str) -> String {
+    let (s, is, them) = if n == 1 {
+        ("", "is", "it")
+    } else {
+        ("s", "are", "them")
+    };
+    format!(
+        "  {n} change{s} of the closed spec {spec} {is} left out: the spec's revision surveyed \
+         {them} (NUC-design-is-revised §4).\n"
+    )
+}
+
+/// A spec closed on a side branch before the date was set there covers no change of the count,
+/// though the merge of that branch holds it: a change on main that names the spec counts, as the
+/// bash's skip of a spec closed before the line has it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_skips_a_spec_closed_before_the_line() {
+    let fixture = Fixture::project("sense-revision-before", CONFIG, README);
+    fixture.write("docs/plan/s1/spec.md", "x\n");
+    fixture.commit("plan");
+    fixture.git(&["switch", "-q", "-c", "side"]);
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    fixture.write(
+        "docs/ARCHITECTURE.md",
+        "# A\n\n**Last design revision:** 2026-01-01, due after 9 changes.\n",
+    );
+    fixture.commit("revision");
+    fixture.git(&["switch", "-q", "main"]);
+    change(&fixture, "ticket 01 of s1", &["src/a.rs"]);
+    merge(&fixture, "side", "Merge branch 'side'");
+    change(&fixture, "other", &["src/b.rs"]);
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&fixture, release),
+            (Some(0), not_due(2, 9)),
+            "{release}"
+        );
+    }
+}
+
+/// The closing merge is the innermost merge whose range holds the closing commit, and a merge of a
+/// `feat/` branch gives its spec none of its range: the bash's readings of the closing merge.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
+    // A branch that closes s1 merged into another, which a pull request merges into main: the
+    // other branch's own change counts.
+    let nested = planned("sense-revision-innermost", 9, &["s1"]);
+    nested.git(&["switch", "-q", "-c", "revise"]);
+    change(&nested, "survey", &["src/a.rs"]);
+    change(&nested, "close", &["-docs/plan/s1/spec.md"]);
+    nested.git(&["switch", "-q", "main"]);
+    nested.git(&["switch", "-q", "-c", "outer"]);
+    change(&nested, "outer work", &["src/b.rs"]);
+    let output = nested.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge branch 'revise' into outer",
+        "revise",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    merge(&nested, "outer", "Merge pull request #2 from o/outer");
+    change(&nested, "other", &["tools/t"]);
+    // A feat/ branch that closes s1: its change that no other reading gives to s1 counts.
+    let feat = planned("sense-revision-feat", 9, &["s1"]);
+    feat.git(&["switch", "-q", "-c", "feat/x"]);
+    change(&feat, "survey", &["src/a.rs"]);
+    change(&feat, "close", &["-docs/plan/s1/spec.md"]);
+    merge(&feat, "feat/x", "Merge pull request #3 from o/feat/x");
+    change(&feat, "other", &["tools/t"]);
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&nested, release),
+            (Some(0), format!("{}{}", not_due(2, 9), left_line(1, "s1"))),
+            "{release}"
+        );
+        assert_eq!(
+            revision_due_at(&feat, release),
+            (Some(0), not_due(2, 9)),
+            "{release}"
+        );
+    }
+}
+
+/// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
+/// commit, so a later change that names it counts; and a change two closed specs cover stays with
+/// the spec that took it first, the one closed last, which alone is named.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change() {
+    let bound = planned("sense-revision-bound", 9, &["s1"]);
+    change(&bound, "ticket 01 of s1", &["src/a.rs"]);
+    change(&bound, "close", &["-docs/plan/s1/spec.md"]);
+    change(&bound, "a fix to ticket 01 of s1", &["src/b.rs"]);
+    let shared = planned("sense-revision-shared", 9, &["s1", "s2"]);
+    change(
+        &shared,
+        "ticket 01 of s1 and ticket 01 of s2",
+        &["src/a.rs"],
+    );
+    change(&shared, "close s1", &["-docs/plan/s1/spec.md"]);
+    change(&shared, "close s2", &["-docs/plan/s2/spec.md"]);
+    change(&shared, "other", &["tools/t"]);
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&bound, release),
+            (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s1"))),
+            "{release}"
+        );
+        assert_eq!(
+            revision_due_at(&shared, release),
+            (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s2"))),
+            "{release}"
+        );
+    }
+}
+
+/// A plan of the specs, whose branch `revise` changes `src/x.rs` and deletes the file of the
+/// plan directory `other` given, then closes `spec`, merged into main by a pull request.
+fn gathered(name: &str, specs: &[&str], spec: &str, other_file: &str) -> Fixture {
+    let fixture = planned(name, 9, specs);
+    fixture.git(&["switch", "-q", "-c", "revise"]);
+    change(&fixture, "work", &["src/x.rs", &format!("-{other_file}")]);
+    change(&fixture, "close", &[&format!("-docs/plan/{spec}/spec.md")]);
+    merge(&fixture, "revise", "Merge pull request #2 from o/revise");
+    change(&fixture, "other", &["tools/t"]);
+    fixture
+}
+
+/// From v0.13.1, a commit the closing merge of s1 brings in that deletes a file of the spec s2 is
+/// s2's, and counts while s2 is open; at v0.13.0 s1 takes it. awk compares the two names as
+/// numbers where both are, so `01` is the spec `1` itself and its deletion stays with `1`.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_leaves_a_deletion_of_another_spec_to_it_from_v0_13_1() {
+    let named = gathered(
+        "sense-revision-elsewhere",
+        &["s1", "s2"],
+        "s1",
+        "docs/plan/s2/01-a.md",
+    );
+    assert_eq!(revision_due_at(&named, "v0.13.1"), (Some(0), not_due(2, 9)));
+    assert_eq!(
+        revision_due_at(&named, "v0.13.0"),
+        (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s1")))
+    );
+    let numbered = gathered(
+        "sense-revision-numbered",
+        &["1", "01"],
+        "1",
+        "docs/plan/01/01-a.md",
+    );
+    for release in ["v0.13.0", "v0.13.1"] {
+        assert_eq!(
+            revision_due_at(&numbered, release),
+            (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1"))),
+            "{release}"
+        );
+    }
+}
+
+/// From v0.13.1, two spec names that awks compare otherwise, a decimal form past the range of a
+/// double, which mawk reads as text, are not decided; a name that only starts like a number, such
+/// as `infra`, compares as text, as every awk has it; and a plan directory that never held a
+/// `spec.md` is no spec, whatever its name.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
+    let huge = gathered(
+        "sense-revision-huge",
+        &["1e999", "2e999"],
+        "1e999",
+        "docs/plan/2e999/01-a.md",
+    );
+    huge.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.13.1\n",
+    );
+    let output = huge.nuc(&["sense", "revision-due"]);
+    assert_eq!(code(&output), Some(2));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[sense/revision-due:git]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        revision_due_at(&huge, "v0.13.0"),
+        (
+            Some(0),
+            format!("{}{}", not_due(1, 9), left_line(1, "1e999"))
+        )
+    );
+    let word = gathered(
+        "sense-revision-infra",
+        &["01", "infra"],
+        "01",
+        "docs/plan/infra/01-a.md",
+    );
+    assert_eq!(revision_due_at(&word, "v0.13.1"), (Some(0), not_due(2, 9)));
+    let notes = planned("sense-revision-notes", 9, &["1"]);
+    notes.write("docs/plan/0x1/notes.md", "x\n");
+    notes.commit("notes");
+    notes.git(&["switch", "-q", "-c", "revise"]);
+    change(&notes, "work", &["src/x.rs", "-docs/plan/0x1/notes.md"]);
+    change(&notes, "close", &["-docs/plan/1/spec.md"]);
+    merge(&notes, "revise", "Merge pull request #2 from o/revise");
+    change(&notes, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&notes, "v0.13.1"),
+        (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1")))
+    );
+}
+
+/// From v0.13.1, the commits the merge of a ticket branch of the open spec s2 brings in are s2's,
+/// though the same merge closes s1, so they count; at v0.13.0 s1 takes every one of them.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it_from_v0_13_1() {
+    let fixture = planned("sense-revision-ticket-elsewhere", 9, &["s1", "s2"]);
+    fixture.git(&["switch", "-q", "-c", "ticket/s2/01-a"]);
+    change(&fixture, "survey", &["src/survey.rs"]);
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    change(&fixture, "work", &["src/a.rs"]);
+    change(&fixture, "land", &["-docs/plan/s2/01-a.md"]);
+    change(&fixture, "more, ticket 02 of s2", &["src/b.rs"]);
+    merge(
+        &fixture,
+        "ticket/s2/01-a",
+        "Merge pull request #4 from o/ticket/s2/01-a",
+    );
+    change(&fixture, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&fixture, "v0.13.1"),
+        (Some(0), not_due(4, 9))
+    );
+    assert_eq!(
+        revision_due_at(&fixture, "v0.13.0"),
+        (Some(0), format!("{}{}", not_due(1, 9), left_line(3, "s1")))
+    );
+}
+
 /// The diffs `git log -G` reads to find the commit that set the date run no textconv driver the
 /// repository names (Q-7). A canary: the driver sits on a path the `log -G` of the overview does
 /// not read, so the test fails on no flag of nuc's taken away, which the stand-in test of
@@ -1357,6 +1824,223 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
             stderr(&output)
         );
     }
+}
+
+/// A project ADR whose header holds the status, and whose Decision the paragraph.
+fn status_adr(status: &str, paragraph: &str) -> String {
+    format!("# FIX-rule-x: X\n\n- **Status:** {status}\n\n## Decision\n\n{paragraph}\n")
+}
+
+/// `plain-rules` on `main..work` of the fixture, as the README's release names it: its exit, and
+/// its report without the range, which names the commits.
+fn plain_rules_at(fixture: &Fixture, release: &str) -> (Option<i32>, String) {
+    fixture.write(
+        "README.md",
+        &format!("# Fixture\n\n- **Template release:** {release}\n"),
+    );
+    let output = fixture.nuc(&["sense", "plain-rules", "--require", "main", "work"]);
+    let report = stdout(&output);
+    let (_, rest) = report.split_once("): ").expect("a range");
+    (code(&output), rest.to_owned())
+}
+
+/// From v0.13.0, `plain-rules --require` fails on a sentence of 26 words in a project ADR that is
+/// proposed at the change, at its base, or at one commit of the range only, as the bash of that
+/// release reports it; v0.12.3 reports it and exits 0. An ADR accepted throughout is reported only.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr_from_v0_13_0() {
+    let long = "The session that reads this rule before it starts work must find every word of it \
+                in the glossary and must also know who acts here.";
+    assert_eq!(long.split_whitespace().count(), 26);
+    let found = "1 to read on the lines the change adds to the rules (AGENTS.md section 4):\n  \
+                 - docs/adr/FIX-rule-x.md:7: a sentence of 26 words";
+    let fails = format!(
+        "{found} (fails) [rules/long-sentence:words]\nPlain rules sensor: 1 of them fail: a soft \
+         modal verb or an avoided word in a project ADR, or a long sentence in a proposed one \
+         (NUC-documents-are-fixed §5).\n"
+    );
+    let reported = format!("{found} [rules/long-sentence:words]\n");
+    // Each history: the status at the base, then the status of each commit of the branch, every
+    // commit adding the sentence, and whether --require fails.
+    let histories: [(&str, &str, &[&str], bool); 4] = [
+        (
+            "proposed at the change",
+            "🟢 accepted",
+            &["🟡 proposed"],
+            true,
+        ),
+        (
+            "proposed at the base",
+            "🟡 proposed",
+            &["🟢 accepted"],
+            true,
+        ),
+        (
+            "proposed at one commit",
+            "🟢 accepted",
+            &["🟡 proposed", "🟢 accepted"],
+            true,
+        ),
+        (
+            "accepted throughout",
+            "🟢 accepted",
+            &["🟢 accepted"],
+            false,
+        ),
+    ];
+    for (name, at_base, commits, proposed) in histories {
+        let fixture = Fixture::project("sense-plain-rules-proposed", CONFIG, README);
+        fixture.write(
+            "docs/adr/FIX-rule-x.md",
+            &status_adr(at_base, "The human decides."),
+        );
+        fixture.commit("base");
+        fixture.git(&["switch", "-q", "-c", "work"]);
+        for status in commits {
+            fixture.write("docs/adr/FIX-rule-x.md", &status_adr(status, long));
+            fixture.commit(status);
+        }
+        let (exit, report) = plain_rules_at(&fixture, "v0.13.0");
+        if proposed {
+            assert_eq!((exit, report), (Some(1), fails.clone()), "{name}");
+        } else {
+            assert_eq!((exit, report), (Some(0), reported.clone()), "{name}");
+        }
+        let (exit, report) = plain_rules_at(&fixture, "v0.12.3");
+        assert_eq!((exit, report), (Some(0), reported.clone()), "{name}");
+    }
+}
+
+/// From v0.13.0, `binding-adrs` lists, whatever paths the run asks about, each path of a
+/// predecessor's *Applies to* that a proposed successor drops, as the bash of that release
+/// reports it, the *Supersedes* field read with its continuation line, and a symbolic link at a
+/// commit no successor; v0.12.3 lists none.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
+    let fixture = Fixture::project("sense-binding-adrs-drops", CONFIG, README);
+    fixture.write(
+        "docs/adr/README.md",
+        "# ADRs\n\n## Categories\n\n- **FIX** — fixtures.\n",
+    );
+    fixture.write(
+        "docs/adr/FIX-a-rule.md",
+        "# FIX-a-rule: A\n\n- **Status:** 🟢 accepted\n- **Applies to:** `src/a.rs`, `src/b.rs`, \
+         `tools/`, and `docs/x/y.md`\n\n## Decision\n\nD.\n",
+    );
+    fixture.write(
+        "docs/adr/FIX-b-rule.md",
+        "# FIX-b-rule: B\n\n- **Status:** 🟢 accepted\n- **Applies to:** `a` or `b c`\n\n\
+         ## Decision\n\nD.\n",
+    );
+    fixture.write(
+        "docs/adr/FIX-c-rule.md",
+        "# FIX-c-rule: C\n\n- **Status:** 🟡 proposed\n- **Applies to:** `src/a.rs` and \
+         `docs/x/`\n- **Supersedes:** [FIX-a-rule](FIX-a-rule.md), and\n  FIX-b-rule\n\n\
+         ## Decision\n\nD.\n",
+    );
+    fixture.commit("record");
+    fixture.git(&["switch", "-q", "-c", "work"]);
+    fixture.write("zzz", "x\n");
+    fixture.git(&["add", "-A"]);
+    // A symbolic link whose target text is a proposed successor: `git grep` reads no link at a
+    // commit, so it drops nothing.
+    let target = "# L\n\n- **Status:** 🟡 proposed\n- **Applies to:** `x`\n\
+                  - **Supersedes:** FIX-a-rule\n";
+    let blob = fixture.git_with_input(&["hash-object", "-w", "--stdin"], target.as_bytes());
+    let blob = stdout(&blob);
+    let entry = format!("120000,{},docs/adr/FIX-l-link.md", blob.trim_end());
+    fixture.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    fixture.git(&["commit", "-q", "-m", "work"]);
+    let drops = "\nPaths a proposed ADR drops from the Applies to of an ADR it supersedes; judge \
+                 each drop:\n  \
+                 - src/b.rs — in the Applies to of FIX-a-rule, not of its successor FIX-c-rule\n  \
+                 - tools/ — in the Applies to of FIX-a-rule, not of its successor FIX-c-rule\n  \
+                 - a — in the Applies to of FIX-b-rule, not of its successor FIX-c-rule\n";
+    let found = "no ADR in force names one of them. Read the index for the ADRs whose Applies to \
+                 is prose.\n";
+    for (release, args) in [
+        ("v0.13.0", &["--path", "zzz"][..]),
+        ("v0.13.0", &["main", "work"][..]),
+        ("v0.12.3", &["--path", "zzz"][..]),
+    ] {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
+        let output = fixture.nuc(&[&["sense", "binding-adrs"][..], args].concat());
+        assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
+        let report = stdout(&output);
+        let (_, rest) = report.split_once("; ").expect("a count of paths");
+        let expected = if release == "v0.13.0" {
+            format!("{found}{drops}")
+        } else {
+            found.to_owned()
+        };
+        assert_eq!(rest, expected, "{release} {args:?}");
+    }
+    // A head that names no commit leaves nothing to compare, and the bash's git reads nothing
+    // at it.
+    let zero = "0".repeat(40);
+    let output = fixture.nuc(&["sense", "binding-adrs", &zero, "nosuch"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n"
+    );
+}
+
+/// From v0.13.1, `binding-adrs --sections` prints the *Applies to* of an ADR in force where a word
+/// stands outside its code spans and the commas, `and`, and `or` of a list, as the bash of that
+/// release reads it: one wrapped over several lines, whose first line holds paths alone, and a
+/// list joined by `or` are no longer printed; prose on the first line still is, whole. v0.13.0
+/// prints all three, as before.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn binding_adrs_sections_print_prose_by_its_words_from_v0_13_1() {
+    let fixture = Fixture::project("sense-binding-adrs-prose", CONFIG, README);
+    let adr = |id: &str, applies: &str| {
+        fixture.write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: X\n\n- **Status:** 🟢 accepted\n- **Applies to:** {applies}\n\n\
+                 ## Decision\n\nD.\n\n## Enforcement\n\nE.\n"
+            ),
+        );
+    };
+    adr(
+        "FIX-a-rule",
+        "`src/a.rs`, `src/b.rs`, and\n  the `plan-feature` skill",
+    );
+    adr("FIX-b-rule", "`a.sh` or `b.sh`");
+    adr("FIX-c-rule", "the code under `src/`, and `README.md`");
+    fixture.commit("record");
+    let rows = |release: &str| {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
+        let output = fixture.nuc(&["sense", "binding-adrs", "--sections", "--path", "zzz"]);
+        assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
+        stdout(&output)
+            .lines()
+            .filter(|line| line.starts_with("  - "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows("v0.13.0"),
+        [
+            "  - FIX-a-rule: `src/a.rs`, `src/b.rs`, and",
+            "  - FIX-b-rule: `a.sh` or `b.sh`",
+            "  - FIX-c-rule: the code under `src/`, and `README.md`",
+        ]
+    );
+    assert_eq!(
+        rows("v0.13.1"),
+        ["  - FIX-c-rule: the code under `src/`, and `README.md`"]
+    );
 }
 
 /// A partial clone's lazy fetch of an object it lacks starts no transport, so that no command the
@@ -2565,6 +3249,784 @@ fn review_binding_reads_a_hand_off_named_outside_the_repository() {
             stderr(&output)
         );
     }
+}
+
+/// The short hash git gives the revision in the fixture.
+fn short(fixture: &Fixture, rev: &str) -> String {
+    support::stdout(&fixture.git(&["rev-parse", "--short", rev]))
+        .trim_end()
+        .to_owned()
+}
+
+/// The full hash git gives the revision in the fixture.
+fn full(fixture: &Fixture, rev: &str) -> String {
+    support::stdout(&fixture.git(&["rev-parse", rev]))
+        .trim_end()
+        .to_owned()
+}
+
+/// A project of the release on main, with the pull request template where one is given, and the
+/// branch feature checked out.
+fn review_project(name: &str, release: &str, template: Option<&str>) -> Fixture {
+    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project(name, CONFIG, &readme);
+    if let Some(template) = template {
+        fixture.write(".github/PULL_REQUEST_TEMPLATE.md", template);
+        fixture.commit("template");
+    }
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture
+}
+
+/// `review-binding --hand-off h.md` with the hand-off as given, on the release the README names:
+/// its exit and its report.
+fn review_binding_at(fixture: &Fixture, release: &str, hand_off: &str) -> (Option<i32>, String) {
+    fixture.write(
+        "README.md",
+        &format!("# Fixture\n\n- **Template release:** {release}\n"),
+    );
+    fixture.write("h.md", hand_off);
+    let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "h.md"]);
+    (code(&output), stdout(&output))
+}
+
+/// A branch folded after its review, a commit and its fixup joined on the same base into one
+/// commit of the same tree: from v0.13.0, the hand-off that names the fold on a `Folded from:`
+/// item with the reviewed tree and base binds the review at the new head, in the clone that folded
+/// it and in one that no longer holds the folded head, as the bash of v0.13.0 reports it; v0.12.3
+/// reads the line as no fold.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_keeps_the_review_of_a_fold_from_v0_13_0() {
+    let fixture = review_project("sense-review-fold", "v0.13.0", None);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    fixture.write("src/a.py", "a\nb\n");
+    fixture.commit("fixup! work");
+    let folded = full(&fixture, "HEAD");
+    let tree = full(&fixture, "HEAD^{tree}");
+    let base = full(&fixture, "main");
+    fixture.git(&["reset", "-q", "--soft", "main"]);
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let hand_off =
+        format!("- Reviewed at: {head}\n- Folded from: {folded}, tree {tree}, base {base}\n");
+    let kept = format!(
+        "Review binding sensor: the hand-off was reviewed at {} and binds at the head, {head}, by \
+         a fold of the same tree on the same base, which covers the 1 commit since {}.\n",
+        &folded[..7],
+        &base[..7]
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &hand_off),
+        (Some(0), kept.clone())
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.12.3", &hand_off),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
+                 covers the 1 commit since {}.\n",
+                &base[..7]
+            )
+        )
+    );
+    fixture.git(&["reflog", "expire", "--expire=now", "--all"]);
+    fixture.git(&["gc", "-q", "--prune=now"]);
+    let held = fixture.git_with_input(&["cat-file", "--batch-check"], folded.as_bytes());
+    assert_eq!(
+        stdout(&held),
+        format!("{folded} missing\n"),
+        "the folded head is still held"
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &hand_off),
+        (Some(0), kept)
+    );
+}
+
+/// From v0.13.0, a fold binds nothing where the head's tree or base differs from the recorded
+/// ones: the diff of the trees is shown where the recorded tree is in the clone, and a head
+/// without a merge base with the base stands on nothing, as the bash of v0.13.0 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_holds_a_fold_to_the_head_s_tree_and_base_from_v0_13_0() {
+    let fixture = review_project("sense-review-fold-tree", "v0.13.0", None);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let base = full(&fixture, "main");
+    let tree = full(&fixture, "main^{tree}");
+    let bound = format!(
+        "Review binding sensor: 1 commit since {}, bound only by the hand-off; 1 finding below.\n  \
+         - the hand-off: the fold from abcdef0 ",
+        &base[..7]
+    );
+    let (exit, report) = review_binding_at(
+        &fixture,
+        "v0.13.0",
+        &format!("- Reviewed at: {head}\n- Folded from: abcdef0, tree {tree}, base {base}\n"),
+    );
+    assert_eq!(exit, Some(0));
+    assert_eq!(
+        report,
+        format!(
+            "{bound}recorded the tree {}, but the head has the tree {}: the change is \
+             unreviewed:\n    src/a.py | 1 +\n    1 file changed, 1 insertion(+)\n",
+            &tree[..7],
+            short(&fixture, "HEAD^{tree}")
+        )
+    );
+    // A history apart from main, which carries the files nuc reads.
+    fixture.git(&["switch", "-q", "--orphan", "apart"]);
+    fixture.write("nuc.toml", CONFIG);
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.13.0\n",
+    );
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("apart");
+    let head = full(&fixture, "HEAD");
+    fixture.write(
+        "h.md",
+        &format!(
+            "- Reviewed at: {head}\n- Folded from: abcdef0, tree {}, base {base}\n",
+            full(&fixture, "HEAD^{tree}")
+        ),
+    );
+    let output = fixture.nuc(&[
+        "sense",
+        "review-binding",
+        "--hand-off",
+        "h.md",
+        "main",
+        "apart",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "Review binding sensor: 1 commit since {}, bound only by the hand-off; 1 finding \
+             below.\n  - the hand-off: the fold from abcdef0 recorded the base {}, but the head \
+             stands on : the base moved, and the review binds nothing\n",
+            &base[..7],
+            &base[..7]
+        )
+    );
+}
+
+/// From v0.13.0, a `Reviewed at:` line that continues a paragraph is no field and binds nothing;
+/// v0.12.3 binds it as before, as the bash of each release reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_binds_a_reviewed_at_only_as_a_field_from_v0_13_0() {
+    let fixture = review_project("sense-review-prose", "v0.13.0", None);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let base = short(&fixture, "main");
+    let hand_off = format!("A sentence that wraps\nReviewed at: {head} by accident.\n");
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &hand_off),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 1 commit since {base}, bound only by the hand-off; 1 \
+                 finding below.\n  - the hand-off: no 'Reviewed at:' commit in its message — the \
+                 review is bound to nothing\n"
+            )
+        )
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.12.3", &hand_off),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
+                 covers the 1 commit since {base}.\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.0, the report lists each heading and field of the pull request template the hand-off
+/// lacks: a field inside an HTML comment of the hand-off counts as absent, and a `<!--` in inline
+/// code cuts nothing after it, as the bash's one cutter decides; v0.12.3 asks for none.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_lists_what_the_hand_off_lacks_of_the_template_from_v0_13_0() {
+    let template =
+        "<!-- The hand-off. -->\n## Summary\n\n- Tests:\n\n## Review\n\n- Reviewed at:\n";
+    let fixture = review_project("sense-review-template", "v0.13.0", Some(template));
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let base = short(&fixture, "main");
+    let at_head = format!(
+        "Review binding sensor: the hand-off was reviewed at the head, {head}, which covers the 1 \
+         commit since {base}"
+    );
+    let hand_off = format!("## Review\n\n- Tests: none\n- Reviewed at: {head}\n");
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &hand_off),
+        (
+            Some(0),
+            format!(
+                "{at_head}; 1 finding below.\n  - the hand-off lacks 1 heading or field of \
+                 .github/PULL_REQUEST_TEMPLATE.md:\n    ## Summary\n"
+            )
+        )
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.12.3", &hand_off),
+        (Some(0), format!("{at_head}.\n"))
+    );
+    let hand_off = format!(
+        "## Summary\n\nQuote `<!--` here.\n\n<!--\n- Tests: none\n-->\n## Review\n\n- Reviewed \
+         at: {head}\n"
+    );
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &hand_off),
+        (
+            Some(0),
+            format!(
+                "{at_head}; 1 finding below.\n  - the hand-off lacks 1 heading or field of \
+                 .github/PULL_REQUEST_TEMPLATE.md:\n    - Tests:\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.0, the template is read as `-f` finds it, through the tree: a directory is none, and
+/// one whose link leads outside the repository is not decided; a hand-off or a template with a NUL
+/// byte, which the awks do not all read alike, is not decided either.
+/// Verifies: API-reads-outside-without-repo-links
+#[cfg(unix)]
+#[test]
+fn review_binding_reads_the_template_through_the_tree_from_v0_13_0() {
+    let fixture = review_project("sense-review-template-read", "v0.13.0", None);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let hand_off = format!("- Reviewed at: {head}\n");
+    std::fs::create_dir_all(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md"))
+        .expect("a directory");
+    let (exit, report) = review_binding_at(&fixture, "v0.13.0", &hand_off);
+    assert_eq!(exit, Some(0));
+    assert!(
+        report.ends_with(&format!("since {}.\n", short(&fixture, "main"))),
+        "{report}"
+    );
+    std::fs::remove_dir(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md")).expect("removed");
+    let outside = Fixture::new("sense-review-template-outside");
+    outside.write("t.md", "## Outside\n");
+    std::os::unix::fs::symlink(
+        outside.root().join("t.md"),
+        fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md"),
+    )
+    .expect("a link");
+    let refused = |fixture: &Fixture, hand_off: &str| {
+        fixture.write("h.md", hand_off);
+        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "h.md"]);
+        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+        assert_eq!(stdout(&output), "");
+        assert!(
+            stderr(&output)
+                .trim_end()
+                .ends_with("[sense/review-binding:file]"),
+            "{}",
+            stderr(&output)
+        );
+    };
+    refused(&fixture, &hand_off);
+    std::fs::remove_file(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md")).expect("removed");
+    refused(&fixture, &format!("- Reviewed at: {head}\0\n"));
+    fixture.write(".github/PULL_REQUEST_TEMPLATE.md", "## A\0\n");
+    refused(&fixture, &hand_off);
+}
+
+/// `review-binding` with the arguments, on the release the fixture's README names: its exit and
+/// its report.
+fn review_binding_with(fixture: &Fixture, args: &[&str]) -> (Option<i32>, String) {
+    let mut all = vec!["sense", "review-binding"];
+    all.extend(args);
+    let output = fixture.nuc(&all);
+    (code(&output), stdout(&output))
+}
+
+/// An empty hand-off commit at the head with the trailers.
+fn hand_off_commit(fixture: &Fixture, message: &str, trailers: &[String]) {
+    let mut args = vec!["commit", "-q", "--allow-empty", "-m", message];
+    for trailer in trailers {
+        args.extend(["--trailer", trailer]);
+    }
+    fixture.git(&args);
+}
+
+/// The trailers of a hand-off commit that reviewed the revision: its tree and its merge base with
+/// main.
+fn reviewed(fixture: &Fixture, rev: &str) -> Vec<String> {
+    let base = support::stdout(&fixture.git(&["merge-base", rev, "main"]))
+        .trim_end()
+        .to_owned();
+    vec![
+        format!(
+            "Reviewed-tree: {}",
+            full(fixture, &format!("{rev}^{{tree}}"))
+        ),
+        format!("Reviewed-base: {base}"),
+    ]
+}
+
+/// From v0.13.1, the hand-off is a commit: without one, only one binds the commits; the newest
+/// commit with the trailers `Reviewed-tree:` and `Reviewed-base:` that name the head's tree and
+/// base binds the review, its values read in any case, in backticks, and as a prefix of the hash,
+/// as the bash of v0.13.1 reports it; v0.13.0 reads no hand-off commit.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!("Review binding sensor: no commit since {base} — nothing to read.\n")
+        )
+    );
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("first");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("second");
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 2 commits since {base}, bound only by a hand-off commit \
+                 with the trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5).\n"
+            )
+        )
+    );
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): the hand-off",
+        &reviewed(&fixture, "HEAD"),
+    );
+    let binds = |fixture: &Fixture| {
+        let head = short(fixture, "HEAD");
+        format!(
+            "Review binding sensor: the hand-off commit {head} binds the review at the head, \
+             {head}, which covers the 3 commits since {base}.\n"
+        )
+    };
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (Some(0), binds(&fixture))
+    );
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.13.0\n",
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 3 commits since {base}, bound only by a hand-off: name \
+                 the pull request's description with --hand-off <file>.\n"
+            )
+        )
+    );
+    fixture.git(&["checkout", "-q", "--", "README.md"]);
+    let tree = full(&fixture, "HEAD^{tree}").to_ascii_uppercase();
+    let at = full(&fixture, "main").to_ascii_uppercase();
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): cased",
+        &[
+            format!("Reviewed-tree: `{}`", &tree[..9]),
+            format!("Reviewed-base: ` {at} `"),
+        ],
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (Some(0), binds(&fixture))
+    );
+}
+
+/// From v0.13.1, the commits that change the tree after the newest one with the reviewed tree are
+/// listed, before the hand-off commit and after it, with their diff; a fold that keeps the tree
+/// and the base keeps the review, as the bash of v0.13.1 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-after", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    let seen = short(&fixture, "HEAD");
+    let trailers = reviewed(&fixture, "HEAD");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("fix one");
+    let fix = short(&fixture, "HEAD");
+    hand_off_commit(&fixture, "docs(handoff): the hand-off", &trailers);
+    let hand_off = short(&fixture, "HEAD");
+    fixture.write("src/c.py", "c\n");
+    fixture.commit("after the hand-off");
+    let after = short(&fixture, "HEAD");
+    let mut stat = String::new();
+    for line in support::stdout(&fixture.git(&["diff", "--stat", &seen, "HEAD"])).lines() {
+        stat.push_str(&format!("\n   {line}"));
+    }
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 4 commits since {base}, bound only by the hand-off commit \
+                 {hand_off}; 1 finding below.\n  - the hand-off commit {hand_off}: the review saw \
+                 {seen}; these commits change the tree after it, unreviewed:\n    {fix} fix one\n    \
+                 {after} after the hand-off{stat}\n"
+            )
+        )
+    );
+    // The fold: the commits of the review joined into one of the same tree on the same base, and
+    // the hand-off commit picked onto it.
+    fixture.git(&["reset", "-q", "--hard", &seen]);
+    fixture.git(&["reset", "-q", "--soft", "main"]);
+    fixture.commit("feat: one topic");
+    hand_off_commit(&fixture, "docs(handoff): the hand-off", &trailers);
+    let head = short(&fixture, "HEAD");
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: the hand-off commit {head} binds the review at the head, \
+                 {head}, which covers the 2 commits since {base}.\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.1, a hand-off commit binds nothing where it changes a file, where a trailer names no
+/// hash, or where no commit since the base has the tree it names, as the bash of v0.13.1 reports
+/// it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names_no_hash() {
+    let fixture = review_project("sense-review-commit-nothing", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    let trailers = reviewed(&fixture, "HEAD");
+    let nothing = |finding: &str| {
+        let head = short(&fixture, "HEAD");
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 2 commits since {base}, bound only by the hand-off commit \
+                 {head}; 1 finding below.\n  - the hand-off commit {head}{finding}\n"
+            ),
+        )
+    };
+    fixture.write("src/b.py", "b\n");
+    fixture.git(&["add", "-A"]);
+    hand_off_commit(&fixture, "docs(handoff): with a change", &trailers);
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        nothing(
+            " changes files; a hand-off commit has an empty diff — the review is bound to nothing"
+        )
+    );
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): no base",
+        &[trailers[0].clone(), "Reviewed-base: none".to_owned()],
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        nothing(": its 'Reviewed-base:' trailer names no hash — the review is bound to nothing")
+    );
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): neither",
+        &[
+            "Reviewed-tree: x".to_owned(),
+            "Reviewed-base: none".to_owned(),
+        ],
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        nothing(": its 'Reviewed-tree:' trailer names no hash — the review is bound to nothing")
+    );
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    hand_off_commit(&fixture, "docs(handoff): no tree", &trailers[1..]);
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        nothing(": its 'Reviewed-tree:' trailer names no hash — the review is bound to nothing")
+    );
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): a tree the branch lacks",
+        &[
+            "Reviewed-tree: 0123456789ABCDEF0123456789abcdef01234567".to_owned(),
+            trailers[1].clone(),
+        ],
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        nothing(
+            ": no commit since the base has the reviewed tree 0123456 — only a review of the \
+             whole branch binds"
+        )
+    );
+}
+
+/// From v0.13.1, a ticket's hand-off on a `feat/` branch names the branch it was reviewed against
+/// as its base: a pull request into main passes over it and names it, its base as written without
+/// its blanks and backticks, and one
+/// into the `feat/` branch is bound by it; a history apart from main stands on no merge base, as
+/// the bash of v0.13.1 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-ticket", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("docs/notes.md", "the feat/ branch starts\n");
+    fixture.commit("the feat/ branch starts");
+    let tip = full(&fixture, "HEAD");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("ticket one");
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): the ticket",
+        &[
+            format!("Reviewed-tree: {}", full(&fixture, "HEAD^{tree}")),
+            format!(
+                "Reviewed-base: ` {} {} `",
+                &tip[..4],
+                tip[4..].to_ascii_uppercase()
+            ),
+        ],
+    );
+    let hand_off = short(&fixture, "HEAD");
+    let passed_over = |since: &str, stands: &str| {
+        format!(
+            "Review binding sensor: 3 commits since {since}, with no hand-off commit of their own; \
+             1 finding below.\n  - the hand-off commit {hand_off}: the review saw the base {}{}, but \
+             the head stands on {stands} — a rebase since the review, or a ticket's hand-off on a \
+             feat/ branch; only a review of the whole branch binds\n",
+            &tip[..4],
+            tip[4..7].to_ascii_uppercase()
+        )
+    };
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (Some(0), passed_over(&base, &base))
+    );
+    assert_eq!(
+        review_binding_with(&fixture, &[&tip, "HEAD"]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: the hand-off commit {hand_off} binds the review at the \
+                 head, {hand_off}, which covers the 2 commits since {}.\n",
+                &tip[..7]
+            )
+        )
+    );
+    // The same branch read against a history apart from main, which shares no merge base with it.
+    fixture.git(&["switch", "-q", "--orphan", "apart"]);
+    fixture.write("apart.md", "apart\n");
+    fixture.git(&["add", "apart.md"]);
+    fixture.git(&["commit", "-q", "-m", "apart"]);
+    let apart = short(&fixture, "apart");
+    fixture.git(&["switch", "-qf", "feature"]);
+    let (exit, report) = review_binding_with(&fixture, &["apart", "feature"]);
+    assert_eq!(exit, Some(0));
+    assert_eq!(
+        report,
+        passed_over(&apart, "").replace("3 commits", "4 commits"),
+    );
+}
+
+/// From v0.13.1, a commit the review did not see is listed where its parent is none, as the root
+/// of a history merged in: its tree differs from no tree, as the bash of v0.13.1 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_lists_a_root_commit_merged_after_the_review_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-root", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): the hand-off",
+        &reviewed(&fixture, "HEAD"),
+    );
+    let hand_off = short(&fixture, "HEAD");
+    fixture.git(&["switch", "-q", "--orphan", "apart"]);
+    fixture.write("apart.md", "apart\n");
+    fixture.git(&["add", "apart.md"]);
+    fixture.git(&["commit", "-q", "-m", "apart"]);
+    let root = short(&fixture, "HEAD");
+    fixture.git(&["switch", "-qf", "feature"]);
+    fixture.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "--allow-unrelated-histories",
+        "-m",
+        "Merge apart",
+        "apart",
+    ]);
+    let merge = short(&fixture, "HEAD");
+    let mut stat = String::new();
+    for line in support::stdout(&fixture.git(&["diff", "--stat", &hand_off, "HEAD"])).lines() {
+        stat.push_str(&format!("\n   {line}"));
+    }
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 3 commits since {base}, bound only by the hand-off commit \
+                 {hand_off}; 2 findings below.\n  - 1 merge between the base and the head; a feat/ \
+                 branch carries none (NUC-main-only-via-pr §5), and no review is read from its \
+                 message:\n    {merge} Merge apart\n  - the hand-off commit {hand_off}: the review \
+                 saw {hand_off}; these commits change the tree after it, unreviewed:\n    {root} \
+                 apart{stat}\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.1, the review saw the newest commit with the reviewed tree, a merge among them,
+/// whose own commits keep the tree, as the bash of v0.13.1 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-merge", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    fixture.git(&["switch", "-q", "-c", "side"]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "empty on the side"]);
+    fixture.git(&["switch", "-q", "feature"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): the hand-off",
+        &reviewed(&fixture, "HEAD"),
+    );
+    let hand_off = short(&fixture, "HEAD");
+    fixture.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+    let merge = short(&fixture, "HEAD");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("after the merge");
+    let after = short(&fixture, "HEAD");
+    let mut stat = String::new();
+    for line in support::stdout(&fixture.git(&["diff", "--stat", &merge, "HEAD"])).lines() {
+        stat.push_str(&format!("\n   {line}"));
+    }
+    assert_eq!(
+        review_binding_with(&fixture, &[]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 4 commits since {base}, bound only by the hand-off commit \
+                 {hand_off}; 2 findings below.\n  - 1 merge between the base and the head; a feat/ \
+                 branch carries none (NUC-main-only-via-pr §5), and no review is read from its \
+                 message:\n    {merge} Merge side\n  - the hand-off commit {hand_off}: the review \
+                 saw {merge}; these commits change the tree after it, unreviewed:\n    {after} \
+                 after the merge{stat}\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.1, the review saw the newest commit whose tree starts with an abbreviated reviewed
+/// tree, and the diff of what came after it reaches the head given, not the branch checked out, as
+/// the bash of v0.13.1 reports it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-prefix", "v0.13.1", None);
+    let base = short(&fixture, "main");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    let tree = full(&fixture, "HEAD^{tree}");
+    let at = full(&fixture, "main");
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): an abbreviated tree",
+        &[
+            format!("Reviewed-tree: {}", &tree[..9]),
+            format!("Reviewed-base: {at}"),
+        ],
+    );
+    let hand_off = short(&fixture, "HEAD");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("after the hand-off");
+    let after = short(&fixture, "HEAD");
+    let mut stat = String::new();
+    for line in support::stdout(&fixture.git(&["diff", "--stat", &hand_off, "feature"])).lines() {
+        stat.push_str(&format!("\n   {line}"));
+    }
+    fixture.git(&["switch", "-q", "-c", "elsewhere", "main"]);
+    fixture.write("src/c.py", "c\n");
+    fixture.commit("elsewhere");
+    assert_eq!(
+        review_binding_with(&fixture, &["main", "feature"]),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: 3 commits since {base}, bound only by the hand-off commit \
+                 {hand_off}; 1 finding below.\n  - the hand-off commit {hand_off}: the review saw \
+                 {hand_off}; these commits change the tree after it, unreviewed:\n    {after} \
+                 after the hand-off{stat}\n"
+            )
+        )
+    );
+}
+
+/// From v0.13.1, `--hand-off <file>` is an argument the sensor does not read, and `nuc sense`
+/// exits 2 before it tests the file, as the bash of v0.13.1 does; on v0.13.0 it reads the file.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn review_binding_refuses_a_hand_off_file_from_v0_13_1() {
+    let fixture = review_project("sense-review-commit-file", "v0.13.1", None);
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("work");
+    let head = short(&fixture, "HEAD");
+    let base = short(&fixture, "main");
+    for args in [
+        &["--hand-off", "h.md"][..],
+        &["--hand-off", "missing.md"],
+        &["--hand-off", "h.md", "main", "HEAD"],
+    ] {
+        fixture.write("h.md", &format!("- Reviewed at: {head}\n"));
+        let (exit, report) = review_binding_with(&fixture, args);
+        assert_eq!((exit, report.as_str()), (Some(2), ""), "{args:?}");
+        let output = fixture.nuc(&[&["sense", "review-binding"][..], args].concat());
+        assert!(stderr(&output).contains("usage"), "{}", stderr(&output));
+    }
+    assert_eq!(
+        review_binding_at(&fixture, "v0.13.0", &format!("- Reviewed at: {head}\n")),
+        (
+            Some(0),
+            format!(
+                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
+                 covers the 1 commit since {base}.\n"
+            )
+        )
+    );
 }
 
 /// The working tree's files outside `.git`, to compare before and after a run.
