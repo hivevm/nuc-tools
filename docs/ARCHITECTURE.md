@@ -616,10 +616,11 @@ harness's directory for that tree, or the one `--transcripts` names, and lists i
 a symbolic link: each `<session>.jsonl`, and each `agent-<id>.jsonl` with its `agent-<id>.meta.json`
 under `<session>/subagents/`. The adapter of the harness turns each transcript's bytes into requests
 and tool outputs, and the counting selects them by branch and time, counts each request once, and
-builds the line `tokens <n>`, after the breakdown and the draft of a finding where they are asked
-for; for the draft it reads the README through the `Tree`. The whole output is built before it is
-printed, so that a refusal, exit 2 with its cause on the standard error, leaves the standard output
-empty. It writes nothing and keeps no state.
+builds the line `tokens <n>`, after the breakdown, the draft of a finding, and the split where they
+are asked for; for the draft it reads the README through the `Tree`. The whole output is built
+before it is printed, so that a refusal, exit 2 with its cause on the standard error, leaves the
+standard output empty. A `--branch` that selects no request beside one that does is named on the
+standard error. It writes nothing and keeps no state.
 
 `nuc upgrade <tag>` finds the root of the working tree, reads `nuc.toml` as `nuc check` does where
 the project has one, refuses on `main`, and refuses a tree that is not clean as `nuc hook pre-push`

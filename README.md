@@ -224,25 +224,29 @@ read. `nuc gate` holds each declared check to it whatever
   or a shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
-  [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures
-  line the harness knows: the input, cache read, cache written, and output tokens of every request
-  the harness's sessions made on the current branch and on each branch `--branch` adds, subagents
-  included, each request once. The current branch always counts: to measure other branches alone, as
-  the tickets a `feat/` branch gathered, run it on a branch without sessions, such as `main`, or on
-  a detached HEAD. `--since` and `--until` take a date `YYYY-MM-DD` or a UTC time
-  `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first and before the second. `--breakdown`
-  prints before that line each session's and subagent's tokens in those four parts, each tool's
-  calls and output bytes, and the three costliest subagents and largest tool outputs. `--finding`
-  prints before it a draft of a template finding in the fields of the template's issue form: the
-  README's Template release, the tokens and their four parts, and the tools and sizes of the largest
-  outputs, an MCP tool as `mcp`, with no session, subagent, branch, or path; the human completes it
-  and decides whether to send it. It reads Claude Code's transcripts of this working tree, in the
-  directory under `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code names for the working tree's
-  path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a
-  session started in a subdirectory or in another worktree has a directory of its own, which
-  `--transcripts` names. It prints nothing of their text but a subagent's type and description and
-  the names of tools. It exits 0, or 2 where a transcript does not read as it expects, no request
-  was selected, or, for `--finding`, the README cannot be read, with nothing on the standard output
+  [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
+  hand-off's Measures line the harness knows: the input, cache read, cache written, and output
+  tokens of every request the harness's sessions made on the current branch and on each branch
+  `--branch` adds, subagents included, each request once on the branch of its first line. A
+  `--branch` that selects no request is named on the standard error. The current branch always
+  counts: to measure other branches alone, as the tickets a `feat/` branch gathered, run it on a
+  branch without sessions, such as `main`, or on a detached HEAD. `--since` and `--until` take a
+  date `YYYY-MM-DD` or a UTC time `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first
+  and before the second. `--breakdown` prints before that line each session's and subagent's
+  tokens in those four parts, each tool's calls and output bytes, and the three costliest
+  subagents and largest tool outputs. `--finding` prints before it a draft of a template finding in
+  the fields of the template's issue form: the README's Template release, the tokens and their four
+  parts, and the tools and sizes of the largest outputs, an MCP tool as `mcp`, with no session,
+  subagent, branch, or path; the human completes it and decides whether to send it. `--split`
+  prints before the last line `tokens <fresh> + <cache reads> cached`, the split a hand-off writes,
+  fresh being the input, cache written, and output tokens. It reads Claude Code's transcripts of
+  this working tree, in the directory under `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code
+  names for the working tree's path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set
+  `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session started in a subdirectory or in another
+  worktree has a directory of its own, which `--transcripts` names. It prints nothing of their text
+  but a subagent's type and description and the names of tools. It exits 0, or 2 where a transcript
+  does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
+  read, with nothing on the standard output
   ([API-reads-outside-without-repo-links](docs/adr/API-reads-outside-without-repo-links.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch

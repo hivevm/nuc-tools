@@ -41,7 +41,7 @@ const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
-                     [--since <time>] [--until <time>] [--breakdown] [--finding] | nuc sense <name> [--repo \
+                     [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
                      <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit

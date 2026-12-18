@@ -5,7 +5,7 @@
 
 pub mod claude_code;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 /// The tokens of one request as the harness reports them.
@@ -243,11 +243,13 @@ pub struct Measures {
     pub by_tool: BTreeMap<String, (u64, u64)>,
     /// Each tool output, the largest first.
     pub outputs: Vec<ToolOutput>,
+    /// The branches of the selection that selected a request.
+    pub branches: BTreeSet<String>,
 }
 
 /// The measures of the selection, each request counted once with the largest usage its lines
-/// report; its first line decides whether it is selected and where it was written. None where no
-/// request counts.
+/// report; its first line decides whether it is selected, on its branch and in the time range, and
+/// where it was written. None where no request counts.
 ///
 /// # Errors
 ///
@@ -263,7 +265,7 @@ pub fn measure(lines: &Lines, selection: &Selection) -> Result<Option<Measures>,
     let mut selected = Vec::new();
     for (first, usage) in requests.into_values() {
         if selection.takes(&first.branch, first.time.as_deref(), &first.at)? {
-            selected.push((&first.source, usage));
+            selected.push((&first.source, &first.branch, usage));
         }
     }
     if selected.is_empty() {
@@ -272,7 +274,8 @@ pub fn measure(lines: &Lines, selection: &Selection) -> Result<Option<Measures>,
     let overflow =
         || "the counts of the selection sum past what nuc can count — not decided".to_owned();
     let mut measures = Measures::default();
-    for (source, usage) in selected {
+    for (source, branch, usage) in selected {
+        measures.branches.insert(branch.clone());
         measures.total = measures.total.add(usage).ok_or_else(overflow)?;
         let entry = measures.by_source.entry(source.clone()).or_default();
         *entry = entry.add(usage).ok_or_else(overflow)?;
@@ -410,6 +413,17 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
+/// The tokens split as a hand-off writes them: the fresh ones, the input, the cache written, and
+/// the output, and the cache reads, which sum to the tokens of `line`.
+#[must_use]
+pub fn split(usage: Usage) -> String {
+    let fresh = usage
+        .input
+        .saturating_add(usage.cache_written)
+        .saturating_add(usage.output);
+    format!("tokens {fresh} + {} cached", usage.cache_read)
+}
+
 /// The part of the Measures line `nuc measure` prints, ready to paste.
 #[must_use]
 pub fn line(tokens: u64) -> String {
@@ -487,6 +501,10 @@ mod tests {
         };
         assert_eq!(total(&lines, &on(&["a", "c"])), Some(111 * 2 + 1 + 3));
         assert_eq!(total(&lines, &on(&["d"])), None);
+        let some = measure(&lines, &on(&["a", "d"]))
+            .expect("placed")
+            .expect("counted");
+        assert_eq!(some.branches, BTreeSet::from(["a".to_owned()]));
         let day = Selection {
             since: instant("2026-11-16"),
             until: instant("2026-11-17"),
@@ -516,6 +534,25 @@ mod tests {
             ..on(&["b"])
         };
         assert_eq!(total(&lines, &next), None);
+    }
+
+    #[test]
+    fn a_request_whose_lines_carry_two_branches_counts_on_the_branch_of_its_first_line() {
+        let s = source("s", None);
+        let requests = vec![
+            request("r", "main", T, s.clone(), 1),
+            request("r", "feat/x", T, s, 50),
+        ];
+        let lines = Lines {
+            requests,
+            tool_outputs: Vec::new(),
+        };
+        let measures = measure(&lines, &on(&["main", "feat/x"]))
+            .expect("placed")
+            .expect("counted");
+        assert_eq!(measures.total.total(), 111 + 50);
+        assert_eq!(measures.branches, BTreeSet::from(["main".to_owned()]));
+        assert_eq!(total(&lines, &on(&["feat/x"])), None);
     }
 
     #[test]
@@ -681,6 +718,17 @@ mod tests {
     #[test]
     fn the_line_is_the_measures_part_to_paste() {
         assert_eq!(line(1234), "tokens 1234");
+    }
+
+    #[test]
+    fn the_split_parts_fresh_tokens_from_cache_reads() {
+        let usage = Usage {
+            input: 1,
+            cache_read: 10,
+            cache_written: 100,
+            output: 1000,
+        };
+        assert_eq!(split(usage), "tokens 1101 + 10 cached");
     }
 
     #[test]
