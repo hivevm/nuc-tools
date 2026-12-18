@@ -10,13 +10,19 @@
 //! module of the shell has its name. A module the overview names under another name stands in
 //! `overview.unnamed`, the list kept beside this test, with its reason; a line of that list whose
 //! module the overview names, or that is no module, fails as stale.
+//!
+//! The README's *Usage* › *Commands* names every command the usage line of `nuc` names, as the
+//! overview names every module: a command is `nuc` and its first word, as `nuc branch`, and the
+//! README names it where an item of that section opens with it in a code span.
 
 mod support;
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use support::sources::root;
+use support::{NUC, cleared, stderr};
 
 const UNNAMED: &str = include_str!("overview.unnamed");
 
@@ -174,4 +180,91 @@ fn a_module_the_overview_does_not_name_is_found() {
             "{skipped} counts"
         );
     }
+}
+
+/// The commands a usage line names, each `nuc` and its first word, in its order and once.
+fn usage_commands(usage: &str) -> Vec<String> {
+    let mut commands: Vec<String> = Vec::new();
+    for form in usage.split(" | ") {
+        let mut words = form.split_whitespace().skip_while(|word| *word != "nuc");
+        if let (Some(nuc), Some(first)) = (words.next(), words.next()) {
+            let command = format!("{nuc} {first}");
+            if !commands.contains(&command) {
+                commands.push(command);
+            }
+        }
+    }
+    commands
+}
+
+/// Each command of `commands` that no item of the README's *Usage* › *Commands* opens with, by a
+/// code span that starts with the command and a space or a backtick.
+fn commands_missing(readme: &str, commands: &[String]) -> Vec<String> {
+    let section: Vec<&str> = readme
+        .lines()
+        .skip_while(|line| *line != "### Commands")
+        .skip(1)
+        .take_while(|line| !line.starts_with('#'))
+        .filter(|line| line.starts_with("- `"))
+        .collect();
+    commands
+        .iter()
+        .filter(|command| {
+            !section.iter().any(|item| {
+                [' ', '`']
+                    .iter()
+                    .any(|end| item.starts_with(&format!("- `{command}{end}")))
+            })
+        })
+        .map(|command| format!("README.md: Usage › Commands names no `{command}`"))
+        .collect()
+}
+
+#[test]
+fn the_readme_names_every_command_of_the_usage_line() {
+    let output = cleared(&mut Command::new(NUC))
+        .current_dir(root())
+        .output()
+        .expect("nuc runs");
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "nuc without a command is a usage error"
+    );
+    let usage = stderr(&output);
+    let commands = usage_commands(&usage);
+    for want in ["nuc check", "nuc branch", "nuc --version"] {
+        assert!(
+            commands.iter().any(|c| c == want),
+            "the usage line names no {want}: {usage}"
+        );
+    }
+    let readme = fs::read_to_string(root().join("README.md")).expect("the README is readable");
+    let missing = commands_missing(&readme, &commands);
+    assert!(
+        missing.is_empty(),
+        "{missing:#?}\ngive each command of the usage line an item of the README's Commands, in \
+         the change that adds it (NUC-documents-are-fixed)"
+    );
+}
+
+#[test]
+fn a_command_the_readme_does_not_name_is_found() {
+    let usage = "nuc: usage: nuc check [--repo <path>] | nuc branch drop|ready [--repo <path>] \
+                 | nuc branch claim <ticket> | nuc --version — a newer nuc may know the command";
+    let commands = usage_commands(usage);
+    assert_eq!(commands, ["nuc check", "nuc branch", "nuc --version"]);
+    let readme = "### Commands\n\n- `nuc check [--repo <path>]` runs.\n  `nuc branch` in prose.\n\
+                  - `nuc --version` prints.\n\n### Git hooks\n\n- `nuc branch drop` below.\n";
+    assert_eq!(
+        commands_missing(readme, &commands),
+        ["README.md: Usage › Commands names no `nuc branch`"]
+    );
+    // A command that only starts the code span of another names nothing.
+    let readme = "### Commands\n\n- `nuc checks` runs.\n- `nuc branch claim` claims.\n\
+                  - `nuc --version` prints.\n";
+    assert_eq!(
+        commands_missing(readme, &commands),
+        ["README.md: Usage › Commands names no `nuc check`"]
+    );
 }
