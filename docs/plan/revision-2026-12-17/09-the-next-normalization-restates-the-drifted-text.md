@@ -58,6 +58,15 @@ The texts:
   (*Decision*), gives "the count of the draft notice" as an example of the fields an ID carries.
   No row of `tests/parity/hooks.tsv` has carried that notice since the corpus starts at v0.11.0,
   and the hook scenario of drafts is gone.
+- From ticket 05 of the revision of 2026-12-15: TEST-parity-corpus-from-v0-11, clause 2
+  (*Decision*), speaks of one edit per variant ("an edit on which the bash reports no finding of
+  its rule"), and says an edit "runs no command, and writes no other file". A variant now makes
+  several edits in their order, rows named `+` in `tests/parity/variants.tsv`, and its edit `main`
+  runs `git branch main HEAD`, which creates the branch `main` in its copy's `.git`, never in the
+  cache. The restated clause reads its "edit" as the variant's edits together, and names the
+  branch `main` of the copy. Line 118 (*Alternatives*) rejects "Several edits in one variant, one
+  making the check speak"; its reason, the setup file only on the template's trees, narrows it to
+  several edits so that one fires on trees where the others do not apply.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above

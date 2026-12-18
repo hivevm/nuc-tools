@@ -44,9 +44,9 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   Each such command writes a file when it runs, and the table of `tests/isolation.rs` runs every
   command of `nuc` against the fixture and fails where one of those files appears.
 - **corpus** — The template and the derived repositories the parity harness runs on.
-- **variant** — An edit to a copy of a corpus tree, listed in `tests/parity/variants.tsv` with the
-  trees it is for, that makes a ported rule fire, so that the parity harness compares bash and
-  `nuc` on a finding and not only on a clean tree
+- **variant** — An edit to a copy of a corpus tree, or several in their order, listed in
+  `tests/parity/variants.tsv` with the trees it is for, that makes a ported rule fire, so that the
+  parity harness compares bash and `nuc` on a finding and not only on a clean tree
   ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`

@@ -33,7 +33,12 @@
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
 # malformed or unmapped row; a 'chomp' applies and is compared, does not apply to a file without a
 # last newline, and takes '-' alone; a 'chmod' applies and is compared, does not apply to a mode
-# left as it was or to a file git does not track, and takes +x or -x alone. The shell cases
+# left as it was or to a file git does not track, and takes +x or -x alone. A variant of several
+# rows makes its edits in their order and fails on one that does not apply; a row named '+' that
+# follows no variant row directly, or names a rule or trees, is refused, and one whose path leaves
+# the tree is named by its variant. A 'main' creates main at the copy's HEAD, which both sides see
+# and the cache does not, does not apply where main or origin/main is there, and takes
+# the path '.' and '-' alone, as '.' takes 'main' alone. The shell cases
 # compare the lines of check-shell.sh keyed shell/ alone, map a rule nuc leaves to the bash to
 # none, and run no check-shell.sh without the key of shell/mode. The hooks cases read the '  - '
 # lines of check-hooks.sh as findings, fail one that fails without a finding, and hand it the
@@ -1826,6 +1831,65 @@ v="$(variants "$work/v-write.tsv" "$DELETE" "write	docs/template-release	README.
 expect fail "a sed expression that writes another file does not apply" "variant write — its edit of README.md does not apply" \
   run "$c" "$(reactive_nuc)" "$v"
 check "the file of the refused expression was not written" test ! -e "$work/WRITTEN"
+
+# A variant of several rows makes its edits in their order: the first renames the heading, which
+# fires nothing, and the second deletes the line below the renamed heading alone, which fires.
+RENAME=$'renamed\tdocs/template-release\tREADME.md\tsed\ts/^# Fixture$/# Renamed/'
+v="$(variants "$work/v-several.tsv" "$RENAME" $'+\t-\tREADME.md\tsed\t/^# Renamed$/,${/Template release:/d}')"
+expect pass "a variant of several rows makes each edit, in their order" "" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-apart.tsv" "$RENAME" '# A comment between the rows.' $'+\t-\tREADME.md\tsed\t/^# Renamed$/,${/Template release:/d}')"
+expect fail "a row named '+' after a comment line is refused and named by its line" \
+  "v-plus-apart.tsv:3: a row named '+' follows no variant row directly" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-outside.tsv" "$RENAME" $'+\t-\t../agree/README.md\tdelete\t-')"
+expect fail "a row named '+' whose path leaves the tree is refused by its variant's name" \
+  "the variant 'renamed' edits '../agree/README.md'" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-several-unfit.tsv" "$RENAME" $'+\t-\tNO-SUCH.md\tdelete\t-')"
+expect fail "a variant one of whose edits does not apply fails and names that edit" \
+  "variant renamed — its edit of NO-SUCH.md does not apply" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-first.tsv" $'+\t-\tREADME.md\tdelete\t-' "$DELETE")"
+expect fail "a row named '+' that follows no variant is refused" "follows no variant" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-rule.tsv" "$RENAME" $'+\tdocs/template-release\tREADME.md\tsed\t/Template release:/d')"
+expect fail "a row named '+' that names a rule is refused" "names a rule or trees" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-trees.tsv" "$RENAME" $'+\t-\tREADME.md\tsed\t/Template release:/d\tagree')"
+expect fail "a row named '+' that names trees is refused" "names a rule or trees" run "$c" "$(reactive_nuc)" "$v"
+
+# 'main' creates the branch main at the copy's HEAD, which both sides then see: on a tree whose
+# check-docs.sh fails where main resolves, against a nuc that does the same.
+source_repo based > /dev/null
+printf '%s\n' '#!/usr/bin/env bash' \
+  'git rev-parse -q --verify "main^{commit}" > /dev/null || { echo "Documentation checks passed."; exit 0; }' \
+  "printf 'Documentation checks FAILED:\\n\\n  - %s\\n\\n1 problem(s) found.\\n' \"$MISSING\"" 'exit 1' \
+  > "$work/src-based/scripts/check-docs.sh"
+git -C "$work/src-based" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam based
+git -C "$work/src-based" rev-parse HEAD > "$work/src-based.commit"
+# shellcheck disable=SC2016 # the script is the stand-in's
+printf '%s\n' '#!/usr/bin/env bash' \
+  'git -C "$3" rev-parse -q --verify "main^{commit}" > /dev/null || exit 0' \
+  "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" \
+  > "$work/nuc-main" && chmod +x "$work/nuc-main"
+based="$(corpus "$work/based.toml" based)"
+MAIN=$'branched\tdocs/template-release\t.\tmain\t-'
+expect pass "a variant that creates main is compared with main at the copy's HEAD" "" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main.tsv" "$MAIN")"
+check "the variant leaves the cached tree without main" \
+  bash -c "! git -C \"$work/cache/based\" rev-parse -q --verify main > /dev/null"
+expect fail "a variant that would create main where the copy has it does not apply" \
+  "variant branched — its edit of . does not apply" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main-twice.tsv" "$MAIN" $'+\t-\t.\tmain\t-')"
+# A copy with origin/main, which the bash's main_merge_base prefers to main: the edit does not
+# apply, as the change would be measured against origin/main rather than the copy's HEAD. The cache
+# is fetched without remote refs, so the ref is put into the cached tree, which the harness keeps.
+git -C "$work/cache/based" update-ref refs/remotes/origin/main HEAD
+expect fail "a variant that would create main where the copy has origin/main does not apply" \
+  "variant branched — its edit of . does not apply" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main-origin.tsv" "$MAIN")"
+git -C "$work/cache/based" update-ref -d refs/remotes/origin/main
+v="$(variants "$work/v-main-path.tsv" "$DELETE" $'branch\tdocs/template-release\tREADME.md\tmain\t-')"
+expect fail "a 'main' of a path other than '.' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-main-arg.tsv" "$DELETE" $'branch\tdocs/template-release\t.\tmain\tx')"
+expect fail "a 'main' with an argument other than '-' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-dot.tsv" "$DELETE" $'dot\tdocs/template-release\t.\tdelete\t-')"
+expect fail "an edit of the path '.' other than 'main' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
 
 v="$(variants "$work/v-twice.tsv" "$DELETE" "$DELETE")"
 expect fail "a variant named twice is refused" "is named twice" run "$c" "$(reactive_nuc)" "$v"

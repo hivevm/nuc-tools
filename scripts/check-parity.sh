@@ -11,6 +11,8 @@
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
 # never to the cache. A variant is for the trees it names, or for every tree when it names none.
+# Its edits are made in their order; one may create the branch main at the copy's HEAD, so that
+# the variant's other edits are a change against the merge base with main.
 # It fails on a tree it is for where its edit does not apply, or where bash reports no finding of
 # its rule, since agreement on a rule that never fires decides nothing; so does one that names a
 # tree the corpus lacks.
@@ -652,7 +654,8 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # scaled by 3.5 as well; not measured on CI, and the scale of the trees' costs, 1.50, would give
 # 111 s. The gate scenarios of v0.13.x, 55 runs before and 81 after, add 20 s: on that workstation
 # with PARITY_JOBS=4 they went from 36.8 to 42.3 s, the mean of two runs each, scaled by 3.5; not
-# measured on CI.
+# measured on CI. The scenario release-moved adds 8 runs, one per tree, to the 97 of the gate
+# scenarios before it, 105 in all; its cost is not measured, and the sum stays.
 WHOLE_COST=510
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
@@ -832,10 +835,20 @@ run_pair() {
 # its backslash escapes read as printf's %b reads them, as \x3a for a colon, in a directory the
 # copy already has; 'chomp' takes the newline off the file's last line, which sed cannot; 'chmod'
 # sets or clears the executable bit in the copy's index, +x or -x, where a rule reads the mode git
-# keeps rather than the file's. sed runs sandboxed, so an expression runs no command and reads or
-# writes no other file.
+# keeps rather than the file's. 'main', of the path '.', creates the branch main at the copy's HEAD,
+# so that the change against the merge base with main is the variant's other edits; it does not
+# apply where the copy already has main or origin/main. sed runs sandboxed, so an expression runs
+# no command and reads or writes no other file.
 apply_variant() {
   local copy="$1" file="$1/$2"
+  if [[ "$3" == main ]]; then
+    local ref
+    for ref in main origin/main; do
+      cgit "$copy" rev-parse -q --verify "$ref^{commit}" > /dev/null && return 1
+    done
+    cgit "$copy" branch main HEAD 2>/dev/null || return 1
+    return 0
+  fi
   if [[ "$3" == write ]]; then
     [[ ! -e "$file" && ! -L "$file" && -d "$(dirname "$file")" ]] || return 1
     local parent
@@ -895,28 +908,46 @@ fires() {
 }
 
 # The variants, one row each: name, rule, path in the tree, 'sed' with an extended expression,
-# 'delete' with '-', 'write' with a line, 'chomp' with '-', or 'chmod' with +x or -x, and
-# optionally the names of the corpus trees it is for, separated by commas, all separated by tabs.
-# Without names it is for every tree. The path stays inside the tree and out of its .git; every
-# ported rule brings one at least.
+# 'delete' with '-', 'write' with a line, 'chomp' with '-', 'chmod' with +x or -x, or 'main' of
+# the path '.' with '-', and optionally the names of the corpus trees it is for, separated by
+# commas, all separated by tabs. Without names it is for every tree. A row named '+' adds its edit
+# to the variant of the row directly above, no blank or comment line between, made after that
+# one's; its rule is '-' and it names no trees. The edits of a variant are kept one per line, in
+# their order. The path stays inside the tree and out of its .git; every ported rule brings one at
+# least.
 variant_names=() variant_rules=() variant_paths=() variant_ops=() variant_args=() variant_trees=()
 [[ -r "$variants" ]] || die "$variants: unreadable"
+vline=0 vfollows=0
 while IFS=$'\t' read -r vname vrule vpath vop varg vtrees extra || [[ -n "$vname" ]]; do
-  [[ -z "$vname" || "$vname" == \#* ]] && continue
-  if ! [[ "$vname" =~ ^[a-z0-9-]+$ && -n "$vpath" && -z "${extra:-}" ]] \
+  vline=$((vline + 1))
+  [[ -z "$vname" || "$vname" == \#* ]] && { vfollows=0; continue; }
+  if ! [[ "$vname" =~ ^([a-z0-9-]+|\+)$ && -n "$vpath" && -z "${extra:-}" ]] \
     || ! [[ -z "${vtrees:-}" || "$vtrees" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] \
-    || ! [[ ( "$vop" == sed && -n "$varg" ) || ( "$vop" =~ ^(delete|chomp)$ && "$varg" == - ) || ( "$vop" == write && -n "$varg" ) || ( "$vop" == chmod && "$varg" =~ ^[-+]x$ ) ]]; then
-    die "$variants: the row '$vname' is not 'name<TAB>rule<TAB>path<TAB>sed|delete|write|chomp|chmod<TAB>argument[<TAB>tree,…]'"
+    || ! [[ ( "$vop" == sed && -n "$varg" ) || ( "$vop" =~ ^(delete|chomp)$ && "$varg" == - ) || ( "$vop" == write && -n "$varg" ) || ( "$vop" == chmod && "$varg" =~ ^[-+]x$ ) || ( "$vop" == main && "$varg" == - ) ]] \
+    || ! [[ ( "$vop" == main && "$vpath" == . ) || ( "$vop" != main && "$vpath" != . ) ]]; then
+    die "$variants: the row '$vname' is not 'name<TAB>rule<TAB>path<TAB>sed|delete|write|chomp|chmod|main<TAB>argument[<TAB>tree,…]'"
+  fi
+  if [[ "$vname" == + ]]; then
+    ((vfollows)) || die "$variants:$vline: a row named '+' follows no variant row directly"
   fi
   # The repository's own .git is no part of the tree: an edit there could point git, and so both
-  # tools, at another repository.
+  # tools, at another repository. A row named '+' is named by its variant.
+  vlabel="$vname"
+  [[ "$vname" == + ]] && vlabel="${variant_names[-1]}"
   [[ "$vpath" != /* && "/$vpath/" != */../* && "/$vpath/" != */.git/* ]] \
-    || die "$variants: the variant '$vname' edits '$vpath', which is no path inside the tree"
+    || die "$variants: the variant '$vlabel' edits '$vpath', which is no path inside the tree"
+  if [[ "$vname" == + ]]; then
+    [[ "$vrule" == - && -z "${vtrees:-}" ]] \
+      || die "$variants: a row named '+' of the variant '${variant_names[-1]}' names a rule or trees"
+    variant_paths[-1]+=$'\n'"$vpath" variant_ops[-1]+=$'\n'"$vop" variant_args[-1]+=$'\n'"$varg"
+    continue
+  fi
   _contains "$vname" "${variant_names[@]}" && die "$variants: the variant '$vname' is named twice"
   [[ "$(mode_of "$vrule")" != unknown ]] \
     || die "$variants: the variant '$vname' names the rule '$vrule', which the table maps no message to"
   variant_names+=("$vname") variant_rules+=("$vrule") variant_paths+=("$vpath")
   variant_ops+=("$vop") variant_args+=("$varg") variant_trees+=("${vtrees:-}")
+  vfollows=1
 done < "$variants"
 for rule in $(printf '%s\n' "${rules[@]}" | grep -vx -- '-' | sort -u); do
   _contains "$rule" "${variant_rules[@]}" \
@@ -1150,18 +1181,23 @@ fi
 # applied, in a directory of its own, never on the cache; fails on a difference, on an edit that
 # does not apply, and on a variant whose rule bash does not report beyond the tree's own.
 run_variant() {
-  local name="$1" commit="$2" dir="$3" i="$4" label vdir out rc=0
+  local name="$1" commit="$2" dir="$3" i="$4" label vdir out rc=0 k paths ops args
   label="$name, variant ${variant_names[i]}"
   vdir="$work/variants/$name/${variant_names[i]}"
   if ! { mkdir -p "$(dirname "$vdir")" && cp -a "$dir" "$vdir"; }; then
     echo "Parity check: $label — the tree could not be copied" >&2
     return 1
   fi
-  if ! apply_variant "$vdir" "${variant_paths[i]}" "${variant_ops[i]}" "${variant_args[i]}"; then
-    echo "Parity check: $label — its edit of ${variant_paths[i]} does not apply to this tree" >&2
-    rm -rf "$vdir"
-    return 1
-  fi
+  mapfile -t paths <<< "${variant_paths[i]}"
+  mapfile -t ops <<< "${variant_ops[i]}"
+  mapfile -t args <<< "${variant_args[i]}"
+  for k in "${!paths[@]}"; do
+    if ! apply_variant "$vdir" "${paths[k]}" "${ops[k]}" "${args[k]}"; then
+      echo "Parity check: $label — its edit of ${paths[k]} does not apply to this tree" >&2
+      rm -rf "$vdir"
+      return 1
+    fi
+  done
   out="$work/$name.${variant_names[i]}"
   run_pair "$name at ${commit:0:12}, variant ${variant_names[i]}" "$vdir" "$out" || rc=1
   # A tree as pinned whose bash run ended early gives nothing to measure the variant against, and

@@ -22,6 +22,21 @@ gate_readme_on_branch() {
   gp_branch "$1" && echo "A line the branch adds." >> "$1/README.md" && gp_commit "$1" readme
 }
 
+# A branch that moves the Template release line against main while every NUC- ADR is accepted:
+# main names 'unreleased', and the branch the tree's own release, so that the tree on the branch
+# is the template's and nuc gate runs check-docs.sh in-process. The rule docs/template-release
+# passes the move on both sides; the variant template-release-moved-proposed fails it where an ADR
+# is proposed.
+gate_release_moved() {
+  local readme="$1/README.md"
+  ! grep -q '^- \*\*Status:\*\* 🟡' "$1"/docs/adr/NUC-*.md || return 1
+  cp "$readme" "$1/README.release" \
+    && sed -E 's/^(- \*\*Template release:\*\*) v[0-9]+\.[0-9]+\.[0-9]+ /\1 unreleased /' \
+      "$1/README.release" > "$readme" \
+    && ! cmp -s "$readme" "$1/README.release" && gp_git "$1" commit -q -am unreleased \
+    && gp_branch "$1" && mv "$1/README.release" "$readme" && gp_commit "$1" release
+}
+
 # A link to a file the tree lacks: the rule docs/links of check-docs.sh fails, in-process on the
 # side of nuc gate.
 gate_broken_link() {

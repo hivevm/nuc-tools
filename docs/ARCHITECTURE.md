@@ -394,8 +394,10 @@ golden path and the test pattern an agent copies from are named here.
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
-  `check-hooks.sh` reads as well. A variant edits, deletes, or writes one path inside a copy of the
-  tree, never under its `.git`
+  `check-hooks.sh` reads as well. A variant edits, deletes, or writes paths inside a copy of the
+  tree, one per row in their order, and edits no path under its `.git`. It may create the branch
+  `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
+  `main`
   ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   and each sensor's script together with the libraries it sources; a change to a helper the
