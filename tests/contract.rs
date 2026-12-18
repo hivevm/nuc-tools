@@ -5405,7 +5405,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -5435,7 +5435,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5553,7 +5553,7 @@ fn branch_drop_reads_no_attributes_file_the_index_lacks() {
 }
 
 /// A tree whose release has no drop script is not decided.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_drop_refuses_a_release_without_the_script() {
     let merged = support::branch::Merged::new(
@@ -6054,7 +6054,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
 /// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -6143,7 +6143,7 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -6718,7 +6718,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -6799,7 +6799,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-keep-remote-hooks G-10
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
