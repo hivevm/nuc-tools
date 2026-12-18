@@ -2347,6 +2347,202 @@ fn citations_are_read_from_the_files_the_bash_reads_them_from() {
     );
 }
 
+/// A marker that ends in a comma, its identifiers continued on the next comment line, fails as
+/// split from v0.13.0 on, before what its line cites; before, only what it cites is read.
+/// Verifies: NUC-decisions-cite-tests, API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_0_a_marker_split_over_two_lines_fails() {
+    for (release, want) in [
+        (
+            "v0.13.0",
+            &[
+                "tests/t.sh:2 traceability/citations:split",
+                "tests/t.sh:2 traceability/citations:criterion",
+            ][..],
+        ),
+        (
+            "unreleased",
+            &[
+                "tests/t.sh:2 traceability/citations:split",
+                "tests/t.sh:2 traceability/citations:criterion",
+            ][..],
+        ),
+        (
+            "v0.12.3",
+            &["tests/t.sh:2 traceability/citations:criterion"][..],
+        ),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("split-{release}"), CITATIONS, &readme);
+        fixture
+            .write(
+                "docs/SPECIFICATION.md",
+                "## Goals / Success Criteria\n\n- **G-1** — it works.\n",
+            )
+            .write("tests/t.sh", &format!("x\n# {}# Q-1\n", mark("G-1, G-9,")));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
+/// reading of it counts: on the line after a split marker from v0.13.0 on, where the bash under
+/// C.UTF-8 reports `split`, and on a marker's line on every release.
+/// Verifies: NUC-decisions-cite-tests, API-releases-decided-from-v0-11
+#[test]
+fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
+    for (release, text, want) in [
+        (
+            "v0.13.0",
+            format!("{}#\u{3000}Q-1\n", mark("G-1,")),
+            Some("tests/t.sh:2: "),
+        ),
+        ("v0.12.3", format!("{}#\u{3000}Q-1\n", mark("G-1,")), None),
+        ("v0.12.3", mark("G-1\u{3000}Q-1"), Some("tests/t.sh:1: ")),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("utf8-space-{release}"), CITATIONS, &readme);
+        fixture
+            .write(
+                "docs/SPECIFICATION.md",
+                "## Goals / Success Criteria\n\n- **G-1** — it works.\n",
+            )
+            .write("tests/t.sh", &text);
+        let output = fixture.nuc(&["check"]);
+        match want {
+            Some(line) => {
+                assert_eq!(code(&output), Some(2), "{release}: {}", stdout(&output));
+                assert!(
+                    stderr(&output).contains(line) && stderr(&output).contains("U+3000"),
+                    "{release}: {}",
+                    stderr(&output)
+                );
+            }
+            None => assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output)),
+        }
+    }
+}
+
+/// From v0.13.0 on, `and` joins the identifiers of a marker, and each counts as cited: the
+/// criteria it names are no pending work, and one that names nothing fails. Before, the marker
+/// ends at `and`.
+/// Verifies: NUC-decisions-cite-tests, API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_0_and_joins_the_identifiers_of_a_marker() {
+    let config =
+        "minimum = \"0.0.0\"\nrules = [\"traceability/citations\", \"traceability/coverage\"]\n";
+    for (release, want, note) in [
+        (
+            "v0.13.0",
+            &["tests/t.txt:1 traceability/citations:criterion"][..],
+            "nuc check: 1 finding(s).\n",
+        ),
+        (
+            "v0.12.3",
+            &[][..],
+            "nuc check passed (2 rules); 1 criteria without a test: Q-1.\n",
+        ),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("joined-{release}"), config, &readme);
+        fixture
+            .write(
+                "docs/SPECIFICATION.md",
+                "## Goals / Success Criteria\n\n- **G-1** — it works.\n\n\
+                 ## Quality Goals\n\n- **Q-1** — fast enough.\n",
+            )
+            .write("tests/t.txt", &mark("G-1 and Q-1 and Q-9"));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stderr(&output), note, "{release}");
+    }
+}
+
+/// From v0.13.1 on, a sensor of a host's subdirectory needs its self-test beside it, and a script
+/// below that subdirectory is no sensor; before, neither is held.
+/// Verifies: NUC-checks-are-bash, API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_a_host_s_sensor_needs_its_self_test_beside_it() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
+    for (release, want) in [
+        (
+            "v0.13.1",
+            &["scripts/host/github/sensor-x.sh traceability/sensor-tests:absent"][..],
+        ),
+        ("v0.13.0", &[][..]),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("host-sensor-{release}"), config, &readme);
+        fixture
+            .write(
+                "docs/adr/NUC-checks-are-bash.md",
+                "# NUC-checks-are-bash: x\n",
+            )
+            .write("scripts/host/github/sensor-x.sh", "#!/usr/bin/env bash\n")
+            .write(
+                "scripts/host/github/fixtures/sensor-y.sh",
+                "#!/usr/bin/env bash\n",
+            )
+            .write("scripts/test-sensor-x.sh", &mark("NUC-checks-are-bash"));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// From v0.13.1 on, a script of a host's subdirectory tracked without the executable bit fails,
+/// and a file under its `fixtures/` is not held; before, neither is.
+/// Verifies: NUC-checks-are-bash, API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
+    for (release, want) in [
+        (
+            "v0.13.1",
+            &["scripts/host/github/check-x.sh shell/mode:exec"][..],
+        ),
+        ("v0.13.0", &[][..]),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("host-mode-{release}"), config, &readme);
+        fixture
+            .write("scripts/host/github/check-x.sh", "#!/usr/bin/env bash\n")
+            .write(
+                "scripts/host/github/fixtures/case.sh",
+                "#!/usr/bin/env bash\n",
+            );
+        fixture.git(&["add", "--", "scripts"]);
+        fixture.git(&[
+            "update-index",
+            "--chmod=-x",
+            "--",
+            "scripts/host/github/check-x.sh",
+            "scripts/host/github/fixtures/case.sh",
+        ]);
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
 #[test]
 fn a_marker_beside_a_nul_byte_past_the_first_buffer_is_not_decided() {
     let fixture = Fixture::project("citations-nul", CITATIONS, README);

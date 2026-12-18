@@ -43,23 +43,8 @@ check-shell | a script whose enter_root is its own reads a missing root | shell/
 check-shell | a script without rest_args, which takes --verbose | shell/root | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
 check-shell | a self-test whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
 check-shell | a skill script whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
-check-shell | an adapter's script tracked without the executable bit | shell/mode | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
 check-shell | an option a test reads a value after, written without one in the usage | shell/root | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
 check-shell | an option whose branch reads a value, written without one in the usage | shell/root | not ported under ARCH-rules-git-gate-runs-bash, since it runs the project's scripts
-check-traceability | a marker on one line that joins its identifiers by 'and' cites each | traceability | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a marker that ends in 'and', continued on the next comment line | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a marker that ends in a comma, continued on the next comment line | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a self-test of an adapter's sensor that cites another ADR only | traceability/sensor-tests | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a sensor of an adapter without its self-test | traceability/sensor-tests | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in a block comment of Haskell | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in a block comment of Lua | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in a docstring, whose second line has no comment mark | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in an HTML comment | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in comments of two slashes | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in inner doc comments of Rust | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker in two HTML comments, one per line | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker that joins by 'and' and ends in a comma | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
-check-traceability | a split marker whose second line lists two identifiers | traceability/citations | pending docs/plan/nuc-v0-13/05-traceability-and-mode-of-host-scripts.md
 plain-rules | a long sentence in a project ADR proposed at the base, accepted in the change | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
 plain-rules | a long sentence in a project ADR proposed in the working tree only, read there | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md
 plain-rules | a long sentence in a project ADR proposed when it landed, accepted by a later commit | rules/long-sentence | pending docs/plan/nuc-v0-13/06-plain-rules-and-binding-adrs-of-v0-13.md

@@ -276,7 +276,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     }
     read_by_git(&tree, &mut inputs, &needs, carried.as_ref())?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs)?;
+    read_traceability(&tree, &mut inputs, &needs, carried.as_ref())?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
@@ -527,11 +527,12 @@ fn read_text(
 }
 
 /// What the rules of the area `traceability` read: the specification, the markers, and the
-/// sensors.
+/// sensors, a host's among them where the release holds them.
 fn read_traceability(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
+    carried: Option<&rules::Carried>,
 ) -> Result<(), String> {
     if needs(Input::Specification) {
         inputs.specification = tree.read_specification()?;
@@ -539,8 +540,10 @@ fn read_traceability(
     if needs(Input::Markers) {
         inputs.markers = tree.read_markers()?;
     }
+    // The bash holds the sensors of a host's subdirectory from v0.13.1 on.
     if needs(Input::Sensors) {
-        inputs.sensors = tree.read_sensors()?;
+        let host = carries_since(carried, rules::HOST_ADAPTERS);
+        inputs.sensors = tree.read_sensors(host)?;
     }
     Ok(())
 }

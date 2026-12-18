@@ -227,6 +227,7 @@ traceability/citations:criterion
 traceability/citations:inactive
 traceability/citations:malformed
 traceability/citations:missing
+traceability/citations:split
 traceability/coverage:uncited
 traceability/coverage:unreasoned
 traceability/criteria:absent

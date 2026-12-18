@@ -40,11 +40,11 @@ docs/inherited-adrs	scripts/check-docs.sh	check_inherited_adrs	gone
 docs/template-identity	scripts/check-docs.sh	check_template_identity	v0.13.1
 docs/prose-width	scripts/check-docs.sh	check_prose_width	v0.13.0	-	v0.13.0 moves the question to git of which files are generated into the helper generated_files, which docs/adr-refs shares, and asks it for every text file where the function asked for its wide Markdown files alone: a wide Markdown file is a text file, so the files it leaves out are the same
 docs/template-release	scripts/check-docs.sh	check_template_release	-
-traceability/criteria	scripts/check-traceability.sh	-	-
-traceability/citations	scripts/check-traceability.sh	-	-
-traceability/coverage	scripts/check-traceability.sh	-	-
-traceability/sensor-tests	scripts/check-traceability.sh	-	-
-shell/mode	scripts/check-shell.sh	-	v0.12.0	v0.12.0	the row compares the whole script, and v0.12.0 leaves the blob list .githooks/*.blobs out of the files ShellCheck lints, which the rule does not read
+traceability/criteria	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	-	the row compares the whole script, and its part 1, the criteria of the specification, checks alike at v0.13.0 and v0.13.1, whose changes are to the markers and the sensors
+traceability/citations	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
+traceability/coverage	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
+traceability/sensor-tests	scripts/check-traceability.sh	-	v0.13.0,v0.13.1
+shell/mode	scripts/check-shell.sh	-	v0.12.0,v0.13.1,v0.13.2	v0.12.0,v0.13.2	the row compares the whole script: v0.12.0 leaves the blob list .githooks/*.blobs out of the files ShellCheck lints, and v0.13.2 runs ShellCheck in batches, neither of which the rule reads
 hooks/pin	scripts/check-hooks.sh	-	v0.12.0
 hooks/toml	scripts/check-hooks.sh	-	v0.12.0
 devcontainer/definition	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc

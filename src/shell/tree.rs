@@ -624,19 +624,22 @@ impl Tree {
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
-    /// tracked or new and not ignored that names `scripts/sensor-<name>.sh` and is a file, as `-f`
-    /// finds it, with whether its self-test is a file; and whether `docs/adr/` holds the ADR that
-    /// decides the checks. A sensor's path that is no UTF-8 and a file is not decided, since a
-    /// finding could not name it.
-    pub(super) fn read_sensors(&self) -> Result<rules::traceability_sensor_tests::Sensors, String> {
-        use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, self_test, sensor_name};
+    /// tracked or new and not ignored that is a sensor, with `host` a host's too, and is a file,
+    /// as `-f` finds it, with whether its self-test is a file; and whether `docs/adr/` holds the
+    /// ADR that decides the checks. A sensor's path that is no UTF-8 and a file is not decided,
+    /// since a finding could not name it.
+    pub(super) fn read_sensors(
+        &self,
+        host: bool,
+    ) -> Result<rules::traceability_sensor_tests::Sensors, String> {
+        use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, is_sensor, self_test};
         let mut sensors = Vec::new();
         for raw in self.listed(Listing::Nul, Files::TrackedAndNew)? {
-            let named = raw
-                .strip_prefix(b"scripts/sensor-")
-                .and_then(|rest| rest.strip_suffix(b".sh"))
-                .is_some_and(|name| !name.is_empty() && !name.contains(&b'/'));
-            if !named || !path_of(&self.root, &raw).is_some_and(|full| full.is_file()) {
+            // A byte that is no UTF-8 reads as U+FFFD, which is neither a `/` nor part of the
+            // words the path is matched by.
+            if !is_sensor(&String::from_utf8_lossy(&raw), host)
+                || !path_of(&self.root, &raw).is_some_and(|full| full.is_file())
+            {
                 continue;
             }
             let Ok(path) = std::str::from_utf8(&raw) else {
@@ -645,10 +648,7 @@ impl Tree {
                     String::from_utf8_lossy(&raw)
                 ));
             };
-            let Some(name) = sensor_name(path) else {
-                continue;
-            };
-            let tested = self.root.join(self_test(name)).is_file();
+            let tested = self.root.join(self_test(path)).is_file();
             sensors.push((path.to_owned(), tested));
         }
         let checks_adr = self

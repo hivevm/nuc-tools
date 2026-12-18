@@ -82,7 +82,9 @@ golden path and the test pattern an agent copies from are named here.
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
   The rule `docs/check-lists` shares with `nuc gate` the reading of which scripts of a host's
   subdirectory of `scripts/` the runner finds, by their names and a sensor's header, in
-  `src/host.rs`, beside `host_scripts` of the template's `host.sh`.
+  `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
+  `traceability/sensor-tests` and `shell/mode` share there its `held_script`, which scripts of
+  `scripts/` and of a host's subdirectory the template's rules hold alike.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
   no `nuc.toml`, a file `nuc` cannot read, one without a minimum, a minimum above the running
   `nuc`, or an unknown rule ID ends the run before it.

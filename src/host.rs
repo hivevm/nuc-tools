@@ -41,6 +41,25 @@ pub fn is_sensor(name: &str) -> bool {
     name.starts_with("sensor-")
 }
 
+/// Whether a path from the root is a script the template's rules hold alike, as `held_script` reads
+/// it from v0.13.1 on: `scripts/<name>.sh` or `scripts/host/<host>/<name>.sh`, and nothing in a
+/// directory below either, such as `scripts/lib/` or a fixture. A name may hold anything but a
+/// `/`, an empty one too, as the glob's `*` matches it.
+pub fn held_script(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("scripts/") else {
+        return false;
+    };
+    if !rest.ends_with(".sh") {
+        return false;
+    }
+    if !rest.contains('/') {
+        return true;
+    }
+    rest.strip_prefix("host/")
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(_, name)| !name.contains('/'))
+}
+
 /// Whether the header of a script, its text, says it runs on instruction, as `host_on_instruction`
 /// reads it: from the first line on, while a line starts with `#` in its first column, a line
 /// `# On instruction:`. The first other line ends the header, and a last line without its newline
@@ -110,5 +129,27 @@ mod tests {
         assert!(!script("sensor-c.sh", true).runs());
         assert!(script("check-b.sh", true).runs());
         assert!(!script("lib.sh", true).runs());
+    }
+
+    // A script directly under scripts/ or a host's subdirectory is held, and one in a directory
+    // below either is not.
+    #[test]
+    fn a_script_is_held_as_held_script_reads_it() {
+        for (path, held) in [
+            ("scripts/a.sh", true),
+            ("scripts/.sh", true),
+            ("scripts/host/h/a.sh", true),
+            ("scripts/host/h/.sh", true),
+            ("scripts/host/h/fixtures/a.sh", false),
+            ("scripts/lib/a.sh", false),
+            ("scripts/host/a.sh", false),
+            ("scripts/host/h/x.sh/a.sh", false),
+            ("scripts/host/h/a.txt", false),
+            ("scripts/a.txt", false),
+            ("other/scripts/a.sh", false),
+            ("scripts/host//a.sh", true),
+        ] {
+            assert_eq!(held_script(path), held, "{path}");
+        }
     }
 }

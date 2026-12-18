@@ -140,15 +140,19 @@ pub const HOOK_PINS: Version = Version(0, 12, 0);
 pub const ONE_LINE_STEPS: Version = Version(0, 12, 2);
 
 /// The release from which every check of `scripts/` whose text holds a rule key has a table of its
-/// cases that its self-test reads (`docs/check-tables`), and a citation of a superseded or
-/// rejected ADR outside the record names its successor (`docs/adr-refs`).
+/// cases that its self-test reads (`docs/check-tables`), a citation of a superseded or rejected ADR
+/// outside the record names its successor (`docs/adr-refs`), and `and` joins the identifiers of a
+/// `Verifies:` marker, which stands on one line (`traceability/citations`, `traceability/coverage`,
+/// and `traceability/sensor-tests`).
 pub const CHECK_TABLES: Version = Version(0, 13, 0);
 
 /// The release from which a host's adapter holds its scripts in a subdirectory of `scripts/host/`,
 /// whose checks `docs/check-tables` holds as those of `scripts/`, and which the runner finds by
-/// their names (`docs/check-lists`). The adapter's check reads its CI, its required checks, and
-/// its files under `.github/`, which `docs/check-lists`, `docs/template-identity`, and
-/// `docs/opens-no-issue` no longer read.
+/// their names (`docs/check-lists`), and whose scripts the rules hold as those of `scripts/`: a
+/// sensor has its self-test beside it (`traceability/sensor-tests`), and a script its executable
+/// bit (`shell/mode`). The adapter's check reads its CI, its required checks, and its files under
+/// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
+/// longer read.
 pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
 
 /// The template release a README names on its `Template release` line.
