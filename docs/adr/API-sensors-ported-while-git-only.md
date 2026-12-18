@@ -242,10 +242,12 @@ check the following:
   ADRs sensor stays unrun, and the command exits 2 with `[sense/rule-load:blob]`.
 - `nuc sense rule-load` exits 2 with that key where a library the binding ADRs sensor sources
   differs from the template's.
-- `nuc sense rule-load` exits 2 with that key where the blob list holds no line of the binding
-  ADRs sensor at the tree's release. A test gives it such a list.
+- `nuc sense rule-load` exits 2 with that key where `nuc` carries no blob of the binding ADRs
+  sensor at the tree's release. A tree of a release past the blob list holds that. The test of the
+  blob list holds that each library a line names has a line of its own.
 - `nuc sense rule-load` exits 2 with the key `[sense/rule-load:binding]` where the port of the
-  binding ADRs sensor refuses the tree, the port's key in its message. A test gives the blobs.
+  binding ADRs sensor refuses the tree, the port's key in its message. The tree's binding ADRs
+  sensor and its libraries are the template's copies, whose blobs `nuc` carries.
 - With a `nuc.toml` above the running version, `nuc sense` exits 2 as too old before it judges the
   name.
 - `nuc sense` with `--root` exits 2.
