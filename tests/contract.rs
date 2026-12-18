@@ -7369,10 +7369,10 @@ fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     undecided(&["--only", "Three"], "the label 'Three'");
 }
 
-/// A `run` line of template release v0.13.2's runner, whose array argument `nuc gate` cannot read
-/// with plain words alone.
+/// A `run` line whose array argument `nuc gate` cannot read, since it is none of the three words
+/// of the range arrays of template release v0.13.2's runner.
 const V013_LINE: &str =
-    "run \"Tests-kept sensor\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"";
+    "run \"Tests-kept sensor\" scripts/sensor-tests-kept.sh \"${range_other[@]}\"";
 
 /// What `nuc gate` adds to its refusal of a list it cannot read where the README names `release`,
 /// newer than any `nuc` knows: the release, and how to get a `nuc` that may read the list.
@@ -7407,7 +7407,8 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     assert_eq!(code(&output), Some(4), "{}", stderr(&output));
     let refusal = format!(
         "nuc: scripts/check-all.sh:3: cannot read '{V013_LINE}' as 'run \"<label>\" <script> \
-         [<argument>...]' with plain words alone, as the bash would run it — not decided; {}\n",
+         [<argument>...]' with plain words or a range array alone, as the bash would run it — not \
+         decided; {}\n",
         newer_hint("v0.13.2")
     );
     for args in [
@@ -7777,4 +7778,868 @@ fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
     assert!(err.ends_with("FAILED:\n  - Unstepped\n"), "{err}");
     let recorded = std::fs::read_to_string(fixture.root().join("canary-record")).expect("ran");
     assert_eq!(recorded, "b\n");
+}
+
+/// The template's lines of the option `--ci` and of the range arrays, as its runner of v0.13.2
+/// holds them: `ci=()`, the arm of `--ci`, and the four lines of the arrays.
+const RANGE_LINES: &str = r#"ci=()
+usage="usage: scripts/check-all.sh [--changed] [--verbose] [--ci <target> <base> <head>]"
+while (($#)); do
+  case "$1" in
+    --ci)
+      (($# >= 4)) || { echo "check-all: --ci wants a target, a base, and a head — $usage" >&2; exit 2; }
+      ci=("$2" "$3" "$4")
+      shift 3 ;;
+    *) echo "check-all: unknown argument '$1' — $usage" >&2; exit 2 ;;
+  esac
+  shift
+done
+range_base=() range_review=() range_fixups=()
+if [[ -n "${ci[0]:-}" ]]; then
+  range_base=("${ci[1]}") range_review=("${ci[1]}" "${ci[2]}") range_fixups=("${ci[@]}")
+fi
+"#;
+
+/// The template's line that sources the library of the host loop.
+const HOST_SOURCE: &str = "source \"$(dirname \"${BASH_SOURCE[0]}\")/lib/host.sh\"\n";
+
+/// The template's host loop, its four lines.
+const HOST_LOOP: &str = r#"while IFS= read -r script; do
+  host="${script#scripts/host/}"
+  run "${host%%/*}: ${script##*/}" "$script"
+done < <(host_scripts "$ROOT")
+"#;
+
+/// A tree whose runner is `runner`, each script one of its `run` lines names a stub that writes
+/// its canary, and the template's `scripts/lib/host.sh`, committed.
+fn forms_tree(name: &str, runner: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    fixture.write("scripts/check-all.sh", runner);
+    support::gate::host_library(&fixture);
+    if let Ok(list) = nuc::gate::read_list(runner.as_bytes()) {
+        for line in list {
+            support::gate::arg_stub(&fixture, &line.script, "", 0);
+        }
+    }
+    fixture.commit("The runner");
+    fixture
+}
+
+/// The arguments the stub of `script` ran with, as its canary holds them: their number and the
+/// arguments; none where it did not run.
+fn ran_with(fixture: &Fixture, script: &str) -> Option<String> {
+    let canary = format!("canary-{}", support::gate::canary_of(script));
+    std::fs::read_to_string(fixture.root().join(canary))
+        .ok()
+        .map(|text| text.trim_end().to_owned())
+}
+
+/// Removes every canary of the fixture.
+// macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn clear_canaries(fixture: &Fixture) {
+    for name in ran(fixture) {
+        std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
+    }
+}
+
+/// The labels of the lines of a report of `nuc gate`, or of the runner, in their order: each
+/// check's line that starts with `ok: ` or `sensor: `, or `==> `, up to the time or the end.
+fn labels(report: &str) -> Vec<String> {
+    report
+        .lines()
+        .filter_map(|line| {
+            ["ok: ", "sensor: ", "==> "]
+                .iter()
+                .find_map(|kind| line.strip_prefix(kind))
+        })
+        .map(|rest| {
+            let end = [" (", " — "]
+                .iter()
+                .filter_map(|cut| rest.find(cut))
+                .min()
+                .unwrap_or(rest.len());
+            rest[..end].to_owned()
+        })
+        .collect()
+}
+
+/// The template's runner run by bash on the fixture with `args`, its lock in the fixture's git
+/// directory: its output, standard error after standard output, and its exit code.
+// macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn by_the_runner(fixture: &Fixture, args: &[&str]) -> (String, Option<i32>) {
+    let output = support::cleared(&mut std::process::Command::new("bash"))
+        .current_dir(fixture.root())
+        .env("CHECK_ALL_LOCK", fixture.root().join(".git/check-all.lock"))
+        .arg("scripts/check-all.sh")
+        .args(args)
+        .output()
+        .expect("bash runs");
+    (
+        format!("{}{}", stdout(&output), stderr(&output)),
+        output.status.code(),
+    )
+}
+
+/// The scripts `host_scripts` of the template's `scripts/lib/host.sh` lists in the fixture, run by
+/// bash: the oracle of the discovery of `nuc gate`.
+#[cfg(unix)]
+fn host_scripts_of_the_runner(fixture: &Fixture) -> Vec<String> {
+    let output = support::cleared(&mut std::process::Command::new("bash"))
+        .current_dir(fixture.root())
+        .args(["-c", "source scripts/lib/host.sh && host_scripts \"$PWD\""])
+        .output()
+        .expect("bash runs");
+    assert!(output.status.success(), "{}", stderr(&output));
+    stdout(&output).lines().map(str::to_owned).collect()
+}
+
+/// On the template's runner of v0.13.2, `nuc gate` reads the five `run` lines that pass a range
+/// array and runs each script without an argument from it, as the runner does without `--ci`.
+/// Every check runs as bash, since `nuc` carries no blob of v0.13.2, but the self-tests of the
+/// scripts `nuc` ports itself, which it leaves to CI. The host scripts run at the loop's place, and
+/// the run passes or fails as the runner's does.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_runner() {
+    let fixture = support::gate::runner_tree("gate-v0-13-2", "");
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    for script in [
+        "scripts/sensor-tests-kept.sh",
+        "scripts/sensor-binding-adrs.sh",
+        "scripts/check-fixups.sh",
+        "scripts/sensor-review-binding.sh",
+    ] {
+        assert_eq!(ran_with(&fixture, script).as_deref(), Some("0"), "{script}");
+    }
+    assert_eq!(
+        ran_with(&fixture, "scripts/sensor-plain-rules.sh").as_deref(),
+        Some("1 --require")
+    );
+    let runner = support::gate::runner_copy("check-all.v0-13-2");
+    let list = nuc::gate::read_list(runner.as_bytes()).expect("read");
+    let left = [
+        "scripts/test-check-all.sh",
+        "scripts/test-ready-for-main.sh",
+        "scripts/test-drop-merged-branch.sh",
+    ];
+    for line in &list {
+        assert_eq!(
+            ran_with(&fixture, &line.script).is_some(),
+            !left.contains(&line.script.as_str()),
+            "{}: {err}",
+            line.script
+        );
+    }
+    for (script, _) in support::gate::GITHUB_HOST {
+        assert_eq!(
+            ran_with(&fixture, script).is_some(),
+            !script.ends_with("/sensor-repo-settings.sh"),
+            "{script}: {err}"
+        );
+    }
+    let shown = labels(&err);
+    assert_eq!(
+        shown[shown.len() - 5..],
+        [
+            "github: check-github.sh",
+            "github: sensor-action-refs.sh",
+            "github: test-check-github.sh",
+            "github: test-sensor-action-refs.sh",
+            "github: test-sensor-repo-settings.sh",
+        ]
+    );
+    // macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        clear_canaries(&fixture);
+        let (out, exit) = by_the_runner(&fixture, &[]);
+        assert_eq!(exit, Some(0), "{out}");
+        assert_eq!(labels(&out), shown, "{out}");
+        assert_eq!(
+            ran_with(&fixture, "scripts/check-fixups.sh").as_deref(),
+            Some("0")
+        );
+    }
+    for failing in [
+        "scripts/check-fixups.sh",
+        "scripts/host/github/test-check-github.sh",
+    ] {
+        let fixture = support::gate::runner_tree("gate-v0-13-2-red", failing);
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(1), "{err}");
+        let label = if failing.contains("/host/") {
+            "github: test-check-github.sh".to_owned()
+        } else {
+            "Fixups check".to_owned()
+        };
+        assert!(err.ends_with(&format!("FAILED:\n  - {label}\n")), "{err}");
+        // macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            let (out, exit) = by_the_runner(&fixture, &[]);
+            assert_eq!(exit, Some(1), "{out}");
+            assert!(out.ends_with(&format!("FAILED:\n  - {label}\n")), "{out}");
+        }
+    }
+}
+
+/// The host loop runs, at its place in the list, each self-test, check, and sensor directly in a
+/// subdirectory of `scripts/host/`, a sensor only where its header does not say it runs on
+/// instruction, in C order, labelled `<host>: <file>`. A header ends at its first line that does
+/// not start with `#` in the first column, so an `# On instruction:` line after a blank line, or
+/// after a line with blanks before its `#`, is no part of it. Neither a file of another name nor
+/// one in a directory below runs. The scripts are those the template's `host_scripts` lists.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_runs_the_host_scripts_at_the_loop_s_place_as_the_runner_finds_them() {
+    let runner = format!(
+        "#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}run \"Last\" scripts/last.sh\n"
+    );
+    let fixture = forms_tree("gate-host-loop", &runner);
+    let host = "scripts/host/github";
+    for (name, header) in [
+        ("test-a.sh", ""),
+        ("check-b.sh", ""),
+        ("sensor-c.sh", "# Sensor: c.\n"),
+        ("sensor-d.sh", "#\n# On instruction: it asks a host.\n"),
+        ("sensor-e.sh", "\n# On instruction: past the header.\n"),
+        (
+            "sensor-f.sh",
+            "#\n  # x\n# On instruction: past the header.\n",
+        ),
+        ("lib.sh", ""),
+        ("sub/check-g.sh", ""),
+    ] {
+        support::gate::arg_stub(&fixture, &format!("{host}/{name}"), header, 0);
+    }
+    fixture.commit("The host scripts");
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    let found = [
+        "check-b.sh",
+        "sensor-c.sh",
+        "sensor-e.sh",
+        "sensor-f.sh",
+        "test-a.sh",
+    ];
+    let mut want = vec!["First".to_owned()];
+    want.extend(found.iter().map(|name| format!("github: {name}")));
+    want.push("Last".to_owned());
+    assert_eq!(labels(&err), want, "{err}");
+    assert!(
+        err.contains("sensor: github: sensor-c.sh (") && err.contains("ok: github: check-b.sh ("),
+        "{err}"
+    );
+    let mut canaries: Vec<String> = found
+        .iter()
+        .map(|name| support::gate::canary_of(&format!("{host}/{name}")))
+        .chain(["first".to_owned(), "last".to_owned()])
+        .collect();
+    canaries.sort();
+    assert_eq!(ran(&fixture), canaries, "{err}");
+    #[cfg(unix)]
+    {
+        let listed: Vec<String> = found.iter().map(|name| format!("{host}/{name}")).collect();
+        assert_eq!(host_scripts_of_the_runner(&fixture), listed);
+    }
+}
+
+/// A host loop with one line changed by one byte, or a `run` line with an array word other than
+/// the three of the range arrays, is not decided: `nuc gate` exits 2, names the line, and runs
+/// nothing.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_a_changed_loop_line_or_another_array_word() {
+    let loop_lines: Vec<&str> = HOST_LOOP.lines().collect();
+    for (i, changed) in [
+        "while IFS= read -r script ; do",
+        "  host=\"${script#scripts/host/}\" ",
+        "  run \"${host%%/*}: ${script##*/}\" \"$script\" ",
+        "done < <(host_scripts \"$ROOT\" )",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut lines = loop_lines.clone();
+        lines[i] = changed;
+        let runner = format!(
+            "#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{}\n",
+            lines.join("\n")
+        );
+        let fixture = forms_tree("gate-loop-changed", &runner);
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{changed}: {err}");
+        assert!(
+            err.contains(&format!("scripts/check-all.sh:{}: ", i + 4))
+                && err.contains(&format!("'{changed}'")),
+            "{changed}: {err}"
+        );
+        assert!(err.trim_end().ends_with("not decided"), "{err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{changed}");
+    }
+    // A runner that ends inside the loop names the template's line that is missing.
+    let cut = format!(
+        "#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{}\n",
+        loop_lines[..3].join("\n")
+    );
+    let fixture = forms_tree("gate-loop-cut", &cut);
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(&format!(
+            "scripts/check-all.sh:6: '{}' stands without the template's line '{}' of the host loop",
+            loop_lines[2], loop_lines[3]
+        )),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+    let line = "run \"Other\" scripts/other.sh \"${other[@]}\"";
+    let runner =
+        format!("#!/usr/bin/env bash\n{RANGE_LINES}run \"First\" scripts/first.sh\n{line}\n");
+    let fixture = forms_tree("gate-other-array", &runner);
+    support::gate::arg_stub(&fixture, "scripts/other.sh", "", 0);
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(&format!("scripts/check-all.sh:19: cannot read '{line}'")),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A runner with a range word must hold the template's lines of the arrays and its `ci=()`, and
+/// no other line of code that names one of the four closed names. A line of the arrays changed by
+/// one byte, a runner without `ci=()`, and each other line that names a closed name, whatever it
+/// does with it, is not decided: `nuc gate` exits 2, names the line, and runs nothing. The
+/// template's line `ci=("$2" "$3" "$4")` without its six blanks is such a line, in the arm of
+/// `--ci` or at the top level, since a line is compared with its indentation.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_range_arrays_a_line_could_fill() {
+    let tail = "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n";
+    let runner = format!("#!/usr/bin/env bash\n{RANGE_LINES}{tail}");
+    let fixture = forms_tree("gate-range-read", &runner);
+    let output = gate(&fixture, true, &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        ran_with(&fixture, "scripts/sensor-tests-kept.sh").as_deref(),
+        Some("0")
+    );
+    let mut cases: Vec<(String, String)> = Vec::new();
+    for (from, to) in [
+        (
+            "range_base=() range_review=() range_fixups=()",
+            "range_base=() range_review=() range_fixups=(x)",
+        ),
+        (
+            "if [[ -n \"${ci[0]:-}\" ]]; then",
+            "if [[ -n \"${ci[0]}\" ]]; then",
+        ),
+        (
+            "  range_base=(\"${ci[1]}\") range_review",
+            "  range_base=(\"${ci[2]}\") range_review",
+        ),
+        ("\nfi\n", "\nfi;\n"),
+        (
+            "      ci=(\"$2\" \"$3\" \"$4\")",
+            "ci=(\"$2\" \"$3\" \"$4\")",
+        ),
+    ] {
+        let changed = runner.replacen(from, to, 1);
+        assert_ne!(changed, runner, "{from}");
+        let line = changed
+            .lines()
+            .zip(runner.lines())
+            .find(|(new, old)| new != old)
+            .map(|(new, _)| new.to_owned())
+            .expect("a line changed");
+        cases.push((changed, line));
+    }
+    for line in [
+        "range_fixups=(main origin/main HEAD)",
+        "range_base+=(x)",
+        "ci=(main a b)",
+        "printf -v range_fixups %s main",
+        "eval 'range_fixups=(x)'",
+        ": \"${ci[0]:=main}\"",
+        "ci=(\"$2\" \"$3\" \"$4\")",
+    ] {
+        cases.push((format!("{runner}{line}\n"), line.to_owned()));
+    }
+    for (text, line) in cases {
+        let fixture = forms_tree("gate-range-refused", &text);
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{line}: {err}");
+        let number = text
+            .lines()
+            .position(|l| l == line)
+            .map(|i| i + 1)
+            .expect("the line stands in the runner");
+        assert!(
+            err.contains(&format!("scripts/check-all.sh:{number}: '{line}'")),
+            "{line}: {err}"
+        );
+        assert!(err.trim_end().ends_with("not decided"), "{err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{line}");
+    }
+    // A runner that ends inside the arrays names the template's line that is missing.
+    let head = RANGE_LINES
+        .split_once("range_base=() range_review=() range_fixups=()\n")
+        .expect("the arrays")
+        .0;
+    let cut =
+        format!("#!/usr/bin/env bash\n{head}{tail}range_base=() range_review=() range_fixups=()\n");
+    let fixture = forms_tree("gate-range-cut", &cut);
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "scripts/check-all.sh:15: 'range_base=() range_review=() range_fixups=()' stands \
+             without the template's line 'if [[ -n \"${ci[0]:-}\" ]]; then' of the range arrays"
+        ),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+    let fixture = forms_tree("gate-range-no-ci", &runner.replacen("ci=()\n", "", 1));
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(
+            "scripts/check-all.sh:13: the range arrays stand without the template's line 'ci=()'"
+        ),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A comment line is not read, a label or a plain argument `ci` is no use of the name, and the
+/// template's lines of `--ci` are its own, so none of them makes the runner not decided; the line
+/// runs with its argument `ci`.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_reads_a_comment_a_label_and_a_plain_word_that_name_ci() {
+    let runner = format!(
+        "#!/usr/bin/env bash\n# The ci of a pull request fills range_fixups with --ci.\n  # ci=(x)\n\
+         {RANGE_LINES}run \"Lint the ci config\" scripts/check-ci-config.sh ci\n\
+         run \"Kept\" scripts/sensor-tests-kept.sh \"${{range_base[@]}}\"\n"
+    );
+    let fixture = forms_tree("gate-range-ci", &runner);
+    let output = gate(&fixture, true, &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        ran_with(&fixture, "scripts/check-ci-config.sh").as_deref(),
+        Some("1 ci")
+    );
+}
+
+/// A runner without a range word and without the host loop, as the template's of v0.12.3, is read
+/// as before, whatever its lines name: a project's line that names `ci` changes nothing.
+/// Verifies: API-gate-reads-closed-runner-forms, API-gate-runs-check-all-list
+#[test]
+fn gate_reads_a_runner_without_the_closed_forms_whatever_its_lines_name() {
+    let runner = "#!/usr/bin/env bash\nci=(\"$@\")\nrun \"Check\" scripts/check-x.sh\n";
+    let fixture = forms_tree("gate-v0-12-ci", runner);
+    let output = gate(&fixture, true, &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        ran_with(&fixture, "scripts/check-x.sh").as_deref(),
+        Some("0")
+    );
+}
+
+/// A runner with the host loop must source the template's library by the template's line, and no
+/// other line of code may name `host_scripts`, `host_on_instruction`, or `host.sh`: a runner that
+/// defines `host_scripts` after its `source` lines, or sources another file for it, is not
+/// decided, and so is the loop where the template's `source` line is missing. A `run` line whose
+/// label names `host.sh` is read as any other.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_a_host_loop_whose_functions_another_line_defines() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    for (text, line) in [
+        (
+            runner.replacen(
+                HOST_SOURCE,
+                &format!("{HOST_SOURCE}host_scripts() {{ :; }}\n"),
+                1,
+            ),
+            "host_scripts() { :; }",
+        ),
+        (
+            runner.replacen("/lib/host.sh\"", "/lib/host.sh.local\"", 1),
+            "source \"$(dirname \"${BASH_SOURCE[0]}\")/lib/host.sh.local\"",
+        ),
+        (
+            format!("{runner}source \"$ROOT/scripts/lib/host.sh\"\n"),
+            "source \"$ROOT/scripts/lib/host.sh\"",
+        ),
+    ] {
+        let fixture = forms_tree("gate-host-defined", &text);
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{line}: {err}");
+        let number = text.lines().position(|l| l == line).expect("stands") + 1;
+        assert!(
+            err.contains(&format!("scripts/check-all.sh:{number}: '{line}'")),
+            "{line}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{line}");
+    }
+    let text = runner.replacen("/lib/host.sh", "/lib/hosts.sh", 1);
+    let fixture = forms_tree("gate-host-other-file", &text);
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains("scripts/check-all.sh:4: the host loop stands without the template's line"),
+        "{err}"
+    );
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+
+    let fixture = forms_tree(
+        "gate-host-lib-check",
+        &format!("{runner}run \"Lint lib/host.sh\" scripts/check-host-lib.sh\n"),
+    );
+    let output = gate(&fixture, true, &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        ran_with(&fixture, "scripts/check-host-lib.sh").as_deref(),
+        Some("0")
+    );
+}
+
+/// A runner with the host loop may not name `shopt`, `GLOBIGNORE`, or `GLOBSORT`, which change
+/// what the glob of `host_scripts` finds or its order: each such line of the template's runner of
+/// v0.13.2 is not decided, named, and runs nothing. The same line in a runner of v0.12.3, without
+/// the loop, is read as before.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_a_runner_with_the_loop_that_sets_a_glob_option() {
+    let runner = support::gate::runner_copy("check-all.v0-13-2");
+    let source = HOST_SOURCE.trim_end();
+    for line in [
+        "shopt -s dotglob",
+        "shopt -s nocaseglob",
+        "shopt -s nocasematch",
+        "GLOBIGNORE=x",
+        "GLOBSORT=-name",
+    ] {
+        let fixture = support::gate::runner_tree("gate-glob-option", "");
+        let text = runner.replacen(source, &format!("{source}\n{line}"), 1);
+        fixture.write("scripts/check-all.sh", &text);
+        let number = text.lines().position(|l| l == line).expect("stands") + 1;
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{line}: {err}");
+        assert!(
+            err.contains(&format!("scripts/check-all.sh:{number}: '{line}'")),
+            "{line}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{line}");
+
+        // The guard the Enforcement names: a runner of v0.12.x with the line is read as before.
+        // The unit test of the closed names decides that the names of the loop need the loop.
+        let old = format!("#!/usr/bin/env bash\n{line}\nrun \"Check\" scripts/check-x.sh\n");
+        let fixture = forms_tree("gate-glob-option-v0-12", &old);
+        let output = gate(&fixture, true, &[]);
+        assert_eq!(code(&output), Some(0), "{line}: {}", stderr(&output));
+        assert_eq!(
+            ran_with(&fixture, "scripts/check-x.sh").as_deref(),
+            Some("0")
+        );
+    }
+}
+
+/// A runner with the host loop is not decided where the environment of `nuc gate` sets `BASHOPTS`
+/// or `GLOBSORT`, through which bash sets the options or the order of the runner's glob: it exits
+/// 2, names the variable, and runs nothing. A runner of v0.12.3, without the loop, is read as
+/// before.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_the_host_loop_under_a_glob_variable_of_the_environment() {
+    for (name, value) in [("BASHOPTS", "dotglob:nocasematch"), ("GLOBSORT", "-name")] {
+        let fixture = support::gate::runner_tree("gate-glob-environment", "");
+        let output = gate_env(&fixture, &[(name, value)], &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{name}: {err}");
+        assert!(
+            err.contains(&format!("takes {name} from the environment")),
+            "{name}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{name}");
+
+        let old = "#!/usr/bin/env bash\nrun \"Check\" scripts/check-x.sh\n";
+        let fixture = forms_tree("gate-glob-environment-v0-12", old);
+        let output = gate_env(&fixture, &[(name, value)], &[]);
+        assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
+        assert_eq!(
+            ran_with(&fixture, "scripts/check-x.sh").as_deref(),
+            Some("0")
+        );
+    }
+}
+
+/// The host scripts are those of the working tree: an untracked and an ignored one run, a hidden
+/// directory and a directory named as a script do not, and a link to a check in the tree and a
+/// host directory that links to one in the tree are followed, as the runner's `host_scripts`
+/// decides. A plain file directly under `scripts/host/` holds no scripts. The order is that of
+/// the whole paths in the C locale, so the host `a-b` comes before the host `a`, since `-` sorts
+/// before `/`.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_finds_the_host_scripts_of_the_working_tree_as_host_scripts_does() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    let fixture = forms_tree("gate-host-tree", &runner);
+    fixture.write(".gitignore", "check-i.sh\n");
+    fixture.commit("The ignore");
+    fixture.write("scripts/host/README.md", "The adapters.\n");
+    for script in [
+        "scripts/host/a/check-x.sh",
+        "scripts/host/a-b/check-x.sh",
+        "scripts/host/github/check-u.sh",
+        "scripts/host/github/check-i.sh",
+        "scripts/host/.x/check-h.sh",
+        "scripts/host/github/check-d.sh/check-e.sh",
+    ] {
+        support::gate::arg_stub(&fixture, script, "", 0);
+    }
+    #[cfg(not(unix))]
+    let want = [
+        "a-b: check-x.sh",
+        "a: check-x.sh",
+        "github: check-i.sh",
+        "github: check-u.sh",
+    ]
+    .as_slice();
+    #[cfg(unix)]
+    let want = {
+        support::gate::arg_stub(&fixture, "tools/hosted/check-z.sh", "", 0);
+        support::gate::arg_stub(&fixture, "tools/check-real.sh", "", 0);
+        std::os::unix::fs::symlink(
+            "../../../tools/check-real.sh",
+            fixture.root().join("scripts/host/github/check-l.sh"),
+        )
+        .expect("a link");
+        std::os::unix::fs::symlink("../../tools/hosted", fixture.root().join("scripts/host/gl"))
+            .expect("a link");
+        [
+            "a-b: check-x.sh",
+            "a: check-x.sh",
+            "github: check-i.sh",
+            "github: check-l.sh",
+            "github: check-u.sh",
+            "gl: check-z.sh",
+        ]
+        .as_slice()
+    };
+    let output = gate(&fixture, true, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}");
+    let mut labelled = vec!["First".to_owned()];
+    labelled.extend(want.iter().map(|label| (*label).to_owned()));
+    assert_eq!(labels(&err), labelled, "{err}");
+    for script in [
+        "scripts/host/.x/check-h.sh",
+        "scripts/host/github/check-d.sh/check-e.sh",
+    ] {
+        assert_eq!(ran_with(&fixture, script), None, "{script}");
+    }
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            ran_with(&fixture, "tools/check-real.sh").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            ran_with(&fixture, "tools/hosted/check-z.sh").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            host_scripts_of_the_runner(&fixture),
+            [
+                "scripts/host/a-b/check-x.sh",
+                "scripts/host/a/check-x.sh",
+                "scripts/host/github/check-i.sh",
+                "scripts/host/github/check-l.sh",
+                "scripts/host/github/check-u.sh",
+                "scripts/host/gl/check-z.sh",
+            ]
+        );
+    }
+}
+
+/// A host script, or a directory of them, whose symbolic link leads outside the repository is not
+/// decided: `nuc gate` exits 2, names the link, and runs nothing (Q-12).
+/// Verifies: API-gate-reads-closed-runner-forms, Q-12
+#[cfg(unix)]
+#[test]
+fn gate_does_not_decide_a_host_script_that_links_outside() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    for (case, link) in [
+        ("file", "scripts/host/github/check-out.sh"),
+        ("dir", "scripts/host/out"),
+    ] {
+        let fixture = forms_tree(&format!("gate-host-outside-{case}"), &runner);
+        let outside = fixture.root().with_extension("outside");
+        std::fs::create_dir_all(&outside).expect("a directory outside");
+        std::fs::write(outside.join("check-o.sh"), "exit 0\n").expect("a script outside");
+        let target = if case == "file" {
+            outside.join("check-o.sh")
+        } else {
+            outside.clone()
+        };
+        std::fs::create_dir_all(fixture.root().join("scripts/host/github")).expect("directories");
+        std::os::unix::fs::symlink(&target, fixture.root().join(link)).expect("a link");
+        let output = gate(&fixture, true, &[]);
+        let _ = std::fs::remove_dir_all(&outside);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{case}: {err}");
+        assert!(
+            err.contains(&format!(
+                "{link}: resolves outside the repository — not decided"
+            )),
+            "{case}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{case}");
+    }
+}
+
+/// The host loop is read only where `scripts/lib/host.sh` is the template's library of a release
+/// whose runner has the loop, by its blob: one that differs, or none, is not decided, and the
+/// library is named.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_does_not_decide_a_host_loop_whose_library_differs() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    let fixture = forms_tree("gate-host-library", &runner);
+    let library = fixture.root().join("scripts/lib/host.sh");
+    let mut text = std::fs::read_to_string(&library).expect("read");
+    text.push_str("# a project's line\n");
+    std::fs::write(&library, text).expect("written");
+    for case in ["differs", "missing"] {
+        if case == "missing" {
+            std::fs::remove_file(&library).expect("removed");
+        }
+        let output = gate(&fixture, true, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{case}: {err}");
+        assert!(
+            err.contains("host_scripts of scripts/lib/host.sh, which")
+                && err.trim_end().ends_with("not decided"),
+            "{case}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{case}");
+    }
+}
+
+/// With `--changed`, a host self-test whose `# Inputs:` the branch left alone is skipped as the
+/// runner skips it, by the name of its file; a host sensor shows its first line as a sensor.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    let fixture = forms_tree("gate-host-changed", &runner);
+    let host = "scripts/host/github";
+    support::gate::arg_stub(&fixture, &format!("{host}/check-a.sh"), "", 0);
+    support::gate::arg_stub(
+        &fixture,
+        &format!("{host}/test-check-a.sh"),
+        "# Inputs: scripts/host/github/check-a.sh\n",
+        0,
+    );
+    fixture.write(
+        &format!("{host}/sensor-b.sh"),
+        "#!/usr/bin/env bash\necho 'Sensor b: two things.'\necho one\necho two\n",
+    );
+    fixture.commit("The host scripts");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write("other.txt", "change\n");
+    let output = gate(&fixture, true, &["--changed"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.contains(
+            "ok: github: test-check-a.sh — skipped — neither it nor its inputs changed against \
+             main; CI runs it\n"
+        ),
+        "{err}"
+    );
+    assert!(
+        err.contains("sensor: github: sensor-b.sh (N s) — Sensor b: two things. (+2 lines;"),
+        "{err}"
+    );
+    assert_eq!(ran_with(&fixture, &format!("{host}/test-check-a.sh")), None);
+    fixture.write(
+        &format!("{host}/check-a.sh"),
+        "#!/usr/bin/env bash\nexit 0\n",
+    );
+    let output = gate(&fixture, true, &["--changed"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(ran_with(&fixture, &format!("{host}/test-check-a.sh")).is_some());
+}
+
+/// `nuc gate` takes no `--ci`: it is an unknown argument, not decided, and nothing runs.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
+    let fixture = support::gate::runner_tree("gate-ci-refused", "");
+    let output = gate(&fixture, true, &["--ci", "main", "a", "b"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(err.contains(nuc::gate::USAGE), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// The copies of the template's runner files under `tests/runners/`, restored, are the blobs of
+/// their releases, and the library of the host loop is one `nuc` carries.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
+    let dir = support::sources::root().join("tests/runners");
+    let mut copies: Vec<String> = std::fs::read_dir(&dir)
+        .expect("tests/runners/ is read")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    copies.sort();
+    let mut named: Vec<String> = support::gate::RUNNER_FILES
+        .iter()
+        .map(|(copy, _, _)| (*copy).to_owned())
+        .collect();
+    named.sort();
+    assert_eq!(copies, named);
+    let fixture = Fixture::new("runner-copies");
+    for (copy, path, blob) in support::gate::RUNNER_FILES {
+        let text = support::gate::runner_copy(copy);
+        let output = fixture.git_with_input(&["hash-object", "--stdin"], text.as_bytes());
+        assert_eq!(
+            stdout(&output).trim(),
+            blob,
+            "tests/runners/{copy} is not {path}"
+        );
+    }
+    let host = support::gate::RUNNER_FILES[3].2;
+    assert!(nuc::gate::host_blobs().any(|(_, blob)| blob == host));
 }

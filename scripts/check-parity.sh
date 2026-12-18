@@ -74,7 +74,9 @@
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
 # (TEST-template-tables-alone). So is each blob of src/gate.blobs, the template's scripts that nuc
 # gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-runs-check-all-list).
+# (API-gate-runs-check-all-list), and each blob of src/gate.host.blobs, the library of the host
+# loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
+# (API-gate-reads-closed-runner-forms).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -144,7 +146,8 @@
 # PARITY_GATE_SCENARIOS name other files of the gate scenarios. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
 # another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
-# blobs of the scripts nuc gate runs in-process, PARITY_JOBS the number of comparisons,
+# blobs of the scripts nuc gate runs in-process, PARITY_GATE_HOST_BLOBS another list of the blobs
+# of the library of the host loop, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
 # last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
 # Exit code 0 when every repository and variant agrees, or when a change that is documentation
@@ -179,6 +182,7 @@ set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
 TABLE_BLOBS="${PARITY_TABLE_BLOBS:-$ROOT/tests/tables.blobs}"
 GATE_BLOBS="${PARITY_GATE_BLOBS:-$ROOT/src/gate.blobs}"
+GATE_HOST_BLOBS="${PARITY_GATE_HOST_BLOBS:-$ROOT/src/gate.host.blobs}"
 RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
 
 # shellcheck source-path=SCRIPTDIR source=lib/check.sh
@@ -945,8 +949,10 @@ fi
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
 # '$( )'.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
-# (TEST-template-tables-alone), and GATE_BLOBS, with sources, the template's scripts that nuc gate
-# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list).
+# (TEST-template-tables-alone), GATE_BLOBS, with sources, the template's scripts that nuc gate
+# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list), and
+# GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
+# (API-gate-reads-closed-runner-forms).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
@@ -1017,6 +1023,7 @@ check_blobs() {
 if ((whole)); then
   check_blobs "$TABLE_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
+  check_blobs "$GATE_HOST_BLOBS" scripts sources
 fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant

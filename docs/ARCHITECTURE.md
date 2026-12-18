@@ -262,12 +262,25 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)): its list, the `run` lines
-  of `scripts/check-all.sh` read through `docs_check_lists::run_line`, the reading of the rule
-  `docs/check-lists`, a line the bash would run otherwise than so read refused as not decided; its
-  plan, from the table `PORTED` of the scripts it runs in-process, each check mapped to its rules
-  with the template release from which its script has each, and each sensor to its name in `nuc
-  sense`; and the report of a run on the standard error, worded as the runner words it. A check runs
+  ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md),
+  [API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)): its list, the
+  `run` lines of `scripts/check-all.sh` read by `gate::read_runner` through
+  `docs_check_lists::run_line`, the reading of the rule `docs/check-lists`, as a closed set of
+  forms, a line the bash would run otherwise than so read refused as not decided. The three words
+  of the range arrays pass no argument, where the runner holds the template's lines of the arrays
+  and its `ci=()`. The host loop is recognised by its four lines, where the runner sources the
+  template's `scripts/lib/host.sh` by its line and that library is a blob of the list
+  `src/gate.host.blobs`. In a runner with either form, a line of code that names one of the four
+  names of the arrays must be one of the template's lines the core carries, or a `run` line it
+  reads; with the loop, so must one that names `host_scripts`, `host_on_instruction`, `host.sh`,
+  `shopt`, `GLOBIGNORE`, or `GLOBSORT`, and the loop is not decided where the environment sets
+  `BASHOPTS` or `GLOBSORT`. `shell::gate`
+  finds the host scripts in the working tree through the `Tree`, as `host_scripts` does, a link
+  outside the repository refused, and `gate::with_hosts` puts them at the loop's place. The kind
+  of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
+  `PORTED` of the scripts it runs in-process, each check mapped to its rules with the template
+  release from which its script has each, and each sensor to its name in `nuc sense`; and the
+  report of a run on the standard error, worded as the runner words it. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
   not needed, and `sense::takes` accepts the line's arguments. A README without a release line
@@ -362,7 +375,8 @@ golden path and the test pattern an agent copies from are named here.
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed`, where the runner skips nothing
   ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). The harness holds,
-  before the comparisons, each pin of `tests/tables.blobs` to the template's tag of its release.
+  before the comparisons, each pin of `tests/tables.blobs`, `src/gate.blobs`, and
+  `src/gate.host.blobs` to the template's tag of its release.
   With `--shard <k>/<n>` a run makes a contiguous slice of the comparisons, tree by tree in the
   order of the corpus, each tree as pinned first and then its variants. The slices are of about
   equal cost by the `cost` of each tree in the corpus, the seconds one of its comparisons takes,
@@ -468,8 +482,10 @@ golden path and the test pattern an agent copies from are named here.
   `tests/shims/pre-commit.v0-2-2`. The tests of `nuc gate` in `tests/contract.rs` and
   `tests/hooks.rs` build their trees through `tests/support/gate.rs`, which writes a template's
   script of a release, and each library it sources, from this repository's `scripts/` or from a
-  copy under `tests/gate/` whose blob `nuc` carries. `tests/declared_steps.rs` holds each declared
-  check that runs cargo to a step of the job `build` of `checks.yml`, on the pinned toolchain
+  copy under `tests/gate/` whose blob `nuc` carries, and the template's runner of v0.13.2 with the
+  libraries it sources from the copies under `tests/runners/`, each held to its blob.
+  `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `build`
+  of `checks.yml`, on the pinned toolchain
   ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

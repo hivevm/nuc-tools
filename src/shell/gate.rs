@@ -1,5 +1,6 @@
-//! `nuc gate` (API-gate-runs-check-all-list): reads the runner's list and `nuc.toml`, has the core
-//! plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
+//! `nuc gate` (API-gate-runs-check-all-list, API-gate-reads-closed-runner-forms): reads the
+//! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
+//! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
 //! or as bash, prints the findings on the standard output and the core's report on the standard
 //! error, both in the order of the list, each check's as soon as it and every check before it have
@@ -53,7 +54,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             gate::RUNNER
         )
     })?;
-    let list = gate::read_list(&runner).map_err(|why| gate::unread_list(why, placed(&tree)))?;
+    let runner = gate::read_runner(&runner).map_err(|why| gate::unread_list(why, placed(&tree)))?;
+    let list = with_hosts(&tree, runner)?;
     let Toml {
         turned_on,
         declared,
@@ -434,6 +436,71 @@ fn placed(tree: &Tree) -> Placed {
         },
         Err(_) => Placed::At(gate::newest()),
     }
+}
+
+/// The list of the runner with the host scripts at the place of each host loop, where the runner
+/// has one: only where the environment sets none of `gate::GLOB_ENVIRONMENT` and the loop's
+/// library is the template's (API-gate-reads-closed-runner-forms §3).
+fn with_hosts(tree: &Tree, runner: gate::Runner) -> Result<Vec<gate::Line>, String> {
+    if runner.hosts.is_empty() {
+        return Ok(runner.lines);
+    }
+    let set: Vec<&str> = gate::GLOB_ENVIRONMENT
+        .into_iter()
+        .filter(|name| env::var_os(name).is_some())
+        .collect();
+    gate::glob_environment(&set)?;
+    host_library(tree)?;
+    Ok(gate::with_hosts(runner, &host_scripts(tree)?))
+}
+
+/// Whether the tree's library of the host loop is the template's, by its blob, as
+/// `gate::host_library` decides (API-gate-reads-closed-runner-forms §3).
+fn host_library(tree: &Tree) -> Result<(), String> {
+    let blob = if tree.path(gate::HOST_LIBRARY).is_file() {
+        tree.hash_files(&[gate::HOST_LIBRARY])
+            .pop()
+            .unwrap_or_else(|| Err("git did not hash it".to_owned()))
+            .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
+    } else {
+        Err("it is no file".to_owned())
+    };
+    gate::host_library(blob.as_deref().map_err(String::as_str))
+}
+
+/// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
+/// finds them (API-gate-reads-closed-runner-forms §3): each `scripts/host/<host>/<name>.sh` in the
+/// working tree, untracked and ignored files included, neither name starting with a `.`, that is
+/// a file as `-f` finds it, a symbolic link followed, and whose name the loop runs, a sensor only
+/// where its header does not say it runs on instruction; in the order of the bytes of their
+/// paths. A linked `scripts/host/` or `scripts/host/<host>/` is followed. A link, of a directory
+/// or of such a script, that resolves outside the repository is not decided (Q-12).
+fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
+    let mut scripts = Vec::new();
+    for host in tree.list(&tree.path("scripts/host"))? {
+        if host.starts_with('.') {
+            continue;
+        }
+        let dir = format!("scripts/host/{host}");
+        for name in tree.list(&tree.path(&dir))? {
+            if name.starts_with('.') || !gate::host_named(&name) {
+                continue;
+            }
+            let script = format!("{dir}/{name}");
+            let path = tree.path(&script);
+            if !tree.is_file_inside(&path)? {
+                continue;
+            }
+            if name.starts_with("sensor-")
+                && gate::on_instruction(&tree.read_bytes(&path)?.unwrap_or_default())
+            {
+                continue;
+            }
+            scripts.push(script);
+        }
+    }
+    scripts.sort();
+    Ok(scripts)
 }
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`

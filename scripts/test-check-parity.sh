@@ -820,7 +820,7 @@ grep -E $'^#|\tdocs/template-release\t' "$ROOT/tests/parity/normalize.tsv" > "$w
 # No pin of a copied fixture table, but where a case gives one: the fixtures' corpora hold no tag of
 # a template release.
 : > "$work/no-blobs"
-export PARITY_TABLE_BLOBS="$work/no-blobs" PARITY_GATE_BLOBS="$work/no-blobs"
+export PARITY_TABLE_BLOBS="$work/no-blobs" PARITY_GATE_BLOBS="$work/no-blobs" PARITY_GATE_HOST_BLOBS="$work/no-blobs"
 
 # run <corpus> <nuc> [variants] — the harness on the corpus, with the default variant unless given.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -945,6 +945,8 @@ mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
 # A script that sources a library, and one whose source line the harness cannot read.
 mkdir -p "$src/scripts/lib" && echo ': a library' > "$src/scripts/lib/a.sh"
+# The library of the host loop, which sources none.
+echo ': the host library' > "$src/scripts/lib/host.sh"
 # shellcheck disable=SC2016 # the scripts are the fixture's
 printf '%s\n' '#!/usr/bin/env bash' '# source lib/b.sh, a comment' \
   'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' > "$src/scripts/sourcing.sh"
@@ -1012,6 +1014,16 @@ expect fail "a script whose source in the middle of a line the harness cannot re
 pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
+# The pins of the library of the host loop nuc gate reads (API-gate-reads-closed-runner-forms),
+# read from the same tag at scripts/.
+# shellcheck disable=SC2317,SC2329 # run through expect
+host_pinned() { PARITY_GATE_HOST_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
+pin_of lib/host.sh > "$work/host-good"
+printf 'v9.9.9 %s lib/host.sh\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/host-other"
+expect pass "a pin of the host loop's library that the template's tag bears out" "" \
+  host_pinned "$work/host-good" "$tables"
+expect fail "a pin of the host loop's library that the template's tag does not bear out" \
+  "lib/host.sh is not the blob v9.9.9 holds at scripts/lib/host.sh" host_pinned "$work/host-other" "$tables"
 printf 'v9.9.9 %s check-docs.sh docs/x.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-not-lib"
 expect fail "a library that is not under lib/" "is not '<release> <blob> <file> [<library>...]'" \
   gated "$work/gate-not-lib" "$tables"

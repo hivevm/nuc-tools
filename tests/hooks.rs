@@ -2297,6 +2297,37 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
     fixture
 }
 
+/// `nuc hook` reads the template's runner of v0.13.2, with its range arrays and its host loop,
+/// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
+/// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
+/// 0, as for any list it reads.
+/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+#[test]
+fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
+    let runner = support::gate::runner_copy("check-all.v0-13-2");
+    let fixture = labelled("hooks-label-v0-13-2", Some(&runner));
+    support::gate::host_library(&fixture);
+    // An unreadable runner answered 4 as well; the run of --only and the runner without the
+    // label below are what tell that the hook reads it.
+    assert_eq!(decide(&fixture).status.code(), Some(4));
+    let output = fixture.nuc(&["gate", "--only", "Documentation consistency"]);
+    let out = stderr(&output);
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert!(
+        out.starts_with("ok: Documentation consistency (")
+            && out.contains(" — docs output for the test\n"),
+        "{out}"
+    );
+
+    let without: String = runner
+        .lines()
+        .filter(|line| !line.contains("\"Documentation consistency\""))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let fixture = labelled("hooks-label-v0-13-2-without", Some(&without));
+    assert_eq!(docs_answers(&fixture), (Some(0), Some(0)));
+}
+
 /// The shims run the documentation check by its label, so `nuc hook pre-commit` answers 0 in place
 /// of 4, and `nuc hook pre-merge-commit` 0 in place of 3, where the runner's list lacks the label
 /// `Documentation consistency`, byte for byte, or the runner is missing or no file. A runner it

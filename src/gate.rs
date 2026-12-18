@@ -1,8 +1,9 @@
-//! The decisions of `nuc gate` (API-gate-runs-check-all-list): its list, read from the `run` lines
-//! of `scripts/check-all.sh` as the rule `docs/check-lists` reads them; its plan, how each check
-//! of the list runs; and the report of a run, from what each check returned. The shell reads the
-//! runner and `nuc.toml`, runs the plan, and prints the report
-//! (ARCH-rules-hooks-and-command-plans).
+//! The decisions of `nuc gate` (API-gate-runs-check-all-list, API-gate-reads-closed-runner-forms):
+//! its list, read from the `run` lines of `scripts/check-all.sh` as the rule `docs/check-lists`
+//! reads them, its range arrays as no argument, and its host loop as the scripts the shell finds
+//! under `scripts/host/`, each a closed form; its plan, how each check of the list runs; and the
+//! report of a run, from what each check returned. The shell reads the runner and `nuc.toml`, finds
+//! the host scripts, runs the plan, and prints the report (ARCH-rules-hooks-and-command-plans).
 //!
 //! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
 //! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
@@ -277,7 +278,7 @@ pub enum How {
 }
 
 /// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
-/// its first line: a script `scripts/sensor-*.sh` whose line passes no `--require`.
+/// its first line: a script whose file is `sensor-*.sh` and whose line passes no `--require`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub label: String,
@@ -309,41 +310,219 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b"._-/=:,+@%".contains(&b)
 }
 
-/// The words after the script of a `run` line, each separated by spaces or tabs; none where a byte
-/// is no plain word byte, which a shell might read otherwise.
-fn plain_words(rest: &[u8]) -> Option<Vec<String>> {
-    rest.split(|&b| b == b' ' || b == b'\t')
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            word.iter()
-                .all(|&b| is_word_byte(b))
-                .then(|| String::from_utf8_lossy(word).into_owned())
-        })
-        .collect()
+/// The words of a `run` line that pass a range array, each read as no argument, since the runner
+/// fills the arrays only with its `--ci`, which `nuc gate` does not take
+/// (API-gate-reads-closed-runner-forms §2).
+const RANGE_WORDS: [&str; 3] = [
+    r#""${range_base[@]}""#,
+    r#""${range_review[@]}""#,
+    r#""${range_fixups[@]}""#,
+];
+
+/// The template's four lines of the range arrays, one after the other, as its runners of v0.13.1
+/// and v0.13.2 hold them (API-gate-reads-closed-runner-forms §2).
+const ARRAYS: [&str; 4] = [
+    "range_base=() range_review=() range_fixups=()",
+    r#"if [[ -n "${ci[0]:-}" ]]; then"#,
+    r#"  range_base=("${ci[1]}") range_review=("${ci[1]}" "${ci[2]}") range_fixups=("${ci[@]}")"#,
+    "fi",
+];
+
+/// The template's line that empties `ci` before the range arrays, so that no `ci` of the
+/// environment reaches them.
+const CI_EMPTIED: &str = "ci=()";
+
+/// The template's host loop, its four lines one after the other, as its runners of v0.13.1 and
+/// v0.13.2 hold it (API-gate-reads-closed-runner-forms §3).
+const LOOP: [&str; 4] = [
+    "while IFS= read -r script; do",
+    r#"  host="${script#scripts/host/}""#,
+    r#"  run "${host%%/*}: ${script##*/}" "$script""#,
+    r#"done < <(host_scripts "$ROOT")"#,
+];
+
+/// The template's line that sources the library of the host loop.
+const HOST_SOURCE: &str = r#"source "$(dirname "${BASH_SOURCE[0]}")/lib/host.sh""#;
+
+/// The library whose `host_scripts` the host loop runs.
+pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
+
+/// The names a runner with a range word or the host loop closes: only a line of
+/// [`TEMPLATE_LINES`] or a `run` line [`read_runner`] reads may name one.
+const RANGE_NAMES: [&str; 4] = ["range_base", "range_review", "range_fixups", "ci"];
+
+/// The names a runner with the host loop closes as well: its functions, its library, and the shell
+/// options and variables that change what the glob of `host_scripts` finds, or its order.
+const HOST_NAMES: [&str; 6] = [
+    "host_scripts",
+    "host_on_instruction",
+    "host.sh",
+    "shopt",
+    "GLOBIGNORE",
+    "GLOBSORT",
+];
+
+/// Each line of code of the template's runners of v0.13.1 and v0.13.2 that names a closed name,
+/// byte for byte, its indentation included, but their `run` lines: the lines a runner may hold
+/// that name one (API-gate-reads-closed-runner-forms §2, §3).
+const TEMPLATE_LINES: &[&str] = &[
+    HOST_SOURCE,
+    CI_EMPTIED,
+    r#"      ci=("$2" "$3" "$4")"#,
+    ARRAYS[0],
+    ARRAYS[1],
+    ARRAYS[2],
+    r#"  if [[ -n "$merged" && "$merged" == "$(git -C "$ROOT" rev-parse -q --verify "${ci[2]}^{commit}" 2>/dev/null)" ]]; then"#,
+    r#"    base="$(git -C "$ROOT" merge-base "${ci[1]}" HEAD 2>/dev/null)""#,
+    r#"    echo "check-all: the base '${ci[1]}' names no commit here, so every self-test runs" >&2"#,
+    LOOP[3],
+];
+
+/// The variables of the environment through which bash sets the options of `shopt`, or the order
+/// of the glob, of a runner it starts: `BASHOPTS` and `GLOBSORT`
+/// (API-gate-reads-closed-runner-forms §3). No line of the runner names them.
+pub const GLOB_ENVIRONMENT: [&str; 2] = ["BASHOPTS", "GLOBSORT"];
+
+/// Whether the host loop is decided with the variables of [`GLOB_ENVIRONMENT`] that `set` names as
+/// set in the environment of `nuc gate`: only where none is, since the runner's `host_scripts`
+/// would find other scripts, or order them otherwise, than `nuc gate` does.
+pub fn glob_environment(set: &[&str]) -> Result<(), String> {
+    match set.first() {
+        None => Ok(()),
+        Some(name) => Err(format!(
+            "{RUNNER}: the host loop runs host_scripts in a bash that takes {name} from the \
+             environment, which is set, so the runner may find other scripts than nuc gate \
+             finds — unset it — not decided"
+        )),
+    }
 }
 
-/// The `run` lines of the runner's text, in their order, as `docs/check-lists` reads them: each
-/// line whose first word is `run`, its label in double quotes, its script under `scripts/`, and
-/// plain words as its arguments. A line the bash would run otherwise than so read is refused, as
-/// is one the rule does not read, such as a last line without its newline, and a runner without
-/// any; each refusal is not decided (Q-1).
+/// The blob of `scripts/lib/host.sh` of each template release whose runner has the host loop
+/// (API-gate-reads-closed-runner-forms §3): `<release> <blob> lib/host.sh` a line. It is a list of
+/// its own beside `gate.blobs`, whose releases are those `nuc gate` runs a script in-process at.
+/// `scripts/check-parity.sh` holds each line to the template's tag.
+const HOST_BLOBS: &str = include_str!("gate.host.blobs");
+
+/// The blobs of the host loop's library, each with its release.
+pub fn host_blobs() -> impl Iterator<Item = (Version, &'static str)> {
+    HOST_BLOBS
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| {
+            let mut fields = line.split(' ');
+            let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
+            let blob = fields.next()?;
+            (fields.next()? == "lib/host.sh" && fields.next().is_none()).then_some((release, blob))
+        })
+}
+
+/// Whether the tree's `scripts/lib/host.sh`, by its blob as the shell hashed it, or why it has
+/// none, is the template's library of a release whose runner has the host loop. Otherwise the
+/// loop is not decided, since `host_scripts` may find other scripts than `nuc gate` does.
+pub fn host_library(blob: Result<&str, &str>) -> Result<(), String> {
+    let refused = |why: String| {
+        Err(format!(
+            "{RUNNER}: the host loop runs host_scripts of {HOST_LIBRARY}, which {why}, so nuc gate \
+             cannot find the scripts it runs — not decided"
+        ))
+    };
+    match blob {
+        Ok(blob) if host_blobs().any(|(_, template)| template == blob) => Ok(()),
+        Ok(_) => refused(
+            "is not the template's library of a release whose runner has the loop, by its blob"
+                .to_owned(),
+        ),
+        Err(why) => refused(format!("has no blob to compare: {why}")),
+    }
+}
+
+/// The words after the script of a `run` line, each separated by spaces or tabs, and whether one
+/// was a word of [`RANGE_WORDS`], which passes no argument; none where another word has a byte
+/// that is no plain word byte, which a shell might read otherwise.
+fn plain_words(rest: &[u8]) -> Option<(Vec<String>, bool)> {
+    let mut words = Vec::new();
+    let mut ranged = false;
+    for word in rest
+        .split(|&b| b == b' ' || b == b'\t')
+        .filter(|word| !word.is_empty())
+    {
+        if RANGE_WORDS.iter().any(|range| range.as_bytes() == word) {
+            ranged = true;
+        } else if word.iter().all(|&b| is_word_byte(b)) {
+            words.push(String::from_utf8_lossy(word).into_owned());
+        } else {
+            return None;
+        }
+    }
+    Some((words, ranged))
+}
+
+/// The runner as `nuc gate` reads it: the `run` lines of its list, in their order, and the place
+/// of each host loop among them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Runner {
+    pub lines: Vec<Line>,
+    pub hosts: Vec<Hosts>,
+}
+
+/// The place of a host loop: the number of `run` lines of the list before it, and the number and
+/// text of the loop's `run` line, which each host script's check names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hosts {
+    pub at: usize,
+    pub number: usize,
+    pub text: String,
+}
+
+/// The `run` lines of the runner's text, as [`read_runner`] reads them, without the host scripts:
+/// the lines whose labels the hooks read (API-hook-contract-runs-gate).
 pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
+    read_runner(text).map(|runner| runner.lines)
+}
+
+/// The runner's text read as a closed set of forms (API-gate-reads-closed-runner-forms §1 to §3):
+/// the `run` lines, in their order, as `docs/check-lists` reads them, each line whose first word
+/// is `run`, its label in double quotes, its script under `scripts/`, and plain words or the words
+/// of [`RANGE_WORDS`] as its arguments; and each host loop, by its four lines of [`LOOP`]. A line
+/// the bash would run otherwise than so read is refused, as is one the rule does not read, such as
+/// a last line without its newline, and a runner without any. A runner with a range word or the
+/// loop must hold the template's lines that make the arrays empty and the loop the template's,
+/// and no other line of code that names a closed name. Each refusal is not decided (Q-1).
+pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
     let terminated = bash::read_lines(text).len();
-    let mut list = Vec::new();
-    for (i, line) in bash::awk_lines(text).into_iter().enumerate() {
+    let all = bash::awk_lines(text);
+    let loops = blocks(&all, &LOOP);
+    if let Some(why) = differing(&all, &LOOP, 2, &loops, "host loop") {
+        return Err(why);
+    }
+    let mut lines = Vec::new();
+    let mut hosts = Vec::new();
+    let mut ranged = None;
+    let mut read = vec![false; all.len()];
+    for (i, line) in all.iter().enumerate() {
+        let number = i + 1;
+        let shown = String::from_utf8_lossy(line);
+        if let Some(start) = loops.iter().find(|&&start| (start..start + 4).contains(&i)) {
+            if i == start + 2 {
+                hosts.push(Hosts {
+                    at: lines.len(),
+                    number,
+                    text: shown.into_owned(),
+                });
+            }
+            continue;
+        }
         // A line the bash runs as `run`, or one the rule reads as a `run` line.
         if bash::first_word(line) != b"run" && docs_check_lists::run_line(line).is_none() {
             continue;
         }
-        let number = i + 1;
-        let shown = String::from_utf8_lossy(line);
         if i >= terminated {
             return Err(format!(
                 "{RUNNER}:{number}: '{shown}' has no newline at its end, so the rule \
                  docs/check-lists does not read it — not decided"
             ));
         }
-        let read = docs_check_lists::run_line(line).and_then(|(label, script, rest)| {
+        let parsed = docs_check_lists::run_line(line).and_then(|(label, script, rest)| {
             let blank = rest.first().is_none_or(|&b| b == b' ' || b == b'\t');
             let plain = !label
                 .iter()
@@ -353,32 +532,233 @@ pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
                 .take_while(|&&b| bash::is_space(b))
                 .all(|&b| b == b' ' || b == b'\t');
             (blank && plain && indented).then_some(())?;
+            let (args, range) = plain_words(rest)?;
+            if range && ranged.is_none() {
+                ranged = Some(number);
+            }
             Some(Line {
                 number,
                 label: String::from_utf8_lossy(label).into_owned(),
                 script: String::from_utf8_lossy(script).into_owned(),
-                args: plain_words(rest)?,
+                args,
                 text: shown.clone().into_owned(),
             })
         });
-        match read {
-            Some(line) => list.push(line),
+        match parsed {
+            Some(line) => {
+                read[i] = true;
+                lines.push(line);
+            }
             None => {
                 return Err(format!(
                     "{RUNNER}:{number}: cannot read '{shown}' as 'run \"<label>\" <script> \
-                     [<argument>...]' with plain words alone, as the bash would run it — not \
-                     decided"
+                     [<argument>...]' with plain words or a range array alone, as the bash would \
+                     run it — not decided"
                 ));
             }
         }
     }
-    if list.is_empty() {
+    if lines.is_empty() && hosts.is_empty() {
         return Err(format!(
             "{RUNNER}: no 'run <label> <script>' line found — nuc gate has no check to run — not \
              decided"
         ));
     }
-    Ok(list)
+    if ranged.is_some() || !loops.is_empty() {
+        closed_names(&all, &read, !loops.is_empty())?;
+    }
+    if let Some(number) = ranged {
+        emptied(&all, number)?;
+    }
+    if let Some(start) = loops.first()
+        && !all.iter().any(|line| *line == HOST_SOURCE.as_bytes())
+    {
+        return Err(format!(
+            "{RUNNER}:{}: the host loop stands without the template's line '{HOST_SOURCE}', so \
+             nuc gate cannot tell which host_scripts it runs — not decided",
+            start + 1
+        ));
+    }
+    Ok(Runner { lines, hosts })
+}
+
+/// The places of the block of the template's `lines` among `all`, each by the index of its first
+/// line, where every line of the block stands byte for byte, one after the other.
+fn blocks(all: &[&[u8]], lines: &[&str]) -> Vec<usize> {
+    (0..(all.len() + 1).saturating_sub(lines.len()))
+        .filter(|&start| {
+            lines
+                .iter()
+                .zip(&all[start..])
+                .all(|(template, line)| template.as_bytes() == *line)
+        })
+        .collect()
+}
+
+/// Why the block of the template's `lines` is not the template's, a line of `what`: a line equal
+/// to its line at the offset `anchor` stands outside every whole block of `starts`. The block it
+/// places starts `anchor` lines above it, and the first line there that differs is named. Where
+/// the runner ends inside the block, the anchor is named with the first template line missing;
+/// where it starts after the block's start, with the block's first line. None where no such line
+/// stands.
+fn differing(
+    all: &[&[u8]],
+    lines: &[&str],
+    anchor: usize,
+    starts: &[usize],
+    what: &str,
+) -> Option<String> {
+    let i = (0..all.len()).find(|&i| {
+        all[i] == lines[anchor].as_bytes()
+            && !i
+                .checked_sub(anchor)
+                .is_some_and(|start| starts.contains(&start))
+    })?;
+    let differs = |start: usize| {
+        let k = (0..lines.len()).find(|&k| all.get(start + k) != Some(&lines[k].as_bytes()))?;
+        Some(match all.get(start + k) {
+            Some(_) => (start + k, "is not", lines[k]),
+            None => (i, "stands without", lines[k]),
+        })
+    };
+    let (at, said, template) =
+        i.checked_sub(anchor)
+            .and_then(differs)
+            .unwrap_or((i, "stands without", lines[0]));
+    Some(format!(
+        "{RUNNER}:{}: '{}' {said} the template's line '{template}' of the {what}, which nuc gate \
+         reads by its lines alone — not decided",
+        at + 1,
+        String::from_utf8_lossy(all[at])
+    ))
+}
+
+/// Whether a line is a comment, whose first byte past its blanks is `#`, which no rule reads.
+fn is_comment(line: &[u8]) -> bool {
+    line.iter().find(|&&b| b != b' ' && b != b'\t') == Some(&b'#')
+}
+
+/// Whether `line` names `name`: it stands there with no letter, digit, `_`, or `-` on either side.
+fn names(line: &[u8], name: &str) -> bool {
+    let name = name.as_bytes();
+    let part =
+        |b: Option<&u8>| b.is_some_and(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    (0..line.len().saturating_sub(name.len() - 1)).any(|at| {
+        line[at..].starts_with(name)
+            && !part(at.checked_sub(1).and_then(|before| line.get(before)))
+            && !part(line.get(at + name.len()))
+    })
+}
+
+/// No line of code of the runner names a closed name but a line of [`TEMPLATE_LINES`] or a `run`
+/// line `read` marks as read: the names of the range arrays, and with `hosts` those of the host
+/// loop as well. The first other line that names one is not decided, whatever it does with it
+/// (API-gate-reads-closed-runner-forms §2, §3).
+fn closed_names(all: &[&[u8]], read: &[bool], hosts: bool) -> Result<(), String> {
+    let closed: Vec<&str> = RANGE_NAMES
+        .iter()
+        .chain(HOST_NAMES.iter().filter(|_| hosts))
+        .copied()
+        .collect();
+    for (i, line) in all.iter().enumerate() {
+        if read[i] || is_comment(line) || TEMPLATE_LINES.iter().any(|t| t.as_bytes() == *line) {
+            continue;
+        }
+        if let Some(name) = closed.iter().find(|name| names(line, name)) {
+            return Err(format!(
+                "{RUNNER}:{}: '{}' names '{name}', which only the template's lines and the run \
+                 lines nuc gate reads may name in a runner with the range arrays or the host loop \
+                 — not decided",
+                i + 1,
+                String::from_utf8_lossy(line)
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The runner, whose line `number` passes a range array, holds the template's lines of the arrays
+/// and its `ci=()` before them, so that the arrays are empty without `--ci`.
+fn emptied(all: &[&[u8]], number: usize) -> Result<(), String> {
+    let starts = blocks(all, &ARRAYS);
+    let Some(&start) = starts.first() else {
+        if let Some(why) = [0, 2]
+            .iter()
+            .find_map(|&anchor| differing(all, &ARRAYS, anchor, &starts, "range arrays"))
+        {
+            return Err(why);
+        }
+        return Err(format!(
+            "{RUNNER}:{number}: the line passes a range array, but the runner lacks the template's \
+             lines of the arrays, '{}' and the three after it — not decided",
+            ARRAYS[0]
+        ));
+    };
+    if !all[..start]
+        .iter()
+        .any(|line| *line == CI_EMPTIED.as_bytes())
+    {
+        return Err(format!(
+            "{RUNNER}:{}: the range arrays stand without the template's line '{CI_EMPTIED}' \
+             before them, so a ci of the environment would reach them — not decided",
+            start + 1
+        ));
+    }
+    Ok(())
+}
+
+/// The list of the runner with the scripts `found` under `scripts/host/` at the place of each host
+/// loop, as the loop runs them: each labelled `<host>: <name>.sh`, without arguments
+/// (API-gate-reads-closed-runner-forms §3). Each takes the number and text of the loop's `run`
+/// line.
+pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
+    let mut list = Vec::new();
+    let mut lines = runner.lines.into_iter();
+    let mut taken = 0;
+    for hosts in runner.hosts {
+        list.extend(lines.by_ref().take(hosts.at - taken));
+        taken = hosts.at;
+        for script in found {
+            let host = script.strip_prefix("scripts/host/").unwrap_or(script);
+            let dir = host.split('/').next().unwrap_or(host);
+            let name = script.rsplit('/').next().unwrap_or(script);
+            list.push(Line {
+                number: hosts.number,
+                label: format!("{dir}: {name}"),
+                script: script.clone(),
+                args: Vec::new(),
+                text: hosts.text.clone(),
+            });
+        }
+    }
+    list.extend(lines);
+    list
+}
+
+/// Whether the name of a file under `scripts/host/<host>/` is one the host loop runs, the header
+/// of a sensor aside: `test-*.sh`, `check-*.sh`, or `sensor-*.sh`, as `host_scripts` matches it.
+pub fn host_named(name: &str) -> bool {
+    ["test-", "check-", "sensor-"]
+        .iter()
+        .any(|kind| name.starts_with(kind))
+        && name.ends_with(".sh")
+}
+
+/// Whether the header of a script, its text, says it runs on instruction, as `host_on_instruction`
+/// reads it: from the first line on, while a line starts with `#` in its first column, a line
+/// `# On instruction:`. The first other line ends the header, and a last line without its newline
+/// is not read. Each NUL byte of a line is dropped first, as `read` drops it.
+pub fn on_instruction(text: &[u8]) -> bool {
+    for line in bash::read_lines(text) {
+        let line: Vec<u8> = line.iter().copied().filter(|&b| b != 0).collect();
+        if !line.starts_with(b"#") {
+            return false;
+        }
+        if line.starts_with(b"# On instruction:") {
+            return true;
+        }
+    }
+    false
 }
 
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
@@ -405,10 +785,18 @@ fn ported(script: &str) -> Option<Port> {
         .map(|(_, port)| *port)
 }
 
-/// The script a self-test `scripts/test-<name>.sh` tests, `scripts/<name>.sh`.
+/// The name of the file of `script`, past its last `/`, as the runner's `${script##*/}` takes it.
+fn file_name(script: &str) -> &str {
+    script.rsplit('/').next().unwrap_or(script)
+}
+
+/// The script a self-test `<dir>/test-<name>.sh` tests, `<dir>/<name>.sh` in the same directory
+/// (API-gate-reads-closed-runner-forms §6).
 fn tested(script: &str) -> Option<String> {
-    let name = script.strip_prefix("scripts/test-")?;
-    Some(format!("scripts/{name}"))
+    is_self_test(script).then_some(())?;
+    let dir = &script[..script.len() - file_name(script).len()];
+    let name = file_name(script).strip_prefix("test-")?;
+    Some(format!("{dir}{name}"))
 }
 
 /// The first of the rules `nuc.toml` leaves off, none where it turns on every one. Where
@@ -586,7 +974,8 @@ pub fn plan(
             Check {
                 label: line.label.clone(),
                 how,
-                sensor: script.starts_with("scripts/sensor-")
+                sensor: file_name(script).starts_with("sensor-")
+                    && script.ends_with(".sh")
                     && !line.args.iter().any(|arg| arg == "--require"),
             }
         })
@@ -691,14 +1080,15 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
 pub const UNCHANGED: &str =
     "skipped — neither it nor its inputs changed against main; CI runs it\n";
 
-/// Whether `script` is a self-test, as the runner's glob `scripts/test-*.sh` matches it: the
-/// one kind of script changed mode may skip.
+/// Whether `script` is a self-test, as the runner's `${script##*/}` matches `test-*.sh`, wherever
+/// the file lies (API-gate-reads-closed-runner-forms §6): the one kind of script changed mode may
+/// skip.
 pub fn is_self_test(script: &str) -> bool {
-    script.starts_with("scripts/test-") && script.ends_with(".sh")
+    file_name(script).starts_with("test-") && script.ends_with(".sh")
 }
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
-/// `scripts/test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
+/// `test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
 /// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
 /// exist, as `exists` tests it from the root; or a path of `changed` is the self-test itself, a
 /// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
@@ -1759,5 +2149,195 @@ mod tests {
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
         assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
+    }
+
+    /// A runner with the template's lines of `--ci`, the range arrays, the host library, and the
+    /// host loop, and `list` between the arrays and the loop.
+    fn closed(list: &str) -> String {
+        format!(
+            "{HOST_SOURCE}\nci=()\n    --ci)\n{}\n{}\n{list}{}\n",
+            TEMPLATE_LINES[2],
+            ARRAYS.join("\n"),
+            LOOP.join("\n")
+        )
+    }
+
+    // The range words pass no argument, the loop's place is kept among the lines, and every
+    // template line that names a closed name is read.
+    #[test]
+    fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
+        let text = closed(
+            "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n\
+             run \"Plain\" scripts/sensor-plain-rules.sh --require \"${range_base[@]}\"\n",
+        );
+        let runner = read_runner(text.as_bytes()).expect("read");
+        let args: Vec<&[String]> = runner.lines.iter().map(|l| l.args.as_slice()).collect();
+        assert_eq!(args, [&[][..], &["--require".to_owned()][..]]);
+        assert_eq!(runner.hosts.len(), 1);
+        assert_eq!(runner.hosts[0].at, 2);
+        let mut all = text.clone();
+        for line in TEMPLATE_LINES {
+            all.push_str(line);
+            all.push('\n');
+        }
+        assert!(
+            read_runner(all.as_bytes()).is_ok(),
+            "a template line stands anywhere"
+        );
+        let list = with_hosts(
+            runner,
+            &[
+                "scripts/host/a/check-x.sh".to_owned(),
+                "scripts/host/b/test-y.sh".to_owned(),
+            ],
+        );
+        let labels: Vec<&str> = list.iter().map(|l| l.label.as_str()).collect();
+        assert_eq!(labels, ["Kept", "Plain", "a: check-x.sh", "b: test-y.sh"]);
+        assert!(list[2].args.is_empty());
+        assert_eq!(list[2].number, list[3].number);
+    }
+
+    // A range word counts only as a whole word, written exactly so.
+    #[test]
+    fn a_range_word_counts_only_whole() {
+        for word in [
+            "\"${range_base[@]}\"x",
+            "${range_base[@]}",
+            "\"${range_base[*]}\"",
+            "\"${range_other[@]}\"",
+        ] {
+            let text = closed(&format!("run \"K\" scripts/sensor-tests-kept.sh {word}\n"));
+            let refusal = read_runner(text.as_bytes()).expect_err(word);
+            assert!(refusal.contains("cannot read"), "{word}: {refusal}");
+        }
+    }
+
+    // A name is named where no letter, digit, `_`, or `-` stands on either side.
+    #[test]
+    fn a_line_names_a_closed_name_standing_alone() {
+        for (line, name, named) in [
+            ("ci=()", "ci", true),
+            ("x=\"${ci[0]}\"", "ci", true),
+            ("    --ci)", "ci", false),
+            ("cix=1", "ci", false),
+            ("ci_x=1", "ci", false),
+            ("2ci", "ci", false),
+            ("source lib/host.sh.local", "host.sh", true),
+            ("source lib/myhost.sh", "host.sh", false),
+            ("source lib/other-host.sh", "host.sh", false),
+            ("eval 'range_fixups=(x)'", "range_fixups", true),
+            ("c", "ci", false),
+        ] {
+            assert_eq!(names(line.as_bytes(), name), named, "{line}");
+        }
+    }
+
+    // The closed names hold only where a range word or the loop stands.
+    #[test]
+    fn the_names_are_closed_only_with_a_range_word_or_the_loop() {
+        let open = "ci=(x)\nhost_scripts() { :; }\nrun \"C\" scripts/c.sh\n";
+        assert!(read_runner(open.as_bytes()).is_ok());
+        let ranged = format!(
+            "ci=()\n{}\nhost_scripts() {{ :; }}\nrun \"K\" scripts/k.sh \"${{range_fixups[@]}}\"\n",
+            ARRAYS.join("\n")
+        );
+        assert!(
+            read_runner(ranged.as_bytes()).is_ok(),
+            "host names stay open"
+        );
+        let refusal = read_runner(format!("{ranged}x=$ci\n").as_bytes()).expect_err("closed");
+        assert!(refusal.contains(":8: 'x=$ci' names 'ci'"), "{refusal}");
+    }
+
+    // The header ends at its first line that does not start with `#`, and a last line without its
+    // newline is not read.
+    #[test]
+    fn a_header_says_on_instruction_as_host_on_instruction_reads_it() {
+        for (text, said) in [
+            (&b"#!/bin/sh\n# On instruction: x\n"[..], true),
+            (b"#!/bin/sh\n#\n# On instruction:\n", true),
+            (b"#!/bin/sh\n\n# On instruction: x\n", false),
+            (b"#!/bin/sh\n  # x\n# On instruction: x\n", false),
+            (b"#!/bin/sh\n # On instruction: x\n", false),
+            (b"#!/bin/sh\n# On instruction: x", false),
+            (b"echo\n# On instruction: x\n", false),
+            (b"#!/bin/sh\n#\0 On instruction: x\n", true),
+            (b"\0#!/bin/sh\n# On instruction: x\n", true),
+            (b"", false),
+        ] {
+            assert_eq!(
+                on_instruction(text),
+                said,
+                "{}",
+                String::from_utf8_lossy(text)
+            );
+        }
+    }
+
+    // The kind of a script is told by the name of its file, wherever it lies.
+    #[test]
+    fn a_script_s_kind_is_told_by_the_name_of_its_file() {
+        for (name, run) in [
+            ("test-a.sh", true),
+            ("check-b.sh", true),
+            ("sensor-c.sh", true),
+            ("test-.sh", true),
+            ("lib.sh", false),
+            ("check-b.txt", false),
+            ("checks.sh", false),
+        ] {
+            assert_eq!(host_named(name), run, "{name}");
+        }
+        assert!(is_self_test("scripts/host/github/test-check-github.sh"));
+        assert!(!is_self_test("scripts/host/test/check-x.sh"));
+        assert_eq!(
+            tested("scripts/host/github/test-check-github.sh").as_deref(),
+            Some("scripts/host/github/check-github.sh")
+        );
+        assert_eq!(
+            tested("scripts/test-check-docs.sh").as_deref(),
+            Some("scripts/check-docs.sh")
+        );
+        assert_eq!(tested("scripts/check-docs.sh"), None);
+        let mut host = read_list(b"run \"S\" scripts/sensor-x.sh\n").expect("readable");
+        host[0].script = "scripts/host/github/sensor-action-refs.sh".to_owned();
+        let plan = plan(&host, None, Placed::At(newest()), &Blobs::new());
+        assert!(plan[0].sensor);
+    }
+
+    // The library of the loop is the template's by its blob, at a release whose runner has it.
+    #[test]
+    fn the_host_library_is_the_template_s_by_its_blob() {
+        let lines = HOST_BLOBS
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .count();
+        assert_eq!(
+            host_blobs().count(),
+            lines,
+            "a line that is not '<release> <blob> lib/host.sh'"
+        );
+        let releases: Vec<Version> = host_blobs().map(|(release, _)| release).collect();
+        assert_eq!(releases, [Version(0, 13, 1), Version(0, 13, 2)]);
+        let (_, blob) = host_blobs().next().expect("a blob");
+        assert!(host_library(Ok(blob)).is_ok());
+        let other = host_library(Ok("0000000000000000000000000000000000000000"));
+        assert!(other.expect_err("refused").contains("by its blob"));
+        assert!(
+            host_library(Err("it is no file"))
+                .expect_err("refused")
+                .contains("no file")
+        );
+    }
+
+    // A variable through which bash sets the glob of the runner refuses the loop, by its name.
+    #[test]
+    fn a_glob_variable_of_the_environment_is_not_decided() {
+        assert!(glob_environment(&[]).is_ok());
+        for name in GLOB_ENVIRONMENT {
+            let refusal = glob_environment(&[name]).expect_err(name);
+            assert!(refusal.contains(&format!("takes {name} from")), "{refusal}");
+            assert!(refusal.ends_with("not decided"), "{refusal}");
+        }
     }
 }
