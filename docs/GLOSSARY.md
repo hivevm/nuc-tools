@@ -39,6 +39,10 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   the same findings and exit status on the same tree.
 - **parity harness** — The test that runs the bash scripts and `nuc` on each tree of the corpus and
   on each variant for it, and compares their findings and exit status.
+- **bait repository** — The fixture of `tests/support/bait.rs`: a checkout, with a bare remote and a
+  submodule, whose configuration and attributes name each command a repository can have git run.
+  Each such command writes a file when it runs, and the table of `tests/isolation.rs` runs every
+  command of `nuc` against the fixture and fails where one of those files appears.
 - **corpus** — The template and the derived repositories the parity harness runs on.
 - **variant** — An edit to a copy of a corpus tree, listed in `tests/parity/variants.tsv` with the
   trees it is for, that makes a ported rule fire, so that the parity harness compares bash and

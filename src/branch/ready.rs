@@ -7,7 +7,7 @@
 //! through [`Repo`], which the shell answers with git, in the order the script asks
 //! (ARCH-branch-cores-act-through-shell).
 
-use super::{Command, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
+use super::{Command, ENVIRONMENT, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
 use crate::config::Version;
 
 /// The label that opens each line the script prints.
@@ -27,6 +27,7 @@ pub const COMMAND: Command = Command {
     script: "scripts/ready-for-main.sh",
     label: LABEL,
     reasons: &[
+        ENVIRONMENT,
         FILTER,
         SUBMODULE,
         DRIVER,
@@ -49,6 +50,9 @@ pub trait Repo {
     fn merging(&mut self) -> Result<bool, Refusal>;
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
+    /// Why the caller's environment names a filter or a diff driver the git of `nuc` does not see,
+    /// which the bash's git would run on the status; none where it names none.
+    fn environment(&mut self) -> Result<Option<String>, Refusal>;
     /// The first tracked path under a filter git may run on it, by the attributes of the working
     /// tree, for the status that hashes it: a driver counts that the configuration gives a `clean`
     /// or `process` command. None where no path is.
@@ -153,6 +157,11 @@ fn steps(repo: &mut impl Repo, release: Version, lines: &mut Vec<String>) -> Res
             SUBMODULE,
             format!("{path}: a submodule checked out, whose configuration git would run in it"),
         ));
+    }
+    // The bash's git would read the status through a driver the environment names, which nuc's
+    // git does not see (SEC-repository-commands-neutralized-in-submodules).
+    if let Some(why) = repo.environment()? {
+        return Err(refusal(ENVIRONMENT, why));
     }
     if let Some(path) = repo.filtered()? {
         return Err(filtered(&path));

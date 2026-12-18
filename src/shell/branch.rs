@@ -174,6 +174,10 @@ impl BranchRepo<'_> {
             .is_some())
     }
 
+    fn environment(&self) -> Result<Option<String>, Refusal> {
+        git::environment_driver(self.root).map_err(self.refusal(GIT))
+    }
+
     fn submodule(&self) -> Result<Option<String>, Refusal> {
         Ok(git::checked_out_submodule(self.root)
             .map_err(self.refusal(GIT))?
@@ -314,6 +318,9 @@ impl drop::Repo for BranchRepo<'_> {
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::submodule(self)
     }
+    fn environment(&mut self) -> Result<Option<String>, Refusal> {
+        BranchRepo::environment(self)
+    }
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal> {
         BranchRepo::filtered(self, targets)
     }
@@ -365,6 +372,9 @@ impl ready::Repo for BranchRepo<'_> {
     }
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::submodule(self)
+    }
+    fn environment(&mut self) -> Result<Option<String>, Refusal> {
+        BranchRepo::environment(self)
     }
     fn filtered(&mut self) -> Result<Option<String>, Refusal> {
         BranchRepo::filtered(self, &[])

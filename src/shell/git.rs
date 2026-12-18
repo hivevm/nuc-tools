@@ -424,6 +424,27 @@ pub fn transport_url(repo: &Path, remote: &str) -> Result<Result<String, String>
     };
     let resolved = run(repo, &["ls-remote", "--get-url", remote])?;
     let resolved = resolved.trim_end_matches(['\n', '\r']);
+    // A remote git knows by no url key may take its URL from a file of the git directory, under
+    // `remotes/` or `branches/`: its URL is the file's, not a rewrite of its name. git reads such
+    // a file only for a name that is no path, as its `valid_remote_nick` holds: none with a
+    // directory separator, and neither `.` nor `..`. A test of existence at the path git gives
+    // reads nothing.
+    let nick = !remote.contains(['/', '\\']) && remote != "." && remote != "..";
+    if named == remote && nick {
+        for dir in ["remotes", "branches"] {
+            let path = run(
+                repo,
+                &["rev-parse", "--git-path", &format!("{dir}/{remote}")],
+            )?;
+            let path = path.trim_end_matches(['\n', '\r']);
+            if repo.join(path).is_file() {
+                return Ok(Err(format!(
+                    "{remote}: a remote the file {path} defines, whose URL '{resolved}' nuc does \
+                     not take from the git directory"
+                )));
+            }
+        }
+    }
     if configured.trim_end() != resolved {
         return Ok(Err(format!(
             "{named}: '{}' is rewritten to '{}' by a url.<base>.insteadOf, which nuc does not \

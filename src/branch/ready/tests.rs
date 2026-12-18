@@ -10,6 +10,7 @@ struct Fake {
     branch: Option<&'static str>,
     merging: bool,
     submodule: Option<&'static str>,
+    environment: Option<&'static str>,
     filtered_tracked: Option<&'static str>,
     filtered_targets: Option<&'static str>,
     unpinned: Option<&'static str>,
@@ -36,6 +37,7 @@ impl Default for Fake {
             branch: Some("feat/work"),
             merging: false,
             submodule: None,
+            environment: None,
             filtered_tracked: None,
             filtered_targets: None,
             unpinned: None,
@@ -68,6 +70,9 @@ impl Repo for Fake {
     }
     fn submodule(&mut self) -> Result<Option<String>, Refusal> {
         Ok(self.submodule.map(str::to_owned))
+    }
+    fn environment(&mut self) -> Result<Option<String>, Refusal> {
+        Ok(self.environment.map(str::to_owned))
     }
     fn unpinned(&mut self) -> Result<Option<String>, Refusal> {
         Ok(self.unpinned.map(str::to_owned))
@@ -403,6 +408,15 @@ fn a_filter_a_driver_a_signer_or_a_submodule_is_refused_before_the_rebase() {
                 ..Fake::default()
             },
             SUBMODULE,
+            0,
+        ),
+        (
+            Fake {
+                environment: Some("filter.x.clean: configured by XDG_CONFIG_HOME"),
+                filtered_tracked: Some("big.bin"),
+                ..Fake::default()
+            },
+            ENVIRONMENT,
             0,
         ),
         (
