@@ -39,7 +39,8 @@
 # list, read from the summary each side prints, the standard output and error as one: a label
 # in the list after the last 'FAILED:' line failed; one whose 'ok:' or 'sensor:' line shows its
 # seconds passed; one whose line shows none was skipped, or skipped in changed mode, in the words
-# of the runners up to v0.13.1 or of v0.13.2 on. On the gate side any other skip is left to CI. It
+# of the runner of the release the tree's README names, those of v0.13.2 where it names none. The
+# words of the other runners are a difference. On the gate side any other skip is left to CI. It
 # agrees where the line's script is a self-test, a test-*.sh under scripts/, a host's included, as
 # nuc gate reads one, and the runner's run of it passed or the runner skipped it in changed mode;
 # anywhere else it is a difference. A label either side shows twice or not at all, a label of the
@@ -122,20 +123,33 @@ gate_check_trees() {
   return "$rc"
 }
 
-# gate_results <labels> <output> — the result of each label of the file, '<label><TAB><script>' a
-# line as gate_labels writes them, one per line, in the
-# summary of a run: '<label><TAB><result>', the result passed, failed, skipped, a skip's text
-# after 'skipped — ' for one other than changed mode's, 'twice', or 'none'; then '?<TAB><line>'
-# for each 'ok:' or 'sensor:' line and each FAILED entry that names no label of the file. The
-# output is read byte for byte, as both sides write it under LC_ALL=C.
+# gate_unchanged <release> — the words of the skip of changed mode of the runner of the release,
+# as its README names it: up to v0.13.1 its echo adds that CI runs it, from v0.13.2 on its note
+# without --ci does not. A tree that names no release is read as the newest, as nuc gate places it.
+gate_unchanged() {
+  local words="skipped — neither it nor its inputs changed against main"
+  if [[ "$1" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] \
+    && ((BASH_REMATCH[1] == 0 && (BASH_REMATCH[2] < 13 || (BASH_REMATCH[2] == 13 && BASH_REMATCH[3] < 2)))); then
+    words+="; CI runs it"
+  fi
+  printf '%s\n' "$words"
+}
+
+# gate_results <labels> <output> <release> — the result of each label of the file,
+# '<label><TAB><script>' a line as gate_labels writes them, one per line, in the summary of a run:
+# '<label><TAB><result>', the result passed, failed, skipped, 'misworded' for the skip of changed
+# mode in the words of another release's runner than the release's, as gate_unchanged reads it, a
+# skip's text after 'skipped — ' for one other than changed mode's, 'twice', or 'none'; then
+# '?<TAB><line>' for each 'ok:' or 'sensor:' line and each FAILED entry that names no label of the
+# file. The output is read byte for byte, as both sides write it under LC_ALL=C.
 gate_results() {
-  LC_ALL=C awk '
+  LC_ALL=C awk -v unchanged="$(gate_unchanged "${3:-}")" '
     FNR == NR { split($0, field, "\t"); label[++n] = field[1]; next }
     { line[++m] = $0; if ($0 == "FAILED:") at = m }
     END {
-      # The skip of changed mode, in the words of the runners up to v0.13.1, and of v0.13.2 on.
-      unchanged = "skipped — neither it nor its inputs changed against main; CI runs it"
-      unchanged_since = "skipped — neither it nor its inputs changed against main"
+      # The skip of changed mode in the words of the runners up to v0.13.1, and of v0.13.2 on: the
+      # words of the release are a skip, the others misworded.
+      other = (unchanged ~ /; CI runs it$/) ? substr(unchanged, 1, length(unchanged) - length("; CI runs it")) : unchanged "; CI runs it"
       for (i = at ? at + 1 : m + 1; i <= m && substr(line[i], 1, 4) == "  - "; i++) {
         l = substr(line[i], 5); known = 0
         for (k = 1; k <= n; k++) if (label[k] == l) { known = 1; seen[k]++; result[k] = "failed" }
@@ -154,7 +168,7 @@ gate_results() {
           else if (rest == "") r = "skipped"
           else if (index(rest, " — ") == 1) {
             r = substr(rest, length(" — ") + 1)
-            r = (r == unchanged || r == unchanged_since || index(r, "skipped — ") != 1) ? "skipped" : substr(r, length("skipped — ") + 1)
+            r = (r == unchanged || index(r, "skipped — ") != 1) ? "skipped" : (r == other ? "misworded" : substr(r, length("skipped — ") + 1))
           } else continue
           known = 1; seen[k]++; result[k] = r
         }
@@ -172,6 +186,7 @@ gate_said() {
   case "$1" in
     passed | failed | skipped) echo "$1" ;;
     twice) echo "showed it twice" ;;
+    misworded) echo "skipped it in changed mode in the words of another release's runner" ;;
     none) echo "showed no result" ;;
     *) echo "left it to CI" ;;
   esac
@@ -225,19 +240,22 @@ gate_labels() {
 }
 
 # gate_left <result> — whether gate_results reads the result as a check left to CI: a skip in
-# other words than changed mode's.
+# other words than those of changed mode of either runner.
 gate_left() {
-  [[ "$1" != passed && "$1" != failed && "$1" != skipped && "$1" != twice && "$1" != none ]]
+  [[ "$1" != passed && "$1" != failed && "$1" != skipped && "$1" != twice && "$1" != none \
+    && "$1" != misworded ]]
 }
 
 # gate_compare <label> <runner> <runner output> <runner exit> <gate output> <gate exit> — print
 # the differences of one run of both sides on a fixture, and return 1 where there are any.
 gate_compare() {
   local label="$1" runner="$2" runner_out="$3" runner_rc="$4" gate_out="$5" gate_rc="$6"
-  local labels l r g line script
+  local labels l r g line script release
   local -a diffs=() order=()
   local -A from_runner=() from_gate=() scripts=()
   labels="$(mktemp)" || return 1
+  # The release of the tree, by the README at the root above the runner's directory.
+  release="$(release_of "$(dirname "$runner")/../README.md")"
   line="$(gate_labels "$runner" 2>&1 > "$labels")" || diffs+=("$line")
   while IFS=$'\t' read -r l script; do
     order+=("$l") scripts["$l"]="$script"
@@ -252,14 +270,14 @@ gate_compare() {
     else
       from_runner["$l"]="$r"
     fi
-  done < <(gate_results "$labels" "$runner_out")
+  done < <(gate_results "$labels" "$runner_out" "$release")
   while IFS=$'\t' read -r l g; do
     if [[ "$l" == "?" ]]; then
       diffs+=("nuc gate shows a check the list lacks: $g")
     else
       from_gate["$l"]="$g"
     fi
-  done < <(gate_results "$labels" "$gate_out")
+  done < <(gate_results "$labels" "$gate_out" "$release")
   rm -f "$labels"
   for l in "${order[@]}"; do
     r="${from_runner["$l"]}" g="${from_gate["$l"]}"
@@ -360,7 +378,7 @@ gate_fixture() {
 # row's function run on it, both sides run and compared; exit 3 where the scenario could not be
 # built.
 gate_scenario() {
-  local nuc="$1" i="$2" tree="$3" base="$4" dir="$5" rc=0 rrc grc got want r
+  local nuc="$1" i="$2" tree="$3" base="$4" dir="$5" rc=0 rrc grc got want r release
   local label="gate ${gt_names[i]} on ${tree##*/}" repo="$5/repo"
   local -a option=() env_both
   [[ "${gt_options[i]}" == - ]] || option=("${gt_options[i]}")
@@ -382,9 +400,10 @@ gate_scenario() {
     "$nuc" gate "${option[@]}") > "$dir/gate.out" 2>&1 < /dev/null
   grc=$?
   gate_compare "$label" "$repo/scripts/check-all.sh" "$dir/runner.out" "$rrc" "$dir/gate.out" "$grc" || rc=1
+  release="$(release_of "$repo/README.md")"
   # The state the row names, reached on the runner's side.
   got="$(gate_labels "$repo/scripts/check-all.sh" > "$dir/labels" 2> /dev/null \
-    && gate_results "$dir/labels" "$dir/runner.out" | awk -F'\t' '$2 == "failed" { print $1 }' | paste -sd, -)"
+    && gate_results "$dir/labels" "$dir/runner.out" "$release" | awk -F'\t' '$2 == "failed" { print $1 }' | paste -sd, -)"
   want="${gt_fails[i]/#-/}"
   if [[ "$got" != "$want" ]]; then
     echo "Parity check: $label — the runner fails '${got:-none}', not '${want:-none}' as the row says; the scenario does not reach its state" >&2
@@ -394,13 +413,13 @@ gate_scenario() {
   local -a to_ci=()
   [[ "${gt_to_ci[i]}" == - ]] || IFS=, read -ra to_ci <<< "${gt_to_ci[i]}"
   for r in "${to_ci[@]}"; do
-    if ! gate_left "$(gate_results "$dir/labels" "$dir/gate.out" | awk -F'\t' -v l="$r" '$1 == l { print $2 }')"; then
+    if ! gate_left "$(gate_results "$dir/labels" "$dir/gate.out" "$release" | awk -F'\t' -v l="$r" '$1 == l { print $2 }')"; then
       echo "Parity check: $label — nuc gate does not leave '$r' to CI as the row says; the scenario does not reach its state" >&2
       rc=1
     fi
   done
   if ((${#option[@]})); then
-    r="$(gate_results "$dir/labels" "$dir/runner.out" | awk -F'\t' '$2 == "skipped"' | wc -l)"
+    r="$(gate_results "$dir/labels" "$dir/runner.out" "$release" | awk -F'\t' '$2 == "skipped"' | wc -l)"
     if ((r == 0)); then
       echo "Parity check: $label — the runner skips no check with --changed; the scenario does not reach its state" >&2
       rc=1

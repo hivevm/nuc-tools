@@ -258,7 +258,7 @@ golden path and the test pattern an agent copies from are named here.
   reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
-  sensor or a library of it is not the template's by the blobs `gate::files_of` reads from
+  sensor or a library of it is not the template's by the blobs `gate::template_files` reads from
   `src/gate.blobs`
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)). The template's
   sensors that need a process other than git or the network are none of them
@@ -327,17 +327,25 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules with the template
-  release from which its script has each, each sensor to its name in `nuc sense`, and the fixups
-  check, from v0.13.0, to a pass that runs no process, for its line without arguments; and the
-  report of a run on the standard error, worded as the runner words it. A check runs
+  release from which its script has each: the documentation, traceability, Dev Container, and
+  hooks pin checks, and from v0.13.1 the budget and boundary checks and the GitHub adapter's check
+  under `scripts/host/github/`; each sensor to its name in `nuc sense`, with the first release it
+  runs in-process at and, where the template moved its file, the last at that path, as the action
+  references sensor moved into the adapter at v0.13.1; and the fixups check, from v0.13.0, to a
+  pass that runs no process, for its line without arguments; and the report of a run on the
+  standard error, worded as the runner of the tree's release words it, the skip of changed mode
+  included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
-  not needed, and `sense::takes` accepts the line's arguments. A README without a release line
-  places only a check whose rules include `docs/template-release`; one whose tag `nuc check` cannot
+  not needed, its entry has that release, and `sense::takes` accepts the line's arguments. A
+  README without a release line places only a check whose rules include `docs/template-release`;
+  one whose tag `nuc check` cannot
   place, as one past the range of a version, places no check. Either runs in-process only where the
-  tree's script, and each library under `scripts/lib/` the template's script of that release
-  sources, is the template's blob of that release, of the list `src/gate.blobs`. That list names the
-  libraries of each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
+  tree's script, each library under `scripts/lib/` the template's script of that release sources,
+  and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
+  template's blob of that release, of the list `src/gate.blobs`, from v0.11.0 to v0.13.2. That list
+  names the libraries of each script itself, and `scripts/check-parity.sh` holds it to the
+  template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
@@ -420,7 +428,8 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/gate-scenarios.sh`. The tree's `scripts/check-all.sh` and `nuc gate` run on it, one
   check at a time and each with a lock of its own. It compares the exit status and each check's
   result by the labels of the runner's list; a self-test `nuc gate` leaves to CI agrees where the
-  runner passes it or skips it in changed mode, and nothing else may be left to CI. A scenario fails
+  runner passes it or skips it in changed mode, and nothing else may be left to CI. The skip of
+  changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed`, where the runner skips nothing
   ([API-gate-runs-check-all-list](adr/API-gate-runs-check-all-list.md)). The harness holds,
@@ -530,9 +539,11 @@ golden path and the test pattern an agent copies from are named here.
   G-5, Q-1, Q-7 to Q-11); it holds the released 0.2.2 shim of `pre-commit` by its copy
   `tests/shims/pre-commit.v0-2-2`. The tests of `nuc gate` in `tests/contract.rs` and
   `tests/hooks.rs` build their trees through `tests/support/gate.rs`, which writes a template's
-  script of a release, and each library it sources, from this repository's `scripts/` or from a
-  copy under `tests/gate/` whose blob `nuc` carries, and the template's runner of v0.13.2 with the
-  libraries it sources from the copies under `tests/runners/`, each held to its blob.
+  script of a release, and each library it sources, from this repository's `scripts/`, from a
+  copy under `tests/gate/` whose blob `nuc` carries, or from one under `tests/runners/`, and the
+  template's runner of v0.13.2 with the libraries it sources from the copies under
+  `tests/runners/`, each held to its blob. A copy holds a mark in place of each citation of a
+  template's ADR this repository's record lacks, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `build`
   of `checks.yml`, on the pinned toolchain
   ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).

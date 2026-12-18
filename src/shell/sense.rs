@@ -168,7 +168,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree, release),
-        ("rule-load", []) => rule_load(&tree, release, gate::BLOBS),
+        ("rule-load", []) => rule_load(&tree, release),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
             tests_kept(&tree, change)
@@ -1923,7 +1923,7 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
-/// template's of the release by their blobs in the list `carried`: `AGENTS.md` where it is a file,
+/// template's of the release by the blobs `nuc` carries: `AGENTS.md` where it is a file,
 /// as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor, given the bash's
 /// arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name that starts with
 /// no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where the port refuses,
@@ -1931,20 +1931,16 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 /// (API-sensors-ported-while-git-only). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
-fn rule_load(
-    tree: &Tree,
-    release: config::Version,
-    carried: &'static str,
-) -> Result<Vec<u8>, Refusal> {
+fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
     let script = rule_load::BINDING_SCRIPT;
     // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
-    let names: Vec<String> = gate::files_of(carried, release, script)
+    let names: Vec<String> = gate::template_files(release, script)
         .unwrap_or_default()
         .into_iter()
         .map(|(file, _)| file)
         .collect();
     let blobs = super::gate::hashed(tree, &names);
-    gate::the_template_s(carried, release, script, &blobs)
+    gate::the_template_s(gate::BLOBS, release, script, &blobs)
         .map_err(|why| rule_load::blob_refused(&why))?;
     let refused = |message: String| Refusal {
         sensor: rule_load::SENSOR.name,
@@ -1979,16 +1975,6 @@ fn rule_load(
         }
     }
     rule_load::report(agents.as_deref(), &binding, &skills)
-}
-
-/// [`rule_load`] on the repository at `root`, for [`super::rule_load_with`].
-pub(super) fn rule_load_with(
-    root: &Path,
-    release: config::Version,
-    carried: &'static str,
-) -> Result<Vec<u8>, Refusal> {
-    let tree = Tree::new(root.to_path_buf()).expect("the tests give a repository");
-    rule_load(&tree, release, carried)
 }
 
 /// Whether the path under the root is a file, as the bash's `-f` tests it: it follows a symbolic

@@ -93,25 +93,28 @@ gate_docs_script_changed_on_branch() {
 
 # The stub of each self-test nuc gate runs as bash fails, those of the scripts it runs in-process,
 # and of the scripts nuc gate and nuc branch port, left as they pass: a nuc gate that left one of
-# the failing ones to CI differs.
+# the failing ones to CI differs. Up to v0.13.0, nuc gate runs the work-measures and release-notes
+# sensors as bash, whose bash asks the host there.
 gate_bash_self_tests_fail() {
-  gp_self_tests_fail "$1" scripts/test-sensor-repo-settings.sh
+  gp_self_tests_fail "$1" scripts/test-sensor-repo-settings.sh \
+    scripts/test-sensor-work-measures.sh scripts/test-sensor-release-notes.sh
 }
 
 # The same, from v0.13.1 on, where the self-test of the repository settings sensor lies in the
-# GitHub adapter, scripts/host/github/, and the host loop runs it.
+# GitHub adapter, scripts/host/github/, and the host loop runs it; nuc gate runs the work-measures
+# and release-notes sensors in-process there.
 gate_bash_self_tests_fail_host() {
   gp_self_tests_fail "$1" scripts/host/github/test-sensor-repo-settings.sh
 }
 
-# gp_self_tests_fail <dir> <the self-test of the repository settings sensor> — the stub of each
-# self-test gate_bash_self_tests_fail names fails.
+# gp_self_tests_fail <dir> <self-test>... — the stub of each self-test that nuc gate runs as bash
+# on every tree fails, and so does the stub of each self-test named.
 gp_self_tests_fail() {
-  local test
-  for test in scripts/test-template-setup.sh scripts/test-normalize-remap.sh "$2" \
-    scripts/test-sensor-work-measures.sh scripts/test-sensor-release-notes.sh \
+  local test dir="$1"
+  shift
+  for test in scripts/test-template-setup.sh scripts/test-normalize-remap.sh "$@" \
     scripts/test-sensor-red-commits.sh scripts/test-git-hooks.sh scripts/test-check-shell.sh; do
-    gate_stub_fails "$1" "$test" || return 1
+    gate_stub_fails "$dir" "$test" || return 1
   done
 }
 
@@ -119,9 +122,10 @@ gp_self_tests_fail() {
 # scripts are those of the GitHub adapter, scripts/host/github/, each stubbed but those nuc gate
 # runs in-process, and labelled '<host>: <name>.sh'.
 
-# The stub of the adapter's check fails: both run it as bash, and fail it by its label.
+# The adapter's check, changed so that it fails: its blob is not the template's, so both run it as
+# bash, and fail it by its label.
 gate_host_check_fails() {
-  gate_stub_fails "$1" scripts/host/github/check-github.sh
+  gp_project_fails "$1/scripts/host/github/check-github.sh"
 }
 
 # The stub of the adapter's self-test fails on main, and a branch changes a file its '# Inputs:'

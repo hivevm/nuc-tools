@@ -16,7 +16,9 @@ use crate::check_lists;
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
 use crate::rules::checks_declared;
-use crate::rules::{EARLIEST, HOOK_PINS, RELEASES};
+use crate::rules::{
+    CHECK_TABLES, CORE_BOUNDARY, EARLIEST, HOOK_PINS, HOST_ADAPTERS, RELEASES, RULE_TEXT_BUDGET,
+};
 use crate::sense;
 
 /// The runner whose list `nuc gate` runs.
@@ -50,17 +52,9 @@ pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
     }
 }
 
-/// The template releases the rules know ahead of the blob list, whose lines land only once every
-/// port of them has: a blob line of v0.13.x before its port would run the rules of v0.12.x
-/// in-process on a tree of v0.13.x, which fails open. As the maintainer decided on 2026-12-16, no
-/// release of `nuc` ships between the first port and the finish, which land on one `feat/`
-/// branch, and `nuc gate` runs no script in-process on a tree it places at such a release
-/// (API-gate-runs-check-all-list §2). Ticket
-/// `docs/plan/nuc-v0-13/21-finish-blobs-and-documents.md` adds their lines and empties the list.
-pub const AHEAD: &[Version] = &[Version(0, 13, 0), Version(0, 13, 1), Version(0, 13, 2)];
-
 /// The release `nuc gate` places a tree of `unreleased` at: the newest release the rules check it
-/// as, the last of `RELEASES`, or the newest of the blob list where that is newer.
+/// as, the last of `RELEASES`, or the newest of the blob list where that is newer. The blob-list
+/// test holds the two to the same release.
 pub fn unreleased() -> Version {
     newest().max(*RELEASES.last().expect("nuc knows a release"))
 }
@@ -75,8 +69,15 @@ pub enum Port {
     /// As these rules of `nuc check`, each with the earliest template release whose bash script
     /// has it. A rule a release's script lacks is not named for that release.
     Rules(&'static [(&'static str, Version)]),
-    /// As this sensor of `nuc sense`, with the arguments of its `run` line.
-    Sensor(&'static str),
+    /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
+    /// template releases from `first` on, up to `last` where the template moved the script's file
+    /// after it: from the release `nuc sense` reports the sensor from, or the one that brought the
+    /// file to its path.
+    Sensor {
+        name: &'static str,
+        first: Version,
+        last: Option<Version>,
+    },
     /// As its pass, printing this line, from this template release on: its bash judges nothing
     /// without arguments and passes, so its line passes only where it carries none
     /// (API-gate-reads-closed-runner-forms §4). `nuc.toml` turns nothing on for it.
@@ -101,6 +102,7 @@ pub const PORTED: &[(&str, Port)] = &[
             ("docs/links", EARLIEST),
             ("docs/section-refs", EARLIEST),
             ("docs/check-lists", EARLIEST),
+            ("docs/check-tables", CHECK_TABLES),
             ("docs/project-layout", EARLIEST),
             ("docs/skill-pointers", EARLIEST),
             ("docs/base-blobs", EARLIEST),
@@ -135,25 +137,74 @@ pub const PORTED: &[(&str, Port)] = &[
         "scripts/check-hooks.sh",
         Port::Rules(&[("hooks/pin", HOOK_PINS), ("hooks/toml", HOOK_PINS)]),
     ),
-    ("scripts/sensor-tests-kept.sh", Port::Sensor("tests-kept")),
     (
-        "scripts/sensor-binding-adrs.sh",
-        Port::Sensor("binding-adrs"),
-    ),
-    ("scripts/sensor-plain-rules.sh", Port::Sensor("plain-rules")),
-    (
-        "scripts/sensor-revision-due.sh",
-        Port::Sensor("revision-due"),
+        "scripts/check-budget.sh",
+        Port::Rules(&[
+            ("budget/list", RULE_TEXT_BUDGET),
+            ("budget/size", RULE_TEXT_BUDGET),
+        ]),
     ),
     (
-        "scripts/sensor-plan-frontier.sh",
-        Port::Sensor("plan-frontier"),
+        "scripts/check-boundary.sh",
+        Port::Rules(&[("boundary/core", CORE_BOUNDARY)]),
     ),
-    ("scripts/sensor-backlog.sh", Port::Sensor("backlog")),
-    ("scripts/sensor-action-refs.sh", Port::Sensor("action-refs")),
     (
-        "scripts/sensor-review-binding.sh",
-        Port::Sensor("review-binding"),
+        "scripts/host/github/check-github.sh",
+        Port::Rules(&[
+            ("github/check-lists", HOST_ADAPTERS),
+            ("github/template-identity", HOST_ADAPTERS),
+            ("github/opens-no-issue", HOST_ADAPTERS),
+        ]),
+    ),
+    ("scripts/sensor-tests-kept.sh", sensor("tests-kept")),
+    ("scripts/sensor-binding-adrs.sh", sensor("binding-adrs")),
+    ("scripts/sensor-plain-rules.sh", sensor("plain-rules")),
+    ("scripts/sensor-revision-due.sh", sensor("revision-due")),
+    ("scripts/sensor-plan-frontier.sh", sensor("plan-frontier")),
+    ("scripts/sensor-backlog.sh", sensor("backlog")),
+    // The action references sensor up to v0.13.0; v0.13.1 moved it into the GitHub adapter.
+    (
+        "scripts/sensor-action-refs.sh",
+        Port::Sensor {
+            name: "action-refs",
+            first: EARLIEST,
+            last: Some(Version(0, 13, 0)),
+        },
+    ),
+    (
+        "scripts/host/github/sensor-action-refs.sh",
+        Port::Sensor {
+            name: "action-refs",
+            first: HOST_ADAPTERS,
+            last: None,
+        },
+    ),
+    ("scripts/sensor-review-binding.sh", sensor("review-binding")),
+    // The sensors whose bash before their first release asks the host, and the one a release
+    // brought: each from the release `nuc sense` reports it from.
+    (
+        "scripts/sensor-work-measures.sh",
+        Port::Sensor {
+            name: "work-measures",
+            first: sense::work_measures::GIT_ONLY,
+            last: None,
+        },
+    ),
+    (
+        "scripts/sensor-release-notes.sh",
+        Port::Sensor {
+            name: "release-notes",
+            first: sense::release_notes::GIT_ONLY,
+            last: None,
+        },
+    ),
+    (
+        "scripts/sensor-rule-load.sh",
+        Port::Sensor {
+            name: "rule-load",
+            first: sense::rule_load::SINCE,
+            last: None,
+        },
     ),
     // The fixups check, which judges only the pull request into `main` that CI hands it, from
     // v0.13.0, the release that brought it.
@@ -165,6 +216,16 @@ pub const PORTED: &[(&str, Port)] = &[
         ),
     ),
 ];
+
+/// The entry of a sensor that `nuc sense` reports from v0.11.0 on, at its path under `scripts/`
+/// at every release.
+const fn sensor(name: &'static str) -> Port {
+    Port::Sensor {
+        name,
+        first: EARLIEST,
+        last: None,
+    }
+}
 
 /// The blob of each script of `PORTED`, and of each library under `scripts/lib/` such a script
 /// sources, at each template release from v0.11.0 to the newest `nuc` knows
@@ -216,9 +277,10 @@ pub fn template_files(release: Version, script: &str) -> Option<Vec<(String, &'s
 }
 
 /// The files of `script` at `release` in the blob list `carried`, as [`template_files`] reads
-/// them. `nuc sense rule-load` reads the binding ADRs sensor's through it, from the list `BLOBS`
-/// is, or one a test gives (API-sensors-ported-while-git-only).
-pub fn files_of(
+/// them: `BLOBS`, or one a test gives. A script another runs by bash counts as its library, so
+/// the files of the rule-load sensor take in the binding ADRs sensor's
+/// (API-sensors-ported-while-git-only).
+fn files_of(
     carried: &'static str,
     release: Version,
     script: &str,
@@ -856,8 +918,8 @@ pub enum Placed {
 fn compared_at(port: Port, placed: Placed) -> Option<Version> {
     match (placed, port) {
         (Placed::At(release), _) => Some(release),
-        (Placed::NoLine, Port::Rules(_) | Port::Sensor(_))
-        | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor(_)) => Some(unreleased()),
+        (Placed::NoLine, Port::Rules(_) | Port::Sensor { .. })
+        | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor { .. }) => Some(unreleased()),
         (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_))
         | (Placed::NoLine | Placed::NoReadme | Placed::Unplaceable, Port::Pass(..))
         | (Placed::Before, _) => None,
@@ -866,9 +928,10 @@ fn compared_at(port: Port, placed: Placed) -> Option<Version> {
 
 /// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
-/// that release has no rule `nuc` ports, or no pass, a check's or a pass's line has arguments,
-/// `nuc.toml` leaves one of its rules off, `nuc sense` does not take a sensor's arguments, or the
-/// tree's script is not the template's of that release, by its blob in the list `carried`.
+/// that release has no rule `nuc` ports, no pass, or no sensor at its path, a check's or a pass's
+/// line has arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a
+/// sensor's arguments, or the tree's script is not the template's of that release, by its blob in
+/// the list `carried`.
 fn in_process(
     carried: &'static str,
     line: &Line,
@@ -879,17 +942,6 @@ fn in_process(
     let script = line.script.as_str();
     let port =
         ported(script).ok_or_else(|| format!("nuc gate runs {script} in-process nowhere"))?;
-    // Without a blob line of a release of AHEAD, the script would run as bash below anyway; this
-    // only words the reason.
-    if let Some(release) = compared_at(port, placed)
-        .filter(|release| AHEAD.contains(release))
-        .filter(|release| files_of(carried, *release, script).is_none())
-    {
-        return Err(format!(
-            "template release v{release}, which the tree is placed at, is ahead of the blobs nuc \
-             carries"
-        ));
-    }
     let unplaced = |command: &str, verb: &str| {
         format!(
             "{command} cannot place the template release the tree carries, which {script} {verb} \
@@ -925,9 +977,21 @@ fn in_process(
             }
             (How::InProcess(rules), release)
         }
-        Port::Sensor(name) => {
+        Port::Sensor { name, first, last } => {
             let release =
                 compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
+            if release < first {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, is no sensor \
+                     nuc ports: nuc reports it from v{first} on"
+                ));
+            }
+            if let Some(last) = last.filter(|last| release > *last) {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, is no sensor \
+                     nuc ports: the template moved it after v{last}"
+                ));
+            }
             let args: Vec<&str> = line.args.iter().map(String::as_str).collect();
             if !sense::takes(name, &args) {
                 return Err(format!(
@@ -1157,9 +1221,34 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
     Ok(())
 }
 
-/// What a self-test skipped in changed mode prints, as the runner's `echo` writes it.
+/// What a self-test skipped in changed mode prints on a tree whose runner's `echo` writes these
+/// words, the runners up to v0.13.1; [`unchanged`] words the skip for the tree's release.
 pub const UNCHANGED: &str =
     "skipped — neither it nor its inputs changed against main; CI runs it\n";
+
+/// What a self-test skipped in changed mode prints from v0.13.2 on, whose runner `echo`es its
+/// `skipped_note` without "; CI runs it", since CI's run of a pull request skips such a self-test
+/// too. `nuc gate` takes no `--ci`, so the note is the one of a run without it.
+const UNCHANGED_NOTE: &str = "skipped — neither it nor its inputs changed against main\n";
+
+/// The release whose runner words the skip of changed mode as [`UNCHANGED_NOTE`].
+const NOTE_SINCE: Version = Version(0, 13, 2);
+
+/// What a self-test skipped in changed mode prints in a tree placed as `placed`, as the runner of
+/// that release words it: a tree placed at no release as one of [`unreleased`], and one before
+/// v0.11.0 as the earliest runners.
+pub fn unchanged(placed: Placed) -> &'static str {
+    let release = match placed {
+        Placed::At(release) => release,
+        Placed::NoLine | Placed::NoReadme | Placed::Unplaceable => unreleased(),
+        Placed::Before => EARLIEST,
+    };
+    if release >= NOTE_SINCE {
+        UNCHANGED_NOTE
+    } else {
+        UNCHANGED
+    }
+}
 
 /// Whether `script` is a self-test, as the runner's `${script##*/}` matches `test-*.sh`, wherever
 /// the file lies (API-gate-reads-closed-runner-forms §6): the one kind of script changed mode may
@@ -1557,6 +1646,14 @@ mod tests {
         table.iter().map(|(id, _)| (*id).to_owned()).collect()
     }
 
+    /// The list of one line that runs `script`, which may lie under `scripts/host/`, where the
+    /// runner's host loop runs it.
+    fn line_of(script: &str) -> Vec<Line> {
+        let mut list = read_list(b"run \"C\" scripts/c.sh\n").expect("readable");
+        script.clone_into(&mut list[0].script);
+        list
+    }
+
     fn docs_on() -> Vec<String> {
         rules_of("scripts/check-docs.sh")
     }
@@ -1651,7 +1748,14 @@ mod tests {
             plan[0].how,
             How::Skipped("nuc gate runs scripts/check-docs.sh in-process".to_owned())
         );
-        assert!(matches!(&plan[1].how, How::InProcess(rules) if rules.len() == on.len()));
+        // Every rule the script of v0.12.0 has: docs/check-tables comes at v0.13.0.
+        let of_release: Vec<&str> = on
+            .iter()
+            .map(String::as_str)
+            .filter(|id| *id != "docs/check-tables")
+            .collect();
+        assert_eq!(on.len(), of_release.len() + 1);
+        assert!(matches!(&plan[1].how, How::InProcess(rules) if *rules == of_release));
         // nuc.toml unreadable: in-process, where the check fails on it.
         assert!(planned(&list, None, NEWEST).is_ok());
         let off: Vec<String> = on.iter().skip(1).cloned().collect();
@@ -1746,10 +1850,10 @@ mod tests {
 
     /// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
     /// places in the same script, not gone before v0.11.0, and first changed at the release the
-    /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script;
-    /// every rule that table places in a script of the table, and every sensor, stands in it; and
-    /// the shell lint is none of them. A rule of [`COMING`] may stand outside it until its release
-    /// has its blob lines.
+    /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script
+    /// under `scripts/` or a host's directory, its entries one after another from the release
+    /// `nuc sense` reports it from; every rule that table places in a script of the table, and
+    /// every sensor, stands in it; and the shell lint is none of them.
     /// Verifies: API-gate-runs-check-all-list, ARCH-rules-git-gate-runs-bash
     #[test]
     fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
@@ -1780,12 +1884,21 @@ mod tests {
                         named.push(*id);
                     }
                 }
-                Port::Sensor(name) => {
+                Port::Sensor { name, .. } => {
                     assert!(
                         sense::find(name).is_some(),
                         "{name}: no sensor nuc sense knows"
                     );
-                    assert_eq!(*script, format!("scripts/sensor-{name}.sh"));
+                    let in_host = script
+                        .strip_prefix("scripts/host/")
+                        .and_then(|rest| rest.split_once('/'))
+                        .is_some_and(|(host, file)| {
+                            !host.is_empty() && file == format!("sensor-{name}.sh")
+                        });
+                    assert!(
+                        *script == format!("scripts/sensor-{name}.sh") || in_host,
+                        "{script}: not the script of {name}"
+                    );
                 }
                 Port::Pass(since, _) => {
                     assert!(*since > EARLIEST, "{script}: a pass from v{since}");
@@ -1811,47 +1924,58 @@ mod tests {
             Vec::<&str>::new(),
             "not in the table"
         );
-        // A rule or a sensor of COMING is one the table does not name yet, which comes at a
-        // release ahead of the blob list: once the table names it, it leaves the list. A sensor
-        // comes at the release it reports from, which its row lists among those its script
-        // changed at.
-        for id in COMING {
-            assert!(
-                !named.contains(id),
-                "{id}: in the table, and still in COMING"
-            );
-            let row = rows.iter().find(|row| row[0] == *id).expect("a row");
-            let first = match id.strip_prefix("sense/") {
-                Some(name) => {
-                    let since = sense::find(name).expect("a sensor nuc sense knows").since;
-                    assert!(row[3].split(',').any(|r| r == format!("v{since}")), "{id}");
-                    assert!(
-                        PORTED.iter().all(|(_, port)| *port != Port::Sensor(name)),
-                        "{id}: in the table, and still in COMING"
-                    );
-                    Some(since)
-                }
-                None => row[3]
-                    .split(',')
-                    .next()
-                    .and_then(|first| Version::parse(first.strip_prefix('v')?)),
-            };
-            assert!(
-                first.is_some_and(|first| AHEAD.contains(&first)),
-                "{id}: {}",
-                row[3]
-            );
-        }
         for sensor in sense::ALL {
-            if COMING.contains(&format!("sense/{}", sensor.name).as_str()) {
-                continue;
+            if let Err(why) = sensor_entries(PORTED, sensor.name, sensor.since) {
+                panic!("{why}");
             }
-            assert_eq!(
-                ported(&format!("scripts/sensor-{}.sh", sensor.name)),
-                Some(Port::Sensor(sensor.name))
-            );
         }
         assert_eq!(ported("scripts/check-shell.sh"), None);
+    }
+
+    /// Why the entries of the sensor `name` in `table` do not port it from `since` on: one after
+    /// another by their first releases, the first from `since`, each but the last up to its last
+    /// release, the next from the first release of the blob list after it, and the last without
+    /// one.
+    fn sensor_entries(table: &[(&str, Port)], name: &str, since: Version) -> Result<(), String> {
+        let mut entries: Vec<(Version, Option<Version>)> = table
+            .iter()
+            .filter_map(|(_, port)| match *port {
+                Port::Sensor {
+                    name: n,
+                    first,
+                    last,
+                } if n == name => Some((first, last)),
+                _ => None,
+            })
+            .collect();
+        entries.sort();
+        let Some((first, _)) = entries.first() else {
+            return Err(format!("{name}: no entry in the table"));
+        };
+        if *first != since {
+            return Err(format!(
+                "{name}: its first entry is from v{first}, not from v{since}, the release nuc sense \
+                 reports it from"
+            ));
+        }
+        for pair in entries.windows(2) {
+            let ((_, last), (next, _)) = (pair[0], pair[1]);
+            let after = last.and_then(|last| {
+                blob_lines()
+                    .map(|(release, ..)| release)
+                    .filter(|release| *release > last)
+                    .min()
+            });
+            if after != Some(next) {
+                return Err(format!(
+                    "{name}: an entry from v{next} does not follow the one before it"
+                ));
+            }
+        }
+        match entries.last() {
+            Some((_, Some(last))) => Err(format!("{name}: its last entry ends at v{last}")),
+            _ => Ok(()),
+        }
     }
 
     /// The copies under `tests/passes/` of the template's tables of the scripts the table maps
@@ -1984,14 +2108,14 @@ mod tests {
         }
     }
 
-    /// The rules that `releases.tsv` places in a script whose rules the table maps, not gone and
-    /// not of [`COMING`], that `table` does not name.
+    /// The rules that `releases.tsv` places in a script whose rules the table maps, not gone, that
+    /// `table` does not name.
     fn unnamed<'a>(rows: &[Vec<&'a str>], table: &[(&str, Port)]) -> Vec<&'a str> {
         let named: Vec<&str> = table
             .iter()
             .flat_map(|(_, port)| match port {
                 Port::Rules(rules) => rules.iter().map(|(id, _)| *id).collect(),
-                Port::Sensor(_) | Port::Pass(..) => Vec::new(),
+                Port::Sensor { .. } | Port::Pass(..) => Vec::new(),
             })
             .collect();
         rows.iter()
@@ -2000,15 +2124,14 @@ mod tests {
                     .iter()
                     .any(|(script, port)| *script == row[1] && matches!(port, Port::Rules(_)))
                     && row[3] != "gone"
-                    && !COMING.contains(&row[0])
                     && !named.contains(&row[0])
             })
             .map(|row| row[0])
             .collect()
     }
 
-    /// A rule the table named stays held, whatever release its bash changed at, one of
-    /// [`AHEAD`] included: the table without `docs/adr-refs` or `docs/prose-width` fails.
+    /// A rule the table named stays held, whatever release its bash changed at: the table without
+    /// `docs/adr-refs`, `docs/prose-width`, or `budget/size` fails.
     #[test]
     fn the_table_without_a_rule_it_named_fails() {
         let rows: Vec<Vec<&str>> = include_str!("../tests/parity/releases.tsv")
@@ -2016,7 +2139,7 @@ mod tests {
             .filter(|line| !line.is_empty() && !line.starts_with('#'))
             .map(|line| line.split('\t').collect())
             .collect();
-        for dropped in ["docs/adr-refs", "docs/prose-width"] {
+        for dropped in ["docs/adr-refs", "docs/prose-width", "budget/size"] {
             let table: Vec<(&str, Port)> = PORTED
                 .iter()
                 .map(|&(script, port)| match port {
@@ -2028,33 +2151,10 @@ mod tests {
                             .collect();
                         (script, Port::Rules(Box::leak(kept.into_boxed_slice())))
                     }
-                    Port::Sensor(_) | Port::Pass(..) => (script, port),
+                    Port::Sensor { .. } | Port::Pass(..) => (script, port),
                 })
                 .collect();
             assert_eq!(unnamed(&rows, &table), [dropped]);
-        }
-    }
-
-    /// A tree placed at a release ahead of the blob list runs every script as bash, and nothing
-    /// in-process, until that release has its blob lines.
-    /// Verifies: API-gate-runs-check-all-list
-    #[test]
-    fn a_tree_placed_ahead_of_the_blob_list_runs_every_script_as_bash() {
-        let list = read_list(
-            b"run \"Docs\" scripts/check-docs.sh\nrun \"Backlog\" scripts/sensor-backlog.sh\n",
-        )
-        .expect("readable");
-        let on = rules_of("scripts/check-docs.sh");
-        for &release in AHEAD {
-            let plan = plan(&list, Some(&on), Placed::At(release), &kept(newest()));
-            for check in &plan {
-                assert!(
-                    matches!(&check.how, How::Bash { why, .. } if why.contains("is ahead of the blobs")),
-                    "v{release} {}: {:?}",
-                    check.label,
-                    check.how
-                );
-            }
         }
     }
 
@@ -2143,10 +2243,61 @@ mod tests {
             refusal.contains("nuc sense cannot place the template release"),
             "{refusal}"
         );
-        // Without a README, nuc sense reports as the newest release, where nuc check refuses: in
-        // process where the blob list carries it, as bash while it is ahead of the list.
-        let ahead = AHEAD.contains(&unreleased());
-        assert_eq!(planned(&list, None, Placed::NoReadme).is_ok(), !ahead);
+        // Without a README, nuc sense reports as the newest release, where nuc check refuses.
+        assert!(planned(&list, None, Placed::NoReadme).is_ok());
+    }
+
+    /// A sensor runs in-process only between the first and the last release of its entry: the
+    /// work-measures sensor from v0.13.1, whose bash before asks the host, and the action
+    /// references sensor at `scripts/` up to v0.13.0 and in the GitHub adapter from v0.13.1 on.
+    /// Elsewhere it runs as bash, for that reason, even with a blob of the script given.
+    /// Verifies: API-gate-runs-check-all-list, API-sensors-ported-while-git-only
+    #[test]
+    fn a_sensor_runs_in_process_only_within_the_releases_of_its_entry() {
+        let v0_12_3 = Version(0, 12, 3);
+        let v0_13_0 = Version(0, 13, 0);
+        let v0_13_1 = Version(0, 13, 1);
+        // Each script's file as the template's of v0.13.1, given at the release asked too.
+        let given = |release: Version, script: &str| {
+            let mut blobs = kept(release);
+            for (file, blob) in files_of(BLOBS, v0_13_1, script)
+                .or_else(|| files_of(BLOBS, v0_13_0, script))
+                .expect("carried")
+            {
+                blobs.insert(file, Ok(blob.to_owned()));
+            }
+            blobs
+        };
+        let how = |script: &str, release: Version| {
+            plan(
+                &line_of(script),
+                None,
+                Placed::At(release),
+                &given(release, script),
+            )
+            .remove(0)
+            .how
+        };
+        let bash = |script: &str, release: Version, why: &str| match how(script, release) {
+            How::Bash { why: w, .. } => assert!(
+                w == format!(
+                    "{script} of template release v{release}, which the tree carries, is no \
+                     sensor nuc ports: {why}"
+                ),
+                "{w}"
+            ),
+            other => panic!("{script} v{release}: {other:?}"),
+        };
+        let measures = "scripts/sensor-work-measures.sh";
+        bash(measures, v0_12_3, "nuc reports it from v0.13.1 on");
+        bash(measures, v0_13_0, "nuc reports it from v0.13.1 on");
+        assert_eq!(how(measures, v0_13_1), How::Sense("work-measures", vec![]));
+        let moved = "scripts/sensor-action-refs.sh";
+        assert_eq!(how(moved, v0_13_0), How::Sense("action-refs", vec![]));
+        bash(moved, v0_13_1, "the template moved it after v0.13.0");
+        let host = "scripts/host/github/sensor-action-refs.sh";
+        bash(host, v0_13_0, "nuc reports it from v0.13.1 on");
+        assert_eq!(how(host, v0_13_1), How::Sense("action-refs", vec![]));
     }
 
     #[test]
@@ -2187,11 +2338,17 @@ mod tests {
     }
 
     /// The blob list reads whole: each line a release, a blob of 40 hex digits, a script of the
-    /// table or a library under `scripts/lib/`, and the libraries it sources, each with a line of
-    /// its own at that release. Each entry of the table has a blob exactly at the releases from its
-    /// first on, as [`entry_blobs`] holds it, and no other script has one; a library has a line
-    /// only where a file of that release sources it. The newest is no earlier than the last
-    /// release a ported check changed at, those [`AHEAD`] names left out.
+    /// table or a library under `scripts/lib/`, and the libraries it sources, then the scripts it
+    /// runs by bash, each with a line of its own at that release. Each entry of the table has a
+    /// blob exactly at the releases from its first to its last, as [`entry_blobs`] holds it, and no
+    /// other script has one; a library has a line only where a file of that release sources it.
+    /// The newest is the last release of `RELEASES`, as [`behind_the_rules`] holds it.
+    ///
+    /// The changes of ticket 21 of `nuc-v0-13`: the newest release is held to the last of
+    /// `RELEASES` again, since the list of releases ahead of the blob list is gone with their
+    /// lines; and a script of [`RUN_BY_BASH`] stands among the libraries of the file that runs it,
+    /// since the rule-load sensor runs the binding ADRs sensor by bash
+    /// (API-gate-reads-closed-runner-forms §4).
     /// Verifies: API-gate-runs-check-all-list
     #[test]
     fn the_blob_list_names_each_ported_script_at_each_release_nuc_decides() {
@@ -2204,8 +2361,7 @@ mod tests {
         releases.dedup();
         assert_eq!(releases.first(), Some(&EARLIEST));
         assert_eq!(behind_the_rules(newest(), RELEASES), None);
-        // A release that has its lines is ahead no more: ticket 21 empties the list.
-        assert!(AHEAD.iter().all(|release| *release > newest()), "{AHEAD:?}");
+        assert_eq!(newest(), unreleased());
         let library = |file: &str| {
             file.strip_prefix("scripts/lib/")
                 .and_then(|name| name.strip_suffix(".sh"))
@@ -2228,7 +2384,10 @@ mod tests {
             let same = blob_lines().filter(|(r, _, f, _)| *r == release && *f == file);
             assert_eq!(same.count(), 1, "v{release} {file}: named twice");
             for source in &sources {
-                assert!(library(source), "v{release} {file}: {source} is no library");
+                assert!(
+                    library(source) || RUN_BY_BASH.contains(&(file.as_str(), source.as_str())),
+                    "v{release} {file}: {source} is no library"
+                );
                 assert!(
                     template_blob(release, source).is_some(),
                     "v{release} {file}: {source} has no line"
@@ -2246,25 +2405,54 @@ mod tests {
                 panic!("{why}");
             }
         }
+        for (file, ran) in RUN_BY_BASH {
+            for (release, _, _, sources) in blob_lines().filter(|(_, _, f, _)| f == file) {
+                assert!(
+                    sources.iter().any(|source| source == ran),
+                    "v{release} {file}: {ran} not among its libraries"
+                );
+            }
+        }
     }
 
+    /// The scripts a script of the table runs by bash, which each of its blob lines names among its
+    /// libraries: the rule-load sensor runs the binding ADRs sensor.
+    const RUN_BY_BASH: &[(&str, &str)] = &[(
+        "scripts/sensor-rule-load.sh",
+        "scripts/sensor-binding-adrs.sh",
+    )];
+
     /// The first template release whose script has what the entry `port` ports: its earliest rule,
-    /// v0.11.0 for a sensor, and its own for a pass.
+    /// a sensor's own, and a pass's own.
     fn first_release(port: Port) -> Version {
         match port {
             Port::Rules(table) => table.iter().map(|(_, since)| *since).min().expect("a rule"),
-            Port::Sensor(_) => EARLIEST,
+            Port::Sensor { first, .. } => first,
             Port::Pass(since, _) => since,
         }
     }
 
+    /// The last template release whose script at the entry's path `nuc gate` ports: a sensor's,
+    /// where the template moved its file after it; none for every other entry.
+    fn last_release(port: Port) -> Option<Version> {
+        match port {
+            Port::Sensor { last, .. } => last,
+            Port::Rules(_) | Port::Pass(..) => None,
+        }
+    }
+
     /// Why the blob list `carried` fails the entry of `script`, ported as `port`, over `releases`:
-    /// a release from its first on without a blob of it, or one before with a blob.
+    /// a release from its first to its last without a blob of it, or one before or after with a
+    /// blob.
     ///
     /// The change of ticket 13 of `nuc-v0-13`: this check stands for one entry, where the test of
     /// the list asked a blob of every sensor at every release before, and of each check where a
     /// rule had come. A pass has no file before the release that brought it, so its entry asks one
-    /// exactly from there on, and so does every other entry from its own first release.
+    /// exactly from there on, and so does every other entry from its own first release. Ticket 21
+    /// adds the last release, after which the template moved a sensor's file, and the first of a
+    /// sensor whose bash before it asks the host: without it, the list could carry a blob of the
+    /// work-measures sensor of v0.12.3, and `nuc gate` would run `nuc sense work-measures` on a
+    /// tree where it refuses.
     fn entry_blobs(
         carried: &'static str,
         releases: &[Version],
@@ -2272,17 +2460,24 @@ mod tests {
         port: Port,
     ) -> Result<(), String> {
         let first = first_release(port);
+        let last = last_release(port);
         for &release in releases {
             let has = lines_of(carried).any(|(at, _, file, _)| at == release && file == script);
-            match (has, release >= first) {
-                (false, true) => {
+            let after = last.filter(|last| release > *last);
+            match (has, release >= first, after) {
+                (false, true, None) => {
                     return Err(format!(
                         "v{release} {script}: no blob, from v{first} on, where it has one"
                     ));
                 }
-                (true, false) => {
+                (true, false, _) => {
                     return Err(format!(
                         "v{release} {script}: a blob before v{first}, where it has none"
+                    ));
+                }
+                (true, _, Some(last)) => {
+                    return Err(format!(
+                        "v{release} {script}: a blob after v{last}, where it has none"
                     ));
                 }
                 _ => {}
@@ -2341,8 +2536,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
     /// blobs of a list a test gives, passes in-process from v0.13.0 on, whatever `nuc.toml` turns
     /// on, and its self-test is skipped with CI named. A changed script or library, a line with an
     /// argument, a tree of v0.12.3, and a tree the README places at no release run it as bash with
-    /// its self-test. With the blob list `nuc` carries, a tree of v0.13.x runs it as bash until
-    /// ticket 21 adds its lines.
+    /// its self-test. The blob list `nuc` carries passes it on a tree of v0.13.x alike.
     /// Verifies: API-gate-reads-closed-runner-forms
     #[test]
     fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
@@ -2403,12 +2597,10 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 let plan = plan_over(FIXUPS_CARRIED, &argued, Some(&none), at, &kept);
                 bash(&plan, "in-process only without arguments");
             }
-            // The list given leaves no release of AHEAD ahead for the fixups check; the list nuc
-            // carries does, until ticket 21.
-            bash(
-                &super::plan(&list, Some(&none), at, &kept),
-                &format!("v{release}, which the tree is placed at, is ahead of the blobs"),
-            );
+            // The list nuc carries holds the same blobs, and passes it alike.
+            let plan = super::plan(&list, Some(&none), at, &kept);
+            let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
+            assert_eq!(hows, [&skipped, &How::Pass(says)], "v{release}");
         }
         let before = Version(0, 12, 3);
         let plan = plan_over(
@@ -2478,64 +2670,173 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         );
     }
 
-    /// The rules, and the sensors as `sense/<name>`, that come at a release of [`AHEAD`], which the
-    /// gate's table may leave out until that release has its blob lines: ticket
-    /// `docs/plan/nuc-v0-13/21-finish-blobs-and-documents.md` adds their entries and empties the
-    /// list, and each ticket that ports a new rule or sensor of v0.13.x before it adds it here. A
-    /// rule the table named before stays held, whatever release its bash changed at.
-    const COMING: &[&str] = &[
-        "docs/check-tables",
-        "budget/list",
-        "budget/size",
-        "boundary/core",
-        "github/check-lists",
-        "github/template-identity",
-        "github/opens-no-issue",
-        "sense/work-measures",
-        "sense/release-notes",
-        "sense/rule-load",
-    ];
+    /// The check of one entry holds a sensor's entry between its first and its last release: the
+    /// blob list `nuc` carries passes for the work-measures sensor and both entries of the action
+    /// references sensor; a list with a work-measures line of v0.12.3, before its first release,
+    /// fails, and so does one with an action-refs line at `scripts/sensor-action-refs.sh` of
+    /// v0.13.1, after its last, and one without the line of v0.13.2 of either.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn the_check_of_one_entry_holds_a_sensor_between_its_first_and_last_release() {
+        let releases: Vec<Version> = {
+            let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
+            releases.dedup();
+            releases
+        };
+        let check = |script: &'static str, carried: &'static str| {
+            entry_blobs(
+                carried,
+                &releases,
+                script,
+                ported(script).expect("in the table"),
+            )
+        };
+        let with =
+            |line: &str| -> &'static str { Box::leak(format!("{BLOBS}{line}\n").into_boxed_str()) };
+        let without = |prefix: &str| -> &'static str {
+            Box::leak(
+                BLOBS
+                    .lines()
+                    .filter(|line| !line.starts_with(prefix))
+                    .map(|line| format!("{line}\n"))
+                    .collect::<String>()
+                    .into_boxed_str(),
+            )
+        };
+        let measures = |carried| check("scripts/sensor-work-measures.sh", carried);
+        let moved = |carried| check("scripts/sensor-action-refs.sh", carried);
+        let host = |carried| check("scripts/host/github/sensor-action-refs.sh", carried);
+        assert_eq!(measures(BLOBS), Ok(()));
+        assert_eq!(moved(BLOBS), Ok(()));
+        assert_eq!(host(BLOBS), Ok(()));
+        assert_eq!(
+            measures(with(
+                "v0.12.3 f5b3a37ea08e48035aa72f31834b658e72aa5781 sensor-work-measures.sh \
+                 lib/bash.sh lib/root.sh"
+            )),
+            Err(
+                "v0.12.3 scripts/sensor-work-measures.sh: a blob before v0.13.1, where it has none"
+                    .into()
+            )
+        );
+        assert_eq!(
+            moved(with(
+                "v0.13.1 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh \
+                 lib/bash.sh lib/root.sh"
+            )),
+            Err(
+                "v0.13.1 scripts/sensor-action-refs.sh: a blob after v0.13.0, where it has none"
+                    .into()
+            )
+        );
+        assert_eq!(
+            measures(without("v0.13.2 4e53b10")),
+            Err(
+                "v0.13.2 scripts/sensor-work-measures.sh: no blob, from v0.13.1 on, where it has \
+                 one"
+                .into()
+            )
+        );
+        assert_eq!(
+            host(without("v0.13.2 1b51b1e")),
+            Err(
+                "v0.13.2 scripts/host/github/sensor-action-refs.sh: no blob, from v0.13.1 on, \
+                 where it has one"
+                    .into()
+            )
+        );
+    }
+
+    /// The entries of a sensor follow each other from the release `nuc sense` reports it from:
+    /// the table's do; one without the entry of the GitHub adapter ends at v0.13.0, one whose
+    /// first entry starts later fails, and so does a sensor without an entry.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn the_entries_of_a_sensor_follow_each_other_from_its_first_release() {
+        let since = |name| sense::find(name).expect("a sensor").since;
+        assert_eq!(
+            sensor_entries(PORTED, "action-refs", since("action-refs")),
+            Ok(())
+        );
+        let moved_only: Vec<(&str, Port)> = PORTED
+            .iter()
+            .copied()
+            .filter(|(script, _)| !script.starts_with("scripts/host/"))
+            .collect();
+        assert_eq!(
+            sensor_entries(&moved_only, "action-refs", since("action-refs")),
+            Err("action-refs: its last entry ends at v0.13.0".into())
+        );
+        let host_only: Vec<(&str, Port)> = PORTED
+            .iter()
+            .copied()
+            .filter(|(script, _)| *script != "scripts/sensor-action-refs.sh")
+            .collect();
+        assert!(sensor_entries(&host_only, "action-refs", since("action-refs")).is_err());
+        let late = [(
+            "scripts/sensor-work-measures.sh",
+            Port::Sensor {
+                name: "work-measures",
+                first: Version(0, 13, 2),
+                last: None,
+            },
+        )];
+        assert!(sensor_entries(&late, "work-measures", since("work-measures")).is_err());
+        assert!(sensor_entries(&late, "backlog", since("backlog")).is_err());
+        let gap = [
+            (
+                "scripts/sensor-action-refs.sh",
+                Port::Sensor {
+                    name: "action-refs",
+                    first: EARLIEST,
+                    last: Some(Version(0, 12, 3)),
+                },
+            ),
+            (
+                "scripts/host/github/sensor-action-refs.sh",
+                Port::Sensor {
+                    name: "action-refs",
+                    first: Version(0, 13, 1),
+                    last: None,
+                },
+            ),
+        ];
+        assert!(sensor_entries(&gap, "action-refs", since("action-refs")).is_err());
+    }
 
     /// Why the blob list, whose newest release is `newest`, lags the rules that know `releases`:
-    /// it is older than the last of them that [`AHEAD`] does not name; none where it is not.
+    /// it is older than the last of them; none where it is not.
     fn behind_the_rules(newest: Version, releases: &[Version]) -> Option<String> {
-        let last = releases
-            .iter()
-            .rev()
-            .find(|release| !AHEAD.contains(release))
-            .expect("a release outside those ahead of the blob list");
+        let last = releases.last().expect("a release the rules know");
         (newest < *last).then(|| {
             format!(
                 "the newest release of the blob list, v{newest}, is older than v{last}, the last \
-                 release the rules know outside those ahead of it"
+                 release the rules know"
             )
         })
     }
 
     /// The blob list lags the rules where its newest release is older than the last release of
-    /// `RELEASES` outside those ahead of it, and only there.
+    /// `RELEASES`, and only there: the list without the lines of v0.13.2 lags the rules this `nuc`
+    /// knows.
+    /// Verifies: API-gate-runs-check-all-list
     #[test]
-    fn a_blob_list_older_than_the_rules_outside_those_ahead_fails() {
+    fn a_blob_list_older_than_the_rules_fails() {
         let releases = [Version(0, 11, 0), Version(0, 12, 0), Version(0, 13, 0)];
-        assert_eq!(behind_the_rules(Version(0, 12, 3), &releases), None);
-        assert_eq!(behind_the_rules(Version(0, 12, 0), &releases), None);
+        assert_eq!(behind_the_rules(Version(0, 13, 0), &releases), None);
+        assert_eq!(behind_the_rules(Version(0, 13, 1), &releases), None);
         assert_eq!(
-            behind_the_rules(Version(0, 11, 1), &releases).as_deref(),
+            behind_the_rules(Version(0, 12, 3), &releases).as_deref(),
             Some(
-                "the newest release of the blob list, v0.11.1, is older than v0.12.0, the last \
-                 release the rules know outside those ahead of it"
+                "the newest release of the blob list, v0.12.3, is older than v0.13.0, the last \
+                 release the rules know"
             )
         );
-        // A release the rules know that none names ahead holds the list to it.
-        let past = [Version(0, 12, 0), Version(0, 13, 3)];
-        assert!(behind_the_rules(Version(0, 12, 3), &past).is_some());
-        assert_eq!(behind_the_rules(Version(0, 13, 3), &past), None);
-        // The blob list without the lines of v0.12.0 and later lags the rules this nuc knows.
         let before = blob_lines()
             .map(|(release, ..)| release)
-            .filter(|release| *release < HOOK_PINS)
+            .filter(|release| *release < *RELEASES.last().expect("a release"))
             .max()
-            .expect("a release before v0.12.0");
+            .expect("a release before the last");
         assert!(behind_the_rules(before, RELEASES).is_some());
     }
 
@@ -2715,6 +3016,31 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
         assert!(!runs(test, Some(b"# Inputs: src/a.sh"), &[]));
     }
 
+    /// A self-test skipped in changed mode is worded as the runner of the tree's release words it:
+    /// the `echo` of the runners up to v0.13.1 adds that CI runs it, the `skipped_note` of v0.13.2
+    /// without `--ci` does not; a tree placed at no release as one of v0.13.2, the newest, and one
+    /// before v0.11.0 as the earliest runners.
+    /// Verifies: API-gate-runs-check-all-list
+    #[test]
+    fn the_skip_of_changed_mode_is_worded_as_the_runner_of_the_tree_s_release() {
+        let up_to = "skipped — neither it nor its inputs changed against main; CI runs it\n";
+        let from = "skipped — neither it nor its inputs changed against main\n";
+        for release in [
+            EARLIEST,
+            Version(0, 12, 3),
+            Version(0, 13, 0),
+            Version(0, 13, 1),
+        ] {
+            assert_eq!(unchanged(Placed::At(release)), up_to, "v{release}");
+        }
+        assert_eq!(unchanged(Placed::Before), up_to);
+        assert_eq!(unchanged(Placed::At(Version(0, 13, 2))), from);
+        for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
+            assert_eq!(unchanged(placed), unchanged(Placed::At(unreleased())));
+            assert_eq!(unchanged(placed), from, "{placed:?}");
+        }
+    }
+
     #[test]
     fn a_readme_without_a_release_line_places_only_the_documentation_check() {
         let mut on: Vec<String> = Vec::new();
@@ -2723,55 +3049,75 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
                 on.extend(rules_of(script));
             }
         }
-        // The tree is placed at the newest release the rules know: in process where the blob list
-        // carries it, as bash while it is ahead of the list.
-        let ahead = AHEAD.contains(&unreleased());
+        // The tree is placed at the newest release the rules know.
         let docs = read_list(LIST).expect("readable");
-        assert_eq!(planned(&docs, Some(&on), Placed::NoLine).is_ok(), !ahead);
+        assert!(planned(&docs, Some(&on), Placed::NoLine).is_ok());
         for script in [
             "scripts/check-traceability.sh",
             "scripts/check-devcontainer.sh",
             "scripts/check-hooks.sh",
+            "scripts/check-budget.sh",
+            "scripts/check-boundary.sh",
+            "scripts/host/github/check-github.sh",
         ] {
-            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
-            let refusal = planned(&list, Some(&on), Placed::NoLine).expect_err("as bash");
-            let why = if ahead {
-                format!(
-                    "template release v{}, which the tree is placed at",
-                    unreleased()
-                )
-            } else {
-                format!(
+            let refusal =
+                planned(&line_of(script), Some(&on), Placed::NoLine).expect_err("as bash");
+            assert!(
+                refusal.contains(&format!(
                     "README.md names no template release, so nuc check places the tree only for \
                      docs/template-release, which {script} lacks"
-                )
-            };
-            assert!(refusal.contains(&why), "{refusal}");
+                )),
+                "{refusal}"
+            );
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
-        assert_eq!(planned(&sensor, None, Placed::NoLine).is_ok(), !ahead);
+        assert!(planned(&sensor, None, Placed::NoLine).is_ok());
     }
 
     /// A tree without a release line, or without a README, or with a tag `nuc check` cannot place,
-    /// runs its sensors as bash while the newest release the rules know, at which `nuc sense`
-    /// reports for it, is ahead of the blob list: a sensor of v0.13.x never runs in-process on a
-    /// script of v0.12.x.
+    /// runs its sensors in-process as the newest release the rules know, at which `nuc sense`
+    /// reports for it, where its scripts are the template's of that release; one whose script is
+    /// of v0.12.3 runs as bash: a sensor of v0.13.x never runs in-process on a script of v0.12.x.
+    /// Verifies: API-gate-runs-check-all-list
     #[test]
-    fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_bash_while_it_is_ahead() {
-        assert!(AHEAD.contains(&unreleased()), "v{}", unreleased());
+    fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
         let list = read_list(
             b"run \"B\" scripts/sensor-backlog.sh\nrun \"P\" scripts/sensor-plain-rules.sh --require\n",
         )
         .expect("readable");
+        let mut older = kept(newest());
+        older.insert(
+            "scripts/sensor-plain-rules.sh".to_owned(),
+            Ok(
+                template_blob(Version(0, 12, 3), "scripts/sensor-plain-rules.sh")
+                    .expect("carried")
+                    .to_owned(),
+            ),
+        );
         for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
-            for check in plan(&list, None, placed, &kept(newest())) {
-                assert!(
-                    matches!(&check.how, How::Bash { why, .. } if why.contains("is ahead of the blobs")),
-                    "{placed:?} {}: {:?}",
-                    check.label,
-                    check.how
-                );
-            }
+            let hows: Vec<How> = plan(&list, None, placed, &kept(newest()))
+                .into_iter()
+                .map(|check| check.how)
+                .collect();
+            assert_eq!(
+                hows,
+                [
+                    How::Sense("backlog", vec![]),
+                    How::Sense("plain-rules", vec!["--require".to_owned()])
+                ],
+                "{placed:?}"
+            );
+            let plan = plan(&list, None, placed, &older);
+            assert_eq!(plan[0].how, How::Sense("backlog", vec![]), "{placed:?}");
+            assert!(
+                matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
+                    "scripts/sensor-plain-rules.sh is not the template's script of release v{}, \
+                     by its blob",
+                    newest()
+                )),
+                "{placed:?}: {:?}",
+                plan[1].how
+            );
         }
     }
 
@@ -2789,8 +3135,8 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             if !matches!(port, Port::Rules(_)) {
                 continue;
             }
-            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
-            let refusal = planned(&list, Some(&on), Placed::Unplaceable).expect_err("as bash");
+            let refusal =
+                planned(&line_of(script), Some(&on), Placed::Unplaceable).expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
                     "nuc check cannot place the template release the tree carries, which {script} \
@@ -2800,8 +3146,7 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
             );
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
-        let ahead = AHEAD.contains(&unreleased());
-        assert_eq!(planned(&sensor, None, Placed::Unplaceable).is_ok(), !ahead);
+        assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
     }
 
     /// A runner with the template's lines of `--ci`, the range arrays, the host library, and the

@@ -22,8 +22,9 @@ pub fn docs_rules() -> Vec<&'static str> {
 
 /// A tree of the newest release of the blob list every `docs/` rule passes, whose runner lists the
 /// documentation check, the template's script of that release, and its self-test, a stub that would
-/// write the canary `canary-<script>` at the root if it ran, and whose `nuc.toml` turns on the
-/// `docs/` rules but `off`, committed.
+/// write the canary `canary-<script>` at the root if it ran and that names the check's table of
+/// cases, which the tree holds, and whose `nuc.toml` turns on the `docs/` rules but `off`,
+/// committed.
 pub fn gate_fixture(name: &str, off: &str) -> Fixture {
     let fixture = Fixture::new(name);
     let rules: Vec<String> = docs_rules()
@@ -57,8 +58,6 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
         )
         .write(
             "README.md",
-            // The newest release of the blob list, not `unreleased`, which the rules read as a
-            // release ahead of it until ticket 21, so that every script runs as bash.
             &format!(
                 "# Fixture\n\n## Template\n\n- **Template release:** v{}\n",
                 nuc::gate::newest()
@@ -101,17 +100,24 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
         ;
     template_script(&fixture, "scripts/check-docs.sh", nuc::gate::newest());
     stub(&fixture, "test-check-docs");
+    // The table `docs/check-tables` asks of a check with rule keys, named by its self-test.
+    let test = fixture.root().join("scripts/test-check-docs.sh");
+    let text = std::fs::read_to_string(&test).expect("the stub is read");
+    std::fs::write(&test, format!("{text}: scripts/fixtures/check-docs.txt\n"))
+        .expect("the stub is written");
+    fixture.write("scripts/fixtures/check-docs.txt", "a case\n");
     fixture.commit("Initial commit");
     fixture
 }
 
 /// Writes the template's `script` of `release` into the fixture, byte for byte, and each library
-/// under `scripts/lib/` it sources, where a copy this repository holds is the blob `nuc` carries
-/// for it: the file of this repository's own `scripts/`, or a copy under `tests/gate/` named
-/// `<name>.<release>`, `lib-<name>` for a library. False, with nothing written, where `nuc` carries
-/// no blob of the script at that release. Each file is excluded in `.git/info/exclude`, so that no
-/// rule reads it as a file of the tree: it cites the template's ADRs and sections, which the
-/// fixture lacks, while `nuc gate` hashes it all the same.
+/// under `scripts/lib/` it sources and each script it runs by bash, where a copy this repository
+/// holds is the blob `nuc` carries for it: the file of this repository's own `scripts/`, a copy
+/// under `tests/gate/` named `<name>.<release>`, `lib-<name>` for a library, or one under
+/// `tests/runners/`, each with its marks [`restored`]. False, with nothing written, where `nuc`
+/// carries no blob of the script at that release. Each file is excluded in `.git/info/exclude`,
+/// so that no rule reads it as a file of the tree: it cites the template's ADRs and sections,
+/// which the fixture lacks, while `nuc gate` hashes it all the same.
 pub fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Version) -> bool {
     let Some(files) = nuc::gate::template_files(release, script) else {
         return false;
@@ -131,12 +137,11 @@ pub fn copy_name(file: &str) -> String {
         .replace('/', "-")
 }
 
-/// Writes the copy of the template's `file` whose blob is `blob` into the fixture, excluded.
-pub fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::config::Version) {
-    let name = copy_name(file);
-    let root = super::sources::root();
-    let mut candidates = vec![root.join(file)];
-    for entry in std::fs::read_dir(root.join("tests/gate")).expect("tests/gate/ is read") {
+/// The copies named `<name>.<release>` in the directory `dir` of this repository.
+fn copies(dir: &str, name: &str) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let dir = super::sources::root().join(dir);
+    for entry in std::fs::read_dir(&dir).expect("the directory of copies is read") {
         let path = entry.expect("an entry").path();
         let copy = path
             .file_name()
@@ -144,14 +149,24 @@ pub fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::co
             .to_string_lossy()
             .into_owned();
         if copy
-            .strip_prefix(&name)
+            .strip_prefix(name)
             .is_some_and(|rest| rest.starts_with('.'))
         {
-            candidates.push(path);
+            found.push(path);
         }
     }
-    for candidate in candidates {
-        let text = std::fs::read_to_string(&candidate).expect("a copy is read");
+    found
+}
+
+/// Writes the copy of the template's `file` whose blob is `blob` into the fixture, excluded.
+pub fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::config::Version) {
+    let name = copy_name(file);
+    let mut candidates = vec![super::sources::root().join(file)];
+    candidates.extend(copies("tests/gate", &name));
+    candidates.extend(copies("tests/runners", &name));
+    // This repository's own file may be missing, where the release brought it later.
+    for candidate in candidates.into_iter().filter(|path| path.is_file()) {
+        let text = restored(&std::fs::read_to_string(&candidate).expect("a copy is read"));
         fixture.write(file, &text);
         let hashed = fixture.git(&["hash-object", "--", file]);
         if stdout(&hashed).trim() == blob {
@@ -165,7 +180,8 @@ pub fn template_copy(fixture: &Fixture, file: &str, blob: &str, release: nuc::co
     }
     panic!(
         "{file}: no copy is the blob {blob} nuc carries for template release v{release}; copy it \
-         from the template's tag into tests/gate/{name}.v<release>, never edit it"
+         from the template's tag into tests/gate/{name}.v<release>, with a mark of MARKS for each \
+         citation of an ADR this repository lacks, never edit it otherwise"
     );
 }
 
@@ -184,9 +200,8 @@ pub fn stub(fixture: &Fixture, name: &str) {
 /// The template's files of the runner of v0.13.2 that `tests/runners/` holds, each as
 /// `(<copy>, <path in the tree>, <blob at its release>)`: the runner, the libraries it sources,
 /// and the library of its host loop, which v0.13.1 brought and v0.13.2 kept. Copy each from the
-/// template's tag and write [`ADAPTER_MARK`] for each citation of the template's ADR of the host
-/// adapter, which this repository's record lacks, so that the rule `docs/adr-refs` passes; never
-/// edit it otherwise. [`runner_copy`] restores it.
+/// template's tag and write the marks of [`MARKS`] as for a copy under `tests/gate/`; never edit
+/// it otherwise. [`runner_copy`] restores it.
 pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
     (
         "check-all.v0-13-2",
@@ -210,16 +225,31 @@ pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
     ),
 ];
 
-/// What a copy under `tests/runners/` holds in place of the identifier of the template's ADR of
-/// the host adapter.
-pub const ADAPTER_MARK: &str = "@host-adapter-adr@";
+/// What a copy under `tests/gate/` or `tests/runners/` holds in place of each citation of a
+/// template's ADR this repository's record lacks, so that the rule `docs/adr-refs` passes on it,
+/// each with the slug of the `NUC-` ADR it stands for: that of the host adapter, and that of the
+/// budget of the rule text. A test writes the foreign identifier through `tests/support/`
+/// (TEST-copies-keep-old-identifiers §5), and the pin holds the restored text. The take-up that
+/// brings these ADRs empties the list and restores the copies verbatim.
+pub const MARKS: [(&str, &str); 2] = [
+    ("@host-adapter-adr@", "host-is-an-adapter"),
+    ("@rule-text-budget-adr@", "rule-text-is-budgeted"),
+];
 
-/// The text of the template's file the copy `copy` under `tests/runners/` holds, each
-/// [`ADAPTER_MARK`] the identifier it stands for.
+/// The text of a copy with each mark of [`MARKS`] the identifier it stands for.
+pub fn restored(text: &str) -> String {
+    MARKS.iter().fold(text.to_owned(), |text, (mark, slug)| {
+        text.replace(mark, &format!("{}-{slug}", "NUC"))
+    })
+}
+
+/// The text of the template's file the copy `copy` under `tests/runners/` holds, each mark
+/// [`restored`].
 pub fn runner_copy(copy: &str) -> String {
-    std::fs::read_to_string(super::sources::root().join("tests/runners").join(copy))
-        .expect("a copy under tests/runners/ is read")
-        .replace(ADAPTER_MARK, &format!("{}-host-is-an-adapter", "NUC"))
+    restored(
+        &std::fs::read_to_string(super::sources::root().join("tests/runners").join(copy))
+            .expect("a copy under tests/runners/ is read"),
+    )
 }
 
 /// Writes the template's library of the host loop into the fixture, byte for byte.
@@ -281,7 +311,7 @@ pub const GITHUB_HOST: [(&str, &str); 6] = [
 /// A tree with the template's runner of v0.13.2 and the libraries it sources, byte for byte, its
 /// README at that release, each script a `run` line names and each script of the GitHub adapter a
 /// stub [`arg_stub`], `failing` among them exiting 1, and the adapter's table in a subdirectory,
-/// committed. `nuc` carries no blob of v0.13.2, so every script runs as bash.
+/// committed. Each script is a stub, not the template's by its blob, so every script runs as bash.
 pub fn runner_tree(name: &str, failing: &str) -> Fixture {
     let fixture = Fixture::new(name);
     fixture.write(

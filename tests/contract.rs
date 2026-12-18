@@ -603,9 +603,8 @@ const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 
 /// `rule-load` comes at v0.13.2: on a tree of v0.13.1 it exits 2 with `[sense/rule-load:release]`
 /// and writes nothing. On a tree of v0.13.2 it runs no script of the tree: a canary in place of the
-/// binding ADRs sensor stays unrun, and the command exits 2 with `[sense/rule-load:blob]`, as it
-/// does where `nuc` carries no blob of that sensor at the release. The tests below give the blobs
-/// through `nuc::shell::rule_load_with`, and hold the report to the bash's.
+/// binding ADRs sensor stays unrun, and the command exits 2 with `[sense/rule-load:blob]`. The
+/// tests below copy the template's binding ADRs sensor, and hold the report to the bash's.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn rule_load_is_not_decided_before_v0_13_2_and_runs_no_script_of_the_tree() {
@@ -653,26 +652,22 @@ fn rule_load_is_not_decided_before_v0_13_2_and_runs_no_script_of_the_tree() {
     }
 }
 
-/// The files whose blobs a test's list names for `rule-load`: the binding ADRs sensor, then the
-/// libraries it sources.
-const BINDING_FILES: [&str; 5] = [
-    BINDING_SCRIPT,
-    "scripts/lib/bash.sh",
-    "scripts/lib/adr.sh",
-    "scripts/lib/git.sh",
-    "scripts/lib/root.sh",
-];
-
-/// A repository for `rule-load` on v0.13.2: each file of `BINDING_FILES` a stand-in of its own,
-/// `AGENTS.md`, and an ADR in force whose *Applies to* is prose. Its report is held to the bash's
-/// with the blobs [`rule_load_blobs`] gives: the expected reports come from the template's
-/// `scripts/sensor-rule-load.sh` of v0.13.2 under `LC_ALL=C`, run on a copy of each fixture with
-/// the template's scripts in place of the stand-ins.
+/// A repository for `rule-load` on v0.13.2: the template's binding ADRs sensor of that release and
+/// each library it sources, copied, a `nuc.toml`, `AGENTS.md`, and an ADR in force whose *Applies
+/// to* is prose.
+/// The expected reports come from the template's `scripts/sensor-rule-load.sh` of v0.13.2 under
+/// `LC_ALL=C`, run on a copy of each fixture.
 fn rule_load_fixture(name: &str) -> Fixture {
     let fixture = Fixture::new(name);
-    for file in BINDING_FILES {
-        fixture.write(file, &format!("# The stand-in of {file}.\n"));
-    }
+    assert!(
+        template_script(&fixture, BINDING_SCRIPT, V0_13_2),
+        "carried"
+    );
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.13.2\n",
+    );
+    fixture.write("nuc.toml", "minimum = \"0.0.0\"\nrules = []\n");
     fixture.write("AGENTS.md", "# Agents\n\nRead — and then work.\n");
     fixture.write(
         "docs/adr/OPS-p.md",
@@ -682,39 +677,30 @@ fn rule_load_fixture(name: &str) -> Fixture {
     fixture
 }
 
-/// The blob list of v0.13.2 a test gives, `src/gate.blobs` carrying none: the blob each file of
-/// `BINDING_FILES` has in the fixture, the sensor's line naming the libraries.
-fn rule_load_blobs(fixture: &Fixture) -> &'static str {
-    let blob = |file: &str| {
-        stdout(&fixture.git(&["hash-object", "--", file]))
-            .trim_end()
-            .to_owned()
-    };
-    let mut list = format!(
-        "v0.13.2 {} sensor-binding-adrs.sh lib/bash.sh lib/adr.sh lib/git.sh lib/root.sh\n",
-        blob(BINDING_FILES[0])
-    );
-    for file in &BINDING_FILES[1..] {
-        let library = file.strip_prefix("scripts/").expect("under scripts/");
-        list.push_str(&format!("v0.13.2 {} {library}\n", blob(file)));
+/// The report of `nuc sense rule-load` on the fixture, or what it printed on the standard error
+/// where it exits 2, with nothing on the standard output.
+fn rule_load(fixture: &Fixture) -> Result<String, String> {
+    let output = fixture.nuc(&["sense", "rule-load"]);
+    match code(&output) {
+        Some(0) => Ok(stdout(&output)),
+        Some(2) => {
+            assert_eq!(stdout(&output), "", "{}", stderr(&output));
+            Err(stderr(&output))
+        }
+        other => panic!("exit {other:?}: {}", stderr(&output)),
     }
-    Box::leak(list.into_boxed_str())
 }
 
-fn rule_load(fixture: &Fixture, carried: &'static str) -> Result<String, nuc::sense::Refusal> {
-    nuc::shell::rule_load_with(fixture.root(), V0_13_2, carried)
-        .map(|report| String::from_utf8(report).expect("UTF-8"))
-}
-
-/// The refusal of `rule-load` with the reason, shown.
-fn rule_load_refused(result: Result<String, nuc::sense::Refusal>, reason: &str) -> String {
+/// The refusal of `rule-load` with the reason, as shown.
+fn rule_load_refused(result: Result<String, String>, reason: &str) -> String {
     let refusal = result.expect_err("refused");
-    assert_eq!(
-        (refusal.sensor, refusal.reason),
-        ("rule-load", reason),
+    assert!(
+        refusal
+            .trim_end()
+            .ends_with(&format!("[sense/rule-load:{reason}]")),
         "{refusal}"
     );
-    refusal.to_string()
+    refusal
 }
 
 /// The start counts `AGENTS.md` and what `nuc`'s port of the binding ADRs sensor prints, the
@@ -758,7 +744,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     std::fs::create_dir_all(fixture.root().join(".agents/skills/odd/SKILL.md"))
         .expect("a directory");
     assert_eq!(
-        rule_load(&fixture, rule_load_blobs(&fixture)).unwrap(),
+        rule_load(&fixture).unwrap(),
         "Rule load sensor: a session starts from 67 words: AGENTS.md 7, the binding ADRs sensor \
          60.\n  - a skill adds: plan 9, review 5, empty 0\n"
     );
@@ -771,25 +757,28 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     std::fs::remove_file(fixture.root().join("AGENTS.md")).expect("removed");
     std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("an empty directory");
     assert_eq!(
-        rule_load(&fixture, rule_load_blobs(&fixture)).unwrap(),
+        rule_load(&fixture).unwrap(),
         "Rule load sensor: a session starts from 49 words: AGENTS.md 0, the binding ADRs sensor \
          49.\n"
     );
 }
 
 /// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library,
-/// and a list without a line of the release or of a library, are not decided either.
+/// and a release `nuc` carries no blob of, are not decided either.
+///
+/// Each case runs `nuc sense rule-load` on the template's scripts of the release, whose blobs `nuc`
+/// carries, with one file changed or gone; a release past the blob list stands for a list without
+/// its line, as both reach the same refusal.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s() {
     let fixture = rule_load_fixture("rule-load-canary");
-    let given = rule_load_blobs(&fixture);
     let canary = fixture.root().join("canary-ran");
     fixture.write(
         BINDING_SCRIPT,
         &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
     );
-    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "blob");
     assert!(
         shown.contains(
             "scripts/sensor-binding-adrs.sh is not the template's script of release v0.13.2, by \
@@ -800,9 +789,8 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
     assert!(!canary.exists(), "the canary ran");
 
     let fixture = rule_load_fixture("rule-load-library");
-    let given = rule_load_blobs(&fixture);
     fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
-    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "blob");
     assert!(
         shown.contains(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
@@ -811,30 +799,24 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         "{shown}"
     );
     std::fs::remove_file(fixture.root().join("scripts/lib/adr.sh")).expect("removed");
-    let shown = rule_load_refused(rule_load(&fixture, given), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "blob");
     assert!(
         shown.contains("has no blob to compare: it is no file"),
         "{shown}"
     );
 
     let fixture = rule_load_fixture("rule-load-unlisted");
-    let shown = rule_load_refused(rule_load(&fixture, nuc::gate::BLOBS), "blob");
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.13.3\n",
+    );
+    let shown = rule_load_refused(rule_load(&fixture), "blob");
     assert!(
         shown.contains(
-            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v0.13.2"
+            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v0.13.3"
         ),
         "{shown}"
     );
-    let list = rule_load_blobs(&fixture)
-        .lines()
-        .filter(|line| !line.ends_with(" lib/root.sh") || line.contains("sensor-"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let shown = rule_load_refused(
-        rule_load(&fixture, Box::leak(list.into_boxed_str())),
-        "blob",
-    );
-    assert!(shown.contains("nuc carries no blob"), "{shown}");
 }
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
@@ -860,10 +842,10 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
         fixture
             .write("AGENTS.md", "one two three\n")
             .write(file, text);
-        let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "binding");
+        let shown = rule_load_refused(rule_load(&fixture), "binding");
         assert!(shown.contains(key), "{name}: {shown}");
         assert!(
-            shown.ends_with("[sense/rule-load:binding]"),
+            shown.trim_end().ends_with("[sense/rule-load:binding]"),
             "{name}: {shown}"
         );
     }
@@ -875,7 +857,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
     fixture.write(".agents/skills/a b/SKILL.md", "one\n");
-    rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "name");
+    rule_load_refused(rule_load(&fixture), "name");
 }
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
@@ -903,7 +885,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
         let _ = std::fs::remove_file(&at);
         std::fs::create_dir_all(at.parent().expect("a parent")).expect("made");
         symlink(outside.root().join(target), &at).expect("linked");
-        let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+        let shown = rule_load_refused(rule_load(&fixture), "file");
         assert!(shown.contains("outside"), "{name}: {shown}");
     }
     for (name, file) in [
@@ -916,7 +898,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("chmod");
         // Where the user reads it all the same, as root does, the case decides nothing.
         if std::fs::read(&path).is_err() {
-            let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+            let shown = rule_load_refused(rule_load(&fixture), "file");
             assert!(shown.contains("unreadable"), "{name}: {shown}");
         }
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("chmod");
@@ -937,7 +919,7 @@ fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
         .join(std::ffi::OsStr::from_bytes(b"x\xff"));
     std::fs::create_dir_all(&skill).expect("made");
     std::fs::write(skill.join("SKILL.md"), "one\n").expect("written");
-    let shown = rule_load_refused(rule_load(&fixture, rule_load_blobs(&fixture)), "file");
+    let shown = rule_load_refused(rule_load(&fixture), "file");
     assert!(shown.contains("no UTF-8"), "{shown}");
 }
 
@@ -3651,7 +3633,7 @@ fn every_sensor_the_adr_ports_is_known() {
             stderr(&output)
         );
         // The fixture carries no `scripts/sensor-binding-adrs.sh`, so rule-load exits 2 by blob
-        // whatever `src/gate.blobs` holds: the tests of `rule_load_with` hold its report.
+        // whatever `src/gate.blobs` holds: the tests of `rule_load_fixture` hold its report.
         if name == "rule-load" {
             assert!(
                 stderr(&output)
@@ -7199,12 +7181,13 @@ fn gate_release(release: &str) -> nuc::config::Version {
         .unwrap_or_else(nuc::gate::newest)
 }
 
-/// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, so
-/// that a copy edited by hand, or one of a release `nuc` drops, fails here.
+/// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
+/// marks restored, so that a copy edited by hand, or one of a release `nuc` drops, fails here.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
 fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
     let dir = support::sources::root().join("tests/gate");
+    let hashing = Fixture::new("gate-copies");
     for entry in std::fs::read_dir(&dir).expect("tests/gate/ is read") {
         let file = entry
             .expect("an entry")
@@ -7217,7 +7200,9 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
             .map(|r| r.replace('-', "."))
             .and_then(|r| nuc::config::Version::parse(&r))
             .unwrap_or_else(|| panic!("{file}: not <name>.v<major>-<minor>-<patch>"));
-        let output = support::git_in(&dir, &["hash-object", "--", &file]);
+        let text = std::fs::read_to_string(dir.join(&file)).expect("a copy is read");
+        hashing.write("copy", &support::gate::restored(&text));
+        let output = hashing.git(&["hash-object", "--", "copy"]);
         let script = match name.strip_prefix("lib-") {
             Some(library) => format!("scripts/lib/{library}.sh"),
             None => format!("scripts/{name}.sh"),
@@ -7628,16 +7613,31 @@ fn every_mapped_rule() -> Vec<&'static str> {
         .iter()
         .filter_map(|(_, port)| match port {
             nuc::gate::Port::Rules(table) => Some(table.iter().map(|(id, _)| *id)),
-            nuc::gate::Port::Sensor(_) | nuc::gate::Port::Pass(..) => None,
+            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => None,
         })
         .flatten()
         .collect()
 }
 
-/// `nuc gate` runs each script of its table in-process, the checks as their rules and the sensors
-/// with the arguments of this repository's runner, and shows each self-test as skipped with CI
-/// named: those of the scripts it runs in-process, and those of the runner and of the two branch
-/// scripts, which `nuc gate` and `nuc branch` port. Nothing runs as bash.
+/// Whether the table's entry `port` ports its script at `release`: from the release of its first
+/// rule, its pass, or its sensor on, and up to a sensor's last.
+fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
+    match port {
+        nuc::gate::Port::Rules(table) => table.iter().any(|(_, since)| *since <= release),
+        nuc::gate::Port::Sensor { first, last, .. } => {
+            first <= release && last.is_none_or(|last| release <= last)
+        }
+        nuc::gate::Port::Pass(since, _) => since <= release,
+    }
+}
+
+/// `nuc gate` runs each script of its table in-process on a tree of the newest release it knows,
+/// the checks as their rules and the sensors with the arguments of this repository's runner, and
+/// shows each self-test as skipped with CI named: those of the scripts it runs in-process, and
+/// those of the runner and of the two branch scripts, which `nuc gate` and `nuc branch` port.
+/// Nothing runs as bash. An entry of a script the template moved before that release, or of one
+/// under `scripts/host/`, which only the runner's host loop runs, has no `run` line here; the gate
+/// scenarios hold the host loop on the template's trees.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
 fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
@@ -7645,9 +7645,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
-        // A pass of a release after the newest of the blob list has no script there: the fixups
-        // check, until ticket 21 adds the lines of v0.13.x.
-        if matches!(port, nuc::gate::Port::Pass(since, _) if *since > nuc::gate::newest()) {
+        if !ports_at(*port, nuc::gate::newest()) || script.starts_with("scripts/host/") {
             continue;
         }
         let name = script
@@ -7655,8 +7653,14 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
             .and_then(|s| s.strip_suffix(".sh"))
             .expect("a script");
         let args = match port {
-            nuc::gate::Port::Sensor("plain-rules") => " --require",
-            nuc::gate::Port::Sensor("action-refs") => " --require sha",
+            nuc::gate::Port::Sensor {
+                name: "plain-rules",
+                ..
+            } => " --require",
+            nuc::gate::Port::Sensor {
+                name: "action-refs",
+                ..
+            } => " --require sha",
             _ => "",
         };
         lines.push(format!("run \"Self-test {name}\" scripts/test-{name}.sh"));
@@ -7679,7 +7683,6 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    // The newest release of the blob list: `unreleased` runs every script as bash until ticket 21.
     let newest = format!("v{}", nuc::gate::newest());
     let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
@@ -7701,24 +7704,56 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// A tree of `unreleased`, which the rules read as the newest release they know, v0.13.2, runs
-/// every script of the runner as bash while that release is ahead of the blob list: nothing runs
-/// in-process on rules of v0.13.x with the scripts of v0.12.x, until ticket 21 adds their lines.
-/// Without bash on the `PATH`, each line fails naming why.
+/// A runner of v0.12.3 that lists the work-measures sensor runs it as bash with its self-test,
+/// since the sensor's entry begins at v0.13.1, the first release whose bash needs only git:
+/// without bash on the `PATH`, both fail naming why.
+/// Verifies: API-gate-runs-check-all-list, API-sensors-ported-while-git-only
+#[test]
+fn gate_runs_the_work_measures_sensor_of_v0_12_3_as_bash() {
+    let fixture = gate_tree(
+        "gate-work-measures-v0-12-3",
+        "v0.12.3",
+        &[],
+        &[
+            "run \"Work measures sensor self-test\" scripts/test-sensor-work-measures.sh",
+            "run \"Work measures sensor\" scripts/sensor-work-measures.sh",
+        ],
+    );
+    let output = gate(&fixture, false, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(1), "{err}");
+    let why = "scripts/sensor-work-measures.sh of template release v0.12.3, which the tree \
+               carries, is no sensor nuc ports: nuc reports it from v0.13.1 on";
+    for script in [
+        "scripts/test-sensor-work-measures.sh",
+        "scripts/sensor-work-measures.sh",
+    ] {
+        assert!(err.contains(&without_bash(script, why)), "{script}: {err}");
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A tree of `unreleased`, which the rules read as the newest release they know, is placed at it:
+/// where its scripts are the template's of that release, each runs in-process, and its self-test
+/// is left to CI. Nothing runs as bash.
 /// Verifies: API-gate-runs-check-all-list
 #[test]
-fn gate_runs_every_script_of_an_unreleased_tree_as_bash_while_its_release_is_ahead() {
-    let release = nuc::gate::unreleased();
-    assert!(nuc::gate::AHEAD.contains(&release), "v{release}");
+fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() {
+    assert_eq!(nuc::gate::unreleased(), nuc::gate::newest());
     let scripts = [
         "scripts/check-docs.sh",
         "scripts/check-traceability.sh",
         "scripts/sensor-backlog.sh",
     ];
-    let lines: Vec<String> = scripts
-        .iter()
-        .map(|script| format!("run \"Line\" {script}"))
-        .collect();
+    let mut lines: Vec<String> = Vec::new();
+    for script in scripts {
+        let name = script
+            .strip_prefix("scripts/")
+            .and_then(|s| s.strip_suffix(".sh"))
+            .expect("a script");
+        lines.push(format!("run \"Self-test {name}\" scripts/test-{name}.sh"));
+        lines.push(format!("run \"Run {name}\" {script}"));
+    }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
     let fixture = gate_tree(
         "gate-unreleased",
@@ -7726,17 +7761,23 @@ fn gate_runs_every_script_of_an_unreleased_tree_as_bash_while_its_release_is_ahe
         &every_mapped_rule(),
         &lines,
     );
-    let output = gate(&fixture, false, &[]);
-    let err = stderr(&output);
+    let output = gate(&fixture, false, &["--verbose"]);
+    let err = untimed(&stderr(&output));
+    // The fixture is no template tree: the checks run in-process, and fail on its findings.
     assert_eq!(code(&output), Some(1), "{err}");
+    assert!(
+        err.contains("==> Run check-docs (N s)\nnuc check: "),
+        "{err}"
+    );
+    assert!(
+        err.ends_with("FAILED:\n  - Run check-docs\n  - Run check-traceability\n"),
+        "{err}"
+    );
+    assert!(!err.contains("runs as bash"), "{err}");
     for script in scripts {
         assert!(
-            err.contains(&without_bash(
-                script,
-                &format!(
-                    "template release v{release}, which the tree is placed at, is ahead of the \
-                     blobs nuc carries"
-                )
+            err.contains(&format!(
+                "skipped — nuc gate runs {script} in-process; CI runs it\n"
             )),
             "{script}: {err}"
         );
@@ -7899,26 +7940,13 @@ fn gate_runs_a_check_in_process_without_a_rule_its_release_lacks() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// The newest release the rules know, at which `nuc gate` places a tree of `unreleased` or one
-/// without a placeable release line, where it is ahead of the blob list: until ticket 21 adds its
-/// lines, every script of such a tree runs as bash.
-fn ahead() -> Option<nuc::config::Version> {
-    Some(nuc::gate::unreleased()).filter(|release| nuc::gate::AHEAD.contains(release))
-}
-
-/// Why a script of a tree placed at `release`, ahead of the blob list, runs as bash.
-fn ahead_why(release: nuc::config::Version) -> String {
-    format!(
-        "template release v{release}, which the tree is placed at, is ahead of the blobs nuc carries"
-    )
-}
-
 /// On a tree before v0.11.0, which `nuc check` and `nuc sense` cannot place, neither a check nor a
 /// sensor runs in-process: each runs as bash, and so does its self-test. Without bash on the
 /// `PATH`, each fails naming why; with it, the stubs of both run and the run passes. Without a
 /// README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
-/// in-process there, its self-test is left to CI, and the check and its self-test run as bash.
-/// While that release is ahead of the blob list, until ticket 21, the sensor runs as bash too.
+/// in-process there, its self-test is left to CI, and the check and its self-test run as bash. The
+/// action references sensor at `scripts/` runs as bash there too, since the newest release holds
+/// it in the GitHub adapter.
 /// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off
 #[test]
 fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() {
@@ -7976,10 +8004,18 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         if line.contains("check-traceability") {
             assert_eq!(code(&output), Some(1), "{line}: {err}");
             assert!(err.contains("nuc check cannot place"), "{line}: {err}");
-        } else if let Some(release) = ahead() {
-            // Until ticket 21, the newest release nuc sense reports as is ahead of the blob list.
+        } else if line.contains("sensor-action-refs") {
+            // The newest release holds the sensor in the GitHub adapter, not at this path.
+            assert_eq!(code(&output), Some(1), "{line}: {err}");
             assert!(
-                err.contains(&without_bash(script, &ahead_why(release))),
+                err.contains(&without_bash(
+                    script,
+                    &format!(
+                        "{script} of template release v{}, which the tree carries, is no sensor \
+                         nuc ports: the template moved it after v0.13.0",
+                        nuc::gate::newest()
+                    )
+                )),
                 "{line}: {err}"
             );
         } else {
@@ -8341,8 +8377,7 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
 /// A README without a release line places the tree only for the documentation check, whose rule
 /// `docs/template-release` reports the line: it fails in-process. The traceability, Dev Container,
 /// and hooks pin checks, whose rules lack that one, each run as bash, and without bash on the
-/// `PATH` fail naming why. A sensor reports as the newest release. While that release is ahead
-/// of the blob list, until ticket 21, every script runs as bash, the documentation check's too.
+/// `PATH` fail naming why. A sensor reports as the newest release.
 /// Verifies: API-gate-runs-check-all-list, API-releases-decided-new-hooks-off
 #[test]
 fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
@@ -8357,38 +8392,12 @@ fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_
         let output = gate(&fixture, false, &[]);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(1), "{script}: {err}");
-        let why = ahead().map_or_else(
-            || {
-                format!(
-                    "README.md names no template release, so nuc check places the tree only for \
-                     docs/template-release, which {script} lacks"
-                )
-            },
-            ahead_why,
+        let why = format!(
+            "README.md names no template release, so nuc check places the tree only for \
+             docs/template-release, which {script} lacks"
         );
         assert!(err.contains(&without_bash(script, &why)), "{script}: {err}");
         assert_eq!(ran(&fixture), Vec::<String>::new());
-    }
-    // Until ticket 21, the documentation check and the sensor run as bash too.
-    if let Some(release) = ahead() {
-        let fixture = gate_tree(
-            "gate-no-line-ahead",
-            "unreleased",
-            &every_mapped_rule(),
-            &[
-                "run \"Documentation consistency\" scripts/check-docs.sh",
-                "run \"Backlog sensor\" scripts/sensor-backlog.sh",
-            ],
-        );
-        fixture.write("README.md", "# Fixture\n\nNo release line.\n");
-        let err = stderr(&gate(&fixture, false, &[]));
-        for script in ["scripts/check-docs.sh", "scripts/sensor-backlog.sh"] {
-            assert!(
-                err.contains(&without_bash(script, &ahead_why(release))),
-                "{script}: {err}"
-            );
-        }
-        return;
     }
     let fixture = gate_tree(
         "gate-no-line-docs",
@@ -8669,9 +8678,13 @@ fn changed_tree(name: &str) -> Fixture {
     fixture
 }
 
+/// What `nuc gate` shows of a self-test it skips in changed mode on a tree of the newest release,
+/// or of none, as the runner of v0.13.2 words it.
+const UNCHANGED_NEWEST: &str = "skipped — neither it nor its inputs changed against main";
+
 /// `nuc gate --changed` with bash on the `PATH` runs the check and the self-tests `ran` names, each
 /// by its canary, which it then removes, and shows every other self-test as skipped without a
-/// time, as the runner words it.
+/// time, as the runner of the newest release words it, since the tree names no release.
 fn changed_ran(fixture: &Fixture, ran_: &[&str]) {
     let output = gate(fixture, true, &["--changed"]);
     let err = stderr(&output);
@@ -8682,28 +8695,51 @@ fn changed_ran(fixture: &Fixture, ran_: &[&str]) {
     for name in ["by-file", "no-line", "by-dir", "missing", "other"] {
         let skipped = !ran_.contains(&format!("test-{name}").as_str());
         assert_eq!(
-            err.contains(
-                " — skipped — neither it nor its inputs changed against main; CI runs it\n"
-            ) && err.lines().any(|line| {
-                line.starts_with("ok: ")
-                    && !line.contains(" s) — ")
-                    && line.ends_with(
-                        "— skipped — neither it nor its inputs changed against main; CI runs it",
-                    )
-                    && line.contains(match name {
-                        "by-file" => "By file",
-                        "no-line" => "No line",
-                        "by-dir" => "By directory",
-                        "missing" => "Missing",
-                        _ => "Other",
-                    })
-            }),
+            err.contains(&format!(" — {UNCHANGED_NEWEST}\n"))
+                && err.lines().any(|line| {
+                    line.starts_with("ok: ")
+                        && !line.contains(" s) — ")
+                        && line.ends_with(&format!("— {UNCHANGED_NEWEST}"))
+                        && line.contains(match name {
+                            "by-file" => "By file",
+                            "no-line" => "No line",
+                            "by-dir" => "By directory",
+                            "missing" => "Missing",
+                            _ => "Other",
+                        })
+                }),
             skipped,
             "test-{name}: {err}"
         );
     }
     for name in ran(fixture) {
         std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
+    }
+}
+
+/// `nuc gate --changed` words a self-test it skips as the runner of the tree's release does: up to
+/// v0.13.1 with "; CI runs it", from v0.13.2 on without, as each runner's text has it.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_changed_words_a_skipped_self_test_as_the_runner_of_the_tree_s_release() {
+    for (release, words) in [
+        ("v0.12.3", format!("{UNCHANGED_NEWEST}; CI runs it")),
+        ("v0.13.1", format!("{UNCHANGED_NEWEST}; CI runs it")),
+        ("v0.13.2", UNCHANGED_NEWEST.to_owned()),
+        ("unreleased", UNCHANGED_NEWEST.to_owned()),
+    ] {
+        let fixture = changed_tree(&format!("gate-changed-words-{release}"));
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
+        let output = gate(&fixture, true, &["--changed"]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{release}: {err}");
+        assert!(
+            err.contains(&format!("ok: Other — {words}\n")),
+            "{release}: {err}"
+        );
     }
 }
 
@@ -9856,7 +9892,7 @@ fn newer_hint(release: &str) -> String {
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     let fixture = gate_tree(
         "gate-newer-release",
-        "v0.13.2",
+        "v0.13.3",
         &["hook/commit-docs"],
         &[
             "run \"Documentation consistency\" scripts/check-docs.sh",
@@ -9870,7 +9906,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
         "nuc: scripts/check-all.sh:3: cannot read '{V013_LINE}' as 'run \"<label>\" <script> \
          [<argument>...]' with plain words or a range array alone, as the bash would run it — not \
          decided; {}\n",
-        newer_hint("v0.13.2")
+        newer_hint("v0.13.3")
     );
     for args in [
         &["--only", "Documentation consistency", "--verbose"][..],
@@ -9949,12 +9985,11 @@ fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 
     let fixture = changed_tree("gate-only-changed");
-    let skipped = "ok: By file — skipped — neither it nor its inputs changed against main; CI \
-                   runs it\n";
+    let skipped = format!("ok: By file — {UNCHANGED_NEWEST}\n");
     let output = gate(&fixture, true, &["--changed", "--only", "By file"]);
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(0), "{err}");
-    assert!(err.starts_with(skipped), "{err}");
+    assert!(err.starts_with(&skipped), "{err}");
     assert_eq!(ran(&fixture), Vec::<String>::new(), "{err}");
     let output = gate(&fixture, true, &["--changed", "--only", "Check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
@@ -10358,9 +10393,9 @@ fn host_scripts_of_the_runner(fixture: &Fixture) -> Vec<String> {
 
 /// On the template's runner of v0.13.2, `nuc gate` reads the five `run` lines that pass a range
 /// array and runs each script without an argument from it, as the runner does without `--ci`.
-/// Every check runs as bash, since `nuc` carries no blob of v0.13.2, but the self-tests of the
-/// scripts `nuc` ports itself, which it leaves to CI. The host scripts run at the loop's place, and
-/// the run passes or fails as the runner's does.
+/// Every check runs as bash, since each script is a stub, not the template's by its blob, but the
+/// self-tests of the scripts `nuc` ports itself, which it leaves to CI. The host scripts run at the
+/// loop's place, and the run passes or fails as the runner's does.
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_runner() {
@@ -10451,12 +10486,15 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
 
 /// The fixups check's line runs as bash with its self-test where its script is not the template's,
 /// here a stub the test writes, with and without the argument `main`, on a tree of each release
-/// that has the check, with a `nuc.toml` that turns no rule on. Until ticket 21 adds the blob lines
-/// of v0.13.x, both run as bash for one reason, that the release is ahead of the blobs `nuc`
-/// carries, which names the fixups check as a script of the gate's table: a line of a script it
-/// does not port names another. Ticket 21 replaces that reason with the stub's, and adds the
-/// template's script, which passes in-process without an argument and runs as bash with `main`;
-/// the gate's unit tests hold both over a blob list they give.
+/// that has the check, with a `nuc.toml` that turns no rule on: without an argument for the stub's
+/// reason, that it is not the template's script of the release, by its blob, and with `main` for
+/// the argument, which `nuc gate` reads first.
+///
+/// The change of ticket 21 of `nuc-v0-13`: the reason was that the release is ahead of the blobs
+/// `nuc` carries, which named the fixups check as a script of the gate's table while `nuc` carried
+/// no line of v0.13.x. With the lines, the stub's own reason stands, and
+/// `gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument` holds the
+/// template's script.
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_it() {
@@ -10487,10 +10525,15 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
             let output = gate(&fixture, false, &[]);
             let err = stderr(&output);
             assert_eq!(code(&output), Some(1), "{release}{argument}: {err}");
-            let why = format!(
-                "template release {release}, which the tree is placed at, is ahead of the blobs nuc \
-                 carries"
-            );
+            // With `main`, the argument is the first reason, as for the template's script.
+            let why = if argument.is_empty() {
+                format!(
+                    "scripts/check-fixups.sh is not the template's script of release {release}, by \
+                     its blob"
+                )
+            } else {
+                "nuc gate passes it in-process only without arguments".to_owned()
+            };
             for script in ["scripts/test-check-fixups.sh", "scripts/check-fixups.sh"] {
                 assert!(
                     err.contains(&without_bash(script, &why)),
@@ -10512,6 +10555,65 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
                 "{release}{argument}: {err}"
             );
         }
+    }
+}
+
+/// The template's `scripts/check-fixups.sh` of v0.13.x, copied under `tests/gate/`, passes
+/// in-process on a tree of each of v0.13.0 to v0.13.2 where its line has no argument, whatever
+/// `nuc.toml` turns on, and its self-test is skipped with CI named. With the argument `main`, the
+/// same script runs as bash with its self-test, the argument the only reason: without bash on the
+/// `PATH`, both fail naming it.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument() {
+    for release in ["v0.13.0", "v0.13.1", "v0.13.2"] {
+        let fixture = gate_tree(
+            &format!("gate-fixups-template-{release}"),
+            release,
+            &[],
+            &[
+                "run \"Fixups check self-test\" scripts/test-check-fixups.sh",
+                "run \"Fixups check\" scripts/check-fixups.sh",
+            ],
+        );
+        assert!(
+            fixture.root().join("scripts/check-fixups.sh").is_file()
+                && !std::fs::read_to_string(fixture.root().join("scripts/check-fixups.sh"))
+                    .expect("read")
+                    .contains("canary-"),
+            "{release}: the template's script"
+        );
+        let output = gate(&fixture, false, &[]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{release}: {err}");
+        assert_eq!(
+            err,
+            "ok: Fixups check self-test — skipped — nuc gate runs scripts/check-fixups.sh \
+             in-process; CI runs it\n\
+             ok: Fixups check (N s) — nuc gate passed it in-process: no pull request into main to \
+             judge.\n\n\
+             Slowest: Fixups check, N s; the run took N s.\nAll checks passed.\n",
+            "{release}"
+        );
+        assert_eq!(stdout(&output), "", "{release}");
+        fixture.write(
+            "scripts/check-all.sh",
+            "#!/usr/bin/env bash\nrun \"Fixups check self-test\" scripts/test-check-fixups.sh\n\
+             run \"Fixups check\" scripts/check-fixups.sh main\n",
+        );
+        let output = gate(&fixture, false, &[]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(1), "{release}: {err}");
+        for script in ["scripts/test-check-fixups.sh", "scripts/check-fixups.sh"] {
+            assert!(
+                err.contains(&without_bash(
+                    script,
+                    "nuc gate passes it in-process only without arguments"
+                )),
+                "{release} {script}: {err}"
+            );
+        }
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{release}");
     }
 }
 
@@ -11104,7 +11206,8 @@ fn gate_does_not_decide_a_host_loop_whose_library_differs() {
 }
 
 /// With `--changed`, a host self-test whose `# Inputs:` the branch left alone is skipped as the
-/// runner skips it, by the name of its file; a host sensor shows its first line as a sensor.
+/// runner of the newest release skips it, the tree naming none, by the name of its file; a host
+/// sensor shows its first line as a sensor.
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
@@ -11130,10 +11233,9 @@ fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(0), "{err}");
     assert!(
-        err.contains(
-            "ok: github: test-check-a.sh — skipped — neither it nor its inputs changed against \
-             main; CI runs it\n"
-        ),
+        err.contains(&format!(
+            "ok: github: test-check-a.sh — {UNCHANGED_NEWEST}\n"
+        )),
         "{err}"
     );
     assert!(

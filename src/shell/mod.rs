@@ -65,19 +65,6 @@ pub fn main() -> ExitCode {
     run()
 }
 
-/// The report of `nuc sense rule-load` on the repository at `root`, at `release`, with the
-/// template's blobs of the list `carried` in place of those `nuc` carries, or its refusal. For the
-/// tests alone: `src/gate.blobs` carries no line of v0.13.2 until `nuc gate` runs the scripts of
-/// v0.13.x in-process, so a test gives the blobs (API-sensors-ported-while-git-only).
-#[doc(hidden)]
-pub fn rule_load_with(
-    root: &Path,
-    release: Version,
-    carried: &'static str,
-) -> Result<Vec<u8>, crate::sense::Refusal> {
-    sense::rule_load_with(root, release, carried)
-}
-
 /// The command named on the command line, run.
 fn run() -> ExitCode {
     // In a debug build only, the variable makes a panic for the test of Q-1 to show.

@@ -8,7 +8,8 @@
 # release that has it, or whose scripts/host/<host>/ does, where a host adapter holds it. On one
 # whose README names no release, nuc sense reports as the newest release it knows
 # (API-sensor-cores-ask-the-shell): the bash sensor run there, and the one whose presence decides
-# the run, is the newest template tree's, SENSOR_NEWEST_TREE. Any other state
+# the run, is the newest template tree's, SENSOR_NEWEST_TREE, but for a sensor of
+# SENSOR_OWN_SCRIPTS, which is the tree's own. Any other state
 # names a function of tests/parity/sensor-scenarios.sh, which builds a fixture repository through
 # git; it runs on each template tree of the corpus whose scripts/ holds the sensor, the fixture's
 # README carrying the tree's release line, which the bash ignores.
@@ -153,9 +154,15 @@ sensor_pair() {
   sensor_compare "$label" "$sensor" "${6:--}" "$8.sb" "$brc" "$8.sn" "$nrc"
 }
 
+# The sensors whose port reads the tree's own scripts by their blobs: rule-load holds the tree's
+# binding ADRs sensor to the template's, where its bash runs the one beside it. On a tree that
+# names no release, the newest tree's script would run the newest tree's binding ADRs sensor, not
+# the tree's, so such a sensor is compared with the tree's own script alone, where it has one.
+SENSOR_OWN_SCRIPTS=(rule-load)
+
 # sensor_tree <nuc> <label> <dir> <out prefix> — the rows of state 'tree' on the tree or variant.
 sensor_tree() {
-  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release rc=0
+  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release own rc=0
   release="$(release_of "$dir/README.md")" scripts="$dir/scripts"
   if [[ -z "$release" && -n "$SENSOR_NEWEST_TREE" ]]; then
     scripts="$SENSOR_NEWEST_TREE/scripts"
@@ -163,8 +170,10 @@ sensor_tree() {
   fi
   for i in "${!st_sensors[@]}"; do
     [[ "${st_states[i]}" == tree ]] || continue
+    own="$scripts"
+    [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts"
     # A tree without the sensor has no row of it; one with several fails.
-    script="$(sensor_script "$scripts" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
+    script="$(sensor_script "$own" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
     sensor_pair "$nuc" "$label" "$script" "${st_sensors[i]}" "${st_args[i]}" "$release" "$dir" \
       "$out.sensor-$i" || rc=1
   done

@@ -490,7 +490,7 @@ printf 'x\ttree\t-\n' > "$work/st-table.tsv"
 tree_rows() {
   (
     eval "$(sed -n '/^release_of() {/,/^}/p' "$HARNESS")"
-    export PARITY_SENSOR_TABLE="$work/st-table.tsv" PARITY_SENSOR_SCENARIOS="$work/st-scenarios.sh"
+    export PARITY_SENSOR_TABLE="${PARITY_ST_TABLE:-$work/st-table.tsv}" PARITY_SENSOR_SCENARIOS="$work/st-scenarios.sh"
     # shellcheck source=/dev/null # the library, read as the harness reads it
     source "$ROOT/scripts/lib/sensor-parity.sh"
     load_sensor_tables || exit 2
@@ -509,6 +509,22 @@ expect pass "a tree that names no release and lacks the sensor still compares it
   tree_rows "$work/st-newest" "$work/st-none"
 expect fail "a tree that names its release is compared with its own sensor" "the standard output differs" \
   tree_rows "$work/st-newest" "$work/st-old"
+# A sensor whose port reads the tree's own scripts by their blobs, rule-load, is compared on a tree
+# that names no release with the tree's own script alone: not at all where the tree lacks it, and
+# with its own where it has one, never with the newest tree's.
+printf 'rule-load\ttree\t-\n' > "$work/st-own.tsv"
+mkdir -p "$work/st-own-newest/scripts" "$work/st-own-old/scripts"
+printf '#!/usr/bin/env bash\necho new\n' > "$work/st-own-newest/scripts/sensor-rule-load.sh"
+printf '#!/usr/bin/env bash\necho old\n' > "$work/st-own-old/scripts/sensor-rule-load.sh"
+printf '# T\n\n- **Template release:** v0.13.2\n' > "$work/st-own-newest/README.md"
+printf '# T\n' > "$work/st-own-old/README.md"
+# shellcheck disable=SC2317,SC2329 # run through expect
+own_rows() { PARITY_ST_TABLE="$work/st-own.tsv" tree_rows "$@"; }
+mkdir -p "$work/st-own-none" && printf '# T\n' > "$work/st-own-none/README.md"
+expect fail "a tree that names no release and lacks rule-load does not compare it" "no sensor ran" \
+  own_rows "$work/st-own-newest" "$work/st-own-none"
+expect fail "a tree that names no release compares rule-load with its own script" \
+  "the standard output differs" own_rows "$work/st-own-newest" "$work/st-own-old"
 # A tree whose host adapter holds the sensor, as scripts/host/github/ holds the action references
 # sensor from v0.13.1 on, is compared with it there.
 mkdir -p "$work/st-host/scripts/host/github"
@@ -655,7 +671,9 @@ printf '%s\n' 'run "A self-test" scripts/test-a.sh' 'run "A" scripts/a.sh' \
 GR="$work/gc-runner.sh" SUM="Slowest: A, 1 s; the run took 2 s."
 PASSES="$(gate_says passes 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
 TO_CI="$(gate_says to-ci 'ok: A self-test — skipped — nuc gate runs scripts/a.sh in-process; CI runs it' 'ok: A (0 s) — nuc check passed' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
-UNCHANGED_SKIP='ok: A self-test — skipped — neither it nor its inputs changed against main; CI runs it'
+# The skip of changed mode as the runner of v0.13.2 words it, the newest, which the harness reads
+# for a runner whose tree names no release, as these runners' trees do.
+UNCHANGED_SKIP='ok: A self-test — skipped — neither it nor its inputs changed against main'
 SKIPS="$(gate_says skips "$UNCHANGED_SKIP" 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
 TEST_FAILS="$(gate_says test-fails 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' '==> A self-test (1 s)' 'FAIL: a case' '' "$SUM" 'FAILED:' '  - A self-test')"
 A_FAILS="$(gate_says a-fails 'ok: A self-test (1 s) — passed' 'sensor: S (0 s) — head' '' '==> A (1 s)' '  - a finding' '' "$SUM" 'FAILED:' '  - A')"
@@ -740,9 +758,28 @@ expect fail "a host's script nuc gate drops is a difference" \
 expect fail "a sensor whose header says it runs on instruction is no check of the list" \
   "nuc gate shows a check the list lacks: sensor: h: sensor-h.sh (0 s)" gate_pair "$GHR" "$GH_PASSES" 0 \
   "$(gate_says gh-sensor 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' 'sensor: h: sensor-h.sh (0 s) — head' '' 'All checks passed.')" 0
-expect pass "the skip of changed mode in the words of v0.13.2 is a skip" "" gate_pair "$GHR" \
-  "$(gate_says gh-skips-v13-2 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')" 0 \
-  "$(gate_says gh-skips 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main; CI runs it' '' 'All checks passed.')" 0
+# The skip of changed mode is read only in the words of the runner of the tree's release, by the
+# README at the root above the runner: those of v0.13.2 where it names none, or names v0.13.2;
+# those of v0.13.1 and before, with '; CI runs it', where it names such a release.
+GH_SKIP_NOTE="$(gate_says gh-skips-v13-2 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')"
+GH_SKIP_ECHO="$(gate_says gh-skips 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main; CI runs it' '' 'All checks passed.')"
+for readme in "" "- **Template release:** v0.13.2"; do
+  [[ -z "$readme" ]] || printf '# Fixture\n\n%s\n' "$readme" > "$gh_root/README.md"
+  expect pass "the skip of changed mode in the words of v0.13.2 is a skip on a tree of ${readme:-no release}" "" \
+    gate_pair "$GHR" "$GH_SKIP_NOTE" 0 "$GH_SKIP_NOTE" 0
+  expect fail "the skip of changed mode in the words of v0.13.1 is a difference on a tree of ${readme:-no release}" \
+    "'h: test-check-h.sh': the runner skipped, nuc gate skipped it in changed mode in the words of another release's runner" \
+    gate_pair "$GHR" "$GH_SKIP_NOTE" 0 "$GH_SKIP_ECHO" 0
+done
+for release in v0.11.0 v0.13.1; do
+  printf '# Fixture\n\n- **Template release:** %s\n' "$release" > "$gh_root/README.md"
+  expect pass "the skip of changed mode in the words of v0.13.1 is a skip on a tree of $release" "" \
+    gate_pair "$GHR" "$GH_SKIP_ECHO" 0 "$GH_SKIP_ECHO" 0
+  expect fail "the skip of changed mode in the words of v0.13.2 is a difference on a tree of $release" \
+    "'h: test-check-h.sh': the runner skipped, nuc gate skipped it in changed mode in the words of another release's runner" \
+    gate_pair "$GHR" "$GH_SKIP_ECHO" 0 "$GH_SKIP_NOTE" 0
+done
+rm -f "$gh_root/README.md"
 # A loop one of whose four lines is not the template's, here by a blank after it, is no run line,
 # so its scripts' lines name no check.
 for k in 0 1 2 3; do

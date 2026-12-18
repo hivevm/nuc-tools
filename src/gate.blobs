@@ -131,3 +131,84 @@ v0.12.3 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
 v0.12.3 857a4e28307a4ddba180c5502f9b50d7792295a1 lib/root.sh
 v0.12.3 cd97f59ae57ca6f0317cd9424201e5070823fd9d lib/rules.sh
 v0.12.3 1bf6bf1ed14c70d83ebde337b06ae7f2be73e582 lib/ticket.sh
+
+v0.13.0 fc7a6133af870ea98e30d75a3a1669208c3591dc check-docs.sh lib/bash.sh lib/adr.sh lib/check.sh lib/git.sh lib/pin.sh lib/root.sh
+v0.13.0 96c1207b6183eec784791c64de4d5e83535ed03c check-traceability.sh lib/bash.sh lib/adr.sh lib/check.sh lib/root.sh
+v0.13.0 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.0 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh lib/bash.sh lib/check.sh lib/pin.sh lib/root.sh
+v0.13.0 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.0 b8b5209bb3c24ab754cf573955dcaa7362194475 sensor-binding-adrs.sh lib/bash.sh lib/adr.sh lib/git.sh lib/root.sh
+v0.13.0 13f84937340a7a1fdac18fb00c83074582a4955c sensor-plain-rules.sh lib/bash.sh lib/adr.sh lib/git.sh lib/rules.sh lib/root.sh
+v0.13.0 23d42d6d1c8057cb586d6931bf881264105af096 sensor-revision-due.sh lib/bash.sh lib/root.sh
+v0.13.0 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh lib/bash.sh lib/ticket.sh lib/root.sh
+v0.13.0 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh lib/bash.sh lib/root.sh
+v0.13.0 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh lib/bash.sh lib/root.sh
+v0.13.0 cd4fd24bae8ce333f1c8c4931a92d14afb7edbba sensor-review-binding.sh lib/bash.sh lib/git.sh lib/adr.sh lib/root.sh
+v0.13.0 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.0 d2025c0c46489c6e12142d2408b27c53c2ae28fa lib/adr.sh
+v0.13.0 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.0 d1203872036d822675e09fa7facc2abda8524d62 lib/check.sh
+v0.13.0 7463de8643559b81bab18f21db7588c0da585418 lib/git.sh
+v0.13.0 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
+v0.13.0 857a4e28307a4ddba180c5502f9b50d7792295a1 lib/root.sh
+v0.13.0 cd97f59ae57ca6f0317cd9424201e5070823fd9d lib/rules.sh
+v0.13.0 1bf6bf1ed14c70d83ebde337b06ae7f2be73e582 lib/ticket.sh
+
+v0.13.1 8a2dab550eff3143b7c3285d0a96596a516305f3 check-docs.sh lib/bash.sh lib/adr.sh lib/check.sh lib/git.sh lib/host.sh lib/issue.sh lib/pin.sh lib/root.sh
+v0.13.1 dfe9df5d0c2040238ddda2d9bbfc596f4338d483 check-traceability.sh lib/bash.sh lib/adr.sh lib/check.sh lib/root.sh lib/host.sh
+v0.13.1 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.1 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh lib/bash.sh lib/check.sh lib/pin.sh lib/root.sh
+v0.13.1 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.1 d98f81df58ead525b9817145cb05aa35a2e6d4de sensor-binding-adrs.sh lib/bash.sh lib/adr.sh lib/git.sh lib/root.sh
+v0.13.1 13f84937340a7a1fdac18fb00c83074582a4955c sensor-plain-rules.sh lib/bash.sh lib/adr.sh lib/git.sh lib/rules.sh lib/root.sh
+v0.13.1 469ce615f07ad9a96c9013d3d48c68b8b7d4f32b sensor-revision-due.sh lib/bash.sh lib/root.sh
+v0.13.1 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh lib/bash.sh lib/ticket.sh lib/root.sh
+v0.13.1 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh lib/bash.sh lib/root.sh
+v0.13.1 1b51b1edffdd035d726e390678ead6885674bcef host/github/sensor-action-refs.sh lib/bash.sh lib/root.sh
+v0.13.1 c324cca4bfd9caf3ae71e7b4353cb63d26769a6a sensor-review-binding.sh lib/bash.sh lib/git.sh lib/adr.sh lib/root.sh
+v0.13.1 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.1 2bdc5a1b03b609001425287bb27870047b42b421 check-budget.sh lib/bash.sh lib/check.sh lib/adr.sh lib/root.sh
+v0.13.1 0aa53a6e02b794f6d811091459fdb7f42b951cf4 check-boundary.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.1 ababf9f5053f61d10e24677340a60cde6f28235e host/github/check-github.sh lib/bash.sh lib/check.sh lib/host.sh lib/issue.sh lib/root.sh
+v0.13.1 039714f4b06b36e12d76d92f4afc51f28ae67012 sensor-work-measures.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.1 2cdb44cc40f2542ff37b399904d2a103edeb48a0 sensor-release-notes.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.1 d2025c0c46489c6e12142d2408b27c53c2ae28fa lib/adr.sh
+v0.13.1 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.1 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
+v0.13.1 ac5482da6b3ee8a066cca12888e84a48c400da8d lib/git.sh
+v0.13.1 a581f1ee5e6e3163f3df99eba73d8adcd6558430 lib/host.sh
+v0.13.1 8b2bfb63439825764aca24cfd912b5d1d48534f3 lib/issue.sh
+v0.13.1 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
+v0.13.1 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
+v0.13.1 cd97f59ae57ca6f0317cd9424201e5070823fd9d lib/rules.sh
+v0.13.1 1bf6bf1ed14c70d83ebde337b06ae7f2be73e582 lib/ticket.sh
+
+v0.13.2 394c60e7fdc8b83241df721b75d6857e9c80e235 check-docs.sh lib/bash.sh lib/adr.sh lib/check.sh lib/git.sh lib/host.sh lib/issue.sh lib/pin.sh lib/root.sh
+v0.13.2 dfe9df5d0c2040238ddda2d9bbfc596f4338d483 check-traceability.sh lib/bash.sh lib/adr.sh lib/check.sh lib/root.sh lib/host.sh
+v0.13.2 67c864d49423f0d9dc4d8f4c6f21374e4654ad5f check-devcontainer.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.2 7950cc2ffaab54dd4e26d16e60f293df0261ad93 check-hooks.sh lib/bash.sh lib/check.sh lib/pin.sh lib/root.sh
+v0.13.2 4ed7856524920b2a99bab3637ead4f1cdc1050cd sensor-tests-kept.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.2 d98f81df58ead525b9817145cb05aa35a2e6d4de sensor-binding-adrs.sh lib/bash.sh lib/adr.sh lib/git.sh lib/root.sh
+v0.13.2 13f84937340a7a1fdac18fb00c83074582a4955c sensor-plain-rules.sh lib/bash.sh lib/adr.sh lib/git.sh lib/rules.sh lib/root.sh
+v0.13.2 96bf423dd10c714038a24edc3e9cf4496f7551e5 sensor-revision-due.sh lib/bash.sh lib/root.sh
+v0.13.2 042b1d538cd3f8a530ada8e39747b41dbd093048 sensor-plan-frontier.sh lib/bash.sh lib/ticket.sh lib/root.sh
+v0.13.2 85a87506ef9fc7c466e5a81c73ca8d6a40a3431e sensor-backlog.sh lib/bash.sh lib/root.sh
+v0.13.2 1b51b1edffdd035d726e390678ead6885674bcef host/github/sensor-action-refs.sh lib/bash.sh lib/root.sh
+v0.13.2 c324cca4bfd9caf3ae71e7b4353cb63d26769a6a sensor-review-binding.sh lib/bash.sh lib/git.sh lib/adr.sh lib/root.sh
+v0.13.2 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.2 2bdc5a1b03b609001425287bb27870047b42b421 check-budget.sh lib/bash.sh lib/check.sh lib/adr.sh lib/root.sh
+v0.13.2 3e44693e774e439b821caf97feb7baf43e5deda5 check-boundary.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.2 ababf9f5053f61d10e24677340a60cde6f28235e host/github/check-github.sh lib/bash.sh lib/check.sh lib/host.sh lib/issue.sh lib/root.sh
+v0.13.2 5e9522237c1cf053a960aba0b9642ab9c96c7ce2 sensor-rule-load.sh lib/bash.sh lib/root.sh sensor-binding-adrs.sh
+v0.13.2 4e53b105d59b8d8b642adcdfb04d30813f1012d3 sensor-work-measures.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.2 2cdb44cc40f2542ff37b399904d2a103edeb48a0 sensor-release-notes.sh lib/bash.sh lib/git.sh lib/root.sh
+v0.13.2 d2025c0c46489c6e12142d2408b27c53c2ae28fa lib/adr.sh
+v0.13.2 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.2 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
+v0.13.2 ac5482da6b3ee8a066cca12888e84a48c400da8d lib/git.sh
+v0.13.2 a581f1ee5e6e3163f3df99eba73d8adcd6558430 lib/host.sh
+v0.13.2 8b2bfb63439825764aca24cfd912b5d1d48534f3 lib/issue.sh
+v0.13.2 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
+v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
+v0.13.2 cd97f59ae57ca6f0317cd9424201e5070823fd9d lib/rules.sh
+v0.13.2 1bf6bf1ed14c70d83ebde337b06ae7f2be73e582 lib/ticket.sh

@@ -9,11 +9,18 @@ reason" stays open. So does, for these three rules, the testing decision of the 
 `docs/plan/nuc-v0-13/spec.md`: a copy of the template's table at v0.13.2 for every rule `nuc`
 ports.
 
-The copy is byte for byte the table of v0.13.2 (TEST-template-tables-alone §1). Its third line cites
-the template's ADR on the host adapter, which arrives with template release v0.13.1, and this
-repository's record does not hold it yet. So `docs/adr-refs` reports the citation as unmatched,
-and the pre-commit hook refuses the copy. Neither an edited copy nor an exemption of the rule is
-taken: the first breaks the pin, the second weakens a ported rule.
+The copy's third line cites the template's ADR on the host adapter, which arrives with template
+release v0.13.1, and this repository's record does not hold it yet. So `docs/adr-refs` reports the
+citation as unmatched, and the pre-commit hook refuses the copy. Neither a marked copy nor an
+exemption of the rule is taken:
+
+- The copies of scripts under `tests/gate/` and `tests/runners/` hold a mark of `MARKS` in
+  `tests/support/gate.rs` for each such citation, restored before their pin is checked
+  (TEST-copies-keep-old-identifiers §5). A table copy may not: TEST-template-tables-alone §1 keeps
+  each copy byte for byte the table, and TEST-template-tables-alone §2 fails a copy whose blob
+  differs from its line. A marked table copy needs that ADR revised, which is the maintainer's
+  call.
+- An exemption weakens a ported rule.
 
 All 35 cases of the table agreed with `nuc` in the work on ticket 16, the copy in place. The
 take-up lands, and can redo without anything kept from that work:
@@ -34,9 +41,10 @@ take-up lands, and can redo without anything kept from that work:
   `tests/passes.blobs` keeps its form.
 
 The fix: land them in the change that takes up v0.13.1 or later, once `docs/adr/` holds the host
-ADR.
+ADR. The same change empties `MARKS` and restores the copies under `tests/gate/` and
+`tests/runners/` verbatim, since the record then holds the ADRs they cite.
 
 Where: `tests/tables/`, `tests/tables.blobs`, `tests/tables.rs`, `scripts/check-parity.sh`,
-`scripts/test-check-parity.sh`.
+`scripts/test-check-parity.sh`, `tests/support/gate.rs`, `tests/gate/`, `tests/runners/`.
 
 Drafted: 2026-12-17

@@ -123,6 +123,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         root: &root,
         processes: processes.as_ref(),
         changed: changed.as_deref(),
+        unchanged: gate::unchanged(placed),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -226,6 +227,9 @@ struct Jobs<'a> {
     root: &'a Path,
     processes: Option<&'a Processes>,
     changed: Option<&'a [Vec<u8>]>,
+    /// What a self-test skipped in changed mode prints, as the runner of the tree's release words
+    /// it.
+    unchanged: &'static str,
 }
 
 /// How often the run looks whether a check has ended.
@@ -311,7 +315,7 @@ impl Jobs<'_> {
                     .changed
                     .is_some_and(|changed| !needs_run(self.tree, script, changed)) =>
             {
-                Err((false, Verdict::Skipped(gate::UNCHANGED.into()), Vec::new()))
+                Err((false, Verdict::Skipped(self.unchanged.into()), Vec::new()))
             }
             How::Bash { script, args, why } => self
                 .processes
@@ -953,6 +957,7 @@ mod tests {
                 root: &root,
                 processes: None,
                 changed,
+                unchanged: gate::UNCHANGED,
             };
             match jobs.start(&check) {
                 Err((timed, Verdict::Passed(printed), findings)) => {
