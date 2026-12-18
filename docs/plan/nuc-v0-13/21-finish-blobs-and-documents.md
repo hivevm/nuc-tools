@@ -39,7 +39,21 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   ticket 17; this ticket adds none.
 - **The rule-load sensor in the harness.** With the lines of v0.13.2, `nuc sense rule-load` reports
   on the template's tree. The parity harness compares it from here on, as ticket 18 deferred.
-- **The gate scenarios** of ticket 12 run again, now with the ported scripts in-process.
+- **The gate scenarios** of ticket 12 run again, now with the ported scripts in-process. Ticket 12
+  left seven rows of `tests/parity/gates.tsv` on the trees before v0.13.0, as none can reach its
+  state on v0.13.x while `nuc` carries no blob of it: `as-is`, `as-is-changed`, and `bash-red` need
+  a self-test left to CI; `ported-red`, `ported-red-changed`, `rule-off-red`, and `library-changed`
+  need the real `check-docs.sh` and its libraries, which the fixture stubs until then. This
+  ticket adds nuc-v0-13-0, nuc-v0-13-1, and nuc-v0-13-2 to each of the seven. It rewrites the
+  table's comment that says why they name the trees before, and drops `as-is-bash` and
+  `as-is-bash-changed` where `as-is` and `as-is-changed` then cover them.
+- **The skip of changed mode.** `nuc gate` words a self-test it skips in changed mode as the
+  runner of the tree's release does. The runner of v0.13.2 prints "skipped — neither it nor its
+  inputs changed against main", without "; CI runs it", since CI's run of a pull request skips
+  such a self-test too; `nuc gate` still prints the words of v0.13.1 on every tree. The doc
+  comment of `UNCHANGED` in `src/gate.rs`, "as the runner's `echo` writes it", is corrected with
+  it. Then `gate_results` of `scripts/lib/gate-parity.sh` reads as that skip only the wording of the
+  tree's release, where ticket 12 accepts both on every tree.
 - **The README** names the releases `nuc` decides, v0.11.0 to v0.13.2, the new rules, the new
   sensors, the hook rule, and the new option of `nuc measure`.
 - **The overview** names the host scripts, the closed forms of the runner, the new rule modules,
@@ -71,6 +85,13 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   the bash, then they agree byte for byte.
 - [ ] Given the gate scenarios of v0.13.2, when the parity harness runs them, then `nuc gate` and
   the runner agree with the scripts in-process.
+- [ ] Given the rows `as-is`, `as-is-changed`, `bash-red`, `ported-red`, `ported-red-changed`,
+  `rule-off-red`, and `library-changed` of `tests/parity/gates.tsv`, when the parity harness runs
+  them, then each runs on nuc-v0-13-0, nuc-v0-13-1, and nuc-v0-13-2 as well, and reaches its
+  state there: a self-test left to CI, or a ported check that fails in-process.
+- [ ] Given a branch that leaves a self-test's inputs alone on the template's tree of v0.13.2, when
+  `nuc gate --changed` runs, then it skips the self-test in the words of that tree's runner, and
+  the gate harness reads no other wording of that tree as the skip of changed mode.
 - [ ] Given the README and the overview, when `scripts/check-docs.sh` and the overview's test run,
   then they pass, and the README names v0.13.2 as the newest release `nuc` decides.
 - [ ] Given the change of the specification, when it is reviewed, then it is a commit of its own
@@ -79,7 +100,8 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
 ## Read first
 
 - Touches: `src/gate.blobs`, `src/gate.rs`, `src/rules/mod.rs`, `tests/contract.rs`,
-  `tests/parity/gates.tsv`, `scripts/check-parity.sh`, `README.md`, `docs/ARCHITECTURE.md`,
+  `tests/parity/gates.tsv`, `scripts/lib/gate-parity.sh`, `scripts/test-check-parity.sh`,
+  `scripts/check-parity.sh`, `README.md`, `docs/ARCHITECTURE.md`,
   `tests/overview.rs`, `tests/overview.unnamed`, `docs/SPECIFICATION.md`,
   `scripts/lib/sensor-parity.sh`, `tests/parity/sensors.tsv`,
   `docs/backlog/accepted-gate-adrs-carry-stale-text.md`

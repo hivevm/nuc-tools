@@ -116,11 +116,10 @@ binding-adrs	bind_sub_config_ignored	-
 binding-adrs	bind_sub_config_overridden	-
 binding-adrs	bind_sub_nested	-
 binding-adrs	bind_sub_changed	--sections main
-# No row gives a tree's hand-off: on a tree that names no release, nuc reports as the newest release
-# it knows, v0.13.1, which refuses --hand-off as the bash of v0.13.1 does, while the harness runs the
-# bash of the corpus's newest tree, v0.12.0, which reads it, until the corpus pins v0.13.x.
 review-binding	tree	-
+review-binding	tree	--hand-off README.md
 review-binding	tree	HEAD HEAD
+review-binding	tree	--hand-off README.md HEAD HEAD
 review-binding	rb_branch	-
 review-binding	rb_branch	--hand-off notes/at-head.md
 review-binding	rb_branch	--hand-off notes/earlier.md

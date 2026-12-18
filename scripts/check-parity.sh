@@ -65,9 +65,13 @@
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is
-# later than every tree of the template is ahead of the corpus and not compared; a function no
-# tree has fails, unless its row names such a release. With fewer than two trees of the template
-# there is nothing to compare. A helper the function calls is not compared.
+# later than every tree of the template is ahead of the corpus and not compared. Any other release
+# it names that no tree of the template carries fails: the corpus must pin a tree of each release
+# at which a check or sensor changed (API-releases-decided-from-v0-11 §10), as a later tree cannot
+# tell the change of a release between two trees from that of another. A function no tree has
+# fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
+# the first a tree has being its script there, and the move is a change. With fewer than two trees
+# of the template there is nothing to compare. A helper the function calls is not compared.
 #
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
@@ -86,13 +90,15 @@
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-runs-check-all-list): each row of tests/parity/gates.tsv on a fixture repository of
-# each template tree of the corpus, built from the tree's HEAD with its scripts stubbed but those
-# nuc gate runs in-process and the libraries, run by the tree's scripts/check-all.sh and by nuc
-# gate, and compared on the exit status and on each check's result, passed, failed, or skipped. A
-# self-test nuc gate leaves to CI agrees where the runner's run of it passes or the runner skips it
-# in changed mode. Wording, order, and timings are not compared, and a scenario whose runner does
-# not fail the labels its row names, or skips nothing with --changed, fails.
+# (API-gate-runs-check-all-list, API-gate-reads-closed-runner-forms): each row of
+# tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
+# the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
+# run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
+# each check's result, passed, failed, or skipped, a script of the runner's host loop by the label
+# the loop gives it. A self-test nuc gate leaves to CI agrees where the runner's run of it passes
+# or the runner skips it in changed mode. Wording, order, and timings are not compared, and a
+# scenario whose runner does not fail the labels its row names, or skips nothing with --changed,
+# fails.
 #
 # Then the hook scenarios run on the template's trees of the corpus, through
 # scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
@@ -615,21 +621,30 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # few more. The sensor scenarios, which ran one at a time then, run PARITY_JOBS at once since; the
 # cost is not measured again on CI. The gate scenarios add 80 s: 23.3 s in two runs on a
 # workstation with PARITY_JOBS=4, scaled by 3.5, the ratio of the hook scenarios' seconds on CI to
-# their 40 s there, as both start processes alone; not measured on CI.
-WHOLE_COST=230
+# their 40 s there, as both start processes alone; not measured on CI. The pins of v0.12.1 to
+# v0.13.2 add 260 s: on that workstation with PARITY_JOBS=4, the sensor scenarios went from 21 to
+# 65 s, the branch scenarios from 8 to 21 s, and the gate scenarios from 20 to 37 s, 74 s in all,
+# scaled by 3.5 as well; not measured on CI, and the scale of the trees' costs, 1.50, would give
+# 111 s. The gate scenarios of v0.13.x, 55 runs before and 81 after, add 20 s: on that workstation
+# with PARITY_JOBS=4 they went from 36.8 to 42.3 s, the mean of two runs each, scaled by 3.5; not
+# measured on CI.
+WHOLE_COST=510
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 
 # The table of releases, one 'rule<TAB>script<TAB>function<TAB>releases' entry per row; the fields
 # after them, the releases a reason covers and the reason, are tests/releases.rs's, not the
-# harness's.
+# harness's. A script that moved between releases, as the action references sensor moved to
+# scripts/host/github/ at v0.13.1, names its paths separated by commas: each tree's is the first
+# of them it has, and its body is compared with the last tree's at the same path, so that the move
+# is a change (API-sensors-ported-while-git-only).
 release_rows=()
 while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r r_rule r_script r_function r_changed _ <<< "$row"
-  [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" == scripts/*.sh \
+  [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" =~ ^scripts/[^,[:space:]]+\.sh(,scripts/[^,[:space:]]+\.sh)*$ \
     && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*)$ && "$r_changed" =~ ^(-|gone|v[0-9.]+(,v[0-9.]+)*)$ ]] \
-    || die "$RELEASES: a row needs a rule ID, a script under scripts/, a function or '-', and releases, '-', or 'gone': '$row'"
+    || die "$RELEASES: a row needs a rule ID, a script under scripts/ or its paths separated by commas, a function or '-', and releases, '-', or 'gone': '$row'"
   [[ "$r_changed" != gone || "$r_function" != - ]] \
     || die "$RELEASES: a row whose check is gone names its function, not '-': '$row'"
   release_rows+=("$r_rule $r_script $r_function $r_changed")
@@ -702,7 +717,8 @@ check_body() {
 
 # sourced_libs <script> — the libraries under scripts/lib/ that the script sources, as its lines
 # that are no comment name them with 'source' or '.', each once (API-sensor-cores-ask-the-shell: a
-# change of a library a sensor sources counts). What a library sources in turn is not followed: no
+# change of a library a sensor sources counts); a host script's '../../lib/<file>' names
+# scripts/lib/<file> too. What a library sources in turn is not followed: no
 # sensor of the template sources a library that does.
 sourced_libs() {
   [[ -f "$1" ]] || return 0
@@ -937,14 +953,34 @@ if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
 fi
 
+# resolved <path> — the path with each '.' and each '<dir>/..' taken out, as a host script's
+# '../../lib/<file>' from scripts/host/<host>/ names lib/<file>; a '..' above the start stays.
+resolved() {
+  local part out=()
+  local -a parts
+  IFS=/ read -r -a parts <<< "$1"
+  for part in "${parts[@]}"; do
+    if [[ "$part" == . ]]; then
+      continue
+    elif [[ "$part" == .. && ${#out[@]} -gt 0 && "${out[-1]}" != .. ]]; then
+      unset 'out[-1]'
+    else
+      out+=("$part")
+    fi
+  done
+  (IFS=/; printf '%s\n' "${out[*]}")
+}
+
 # check_blobs <list> <dir> [sources] — the pins of a list of blobs of the template's files: each
 # line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of
 # the template, which a repository of its own in the cache fetches from the corpus's template where
 # it lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
-# that release need be pinned. With sources, a file may be a library, 'lib/<name>', and its line
-# names after it the libraries the file at the tag sources, 'lib/<name>' each, in the order of its
-# source lines: a library it sources that the line lacks fails, as does one the line names that it
-# does not source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# that release need be pinned. With sources, a file may be a library, 'lib/<name>', or a host
+# adapter's script, 'host/<host>/<name>', and its line names after it the libraries the file at
+# the tag sources, 'lib/<name>' each, in the order of its source lines, a path the source line
+# names from the file's directory, as a host script's '../../lib/<name>', read as from scripts/:
+# a library it sources that the line lacks fails, as does one the line names that it does not
+# source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
 # A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
 # '$( )'.
@@ -958,7 +994,7 @@ check_blobs() {
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
   local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
   local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
-  [[ -n "$sources" ]] && form='^(lib/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
+  [[ -n "$sources" ]] && form='^(lib/|host/[A-Za-z0-9_-]+/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
@@ -1003,7 +1039,7 @@ check_blobs() {
       rest="$src" left=""
       while [[ "$rest" =~ $sourced ]]; do
         name="${BASH_REMATCH[2]}"
-        [[ "$file" == */* ]] && name="${file%/*}/$name"
+        [[ "$file" == */* ]] && name="$(resolved "${file%/*}/$name")"
         got+="${got:+ }$name"
         left+="${rest%%"${BASH_REMATCH[0]}"*}:"
         rest="${rest#*"${BASH_REMATCH[0]}"}"
@@ -1147,6 +1183,8 @@ for unit in "${units[@]}"; do report "$unit"; done
 # The releases at which each rule's bash check changed, across the template's trees in order.
 if ((whole && ${#template_trees[@]} >= 2)); then
   mapfile -t template_trees < <(printf '%s\n' "${template_trees[@]}" | sort -V -k1,1)
+  template_releases=()
+  for tree in "${template_trees[@]}"; do template_releases+=("${tree%% *}"); done
   for row in "${release_rows[@]}"; do
     read -r r_rule r_script r_function r_changed <<< "$row"
     changed=() first=1 present=0 why=()
@@ -1154,15 +1192,23 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     for tree in "${template_trees[@]}"; do
       t_release="${tree%% *}" t_dir="${tree#* }"
       current=()
+      # The tree's script is the first of the row's paths it has, else the first.
+      IFS=, read -r -a r_paths <<< "$r_script"
+      t_script="${r_paths[0]}"
+      for path in "${r_paths[@]}"; do
+        [[ -f "$t_dir/$path" ]] && { t_script="$path"; break; }
+      done
       # A release whose script has no such function has no such check yet, or no longer: its body
       # is empty, so that the release it comes or goes at is a change.
-      if body="$(check_body "$t_dir/$r_script" "$r_function")"; then present=1; else body=""; fi
-      current["$r_script"]="$body"
+      if body="$(check_body "$t_dir/$t_script" "$r_function")"; then present=1; else body=""; fi
+      # Keyed by the path the tree has, so that a script that moved, its body left as it was, is a
+      # change at the release it moved at.
+      current["$t_script"]="$body"
       # A sensor's row holds the libraries its script sources too, each whole, comments left out.
       if [[ "$r_rule" == sense/* ]]; then
         while IFS= read -r lib; do
           current["scripts/$lib"]="$(check_body "$t_dir/scripts/$lib" - || true)"
-        done < <(sourced_libs "$t_dir/$r_script")
+        done < <(sourced_libs "$t_dir/$t_script")
       fi
       parts=()
       for part in "${!previous[@]}" "${!current[@]}"; do
@@ -1214,6 +1260,18 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     fi
     ((present)) || echo "Parity check: $r_rule — its check comes at ${ahead[*]}, ahead of the corpus, and nothing of it is compared yet"
     r_changed="$(IFS=,; echo "${listed[*]:--}")"
+    # A release the row names that no tree of the template carries, and that is not ahead of the
+    # corpus, fails: a later tree would show its change together with that of the releases up to
+    # it, so the corpus must pin a tree of it (API-releases-decided-from-v0-11 §10).
+    unpinned=()
+    for t_release in "${listed[@]}"; do
+      _contains "$t_release" "${template_releases[@]}" || unpinned+=("$t_release")
+    done
+    if ((${#unpinned[@]})); then
+      echo "Parity check: $r_rule — ${RELEASES#"$ROOT/"} says its check changed at ${unpinned[*]}, of which the corpus pins no tree of the template: pin one" >&2
+      failed=1
+      continue
+    fi
     got="$(IFS=,; echo "${changed[*]:--}")"
     if [[ "$got" != "$r_changed" ]]; then
       parts_named=""

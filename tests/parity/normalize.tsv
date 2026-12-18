@@ -74,6 +74,12 @@
 ^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	docs/check-lists	-
 ^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	docs/check-lists	-
 
+# check-docs.sh of v0.13.0 on: the tables of the checks' cases, of scripts/ and, from v0.13.1 on,
+# of each host's adapter under scripts/host/.
+^[^ :]+: no table [^ ]+ or [^ ]+ holds its cases — 	docs/check-tables	-
+^[^ :]+: has a table, but no self-test [^ ]+ reads it$	docs/check-tables	-
+^[^ :]+: names no table of [^ ]+, .+, on a line that is no comment — 	docs/check-tables	-
+
 # check-docs.sh, check 10: the Project Layout.
 ^CONTRIBUTING\.md: not found — the Project Layout block cannot be checked$	docs/project-layout	-
 ^CONTRIBUTING\.md: Project Layout lists '.*', which (matches nothing|is not a directory|does not exist)	docs/project-layout	-

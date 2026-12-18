@@ -4,7 +4,7 @@
 # Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensor-cores-ask-the-shell
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-check-all-list
+# Verifies: API-gate-runs-check-all-list API-gate-reads-closed-runner-forms
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -54,7 +54,12 @@
 # fail; a self-test left to CI that the runner fails, a check or a sensor left to CI, a skip as
 # unchanged of a check the runner runs, a check passed where the runner fails it, an exit that
 # differs or is 2, a label shown twice or not at all, a check or a FAILED entry the list lacks,
-# and a list that names a label twice each fail. Then they run the scenarios through
+# and a list that names a label twice each fail. A runner's host loop labels each script its
+# library lists as a check, a host's self-test among the self-tests, and a sensor that runs on
+# instruction as none; a loop one of whose four lines differs labels none, and one whose library
+# fails is a difference that names why, as is a host's check passed where the runner fails it or
+# dropped, and a runner that cannot be read says so. The skip of
+# changed mode in the words of v0.13.2 is a skip. Then they run the scenarios through
 # '--gate-scenarios' on a tree whose runner is this repository's, its list cut to three lines,
 # with a stand-in nuc: one that runs the runner, its streams swapped, passes, on every row, and
 # leaves the tree as its HEAD has it; one that passes every line fails and names the scenario and
@@ -104,6 +109,10 @@ HARNESS="$ROOT/scripts/check-parity.sh"
 # of the replay name their own (API-upgrade-by-blob-toml-optional).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
+# Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
+# cases of the gate scenarios name their own (API-gate-runs-check-all-list).
+echo '# None.' > "$work/gates-empty.tsv"
+export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
 MISSING="README.md: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (ADR-0005)"
 MALFORMED="README.md: the Template release line names neither a 'vX.Y.Z' tag nor 'unreleased' — a release moves it to the tag it cuts (ADR-0005)"
@@ -500,6 +509,24 @@ expect pass "a tree that names no release and lacks the sensor still compares it
   tree_rows "$work/st-newest" "$work/st-none"
 expect fail "a tree that names its release is compared with its own sensor" "the standard output differs" \
   tree_rows "$work/st-newest" "$work/st-old"
+# A tree whose host adapter holds the sensor, as scripts/host/github/ holds the action references
+# sensor from v0.13.1 on, is compared with it there.
+mkdir -p "$work/st-host/scripts/host/github"
+printf '#!/usr/bin/env bash\necho new\n' > "$work/st-host/scripts/host/github/sensor-x.sh"
+printf '# T\n\n- **Template release:** v0.13.1\n' > "$work/st-host/README.md"
+expect pass "a tree whose host adapter holds the sensor is compared with it there" "" \
+  tree_rows "" "$work/st-host"
+cp -R "$work/st-host" "$work/st-host-old"
+printf '#!/usr/bin/env bash\necho old\n' > "$work/st-host-old/scripts/host/github/sensor-x.sh"
+expect fail "the host adapter's sensor is the one compared" "the standard output differs" \
+  tree_rows "" "$work/st-host-old"
+# A tree where two host adapters hold the sensor fails and names both, as the harness compares one.
+cp -R "$work/st-host" "$work/st-hosts"
+mkdir -p "$work/st-hosts/scripts/host/gitlab"
+printf '#!/usr/bin/env bash\necho new\n' > "$work/st-hosts/scripts/host/gitlab/sensor-x.sh"
+expect fail "a tree where two host adapters hold the sensor fails and names them" \
+  "scripts/host/github/sensor-x.sh $work/st-hosts/scripts/host/gitlab/sensor-x.sh — several host adapters hold the sensor x" \
+  tree_rows "" "$work/st-hosts"
 
 # The rows of other states run SENSOR_JOBS at once, and report in the order of the trees and the
 # rows, whatever order they end in: the first row sleeps, so that with eight jobs it ends last.
@@ -556,6 +583,11 @@ check "the run names the state that could not be built" \
 printf 'x\tst_slow\t-\nx\tst_built\t-\n' > "$work/st-scen-agree.tsv"
 scenarios_run agree 8 "$work/st-scen-agree.tsv" "$work/st-newest"
 check "scenarios that agree pass" grep -qx 'exit 0' "$work/st-scen-agree.out"
+# The scenarios run on a tree whose host adapter holds the sensor.
+scenarios_run host 8 "$work/st-scen-agree.tsv" "$work/st-host"
+check "the scenarios run on a tree whose host adapter holds the sensor" \
+  grep -qx 'Parity check: the sensor scenarios — 2 run(s), the same from bash and nuc.' \
+  "$work/st-scen-host.out"
 check "the run counts the scenarios it compared" \
   grep -qx 'Parity check: the sensor scenarios — 2 run(s), the same from bash and nuc.' \
   "$work/st-scen-agree.out"
@@ -665,6 +697,74 @@ expect pass "a sensor that fails on both sides agrees, its exit not compared" ""
 expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
   gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
 
+# The host loop of the runners of v0.13.1 on (API-gate-reads-closed-runner-forms §3): in its
+# place, a check for each script host_scripts of the library beside the runner lists under the
+# root above it, labelled '<host>: <name>.sh'. The library is a stand-in that lists the template's
+# way: each test-, check-, and sensor-*.sh of a host's directory, but a sensor whose header says
+# it runs on instruction.
+gh_root="$work/gc-host"
+mkdir -p "$gh_root/scripts/lib" "$gh_root/scripts/host/h"
+cat > "$gh_root/scripts/lib/host.sh" <<'HOST'
+host_scripts() {
+  local f LC_ALL=C
+  for f in "$1"/scripts/host/*/*.sh; do
+    case "${f##*/}" in
+      test-*.sh | check-*.sh) ;;
+      sensor-*.sh) grep -q '^# On instruction:' "$f" && continue ;;
+      *) continue ;;
+    esac
+    echo "${f#"$1"/}"
+  done
+}
+HOST
+touch "$gh_root/scripts/host/h/check-h.sh" "$gh_root/scripts/host/h/test-check-h.sh" \
+  "$gh_root/scripts/host/h/helper.sh"
+printf '# On instruction: by hand\n' > "$gh_root/scripts/host/h/sensor-h.sh"
+# shellcheck disable=SC2016 # the lines are the runner's
+GH_LOOP=('while IFS= read -r script; do' '  host="${script#scripts/host/}"'
+  '  run "${host%%/*}: ${script##*/}" "$script"' 'done < <(host_scripts "$ROOT")')
+printf '%s\n' 'run "A" scripts/a.sh' "${GH_LOOP[@]}" 'wait' > "$gh_root/scripts/check-all.sh"
+GHR="$gh_root/scripts/check-all.sh"
+GH_PASSES="$(gate_says gh-passes 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' '' 'All checks passed.')"
+GH_FAILS="$(gate_says gh-fails 'ok: A (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' '' 'FAILED:' '  - h: check-h.sh')"
+GH_TO_CI="$(gate_says gh-to-ci 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — nuc gate runs scripts/host/h/check-h.sh in-process; CI runs it' '' 'All checks passed.')"
+expect pass "a host loop's label is read as a check of the runner's list" "" \
+  gate_pair "$GHR" "$GH_PASSES" 0 "$GH_PASSES" 0
+expect fail "a host's check nuc gate passes where the runner fails it is a difference" \
+  "'h: check-h.sh': the runner failed, nuc gate passed" gate_pair "$GHR" "$GH_FAILS" 1 "$GH_PASSES" 0
+expect pass "a host's self-test nuc gate leaves to CI agrees where the runner's run of it passes" "" \
+  gate_pair "$GHR" "$GH_PASSES" 0 "$GH_TO_CI" 0
+expect fail "a host's script nuc gate drops is a difference" \
+  "'h: test-check-h.sh': the runner passed, nuc gate showed no result" gate_pair "$GHR" "$GH_PASSES" 0 \
+  "$(gate_says gh-drops 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' '' 'All checks passed.')" 0
+expect fail "a sensor whose header says it runs on instruction is no check of the list" \
+  "nuc gate shows a check the list lacks: sensor: h: sensor-h.sh (0 s)" gate_pair "$GHR" "$GH_PASSES" 0 \
+  "$(gate_says gh-sensor 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' 'sensor: h: sensor-h.sh (0 s) — head' '' 'All checks passed.')" 0
+expect pass "the skip of changed mode in the words of v0.13.2 is a skip" "" gate_pair "$GHR" \
+  "$(gate_says gh-skips-v13-2 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')" 0 \
+  "$(gate_says gh-skips 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main; CI runs it' '' 'All checks passed.')" 0
+# A loop one of whose four lines is not the template's, here by a blank after it, is no run line,
+# so its scripts' lines name no check.
+for k in 0 1 2 3; do
+  other=("${GH_LOOP[@]}")
+  other[k]+=" "
+  printf '%s\n' 'run "A" scripts/a.sh' "${other[@]}" 'wait' > "$gh_root/scripts/check-other.sh"
+  expect fail "a loop whose line $((k + 1)) differs from the template's labels no check" \
+    "the runner shows a check its list lacks: ok: h: check-h.sh (1 s) — fine" \
+    gate_pair "$gh_root/scripts/check-other.sh" "$GH_PASSES" 0 "$GH_PASSES" 0
+done
+mv "$gh_root/scripts/lib/host.sh" "$gh_root/scripts/lib/host.sh.away"
+expect fail "a loop whose library lists no scripts is a difference, and names why" \
+  "the runner's host loop lists no scripts: its library lib/host.sh failed: " \
+  gate_pair "$GHR" "$GH_PASSES" 0 "$GH_PASSES" 0
+mv "$gh_root/scripts/lib/host.sh.away" "$gh_root/scripts/lib/host.sh"
+# A runner that cannot be read says so, and names no library.
+out="$(gate_pair "$gh_root/scripts/no-such-runner.sh" "$GH_PASSES" 0 "$GH_PASSES" 0 2>&1)"
+check "a runner that cannot be read is a difference that says so" \
+  grep -qF "the runner's list cannot be read: $gh_root/scripts/no-such-runner.sh" <<< "$out"
+check "a runner that cannot be read names no library" \
+  test "$(grep -c 'lib/host.sh' <<< "$out")" -eq 0
+
 # The scenarios run on a tree with this repository's runner, its list cut to three lines of the
 # template's output format, through '--gate-scenarios' with a stand-in nuc: one that runs the
 # runner, its streams swapped as nuc gate prints its report on the standard error, agrees; one
@@ -723,6 +823,14 @@ out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-passes" "$gt" 2>&1)"
 check "it names the check" grep -qF "'Lint': the runner failed, nuc gate passed" <<< "$out"
 out="$(gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$work" 2>&1)"
 check "a tree without the runner runs none" grep -qF "0 run(s)" <<< "$out"
+# A tree no row runs on builds no fixture, so it says nothing of its blobs.
+cp -R "$gt" "$work/gt-other"
+out="$(gate_runs "$(gate_table other-only $'other-only\tgt-other\t-\tgt_none\t-\t-')" "$work/gt-nuc-runs" \
+  "$gt" "$work/gt-other" 2>&1)"
+check "the scenarios run on the tree a row names alone" grep -qF "1 run(s), the same results" <<< "$out"
+# shellcheck disable=SC2317,SC2329 # run through check
+no_fixture_of() { ! grep -qF "gate scenarios on $1 —" <<< "$out"; }
+check "a tree no row runs on builds no fixture" no_fixture_of gt-tree
 expect fail "a gate scenario that names a tree the corpus lacks fails" \
   "gate other — it names the tree 'no-such-tree'" \
   gate_runs "$(gate_table lacks $'other\tgt-tree,no-such-tree\t-\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
@@ -952,6 +1060,15 @@ printf '%s\n' '#!/usr/bin/env bash' '# source lib/b.sh, a comment' \
   'source "$(dirname "${BASH_SOURCE[0]}")/lib/a.sh"' > "$src/scripts/sourcing.sh"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' '. "$LIB/a.sh"' > "$src/scripts/odd.sh"
+# A host adapter's script, which sources a library from scripts/host/<host>/.
+mkdir -p "$src/scripts/host/gh"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "${BASH_SOURCE[0]}")/../../lib/a.sh"' \
+  > "$src/scripts/host/gh/check-x.sh"
+# One whose path walks through '.' segments, which name no directory.
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "${BASH_SOURCE[0]}")/./../.././lib/a.sh"' \
+  > "$src/scripts/host/gh/check-dot.sh"
 # A script that sources a library in the middle of a line, and one whose source there the harness
 # cannot read.
 # shellcheck disable=SC2016
@@ -1003,6 +1120,16 @@ expect fail "a script whose line names a library it does not source" \
 { pin_of midline.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-midline"
 expect pass "a script whose line names a library it sources in the middle of a line" "" \
   gated "$work/gate-sources-midline" "$tables"
+{ pin_of host/gh/check-x.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-host"
+expect pass "a host script whose line names the library it sources from scripts/host/<host>/" "" \
+  gated "$work/gate-sources-host" "$tables"
+{ pin_of host/gh/check-dot.sh lib/a.sh; pin_of lib/a.sh; } > "$work/gate-sources-host-dot"
+expect pass "a host script whose source path has '.' segments names the library it sources" "" \
+  gated "$work/gate-sources-host-dot" "$tables"
+pin_of host/gh/check-x.sh > "$work/gate-sources-host-lacking"
+expect fail "a host script whose line lacks the library it sources from scripts/host/<host>/" \
+  "host/gh/check-x.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
+  gated "$work/gate-sources-host-lacking" "$tables"
 pin_of midline.sh > "$work/gate-sources-midline-lacking"
 expect fail "a script whose line lacks a library it sources in the middle of a line" \
   "midline.sh of v9.9.9 sources 'lib/a.sh', not the libraries its line names, 'none'" \
@@ -1581,6 +1708,15 @@ expect fail "a check marked gone that names no function is refused" "names its f
   run_releases "$changed" "$work/r-gone-whole.tsv"
 expect pass "a change at a release ahead of the corpus is not compared" "" \
   run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.12.0,v9.0.0)"
+# A release the table names between two trees of the template, of which the corpus pins none,
+# fails and is named: the later tree cannot tell its change from one of its own
+# (API-releases-decided-from-v0-11 §10).
+expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
+  "r-between.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
+  run_releases "$changed" "$(releases "$work/r-between.tsv" v0.11.5)"
+expect fail "two releases that only the later of two trees would show fail, the one without a tree named" \
+  "r-collapsed.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
+  run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.11.5,v0.12.0)"
 # A sensor's row holds the libraries its script sources (API-sensor-cores-ask-the-shell).
 # sensor_repo <name> <release> <lines of git.sh>... — a tree of the template whose
 # scripts/sensor-x.sh sources scripts/lib/git.sh, which holds the lines.
@@ -1625,6 +1761,34 @@ expect pass "a change of a library's comments alone is no change" "" \
   "$(sensor_releases "$work/r-lib-reworded.tsv" sense/x -)"
 expect pass "the libraries count for a sensor's row alone" "" \
   run_releases "$lib_changed" "$(sensor_releases "$work/r-lib-rule.tsv" docs/x -)"
+# A sensor that moved to a host adapter, as the action references sensor moved to
+# scripts/host/github/ at v0.13.1: a row that names both paths compares each tree's script where
+# it lies, and the move counts as a change, its body left as it was or not
+# (API-sensors-ported-while-git-only).
+sensor_repo sens-moved v0.12.0 ': one'
+mkdir -p "$work/src-sens-moved/scripts/host/gh"
+git -C "$work/src-sens-moved" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
+git -C "$work/src-sens-moved" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qm moved
+git -C "$work/src-sens-moved" rev-parse HEAD > "$work/src-sens-moved.commit"
+# A later tree whose moved script changed where it now lies.
+sensor_repo sens-moved-on v0.13.0 ': one'
+mkdir -p "$work/src-sens-moved-on/scripts/host/gh"
+git -C "$work/src-sens-moved-on" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
+echo 'echo y' >> "$work/src-sens-moved-on/scripts/host/gh/sensor-x.sh"
+git -C "$work/src-sens-moved-on" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam moved
+git -C "$work/src-sens-moved-on" rev-parse HEAD > "$work/src-sens-moved-on.commit"
+moved="$(corpus "$work/sens-moved.toml" sens-old sens-moved)"
+moved_on="$(corpus "$work/sens-moved-on.toml" sens-old sens-moved sens-moved-on)"
+printf 'sense/x\tscripts/sensor-x.sh,scripts/host/gh/sensor-x.sh\t-\t-\n' > "$work/r-moved.tsv"
+expect fail "the move of a sensor's script, its body left as it was, is a change" \
+  "r-moved.tsv says -; at v0.12.0 in scripts/host/gh/sensor-x.sh, scripts/sensor-x.sh" \
+  run_releases "$moved" "$work/r-moved.tsv"
+printf 'sense/x\tscripts/sensor-x.sh,scripts/host/gh/sensor-x.sh\t-\tv0.12.0,v0.13.0\n' > "$work/r-moved-on.tsv"
+expect pass "a sensor whose row names the path it moved to is compared where each tree has it" "" \
+  run_releases "$moved_on" "$work/r-moved-on.tsv"
+expect fail "a sensor whose row names only the path it left misses its change where it moved" \
+  "changed at v0.12.0 across" \
+  run_releases "$moved_on" "$(sensor_releases "$work/r-moved-old.tsv" sense/x v0.12.0,v0.13.0)"
 printf 'docs/template-release\tREADME.md\tcheck_template_release\t-\n' > "$work/r-malformed.tsv"
 expect fail "a malformed row of the table of releases is refused" "a row needs a rule ID" \
   run_releases "$c" "$work/r-malformed.tsv"

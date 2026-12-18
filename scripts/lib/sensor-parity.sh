@@ -5,9 +5,10 @@
 # Each row of tests/parity/sensors.tsv names a sensor nuc ports, the git state it runs on, and its
 # arguments. The state 'tree' is the tree of the corpus, or the variant, as the comparison has it:
 # the sensor runs there in every comparison, on each tree whose scripts/ holds the sensor, the
-# release that has it. On one whose README names no release, nuc sense reports as the newest
-# release it knows (API-sensor-cores-ask-the-shell): the bash sensor run there, and the one whose
-# presence decides the run, is the newest template tree's, SENSOR_NEWEST_TREE. Any other state
+# release that has it, or whose scripts/host/<host>/ does, where a host adapter holds it. On one
+# whose README names no release, nuc sense reports as the newest release it knows
+# (API-sensor-cores-ask-the-shell): the bash sensor run there, and the one whose presence decides
+# the run, is the newest template tree's, SENSOR_NEWEST_TREE. Any other state
 # names a function of tests/parity/sensor-scenarios.sh, which builds a fixture repository through
 # git; it runs on each template tree of the corpus whose scripts/ holds the sensor, the fixture's
 # README carrying the tree's release line, which the bash ignores.
@@ -100,6 +101,25 @@ sensor_compare() {
   fi
 }
 
+# sensor_script <scripts dir> <sensor> — the tree's script of the sensor: scripts/sensor-<name>.sh,
+# or where the tree has none there, the one a host adapter holds, scripts/host/<host>/, as the
+# action references sensor lies from v0.13.1 on. Exits 1 where the tree has neither, and 2, naming
+# them, where several host adapters hold it, as the harness compares one script of a sensor a tree.
+sensor_script() {
+  local script="$1/sensor-$2.sh" hosts=()
+  if [[ -f "$script" ]]; then
+    printf '%s\n' "$script"
+    return 0
+  fi
+  mapfile -t hosts < <(compgen -G "$1/host/*/sensor-$2.sh" | LC_ALL=C sort)
+  ((${#hosts[@]})) || return 1
+  if ((${#hosts[@]} > 1)); then
+    echo "Parity check: ${hosts[*]} — several host adapters hold the sensor $2, of which the harness compares one" >&2
+    return 2
+  fi
+  printf '%s\n' "${hosts[0]}"
+}
+
 # sensor_takes_root <script> — whether the bash sensor reads its root from '--root <dir>' before
 # its arguments, as enter_root does; else it reads it from its last argument.
 sensor_takes_root() { grep -q 'enter_root' "$1"; }
@@ -138,8 +158,8 @@ sensor_tree() {
   fi
   for i in "${!st_sensors[@]}"; do
     [[ "${st_states[i]}" == tree ]] || continue
-    script="$scripts/sensor-${st_sensors[i]}.sh"
-    [[ -f "$script" ]] || continue
+    # A tree without the sensor has no row of it; one with several fails.
+    script="$(sensor_script "$scripts" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
     sensor_pair "$nuc" "$label" "$script" "${st_sensors[i]}" "${st_args[i]}" "$release" "$dir" \
       "$out.sensor-$i" || rc=1
   done
@@ -193,8 +213,7 @@ sensor_scenarios() {
     release="$(release_of "$tree/README.md")"
     for i in "${!st_sensors[@]}"; do
       [[ "${st_states[i]}" == tree ]] && continue
-      script="$tree/scripts/sensor-${st_sensors[i]}.sh"
-      [[ -f "$script" ]] || continue
+      script="$(sensor_script "$tree/scripts" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
       k=$((k + 1))
       while (($(jobs -rp | wc -l) >= max)); do wait -n; done
       { sensor_scenario "$nuc" "$release" "$i" "$script" "$dir/$k"; echo "$?" > "$dir/$k.rc"; } \

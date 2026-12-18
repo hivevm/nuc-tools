@@ -30,7 +30,10 @@ section-refs-words-v12	docs/section-refs	scripts/check-all.sh	sed	$s/$/\n# Requi
 section-refs-words-json-v12	docs/section-refs	parity-variant.json	write	{ "note": "AGENTS.md\x2c section 9" }	nuc-v0-12-0
 
 # docs/check-lists, docs/project-layout, docs/skill-pointers: checks 9, 10, and 11 of check-docs.sh.
-check-lists-job-unnamed	docs/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    steps:\n      - run: bash scripts\/check-docs.sh/
+# From v0.13.1 on, docs/check-lists reads no workflow, so a job of the workflow makes it fire on the
+# trees before alone. A tree added to the corpus later gets the variant only where this row names
+# it, a derived tree too.
+check-lists-job-unnamed	docs/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    steps:\n      - run: bash scripts\/check-docs.sh/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-tools-v0-11-0,nuc-tools-v0-12-0,nectar,ocelli,opamp-fleet
 project-layout-missing-guide	docs/project-layout	CONTRIBUTING.md	sed	/^## Project Layout$/,/^(```|~~~)/s/^(```|~~~).*$/&\nmissing-variant.txt/	nectar,ocelli
 skill-pointers-missing	docs/skill-pointers	.claude/skills/review	delete	-
 
@@ -140,3 +143,22 @@ devcontainer-nuc-absent	devcontainer/nuc	.devcontainer/devcontainer.json	sed	s#f
 devcontainer-git-settings	devcontainer/git-settings	.devcontainer/devcontainer.json	sed	s# && git config pull\.ff only##	nuc-v0-12-0
 # A byte of no valid UTF-8 in a Feature id, which nuc names as U+FFFD where the bash writes it.
 devcontainer-lock-tag-invalid-utf8	devcontainer/lock	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/github-cli\xff:latest"#	nuc-v0-12-0
+
+# The keys of v0.13.x, on the trees of the template that carry them. A citation of a superseded
+# ADR outside docs/adr/, the status of a NUC- file flipped, which makes docs/base-blobs fire too;
+# the checks' tables, of scripts/ and of the GitHub adapter; a script of the adapter the host loop
+# does not find; a marker split over two lines; and a sensor's self-test and a script's mode under
+# scripts/host/github/, which the template's checks hold as the core's from v0.13.1 on. Markers
+# and references are written with \x3a for the colon and \x2d for the hyphen.
+adr-refs-inactive-v13	docs/adr-refs	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded by NUC\x2dchecks\x2dare\x2dbash/	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2
+check-tables-absent-v13	docs/check-tables	scripts/fixtures/check-hooks.txt	delete	-	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2
+check-tables-untested-v13	docs/check-tables	scripts/test-check-hooks.sh	delete	-	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2
+check-tables-unread-v13	docs/check-tables	scripts/test-check-hooks.sh	sed	s/^(TABLE=.*)check-hooks\.txt"$/\1check-hooks-moved.txt"/	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2
+check-tables-absent-host-v13	docs/check-tables	scripts/host/github/fixtures/check-github.txt	delete	-	nuc-v0-13-1,nuc-v0-13-2
+check-tables-untested-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	delete	-	nuc-v0-13-1,nuc-v0-13-2
+check-tables-unread-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	sed	s/^(TABLE=.*)check-github\.txt"$/\1check-github-moved.txt"/	nuc-v0-13-1,nuc-v0-13-2
+check-lists-orphan-host-v13	docs/check-lists	scripts/host/github/parity-variant.sh	write	#!/usr/bin/env bash\necho parity	nuc-v0-13-1,nuc-v0-13-2
+citations-split-v13	traceability/citations	parity-variant.txt	write	Verifies\x3a NUC\x2dchecks\x2dare\x2dbash,\nNUC\x2ddesign\x2dis\x2drevised	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2
+sensor-tests-uncited-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	sed	/^# Verifies\x3a NUC\x2dchecks\x2dare\x2dbash$/d	nuc-v0-13-1,nuc-v0-13-2
+sensor-tests-absent-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	delete	-	nuc-v0-13-1,nuc-v0-13-2
+shell-mode-exec-host-v13	shell/mode	scripts/host/github/check-github.sh	chmod	-x	nuc-v0-13-1,nuc-v0-13-2

@@ -95,10 +95,53 @@ gate_docs_script_changed_on_branch() {
 # and of the scripts nuc gate and nuc branch port, left as they pass: a nuc gate that left one of
 # the failing ones to CI differs.
 gate_bash_self_tests_fail() {
+  gp_self_tests_fail "$1" scripts/test-sensor-repo-settings.sh
+}
+
+# The same, from v0.13.1 on, where the self-test of the repository settings sensor lies in the
+# GitHub adapter, scripts/host/github/, and the host loop runs it.
+gate_bash_self_tests_fail_host() {
+  gp_self_tests_fail "$1" scripts/host/github/test-sensor-repo-settings.sh
+}
+
+# gp_self_tests_fail <dir> <the self-test of the repository settings sensor> — the stub of each
+# self-test gate_bash_self_tests_fail names fails.
+gp_self_tests_fail() {
   local test
-  for test in test-template-setup test-normalize-remap test-sensor-repo-settings \
-    test-sensor-work-measures test-sensor-release-notes test-sensor-red-commits test-git-hooks \
-    test-check-shell; do
-    gate_stub_fails "$1" "scripts/$test.sh" || return 1
+  for test in scripts/test-template-setup.sh scripts/test-normalize-remap.sh "$2" \
+    scripts/test-sensor-work-measures.sh scripts/test-sensor-release-notes.sh \
+    scripts/test-sensor-red-commits.sh scripts/test-git-hooks.sh scripts/test-check-shell.sh; do
+    gate_stub_fails "$1" "$test" || return 1
   done
+}
+
+# The scenarios of the host loop, from v0.13.1 on (API-gate-reads-closed-runner-forms §3): its
+# scripts are those of the GitHub adapter, scripts/host/github/, each stubbed but those nuc gate
+# runs in-process, and labelled '<host>: <name>.sh'.
+
+# The stub of the adapter's check fails: both run it as bash, and fail it by its label.
+gate_host_check_fails() {
+  gate_stub_fails "$1" scripts/host/github/check-github.sh
+}
+
+# The stub of the adapter's self-test fails on main, and a branch changes a file its '# Inputs:'
+# line does not name: with --changed, the runner skips it, and a nuc gate that ran it would fail.
+gate_host_self_test_unchanged_on_branch() {
+  gate_stub_fails "$1" scripts/host/github/test-check-github.sh && gp_commit "$1" stub \
+    && gate_readme_on_branch "$1"
+}
+
+# A sensor of the adapter whose header says it runs on instruction, edited so that it fails where
+# it runs: the host loop does not find it, so neither side runs it.
+gate_host_sensor_on_instruction() {
+  local sensor="$1/scripts/host/github/sensor-repo-settings.sh"
+  grep -q '^# On instruction:' "$sensor" && gp_project_fails "$sensor"
+}
+
+# The same sensor, its line '# On instruction:' gone: the host loop finds it, and both fail it.
+gate_host_sensor_found() {
+  local sensor="$1/scripts/host/github/sensor-repo-settings.sh"
+  grep -q '^# On instruction:' "$sensor" || return 1
+  sed '/^# On instruction:/d' "$sensor" > "$sensor.edit" && cat "$sensor.edit" > "$sensor" \
+    && rm -f "$sensor.edit" && gp_project_fails "$sensor"
 }

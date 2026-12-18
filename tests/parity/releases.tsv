@@ -9,13 +9,15 @@
 # although its bash changed, the releases the reason covers, separated by commas, or "-" for every
 # release of the row, and the reason. A release there that does not parse is refused, and so is a
 # reason whose first word reads as a release and is not one release followed by a word.
-# scripts/check-parity.sh reads the first four fields. The parity harness compares each function
-# across the trees of the template in the corpus, comment lines left out, and fails where this
-# table says otherwise. tests/releases.rs fails on a rule whose check changed at a release no
-# reason covers and that does not read the release the tree carries
-# (API-releases-decided-from-v0-11). Only the named function is compared: a change to a helper
-# it calls or a global it reads, as placeholder or add_error, shows in no row, and is found by
-# reading the release's diff. A row 'sense/<name>' is a sensor's, its check the whole script of
+# scripts/check-parity.sh reads the first four fields. A script that moved between releases names
+# its paths separated by commas, the first a tree has being its own, and its move is a change. The
+# parity harness compares each function across the trees of the template in the corpus, comment
+# lines left out, and fails where this table says otherwise, and where it names a release that is
+# not ahead of the corpus and of which the corpus pins no tree. tests/releases.rs fails on a rule
+# whose check changed at a release no reason covers and that does not read the release the tree
+# carries (API-releases-decided-from-v0-11). Only the named function is compared: a change to a
+# helper it calls or a global it reads, as placeholder or add_error, shows in no row, and is found
+# by reading the release's diff. A row 'sense/<name>' is a sensor's, its check the whole script of
 # the sensor and each library under scripts/lib/ the script sources, and its reason covers the
 # releases that leave the report on the standard output as it was; tests/releases.rs holds the
 # other releases to those the sensor reports by (API-sensor-cores-ask-the-shell).
@@ -55,10 +57,10 @@ devcontainer/mount-path	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part
 devcontainer/nuc	scripts/check-devcontainer.sh	-	v0.12.0
 devcontainer/git-settings	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
 sense/revision-due	scripts/sensor-revision-due.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/tests-kept	scripts/sensor-tests-kept.sh	-	v0.12.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/backlog	scripts/sensor-backlog.sh	-	v0.12.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/plan-frontier	scripts/sensor-plan-frontier.sh	-	v0.12.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/action-refs	scripts/sensor-action-refs.sh	-	v0.12.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/plain-rules	scripts/sensor-plain-rules.sh	-	v0.11.1,v0.12.1,v0.13.0	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
+sense/tests-kept	scripts/sensor-tests-kept.sh	-	v0.12.1,v0.13.1	v0.12.1,v0.13.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root, and adds to scripts/lib/git.sh find_handoff and merge_name, which the sensor does not call; neither leaves the report other than it was
+sense/backlog	scripts/sensor-backlog.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root; neither leaves the report other than it was
+sense/plan-frontier	scripts/sensor-plan-frontier.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root; neither leaves the report other than it was
+sense/action-refs	scripts/sensor-action-refs.sh,scripts/host/github/sensor-action-refs.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 moves the script to scripts/host/github/, which changes its source lines and its usage alone, and has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository, while the harness and nuc name the root; neither leaves the report other than it was
+sense/plain-rules	scripts/sensor-plain-rules.sh	-	v0.11.1,v0.12.1,v0.13.0,v0.13.1	v0.12.1,v0.13.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root, and adds to scripts/lib/git.sh find_handoff and merge_name, which the sensor does not call; neither leaves the report other than it was
 sense/binding-adrs	scripts/sensor-binding-adrs.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
 sense/review-binding	scripts/sensor-review-binding.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
