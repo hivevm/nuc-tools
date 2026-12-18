@@ -190,32 +190,6 @@ pub fn unquoted(name: &[u8]) -> Vec<u8> {
     }
 }
 
-/// The active filter drivers of the configuration, from the output of
-/// `git config -z --get-regexp '^filter\.'`, `<key> LF <value> NUL` a key: those that any entry
-/// gives a `clean` or `process` command that is not empty, which git may run. An entry that empties
-/// one later leaves it active, the side that never passes.
-pub fn filter_drivers(config: &[u8]) -> BTreeSet<Vec<u8>> {
-    let mut active = BTreeSet::new();
-    for entry in config.split(|&b| b == 0).filter(|e| !e.is_empty()) {
-        let (key, value) = match entry.iter().position(|&b| b == b'\n') {
-            Some(at) => (&entry[..at], &entry[at + 1..]),
-            None => (entry, &b""[..]),
-        };
-        // `filter.<name>.<variable>`, the name between the first and the last dot.
-        let Some(rest) = key.strip_prefix(b"filter.") else {
-            continue;
-        };
-        let Some(dot) = rest.iter().rposition(|&b| b == b'.') else {
-            continue;
-        };
-        let (name, variable) = (&rest[..dot], &rest[dot + 1..]);
-        if (variable == b"clean" || variable == b"process") && !value.is_empty() {
-            active.insert(name.to_vec());
-        }
-    }
-    active
-}
-
 /// The lines a diff of `git diff -U0` adds, by the new side of each hunk header as the bash's awk
 /// reads its third field; not decided on a number awk reads inexactly.
 pub fn added_lines(diff: &[u8]) -> Result<BTreeSet<usize>, Refusal> {
@@ -1254,7 +1228,7 @@ mod tests {
     }
 
     #[test]
-    fn the_new_sides_and_the_drivers_read_as_git_writes_them() {
+    fn the_new_sides_read_as_git_writes_them() {
         let sides = new_sides(b"M\ta\nA\t\"z\\\"q\\\\\\tr\\303\\251.bin\"\nR090\tx\ty\n");
         assert!(sides.sources);
         assert_eq!(
@@ -1263,9 +1237,6 @@ mod tests {
         );
         assert!(!new_sides(b"A\ta\nM\tb\n").sources);
         assert_eq!(unquoted(b"plain\\name"), b"plain\\name");
-        let drivers = filter_drivers(b"filter.lfs.clean\ngit-lfs clean\0filter.a.b.process\nx\0filter.off.clean\n\0filter.req.required\ntrue\0");
-        let names = |set: &BTreeSet<Vec<u8>>| set.iter().map(|n| adr::show(n)).collect::<Vec<_>>();
-        assert_eq!(names(&drivers), ["a.b", "lfs"]);
     }
 
     #[test]

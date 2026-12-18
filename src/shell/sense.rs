@@ -716,24 +716,16 @@ fn neutralized_filters(root: &Path, sensor: &'static str) -> Result<git::Filters
 
 /// The diff drivers of the repository's configuration, read once a run for the sensor
 /// (SEC-repository-commands-neutralized-in-submodules).
-fn diff_drivers(root: &Path, sensor: &'static str) -> Result<sense::DiffDrivers, Refusal> {
-    let undecided = git_refusal(sensor);
-    // `<key> LF <value> NUL` an entry; none, and exit 1, where the configuration has none.
-    let (code, config) =
-        git::status_and_output(root, &["config", "-z", "--get-regexp", r"^diff\."])
-            .map_err(undecided)?;
-    if code > 1 {
-        return Err(undecided("git config --get-regexp failed".to_owned()));
-    }
-    Ok(sense::diff_drivers(&config))
+fn diff_drivers(root: &Path, sensor: &'static str) -> Result<git::DiffDrivers, Refusal> {
+    git::configured_diff_drivers(root).map_err(git_refusal(sensor))
 }
 
 /// The diff drivers, read on the first call of a run and kept in `cache`.
 fn cached<'c>(
-    cache: &'c mut Option<sense::DiffDrivers>,
+    cache: &'c mut Option<git::DiffDrivers>,
     root: &Path,
     sensor: &'static str,
-) -> Result<&'c sense::DiffDrivers, Refusal> {
+) -> Result<&'c git::DiffDrivers, Refusal> {
     match cache {
         Some(drivers) => Ok(drivers),
         None => Ok(cache.insert(diff_drivers(root, sensor)?)),
@@ -744,13 +736,11 @@ fn cached<'c>(
 /// through a driver of the repository: where `diff.external` is set, or where its `diff`
 /// attribute names a driver with a textconv or a diff command. Where `log` says the paths are read
 /// by `git log -G`, only a textconv driver counts: it runs neither an external diff nor a diff
-/// command. `check-attr` prints
-/// `set` both for a bare `diff` and for a driver named `set`, so such a path counts as under a
-/// driver where one of that name is active, the side that never passes.
+/// command. A value of the attribute counts as [`git::attributes`] reads it.
 fn refuse_driven(
     root: &Path,
     sensor: &'static str,
-    drivers: &sense::DiffDrivers,
+    drivers: &git::DiffDrivers,
     paths: &[&[u8]],
     log: bool,
 ) -> Result<(), Refusal> {
@@ -792,17 +782,15 @@ fn refuse_driven(
     let theirs = git::attributes_under_caller(root, &["diff"], &input)
         .map_err(git_refusal(sensor))?
         .unwrap_or_default();
-    // `<path> NUL diff NUL <value> NUL` for each path.
     for attrs in [&attrs, &theirs] {
-        let fields: Vec<&[u8]> = attrs.split(|&b| b == 0).collect();
-        for entry in fields.chunks(3) {
-            let [path, _, value] = entry else {
-                continue;
-            };
-            if active.contains(value) {
+        for attribute in git::attributes(attrs) {
+            if active.contains(attribute.value) {
                 return Err(refuse(
-                    path,
-                    format!("the diff driver '{}'", String::from_utf8_lossy(value)),
+                    attribute.path,
+                    format!(
+                        "the diff driver '{}'",
+                        String::from_utf8_lossy(attribute.value)
+                    ),
                 ));
             }
         }
@@ -814,7 +802,7 @@ fn refuse_driven(
 /// bash's git print the submodule's own hunks, which `nuc`'s `short` leaves out.
 fn refuse_moved_submodule(
     sensor: &'static str,
-    drivers: &sense::DiffDrivers,
+    drivers: &git::DiffDrivers,
     diff: &[u8],
 ) -> Result<(), Refusal> {
     match sense::moved_submodule(diff).filter(|_| drivers.submodule) {
@@ -1006,7 +994,7 @@ fn rule_files(tree: &Tree, change: &Change) -> Result<Vec<plain_rules::RuleFile>
 struct Hunks<'a> {
     config: &'a [&'a str],
     options: &'a [&'a str],
-    drivers: &'a sense::DiffDrivers,
+    drivers: &'a git::DiffDrivers,
 }
 
 /// The lines the change adds to a tracked file of rules, by the hunks of its diff, renamed from

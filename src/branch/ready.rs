@@ -49,15 +49,17 @@ pub trait Repo {
     fn merging(&mut self) -> Result<bool, Refusal>;
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
-    /// The first tracked path under an active filter, by the attributes of the working tree; none
-    /// where no path is.
+    /// The first tracked path under a filter git may run on it, by the attributes of the working
+    /// tree, for the status that hashes it: a driver counts that the configuration gives a `clean`
+    /// or `process` command. None where no path is.
     fn filtered(&mut self) -> Result<Option<String>, Refusal>;
     /// Why git cannot have the rebase read its attributes from one commit, a git before 2.43.0;
     /// none where it can (SEC-branch-merges-through-own-driver).
     fn unpinned(&mut self) -> Result<Option<String>, Refusal>;
-    /// The first path the rebase onto `onto` writes or hashes that is under an active filter: one
-    /// of `HEAD` or of `onto`, or one a commit of the branch since `base` changes, by the
-    /// attributes of `onto`, which the rebase reads alone. None where no path is.
+    /// The first path the rebase onto `onto` writes or hashes that is under a filter git may run
+    /// on it: one of `HEAD` or of `onto`, or one a commit of the branch since `base` changes, by
+    /// the attributes of `onto`, which the rebase reads alone. A driver counts that the
+    /// configuration gives a `clean`, `smudge`, or `process` command. None where no path is.
     fn rewritten(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal>;
     /// Whether `git status --porcelain` prints nothing.
     fn clean(&mut self) -> Result<bool, Refusal>;

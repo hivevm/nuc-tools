@@ -540,10 +540,11 @@ impl Tree {
                 Ok(None)
             })
             .collect();
-        // Every value but unspecified and unset is refused, `set` and a driver whose command
-        // the configuration lacks included: git runs no command for those, but telling them
-        // apart would mean reading git's configuration for each driver. Refusing is never a
-        // pass (Q-1), while hashing with a driver would run a command of the repository (Q-7).
+        // Every value but unspecified and unset is refused whatever the configuration, `set` and a
+        // driver whose command the configuration lacks included: refusing is never a pass (Q-1),
+        // while hashing with a driver would run a command of the repository (Q-7). An unspecified
+        // or unset value is refused too where a driver of that name has a `clean` or `process`
+        // command, as `git::attributes` reads a value.
         let open = |hashed: &[Result<Option<String>, String>]| -> Vec<usize> {
             (0..relatives.len())
                 .filter(|&i| hashed[i].is_ok())
@@ -556,11 +557,21 @@ impl Tree {
         let mut args = vec!["check-attr", "-z", "filter", "--"];
         args.extend(checked.iter().map(|&i| relatives[i]));
         match git::run_bytes(&self.root, &args) {
-            // `<path> NUL filter NUL <value> NUL` for each path, in their order.
+            // One attribute for each path, in their order.
             Ok(attrs) => {
-                let values: Vec<&[u8]> = attrs.split(|&b| b == 0).skip(2).step_by(3).collect();
+                let told = git::attributes(&attrs);
+                let active = match git::active_filters(&self.root, git::READS) {
+                    Ok(active) => active,
+                    Err(why) => {
+                        checked.iter().for_each(|&i| hashed[i] = Err(why.clone()));
+                        return hashed;
+                    }
+                };
                 for (n, &i) in checked.iter().enumerate() {
-                    if !matches!(values.get(n), Some(&(b"unspecified" | b"unset"))) {
+                    let value = told.get(n).map(|a| a.value);
+                    if !matches!(value, Some(b"unspecified" | b"unset"))
+                        || value.is_some_and(|value| active.contains(value))
+                    {
                         hashed[i] = Err(format!(
                             "{}: its attributes name a filter, whose driver git would run to hash \
                              it — not decided",

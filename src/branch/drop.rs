@@ -34,10 +34,12 @@ pub trait Repo {
     fn merging(&mut self) -> Result<bool, Refusal>;
     /// The path of the first submodule checked out, none where none is.
     fn submodule(&mut self) -> Result<Option<String>, Refusal>;
-    /// The first path under an active filter: among the tracked paths by the attributes of the
-    /// working tree where `targets` is empty, else among the paths of `HEAD` and of every target,
-    /// which the steps write or hash, by the attributes of the last target, which the steps read
-    /// alone. None where no path is.
+    /// The first path under a filter git may run on it. Where `targets` is empty, among the
+    /// tracked paths by the attributes of the working tree, for the status that hashes them: a
+    /// driver counts that the configuration gives a `clean` or `process` command. Else among the
+    /// paths of `HEAD` and of every target, which the steps write or hash, by the attributes of the
+    /// last target, which the steps read alone: a driver counts that has a `clean`, `smudge`, or
+    /// `process` command. None where no path is.
     fn filtered(&mut self, targets: &[&str]) -> Result<Option<String>, Refusal>;
     /// Whether `git status --porcelain` prints nothing.
     fn clean(&mut self) -> Result<bool, Refusal>;

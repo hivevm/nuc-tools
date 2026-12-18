@@ -5681,6 +5681,35 @@ fn branch_drop_refuses_a_transport_the_repository_directs() {
     }
 }
 
+/// The refusal of a key of the transport that the repository's own configuration sets names the
+/// key in full, a space in its subsection included.
+/// Verifies: SEC-git-transport-on-users-route
+#[test]
+fn branch_drop_names_a_transport_key_with_a_space_in_full() {
+    let merged = support::branch::Merged::new("branch-spaced", support::branch::RELEASE);
+    merged
+        .checkout
+        .git(&["config", "url.a b.insteadOf", "elsewhere"]);
+    let output = merged.checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(
+            "url.a b.insteadof: the local configuration names a command, a rewrite, or a route \
+             of the transport"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[branch/drop:transport]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(merged.head(), "feat/work");
+}
+
 /// A submodule checked out is refused before any step: a status would ask its own git.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
@@ -5757,6 +5786,31 @@ fn branch_drop_refuses_a_filter_that_only_smudges() {
     );
     assert_eq!(merged.rev("HEAD"), head);
     assert!(!canary.exists(), "the filter ran");
+}
+
+/// A filter driver that only smudges is emptied for a step of `nuc branch`, which writes, and
+/// left alone by a status and a hash, which only read: `git::quiet_filters` names it, while
+/// `git::filters` and `git::refuse_filtered_hash` do not count it.
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
+#[test]
+fn a_filter_that_only_smudges_is_quieted_for_a_step_and_left_to_a_status_and_a_hash() {
+    use nuc::shell::git;
+    let repo = Fixture::new("smudge-only-readings");
+    repo.write(".gitattributes", "*.bin filter=s\n")
+        .write("data.bin", "data\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["config", "filter.s.smudge", "cat"]);
+    let quiet = git::quiet_filters(repo.root()).expect("read");
+    assert!(quiet.contains(&"filter.s.smudge=".to_owned()), "{quiet:?}");
+    // The runner's own configuration may name drivers of its own, such as git-lfs's; only the
+    // driver of this repository is decided here.
+    let filters = git::filters(repo.root()).expect("read").expect("decided");
+    assert!(
+        !filters.keys.iter().any(|key| key.starts_with("filter.s."))
+            && !filters.paths.contains(b"data.bin".as_slice()),
+        "{filters:?}"
+    );
+    git::refuse_filtered_hash(repo.root(), &["data.bin"]).expect("not refused");
 }
 
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
@@ -7015,11 +7069,12 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 }
 
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
-/// only `origin/main` brings, and one a commit of the branch adds and a later one deletes.
+/// only `origin/main` brings, also where its driver only smudges, and one a commit of the branch
+/// adds and a later one deletes.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
-    for case in ["brought", "between"] {
+    for case in ["brought", "smudged", "between"] {
         let diverged = support::branch::Diverged::new(
             &format!("branch-ready-{case}"),
             support::branch::RELEASE,
@@ -7027,7 +7082,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
         );
         let (run, canary) = ready_canary(&diverged);
         let checkout = &diverged.checkout;
-        if case == "brought" {
+        if case != "between" {
             checkout.git(&["switch", "-q", "main"]);
             checkout.write(
                 ".gitattributes",
@@ -7044,7 +7099,12 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
             checkout.git(&["rm", "-q", "data.bin"]);
             checkout.git(&["commit", "-q", "-m", "drop data"]);
         }
-        for key in ["clean", "smudge", "process"] {
+        let keys: &[&str] = if case == "smudged" {
+            &["smudge"]
+        } else {
+            &["clean", "smudge", "process"]
+        };
+        for key in keys {
             checkout.git(&["config", &format!("filter.canary.{key}"), &run]);
         }
         let head = checkout.git(&["rev-parse", "HEAD"]).stdout;

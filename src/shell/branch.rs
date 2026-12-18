@@ -185,7 +185,7 @@ impl BranchRepo<'_> {
         if targets.is_empty() {
             let tracked =
                 git::run_bytes(self.root, &["ls-files", "-z"]).map_err(self.refusal(GIT))?;
-            return Ok(git::first_filtered(self.root, &tracked, None)
+            return Ok(git::first_filtered(self.root, &tracked, None, git::READS)
                 .map_err(self.refusal(GIT))?
                 .map(spelled));
         }
@@ -195,7 +195,7 @@ impl BranchRepo<'_> {
         revs.extend(targets);
         let paths = self.paths_of(&revs, &[])?;
         let source = targets.last().copied();
-        Ok(git::first_filtered(self.root, &paths, source)
+        Ok(git::first_filtered(self.root, &paths, source, git::WRITES)
             .map_err(self.refusal(GIT))?
             .map(spelled))
     }
@@ -371,9 +371,11 @@ impl ready::Repo for BranchRepo<'_> {
     }
     fn rewritten(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal> {
         let paths = self.rebased(base, onto)?;
-        Ok(git::first_filtered(self.root, &paths, Some(onto))
-            .map_err(self.refusal(GIT))?
-            .map(|path| String::from_utf8_lossy(&path).into_owned()))
+        Ok(
+            git::first_filtered(self.root, &paths, Some(onto), git::WRITES)
+                .map_err(self.refusal(GIT))?
+                .map(|path| String::from_utf8_lossy(&path).into_owned()),
+        )
     }
     fn clean(&mut self) -> Result<bool, Refusal> {
         BranchRepo::clean(self)

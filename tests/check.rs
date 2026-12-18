@@ -3762,6 +3762,42 @@ fn a_hook_whose_attributes_name_a_filter_is_not_hashed_and_not_decided() {
     assert!(!canary.exists(), "nuc check ran the filter's driver");
 }
 
+/// An attribute `unset` or `unspecified` by its value, `filter=unset`, names the driver of that
+/// name, whose `clean` command git runs to hash the hook: it is not hashed and not decided. A
+/// driver named `unspecified` has every hook not decided, since `check-attr` prints the same
+/// for an attribute no file sets.
+/// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
+#[test]
+fn a_hook_under_a_filter_named_unset_or_unspecified_is_not_hashed_and_not_decided() {
+    for name in ["unset", "unspecified"] {
+        let fixture = pinned_hooks(&format!("hooks-filter-{name}"), "0.2.2");
+        let canary = fixture.root().join("canary-ran");
+        let driver = format!(
+            "sh -c 'echo ran > \"{}\"; cat'",
+            canary.display().to_string().replace('\\', "/")
+        );
+        fixture.write(
+            ".gitattributes",
+            &format!(".githooks/pre-push filter={name}\n"),
+        );
+        fixture.git(&["config", &format!("filter.{name}.clean"), &driver]);
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{name}: {}", stdout(&output));
+        assert!(
+            stderr(&output).contains(
+                ": its attributes name a filter, whose driver git would run to hash it — not \
+                 decided"
+            ),
+            "{name}: {}",
+            stderr(&output)
+        );
+        assert!(
+            !canary.exists(),
+            "{name}: nuc check ran the filter's driver"
+        );
+    }
+}
+
 /// A hook the index lacks is held to the attributes the caller's environment has git read: one
 /// that puts it under a filter of the repository has the bash's git hash it otherwise.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
