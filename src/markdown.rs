@@ -242,26 +242,14 @@ fn line_numbers(fragment: &[u8]) -> Option<(&[u8], &[u8])> {
     (digits(start) && digits(end)).then_some((start, end))
 }
 
-/// The value bash's arithmetic gives the digits: octal after a leading zero, decimal otherwise,
-/// wrapping at 64 bits as bash does; none for a digit the base lacks, which bash reports as an
-/// error that makes the whole test false.
-fn bash_number(digits: &[u8]) -> Option<i64> {
-    let base: i64 = if digits.len() > 1 && digits[0] == b'0' {
-        8
-    } else {
-        10
-    };
-    digits.iter().try_fold(0i64, |value, &b| {
-        let digit = i64::from(b - b'0');
-        (digit < base).then(|| value.wrapping_mul(base).wrapping_add(digit))
-    })
-}
-
 /// Whether a fragment `Lnn` or `Lnn-Lmm` names lines of the file, a last line without a newline
 /// counted, compared as bash's `((…))` compares them; none when the fragment is no line anchor.
 pub fn line_anchor_resolves(fragment: &[u8], text: &[u8]) -> Option<bool> {
     let (start, end) = line_numbers(fragment)?;
-    let (Some(start), Some(end)) = (bash_number(start), bash_number(end)) else {
+    let (Some(start), Some(end)) = (
+        crate::bash::bash_number(start),
+        crate::bash::bash_number(end),
+    ) else {
         return Some(false);
     };
     let lines = text.iter().filter(|&&b| b == b'\n').count() as i64;

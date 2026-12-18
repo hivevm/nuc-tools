@@ -572,6 +572,23 @@ pub fn section<'a>(text: &'a [u8], name: &str) -> Vec<&'a [u8]> {
     found
 }
 
+/// The Decision and the Enforcement of an ADR without their headings, as the template's
+/// `scripts/check-budget.sh` hands them to `wc -w` from v0.13.1 on: [`section`] of each, one after
+/// the other, each line ended by a newline as awk prints it, and every line `## Decision` or
+/// `## Enforcement` left out, as `grep -vE` leaves it out, one inside a fence too.
+pub fn rule_text(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for name in ["Decision", "Enforcement"] {
+        for line in section(text, name) {
+            if line != b"## Decision" && line != b"## Enforcement" {
+                out.extend_from_slice(line);
+                out.push(b'\n');
+            }
+        }
+    }
+    out
+}
+
 /// The first line of the header field `name` and the continuation lines below it, as
 /// `adr_field_block` prints them from template release v0.13.0 on: the header ends at the first
 /// line that starts `## `, and a continuation line starts with POSIX space and holds a byte that is
@@ -985,6 +1002,23 @@ mod tests {
     fn code_spans_go_and_a_lone_backtick_stays() {
         assert_eq!(code_spans_out(b"a `x` b `y` c"), b"a  b  c");
         assert_eq!(code_spans_out(b"a `x"), b"a `x");
+    }
+
+    /// The bytes `adr_section` of v0.13.1 and `grep -vE` hand `wc -w` for the sample, as the
+    /// template's bash gave them: a heading inside a fence is left out by grep alone, a fence of
+    /// four tildes is not closed by three, and the Enforcement follows the Decision whatever their
+    /// order in the file.
+    #[test]
+    fn the_rule_text_is_the_decision_then_the_enforcement_without_their_headings() {
+        let sample = b"# T\n\n## Enforcement\nlast one\n## Context\nc c\n## Decision\nd1 d2\n```\n\
+            ## Decision\n## Enforcement\n## Context\n```\n## Decision\nagain\n~~~~\n## x\n~~~\n\
+            ## Consequences\n## Decision\r\nno\n## Enforcement";
+        assert_eq!(
+            rule_text(sample),
+            b"d1 d2\n```\n## Context\n```\nagain\n~~~~\n## x\n~~~\n## Consequences\n\
+              ## Decision\r\nno\nlast one\n"
+        );
+        assert_eq!(rule_text(b"# T\n## Context\nc\n"), b"");
     }
 
     #[test]

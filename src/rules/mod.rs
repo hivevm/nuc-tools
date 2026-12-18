@@ -5,6 +5,9 @@
 use crate::config::Version;
 use crate::finding::Finding;
 
+pub mod boundary_core;
+pub mod budget_list;
+pub mod budget_size;
 pub mod checks_declared;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
@@ -107,6 +110,12 @@ pub struct Inputs {
     pub toml: Option<crate::config::Config>,
     /// The Dev Container's files, as `scripts/check-devcontainer.sh` reads them.
     pub devcontainer: crate::devcontainer::Devcontainer,
+    /// The list of the budget and the items of the rule text, as `scripts/check-budget.sh` reads
+    /// them.
+    pub budget: crate::budget::Budget,
+    /// The core scripts by their paths, each with its bytes, as `scripts/check-boundary.sh` lists
+    /// and reads them.
+    pub core_scripts: Vec<(String, Vec<u8>)>,
 }
 
 pub use crate::bash::read_lines;
@@ -127,6 +136,7 @@ pub const RELEASES: &[Version] = &[
     ONE_LINE_STEPS,
     CHECK_TABLES,
     HOST_ADAPTERS,
+    CORE_NEEDS_NO_HOST,
 ];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
@@ -154,6 +164,20 @@ pub const CHECK_TABLES: Version = Version(0, 13, 0);
 /// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
 /// longer read.
 pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
+
+/// The release from which the template's `scripts/check-budget.sh` holds the words of its rule
+/// text to the counts `scripts/budget.txt` records (`budget/list`, `budget/size`): the release of
+/// [`HOST_ADAPTERS`], which [`RELEASES`] names once.
+pub const RULE_TEXT_BUDGET: Version = HOST_ADAPTERS;
+
+/// The release from which the template's `scripts/check-boundary.sh` holds the core scripts apart
+/// from the host (`boundary/core`): the release of [`HOST_ADAPTERS`], which [`RELEASES`] names
+/// once.
+pub const CORE_BOUNDARY: Version = HOST_ADAPTERS;
+
+/// The release from which the finding `cli` of `boundary/core` says that a core script needs no
+/// host, where v0.13.1 says that it needs git and bash only.
+pub const CORE_NEEDS_NO_HOST: Version = Version(0, 13, 2);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,6 +246,11 @@ pub enum Input {
     Devcontainer,
     /// `.devcontainer/devcontainer-lock.json`.
     DevcontainerLock,
+    /// From v0.13.1 on, `scripts/budget.txt` and the items of the rule text the budget check
+    /// counts.
+    Budget,
+    /// From v0.13.1 on, the core scripts the boundary check reads, with their bytes.
+    CoreScripts,
     /// Whether `.vscode/` is a directory, and `.vscode/settings.json`.
     VscodeSettings,
 }
@@ -323,6 +352,9 @@ pub const ALL: &[Rule] = &[
     traceability_citations::RULE,
     traceability_coverage::RULE,
     traceability_sensor_tests::RULE,
+    budget_list::RULE,
+    budget_size::RULE,
+    boundary_core::RULE,
     checks_declared::RULE,
 ];
 

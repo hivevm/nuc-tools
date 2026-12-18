@@ -6935,7 +6935,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// A tree of `unreleased`, which the rules read as the newest release they know, v0.13.1, runs
+/// A tree of `unreleased`, which the rules read as the newest release they know, v0.13.2, runs
 /// every script of the runner as bash while that release is ahead of the blob list: nothing runs
 /// in-process on rules of v0.13.x with the scripts of v0.12.x, until ticket 21 adds their lines.
 /// Without bash on the `PATH`, each line fails naming why.

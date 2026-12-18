@@ -65,8 +65,9 @@ golden path and the test pattern an agent copies from are named here.
   links in `src/markdown.rs`. Both stand outside `src/rules/`, the way the bash's
   `scripts/lib/adr.sh` and awk passes read them. The byte-level readings of the bash's tools, lines
   as awk, `read`, and `sed` split them, POSIX space and the bytes without it, the first word
-  `read` splits off, awk's numbers, exact up to 2^53, and the new side of git's hunk headers, are
-  in `src/bash.rs`, and the structural test holds that the names it lists stand nowhere else. The
+  `read` splits off, awk's numbers, exact up to 2^53, the new side of git's hunk headers, bash's
+  arithmetic on digits, and the words `wc -w` counts, are in `src/bash.rs`, and the structural test
+  holds that the names it lists stand nowhere else. The
   rules of the area `traceability` share one reading of the criteria of the specification and of the
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
@@ -79,7 +80,9 @@ golden path and the test pattern an agent copies from are named here.
   (API-releases-decided-from-v0-11). The releases the rules check by stand in `src/rules/mod.rs`,
   `rules::RELEASES`. The hooks read no release.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
-  blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
+  blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
+  rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the
+  list `scripts/budget.txt` and of the words of the rule text in `src/budget.rs`.
   The rule `docs/check-lists` shares with `nuc gate` the reading of which scripts of a host's
   subdirectory of `scripts/` the runner finds, by their names and a sensor's header, in
   `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules

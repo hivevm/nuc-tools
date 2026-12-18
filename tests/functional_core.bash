@@ -30,6 +30,10 @@ awk_number
 hunk_first_added
 hunk_new_side
 hunk_third_field
+# A number in bash's arithmetic: octal after a leading zero, wrapping at 64 bits.
+bash_number
+# The words `wc -w` counts under `LC_ALL=C`.
+wc_words
 
 # `find` and `contains` of src/bash.rs are no reader: they read no byte otherwise than Rust, and
 # the names are taken by `rules::find` and a method of src/glob.rs. The test reads names only, so

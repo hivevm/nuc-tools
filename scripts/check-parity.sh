@@ -40,8 +40,9 @@
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
 #      ready (CI_ENV): scripts/check-docs.sh and scripts/check-traceability.sh (BASH_CHECKS),
 #      whose findings are their '  - ' lines; scripts/check-hooks.sh where the tree has it, from
-#      v0.12.0 on, and scripts/check-devcontainer.sh where it has it, whose
-#      findings are their '  - ' lines too; and scripts/check-shell.sh where it has
+#      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh and
+#      scripts/check-boundary.sh where it has them, from v0.13.1 on, whose findings are their
+#      '  - ' lines too; and scripts/check-shell.sh where it has
 #      the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
 #      shell/.
 #      Their outputs are read as one, and bash fails when
@@ -734,12 +735,15 @@ at_least_floor() {
   [[ -n "$1" ]] && [[ "$(printf '%s\n%s\n' "$FLOOR" "$1" | sort -V | head -1)" == "$FLOOR" ]]
 }
 
-# The bash scripts whose rules nuc ports, run in this order; check-hooks.sh and
-# check-devcontainer.sh, each run where the tree has it; and check-shell.sh, run where it has the
-# one rule of it nuc ports, whose finding lines end in a key of shell/.
+# The bash scripts whose rules nuc ports, run in this order; check-hooks.sh,
+# check-devcontainer.sh, check-budget.sh, and check-boundary.sh, each run where the tree has it;
+# and check-shell.sh, run where it has the one rule of it nuc ports, whose finding lines end in a
+# key of shell/.
 BASH_CHECKS=(scripts/check-docs.sh scripts/check-traceability.sh)
 HOOKS_CHECK=scripts/check-hooks.sh
 DEVCONTAINER_CHECK=scripts/check-devcontainer.sh
+BUDGET_CHECK=scripts/check-budget.sh
+BOUNDARY_CHECK=scripts/check-boundary.sh
 SHELL_CHECK=scripts/check-shell.sh
 SHELL_FINDING_RE='^[^ ].* \[shell/[a-z-]+:[a-z]+\]$'
 
@@ -762,10 +766,10 @@ run_pair() {
     cat "$out.script" >> "$out.bash"
     ((bash_rc)) || bash_rc=$rc
   done
-  # check-hooks.sh of a tree that has it, from v0.12.0 on, and check-devcontainer.sh, which every
-  # release from v0.11.0 on has: their findings are their '  - ' lines, as those of check-docs.sh
-  # are, and each fails only with one.
-  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK"; do
+  # check-hooks.sh of a tree that has it, from v0.12.0 on, check-devcontainer.sh, which every
+  # release from v0.11.0 on has, and check-budget.sh and check-boundary.sh, from v0.13.1 on: their
+  # findings are their '  - ' lines, as those of check-docs.sh are, and each fails only with one.
+  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
     rc=$?

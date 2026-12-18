@@ -1288,6 +1288,214 @@ impl Tree {
         Ok(found)
     }
 
+    /// What the template's `scripts/check-budget.sh` reads: the list `scripts/budget.txt` where it
+    /// is a file, as `-f` finds it, and the items of the rule text the tree has, as its tests and
+    /// globs find them, a link followed: `AGENTS.md` where it is a file, each directory of
+    /// `.agents/skills/` whose name starts with no `.`, named as `$(basename "$d")` names it, its
+    /// trailing line breaks dropped, and each file `docs/adr/NUC-*.md`. The text of an item is read
+    /// only where the bash counts it: with a list, an item a line names, and in the template every
+    /// item. A skill is tested as `-d` tests it, a link followed wherever it leads, which reads
+    /// nothing, and refused only where its text is read through a link outside the repository.
+    /// `AGENTS.md` and the ADRs are tested as the other rules test the files they read, and a link
+    /// of theirs outside the repository is not decided whether the bash counts the item or not. A
+    /// list with a NUL byte, which `read` drops, and an ADR with one, which awk reads otherwise,
+    /// are not decided (Q-12).
+    pub(super) fn read_budget(&self, template: bool) -> Result<crate::budget::Budget, String> {
+        use crate::budget::{Budget, LIST, listed};
+        let mut have = Vec::new();
+        if self.is_file_inside(&self.path("AGENTS.md"))? {
+            have.push("AGENTS.md".to_owned());
+        }
+        for name in self.list(&self.path(".agents/skills"))? {
+            let dir = self.path(&format!(".agents/skills/{name}"));
+            let item = format!(".agents/skills/{}/", name.trim_end_matches('\n'));
+            if !name.starts_with('.') && fs::metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
+                have.push(item);
+            }
+        }
+        for name in self.list(&self.path("docs/adr"))? {
+            let file = format!("docs/adr/{name}");
+            if name.starts_with("NUC-")
+                && name.ends_with(".md")
+                && self.is_file_inside(&self.path(&file))?
+            {
+                have.push(file);
+            }
+        }
+        let list_path = self.path(LIST);
+        let list = if self.is_file_inside(&list_path)? {
+            self.read_record_file(&list_path)?
+        } else {
+            None
+        };
+        let named = list.as_deref().map(listed).unwrap_or_default();
+        let mut budget = Budget {
+            list,
+            ..Budget::default()
+        };
+        for item in have {
+            let counted = budget.list.is_some() && (template || named.contains(item.as_bytes()));
+            let text = if !counted {
+                None
+            } else if let Some(skill) = item.strip_suffix('/') {
+                Some(self.markdown_below(&self.path(skill))?)
+            } else if item.starts_with("docs/adr/") {
+                self.read_record_file(&self.path(&item))?
+            } else {
+                self.read_bytes(&self.path(&item))?
+            };
+            budget.items.insert(item, text);
+        }
+        Ok(budget)
+    }
+
+    /// The core scripts of the boundary check, each with its bytes, as its `core_files` lists them
+    /// and `LC_ALL=C sort` sorts them:
+    /// - each entry of `scripts/` whose name ends in `.sh`, and each entry of `scripts/lib/` and
+    ///   `.githooks/`, as the bash's globs list them: a name that starts with `.` left out, the
+    ///   directory followed where it is a link, and the entry taken where `-f` finds a file, a
+    ///   link followed;
+    /// - each regular file below `.agents/skills/` whose name ends in `.sh`, as `find` lists it:
+    ///   hidden ones too, no link followed, and none where `.agents/skills` is itself a link.
+    ///
+    /// A name `test-*.sh` is left out. The bash reads the list one path a line, so a path it takes
+    /// that holds a line break, or that is no UTF-8, is not decided. A directory or a file that
+    /// resolves outside the repository is not decided.
+    pub(super) fn read_core_scripts(&self) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let unreadable = |at: &Path, e: io::Error| format!("{}: unreadable — {e}", at.display());
+        let spelled = |at: &Path, rel: Option<&str>| match rel {
+            Some(rel) if !rel.contains('\n') => Ok(rel.to_owned()),
+            _ => Err(format!(
+                "{}: a core script whose path is no UTF-8 or holds a line break, which the \
+                 boundary check reads one path a line — not decided",
+                at.display()
+            )),
+        };
+        let self_test = |name: &str| name.starts_with("test-") && name.ends_with(".sh");
+        let mut paths = Vec::new();
+        for (dir, suffix) in [("scripts", ".sh"), ("scripts/lib", ""), (".githooks", "")] {
+            let full = self.path(dir);
+            let real = match self.resolve(&full, || outside(&full))? {
+                Ok(real) => real,
+                Err(e) if e.kind() == ErrorKind::NotFound => continue,
+                Err(e) => return Err(unreadable(&full, e)),
+            };
+            let entries = match fs::read_dir(&real) {
+                Ok(entries) => entries,
+                Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                    continue;
+                }
+                Err(e) => return Err(unreadable(&full, e)),
+            };
+            for entry in entries {
+                let entry = entry.map_err(|e| unreadable(&full, e))?;
+                let name = entry.file_name();
+                let lossy = name.to_string_lossy();
+                if lossy.starts_with('.') || !lossy.ends_with(suffix) || self_test(&lossy) {
+                    continue;
+                }
+                let file = full.join(&name);
+                if self.is_file_inside(&file)? {
+                    let name = spelled(&file, name.to_str())?;
+                    paths.push((format!("{dir}/{name}"), file));
+                }
+            }
+        }
+        let skills = self.path(".agents/skills");
+        if fs::symlink_metadata(&skills).is_ok_and(|meta| meta.is_dir()) {
+            let real = match self.resolve(&skills, || outside(&skills))? {
+                Ok(real) => real,
+                Err(e) => return Err(unreadable(&skills, e)),
+            };
+            let mut pending = vec![real.clone()];
+            while let Some(at) = pending.pop() {
+                for entry in fs::read_dir(&at).map_err(|e| unreadable(&at, e))? {
+                    let entry = entry.map_err(|e| unreadable(&at, e))?;
+                    let kind = entry
+                        .file_type()
+                        .map_err(|e| unreadable(&entry.path(), e))?;
+                    let name = entry.file_name();
+                    let lossy = name.to_string_lossy();
+                    if kind.is_dir() {
+                        pending.push(entry.path());
+                    } else if kind.is_file() && lossy.ends_with(".sh") && !self_test(&lossy) {
+                        let file = entry.path();
+                        let below = file.strip_prefix(&real).ok().and_then(|below| {
+                            let parts: Option<Vec<&str>> =
+                                below.components().map(|c| c.as_os_str().to_str()).collect();
+                            parts.map(|parts| parts.join("/"))
+                        });
+                        let below = spelled(&file, below.as_deref())?;
+                        paths.push((format!(".agents/skills/{below}"), file));
+                    }
+                }
+            }
+        }
+        paths.sort();
+        let mut scripts = Vec::new();
+        for (path, file) in paths {
+            if let Some(bytes) = self.read_bytes(&file)? {
+                scripts.push((path, bytes));
+            }
+        }
+        Ok(scripts)
+    }
+
+    /// The Markdown files below the directory, one after the other, as `find <dir>/ -type f
+    /// -name '*.md' -print0 | LC_ALL=C sort -z | xargs -0 -r cat` gives them: the directory
+    /// followed where it is a link, as its trailing `/` makes `find` follow it, and no link below
+    /// it; each regular file whose name ends in `.md`, hidden ones and those in hidden directories
+    /// too, in the order of the bytes of their paths; nothing where the path names no directory,
+    /// as for a skill whose name `basename` cut, where `find` reads none. A name may hold a line
+    /// break, which the NUL bytes of the pipe keep whole. The paths are sorted as text, so a
+    /// directory's name, or a `*.md` file's, that is no UTF-8 is not decided; any other file's is
+    /// left out, as `-name` leaves it. A directory that resolves outside the repository is not
+    /// decided.
+    fn markdown_below(&self, dir: &Path) -> Result<Vec<u8>, String> {
+        let real = match self.resolve(dir, || outside(dir))? {
+            Ok(real) => real,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(format!("{}: unreadable — {e}", dir.display())),
+        };
+        if !real.is_dir() {
+            return Ok(Vec::new());
+        }
+        let unreadable = |at: &Path, e: io::Error| format!("{}: unreadable — {e}", at.display());
+        let mut files = Vec::new();
+        let mut pending = vec![(String::new(), real)];
+        while let Some((below, at)) = pending.pop() {
+            for entry in fs::read_dir(&at).map_err(|e| unreadable(&at, e))? {
+                let entry = entry.map_err(|e| unreadable(&at, e))?;
+                let kind = entry
+                    .file_type()
+                    .map_err(|e| unreadable(&entry.path(), e))?;
+                let name = entry.file_name();
+                let markdown = kind.is_file() && name.to_string_lossy().ends_with(".md");
+                if !kind.is_dir() && !markdown {
+                    continue;
+                }
+                let Some(name) = name.to_str() else {
+                    return Err(format!(
+                        "{}: a name that is no UTF-8 — not decided",
+                        entry.path().display()
+                    ));
+                };
+                let path = format!("{below}/{name}");
+                if kind.is_dir() {
+                    pending.push((path, entry.path()));
+                } else {
+                    files.push((path, entry.path()));
+                }
+            }
+        }
+        files.sort();
+        let mut text = Vec::new();
+        for (_, file) in files {
+            text.extend(self.read_bytes(&file)?.unwrap_or_default());
+        }
+        Ok(text)
+    }
+
     /// A resolved path as the bash shows it: relative to the root when under it, `/` between its
     /// parts, and whole otherwise.
     fn shown(&self, real: &Path) -> String {

@@ -1046,6 +1046,75 @@ expect fail "a finding of devcontainer/lock worded as another release is a diffe
   compare "$(bash_out devcontainer-old "$OLD_LOCK")" 1 \
   "$(raw_nuc_out devcontainer-old ".devcontainer/devcontainer-lock.json: devcontainer/lock: $LOCK_TEXT (NUC-container-hides-host-daemon §3) [devcontainer/lock:absent]")" 1
 
+# check-budget.sh of a tree that has it, from v0.13.1 on: its '  - ' lines are findings, and it
+# fails only with one; its findings map to budget/list with their line and to budget/size.
+# budgeted <name> <script body> — a source repository whose check-budget.sh runs the body.
+budgeted() {
+  local src name="$1"
+  src="$(source_repo "$name")"
+  printf '%s\n' '#!/usr/bin/env bash' "$2" > "$src/scripts/check-budget.sh"
+  git -C "$src" add -A
+  git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m budgeted
+  git -C "$src" rev-parse HEAD > "$work/src-$name.commit"
+  corpus "$work/$name.toml" "$name"
+}
+UNDER_TEXT="2 words under its line of 3 — record the cut: lower the line in scripts/budget.txt to 2"
+UNDER_FINDING="AGENTS.md: $UNDER_TEXT [budget/size:under]"
+GONE_TEXT="names docs/adr/x.md, which is no item of the rule text — remove the line"
+expect pass "a check-budget.sh that passes adds no finding" "" \
+  run "$(budgeted budget-passes 'echo "Budget check passed."')" "$(reactive_nuc)"
+expect fail "a line of check-budget.sh is read as a finding" "bash message the table does not know" \
+  run "$(budgeted budget-finding "printf 'Budget check FAILED:\n  - %s\n' $(printf %q "$UNDER_FINDING") >&2; exit 1")" "$(reactive_nuc)"
+expect fail "a check-budget.sh that fails without a finding fails the harness" "check-budget.sh exited 1 without a finding" \
+  run "$(budgeted budget-silent 'exit 1')" "$(reactive_nuc)"
+expect pass "a finding of budget/size maps to the rule by its row" "" \
+  compare "$(bash_out budget-size "$UNDER_FINDING")" 1 "$(raw_nuc_out budget-size "AGENTS.md: budget/size: $UNDER_TEXT [budget/size:under]")" 1
+expect pass "a finding of budget/list maps to the rule with its line" "" \
+  compare "$(bash_out budget-list "scripts/budget.txt:4: $GONE_TEXT [budget/list:gone]")" 1 \
+  "$(raw_nuc_out budget-list "scripts/budget.txt:4: budget/list: $GONE_TEXT [budget/list:gone]")" 1
+expect fail "a finding of budget/list on another line is a difference" "only bash reports: budget/list scripts/budget.txt 4" \
+  compare "$(bash_out budget-line "scripts/budget.txt:4: $GONE_TEXT [budget/list:gone]")" 1 \
+  "$(raw_nuc_out budget-line "scripts/budget.txt:5: budget/list: $GONE_TEXT [budget/list:gone]")" 1
+
+# check-boundary.sh of a tree that has it, from v0.13.1 on: its '  - ' lines are findings, and it
+# fails only with one; its findings map to boundary/core with their line, the call worded as
+# v0.13.1 or as v0.13.2 words it, and compared with nuc's wording.
+# bounded <name> <script body> — a source repository whose check-boundary.sh runs the body.
+bounded() {
+  local src name="$1"
+  src="$(source_repo "$name")"
+  printf '%s\n' '#!/usr/bin/env bash' "$2" > "$src/scripts/check-boundary.sh"
+  git -C "$src" add -A
+  git -C "$src" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m bounded
+  git -C "$src" rev-parse HEAD > "$work/src-$name.commit"
+  corpus "$work/$name.toml" "$name"
+}
+# The ADR the messages cite is the template's, spelled apart so that this file cites none.
+HOST_ADR="$(printf '%s-host-is-an-adapter §5' NUC)"
+HOST_TEXT="the call belongs in the host's subdirectory of scripts/host/ ($HOST_ADR)"
+CLI_TEXT="calls gh, the host's CLI — a core script needs git and bash only; $HOST_TEXT"
+CLI_NEW_TEXT="calls gh, the host's CLI — a core script needs no host; $HOST_TEXT"
+ADAPTER_TEXT="names the adapter's directory .github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ ($HOST_ADR)"
+CLI_FINDING="scripts/lib/x.sh:2: $CLI_TEXT [boundary/core:cli]"
+expect pass "a check-boundary.sh that passes adds no finding" "" \
+  run "$(bounded boundary-passes 'echo "Boundary check passed."')" "$(reactive_nuc)"
+expect fail "a line of check-boundary.sh is read as a finding" "bash message the table does not know" \
+  run "$(bounded boundary-finding "printf 'Boundary check FAILED:\n  - %s\n' $(printf %q "$CLI_FINDING") >&2; exit 1")" "$(reactive_nuc)"
+expect fail "a check-boundary.sh that fails without a finding fails the harness" "check-boundary.sh exited 1 without a finding" \
+  run "$(bounded boundary-silent 'exit 1')" "$(reactive_nuc)"
+expect pass "a finding of boundary/core:cli of v0.13.2 maps to the rule with its line" "" \
+  compare "$(bash_out boundary-cli "scripts/lib/x.sh:2: $CLI_NEW_TEXT [boundary/core:cli]")" 1 \
+  "$(raw_nuc_out boundary-cli "scripts/lib/x.sh:2: boundary/core: $CLI_NEW_TEXT [boundary/core:cli]")" 1
+expect fail "a finding of boundary/core:cli worded as another release is a difference" "only bash reports: boundary/core scripts/lib/x.sh 2" \
+  compare "$(bash_out boundary-old "scripts/lib/x.sh:2: $CLI_NEW_TEXT [boundary/core:cli]")" 1 \
+  "$(raw_nuc_out boundary-old "scripts/lib/x.sh:2: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
+expect pass "a finding of boundary/core:adapter maps to the rule with its line" "" \
+  compare "$(bash_out boundary-adapter "scripts/x.sh:3: $ADAPTER_TEXT [boundary/core:adapter]")" 1 \
+  "$(raw_nuc_out boundary-adapter "scripts/x.sh:3: boundary/core: $ADAPTER_TEXT [boundary/core:adapter]")" 1
+expect fail "a finding of boundary/core on another line is a difference" "only bash reports: boundary/core scripts/lib/x.sh 2" \
+  compare "$(bash_out boundary-line "$CLI_FINDING")" 1 \
+  "$(raw_nuc_out boundary-line "scripts/lib/x.sh:3: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
+
 # The pins of the copied fixture tables (TEST-template-tables-alone): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"

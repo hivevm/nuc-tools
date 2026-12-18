@@ -14,8 +14,9 @@ API-sensors-ported-while-git-only decides:
   last release tag, the oldest first, it prints the field `A derived project acts on` and where it
   came from: the hand-off commit, or without one the merge message.
 
-This ticket adds v0.13.2 to `rules::RELEASES`, since work measures reads `repeats` from that
-release on. Rule load (ticket 18) needs it as well.
+v0.13.2 is in `rules::RELEASES` since ticket 15 (`CORE_NEEDS_NO_HOST`, the release at which
+`check-boundary.sh` rewords `cli`). Work measures reads `repeats` from that release on. Rule load
+(ticket 18) needs it as well.
 
 Both find the hand-off commit with the finder of ticket 09, and name a merge with its
 `merge_name`. Before v0.13.1 both exit 2 with `[sense/<name>:release]`, since their bash asks the
@@ -27,10 +28,9 @@ tags, and the names in `nuc sense`'s list. The gate's table names both in ticket
 
 ## Acceptance criteria
 
-- [ ] Given `rules::RELEASES`, when this ticket lands, then it names v0.13.2, which the
-  work-measures sensor reads first. A tree that says `unreleased` is then placed at v0.13.2 by
-  `nuc sense`, as the gate places it after ticket 21, and the blob-list test of ticket 03 still
-  passes, v0.13.2 being on its list of releases ahead of the blob list.
+- [ ] Given a tree whose README says `unreleased` and a Measures line with `repeats`, when
+  `nuc sense work-measures` runs, then its report carries the repeats, as the bash of v0.13.2
+  reports them.
 - [ ] Given a history with merges whose branches carry hand-off commits with Measures lines, when
   `nuc sense work-measures` runs on v0.13.1 and on v0.13.2, then its report equals the bash's of
   that release, byte for byte.
@@ -47,7 +47,7 @@ tags, and the names in `nuc sense`'s list. The gate's table names both in ticket
 ## Read first
 
 - Touches: `src/sense/work_measures.rs` (new), `src/sense/release_notes.rs` (new), `src/sense.rs`,
-  `src/rules/mod.rs`, `src/shell/sense.rs`, `tests/contract.rs`, `tests/parity/releases.tsv`,
+  `src/shell/sense.rs`, `tests/contract.rs`, `tests/parity/releases.tsv`,
   `tests/parity/sensors.tsv`, `tests/parity/sensor-exits.tsv`, `scripts/lib/sensor-parity.sh`
 - `docs/adr/API-sensors-ported-while-git-only.md`: *Decision* and *Enforcement*
 - The template's `scripts/sensor-work-measures.sh`, `scripts/sensor-release-notes.sh`,

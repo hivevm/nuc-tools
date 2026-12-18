@@ -34,6 +34,14 @@
 //! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
 //! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
 //! stands as decided by the ADR on those refusals.
+//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
+//! and a `nuc.toml` that turns on `budget/list` and `budget/size`, and staged nowhere, since the
+//! bash's tree is not under git; its passing cases stand in the list as the Dev Container table's
+//! do.
+//! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
+//! README, which replaces the README a step writes, and a `nuc.toml` that turns on
+//! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
+//! stand in the list as the Dev Container table's do.
 //! The tree of `plain-rules.txt` gets a `nuc.toml` that turns on no rule and no README, so that the
 //! sensor reports as the newest release `nuc` knows; its step `takeup` copies the `NUC-` ADRs and
 //! `AGENTS.md` of this repository, as the template's self-test copies its own. Every tree
@@ -55,7 +63,7 @@ use std::process::Output;
 use support::{Fixture, stderr, stdout};
 
 /// The copies, by file name under `tests/tables/`.
-const TABLES: [(&str, &str); 6] = [
+const TABLES: [(&str, &str); 8] = [
     (
         "check-docs-record.txt",
         include_str!("tables/check-docs-record.txt"),
@@ -71,6 +79,11 @@ const TABLES: [(&str, &str); 6] = [
     ),
     ("plain-rules.txt", include_str!("tables/plain-rules.txt")),
     ("check-hooks.txt", include_str!("tables/check-hooks.txt")),
+    ("check-budget.txt", include_str!("tables/check-budget.txt")),
+    (
+        "check-boundary.txt",
+        include_str!("tables/check-boundary.txt"),
+    ),
 ];
 const BLOBS: &str = include_str!("tables.blobs");
 const CASES: &str = include_str!("tables.cases");
@@ -1324,6 +1337,89 @@ fn hooks_case(fixture: &Fixture, case: &Case) -> Run {
     Run { output, agrees }
 }
 
+/// `n_words` of the budget table's self-test: <n> words 'w' on one line.
+fn n_words(n: &str) -> String {
+    let n: usize = n.parse().expect("a number of words");
+    format!("{}\n", "w ".repeat(n))
+}
+
+/// One step of the budget table, as `step` of the template's self-test, the words split as
+/// `read -r op arg` and `read -r path n` split them.
+fn budget_step(fixture: &Fixture, step: &str) {
+    let ifs = [' ', '\t', '\n'];
+    let trimmed = step.trim_matches(ifs);
+    let (op, arg) = trimmed.split_once(ifs).unwrap_or((trimmed, ""));
+    let arg = arg.trim_start_matches(ifs);
+    let (path, n) = arg.split_once(ifs).unwrap_or((arg, ""));
+    let n = n.trim_matches(ifs);
+    let list = "scripts/budget.txt";
+    match op {
+        "template" => {
+            fixture.write("TEMPLATE-SETUP.md", "");
+        }
+        "file" => {
+            fixture.write(path, &n_words(n));
+        }
+        "adr" => {
+            let name = path.rsplit('/').next().expect("a name");
+            let five = n_words("5");
+            let text = format!(
+                "# {name}: t\n\n## Context\n{five}\n## Decision\n{}\n## Consequences\n{five}\n\
+                 ## Enforcement\n",
+                n_words(n)
+            );
+            fixture.write(path, &text);
+        }
+        "line" => {
+            let text = read(fixture, list);
+            fixture.write(list, &format!("{text}{arg}\n"));
+        }
+        "nolist" => fs::remove_file(fixture.root().join(list)).expect("removed"),
+        _ => panic!("fixture table: unknown step '{op}'"),
+    }
+}
+
+/// The case of the budget table: an empty `scripts/budget.txt`, its steps, and `nuc check` with
+/// the two rules of the budget check. The template's tree is not under git, so nothing is staged.
+fn budget_case(fixture: &Fixture, case: &Case) -> Run {
+    fixture.write("scripts/budget.txt", "");
+    for step in &case.steps {
+        budget_step(fixture, step);
+    }
+    fixture.write("README.md", STAND_IN_README);
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    let want = if case.pass { 0 } else { 1 };
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
+    Run { output, agrees }
+}
+
+/// The case of the boundary table: its steps, each `line <path> <text>` appending the line to the
+/// file as `step` of the template's self-test splits it, and `nuc check` with `boundary/core`. The
+/// template's tree is not under git, so nothing is staged.
+fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
+    for step in &case.steps {
+        let (op, arg) = step.split_once(' ').unwrap_or((step, ""));
+        assert_eq!(op, "line", "fixture table: unknown step '{op}'");
+        let path = arg.split(' ').next().unwrap_or(arg);
+        let text = arg.strip_prefix(&format!("{path} ")).unwrap_or(arg);
+        let kept = read(fixture, path);
+        fixture.write(path, &format!("{kept}{text}\n"));
+    }
+    fixture.write("README.md", STAND_IN_README);
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    let want = if case.pass { 0 } else { 1 };
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
+    Run { output, agrees }
+}
+
 /// The rules a case turns on.
 fn rules_of(case: &Case) -> Vec<String> {
     let area = match case.table {
@@ -1366,6 +1462,12 @@ fn run(case: &Case, n: usize) -> Run {
     }
     if case.table == "check-hooks.txt" {
         return hooks_case(&fixture, case);
+    }
+    if case.table == "check-budget.txt" {
+        return budget_case(&fixture, case);
+    }
+    if case.table == "check-boundary.txt" {
+        return boundary_case(&fixture, case);
     }
     let mut deleted = String::new();
     match case.table {

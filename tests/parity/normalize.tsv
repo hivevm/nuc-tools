@@ -179,3 +179,18 @@
 ^\.devcontainer/devcontainer\.json: workspaceMount does not target 	devcontainer/mount-path	-
 ^\.devcontainer/devcontainer\.json: adds no Feature 'ghcr\.io/hivevm/features/nuc' — 	devcontainer/nuc	-
 ^\.devcontainer/devcontainer\.json: postStartCommand does not run 'git config 	devcontainer/git-settings	-
+
+# check-budget.sh, from v0.13.1 on: the list of the counts of the rule text, and each count. The
+# list's findings name its line where they name one.
+^scripts/budget\.txt: not found — it holds one line '<count> <item>' per item of the rule text \(	budget/list	line
+^scripts/budget\.txt:[0-9]+: '.*' is no line '<count> <item>'$	budget/list	line
+^scripts/budget\.txt:[0-9]+: names .*, which is no item of the rule text — remove the line$	budget/list	line
+^[^ ]+: no line in scripts/budget\.txt — add '[0-9]+ [^ ]+', and name it in the hand-off$	budget/list	line
+^[^ ]+: [0-9]+ words over its line of [0-9]+ — a rise is the human's to accept: raise the line in scripts/budget\.txt and name it in the hand-off \(	budget/size	-
+^[^ ]+: [0-9]+ words under its line of [0-9]+ — record the cut: lower the line in scripts/budget\.txt to [0-9]+$	budget/size	-
+
+# check-boundary.sh, from v0.13.1 on: a code line of a core script calls the host's CLI or names
+# the adapter's directory, each finding with its line. The message of the call is worded as
+# v0.13.1 or as v0.13.2 words it.
+^[^:]+:[0-9]+: calls gh, the host's CLI — a core script needs (git and bash only|no host); the call belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
+^[^:]+:[0-9]+: names the adapter's directory \.github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line

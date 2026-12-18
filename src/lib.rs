@@ -4,6 +4,7 @@
 pub mod adr;
 pub mod bash;
 pub mod branch;
+pub mod budget;
 pub mod config;
 pub mod devcontainer;
 pub mod finding;

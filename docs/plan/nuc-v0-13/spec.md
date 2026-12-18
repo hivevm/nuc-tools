@@ -151,8 +151,8 @@ ported sensor today, and their verdicts are the bash's.
   tree of v0.13.x runs as bash, which agrees with the runner by construction.
 - **The release constants.** The rules and sensors learn v0.13.0, v0.13.1, and v0.13.2, the
   releases at which a ported check or sensor changed. Each port adds the releases its rule reads,
-  with its row in the table of releases. v0.13.2 comes with the work-measures sensor, which
-  reads `repeats` from that release on, and the rule-load sensor needs it too.
+  with its row in the table of releases. v0.13.2 comes with the boundary check, whose `cli`
+  message changes there, and the work-measures and rule-load sensors read it too.
   - The unit test of the gate's blob list holds the newest release of the blob list no older than
     the last release the rules know. The blob lines of v0.13.x land last, so the first port that
     adds a release relaxes the test. It names v0.13.0 to v0.13.2 as ahead of the blob list and

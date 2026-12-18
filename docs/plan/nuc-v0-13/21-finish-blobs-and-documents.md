@@ -37,7 +37,7 @@ run the rules of v0.12.x in-process on a tree of v0.13.x, which fails open.
   `rules::RELEASES` outside that list. With the lines of v0.13.x in place, this ticket empties the
   list, so the test compares with the last of `RELEASES` again, as before ticket 03. The gate's
   newest release is v0.13.2. The ports added their releases to `RELEASES` already, v0.13.2 by
-  ticket 17; this ticket adds none.
+  ticket 15; this ticket adds none.
 - **The rule-load sensor in the harness.** With the lines of v0.13.2, `nuc sense rule-load` reports
   on the template's tree. The parity harness compares it from here on, as ticket 18 deferred.
 - **The gate scenarios** of ticket 12 run again, now with the ported scripts in-process. Ticket 12

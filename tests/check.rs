@@ -444,6 +444,548 @@ fn check_tables_reads_a_check_s_bytes_as_grep_and_refuses_a_binary_self_test() {
     }
 }
 
+/// The budget rules turned on, on a tree of `release` whose `scripts/budget.txt` is `list`, and
+/// that is the template where `template` holds.
+fn budget_fixture(name: &str, release: &str, template: bool, list: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
+    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project(name, config, &readme);
+    fixture.write("scripts/budget.txt", list);
+    if template {
+        fixture.write("TEMPLATE-SETUP.md", "");
+    }
+    fixture
+}
+
+/// An item over its line and one under it, each with the counts the template's bash of v0.13.1
+/// names on the same tree; a tree of v0.13.0, whose release has no such check, reports nothing.
+#[test]
+fn budget_reports_an_item_over_and_one_under_its_line_from_v0_13_1() {
+    let list = "2 AGENTS.md\n9 .agents/skills/x/\n";
+    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
+        let fixture = budget_fixture("budget-size", release, true, list);
+        fixture
+            .write("AGENTS.md", "a b c\n")
+            .write(".agents/skills/x/SKILL.md", "one\n");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
+        let out = stdout(&output);
+        if want == 0 {
+            assert_eq!(out, "");
+            continue;
+        }
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines.len(), 2, "{out}");
+        assert!(
+            lines[0].starts_with(
+                "AGENTS.md: budget/size: 3 words over its line of 2 — a rise is the human's to \
+                 accept: raise the line in scripts/budget.txt and name it in the hand-off (NUC-"
+            ) && lines[0].ends_with("[budget/size:over]"),
+            "{out}"
+        );
+        assert_eq!(
+            lines[1],
+            ".agents/skills/x/: budget/size: 1 words under its line of 9 — record the cut: lower \
+             the line in scripts/budget.txt to 1 [budget/size:under]"
+        );
+    }
+}
+
+/// A line that names no item: the template reports it, a derived project, without
+/// `TEMPLATE-SETUP.md`, does not; a tree of v0.13.0 reports neither it nor a malformed line.
+#[test]
+fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
+    let list = "3 AGENTS.md\n4 .agents/skills/setup-project/\n4 docs/adr/NUC-gone.md\n";
+    let derived = budget_fixture("budget-derived", "v0.13.1", false, list);
+    derived.write("AGENTS.md", "a b c\n");
+    let output = derived.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    let template = budget_fixture("budget-template", "v0.13.1", true, list);
+    template.write("AGENTS.md", "a b c\n");
+    let output = template.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "scripts/budget.txt:2: budget/list: names .agents/skills/setup-project/, which is no item \
+         of the rule text — remove the line [budget/list:gone]\n\
+         scripts/budget.txt:3: budget/list: names docs/adr/NUC-gone.md, which is no item of the \
+         rule text — remove the line [budget/list:gone]\n"
+    );
+    let old = budget_fixture("budget-v0-13-0", "v0.13.0", true, &format!("{list}bad\n"));
+    old.write("AGENTS.md", "a\n");
+    assert_eq!(code(&old.nuc(&["check"])), Some(0));
+    // The bash of v0.13.0 reads no list, so a list it would not read cannot refuse the run.
+    std::fs::write(old.root().join("scripts/budget.txt"), b"1 AGENTS.md\n\0\n").expect("w");
+    assert_eq!(code(&old.nuc(&["check"])), Some(0));
+}
+
+/// The bytes `wc -w` reads otherwise than Rust's `split_whitespace`: an em dash between spaces, a
+/// control byte, a byte of no UTF-8, a NUL byte, and U+0085 are words or part of one, and a
+/// carriage return, a vertical tab, and a form feed part words, eight words as the template's bash
+/// counts them under `LC_ALL=C`; the byte 0xA0, of U+00A0 and of `à`, parts words as that `wc`
+/// parts them, four words; a NUL byte in the list or in an ADR, which `read` and awk read
+/// otherwise, is not decided.
+#[test]
+fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise() {
+    let fixture = budget_fixture("budget-bytes", "v0.13.1", false, "1 AGENTS.md\n");
+    let agents = fixture.root().join("AGENTS.md");
+    std::fs::write(
+        &agents,
+        b"a \xe2\x80\x94 b\x01c \xff\r\x0bd\x0ce \x00 f\xc2\x85g",
+    )
+    .expect("w");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).starts_with("AGENTS.md: budget/size: 8 words over its line of 1 "),
+        "{}",
+        stdout(&output)
+    );
+    std::fs::write(&agents, "a\u{a0}b voilàx\n").expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).starts_with("AGENTS.md: budget/size: 4 words over its line of 1 "),
+        "{}",
+        stdout(&output)
+    );
+    std::fs::write(&agents, "a\n").expect("written");
+    std::fs::write(
+        fixture.root().join("scripts/budget.txt"),
+        b"1 AGENTS.md\n\0\n",
+    )
+    .expect("w");
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(2));
+    std::fs::write(
+        fixture.root().join("scripts/budget.txt"),
+        b"1 docs/adr/NUC-x.md\n",
+    )
+    .expect("w");
+    fixture.write("docs/adr/NUC-x.md", "");
+    std::fs::write(
+        fixture.root().join("docs/adr/NUC-x.md"),
+        b"# x\n\n## Decision\n\nd\0\n",
+    )
+    .expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert!(stderr(&output).contains("NUL byte"), "{}", stderr(&output));
+}
+
+/// A skill's Markdown files are read as `find` lists them below the skill's directory: one
+/// after the other in the order of their paths, so that a file without a last newline joins its
+/// last word to the next file's first, hidden ones too, and no link below the directory, while
+/// the directory itself is followed where it is a link, as its trailing `/` makes `find` do. The
+/// order is that of the whole paths' bytes, `a.md` before `a/b.md`, so that a file that starts
+/// with a space between two that do not parts its words from the one before alone. A directory of
+/// `.agents/skills/` whose name starts with `.` is no item, and a derived project's ADR no line
+/// names is not read, so its NUL byte refuses nothing; the counts are those the template's bash
+/// names on the same trees.
+#[cfg(unix)]
+#[test]
+fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
+    let list = "1 .agents/skills/a/\n1 .agents/skills/b/\n";
+    let fixture = budget_fixture("budget-skill", "v0.13.1", false, list);
+    fixture
+        .write(".agents/skills/b/a.md", "p")
+        .write(".agents/skills/b/a/b.md", " q")
+        .write(".agents/skills/b/c.md", " t")
+        .write(".agents/skills/.x/SKILL.md", "h i\n")
+        .write("docs/adr/NUC-own.md", "")
+        .write("real/z.md", "w w")
+        .write("real/sub/a.md", "x")
+        .write("real/.h.md", "q q q")
+        .write("real/x.txt", "n o t")
+        .write("real/.hidden/b.md", "h");
+    std::os::unix::fs::symlink("z.md", fixture.root().join("real/link.md")).expect("a link");
+    // Names `find -print0` and `xargs -0` keep whole: a line break in a directory's name and in
+    // the name of a file that is no `*.md`, and on Linux, whose file systems take any bytes,
+    // Latin-1.
+    fixture.write("real/img\nx.png", "n o");
+    std::fs::create_dir(fixture.root().join("real/new\ndir")).expect("a directory");
+    if cfg!(target_os = "linux") {
+        let latin = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"bild\xe4.png");
+        std::fs::write(fixture.root().join("real").join(latin), "n o").expect("written");
+    }
+    std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("skills");
+    std::os::unix::fs::symlink("../../real", fixture.root().join(".agents/skills/a"))
+        .expect("a link");
+    std::fs::write(
+        fixture.root().join("docs/adr/NUC-own.md"),
+        b"# x\n## Decision\nd\0\n",
+    )
+    .expect("written");
+    for template in [false, true] {
+        if template {
+            // A file of `.agents/skills/` is no skill: the bash's `*/` and `-d` take none.
+            fixture
+                .write("TEMPLATE-SETUP.md", "")
+                .write(".agents/skills/README.md", "x\n");
+            std::fs::remove_file(fixture.root().join("docs/adr/NUC-own.md")).expect("removed");
+        }
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        let out = stdout(&output);
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines.len(), 2, "{out}");
+        assert!(
+            lines[0].starts_with(".agents/skills/a/: budget/size: 4 words over its line of 1 "),
+            "{out}"
+        );
+        assert!(
+            lines[1].starts_with(".agents/skills/b/: budget/size: 3 words over its line of 1 "),
+            "{out}"
+        );
+    }
+    // On Linux, a `*.md` file's name and a directory's name that are no UTF-8, which the paths
+    // sorted as text cannot hold, are not decided.
+    if cfg!(target_os = "linux") {
+        let latin = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"\xe4");
+        let real = fixture.root().join("real");
+        let file =
+            real.join(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"\xe4.md"));
+        std::fs::write(&file, "m\n").expect("written");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+        assert!(stderr(&output).contains("no UTF-8"), "{}", stderr(&output));
+        std::fs::remove_file(&file).expect("removed");
+        std::fs::create_dir(real.join(latin)).expect("a directory");
+        std::fs::write(real.join(latin).join("x.md"), "m\n").expect("written");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+        assert!(stderr(&output).contains("no UTF-8"), "{}", stderr(&output));
+    }
+}
+
+/// Without a list the bash counts no item, so an ADR it would count, with a NUL byte that awk
+/// reads otherwise, refuses nothing: the template reports `absent` alone, as its bash does.
+#[test]
+fn budget_reads_no_item_without_a_list() {
+    let fixture = budget_fixture("budget-no-list", "v0.13.1", true, "");
+    std::fs::remove_file(fixture.root().join("scripts/budget.txt")).expect("removed");
+    fixture.write("docs/adr/NUC-x.md", "");
+    std::fs::write(
+        fixture.root().join("docs/adr/NUC-x.md"),
+        b"# x\n## Decision\nd\0\n",
+    )
+    .expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(out.ends_with("[budget/list:absent]\n"), "{out}");
+}
+
+/// A skill linked outside the repository is tested as `-d` tests it, which reads nothing: a derived
+/// project whose list does not name it passes, as its bash does, and one whose list names it,
+/// whose bash reads it there, is not decided.
+#[cfg(unix)]
+#[test]
+fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
+    let outside = Fixture::new("budget-outside-skill");
+    outside.write("shared/SKILL.md", "a b\n");
+    let fixture = budget_fixture("budget-linked-skill", "v0.13.1", false, "1 AGENTS.md\n");
+    fixture.write("AGENTS.md", "x\n");
+    std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("skills");
+    std::os::unix::fs::symlink(
+        outside.root().join("shared"),
+        fixture.root().join(".agents/skills/shared"),
+    )
+    .expect("a link");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    fixture.write(
+        "scripts/budget.txt",
+        "1 AGENTS.md\n1 .agents/skills/shared/\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert!(
+        stderr(&output).contains("outside the repository"),
+        "{}",
+        stderr(&output)
+    );
+    // `AGENTS.md` linked outside is not decided even where no line names it, by the decision of
+    // review 1 of ticket 14: the shell tests it as the other rules test the files they read.
+    fixture.write("scripts/budget.txt", "");
+    std::fs::remove_file(fixture.root().join("AGENTS.md")).expect("removed");
+    outside.write("AGENTS.md", "x\n");
+    std::os::unix::fs::symlink(
+        outside.root().join("AGENTS.md"),
+        fixture.root().join("AGENTS.md"),
+    )
+    .expect("a link");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert!(
+        stderr(&output).contains("outside the repository"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A skill's directory whose name ends in a line break is named as `$(basename "$d")` names it,
+/// the break dropped, and its words are those `find` gives for that name, which no directory has:
+/// 0, as the template's bash reports, and 0 too where that name is a regular file.
+#[cfg(unix)]
+#[test]
+fn budget_names_a_skill_as_basename_names_it() {
+    let fixture = budget_fixture("budget-skill-name", "v0.13.1", true, "");
+    fixture.write(".agents/skills/foo\n/SKILL.md", "a b\n");
+    let want = ".agents/skills/foo/: budget/list: no line in scripts/budget.txt — add '0 \
+                .agents/skills/foo/', and name it in the hand-off [budget/list:missing]\n";
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), want);
+    // Where the cut name is a regular file, `find` reads no directory there either: 0 words.
+    fixture.write(".agents/skills/foo", "x\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), want);
+}
+
+/// `nuc explain budget/size` gives the first sentence of the rule's explanation.
+/// Verifies: G-6
+#[test]
+fn explain_gives_the_reason_of_the_budget_rules() {
+    let fixture = Fixture::new("explain-budget");
+    let output = fixture.nuc(&["explain", "budget/size"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stdout(&output).starts_with(
+            "budget/size: Each item of the template's rule text that a line of scripts/budget.txt \
+             names has the count of words the line records: AGENTS.md"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    let output = fixture.nuc(&["explain", "budget/list"]);
+    assert!(stdout(&output).starts_with("budget/list: The list scripts/budget.txt holds one line"));
+}
+
+/// The boundary rule turned on, on a tree of `release`.
+fn boundary_fixture(name: &str, release: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n";
+    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+    Fixture::project(name, config, &readme)
+}
+
+/// The findings of a run of the boundary rule, each `<file>:<line> <reason>`.
+fn boundary_keys(output: &std::process::Output) -> Vec<String> {
+    stdout(output)
+        .lines()
+        .map(|line| {
+            let (at, rest) = line.split_once(": boundary/core: ").expect("a finding");
+            let reason = rest
+                .rsplit_once("[boundary/core:")
+                .and_then(|(_, key)| key.strip_suffix(']'))
+                .expect("a key");
+            format!("{at} {reason}")
+        })
+        .collect()
+}
+
+/// Each form of a call of `gh` the header of the template's `check-boundary.sh` names, the words
+/// that hold its letters, a comment line, a trailing comment, and the two known gaps of the
+/// quotes, a pattern in a string that matches a call and a ` #` in a string that cuts the line:
+/// the lines and reasons are those the template's bash of v0.13.1 names on the same tree, which
+/// reports the directory named in a core script and not in its self-test. A tree of v0.13.0 reports
+/// nothing.
+#[test]
+fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
+    let script = "gh pr list\n    gh api x\ntrue;gh api x\ntrue && gh api x\necho x |gh api x\n\
+                  body=\"$(gh pr view 1)\"\nx=`gh api y`\n( gh api x )\n{ gh api x;}\n! gh api x\n\
+                  if gh pr view 1;then :;fi\nwhile read -r l;do gh api \"$l\";done\n\
+                  until gh api x;do :;done\nexec gh api x\ncommand gh api x\n\
+                  env A=1 B=2 gh api x\ntime gh api x\necho x |xargs gh api\n\
+                  GH_PAGER= gh api x\nGH=\"${GH:-gh}\"\n: \"${GH:=gh}\"\nGH=\"${GH-gh}\"\n\
+                  GH=gh;\"$GH\" api x\nlocal cli=\"gh\"\nhigh=1;ghost=2\n\
+                  NAME=ghost;branch=gh-pages\ngh-pages -d dist;git push origin gh-pages\n\
+                  # gh pr list reads .github/x\ngit log # then gh pr list on .github/x\n\
+                  grep -E '(^|;)gh ' x\necho 'x;gh api'\necho \"a # b\";gh api x\n\
+                  cat .github/CODEOWNERS\n";
+    let mut want: Vec<String> = (1..=24)
+        .chain([31])
+        .map(|n| format!("scripts/check-x.sh:{n} cli"))
+        .collect();
+    want.push("scripts/check-x.sh:33 adapter".to_owned());
+    for (release, code_want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
+        let fixture = boundary_fixture("boundary-forms", release);
+        fixture
+            .write("scripts/check-x.sh", script)
+            .write("scripts/test-check-x.sh", "cat .github/x\ngh api\n");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(code_want), "{}", stderr(&output));
+        if code_want == 0 {
+            assert_eq!(stdout(&output), "");
+            continue;
+        }
+        assert_eq!(boundary_keys(&output), want);
+        let first = stdout(&output)
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        assert!(
+            first.starts_with(
+                "scripts/check-x.sh:1: boundary/core: calls gh, the host's CLI — a core script \
+                 needs git and bash only; the call belongs in the host's subdirectory of \
+                 scripts/host/ (NUC-"
+            ),
+            "{first}"
+        );
+    }
+}
+
+/// The core scripts are those the bash's globs and `find` list: each `scripts/*.sh`, a link
+/// followed, each file of `scripts/lib/` and `.githooks/`, a hidden one left out, and each regular
+/// file `*.sh` below `.agents/skills/`, hidden ones in, no link taken; never a self-test
+/// `test-*.sh`, a file of a subdirectory of `scripts/`, nor where `.agents/skills` is itself a
+/// link. A last line without a newline is read and a carriage return is a blank, as the
+/// template's bash of v0.13.1 reads them on the same tree.
+#[cfg(unix)]
+#[test]
+fn boundary_reads_the_core_scripts_as_the_bash_lists_them() {
+    let fixture = boundary_fixture("boundary-files", "v0.13.1");
+    let call = "git log\ngh api\n";
+    for path in [
+        "scripts/a.sh",
+        "scripts/test-a.sh",
+        "scripts/.h.sh",
+        "scripts/b.txt",
+        "scripts/lib/x",
+        "scripts/lib/test-x.sh",
+        "scripts/lib/test-x.txt",
+        "scripts/lib/.hidden",
+        "scripts/lib/sub/y.sh",
+        "scripts/lib/a.sh.bak",
+        "scripts/host/github/x.sh",
+        "scripts/fixtures/check-x.sh",
+        "scripts/dir.sh/z.sh",
+        ".githooks/pre-push",
+        ".githooks/test-h.sh",
+        ".agents/skills/s/run.sh",
+        ".agents/skills/s/test-run.sh",
+        ".agents/skills/s/deep/x/y.sh",
+        ".agents/skills/.h/z.sh",
+        ".agents/skills/s/.q.sh",
+        ".agents/skills/s/SKILL.md",
+        ".agents/skills/s/x.SH",
+    ] {
+        fixture.write(path, call);
+    }
+    fixture
+        .write(".githooks/nuc.blobs", ".github/x\n")
+        .write("scripts/c.sh", "x\ngh")
+        .write("scripts/d.sh", "gh\r\n");
+    let link = |target: &str, path: &str| {
+        std::os::unix::fs::symlink(target, fixture.root().join(path)).expect("a link");
+    };
+    link("run.sh", ".agents/skills/s/link.sh");
+    link("s", ".agents/skills/linkdir");
+    link("lib/x", "scripts/l.sh");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let want = [
+        ".agents/skills/.h/z.sh:2 cli",
+        ".agents/skills/s/.q.sh:2 cli",
+        ".agents/skills/s/deep/x/y.sh:2 cli",
+        ".agents/skills/s/run.sh:2 cli",
+        ".githooks/nuc.blobs:1 adapter",
+        ".githooks/pre-push:2 cli",
+        "scripts/a.sh:2 cli",
+        "scripts/c.sh:2 cli",
+        "scripts/d.sh:1 cli",
+        "scripts/l.sh:2 cli",
+        "scripts/lib/a.sh.bak:2 cli",
+        "scripts/lib/test-x.txt:2 cli",
+        "scripts/lib/x:2 cli",
+    ];
+    assert_eq!(boundary_keys(&output), want);
+    // `.agents/skills` a link: `-d` follows it, and `find` lists the link alone.
+    let other = boundary_fixture("boundary-skills-link", "v0.13.1");
+    other.write("real/skills/s/a.sh", "gh\n");
+    std::fs::create_dir_all(other.root().join(".agents")).expect(".agents");
+    std::os::unix::fs::symlink("../real/skills", other.root().join(".agents/skills"))
+        .expect("a link");
+    let output = other.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// What the bash reads otherwise than `nuc` can is not decided: a core script with a NUL byte and
+/// `gh`, which grep reads as binary and reports by its version; a core script whose name holds a
+/// line break, which the bash's list of paths splits, or, on Linux, is no UTF-8; and a core script
+/// linked outside the repository. A NUL byte in a file without `gh` or the directory refuses
+/// nothing, and a tree of v0.13.0, whose bash reads no core script, refuses none of them.
+#[cfg(unix)]
+#[test]
+fn boundary_does_not_decide_what_the_bash_reads_otherwise() {
+    /// What a case writes into its fixture.
+    type Make<'a> = dyn Fn(&Fixture) + 'a;
+    let outside = Fixture::new("boundary-outside");
+    outside.write("x.sh", "git log\n");
+    let refused = |name: &str, release: &str, make: &dyn Fn(&Fixture)| {
+        let fixture = boundary_fixture(name, release);
+        make(&fixture);
+        fixture.nuc(&["check"])
+    };
+    let nul = |f: &Fixture| {
+        std::fs::create_dir_all(f.root().join("scripts")).expect("scripts");
+        std::fs::write(f.root().join("scripts/a.sh"), b"gh api\n\0\n").expect("written");
+    };
+    let quiet = |f: &Fixture| {
+        std::fs::create_dir_all(f.root().join("scripts")).expect("scripts");
+        std::fs::write(f.root().join("scripts/a.sh"), b"git log\n\0\n").expect("written");
+    };
+    let broken = |f: &Fixture| {
+        f.write("scripts/a\nb.sh", "git log\n");
+    };
+    let linked = |f: &Fixture| {
+        std::fs::create_dir_all(f.root().join("scripts")).expect("scripts");
+        std::os::unix::fs::symlink(outside.root().join("x.sh"), f.root().join("scripts/o.sh"))
+            .expect("a link");
+    };
+    let latin = |f: &Fixture| {
+        let name = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"\xe4.sh");
+        std::fs::create_dir_all(f.root().join("scripts")).expect("scripts");
+        std::fs::write(f.root().join("scripts").join(name), "git log\n").expect("written");
+    };
+    let mut cases: Vec<(&str, &Make<'_>, &str)> = vec![
+        ("boundary-nul", &nul, "holds a NUL byte"),
+        ("boundary-break", &broken, "holds a line break"),
+        ("boundary-linked", &linked, "outside the repository"),
+    ];
+    if cfg!(target_os = "linux") {
+        cases.push(("boundary-latin", &latin, "no UTF-8"));
+    }
+    for (name, make, why) in cases {
+        let output = refused(name, "v0.13.1", make);
+        assert_eq!(code(&output), Some(2), "{name}: {}", stdout(&output));
+        assert!(stderr(&output).contains(why), "{name}: {}", stderr(&output));
+        let output = refused(&format!("{name}-old"), "v0.13.0", make);
+        assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
+    }
+    let output = refused("boundary-quiet", "v0.13.1", &quiet);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
+/// `nuc explain boundary/core` gives the first sentence of the rule's explanation.
+/// Verifies: G-6
+#[test]
+fn explain_gives_the_reason_of_the_boundary_rule() {
+    let fixture = Fixture::new("explain-boundary");
+    let output = fixture.nuc(&["explain", "boundary/core"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stdout(&output).starts_with(
+            "boundary/core: No code line of a core script calls gh, the host's CLI, or names the \
+             adapter's directory .github/"
+        ),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// `nuc explain docs/check-tables` gives the first sentence of the rule's explanation.
 /// Verifies: G-6
 #[test]

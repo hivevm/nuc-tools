@@ -1,6 +1,9 @@
 # Every rule ID nuc has had, read by tests/contract.rs (G-6). An ID stays once listed: nuc.toml
 # files name it, so no rule is renamed or dropped while a project may still turn it on.
 
+boundary/core
+budget/list
+budget/size
 checks/declared
 devcontainer/definition
 devcontainer/git-settings

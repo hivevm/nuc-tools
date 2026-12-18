@@ -2463,7 +2463,12 @@ v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
     /// `docs/plan/nuc-v0-13/21-finish-blobs-and-documents.md` adds their entries and empties the
     /// list, and each ticket that ports a new rule of v0.13.x before it adds the rule here. A rule
     /// the table named before stays held, whatever release its bash changed at.
-    const COMING: &[&str] = &["docs/check-tables"];
+    const COMING: &[&str] = &[
+        "docs/check-tables",
+        "budget/list",
+        "budget/size",
+        "boundary/core",
+    ];
 
     /// Why the blob list, whose newest release is `newest`, lags the rules that know `releases`:
     /// it is older than the last of them that [`AHEAD`] does not name; none where it is not.

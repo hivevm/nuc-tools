@@ -267,8 +267,17 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if needs(Input::Skills) {
         inputs.skills = tree.read_skills()?;
     }
+    let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
+    // The bash holds the rule text to its budget from v0.13.1 on, the template's every item.
+    if needs(Input::Budget) && carries_since(carried.as_ref(), rules::RULE_TEXT_BUDGET) {
+        inputs.budget = tree.read_budget(setup_file)?;
+    }
+    // The bash holds the core scripts apart from the host from v0.13.1 on.
+    if needs(Input::CoreScripts) && carries_since(carried.as_ref(), rules::CORE_BOUNDARY) {
+        inputs.core_scripts = tree.read_core_scripts()?;
+    }
     if needs(Input::SetupFile) {
-        inputs.setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
+        inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
         let every = carries_since(carried.as_ref(), rules::CHECK_TABLES);

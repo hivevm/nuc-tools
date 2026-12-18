@@ -56,6 +56,9 @@ devcontainer/settings	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part o
 devcontainer/mount-path	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
 devcontainer/nuc	scripts/check-devcontainer.sh	-	v0.12.0
 devcontainer/git-settings	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
+budget/list	scripts/check-budget.sh	-	v0.13.1
+budget/size	scripts/check-budget.sh	-	v0.13.1
+boundary/core	scripts/check-boundary.sh	-	v0.13.1,v0.13.2
 sense/revision-due	scripts/sensor-revision-due.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
 sense/tests-kept	scripts/sensor-tests-kept.sh	-	v0.12.1,v0.13.1	v0.12.1,v0.13.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root, and adds to scripts/lib/git.sh find_handoff and merge_name, which the sensor does not call; neither leaves the report other than it was
 sense/backlog	scripts/sensor-backlog.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root; neither leaves the report other than it was
