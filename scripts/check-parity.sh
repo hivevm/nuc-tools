@@ -118,6 +118,14 @@
 # before any comparison runs, so that a malformed table fails each. --take-ups runs the replay
 # alone.
 #
+# Each part a run makes ends, where it passes, in a line that names its seconds, '(<n> s)' before
+# its last period: the preparation, from the harness's start until the trees are ready, the pins
+# of the blob lists, the rules on each tree and its variants, the releases a check changed at, the
+# sensor scenarios, the branch scenarios, the gate scenarios, the hook scenarios, and the take-ups.
+# A shard names those it runs, the comparisons only where it holds one, and the parts that read
+# all the template's trees only in the last shard; the line that passes the run names its seconds.
+# The sensors a comparison runs on its tree or variant are part of that comparison's seconds.
+#
 # The tree of the corpus runs its own bash scripts: the corpus is pinned by commit, and a pull
 # request that moves a pin is reviewed like code. nuc is built from the working tree by
 # 'cargo build --locked'; the harness is a test of the build, as scripts/check-build.sh is
@@ -1001,6 +1009,10 @@ for entry in "${repositories[@]}"; do
 
   ready["$name"]=1
 done
+# The preparation ends here: the tables read, nuc at hand, built where --nuc names none, and the
+# trees of the corpus fetched and reset; the seconds count from the harness's start. As each part,
+# it names them only where it passed: no tree failed, and no variant names a tree the corpus lacks.
+((failed)) || echo "Parity check: the preparation — the tables read, nuc at hand, and the ${#trees[@]} trees of the corpus ready ($SECONDS s)."
 # A gate scenario that names a tree the corpus has no template tree of, reported by every shard.
 template_names=()
 for tree in "${template_trees[@]}"; do template_names+=("$(basename "${tree#* }")"); done
@@ -1087,6 +1099,7 @@ check_blobs() {
       fi
       exit 2
     fi
+    pins=$((pins + 1))
     if [[ -z "$template_url" ]]; then
       echo "Parity check: $list — no tree of the template in the corpus to read $release from" >&2
       failed=1
@@ -1170,11 +1183,16 @@ check_blobs() {
     fi
   done < "$list"
 }
+# Each part below ends, where it passes, in a line that names its seconds; the failures of the
+# parts before it are kept aside meanwhile, so that its own alone decide whether it passed.
 if ((whole)); then
+  start="$SECONDS" before="$failed" failed=0 pins=0
   check_blobs "$TABLE_BLOBS" scripts/fixtures
   check_blobs "$PASS_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
   check_blobs "$GATE_HOST_BLOBS" scripts sources
+  ((failed)) || echo "Parity check: the pins of the blob lists — $pins pin(s), each the blob the tag of its release holds ($((SECONDS - start)) s)."
+  failed=$((failed | before))
 fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant
@@ -1281,6 +1299,7 @@ done
 # A variant is measured against its tree's own bash output, so the shard compares every tree as
 # pinned that one of its variants is for; it reports that comparison only where it is its own, so
 # that the shards together report each one once.
+start="$SECONDS" before="$failed" failed=0
 for tree in "${trees[@]}"; do
   read -r name commit dir <<< "$tree"
   [[ -v needed["$name"] ]] && spawn "unit-$name" run_pair "$name at ${commit:0:12}" "$dir" "$work/$name"
@@ -1299,9 +1318,15 @@ for unit in "${mine[@]}"; do
 done
 wait
 for unit in "${units[@]}"; do report "$unit"; done
+# A shard that holds no comparison ran none, and names none.
+if ((${#mine[@]} && !failed)); then
+  echo "Parity check: the rules on each tree and its variants — ${#mine[@]} comparison(s), each the same from bash and nuc ($((SECONDS - start)) s)."
+fi
+failed=$((failed | before))
 
 # The releases at which each rule's bash check changed, across the template's trees in order.
 if ((whole && ${#template_trees[@]} >= 2)); then
+  start="$SECONDS" before="$failed" failed=0
   mapfile -t template_trees < <(printf '%s\n' "${template_trees[@]}" | sort -V -k1,1)
   template_releases=()
   for tree in "${template_trees[@]}"; do template_releases+=("${tree%% *}"); done
@@ -1402,6 +1427,8 @@ if ((whole && ${#template_trees[@]} >= 2)); then
       failed=1
     fi
   done
+  ((failed)) || echo "Parity check: the releases a check changed at — ${#release_rows[@]} row(s), each as ${RELEASES#"$ROOT/"} says ($((SECONDS - start)) s)."
+  failed=$((failed | before))
 fi
 
 tree_dirs=()
@@ -1441,4 +1468,4 @@ if ((failed)); then
 fi
 slice=""
 ((shard_n > 1)) && slice=", shard $shard: ${#mine[@]} of the $count comparisons"
-echo "Parity check passed (${#repositories[@]} repositories$slice, ${#variant_names[@]} variants, rules: ${ported:-none})."
+echo "Parity check passed (${#repositories[@]} repositories$slice, ${#variant_names[@]} variants, rules: ${ported:-none}; $SECONDS s)."

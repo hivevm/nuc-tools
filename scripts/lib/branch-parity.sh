@@ -203,7 +203,7 @@ branch_scenario() {
 # script. Up to BRANCH_JOBS run at once, one by default, each into files of its own; their outputs
 # follow in the order of the trees and the rows, whatever order they end in.
 branch_scenarios() {
-  local nuc="$1" work="$2" tree i script since release k=0 j rc=0 n=0 code
+  local nuc="$1" work="$2" tree i script since release k=0 j rc=0 n=0 code start="$SECONDS"
   local dir="$work/branch-scenarios" max="${BRANCH_JOBS:-1}"
   [[ "$max" =~ ^[1-9][0-9]*$ ]] || max=1
   shift 2
@@ -237,6 +237,6 @@ branch_scenarios() {
     [[ "$code" == 0 ]] || rc=1
     rm -f "$dir/$j.log" "$dir/$j.err" "$dir/$j.rc"
   done
-  ((rc)) || echo "Parity check: the branch scenarios — $n run(s), the same state from bash and nuc."
+  ((rc)) || echo "Parity check: the branch scenarios — $n run(s), the same state from bash and nuc ($((SECONDS - start)) s)."
   return "$rc"
 }
