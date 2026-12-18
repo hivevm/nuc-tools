@@ -272,6 +272,56 @@ read. `nuc gate` holds each declared check to it whatever
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
   ([API-reads-outside-without-repo-links](docs/adr/API-reads-outside-without-repo-links.md)).
+- `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
+  <path>]` port the template's git workflow scripts of the tree's release, from v0.11.0 on, and
+  change the repository as they do
+  ([API-branch-commands-keep-remote-hooks](docs/adr/API-branch-commands-keep-remote-hooks.md)).
+  `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
+  fixup or a merge commit `origin/main` lacks, rebases the branch onto `origin/main`, and names the
+  push and the step that marks the pull request ready. `drop` ports
+  `scripts/drop-merged-branch.sh`: it fetches `origin`, refuses unless `origin/main` has the
+  branch's head, switches to `main`, fast-forwards it to `origin/main`, deletes the branch, and
+  names the deletion of the remote's. `claim` ports the work-tickets skill's `claim.sh`: it claims
+  the ticket by its branch `ticket/<spec>/<NN>-<slug>`, created at `main`, or with a remote first
+  there, by an empty commit on the remote's `main` pushed under a lease that lets it through only
+  while the branch does not exist there. Each takes `--repo <path>` in place of the script's
+  `--root`, which it refuses. It writes on the standard output what its script prints there, byte
+  for byte, and its refusals on the standard error. It runs no hook of the repository; the claim's
+  push, the one push, passes `--no-verify`, `--no-follow-tags`, and `--no-recurse-submodules`, and
+  the remote's hooks run on it as on the bash's push. It exits 0 where it is done, and 1 where it
+  refuses as its script does or a step stops, as a rebase on a conflict, with no key; the first
+  line `nuc` writes on the standard error then opens with the script's label. `nuc branch claim`
+  exits 2 where another session claimed the ticket first, with no key, its last line opening with
+  `claim:`. Every other exit 2 is `nuc`'s own, its first line opening with `nuc:`. A refusal
+  during the run ends in a key `[branch/<name>:<reason>]`: `release`, a tree whose release has
+  no script the subcommand acts as, as one before v0.11.0; `transport` and `git` for each;
+  `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
+  `identity` and `sign` for `ready` and `claim`. A usage error, a refusal before the run, as
+  outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
+  standard output that cannot be written carry no `branch/` key. Outside a git working tree,
+  `claim` exits 2 where its script exits 1
+  ([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)). A repository keeps
+  the bash scripts where `nuc branch` refuses
+  ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
+  [SEC-branch-merges-through-own-driver](docs/adr/SEC-branch-merges-through-own-driver.md)):
+  - a remote whose URL is of a scheme other than `https`, `ssh`, and `file` (`transport`);
+  - a remote reached through a remote helper or a `remote.<name>.vcs`, a remote whose URL a file
+    under `.git/remotes/` or `.git/branches/` gives, and a URL a rewrite of any scope turns into
+    another (`transport`);
+  - a clone whose own configuration names a credential helper, an SSH command or `ssh.variant`,
+    an upload or receive pack, a protocol it allows, a proxy, or a key under `http.`, as a clone
+    that `actions/checkout` made does with `http.<url>.extraheader` (`transport`);
+  - for the claim's push: a `pushurl`, a second `url`, or a `pushInsteadOf`, which would send the
+    push elsewhere than the fetch (`transport`);
+  - a committer git does not know (`identity`), and a signing program the clone's own
+    configuration names, for `claim` only where `push.gpgSign` asks for a signed push (`sign`);
+  - a merge driver other than the template's ADR-index driver on a path the rebase may merge
+    (`driver`);
+  - a path the command would write under an active filter (`filter`), a filter or a diff driver
+    the caller's environment names (`environment`), and a checked-out submodule (`submodule`);
+  - a git before 2.43.0, which cannot read the attributes of a step from one commit (`filter` for
+    `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
+    refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
