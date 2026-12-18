@@ -42,8 +42,8 @@ tests of the original reached.
 - ARCH-rules-hooks-plans-with-findings, ARCH-rules-git-gate-runs-bash,
   TEST-template-tables-alone, TEST-parity-corpus-from-v0-11
 - `docs/CONVENTIONS.md`: *A port copies the bash, quirks included*
-- The open ticket `docs/plan/revision-2026-12-15/01-one-reading-of-the-steps-of-checks-yml.md`
-  reads the steps of `checks.yml` for `checks/declared`. It reads by columns and differs from the
+- The reading `nuc::rules::checks_declared::read` of `checks.yml` for `checks/declared` (ticket 01
+  of the revision of 2026-12-15) reads its jobs and steps. It reads by columns and differs from the
   bash's awk pass, so it stays apart; the session names in the hand-off whether the two can share.
 
 ## Blocked by

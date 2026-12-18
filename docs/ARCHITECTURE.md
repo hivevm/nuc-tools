@@ -552,7 +552,8 @@ golden path and the test pattern an agent copies from are named here.
   template's ADR this repository's record lacks, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `build`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).
+  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)); it reads
+  the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.
 
