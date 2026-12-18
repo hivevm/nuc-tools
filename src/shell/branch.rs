@@ -52,14 +52,14 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         return Err(super::usage());
     };
     let carried = super::template_release(&tree.root)?;
-    branch::release(command, carried).map_err(|refusal| refusal.to_string())?;
+    let release = branch::release(command, carried).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
-        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo, release),
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {

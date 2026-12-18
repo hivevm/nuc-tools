@@ -613,8 +613,10 @@ fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit 
 lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses
 a merge driver other than the template's ADR-index driver, a signer the clone names, and a
 committer git does not know. Each step that writes the working tree reads its attributes from
-`origin/main` and runs no filter driver. The shell prints the lines the core returns, the push
-`ready` names among them; it pushes nothing and keeps no state.
+`origin/main` and runs no filter driver. The rebase keeps a commit that starts empty, as the
+hand-off of v0.13.1 is. The shell prints the lines the core returns, the push `ready` names among
+them, and the step that marks the pull request ready, in the words of the tree's release:
+`gh pr ready` before v0.13.1, the host's step from it. It pushes nothing and keeps no state.
 
 `nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 2
 where the ticket's branch exists here: another session was first. Without a remote it creates the

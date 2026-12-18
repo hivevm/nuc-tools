@@ -6347,6 +6347,83 @@ fn branch_ready_refuses_without_a_committer() {
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
 
+/// The last line names the step that marks the pull request ready as the readiness script of the
+/// tree's release words it: `gh pr ready` up to v0.13.0, the host's step from v0.13.1 on. Each
+/// line is the one the template's `scripts/ready-for-main.sh` of that release prints on the same
+/// fixture.
+/// Verifies: API-branch-commands-keep-remote-hooks
+#[test]
+fn branch_ready_names_the_step_of_the_trees_release() {
+    let host = "mark the pull request ready for review on the host";
+    for (release, mark) in [
+        ("v0.13.0", "gh pr ready"),
+        ("v0.13.1", host),
+        ("v0.13.2", host),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let diverged =
+            support::branch::Diverged::new(&format!("branch-ready-step-{release}"), &readme, false);
+        let output = diverged.checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
+        assert_eq!(
+            stdout(&output),
+            format!(
+                "ready-for-main: feat/work is rebased onto origin/main.\n\
+                 ready-for-main: ready. Next, on instruction: review the rebased branch at its \
+                 head (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin \
+                 feat/work, then {mark}.\n"
+            ),
+            "{release}"
+        );
+    }
+}
+
+/// A branch whose head is the empty hand-off commit of v0.13.1 keeps it at its head through the
+/// rebase onto a moved `origin/main`, as the readiness script's `git rebase` keeps a commit that
+/// starts empty: its message and its trailers stay, and it changes no path.
+/// Verifies: API-branch-commands-keep-remote-hooks
+#[test]
+fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
+    let diverged = support::branch::Diverged::new(
+        "branch-ready-hand-off",
+        "# Fixture\n\n- **Template release:** v0.13.1\n",
+        false,
+    );
+    let checkout = &diverged.checkout;
+    let rev = |rev: &str| {
+        String::from_utf8(checkout.git(&["rev-parse", rev]).stdout)
+            .expect("UTF-8")
+            .trim()
+            .to_owned()
+    };
+    let message = format!(
+        "chore: hand-off\n\nReviewed-tree: {}\nReviewed-base: {}",
+        rev("HEAD^{tree}"),
+        rev("HEAD~1")
+    );
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+    let body = |rev: &str| checkout.git(&["log", "-1", "--format=%B", rev]).stdout;
+    let before = body("HEAD");
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("feat/work is rebased onto origin/main."),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(body("HEAD"), before, "the head is not the hand-off commit");
+    assert_eq!(
+        rev("HEAD^{tree}"),
+        rev("HEAD~1^{tree}"),
+        "the hand-off changes a path"
+    );
+    assert_eq!(
+        rev("HEAD~2"),
+        rev("origin/main"),
+        "the branch is not on origin/main"
+    );
+}
+
 /// The template release a README's release value places `nuc gate` at, for the blobs of its
 /// scripts: the release it names, or the newest `nuc` knows for `unreleased`.
 fn gate_release(release: &str) -> nuc::config::Version {
