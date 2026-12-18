@@ -362,47 +362,53 @@ expect fail "a place that only begins as '@adr' is refused" "is not 'pattern<TAB
   env PARITY_TABLE="$work/bad-adr.tsv" bash "$HARNESS" --compare "$(bash_out bad-adr)" 0 "$(nuc_out bad-adr)" 0
 
 # The two scripts' outputs read as one: a finding of check-traceability.sh beside a passing
-# check-docs.sh is understood and compared.
-UNCITED="ADR-0001 is accepted but no test cites it — add a 'Verifies' marker"
-UNCITED_ID="${UNCITED%% *}"
-UNCITED_KEY="${UNCITED_ID#ADR-}"
+# check-docs.sh is understood and compared. The identifiers are assembled, so that this file cites
+# no ADR of its own.
+UNCITED_ID="$(printf '%s-%s' SEC a-rule)"
+UNCITED="$UNCITED_ID is accepted but no test cites it — add a 'Verifies' marker"
 printf '%s\n' "Documentation checks passed." "Traceability check FAILED:" "  - $UNCITED" > "$work/joined.bash"
 expect pass "the outputs of both scripts are understood" "" \
-  compare "$work/joined.bash" 1 "$(nuc_out joined "docs/adr/${UNCITED_KEY}-a.md: traceability/coverage: $UNCITED")" 1
+  compare "$work/joined.bash" 1 "$(nuc_out joined "docs/adr/$UNCITED_ID.md: traceability/coverage: $UNCITED")" 1
 
-# A place '@adr' names the file of the ADR the message opens with, compared by its key. The
-# identifiers are taken from the message and assembled, so that this file cites no ADR of its own.
-expect fail "an ADR's finding at the file of another ADR is a difference" "only bash reports: traceability/coverage docs/adr/$UNCITED_KEY" \
-  compare "$work/joined.bash" 1 "$(nuc_out adr-other "docs/adr/9999-b.md: traceability/coverage: $UNCITED")" 1
+# A place '@adr' names the file of the ADR the message opens with, docs/adr/<CAT>-<slug>, to which
+# nuc's file is cut.
+expect fail "an ADR's finding at the file of another ADR is a difference" "only bash reports: traceability/coverage docs/adr/$UNCITED_ID" \
+  compare "$work/joined.bash" 1 "$(nuc_out adr-other "docs/adr/$(printf '%s-%s' SEC b-rule).md: traceability/coverage: $UNCITED")" 1
 expect fail "an ADR's finding at the directory is a difference" "only nuc reports: traceability/coverage docs/adr" \
   compare "$work/joined.bash" 1 "$(nuc_out adr-dir "docs/adr: traceability/coverage: $UNCITED")" 1
-DRAFT="$(printf '%s-%s' ADR draft-a-b)"
-printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$DRAFT}" > "$work/draft.bash"
-expect pass "a draft's finding names the draft's file" "" \
-  compare "$work/draft.bash" 1 "$(nuc_out adr-draft "docs/adr/draft-a-b.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$DRAFT}")" 1
 # A slug the citations cannot name, with capitals or '_', is compared whole.
-ODD="$(printf '%s-%s' ADR draft-Odd_b)"
+ODD="$(printf '%s-%s' SEC Odd_b)"
 printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$ODD}" > "$work/odd.bash"
-expect pass "a draft's slug with capitals and '_' names its file" "" \
-  compare "$work/odd.bash" 1 "$(nuc_out adr-odd "docs/adr/draft-Odd_b.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
-expect fail "a draft's finding at a shorter slug is a difference" "only bash reports: traceability/coverage docs/adr/draft-Odd_b" \
-  compare "$work/odd.bash" 1 "$(nuc_out adr-short "docs/adr/draft-Odd.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+expect pass "a slug with capitals and '_' names its file" "" \
+  compare "$work/odd.bash" 1 "$(nuc_out adr-odd "docs/adr/$ODD.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+expect fail "a finding at a shorter slug is a difference" "only bash reports: traceability/coverage docs/adr/$ODD" \
+  compare "$work/odd.bash" 1 "$(nuc_out adr-short "docs/adr/${ODD%_b}.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+# A numbered ADR, which no release from v0.11.0 on names, has no key the cut gives: the bash's
+# 'ADR-0001' and nuc's docs/adr/0001-a.md differ.
+NUMBERED="$(printf '%s-%s' ADR 0001)"
+printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$NUMBERED}" > "$work/numbered.bash"
+expect fail "a numbered ADR's finding is a difference" "only bash reports: traceability/coverage docs/adr/$NUMBERED" \
+  compare "$work/numbered.bash" 1 "$(nuc_out adr-numbered "docs/adr/0001-a.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$NUMBERED}")" 1
+# A category 'ADR' is a category as any other: its name is the key, not cut to what follows it.
+OF_ADR="$(printf '%s-%s' ADR a-rule)"
+printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$OF_ADR}" > "$work/of-adr.bash"
+expect pass "an ADR of the category 'ADR' names its file" "" \
+  compare "$work/of-adr.bash" 1 "$(nuc_out adr-of-adr "docs/adr/$OF_ADR.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$OF_ADR}")" 1
 # Another finding of the rule, whose text the row does not match, keeps its whole file.
-EXEMPT="docs/adr/${UNCITED_KEY}-a.md: 'Not mechanically decidable' declared without a reason — the paragraph has to say why no test can decide it"
+EXEMPT="docs/adr/$UNCITED_ID.md: 'Not mechanically decidable' declared without a reason — the paragraph has to say why no test can decide it"
 printf '%s\n' "Traceability check FAILED:" "  - $EXEMPT" > "$work/exempt.bash"
 expect pass "a finding the '@adr' row does not match keeps its file" "" \
-  compare "$work/exempt.bash" 1 "$(nuc_out adr-exempt "docs/adr/${UNCITED_KEY}-a.md: traceability/coverage: ${EXEMPT#*: }")" 1
+  compare "$work/exempt.bash" 1 "$(nuc_out adr-exempt "docs/adr/$UNCITED_ID.md: traceability/coverage: ${EXEMPT#*: }")" 1
 
-# From v0.9.1 on the bash ends a message in its key too, whose rule ID is the one of its release.
-# Its reason is compared with nuc's; its rule ID, which an earlier release names otherwise, is not.
+# The bash ends a message in its key too, whose rule ID is the one of its release. Its reason is
+# compared with nuc's; its rule ID, which another release may name otherwise, is not.
 expect pass "a bash message's own key is no part of its wording" "" \
   compare "$(bash_out keyed-bash "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-bash "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]")" 1
-expect pass "a bash key of another rule ID, as an earlier release names it, is left out as well" "" \
+expect pass "a bash key of another rule ID, as another release may name it, is left out as well" "" \
   compare "$(bash_out keyed-old "$MALFORMED [docs/template-version:version]")" 1 \
   "$(nuc_out keyed-old "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]")" 1
-# A message the bash writes without its key, as v0.9.1 writes one of the traceability, has no
-# reason to compare.
+# A message the bash writes without its key has no reason to compare.
 expect pass "a bash message without a key among keyed ones compares no reason" "" \
   compare "$(bash_out keyed-some "$MALFORMED [docs/template-release:version]" "$MISSING")" 1 \
   "$(nuc_out keyed-some "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]" \
@@ -1886,7 +1892,7 @@ git -C "$work/src-tpl-same" -c user.name=F -c user.email=f@example.invalid -c co
 git -C "$work/src-tpl-same" rev-parse HEAD > "$work/src-tpl-same.commit"
 expect pass "a change of its comments alone is no change" "" \
   run_releases "$(corpus "$work/tpl-reworded.toml" tpl-old tpl-same)" "$(releases "$work/r-reworded.tsv" -)"
-# From v0.9.0 on the head of a function ends in a comment that names its check.
+# The head of a function may end in a comment that names its check.
 source_repo tpl-headed "- **Template release:** v0.12.0" > /dev/null
 printf '# Setup\n' > "$work/src-tpl-headed/TEMPLATE-SETUP.md"
 printf '%s\n' 'check_template_release() {  # check 14' '  : one' '}' >> "$work/src-tpl-headed/scripts/check-docs.sh"

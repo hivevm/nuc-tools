@@ -116,11 +116,11 @@
 ^docs/adr/.+: 'Not mechanically decidable' declared without a reason — 	traceability/coverage	-
 ^[A-Za-z]+-[^ ]+ is accepted but no test cites it — 	traceability/coverage	-	@adr
 
-# check-traceability.sh, part 4 of v0.9.0 on: the self-tests of the sensors.
+# check-traceability.sh, part 4: the self-tests of the sensors.
 ^NUC-checks-are-bash, which the self-test of each sensor cites, is not in docs/adr/$	traceability/sensor-tests	-	=docs/adr/NUC-checks-are-bash.md
 ^scripts/[^ ]+ (has no self-test |does not cite NUC-checks-are-bash — )	traceability/sensor-tests	-	@word
 
-# check-docs.sh of v0.9.0 on: the identifiers of the record, the fixed base, and the roles.
+# check-docs.sh: the identifiers of the record, the fixed base, and the roles.
 ^[^ :]+: a numbered ADR, a form no check reads — 	docs/adr-identifiers	-	+docs/adr/
 ^[^ :]+: the identifier is not '<CAT>-<slug>': 	docs/adr-identifiers	-	+docs/adr/
 ^[^ :]+: the category [A-Z]+ is neither fixed nor in the category list of docs/adr/README\.md$	docs/adr-identifiers	-	+docs/adr/
@@ -137,10 +137,10 @@
 ^docs/adr/: ([0-9]+ accepted ADRs fill|no accepted ADR fills) the role 	docs/template-identity	-
 ^\.github/ISSUE_TEMPLATE/template-finding\.md: the template's form for findings about itself is still here; 	docs/template-identity	-
 
-# check-docs.sh of v0.10.0 on: no file of the template opens an issue on its own.
+# check-docs.sh: no file of the template opens an issue on its own.
 ^[^:]+:[0-9]+: opens an issue on its own \((cli|api|graphql|http|script)\) — 	docs/opens-no-issue	line
 
-# check-shell.sh of v0.10.0 on: the mode of a script, the one rule of it nuc ports; the rules that
+# check-shell.sh: the mode of a script, the one rule of it nuc ports; the rules that
 # run the project's scripts are left to the bash (ARCH-rules-git-gate-runs-bash).
 ^[^ ].*: is tracked with mode [0-9]+, not 100755 \(NUC-checks-are-bash §9\), so a direct call is refused — 	shell/mode	-
 ^[^ ].*: sources the bash floor and does not stop below bash 4\.4 with its name 	-	-
@@ -163,9 +163,8 @@
 ^nuc\.toml: its minimum .* is older than nuc-tools v.*, the release of the hooks — 	hooks/toml	-
 ^nuc\.toml: its rules do not name '.*' — 	hooks/toml	-
 
-# check-devcontainer.sh, every release from v0.5.0 on: the Dev Container
-# (NUC-container-hides-host-daemon, the numbered ADR 4 of the template before v0.9.0;
-# NUC-hooks-run-nuc §4).
+# check-devcontainer.sh, which every release from v0.11.0 on has: the Dev Container
+# (NUC-container-hides-host-daemon; NUC-hooks-run-nuc §4).
 ^\.devcontainer/devcontainer\.json: not found — 	devcontainer/definition	-
 ^\.devcontainer/devcontainer\.json: mounts the host Docker socket — 	devcontainer/socket	-
 ^\.devcontainer/devcontainer\.json: Feature '.*' would mount the host Docker socket — 	devcontainer/socket	-

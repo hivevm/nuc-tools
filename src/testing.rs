@@ -9,7 +9,7 @@ pub fn id(key: &str) -> String {
     format!("{}-{key}", "ADR")
 }
 
-/// The identifier `<CAT>-<slug>` of a record from template release v0.9.0 on.
+/// The identifier `<CAT>-<slug>` of an ADR named by category, the form of each release nuc decides.
 pub fn cat_id(category: &str, slug: &str) -> String {
     format!("{category}-{slug}")
 }

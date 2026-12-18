@@ -125,19 +125,6 @@ delete_red() { on_branch "$1"; hp_git "$1" push -q origin main feature feature:o
 # of it sends it again.
 deleted_red() { delete_red "$1"; hp_git "$1" push -q origin --delete feature; }
 
-# drafts <dir> — a branch whose commit carries a draft ADR, an ADR, and a draft that is no
-# Markdown, with green checks.
-drafts() {
-  on_branch "$1"
-  hp_checks "$1" 0
-  mkdir -p "$1/docs/adr"
-  : > "$1/docs/adr/draft-x.md"
-  : > "$1/docs/adr/0001-y.md"
-  : > "$1/docs/adr/draft-notes.txt"
-  hp_git "$1" add docs
-  hp_git "$1" commit -q -m draft
-}
-
 # green_tree <dir> <verdict> — a branch whose committed check exits as .git/verdict says, read
 # from outside the tree, so that the same tree can turn red; the verdict as given.
 green_tree() {
@@ -194,7 +181,6 @@ hook_scenario delete-main pre-push \
   delete_red push -q origin --delete main
 hook_scenario push-green pre-push "a push while the checks are green" \
   merge_green push -q origin feature
-hook_scenario push-drafts pre-push "" drafts push -q origin feature
 hook_scenario green-clean pre-push "a push of a clean tree while the checks are green" \
   green_clean push -q origin feature
 hook_scenario green-reworked pre-push "a reworked branch on a tree that passed before, while the checks are red" \

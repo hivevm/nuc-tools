@@ -54,6 +54,10 @@ The texts:
   never reads clause 4. *Enforcement* names the comparison of `release/gate/VERSION` with the
   `minimum` (rule 6) but not rule 7. Nothing in the *Decision* is contradicted; the restated ADR
   names the two files in *Applies to* and rule 7 in *Enforcement*.
+- From ticket 04 of the revision of 2026-12-15: TEST-hook-scenarios-on-bash-hooks, line 102
+  (*Decision*), gives "the count of the draft notice" as an example of the fields an ID carries.
+  No row of `tests/parity/hooks.tsv` has carried that notice since the corpus starts at v0.11.0,
+  and the hook scenario of drafts is gone.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above
@@ -77,7 +81,7 @@ are the ones a reader checks after it, not the whole of its work.
   `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-with-branch.md`,
   `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
   `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
-  and what the normalization renames
+  `docs/adr/TEST-hook-scenarios-on-bash-hooks.md`, and what the normalization renames
 - The skill `normalize`; NUC-decisions-are-proposed-then-accepted §6 and §8
 - `docs/CONVENTIONS.md`: *A commit that restates accepted ADRs carries its map*
 

@@ -43,9 +43,9 @@
 #      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh,
 #      scripts/check-boundary.sh, and scripts/host/github/check-github.sh where it has them, from
 #      v0.13.1 on, whose findings are their '  - ' lines too; and scripts/check-shell.sh where it
-#      has the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
-#      shell/. Their outputs are read as one, and bash fails when either fails; a tree that lacks
-#      one of them, or a script that fails without a finding, fails the harness.
+#      has the rule shell/mode, whose findings are its lines that end in a key of shell/. Their
+#      outputs are read as one, and bash fails when either fails; a tree that lacks one of them,
+#      or a script that fails without a finding, fails the harness.
 #   2. nuc runs 'check' on the tree, with a nuc.toml the harness writes beside it, ignored through
 #      the cache's .git/info/exclude, that turns on every rule the table maps to. Where the tree
 #      has a nuc.toml of its own, the harness's keeps its minimum and its hook/ rules, which
@@ -259,7 +259,7 @@ canonical() {
   printf '%s' "${text//$'\xef\xbf\xbd'/}"
 }
 
-# The key that ends a bash message from v0.9.1 on, '[<rule>:<reason>]', as nuc's lines end.
+# The key that ends a bash message, '[<rule>:<reason>]', as nuc's lines end.
 BASH_KEY_RE=' \[([a-z0-9]+/[a-z0-9-]+):([a-z]+)\]$'
 
 # row_of <message> <key's rule> — the row of the table the message maps to, in 'row', or none: the
@@ -295,7 +295,7 @@ compare() {
   local -a diffs=() bash_keys=() nuc_keys=() nuc_files=()
   local line msg i f best rule file n text reason bash_any=0 k key_rule row
   # The reason of each finding nuc reports, by its key; and of each the bash reports with a key,
-  # from v0.9.1 on, whose reason is compared with nuc's. The key's rule ID is not compared, since
+  # whose reason is compared with nuc's. The key's rule ID is not compared, since
   # it is the one of the bash's release; it only chooses among the rows of a message two checks
   # word alike (row_of).
   local -A nuc_reasons=() bash_reasons=()
@@ -316,7 +316,7 @@ compare() {
     if [[ -n "$rule" ]]; then
       n="" text="${line#"$file: $rule: "}"
       # The line ends in its key, '[<rule>:<reason>]' (API-command-line-with-branch), which
-      # is no part of the bash's wording before v0.9.1; a finding without it is a difference.
+      # is no part of the text compared; a finding without it is a difference.
       reason=""
       if [[ "$text" =~ \ \["$rule":([a-z]+)\]$ ]]; then
         reason="${BASH_REMATCH[1]}"
@@ -327,11 +327,11 @@ compare() {
       [[ "$(mode_of "$rule")" == "unknown" ]] && diffs+=("nuc reports '$rule', which the table maps no message to")
       if [[ "$file" =~ ^(.*):([0-9]+)$ ]]; then file="${BASH_REMATCH[1]}" n="${BASH_REMATCH[2]}"; fi
       nuc_files+=("$file")
-      # Where the table places the message by its ADR, nuc's file is cut to that ADR's key.
+      # Where the table places the message by its ADR, nuc's file is cut to that ADR's key, its
+      # identifier '<CAT>-<slug>'.
       for i in "${!patterns[@]}"; do
         if [[ "${rules[i]}" == "$rule" && "${places[i]}" == "@adr" && "$text" =~ ${patterns[i]} ]]; then
-          if [[ "$file" =~ ^docs/adr/([0-9]{4})-[^/]*\.md$ || "$file" =~ ^docs/adr/(draft-[^/]+)\.md$ \
-                || "$file" =~ ^docs/adr/([A-Za-z]+-[^/]+)\.md$ ]]; then
+          if [[ "$file" =~ ^docs/adr/([A-Za-z]+-[^/]+)\.md$ ]]; then
             file="docs/adr/${BASH_REMATCH[1]}"
           fi
           break
@@ -376,7 +376,7 @@ compare() {
           case "${places[i]}" in
             =*) file="${places[i]#=}" text="$msg" ;;
             +*) file="${places[i]#+}$file" ;;
-            @adr) file="${msg%% *}" file="docs/adr/${file#ADR-}" text="$msg" ;;
+            @adr) file="docs/adr/${msg%% *}" text="$msg" ;;
             @word) file="${msg%% *}" text="${msg#* }" ;;
           esac
           k="$(key "$rule" "$file" "$n" "$text")"
@@ -720,8 +720,8 @@ fi
 
 # check_body <script> <function> — the function's lines, from its 'name() {' line to the first
 # '}' alone on a line, or the whole script for '-', comment lines left out; fails when the script
-# or the function is missing. From v0.9.0 on the template ends the head in a comment that names
-# its check, '# check 15' or '# docs/prose-width', which is left out with it.
+# or the function is missing. The template may end the head in a comment that names its check,
+# '# check 15' or '# docs/prose-width', which is left out with it.
 check_body() {
   [[ -f "$1" ]] || return 1
   if [[ "$2" == - ]]; then
@@ -803,10 +803,10 @@ run_pair() {
     grep '^  - ' "$out.script" >> "$out.bash"
     ((bash_rc)) || bash_rc=$rc
   done
-  # check-shell.sh of a tree that has the rule shell/mode, from v0.10.0 on: its findings are the
-  # lines that end in a key of shell/, read as findings of the other scripts are; the rest of its
-  # output, ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are
-  # not compared (ARCH-rules-git-gate-runs-bash).
+  # check-shell.sh of a tree that has the rule shell/mode: its findings are the lines that end in
+  # a key of shell/, read as findings of the other scripts are; the rest of its output,
+  # ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are not
+  # compared (ARCH-rules-git-gate-runs-bash).
   if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qF '[shell/mode:exec]' "$dir/$SHELL_CHECK"; then
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
