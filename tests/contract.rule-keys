@@ -173,6 +173,7 @@ hook/merge-docs:red
 hook/merge-on-feat:feat
 hook/merge-on-main:main
 hook/push-checks:red
+hook/push-fixups:fixup
 hook/push-to-main:main
 hooks/pin:absent
 hooks/pin:differs

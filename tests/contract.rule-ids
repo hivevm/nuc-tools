@@ -44,6 +44,7 @@ hook/merge-docs
 hook/merge-on-feat
 hook/merge-on-main
 hook/push-checks
+hook/push-fixups
 hook/push-to-main
 hooks/pin
 hooks/toml

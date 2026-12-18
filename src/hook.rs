@@ -1,12 +1,16 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
 //! the bash hook of the release does (API-hook-contract-runs-gate). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
-//! runs. The hooks of every release from v0.11.0 on decide alike, so none of them reads the release
-//! the tree carries, and a tree of an earlier release is decided as v0.11.0
-//! (API-releases-decided-from-v0-11 §11).
+//! runs. The rules that port a bash hook decide every release from v0.11.0 on alike, and a tree of
+//! an earlier release is decided as v0.11.0. Only `hook/push-fixups` reads the release the hook
+//! decides as, the newest `nuc` knows where the README names none
+//! (API-releases-decided-new-hooks-off §11).
 
+use crate::branch::ready::is_fixup;
+use crate::config::Version;
 use crate::finding::Finding;
 use crate::gate;
+use crate::rules::{self, Carried};
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -15,6 +19,9 @@ pub struct HookRule {
     /// The reasons of the findings it refuses with, as a rule's (API-command-line-declares-checks).
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
+    /// one added later ships off (API-releases-decided-new-hooks-off §11).
+    pub ports_bash: bool,
 }
 
 /// The refusal of a commit on `main`.
@@ -24,6 +31,7 @@ pub const COMMIT_ON_MAIN: HookRule = HookRule {
     explain: "a commit lands on a branch, never on main, and changes reach main through a pull \
               request (NUC-main-only-via-pr §1, §4); the pre-commit hook refuses a commit while \
               the checkout is on main",
+    ports_bash: true,
 };
 
 /// The full check, with `--changed`, on the commit that concludes a conflicted merge.
@@ -33,6 +41,7 @@ pub const MERGE_CHECKS: HookRule = HookRule {
     explain: "the resolution of a conflicted merge is the one part of a merge written by hand, so \
               the pre-commit hook has nuc gate --changed run the checks of scripts/check-all.sh \
               on the commit that concludes it, and refuses it while the checks are red",
+    ports_bash: true,
 };
 
 /// The refusal of a merge on `main`.
@@ -42,6 +51,7 @@ pub const MERGE_ON_MAIN: HookRule = HookRule {
     explain: "changes reach main through a pull request, and the local main only takes up the \
               remote's by a fast-forward (NUC-main-only-via-pr §1, §4); the pre-merge-commit \
               hook refuses a merge while the checkout is on main",
+    ports_bash: true,
 };
 
 /// The documentation check on a commit that concludes no merge.
@@ -52,6 +62,7 @@ pub const COMMIT_DOCS: HookRule = HookRule {
               \"Documentation consistency\" run the documentation check, scripts/check-docs.sh, \
               on every commit off main that concludes no merge, and refuses it while the \
               documentation check is red; it reads the working tree.",
+    ports_bash: true,
 };
 
 /// The refusal of the commit that concludes a merge on a `feat/` branch.
@@ -61,6 +72,7 @@ pub const CONCLUDED_MERGE_ON_FEAT: HookRule = HookRule {
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-commit hook refuses the commit \
               that concludes a merge that stopped on one.",
+    ports_bash: true,
 };
 
 /// The refusal of a merge on a `feat/` branch.
@@ -70,6 +82,7 @@ pub const MERGE_ON_FEAT: HookRule = HookRule {
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-merge-commit hook refuses a \
               merge while the checkout is on one.",
+    ports_bash: true,
 };
 
 /// The documentation check on the tree of a merge into any other branch.
@@ -80,6 +93,7 @@ pub const MERGE_DOCS: HookRule = HookRule {
               scripts/check-docs.sh decides in about a second, so the pre-merge-commit hook has \
               nuc gate --only \"Documentation consistency\" run it on the merged tree and \
               refuses the merge while it is red",
+    ports_bash: true,
 };
 
 /// The refusal of a push to the remote's `main`, its deletion included.
@@ -88,6 +102,7 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
     reasons: &["main"],
     explain: "changes reach main through a pull request, not a push (NUC-main-only-via-pr §4); \
               the pre-push hook refuses any push to the remote's main, its deletion included",
+    ports_bash: true,
 };
 
 /// The full check, with `--changed`, before a push.
@@ -98,6 +113,7 @@ pub const PUSH_CHECKS: HookRule = HookRule {
               hook has nuc gate --changed run the checks of scripts/check-all.sh before a push \
               that sends a ref, unless they passed before on the clean tree it pushes, and \
               refuses the push while they are red",
+    ports_bash: true,
 };
 
 /// The refusal of a move of the local `main` to a commit `origin/main` lacks.
@@ -108,10 +124,25 @@ pub const MAIN_MOVES: HookRule = HookRule {
               remote's (NUC-main-only-via-pr §4); the reference-transaction hook refuses any \
               update of main to a commit origin/main lacks, as a fast-forward to a local branch, \
               a cherry-pick, a reset, or git branch -f would make it",
+    ports_bash: true,
 };
 
-/// Every hook rule this `nuc` knows, all of them on where the repository has no `nuc.toml`
-/// (API-releases-decided-from-v0-11).
+/// The refusal of a fixup commit on a branch bound for `main`
+/// (API-hook-refuses-fixups-for-main).
+pub const PUSH_FIXUPS: HookRule = HookRule {
+    id: "hook/push-fixups",
+    reasons: &["fixup"],
+    explain: "main keeps what it merges (NUC-main-only-via-pr §4), so the pre-push hook refuses the \
+              push of a branch bound for main, any branch but main and those under ticket/ and \
+              feat/, that carries a commit whose subject starts with 'fixup! ', 'squash! ', or \
+              'amend! ', among the commits origin/main lacks, else main, else all, on a tree of \
+              template release v0.13.0 or later; it ships off, and refuses only where nuc.toml \
+              lists it",
+    ports_bash: false,
+};
+
+/// Every hook rule this `nuc` knows; those that port a bash hook are on where the repository has
+/// no `nuc.toml` (API-releases-decided-new-hooks-off §11).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,
@@ -123,6 +154,7 @@ pub const ALL: &[HookRule] = &[
     PUSH_TO_MAIN,
     PUSH_CHECKS,
     MAIN_MOVES,
+    PUSH_FIXUPS,
 ];
 
 /// How many green trees the record keeps, the last first out.
@@ -133,15 +165,22 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
     ALL.iter().find(|rule| rule.id == id)
 }
 
-/// What a hook answers the shim: pass, refuse with a finding, pass so far and the check of the
+/// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
 /// (API-hook-contract-runs-gate).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,
-    Refuse(Finding),
+    Refuse(Vec<Finding>),
     RunCheck,
     RunDocs,
+}
+
+impl Answer {
+    /// The refusal with one finding.
+    fn refuse(finding: Finding) -> Self {
+        Answer::Refuse(vec![finding])
+    }
 }
 
 /// The git state `pre-commit` and `pre-merge-commit` decide on.
@@ -184,7 +223,7 @@ pub fn lists_docs(runner: Result<Option<&[u8]>, &str>) -> bool {
 
 /// The refusal of a merge, or of its conclusion, on the `feat/` branch the checkout is on.
 fn on_feat(rule: &HookRule, branch: &str) -> Answer {
-    Answer::Refuse(Finding {
+    Answer::refuse(Finding {
         rule: rule.id,
         reason: "feat",
         file: format!("refs/heads/{branch}"),
@@ -203,7 +242,7 @@ fn on_feat(rule: &HookRule, branch: &str) -> Answer {
 pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
     let branch = state.branch.as_deref();
     if branch == Some("main") && on(&MERGE_ON_MAIN) {
-        return Answer::Refuse(Finding {
+        return Answer::refuse(Finding {
             rule: MERGE_ON_MAIN.id,
             reason: "main",
             file: "refs/heads/main".to_owned(),
@@ -233,7 +272,7 @@ pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answe
 pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
     let branch = state.branch.as_deref();
     if branch == Some("main") && on(&COMMIT_ON_MAIN) {
-        return Answer::Refuse(Finding {
+        return Answer::refuse(Finding {
             rule: COMMIT_ON_MAIN.id,
             reason: "main",
             file: "refs/heads/main".to_owned(),
@@ -304,6 +343,80 @@ pub struct Push {
     pub recorded: bool,
     /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it.
     pub check_script: bool,
+    /// The release the hook decides the tree as, read only where [`reads_fixups`] says so; none
+    /// otherwise.
+    pub release: Option<Version>,
+    /// The commits of each ref bound for `main`, read only where the push is judged; none
+    /// otherwise.
+    pub judged: Vec<Judged>,
+}
+
+/// A ref of the push and the commits it sends that its bound lacks, each as git's `%h %s` gives
+/// it: the short hash, a blank, and the subject, the first paragraph of the message with its lines
+/// joined by a blank.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Judged {
+    pub pushed: PushedRef,
+    /// The ref that bounds the commits, `origin/main`, else `main`; none where neither exists and
+    /// every commit the object reaches counts.
+    pub bound: Option<&'static str>,
+    pub commits: Vec<String>,
+}
+
+/// The refs that bound the commits of a judged ref, as the hint names each, in the order they
+/// are tried (API-hook-refuses-fixups-for-main §3).
+pub const BOUNDS: [(&str, &str); 2] = [
+    ("refs/remotes/origin/main", "origin/main"),
+    ("refs/heads/main", "main"),
+];
+
+/// The first template release whose checks fail a fixup bound for `main`: `hook/push-fixups`
+/// refuses on a tree the hook decides as this release or a later one
+/// (API-hook-refuses-fixups-for-main §6).
+pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
+
+/// The release a hook decides a tree as, from the one its README names: a release before v0.11.0
+/// as v0.11.0, and the newest `nuc` knows where there is no README, or its line names none or
+/// `unreleased` (API-releases-decided-new-hooks-off §11).
+pub fn decided_as(carried: Option<Carried>) -> Version {
+    match carried {
+        Some(Carried::Release(release)) => release.max(rules::EARLIEST),
+        Some(Carried::Unreleased) | None => *rules::RELEASES.last().expect("nuc knows a release"),
+    }
+}
+
+/// Whether `hook/push-fixups` judges a push on a tree decided as `release`: where it is turned on
+/// and the release is [`FIXUPS_SINCE`] or later. The shell reads the commits of a push only then.
+pub fn judges_fixups(release: Version, on: &dyn Fn(&HookRule) -> bool) -> bool {
+    on(&PUSH_FIXUPS) && release >= FIXUPS_SINCE
+}
+
+/// Whether a ref of the push is bound for `main`: it sends an object to `refs/heads/<name>`, and
+/// `<name>` is not `main` and starts with neither `ticket/` nor `feat/`, which carry fixups until
+/// their rebuild (API-hook-refuses-fixups-for-main §1, §2).
+pub fn bound_for_main(pushed: &PushedRef) -> bool {
+    pushed.local_object.is_some()
+        && pushed
+            .remote_ref
+            .strip_prefix("refs/heads/")
+            .is_some_and(|name| {
+                name != "main" && !name.starts_with("ticket/") && !name.starts_with("feat/")
+            })
+}
+
+/// Whether `hook/push-to-main` refuses the push: it is on, and a ref goes to the remote's `main`.
+fn pushes_to_main(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
+    on(&PUSH_TO_MAIN)
+        && refs
+            .iter()
+            .any(|pushed| pushed.remote_ref == "refs/heads/main")
+}
+
+/// Whether the shell reads the release and then the commits `hook/push-fixups` judges: where it
+/// is on, a ref is bound for `main`, and `hook/push-to-main` does not refuse the push first. Where
+/// it is not, nothing is read for the rule.
+pub fn reads_fixups(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
+    on(&PUSH_FIXUPS) && !pushes_to_main(refs, on) && refs.iter().any(bound_for_main)
 }
 
 /// What `pre-push` answers, and the notices it writes before, which decide nothing.
@@ -313,16 +426,12 @@ pub struct PushAnswer {
     pub answer: Answer,
 }
 
-/// `pre-push`: refuse a push to the remote's `main`; pass one that only deletes; pass a clean tree
-/// the checks passed on before; otherwise the full check, where there is one to run.
+/// `pre-push`: refuse a push to the remote's `main`; refuse each fixup a ref bound for `main`
+/// carries; pass one that only deletes; pass a clean tree the checks passed on before; otherwise
+/// the full check, where there is one to run.
 pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
-    if state
-        .refs
-        .iter()
-        .any(|pushed| pushed.remote_ref == "refs/heads/main")
-        && on(&PUSH_TO_MAIN)
-    {
-        let answer = Answer::Refuse(Finding {
+    if pushes_to_main(&state.refs, on) {
+        let answer = Answer::refuse(Finding {
             rule: PUSH_TO_MAIN.id,
             reason: "main",
             file: "refs/heads/main".to_owned(),
@@ -335,6 +444,44 @@ pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
         return PushAnswer {
             notices: Vec::new(),
             answer,
+        };
+    }
+    let judges = state
+        .release
+        .is_some_and(|release| judges_fixups(release, on));
+    let fixups: Vec<Finding> = state
+        .judged
+        .iter()
+        .filter(|judged| judges && bound_for_main(&judged.pushed))
+        .flat_map(|judged| {
+            let rebase = match judged.bound {
+                Some(bound) => format!("git rebase -i --autosquash {bound}"),
+                None => "git rebase -i --autosquash --root".to_owned(),
+            };
+            judged
+                .commits
+                .iter()
+                .filter(|commit| is_fixup(commit))
+                .map(move |commit| {
+                    let (hash, subject) = commit.split_once(' ').unwrap_or((commit, ""));
+                    Finding {
+                        rule: PUSH_FIXUPS.id,
+                        reason: "fixup",
+                        file: judged.pushed.remote_ref.clone(),
+                        line: None,
+                        message: format!(
+                            "{hash} '{subject}': a fixup on a branch bound for main, which keeps \
+                             what it merges — fold it into the commit it fixes \
+                             (NUC-main-only-via-pr §4): {rebase}"
+                        ),
+                    }
+                })
+        })
+        .collect();
+    if !fixups.is_empty() {
+        return PushAnswer {
+            notices: Vec::new(),
+            answer: Answer::Refuse(fixups),
         };
     }
     let mut notices = Vec::new();
@@ -450,7 +597,7 @@ pub fn reference_transaction(
     } else {
         "Take up the remote's main: git merge --ff-only origin/main"
     };
-    Answer::Refuse(Finding {
+    Answer::refuse(Finding {
         rule: MAIN_MOVES.id,
         reason: "main",
         file: "refs/heads/main".to_owned(),
@@ -523,10 +670,18 @@ mod tests {
         false
     }
 
+    /// The one finding of a refusal; none for any other answer, or a refusal with more.
+    fn one(answer: Answer) -> Option<Finding> {
+        match answer {
+            Answer::Refuse(mut findings) if findings.len() == 1 => findings.pop(),
+            _ => None,
+        }
+    }
+
     // The bash case: "a commit on main".
     #[test]
     fn a_commit_on_main_is_refused_at_its_ref() {
-        let Answer::Refuse(finding) = pre_commit(&state(Some("main"), false, true), &all) else {
+        let Some(finding) = one(pre_commit(&state(Some("main"), false, true), &all)) else {
             panic!("a commit on main passed");
         };
         assert_eq!(finding.rule, "hook/commit-on-main");
@@ -591,8 +746,7 @@ mod tests {
     // the documentation check is red".
     #[test]
     fn a_merge_on_main_is_refused_and_one_elsewhere_runs_the_documentation_check() {
-        let Answer::Refuse(finding) = pre_merge_commit(&state(Some("main"), false, true), &all)
-        else {
+        let Some(finding) = one(pre_merge_commit(&state(Some("main"), false, true), &all)) else {
             panic!("a merge on main passed");
         };
         assert_eq!(finding.rule, "hook/merge-on-main");
@@ -687,8 +841,7 @@ mod tests {
     // The bash of v0.11.0: a feat/ branch carries no merge commit.
     #[test]
     fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused() {
-        let Answer::Refuse(merge) = pre_merge_commit(&state(Some("feat/x"), false, true), &all)
-        else {
+        let Some(merge) = one(pre_merge_commit(&state(Some("feat/x"), false, true), &all)) else {
             panic!("a merge on feat/x passed");
         };
         assert_eq!((merge.rule, merge.reason), ("hook/merge-on-feat", "feat"));
@@ -698,7 +851,7 @@ mod tests {
                 .message
                 .contains("git rebase feat/x <branch>, then git switch feat/x")
         );
-        let Answer::Refuse(concluded) = pre_commit(&state(Some("feat/x"), true, true), &all) else {
+        let Some(concluded) = one(pre_commit(&state(Some("feat/x"), true, true), &all)) else {
             panic!("the conclusion of a merge on feat/x passed");
         };
         assert_eq!(concluded.rule, "hook/concluded-merge-on-feat");
@@ -748,6 +901,8 @@ mod tests {
             tree: Some("t".to_owned()),
             recorded: false,
             check_script: true,
+            release: None,
+            judged: Vec::new(),
         }
     }
 
@@ -779,7 +934,7 @@ mod tests {
                 &push(&[("refs/heads/a", true), ("refs/heads/main", sends)]),
                 &all,
             );
-            let Answer::Refuse(finding) = out.answer else {
+            let Some(finding) = one(out.answer) else {
                 panic!("a push to main passed");
             };
             assert_eq!(finding.rule, "hook/push-to-main");
@@ -831,6 +986,190 @@ mod tests {
         assert_eq!(pre_push(&state, &all).answer, Answer::RunCheck);
         state.check_script = false;
         assert_eq!(pre_push(&state, &all).answer, Answer::Pass);
+    }
+
+    /// A push of each ref with the commits it sends, read on a tree of v0.13.0 with `origin/main`
+    /// as the bound.
+    fn judged(refs: &[(&str, &[&str])]) -> Push {
+        let mut state = push(&refs.iter().map(|(r, _)| (*r, true)).collect::<Vec<_>>());
+        state.release = Some(FIXUPS_SINCE);
+        state.judged = state
+            .refs
+            .iter()
+            .zip(refs)
+            .map(|(pushed, (_, commits))| Judged {
+                pushed: pushed.clone(),
+                bound: Some("origin/main"),
+                commits: commits.iter().map(|c| (*c).to_owned()).collect(),
+            })
+            .collect();
+        state
+    }
+
+    #[test]
+    fn each_fixup_of_a_ref_bound_for_main_is_a_finding_at_its_ref_before_any_check() {
+        let mut state = judged(&[
+            (
+                "refs/heads/fix/x",
+                &["aaa1111 fixup! first", "bbb2222 work"],
+            ),
+            (
+                "refs/heads/docs/y",
+                &["ccc3333 squash! second", "ddd4444 amend! third"],
+            ),
+        ]);
+        state.recorded = true;
+        let Answer::Refuse(findings) = pre_push(&state, &all).answer else {
+            panic!("a fixup bound for main passed");
+        };
+        let found: Vec<_> = findings
+            .iter()
+            .map(|f| (f.rule, f.reason, f.file.as_str(), f.line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("hook/push-fixups", "fixup", "refs/heads/fix/x", None),
+                ("hook/push-fixups", "fixup", "refs/heads/docs/y", None),
+                ("hook/push-fixups", "fixup", "refs/heads/docs/y", None),
+            ]
+        );
+        assert!(
+            findings[0]
+                .message
+                .starts_with("aaa1111 'fixup! first': a fixup on a branch bound for main"),
+            "{}",
+            findings[0].message
+        );
+        assert!(findings[2].message.starts_with("ddd4444 'amend! third': "));
+        let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
+        assert_eq!(pre_push(&state, &off).answer, Answer::Pass);
+        state.recorded = false;
+        assert_eq!(pre_push(&state, &off).answer, Answer::RunCheck);
+        let clean = judged(&[("refs/heads/fix/x", &["aaa1111 work on fixup! subjects"])]);
+        assert_eq!(pre_push(&clean, &all).answer, Answer::RunCheck);
+        // A push to main is refused as before, by its own rule.
+        let main = judged(&[
+            ("refs/heads/main", &[]),
+            ("refs/heads/fix/x", &["aaa1111 fixup! first"]),
+        ]);
+        let Some(finding) = one(pre_push(&main, &all).answer) else {
+            panic!("a push to main passed or was refused twice");
+        };
+        assert_eq!(finding.rule, "hook/push-to-main");
+    }
+
+    #[test]
+    fn the_hook_decides_the_release_and_the_refs_it_judges_and_names_the_bound_in_its_hint() {
+        let fixups = |state: &Push| match pre_push(state, &all).answer {
+            Answer::Refuse(findings) => findings.into_iter().map(|f| f.message).collect(),
+            _ => Vec::new(),
+        };
+        let mut state = judged(&[
+            ("refs/heads/fix/x", &["a1 fixup! x"]),
+            ("refs/heads/ticket/s/01-x", &["b2 fixup! y"]),
+        ]);
+        let found = fixups(&state);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].ends_with("§4): git rebase -i --autosquash origin/main"));
+        state.judged[0].bound = Some("main");
+        assert!(fixups(&state)[0].ends_with("§4): git rebase -i --autosquash main"));
+        state.judged[0].bound = None;
+        assert!(fixups(&state)[0].ends_with("§4): git rebase -i --autosquash --root"));
+        for release in [None, Some(Version(0, 12, 3))] {
+            state.release = release;
+            assert_eq!(
+                pre_push(&state, &all).answer,
+                Answer::RunCheck,
+                "{release:?}"
+            );
+        }
+        let refs = |list: &[(&str, bool)]| push(list).refs;
+        assert!(reads_fixups(&refs(&[("refs/heads/fix/x", true)]), &all));
+        assert!(!reads_fixups(&refs(&[("refs/heads/ticket/x", true)]), &all));
+        let to_main = refs(&[("refs/heads/fix/x", true), ("refs/heads/main", true)]);
+        assert!(!reads_fixups(&to_main, &all));
+        let only_fixups = |rule: &HookRule| rule.id == PUSH_FIXUPS.id;
+        assert!(reads_fixups(&to_main, &only_fixups));
+        assert!(!reads_fixups(&refs(&[("refs/heads/fix/x", true)]), &none));
+    }
+
+    #[test]
+    fn a_ref_is_bound_for_main_unless_it_deletes_or_is_main_ticket_or_feat() {
+        let bound = |remote_ref: &str, sends: bool| {
+            bound_for_main(&PushedRef {
+                local_object: sends.then(|| ONE.to_owned()),
+                remote_ref: remote_ref.to_owned(),
+            })
+        };
+        for remote_ref in [
+            "refs/heads/fix/x",
+            "refs/heads/docs/x",
+            "refs/heads/mainline",
+            "refs/heads/feat",
+            "refs/heads/ticket",
+            "refs/heads/x/feat/y",
+        ] {
+            assert!(bound(remote_ref, true), "{remote_ref}");
+            assert!(!bound(remote_ref, false), "{remote_ref} deleted");
+        }
+        for remote_ref in [
+            "refs/heads/main",
+            "refs/heads/ticket/s/01-x",
+            "refs/heads/feat/topic",
+            "refs/tags/fix",
+            "refs/notes/x",
+        ] {
+            assert!(!bound(remote_ref, true), "{remote_ref}");
+        }
+    }
+
+    #[test]
+    fn the_rule_judges_from_v0_13_0_on_and_a_tree_naming_no_release_as_the_newest() {
+        let release = |carried| decided_as(carried);
+        assert_eq!(release(None), *rules::RELEASES.last().unwrap());
+        assert_eq!(
+            release(Some(Carried::Unreleased)),
+            *rules::RELEASES.last().unwrap()
+        );
+        assert_eq!(
+            release(Some(Carried::Release(Version(0, 4, 0)))),
+            Version(0, 11, 0)
+        );
+        assert_eq!(
+            release(Some(Carried::Release(Version(9, 0, 0)))),
+            Version(9, 0, 0)
+        );
+        assert!(judges_fixups(Version(0, 13, 0), &all));
+        assert!(judges_fixups(release(None), &all));
+        assert!(!judges_fixups(Version(0, 12, 3), &all));
+        let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
+        assert!(!judges_fixups(Version(0, 13, 0), &off));
+    }
+
+    #[test]
+    fn the_ten_rules_that_port_a_bash_hook_are_on_by_default_and_push_fixups_is_not() {
+        let ported: Vec<_> = ALL
+            .iter()
+            .filter(|rule| rule.ports_bash)
+            .map(|rule| rule.id)
+            .collect();
+        assert_eq!(
+            ported,
+            [
+                "hook/commit-on-main",
+                "hook/commit-docs",
+                "hook/concluded-merge-on-feat",
+                "hook/merge-checks",
+                "hook/merge-on-main",
+                "hook/merge-on-feat",
+                "hook/merge-docs",
+                "hook/push-to-main",
+                "hook/push-checks",
+                "hook/main-moves",
+            ]
+        );
+        assert!(find("hook/push-fixups").is_some_and(|rule| !rule.ports_bash));
     }
 
     #[test]
@@ -911,7 +1250,7 @@ mod tests {
             reference_transaction(&[ONE], Some(ONE), &has, &all),
             Answer::Pass
         );
-        let Answer::Refuse(finding) = reference_transaction(&[TWO], Some(ONE), &has, &all) else {
+        let Some(finding) = one(reference_transaction(&[TWO], Some(ONE), &has, &all)) else {
             panic!("a move to a local commit passed");
         };
         assert_eq!(finding.rule, "hook/main-moves");
@@ -926,7 +1265,7 @@ mod tests {
                 .message
                 .ends_with("Take up the remote's main: git merge --ff-only origin/main")
         );
-        let Answer::Refuse(ahead) = reference_transaction(&[TWO], Some(TWO), &has, &all) else {
+        let Some(ahead) = one(reference_transaction(&[TWO], Some(TWO), &has, &all)) else {
             panic!("a main ahead moved");
         };
         assert!(
@@ -948,9 +1287,10 @@ mod tests {
             pre_merge_commit(&state(Some("main"), false, true), &all),
             pre_push(&push(&[("refs/heads/main", true)]), &all).answer,
             reference_transaction(&[TWO], Some(ONE), &has, &all),
+            pre_push(&judged(&[("refs/heads/fix/x", &["a1 fixup! x"])]), &all).answer,
         ];
         for refusal in refusals {
-            let Answer::Refuse(finding) = refusal else {
+            let Some(finding) = one(refusal.clone()) else {
                 panic!("a change of main passed: {refusal:?}");
             };
             let start = finding.message.find("(NUC-").expect("the refusal cites");
