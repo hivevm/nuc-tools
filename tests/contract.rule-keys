@@ -50,6 +50,7 @@ docs/adr-link-targets:other
 docs/adr-numbering:form
 docs/adr-numbering:gap
 docs/adr-numbering:heading
+docs/adr-refs:inactive
 docs/adr-refs:unlisted
 docs/adr-refs:unmatched
 docs/adr-supersessions:base
@@ -78,6 +79,9 @@ docs/check-lists:ungated
 docs/check-lists:unnamed
 docs/check-lists:unreported
 docs/check-lists:unrun
+docs/check-tables:absent
+docs/check-tables:unread
+docs/check-tables:untested
 docs/inherited-adrs:proposed
 docs/inherited-adrs:undecided
 docs/links:anchor

@@ -30,14 +30,15 @@ docs/adr-supersessions	scripts/check-docs.sh	check_adr_supersessions	-
 docs/base-blobs	scripts/check-docs.sh	check_base_blobs	-
 docs/links	scripts/check-docs.sh	check_relative_links	-
 docs/section-refs	scripts/check-docs.sh	check_section_refs	-
-docs/adr-refs	scripts/check-docs.sh	check_adr_refs	-
+docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.13.0
 docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets	-
 docs/check-lists	scripts/check-docs.sh	check_check_lists	-
+docs/check-tables	scripts/check-docs.sh	check_check_tables	v0.13.0,v0.13.1
 docs/project-layout	scripts/check-docs.sh	check_project_layout	-
 docs/skill-pointers	scripts/check-docs.sh	check_skill_pointers	-
 docs/inherited-adrs	scripts/check-docs.sh	check_inherited_adrs	gone
 docs/template-identity	scripts/check-docs.sh	check_template_identity	-
-docs/prose-width	scripts/check-docs.sh	check_prose_width	-
+docs/prose-width	scripts/check-docs.sh	check_prose_width	v0.13.0	-	v0.13.0 moves the question to git of which files are generated into the helper generated_files, which docs/adr-refs shares, and asks it for every text file where the function asked for its wide Markdown files alone: a wide Markdown file is a text file, so the files it leaves out are the same
 docs/template-release	scripts/check-docs.sh	check_template_release	-
 traceability/criteria	scripts/check-traceability.sh	-	-
 traceability/citations	scripts/check-traceability.sh	-	-

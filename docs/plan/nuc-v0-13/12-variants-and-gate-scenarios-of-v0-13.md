@@ -7,7 +7,10 @@ This ticket adds what makes them fire, and holds `nuc gate` to the runner of v0.
 
 - **Variants** in `tests/parity/variants.tsv`, each for the trees of v0.13.x it applies to:
   - `docs/adr-refs:inactive`, a citation of a superseded ADR outside `docs/adr/`;
-  - `docs/check-tables:absent`, `untested`, and `unread`;
+  - `docs/check-tables:absent`, `untested`, and `unread`, with the rule's rows of
+    `tests/parity/normalize.tsv`, which ticket 03 left out: the harness fails a ported rule
+    without a variant (TEST-parity-corpus-from-v0-11 §2), and no tree of the corpus carried
+    v0.13.x before ticket 11;
   - `docs/check-lists:orphan`, a host script the loop does not find;
   - `traceability/citations:split`;
   - `traceability/sensor-tests` and `shell/mode` on a script under `scripts/host/github/`.
@@ -31,8 +34,8 @@ This ticket adds what makes them fire, and holds `nuc gate` to the runner of v0.
 
 ## Read first
 
-- Touches: `tests/parity/variants.tsv`, `tests/parity/gates.tsv`, `tests/parity/gate-scenarios.sh`,
-  `scripts/lib/gate-parity.sh`, `scripts/check-parity.sh`
+- Touches: `tests/parity/variants.tsv`, `tests/parity/normalize.tsv`, `tests/parity/gates.tsv`,
+  `tests/parity/gate-scenarios.sh`, `scripts/lib/gate-parity.sh`, `scripts/check-parity.sh`
 - `docs/adr/TEST-parity-corpus-from-v0-11.md`: *Decision*, clause 2;
   `docs/adr/API-gate-reads-closed-runner-forms.md`: clauses 3, 6, and 11
 - The golden path: the variants and gate scenarios of v0.12.0

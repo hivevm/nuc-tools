@@ -22,6 +22,7 @@ pub mod docs_adr_refs;
 pub mod docs_adr_supersessions;
 pub mod docs_base_blobs;
 pub mod docs_check_lists;
+pub mod docs_check_tables;
 pub mod docs_inherited_adrs;
 pub mod docs_links;
 pub mod docs_no_draft_on_main;
@@ -66,6 +67,8 @@ pub struct Inputs {
     pub release: Option<Version>,
     /// The files of the check lists.
     pub check_lists: docs_check_lists::CheckLists,
+    /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
+    pub check_tables: docs_check_tables::Checks,
     /// What the paths of the Project Layout name, and the top-level parts of the tree.
     pub layout: docs_project_layout::Layout,
     /// The skills and their pointers.
@@ -74,8 +77,7 @@ pub struct Inputs {
     pub setup_file: bool,
     /// The files check 13 reads for the template's placeholders, by path, each that is a file.
     pub identity: std::collections::BTreeMap<String, Vec<u8>>,
-    /// The Markdown files with a line over 100 bytes that git's attributes mark
-    /// `linguist-generated`, as `set` or `true`.
+    /// The text files that git's attributes mark `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
@@ -119,13 +121,22 @@ impl Inputs {
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
-pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS];
+pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS, CHECK_TABLES, HOST_ADAPTERS];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
 /// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and
 /// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
 pub const HOOK_PINS: Version = Version(0, 12, 0);
+
+/// The release from which every check of `scripts/` whose text holds a rule key has a table of its
+/// cases that its self-test reads (`docs/check-tables`), and a citation of a superseded or
+/// rejected ADR outside the record names its successor (`docs/adr-refs`).
+pub const CHECK_TABLES: Version = Version(0, 13, 0);
+
+/// The release from which a host's adapter holds its scripts in a subdirectory of `scripts/host/`,
+/// whose checks `docs/check-tables` holds as those of `scripts/`.
+pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,6 +164,9 @@ pub enum Input {
     Release,
     /// The workflows, `scripts/check-all.sh`, and the scripts under `scripts/`.
     CheckLists,
+    /// The checks of `scripts/` and of each subdirectory of `scripts/host/`, the tables under
+    /// their `fixtures/`, and their self-tests.
+    CheckTables,
     /// The paths of the Project Layout, in `CONTRIBUTING.md`, tested, and the tracked top-level
     /// parts.
     Layout,
@@ -162,7 +176,7 @@ pub enum Input {
     SetupFile,
     /// The files the template's placeholders stand in.
     Identity,
-    /// The Markdown files git's attributes mark generated.
+    /// The text files git's attributes mark generated.
     Generated,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
@@ -267,6 +281,7 @@ pub const ALL: &[Rule] = &[
     docs_links::RULE,
     docs_section_refs::RULE,
     docs_check_lists::RULE,
+    docs_check_tables::RULE,
     docs_project_layout::RULE,
     docs_skill_pointers::RULE,
     docs_inherited_adrs::RULE,

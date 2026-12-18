@@ -5322,7 +5322,9 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let fixture = gate_tree("gate-every", "unreleased", &every_mapped_rule(), &lines);
+    // The newest release of the blob list: `unreleased` runs every script as bash until ticket 21.
+    let newest = format!("v{}", nuc::gate::newest());
+    let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
     assert_ne!(code(&output), Some(2), "{err}");
@@ -5337,6 +5339,49 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         assert!(
             err.contains(&format!("\n==> {label}\nskipped — {why}; CI runs it\n")),
             "{label}: {err}"
+        );
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// A tree of `unreleased`, which the rules read as the newest release they know, v0.13.1, runs
+/// every script of the runner as bash while that release is ahead of the blob list: nothing runs
+/// in-process on rules of v0.13.x with the scripts of v0.12.x, until ticket 21 adds their lines.
+/// Without bash on the `PATH`, each line fails naming why.
+/// Verifies: API-gate-runs-check-all-list
+#[test]
+fn gate_runs_every_script_of_an_unreleased_tree_as_bash_while_its_release_is_ahead() {
+    let release = nuc::gate::unreleased();
+    assert!(nuc::gate::AHEAD.contains(&release), "v{release}");
+    let scripts = [
+        "scripts/check-docs.sh",
+        "scripts/check-traceability.sh",
+        "scripts/sensor-backlog.sh",
+    ];
+    let lines: Vec<String> = scripts
+        .iter()
+        .map(|script| format!("run \"Line\" {script}"))
+        .collect();
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let fixture = gate_tree(
+        "gate-unreleased",
+        "unreleased",
+        &every_mapped_rule(),
+        &lines,
+    );
+    let output = gate(&fixture, false, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(1), "{err}");
+    for script in scripts {
+        assert!(
+            err.contains(&without_bash(
+                script,
+                &format!(
+                    "template release v{release}, which the tree is placed at, is ahead of the \
+                     blobs nuc carries"
+                )
+            )),
+            "{script}: {err}"
         );
     }
     assert_eq!(ran(&fixture), Vec::<String>::new());
@@ -5497,11 +5542,26 @@ fn gate_runs_a_check_in_process_without_a_rule_its_release_lacks() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
+/// The newest release the rules know, at which `nuc gate` places a tree of `unreleased` or one
+/// without a placeable release line, where it is ahead of the blob list: until ticket 21 adds its
+/// lines, every script of such a tree runs as bash.
+fn ahead() -> Option<nuc::config::Version> {
+    Some(nuc::gate::unreleased()).filter(|release| nuc::gate::AHEAD.contains(release))
+}
+
+/// Why a script of a tree placed at `release`, ahead of the blob list, runs as bash.
+fn ahead_why(release: nuc::config::Version) -> String {
+    format!(
+        "template release v{release}, which the tree is placed at, is ahead of the blobs nuc carries"
+    )
+}
+
 /// On a tree before v0.11.0, which `nuc check` and `nuc sense` cannot place, neither a check nor a
 /// sensor runs in-process: each runs as bash, and so does its self-test. Without bash on the
 /// `PATH`, each fails naming why; with it, the stubs of both run and the run passes. Without a
 /// README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
 /// in-process there, its self-test is left to CI, and the check and its self-test run as bash.
+/// While that release is ahead of the blob list, until ticket 21, the sensor runs as bash too.
 /// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
 #[test]
 fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() {
@@ -5559,6 +5619,12 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         if line.contains("check-traceability") {
             assert_eq!(code(&output), Some(1), "{line}: {err}");
             assert!(err.contains("nuc check cannot place"), "{line}: {err}");
+        } else if let Some(release) = ahead() {
+            // Until ticket 21, the newest release nuc sense reports as is ahead of the blob list.
+            assert!(
+                err.contains(&without_bash(script, &ahead_why(release))),
+                "{line}: {err}"
+            );
         } else {
             assert!(!err.contains("runs as bash"), "{line}: {err}");
             assert!(
@@ -5902,7 +5968,8 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
 /// A README without a release line places the tree only for the documentation check, whose rule
 /// `docs/template-release` reports the line: it fails in-process. The traceability, Dev Container,
 /// and hooks pin checks, whose rules lack that one, each run as bash, and without bash on the
-/// `PATH` fail naming why. A sensor reports as the newest release.
+/// `PATH` fail naming why. A sensor reports as the newest release. While that release is ahead
+/// of the blob list, until ticket 21, every script runs as bash, the documentation check's too.
 /// Verifies: API-gate-runs-check-all-list, API-releases-decided-from-v0-11
 #[test]
 fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
@@ -5917,17 +5984,38 @@ fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_
         let output = gate(&fixture, false, &[]);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(1), "{script}: {err}");
-        assert!(
-            err.contains(&without_bash(
-                script,
-                &format!(
+        let why = ahead().map_or_else(
+            || {
+                format!(
                     "README.md names no template release, so nuc check places the tree only for \
                      docs/template-release, which {script} lacks"
                 )
-            )),
-            "{script}: {err}"
+            },
+            ahead_why,
         );
+        assert!(err.contains(&without_bash(script, &why)), "{script}: {err}");
         assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+    // Until ticket 21, the documentation check and the sensor run as bash too.
+    if let Some(release) = ahead() {
+        let fixture = gate_tree(
+            "gate-no-line-ahead",
+            "unreleased",
+            &every_mapped_rule(),
+            &[
+                "run \"Documentation consistency\" scripts/check-docs.sh",
+                "run \"Backlog sensor\" scripts/sensor-backlog.sh",
+            ],
+        );
+        fixture.write("README.md", "# Fixture\n\nNo release line.\n");
+        let err = stderr(&gate(&fixture, false, &[]));
+        for script in ["scripts/check-docs.sh", "scripts/sensor-backlog.sh"] {
+            assert!(
+                err.contains(&without_bash(script, &ahead_why(release))),
+                "{script}: {err}"
+            );
+        }
+        return;
     }
     let fixture = gate_tree(
         "gate-no-line-docs",

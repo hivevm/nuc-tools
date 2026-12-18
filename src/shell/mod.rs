@@ -257,6 +257,11 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if needs(Input::CheckLists) {
         inputs.check_lists = tree.read_check_lists()?;
     }
+    // The bash reads the checks for their tables from v0.13.0 on, a host's from v0.13.1 on.
+    if needs(Input::CheckTables) && carries_since(carried.as_ref(), rules::CHECK_TABLES) {
+        let host = carries_since(carried.as_ref(), rules::HOST_ADAPTERS);
+        inputs.check_tables = tree.read_check_tables(host)?;
+    }
     if needs(Input::Skills) {
         inputs.skills = tree.read_skills()?;
     }
@@ -264,7 +269,8 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
     }
     if needs(Input::Generated) {
-        inputs.generated = generated(&tree, &inputs.text_files)?;
+        let every = carries_since(carried.as_ref(), rules::CHECK_TABLES);
+        inputs.generated = generated(&tree, &inputs.text_files, every);
     }
     read_by_git(&tree, &mut inputs, &needs, carried.as_ref())?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
@@ -336,26 +342,30 @@ fn summary(rules: usize, found: usize, notes: &[String]) -> String {
     line
 }
 
-/// The Markdown files with a wide line that git's attributes mark `linguist-generated`, as the
-/// bash asks `git check-attr` for them and reads its answer: a path git quotes is not one.
+/// The text files that git's attributes mark `linguist-generated`, as the bash asks
+/// `git check-attr --stdin` for them, a path a line, and reads its answer: a path git quotes is not
+/// one. From v0.13.0 on, `generated_files` asks for every text file, which `docs/adr-refs` reads
+/// too; before, `docs/prose-width` asked for its wide Markdown files alone, as without `every`. A
+/// failure of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
 fn generated(
     tree: &Tree,
     text_files: &BTreeMap<String, Vec<u8>>,
-) -> Result<std::collections::BTreeSet<String>, String> {
-    let wide: Vec<&str> = text_files
-        .iter()
-        .filter(|(file, text)| {
-            file.ends_with(".md") && !rules::docs_prose_width::wide_lines(text).is_empty()
-        })
-        .map(|(file, _)| file.as_str())
-        .collect();
-    if wide.is_empty() {
-        return Ok(std::collections::BTreeSet::new());
+    every: bool,
+) -> std::collections::BTreeSet<String> {
+    let mut paths = Vec::new();
+    for (file, text) in text_files {
+        if every || (file.ends_with(".md") && !rules::docs_prose_width::wide_lines(text).is_empty())
+        {
+            paths.extend_from_slice(file.as_bytes());
+            paths.push(b'\n');
+        }
     }
-    let mut args = vec!["check-attr", "linguist-generated", "--"];
-    args.extend(&wide);
-    let answer = git::run(&tree.root, &args)?;
-    Ok(answer
+    if paths.is_empty() {
+        return std::collections::BTreeSet::new();
+    }
+    let args = ["check-attr", "--stdin", "linguist-generated"];
+    let answer = git::run_bytes_with_input(&tree.root, &args, &paths).unwrap_or_default();
+    String::from_utf8_lossy(&answer)
         .lines()
         .filter_map(|line| {
             ["set", "true"].iter().find_map(|value| {
@@ -363,7 +373,7 @@ fn generated(
                     .map(str::to_owned)
             })
         })
-        .collect())
+        .collect()
 }
 
 /// The guide `CONTRIBUTING.md`, which holds the required checks and the Project Layout, and the
@@ -412,7 +422,8 @@ fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
 /// a section sign wherever they stand in the message, since a later release may cite a renamed
 /// ADR. The message is the newest release's. Today `uncited` and the comparison decide nothing:
 /// the rules that read the release, `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`, return
-/// early below v0.12.0. They are kept for a later release at which a check changes its wording.
+/// early below v0.12.0, and `docs/check-tables` below v0.13.0. They are kept for a later release
+/// at which a check changes its wording.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()
@@ -685,8 +696,14 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
 /// left out of the text files, and the list and the hooks' blobs are read for the rules of
 /// `scripts/check-hooks.sh`.
 fn hooks_pinned(carried: Option<&rules::Carried>) -> bool {
+    carries_since(carried, rules::HOOK_PINS)
+}
+
+/// Whether the tree is read as the bash of `release` or of a later one: from that release on, and
+/// for `unreleased` or a README that names none, as the newest release.
+fn carries_since(carried: Option<&rules::Carried>, release: Version) -> bool {
     match carried {
-        Some(rules::Carried::Release(release)) => *release >= rules::HOOK_PINS,
+        Some(rules::Carried::Release(carried)) => *carried >= release,
         _ => true,
     }
 }

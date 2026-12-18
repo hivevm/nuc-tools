@@ -380,6 +380,89 @@ fn explain_gives_the_reason_of_a_known_rule_and_refuses_an_unknown_one() {
     assert_eq!(code(&fixture.nuc(&["explain", "docs/unknown"])), Some(2));
 }
 
+/// `docs/check-tables` reports the checks in the order of their names without `.sh`, as the bash
+/// sorts them in the C locale: `check-a` before `check-a-b`, though `check-a-b.sh` sorts before
+/// `check-a.sh`.
+#[test]
+fn check_tables_reports_in_the_order_of_the_names_without_sh() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.13.0\n";
+    let fixture = Fixture::project("check-tables-order", config, readme);
+    fixture
+        .write("scripts/check-a-b.sh", "echo \"[x/rule:why]\"\n")
+        .write("scripts/check-a.sh", "echo \"[x/rule:why]\"\n");
+    let output = fixture.nuc(&["check"]);
+    let out = stdout(&output);
+    let files: Vec<&str> = out
+        .lines()
+        .map(|line| line.split(": ").next().expect("a file"))
+        .collect();
+    assert_eq!(files, ["scripts/check-a.sh", "scripts/check-a-b.sh"]);
+    assert_eq!(code(&output), Some(1));
+}
+
+/// The bytes `docs/check-tables` reads otherwise than Rust: a check with a NUL byte is keyed as
+/// `grep -q` finds its key, a self-test with one, which `grep -v` reads as binary, is not decided,
+/// and a check that is a link to no file holds no key, as grep reads none.
+#[test]
+fn check_tables_reads_a_check_s_bytes_as_grep_and_refuses_a_binary_self_test() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.13.0\n";
+    let fixture = Fixture::project("check-tables-bytes", config, readme);
+    std::fs::create_dir_all(fixture.root().join("scripts/fixtures")).expect("scripts/");
+    std::fs::write(
+        fixture.root().join("scripts/check-x.sh"),
+        b"\0\xff echo \"[x/rule:why]\"\n",
+    )
+    .expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).starts_with("scripts/check-x.sh: docs/check-tables: no table"),
+        "{}",
+        stdout(&output)
+    );
+    fixture.write("scripts/fixtures/check-x.txt", "# cases\n");
+    std::fs::write(
+        fixture.root().join("scripts/test-check-x.sh"),
+        b"T=scripts/fixtures/check-x.txt\n\0\n",
+    )
+    .expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert!(stderr(&output).contains("NUL byte"), "{}", stderr(&output));
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(fixture.root().join("scripts/test-check-x.sh")).expect("removed");
+        std::fs::remove_file(fixture.root().join("scripts/check-x.sh")).expect("removed");
+        std::os::unix::fs::symlink("lib/none.sh", fixture.root().join("scripts/check-x.sh"))
+            .expect("a link");
+        std::os::unix::fs::symlink("fixtures", fixture.root().join("scripts/check-y.sh"))
+            .expect("a link");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    }
+}
+
+/// `nuc explain docs/check-tables` gives the first sentence of the rule's explanation.
+/// Verifies: G-6
+#[test]
+fn explain_gives_the_reason_of_check_tables() {
+    let fixture = Fixture::new("explain-check-tables");
+    let output = fixture.nuc(&["explain", "docs/check-tables"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stdout(&output).starts_with(
+            "docs/check-tables: Every check <dir>/check-<name>.sh but check-all.sh whose text \
+             holds a rule key, '[<area>/<rule>:<reason>]', has a table \
+             <dir>/fixtures/check-<name>.txt or check-<name>-*.txt, and its self-test \
+             <dir>/test-check-<name>.sh names one on a line that is no comment."
+        ),
+        "{}",
+        stdout(&output)
+    );
+}
+
 #[test]
 fn an_unknown_command_refuses_with_the_usage() {
     let fixture = Fixture::new("usage");
@@ -622,6 +705,124 @@ fn from_v0_12_0_a_hook_the_blob_list_pins_is_no_text_file() {
                 "{release}, {rule}: {out}"
             );
         }
+    }
+}
+
+/// From v0.13.0 on, `docs/adr-refs` fails a citation of a superseded ADR outside the record whose
+/// line does not name the successor outside a code span; a file `.gitattributes` marks
+/// `linguist-generated` is exempt. Before, it reports nothing for it.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor_from_v0_13_0() {
+    let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
+    for (release, found) in [("v0.12.3", false), ("v0.13.0", true), ("unreleased", true)] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("inactive-{release}"), config, &readme);
+        fixture
+            .write(
+                &format!("docs/adr/{old}.md"),
+                &format!("# {old}: x\n\n- **Status:** ⚪ superseded by [{new}]({new}.md)\n"),
+            )
+            .write(
+                &format!("docs/adr/{new}.md"),
+                &format!("# {new}: x\n\n- **Status:** 🟢 accepted\n"),
+            )
+            .write(
+                "CONTRIBUTING.md",
+                &format!(
+                    "# C\n\nSee {old}.\nSee {old}, now [{new}]({new}.md).\nSee {old}, now `{new}`.\n"
+                ),
+            )
+            .write("CHANGELOG.md", &format!("See {old}.\n"))
+            .write(".gitattributes", "CHANGELOG.md linguist-generated\n");
+        let output = fixture.nuc(&["check"]);
+        let out = stdout(&output);
+        let want = if found {
+            format!(
+                "CONTRIBUTING.md:3: docs/adr-refs: cites '{old}', which is superseded by {new} — \
+                 cite the successor on this line (NUC-adrs-are-named-by-category §6) \
+                 [docs/adr-refs:inactive]\n\
+                 CONTRIBUTING.md:5: docs/adr-refs: cites '{old}', which is superseded by {new} — \
+                 cite the successor on this line (NUC-adrs-are-named-by-category §6) \
+                 [docs/adr-refs:inactive]\n"
+            )
+        } else {
+            String::new()
+        };
+        assert_eq!(out, want, "{release}: {}", stderr(&output));
+        assert_eq!(code(&output), Some(if found { 1 } else { 0 }), "{release}");
+    }
+}
+
+/// `docs/check-tables` holds the keyed checks of `scripts/` from v0.13.0 on, and those of a host's
+/// subdirectory of `scripts/host/` from v0.13.1 on: a check without a table is `absent`, one whose
+/// self-test names its table only in a comment `unread`, and one without a self-test `untested`.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13_1() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
+    let key = "echo \"[x/rule:why]\"\n";
+    let found = |out: &str| -> Vec<String> {
+        out.lines()
+            .map(|line| {
+                let (file, rest) = line.split_once(": docs/check-tables: ").expect("a finding");
+                let reason = rest
+                    .rsplit_once(":")
+                    .expect("a key")
+                    .1
+                    .trim_end_matches(']');
+                format!("{file} {reason}")
+            })
+            .collect()
+    };
+    for (release, want) in [
+        ("v0.12.3", &[][..]),
+        (
+            "v0.13.0",
+            &[
+                "scripts/check-a.sh absent",
+                "scripts/test-check-b.sh unread",
+                "scripts/check-c.sh untested",
+            ][..],
+        ),
+        (
+            "v0.13.1",
+            &[
+                "scripts/check-a.sh absent",
+                "scripts/test-check-b.sh unread",
+                "scripts/check-c.sh untested",
+                "scripts/host/github/check-github.sh absent",
+            ][..],
+        ),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("check-tables-{release}"), config, &readme);
+        fixture
+            .write("scripts/check-all.sh", key)
+            .write("scripts/check-a.sh", key)
+            .write(
+                "scripts/test-check-a.sh",
+                "T=scripts/fixtures/check-a.txt\n",
+            )
+            .write("scripts/check-b.sh", key)
+            .write("scripts/fixtures/check-b.txt", "# cases\n")
+            .write(
+                "scripts/test-check-b.sh",
+                "  # scripts/fixtures/check-b.txt\n",
+            )
+            .write("scripts/check-c.sh", key)
+            .write("scripts/fixtures/check-c.txt", "# cases\n")
+            .write("scripts/check-d.sh", "make test\n")
+            .write("scripts/host/github/check-github.sh", key);
+        let output = fixture.nuc(&["check"]);
+        let out = stdout(&output);
+        assert_eq!(found(&out), want, "{release}: {}", stderr(&output));
+        assert_eq!(
+            code(&output),
+            Some(if want.is_empty() { 0 } else { 1 }),
+            "{release}"
+        );
     }
 }
 

@@ -20,10 +20,10 @@ pub fn docs_rules() -> Vec<&'static str> {
     table_rules("scripts/check-docs.sh")
 }
 
-/// A tree every `docs/` rule passes, whose runner lists the documentation check, the template's
-/// script of the newest release, and its self-test, a stub that would write the canary
-/// `canary-<script>` at the root if it ran, and whose `nuc.toml` turns on the `docs/` rules but
-/// `off`, committed.
+/// A tree of the newest release of the blob list every `docs/` rule passes, whose runner lists the
+/// documentation check, the template's script of that release, and its self-test, a stub that would
+/// write the canary `canary-<script>` at the root if it ran, and whose `nuc.toml` turns on the
+/// `docs/` rules but `off`, committed.
 pub fn gate_fixture(name: &str, off: &str) -> Fixture {
     let fixture = Fixture::new(name);
     let rules: Vec<String> = docs_rules()
@@ -57,7 +57,12 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
         )
         .write(
             "README.md",
-            "# Fixture\n\n## Template\n\n- **Template release:** unreleased\n",
+            // The newest release of the blob list, not `unreleased`, which the rules read as a
+            // release ahead of it until ticket 21, so that every script runs as bash.
+            &format!(
+                "# Fixture\n\n## Template\n\n- **Template release:** v{}\n",
+                nuc::gate::newest()
+            ),
         )
         .write(
             "CONTRIBUTING.md",

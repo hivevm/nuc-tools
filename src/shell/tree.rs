@@ -855,6 +855,48 @@ impl Tree {
         Ok(names)
     }
 
+    /// Each entry of the directory whose name `wanted` takes, with its kind as `lstat` gives it, a
+    /// link not followed, in byte order, as `find <dir> -maxdepth 1` lists them: none where the
+    /// directory is itself a link or no directory, since find does not follow it. A name `wanted`
+    /// takes that is no UTF-8, with each such byte replaced, or that holds a line break, which the
+    /// bash's pipe splits, is not decided.
+    fn found(
+        &self,
+        dir: &Path,
+        wanted: &dyn Fn(&str) -> bool,
+    ) -> Result<Vec<(String, fs::FileType)>, String> {
+        if !fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()) {
+            return Ok(Vec::new());
+        }
+        let real = match self.resolve(dir, || outside(dir))? {
+            Ok(real) => real,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(format!("{}: unreadable — {e}", dir.display())),
+        };
+        let entries =
+            fs::read_dir(&real).map_err(|e| format!("{}: unreadable — {e}", real.display()))?;
+        let mut found = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("{}: unreadable — {e}", real.display()))?;
+            let name = entry.file_name();
+            if !wanted(&name.to_string_lossy()) {
+                continue;
+            }
+            let Some(name) = name.to_str().filter(|name| !name.contains('\n')) else {
+                return Err(format!(
+                    "{}: a file name that is no UTF-8 or holds a line break — not decided",
+                    entry.path().display()
+                ));
+            };
+            let kind = entry
+                .file_type()
+                .map_err(|e| format!("{}: unreadable — {e}", entry.path().display()))?;
+            found.push((name.to_owned(), kind));
+        }
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(found)
+    }
+
     /// The names of the entries of a directory of the repository, sorted by their bytes as a glob
     /// in the C locale sorts them; empty when it is no directory. A directory that resolves
     /// outside the repository is not listed, and a name that is no UTF-8 is not decided.
@@ -960,6 +1002,91 @@ impl Tree {
             }
         }
         Ok(lists)
+    }
+
+    /// What `docs/check-tables` reads, as the bash's `check_check_tables` finds it: the checks of
+    /// `scripts/` and, with `host`, of each subdirectory of `scripts/host/`, which `find` reaches
+    /// without following a link. Of each check `check-*.sh` but the runner that is a file, a link
+    /// followed, and whose text holds a rule key: the tables under the directory's `fixtures/` its
+    /// glob lists, and the self-test where it has a table of its own. A self-test with a NUL byte,
+    /// which `grep -v` reads as binary, is not decided.
+    pub(super) fn read_check_tables(
+        &self,
+        host: bool,
+    ) -> Result<rules::docs_check_tables::Checks, String> {
+        use rules::docs_check_tables::{
+            Checks, ChecksDir, Keyed, RUNNER, SCRIPTS, is_keyed, own_tables,
+        };
+        let mut dirs = vec![SCRIPTS.to_owned()];
+        if host
+            && self
+                .found(&self.root.join(SCRIPTS), &|name| name == "host")?
+                .iter()
+                .any(|(_, kind)| kind.is_dir())
+        {
+            for (name, kind) in self.found(&self.root.join("scripts/host"), &|_| true)? {
+                if kind.is_dir() {
+                    dirs.push(format!("scripts/host/{name}"));
+                }
+            }
+        }
+        let mut checks = Checks::default();
+        for dir in dirs {
+            let wanted = |name: &str| name.starts_with("check-") && name.ends_with(".sh");
+            // Sorted without `.sh`, as the bash's `sed | LC_ALL=C sort` sorts them, so that
+            // `check-a` comes before `check-a-b`.
+            let mut names: Vec<String> = self
+                .found(&self.root.join(&dir), &wanted)?
+                .into_iter()
+                .filter(|(_, kind)| kind.is_file() || kind.is_symlink())
+                .map(|(name, _)| name[..name.len() - ".sh".len()].to_owned())
+                .collect();
+            names.sort();
+            if names.is_empty() {
+                continue;
+            }
+            let mut keyed = Vec::new();
+            for name in names.iter().filter(|name| *name != RUNNER) {
+                let check = self.root.join(format!("{dir}/{name}.sh"));
+                if !self.is_file_inside(&check)? {
+                    continue;
+                }
+                if !self.read_bytes(&check)?.is_some_and(|text| is_keyed(&text)) {
+                    continue;
+                }
+                let fixtures = format!("{dir}/fixtures");
+                let mut tables = Vec::new();
+                let exact = format!("{fixtures}/{name}.txt");
+                if self.is_file_inside(&self.root.join(&exact))? {
+                    tables.push(exact);
+                }
+                let longer = format!("{name}-");
+                for file in self.list(&self.root.join(&fixtures))? {
+                    let table = format!("{fixtures}/{file}");
+                    if file.starts_with(&longer)
+                        && file.ends_with(".txt")
+                        && self.is_file_inside(&self.root.join(&table))?
+                    {
+                        tables.push(table);
+                    }
+                }
+                let test = self.root.join(format!("{dir}/test-{name}.sh"));
+                let test = if !own_tables(name, &names, &tables).is_empty()
+                    && self.is_file_inside(&test)?
+                {
+                    self.read_record_file(&test)?
+                } else {
+                    None
+                };
+                keyed.push(Keyed {
+                    name: name.clone(),
+                    tables,
+                    test,
+                });
+            }
+            checks.dirs.push(ChecksDir { dir, names, keyed });
+        }
+        Ok(checks)
     }
 
     /// What check 10 tests: each path of the Project Layout block of the contributing guide, given

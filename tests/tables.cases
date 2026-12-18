@@ -21,8 +21,6 @@ check-docs-record | a change that moves the release line while a project ADR is 
 check-docs-record | a change that moves the release line while every NUC- ADR is accepted | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | a check of a host subdirectory, which the one job runs through the local runner | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | a check only the local runner names, which the one job runs through it | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
-check-docs-record | a check that prints no key, such as a toolchain's, without a table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a code comment that cites a rejected ADR | docs/adr-refs | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
 check-docs-record | a consistent repository passes | all | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | a fixture table of a host's check, which no one runs | docs/opens-no-issue | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | a fork without a list, the README naming the release it forked | docs/base-blobs | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
@@ -30,35 +28,16 @@ check-docs-record | a gate job that runs a check script itself, which the core d
 check-docs-record | a host's script of no kind the runner finds, its header saying it runs on instruction | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | a host's script of no kind the runner finds, its header silent | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | a host's sensor whose header says it runs on instruction, which the local runner does not run | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
-check-docs-record | a keyed check of an adapter whose self-test reads its table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check of an adapter without a table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check that is a symlink, with its table and a self-test that reads it | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check that is a symlink, without a table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check whose self-test reads its table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check with a table and no self-test | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check with only the table of a check whose name starts alike | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check with only the table of a longer-named check | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed check without a table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a keyed script that is no check | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a line that names an ADR in force that is not the successor | docs/adr-refs | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
 check-docs-record | a proposed NUC- ADR in a change that leaves the release line as it was | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | a release line that says 'not forked' | docs/base-blobs | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | a script the local runner names as run on instruction | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
-check-docs-record | a self-test of an adapter that does not name the table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a self-test that does not name the table | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a self-test that names the table only in a comment | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
 check-docs-record | a step under the GitHub directory that creates an issue, which the core does not read | docs/opens-no-issue | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
-check-docs-record | a table named for its check with a suffix | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a ticket that cites a superseded ADR | docs/adr-refs | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | a ticket whose line names the successor only in a code span | docs/adr-refs | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
 check-docs-record | commits on a branch other than main and so no merge base: the line is read alone | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | no README to carry the Template release line | docs/template-release | decided by API-releases-decided-from-v0-11 — it refuses a tree without a README before any rule runs
 check-docs-record | no commit and so no merge base: the line is read alone | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | the first release cut while a NUC- ADR is proposed | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
 check-docs-record | the issue template for findings about the template after setup, which the core does not read | docs/template-identity | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-docs-record | the line without a list marker | docs/template-release | decided by API-releases-decided-from-v0-11 — nuc refuses a README that names a release before v0.11.0 with exit 2, where the bash of that release checks the line
-check-docs-record | the local runner, though its text holds a key | docs/check-tables | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
-check-docs-record | the specification that cites a superseded ADR: only a human lands the change | docs/adr-refs | pending docs/plan/nuc-v0-13/03-docs-rules-of-v0-13-0.md
 check-docs-record | the template without the GitHub directory, whose workflows and required checks the core reads none of | docs/check-lists | pending docs/plan/nuc-v0-13/04-docs-rules-leave-the-host-adapter.md
 check-hooks | a '#' inside a string starts no comment | hooks/check | decided by API-config-refusals-keyed — nuc refuses a nuc.toml that turns on a rule it does not know, here 'docs/x#y', as config/toml:unknown, with exit 2 before any rule runs
 check-hooks | a hook checked out with CRLF under core.autocrlf passes as git stores it | hooks/check | decided by API-command-line-declares-checks — nuc writes only findings on the standard output, so its pass is the exit 0 and a summary on the standard error, and no line ends in the bash's key of a passing check

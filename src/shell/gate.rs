@@ -54,7 +54,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             gate::RUNNER
         )
     })?;
-    let runner = gate::read_runner(&runner).map_err(|why| gate::unread_list(why, placed(&tree)))?;
+    let runner = gate::read_runner(&runner)
+        .map_err(|why| gate::unread_list(why, placed(&tree, gate::newest())))?;
     let list = with_hosts(&tree, runner)?;
     let Toml {
         turned_on,
@@ -72,7 +73,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             checks.retain(|check| check.label == label);
         }
     }
-    let placed = placed(&tree);
+    let placed = placed(&tree, gate::unreleased());
     let mut plan = gate::plan(
         &list,
         turned_on.as_deref(),
@@ -414,13 +415,14 @@ fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
     }
 }
 
-/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the
-/// newest release `nuc` knows where it names `unreleased`, as `nuc sense` reports for it; for a
-/// README that names no release, only where `docs/template-release` reports the line; nowhere for
-/// `nuc check` without a README or with a tag it cannot place; and nowhere before the earliest
-/// release whose checks this `nuc` ports. A README that cannot be read is placed at the newest
-/// release, and the check in-process fails on it.
-fn placed(tree: &Tree) -> Placed {
+/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; for
+/// `unreleased`, at `unreleased`: the plan's `gate::unreleased`, as `nuc check` checks it, or the
+/// refusal's `gate::newest`, which names no newer `nuc`; for a README that names no release, only
+/// where `docs/template-release` reports the line; nowhere for `nuc check` without a README or with
+/// a tag it cannot place; and nowhere before the earliest release whose checks this `nuc` ports. A
+/// README that cannot be read is placed at the newest release, and the check in-process fails on
+/// it.
+fn placed(tree: &Tree, unreleased: config::Version) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(None) => Placed::NoReadme,
         Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
@@ -428,7 +430,7 @@ fn placed(tree: &Tree) -> Placed {
                 Placed::Before
             }
             Some(rules::Carried::Release(release)) => Placed::At(release),
-            Some(rules::Carried::Unreleased) => Placed::At(gate::newest()),
+            Some(rules::Carried::Unreleased) => Placed::At(unreleased),
             None => match rules::docs_template_release::unplaceable(&readme) {
                 Some(_) => Placed::Unplaceable,
                 None => Placed::NoLine,
