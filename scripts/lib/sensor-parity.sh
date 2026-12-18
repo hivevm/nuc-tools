@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The comparison of the sensors (API-sensor-cores-ask-the-shell), sourced by
+# The comparison of the sensors (API-sensors-ported-while-git-only), sourced by
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/sensors.tsv names a sensor nuc ports, the git state it runs on, and its
@@ -7,7 +7,7 @@
 # the sensor runs there in every comparison, on each tree whose scripts/ holds the sensor, the
 # release that has it, or whose scripts/host/<host>/ does, where a host adapter holds it. On one
 # whose README names no release, nuc sense reports as the newest release it knows
-# (API-sensor-cores-ask-the-shell): the bash sensor run there, and the one whose presence decides
+# (API-sensors-ported-while-git-only): the bash sensor run there, and the one whose presence decides
 # the run, is the newest template tree's, SENSOR_NEWEST_TREE, but for a sensor of
 # SENSOR_OWN_SCRIPTS, which is the tree's own. Any other state
 # names a function of tests/parity/sensor-scenarios.sh, which builds a fixture repository through

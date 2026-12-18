@@ -89,7 +89,7 @@ the entry was dropped for this ticket.
 - Touches: `tests/releases.rs`, `tests/parity/releases.tsv` (its header, where it says what reads
   the table), the unit tests under `src/rules/`, `src/sense/`, and in `src/hook.rs` that the test
   names
-- API-releases-decided-new-hooks-off §6, API-sensor-cores-ask-the-shell,
+- API-releases-decided-new-hooks-off §6, API-sensors-ported-while-git-only,
   TEST-parity-corpus-from-v0-11
 - `docs/ARCHITECTURE.md`, *Rules*: what `tests/releases.rs` holds the rules to
 

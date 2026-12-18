@@ -2,9 +2,9 @@
 #
 # Self-test of scripts/check-parity.sh.
 # Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
-# Verifies: API-sensor-cores-ask-the-shell
+# Verifies: API-sensors-ported-while-git-only
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-check-all-list API-gate-reads-closed-runner-forms
+# Verifies: API-gate-reads-closed-runner-forms
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -110,7 +110,7 @@ HARNESS="$ROOT/scripts/check-parity.sh"
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
-# cases of the gate scenarios name their own (API-gate-runs-check-all-list).
+# cases of the gate scenarios name their own (API-gate-reads-closed-runner-forms).
 echo '# None.' > "$work/gates-empty.tsv"
 export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
@@ -411,7 +411,7 @@ expect fail "a reason of nuc other than the bash's is a difference" "nuc gives t
   compare "$(bash_out keyed-other "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-other "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:line]")" 1
 
-# The sensors (API-sensor-cores-ask-the-shell): the standard output byte for byte, and an exit
+# The sensors (API-sensors-ported-while-git-only): the standard output byte for byte, and an exit
 # that differs only where tests/parity/sensor-exits.tsv lists it.
 # shellcheck disable=SC2317,SC2329 # run through expect
 sense() { bash "$HARNESS" --sense-compare "$@"; }
@@ -660,7 +660,8 @@ expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
 
 # --- cases: the gate scenarios ------------------------------------------------------------
 
-# nuc gate against the runner (API-gate-runs-check-all-list §10): the results of one run of each
+# nuc gate against the runner (API-gate-reads-closed-runner-forms §11):
+# the results of one run of each
 # compared through '--gate-compare', by the labels of the runner's list.
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_pair() { bash "$HARNESS" --gate-compare "$@"; }
@@ -1285,7 +1286,8 @@ expect pass "a pin of a table of a script nuc gate passes that the template's ta
   passed "$work/blobs-good" "$tables"
 expect fail "a pin of a table of a script nuc gate passes that the template's tag does not bear out" \
   "t.txt is not the blob v9.9.9 holds at scripts/fixtures/t.txt" passed "$work/blobs-other" "$tables"
-# The pins of the scripts nuc gate runs in-process (API-gate-runs-check-all-list), read from the
+# The pins of the scripts nuc gate runs in-process (API-gate-reads-closed-runner-forms),
+# read from the
 # same tag at scripts/.
 printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
 printf 'v9.9.9 %s check-docs.sh\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/gate-other"
@@ -1461,7 +1463,7 @@ run_shard() {
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
-# ones that run no scenario included (API-gate-runs-check-all-list).
+# ones that run no scenario included (API-gate-reads-closed-runner-forms).
 printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
@@ -1945,7 +1947,7 @@ expect fail "a change at a release between two trees, of which the corpus pins n
 expect fail "two releases that only the later of two trees would show fail, the one without a tree named" \
   "r-collapsed.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.11.5,v0.12.0)"
-# A sensor's row holds the libraries its script sources (API-sensor-cores-ask-the-shell).
+# A sensor's row holds the libraries its script sources (API-sensors-ported-while-git-only).
 # sensor_repo <name> <release> <lines of git.sh>... — a tree of the template whose
 # scripts/sensor-x.sh sources scripts/lib/git.sh, which holds the lines.
 sensor_repo() {

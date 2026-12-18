@@ -20,7 +20,7 @@
 # by reading the release's diff. A row 'sense/<name>' is a sensor's, its check the whole script of
 # the sensor and each library under scripts/lib/ the script sources, and its reason covers the
 # releases that leave the report on the standard output as it was; tests/releases.rs holds the
-# other releases to those the sensor reports by (API-sensor-cores-ask-the-shell).
+# other releases to those the sensor reports by (API-sensors-ported-while-git-only).
 
 docs/adr-index	scripts/check-docs.sh	check_adr_index	-
 docs/adr-numbering	scripts/check-docs.sh	check_adr_numbering	gone

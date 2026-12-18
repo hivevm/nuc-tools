@@ -1,4 +1,4 @@
-//! `nuc gate` (API-gate-runs-check-all-list, API-gate-reads-closed-runner-forms): reads the
+//! `nuc gate` (API-gate-reads-closed-runner-forms): reads the
 //! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
 //! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
@@ -6,7 +6,8 @@
 //! error, both in the order of the list, each check's as soon as it and every check before it have
 //! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
 //! the foreground process group, and the operating system releases the lock however the run ends
-//! (API-gate-runs-check-all-list §6). It is the one module of `nuc` that spawns a process other
+//! (API-gate-reads-closed-runner-forms §8).
+//! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
 //! way, with its arguments, each never through a shell (SEC-gate-runs-declared-commands).
@@ -488,7 +489,7 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
 /// ports and the libraries the template's script of the release the tree is placed at sources,
-/// as git would store the file, or why it has none (API-gate-runs-check-all-list §2). One
+/// as git would store the file, or why it has none (API-gate-reads-closed-runner-forms §4). One
 /// `git check-attr` and one `git hash-object` hash them all.
 fn blobs(tree: &Tree, list: &[gate::Line], placed: Placed) -> gate::Blobs {
     hashed(tree, &gate::to_hash(list, placed))

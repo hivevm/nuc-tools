@@ -10,7 +10,7 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensor-cores-ask-the-shell
+//! Verifies: API-sensors-ported-while-git-only
 
 use nuc::config::Version;
 use nuc::rules::{self, Input};

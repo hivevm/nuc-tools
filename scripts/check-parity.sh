@@ -80,20 +80,21 @@
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
 # (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-runs-check-all-list), with the libraries each sources and the scripts it runs by bash,
+# (API-gate-reads-closed-runner-forms),
+# with the libraries each sources and the scripts it runs by bash,
 # and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
 # (API-gate-reads-closed-runner-forms).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
-# (API-sensor-cores-ask-the-shell). The last shard also runs the branch scenarios through
+# (API-sensors-ported-while-git-only). The last shard also runs the branch scenarios through
 # scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-runs-check-all-list, API-gate-reads-closed-runner-forms): each row of
+# (API-gate-reads-closed-runner-forms): each row of
 # tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
 # the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
 # run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
@@ -740,7 +741,8 @@ check_body() {
 }
 
 # sourced_libs <script> — the libraries under scripts/lib/ that the script sources, as its lines
-# that are no comment name them with 'source' or '.', each once (API-sensor-cores-ask-the-shell: a
+# that are no comment name them with 'source' or '.', each once
+# (API-sensors-ported-while-git-only: a
 # change of a library a sensor sources counts); a host script's '../../lib/<file>' names
 # scripts/lib/<file> too. What a library sources in turn is not followed: no
 # sensor of the template sources a library that does.
@@ -1024,7 +1026,8 @@ resolved() {
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
 # (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
-# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list), and
+# runs in-process under scripts/ and the libraries they source
+# (API-gate-reads-closed-runner-forms), and
 # GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
 # (API-gate-reads-closed-runner-forms).
 check_blobs() {
@@ -1368,7 +1371,7 @@ fi
 tree_dirs=()
 for tree in "${template_trees[@]}"; do tree_dirs+=("${tree#* }"); done
 
-# The sensor scenarios, on the template's trees of the corpus (API-sensor-cores-ask-the-shell).
+# The sensor scenarios, on the template's trees of the corpus (API-sensors-ported-while-git-only).
 if ((whole)); then
   SENSOR_JOBS="$jobs_max" sensor_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
@@ -1379,7 +1382,7 @@ if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The gate scenarios, on the template's trees of the corpus (API-gate-runs-check-all-list).
+# The gate scenarios, on the template's trees of the corpus (API-gate-reads-closed-runner-forms).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi

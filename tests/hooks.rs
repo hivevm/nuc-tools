@@ -3132,7 +3132,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list, G-11, Q-4
+/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

@@ -1,6 +1,7 @@
 # The blob of each script nuc gate runs in-process, and of each library under scripts/lib/ such a
 # script sources, at each template release from v0.11.0 to the newest nuc knows, read by
-# src/gate.rs (API-gate-runs-check-all-list §2): nuc gate runs a script in-process only where the
+# src/gate.rs (API-gate-reads-closed-runner-forms §4):
+# nuc gate runs a script in-process only where the
 # tree's file and each library it sources are these blobs of the release it carries.
 # '<release> <blob> <file> [<library>...]' a line, each named as in the template's scripts/; after
 # the file, the libraries the template's file of that release sources, in the order of its source

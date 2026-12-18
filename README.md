@@ -171,7 +171,8 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs the
+  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)).
+  It runs the
   documentation, traceability, Dev Container, and hooks pin checks, and from v0.13.1 the budget,
   boundary, and GitHub adapter checks, in-process as their rules of `nuc check`, where `nuc.toml`
   turns on every rule the check's script of the tree's template release has, and the sensors of
@@ -236,7 +237,8 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensor-cores-ask-the-shell](docs/adr/API-sensor-cores-ask-the-shell.md)): `action-refs`,
+  ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)):
+  `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `review-binding`, `revision-due`, and
   `tests-kept` from v0.11.0 on; `work-measures` and `release-notes` from v0.13.1 on, before which
   their bash asks the host; and `rule-load` from v0.13.2 on, which counts the words a session

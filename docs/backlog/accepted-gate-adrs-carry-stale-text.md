@@ -7,8 +7,8 @@ accepted ADR changes only through a successor or a normalization
 
 - SEC-gate-runs-declared-commands, clause 7: a sentence calls SEC-gates-switch-per-check "its
   proposed successor", which names the wrong ADR.
-- SEC-gate-runs-declared-commands, the paragraph after clause 7, and API-gate-runs-check-all-list,
-  *Context*: each calls an ADR "proposed" that is accepted now. Both were true when written.
+- SEC-gate-runs-declared-commands, the paragraph after clause 7: it calls an ADR "proposed" that is
+  accepted now. That was true when written.
 - SEC-gate-runs-declared-commands, *Sources*: the line says it was consulted from memory and is to
   be verified. A check against the projects' documentation found:
   - pre-commit runs a hook's `entry` and `args` as an argument vector without a shell
@@ -21,7 +21,6 @@ accepted ADR changes only through a successor or a normalization
 The fix: the next normalization of the record, or a successor of either ADR, restates the clauses
 and corrects the sources with the links above.
 
-Where: `docs/adr/SEC-gate-runs-declared-commands.md`, `docs/adr/API-gate-runs-check-all-list.md`,
-`docs/adr/API-hook-contract-runs-gate.md`.
+Where: `docs/adr/SEC-gate-runs-declared-commands.md`, `docs/adr/API-hook-contract-runs-gate.md`.
 
 Drafted: 2026-12-15

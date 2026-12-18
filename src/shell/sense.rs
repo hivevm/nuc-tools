@@ -1,5 +1,5 @@
 //! `nuc sense <name>`: the report of a sensor of the template, as the bash sensor of the tree's
-//! release writes it (API-sensor-cores-ask-the-shell). The shell reads `nuc.toml` as `nuc check`
+//! release writes it (API-sensors-ported-while-git-only). The shell reads `nuc.toml` as `nuc check`
 //! does, the README's release line, and what the sensor needs from the tree and from git; the
 //! sensor decides; the shell writes the report on the standard output and exits 0, or ends the
 //! run not decided with the sensor's key (API-command-line-declares-checks).
@@ -74,7 +74,7 @@ pub(super) struct Sensed {
 
 /// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
 /// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
-/// through it (API-gate-runs-check-all-list §2).
+/// through it (API-gate-reads-closed-runner-forms §4).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree

@@ -1,4 +1,4 @@
-//! The sensors `nuc sense` ports from the template (API-sensor-cores-ask-the-shell): each a
+//! The sensors `nuc sense` ports from the template (API-sensors-ported-while-git-only): each a
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
@@ -41,7 +41,7 @@ pub struct Sensor {
 pub use crate::rules::EARLIEST;
 
 /// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
-/// the network, are none of them (API-sensor-cores-ask-the-shell).
+/// the network, are none of them (API-sensors-ported-while-git-only).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
@@ -113,7 +113,7 @@ pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Ref
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
 /// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
 /// a head refuses an argument that reads as an option, wherever it stands, and an argument past
-/// `most`, as the bash refuses them (API-sensor-cores-ask-the-shell).
+/// `most`, as the bash refuses them (API-sensors-ported-while-git-only).
 pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
     if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;
@@ -126,7 +126,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
 /// `rule-load` among them.
-/// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-check-all-list §2);
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-reads-closed-runner-forms §4);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {

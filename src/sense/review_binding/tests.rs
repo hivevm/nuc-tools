@@ -211,7 +211,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     // `--hand-off` only before the base and the head.
     assert_eq!(parse(&["main", "--hand-off", "h.md"]), None);
     assert_eq!(parse(&["--hand-off", "a", "--hand-off", "b"]), None);
-    // `--root` anywhere, as API-sensor-cores-ask-the-shell refuses it.
+    // `--root` anywhere, as API-sensors-ported-while-git-only refuses it.
     assert_eq!(parse(&["--hand-off", "--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.

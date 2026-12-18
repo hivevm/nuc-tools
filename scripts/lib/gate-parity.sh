@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The comparison of nuc gate with the runner, scripts/check-all.sh
-# (API-gate-runs-check-all-list §10, API-gate-reads-closed-runner-forms §11), sourced by
+# (API-gate-reads-closed-runner-forms §11), sourced by
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/gates.tsv names a scenario, the template trees of the corpus it runs on,

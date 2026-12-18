@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The edits the gate scenarios make (API-gate-runs-check-all-list §10), sourced by
+# The edits the gate scenarios make (API-gate-reads-closed-runner-forms §11), sourced by
 # scripts/lib/gate-parity.sh, one function per row of tests/parity/gates.tsv. Each gets the
 # checkout of a fixture of a template tree: the tree's files, its scripts stubbed but those nuc
 # gate runs in-process and the libraries, committed on main at a fixed date. GATE_TREE names the

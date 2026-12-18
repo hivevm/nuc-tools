@@ -323,7 +323,7 @@ pub type Diffs = BTreeMap<Vec<u8>, Diffed>;
 /// reaches them: a changed path that an ADR in force binds by its checks, where no path of the
 /// same *Applies to* without checks matched it first. Which paths these are depends on the record
 /// and the paths alone, never on a diff, so the shell reads exactly these before the report
-/// (API-sensor-cores-ask-the-shell). Named paths are read for no checks.
+/// (API-sensors-ported-while-git-only). Named paths are read for no checks.
 pub fn checked_paths(listing: &Listing, record: &Record) -> Vec<Vec<u8>> {
     let Listing::Changed { paths, .. } = listing else {
         return Vec::new();

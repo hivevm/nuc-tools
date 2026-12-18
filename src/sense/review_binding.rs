@@ -74,7 +74,7 @@ pub struct Args<'a> {
 
 /// The arguments as the bash reads them: `--hand-off <file>` first, then the base
 /// and the head; none where `nuc sense` refuses them: `--root` wherever it stands
-/// (API-sensor-cores-ask-the-shell), and what [`super::positional`] refuses, one rule for every
+/// (API-sensors-ported-while-git-only), and what [`super::positional`] refuses, one rule for every
 /// sensor that takes a base and a head.
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
     if args.contains(&"--root") {
