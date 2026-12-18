@@ -471,38 +471,16 @@ fn host_library(tree: &Tree) -> Result<(), String> {
 }
 
 /// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
-/// finds them (API-gate-reads-closed-runner-forms §3): each `scripts/host/<host>/<name>.sh` in the
-/// working tree, untracked and ignored files included, neither name starting with a `.`, that is
-/// a file as `-f` finds it, a symbolic link followed, and whose name the loop runs, a sensor only
-/// where its header does not say it runs on instruction; in the order of the bytes of their
-/// paths. A linked `scripts/host/` or `scripts/host/<host>/` is followed. A link, of a directory
-/// or of such a script, that resolves outside the repository is not decided (Q-12).
+/// finds them (API-gate-reads-closed-runner-forms §3): of those `Tree::host_scripts` finds whose
+/// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
+/// does not say it runs on instruction.
 fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
-    let mut scripts = Vec::new();
-    for host in tree.list(&tree.path("scripts/host"))? {
-        if host.starts_with('.') {
-            continue;
-        }
-        let dir = format!("scripts/host/{host}");
-        for name in tree.list(&tree.path(&dir))? {
-            if name.starts_with('.') || !gate::host_named(&name) {
-                continue;
-            }
-            let script = format!("{dir}/{name}");
-            let path = tree.path(&script);
-            if !tree.is_file_inside(&path)? {
-                continue;
-            }
-            if name.starts_with("sensor-")
-                && gate::on_instruction(&tree.read_bytes(&path)?.unwrap_or_default())
-            {
-                continue;
-            }
-            scripts.push(script);
-        }
-    }
-    scripts.sort();
-    Ok(scripts)
+    Ok(tree
+        .host_scripts(&crate::host::named, &crate::host::is_sensor)?
+        .into_iter()
+        .filter(crate::host::Script::runs)
+        .map(|script| script.path)
+        .collect())
 }
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`

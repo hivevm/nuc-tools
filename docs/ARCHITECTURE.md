@@ -80,6 +80,9 @@ golden path and the test pattern an agent copies from are named here.
   `rules::RELEASES`. The hooks read no release.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`.
+  The rule `docs/check-lists` shares with `nuc gate` the reading of which scripts of a host's
+  subdirectory of `scripts/` the runner finds, by their names and a sensor's header, in
+  `src/host.rs`, beside `host_scripts` of the template's `host.sh`.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
   no `nuc.toml`, a file `nuc` cannot read, one without a minimum, a minimum above the running
   `nuc`, or an unknown rule ID ends the run before it.
@@ -276,7 +279,9 @@ golden path and the test pattern an agent copies from are named here.
   `shopt`, `GLOBIGNORE`, or `GLOBSORT`, and the loop is not decided where the environment sets
   `BASHOPTS` or `GLOBSORT`. `shell::gate`
   finds the host scripts in the working tree through the `Tree`, as `host_scripts` does, a link
-  outside the repository refused, and `gate::with_hosts` puts them at the loop's place. The kind
+  outside the repository refused, and `gate::with_hosts` puts them at the loop's place. Which of
+  them the loop finds, by its name and a sensor's header, is `src/host.rs`, the readings of
+  `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules with the template
   release from which its script has each, and each sensor to its name in `nuc sense`; and the

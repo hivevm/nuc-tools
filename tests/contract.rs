@@ -8607,6 +8607,34 @@ fn gate_does_not_decide_a_host_script_that_links_outside() {
     }
 }
 
+/// A script of a host's directory whose name the loop does not run is not read by it, so one that
+/// links outside the repository leaves the run decided, as `host_scripts` never tests it.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-12
+#[cfg(unix)]
+#[test]
+fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
+    let runner =
+        format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
+    let fixture = forms_tree("gate-host-outside-unnamed", &runner);
+    let outside = fixture.root().with_extension("outside");
+    std::fs::create_dir_all(&outside).expect("a directory outside");
+    std::fs::write(outside.join("lib.sh"), "exit 0\n").expect("a script outside");
+    std::fs::create_dir_all(fixture.root().join("scripts/host/github")).expect("directories");
+    std::os::unix::fs::symlink(
+        outside.join("lib.sh"),
+        fixture.root().join("scripts/host/github/deploy.sh"),
+    )
+    .expect("a link");
+    let output = gate(&fixture, true, &[]);
+    let _ = std::fs::remove_dir_all(&outside);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        ran_with(&fixture, "scripts/first.sh").is_some(),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The host loop is read only where `scripts/lib/host.sh` is the template's library of a release
 /// whose runner has the loop, by its blob: one that differs, or none, is not decided, and the
 /// library is named.

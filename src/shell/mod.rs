@@ -254,8 +254,10 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
             None
         };
     }
+    // The bash counts the scripts of a host's subdirectory from v0.13.1 on.
     if needs(Input::CheckLists) {
-        inputs.check_lists = tree.read_check_lists()?;
+        let host = carries_since(carried.as_ref(), rules::HOST_ADAPTERS);
+        inputs.check_lists = tree.read_check_lists(host)?;
     }
     // The bash reads the checks for their tables from v0.13.0 on, a host's from v0.13.1 on.
     if needs(Input::CheckTables) && carries_since(carried.as_ref(), rules::CHECK_TABLES) {
@@ -420,10 +422,10 @@ fn refuse_before_earliest(carried: Option<Carried>) -> Result<(), String> {
 /// reports on every release it knows, which no release could take back. A finding is the same on
 /// two releases when only its citations differ, as `uncited` strips them: the citation groups with
 /// a section sign wherever they stand in the message, since a later release may cite a renamed
-/// ADR. The message is the newest release's. Today `uncited` and the comparison decide nothing:
-/// the rules that read the release, `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`, return
-/// early below v0.12.0, and `docs/check-tables` below v0.13.0. They are kept for a later release
-/// at which a check changes its wording.
+/// ADR. The message is the newest release's. Any other change of wording makes two findings: so
+/// `docs/check-lists`, which words `inline`, `extra`, and `orphan` anew from v0.12.2 on and its
+/// `orphan` again from v0.13.1 on, reports none of them here. The rules `hooks/pin`, `hooks/toml`,
+/// and `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()

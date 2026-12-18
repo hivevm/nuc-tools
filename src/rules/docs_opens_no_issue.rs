@@ -1,9 +1,11 @@
 //! The check `docs/opens-no-issue` of the template's `scripts/check-docs.sh`: while
 //! `TEMPLATE-SETUP.md` exists, no file of the template under `scripts/`, `.githooks/`, `.github/`,
 //! or `.agents/`, the fixture tables aside, opens an issue on its own
-//! (NUC-template-learns-from-projects §4).
+//! (NUC-template-learns-from-projects §4). From v0.13.1 on, the files under `.github/` are the
+//! GitHub adapter's, which the rule does not read, and neither the fixture tables of a host's
+//! subdirectory of `scripts/`.
 
-use super::{Input, Inputs, Rule};
+use super::{HOST_ADAPTERS, Input, Inputs, Rule};
 use crate::bash;
 use crate::finding::Finding;
 use regex::bytes::Regex;
@@ -19,8 +21,10 @@ pub const RULE: Rule = Rule {
               through 'gh api', curl, or wget, the GraphQL mutation createIssue, or a script or \
               action that creates one. Only a human sends a finding about the template, and no \
               file of the template sends anything. A command continued over lines is read as \
-              one, and a comment line is not read.",
-    reads: &[Input::TextFiles, Input::SetupFile],
+              one, and a comment line is not read. From template release v0.13.1 on, the files \
+              of the host adapter under .github/ are its check's, and a host's fixtures are not \
+              read.",
+    reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
     check: |inputs| check(inputs).into(),
 };
 
@@ -95,12 +99,21 @@ fn form(command: &[u8]) -> Option<&'static str> {
 }
 
 /// Whether the bash reads the file: under `scripts/`, `.githooks/`, `.github/`, or `.agents/`, and
-/// not under `scripts/fixtures/`.
-fn is_read(path: &str) -> bool {
+/// not under `scripts/fixtures/`; with `adapter`, from v0.13.1 on, not under `.github/` either, nor
+/// under a `fixtures/` the case pattern `scripts/host/*/fixtures/*` matches, whose `*` matches a
+/// `/` too.
+fn is_read(path: &str, adapter: bool) -> bool {
+    let dirs: &[&str] = if adapter {
+        &["scripts/", ".githooks/", ".agents/"]
+    } else {
+        &["scripts/", ".githooks/", ".github/", ".agents/"]
+    };
+    let host_fixture = path
+        .strip_prefix("scripts/host/")
+        .is_some_and(|rest| rest.contains("/fixtures/"));
     !path.starts_with("scripts/fixtures/")
-        && ["scripts/", ".githooks/", ".github/", ".agents/"]
-            .iter()
-            .any(|dir| path.starts_with(dir))
+        && !(adapter && host_fixture)
+        && dirs.iter().any(|dir| path.starts_with(dir))
 }
 
 /// Each command of the text that opens an issue, by the line it starts on, as the awk reads it: a
@@ -137,9 +150,10 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     if !inputs.setup_file {
         return Vec::new();
     }
+    let adapter = inputs.carries_at_least(HOST_ADAPTERS);
     let mut found = Vec::new();
     for (path, text) in &inputs.text_files {
-        if !is_read(path) {
+        if !is_read(path, adapter) {
             continue;
         }
         for (line, reason) in commands(text) {
@@ -228,6 +242,7 @@ mod tests {
         let text = b"gh issue create\n".to_vec();
         let inputs = |setup| Inputs {
             setup_file: setup,
+            release: Some(crate::rules::HOOK_PINS),
             text_files: [
                 ("scripts/a.sh".to_owned(), text.clone()),
                 ("scripts/fixtures/t.txt".to_owned(), text.clone()),
@@ -240,5 +255,50 @@ mod tests {
         let files: Vec<String> = check(&inputs(true)).into_iter().map(|f| f.file).collect();
         assert_eq!(files, [".agents/skills/s/SKILL.md", "scripts/a.sh"]);
         assert!(check(&inputs(false)).is_empty());
+    }
+
+    /// From v0.13.1 on, a file under `.github/` and a fixture of a host's subdirectory are not
+    /// read; before, the first is and the second is a script's like any other.
+    /// Verifies: API-releases-decided-from-v0-11
+    #[test]
+    fn from_v0_13_1_the_adapter_s_files_and_a_host_s_fixtures_are_not_read() {
+        let text = b"gh issue create\n".to_vec();
+        let files = |release| {
+            let inputs = Inputs {
+                setup_file: true,
+                release,
+                text_files: [
+                    ".github/workflows/a.yml",
+                    "scripts/host/h/check-h.sh",
+                    "scripts/host/h/fixtures/t.txt",
+                    "scripts/host/h/lib/fixtures/t.txt",
+                    "scripts/hostx/fixtures/t.txt",
+                ]
+                .map(|path| (path.to_owned(), text.clone()))
+                .into(),
+                ..Inputs::default()
+            };
+            check(&inputs)
+                .into_iter()
+                .map(|f| f.file)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            files(Some(crate::rules::CHECK_TABLES)),
+            [
+                ".github/workflows/a.yml",
+                "scripts/host/h/check-h.sh",
+                "scripts/host/h/fixtures/t.txt",
+                "scripts/host/h/lib/fixtures/t.txt",
+                "scripts/hostx/fixtures/t.txt",
+            ]
+        );
+        for release in [Some(HOST_ADAPTERS), None] {
+            assert_eq!(
+                files(release),
+                ["scripts/host/h/check-h.sh", "scripts/hostx/fixtures/t.txt"],
+                "{release:?}"
+            );
+        }
     }
 }

@@ -1,12 +1,13 @@
 //! Check 13 of the template's `scripts/check-docs.sh`: once `TEMPLATE-SETUP.md` is gone, none of
 //! the template's placeholders is left in the README, the Dev Container, LICENSE, SECURITY.md,
 //! CODE_OF_CONDUCT.md, CODEOWNERS, and the four documents of `docs/`. A file that does not exist
-//! has nothing to check.
+//! has nothing to check. From v0.13.1 on, the code owners and the issue template of findings are
+//! the GitHub adapter's, and the rule reads neither.
 //!
 //! In a badge the template's name ends where a URL goes on, so a badge of a repository whose name
 //! only starts with it, such as `hivevm/nuc-tools`, is the project's own.
 
-use super::{Input, Inputs, Rule};
+use super::{HOST_ADAPTERS, Input, Inputs, Rule};
 use crate::bash::{awk_lines, contains, is_space};
 use crate::finding::Finding;
 
@@ -43,8 +44,14 @@ pub const RULE: Rule = Rule {
               security contact, and reporting contact, a CODEOWNERS with no active rule or its \
               TODO, the '<Project Name>' titles and scaffold entries of the documents, and a \
               TODO command or scaffold sentence in the README. A placeholder that survives the \
-              setup describes the template, not the project.",
-    reads: &[Input::SetupFile, Input::Identity, Input::Adr],
+              setup describes the template, not the project. From template release v0.13.1 on, \
+              the code owners and the issue template of findings are the host adapter's.",
+    reads: &[
+        Input::SetupFile,
+        Input::Identity,
+        Input::Adr,
+        Input::Release,
+    ],
     check: |inputs| check(inputs).into(),
 };
 
@@ -193,13 +200,17 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             .get(file)
             .is_some_and(|text| awk_lines(text).into_iter().any(matches))
     };
+    // From v0.13.1 on, the files under `.github/` are the GitHub adapter's.
+    let adapter =
+        |file: &str| inputs.carries_at_least(HOST_ADAPTERS) && file.starts_with(".github/");
     for &(file, matches, message, reason) in PLACEHOLDERS {
-        if any_line(file, matches) {
+        if !adapter(file) && any_line(file, matches) {
             report(file, reason, message);
         }
     }
     let codeowners = ".github/CODEOWNERS";
-    if inputs.identity.contains_key(codeowners)
+    if !adapter(codeowners)
+        && inputs.identity.contains_key(codeowners)
         && !any_line(codeowners, |l| {
             l.first().is_some_and(|&b| b != b'#' && !is_space(b))
         })
@@ -223,7 +234,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             report(file, reason, message);
         }
     }
-    if inputs.identity.contains_key(FINDING_FORM) {
+    if !adapter(FINDING_FORM) && inputs.identity.contains_key(FINDING_FORM) {
         report(
             FINDING_FORM,
             "finding",
@@ -383,6 +394,7 @@ mod tests {
     fn found(files: &[(&str, &str)], setup: bool) -> Vec<String> {
         let inputs = Inputs {
             setup_file: setup,
+            release: Some(crate::rules::HOOK_PINS),
             adr: ROLES.map(filler).into(),
             identity: files
                 .iter()
@@ -602,6 +614,7 @@ mod tests {
     #[test]
     fn the_finding_form_and_a_role_no_accepted_adr_fills_fail_after_setup() {
         let inputs = Inputs {
+            release: Some(crate::rules::HOOK_PINS),
             identity: [(FINDING_FORM.to_owned(), b"---\n".to_vec())].into(),
             ..Inputs::default()
         };
@@ -642,5 +655,41 @@ mod tests {
         );
         assert_eq!(found[1].0, "unfilled");
         assert!(found[1].1.contains("the role toolchain"));
+    }
+
+    /// From v0.13.1 on, the code owners and the issue template of findings are the GitHub
+    /// adapter's: the rule reads neither, and the other placeholders still fail.
+    /// Verifies: API-releases-decided-from-v0-11
+    #[test]
+    fn from_v0_13_1_the_adapter_s_files_are_not_read() {
+        let files = [
+            (
+                ".github/CODEOWNERS",
+                "# TODO: add a code owner\n# /docs/ @owner\n",
+            ),
+            (FINDING_FORM, ""),
+            ("SECURITY.md", "TODO: add a security contact\n"),
+        ];
+        let reasons = |release| {
+            let inputs = Inputs {
+                release,
+                adr: ROLES.map(filler).into(),
+                identity: files
+                    .iter()
+                    .map(|(p, t)| ((*p).to_owned(), t.as_bytes().to_vec()))
+                    .collect(),
+                ..Inputs::default()
+            };
+            check(&inputs)
+                .into_iter()
+                .map(|f| f.reason)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            reasons(Some(crate::rules::CHECK_TABLES)),
+            ["security", "instruction", "codeowners", "finding"]
+        );
+        assert_eq!(reasons(Some(HOST_ADAPTERS)), ["security"]);
+        assert_eq!(reasons(None), ["security"]);
     }
 }

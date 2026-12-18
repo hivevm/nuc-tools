@@ -750,32 +750,6 @@ pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
     list
 }
 
-/// Whether the name of a file under `scripts/host/<host>/` is one the host loop runs, the header
-/// of a sensor aside: `test-*.sh`, `check-*.sh`, or `sensor-*.sh`, as `host_scripts` matches it.
-pub fn host_named(name: &str) -> bool {
-    ["test-", "check-", "sensor-"]
-        .iter()
-        .any(|kind| name.starts_with(kind))
-        && name.ends_with(".sh")
-}
-
-/// Whether the header of a script, its text, says it runs on instruction, as `host_on_instruction`
-/// reads it: from the first line on, while a line starts with `#` in its first column, a line
-/// `# On instruction:`. The first other line ends the header, and a last line without its newline
-/// is not read. Each NUL byte of a line is dropped first, as `read` drops it.
-pub fn on_instruction(text: &[u8]) -> bool {
-    for line in bash::read_lines(text) {
-        let line: Vec<u8> = line.iter().copied().filter(|&b| b != 0).collect();
-        if !line.starts_with(b"#") {
-            return false;
-        }
-        if line.starts_with(b"# On instruction:") {
-            return true;
-        }
-    }
-    false
-}
-
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
 /// (API-releases-decided-from-v0-11 §7), the refusal names that release and how to get a `nuc`
@@ -2449,45 +2423,9 @@ mod tests {
         assert!(refusal.contains(":8: 'x=$ci' names 'ci'"), "{refusal}");
     }
 
-    // The header ends at its first line that does not start with `#`, and a last line without its
-    // newline is not read.
-    #[test]
-    fn a_header_says_on_instruction_as_host_on_instruction_reads_it() {
-        for (text, said) in [
-            (&b"#!/bin/sh\n# On instruction: x\n"[..], true),
-            (b"#!/bin/sh\n#\n# On instruction:\n", true),
-            (b"#!/bin/sh\n\n# On instruction: x\n", false),
-            (b"#!/bin/sh\n  # x\n# On instruction: x\n", false),
-            (b"#!/bin/sh\n # On instruction: x\n", false),
-            (b"#!/bin/sh\n# On instruction: x", false),
-            (b"echo\n# On instruction: x\n", false),
-            (b"#!/bin/sh\n#\0 On instruction: x\n", true),
-            (b"\0#!/bin/sh\n# On instruction: x\n", true),
-            (b"", false),
-        ] {
-            assert_eq!(
-                on_instruction(text),
-                said,
-                "{}",
-                String::from_utf8_lossy(text)
-            );
-        }
-    }
-
     // The kind of a script is told by the name of its file, wherever it lies.
     #[test]
     fn a_script_s_kind_is_told_by_the_name_of_its_file() {
-        for (name, run) in [
-            ("test-a.sh", true),
-            ("check-b.sh", true),
-            ("sensor-c.sh", true),
-            ("test-.sh", true),
-            ("lib.sh", false),
-            ("check-b.txt", false),
-            ("checks.sh", false),
-        ] {
-            assert_eq!(host_named(name), run, "{name}");
-        }
         assert!(is_self_test("scripts/host/github/test-check-github.sh"));
         assert!(!is_self_test("scripts/host/test/check-x.sh"));
         assert_eq!(

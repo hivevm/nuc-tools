@@ -826,6 +826,299 @@ fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13
     }
 }
 
+/// From v0.12.2 on, `docs/check-lists` names the one-line step in its message of a script no list
+/// runs, as the bash does; before, it does not.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn from_v0_12_2_check_lists_names_the_one_line_step() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
+    for (release, runs_it) in [
+        (
+            "v0.12.0",
+            "no workflow and not scripts/check-all.sh runs it",
+        ),
+        (
+            "v0.12.2",
+            "no workflow runs it on a one-line 'run: bash' step, and scripts/check-all.sh does not",
+        ),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("lists-step-{release}"), config, &readme);
+        fixture
+            .write(
+                ".github/workflows/checks.yml",
+                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
+            )
+            .write(
+                "scripts/check-all.sh",
+                "run \"Docs\" scripts/check-docs.sh\n",
+            )
+            .write("scripts/check-docs.sh", "true\n")
+            .write("scripts/extra.sh", "true\n")
+            .write(
+                "CONTRIBUTING.md",
+                "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
+            );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            stdout(&output),
+            format!(
+                "scripts/extra.sh: docs/check-lists: {runs_it} — add it to both lists, or name it \
+                 on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]\n"
+            ),
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// The keys of the findings of `nuc check`, `<file> <rule>:<reason>` a line.
+fn keys(out: &str) -> Vec<String> {
+    out.lines()
+        .map(|line| {
+            let file = line.split_once(": ").expect("a finding").0;
+            let key = line
+                .rsplit_once(" [")
+                .expect("a key")
+                .1
+                .trim_end_matches(']');
+            format!("{file} {key}")
+        })
+        .collect()
+}
+
+/// A tree of the release whose CI is one job that runs the runner, as the template's of v0.13.1:
+/// before v0.13.1, `docs/check-lists` reports that CI and the runner run other scripts; from
+/// v0.13.1 on, the workflows are the GitHub adapter's, and it reports nothing for them.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_check_lists_reads_no_workflow() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
+    for (release, want) in [
+        (
+            "v0.12.3",
+            &[
+                "scripts/check-all.sh docs/check-lists:unrun",
+                "scripts/check-all.sh docs/check-lists:extra",
+            ][..],
+        ),
+        ("v0.13.1", &[][..]),
+        ("unreleased", &[][..]),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("lists-one-job-{release}"), config, &readme);
+        fixture
+            .write(
+                ".github/workflows/checks.yml",
+                "jobs:\n  checks:\n    steps:\n      - run: bash scripts/check-all.sh --ci\n",
+            )
+            .write(
+                "scripts/check-all.sh",
+                "run \"Docs\" scripts/check-docs.sh\n",
+            )
+            .write("scripts/check-docs.sh", "true\n")
+            .write(
+                "CONTRIBUTING.md",
+                "# C\n\n<!-- required-checks begin -->\n`checks`\n<!-- required-checks end -->\n",
+            );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+        assert_eq!(
+            code(&output),
+            Some(if want.is_empty() { 0 } else { 1 }),
+            "{release}"
+        );
+    }
+}
+
+/// From v0.13.1 on, `docs/check-lists` holds the scripts of a host's subdirectory: one the host
+/// loop does not find by its name is an `orphan` unless its header says it runs on instruction,
+/// as a sensor's header exempts it from the loop; before, no host's script counts.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_a_host_s_script_the_runner_does_not_find_is_an_orphan() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
+    for (release, want) in [
+        ("v0.13.0", &[][..]),
+        (
+            "v0.13.1",
+            &["scripts/host/acme/deploy.sh docs/check-lists:orphan"][..],
+        ),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("lists-host-{release}"), config, &readme);
+        fixture
+            .write(
+                ".github/workflows/checks.yml",
+                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
+            )
+            .write(
+                "scripts/check-all.sh",
+                "run \"Docs\" scripts/check-docs.sh\n",
+            )
+            .write("scripts/check-docs.sh", "true\n")
+            .write(
+                "CONTRIBUTING.md",
+                "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
+            )
+            .write("scripts/host/acme/check-acme.sh", "true\n")
+            .write(
+                "scripts/host/acme/deploy.sh",
+                "#!/bin/sh\n# Deploys.\ntrue\n",
+            )
+            .write(
+                "scripts/host/acme/release.sh",
+                "#!/bin/sh\n# On instruction: a human releases.\ntrue\n",
+            )
+            .write(
+                "scripts/host/acme/sensor-acme.sh",
+                "# On instruction: it reads the host.\n",
+            )
+            .write("scripts/host/acme/fixtures/x.sh", "true\n")
+            .write("scripts/host/.hidden/deploy.sh", "true\n");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// From v0.13.1 on, `docs/check-lists` reads the hosts' scripts, and one that links outside the
+/// repository, or a host's directory that does, is not decided (Q-12), where the bash would read
+/// what the link names. Before v0.13.1 the rule reads no host's script, and the tree is decided.
+/// Verifies: API-releases-decided-from-v0-11, Q-12
+#[cfg(unix)]
+#[test]
+fn from_v0_13_1_check_lists_does_not_decide_a_host_script_that_links_outside() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
+    for (case, link) in [
+        ("file", "scripts/host/github/deploy.sh"),
+        ("dir", "scripts/host/out"),
+    ] {
+        for release in ["v0.13.0", "v0.13.1"] {
+            let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+            let fixture =
+                Fixture::project(&format!("lists-outside-{case}-{release}"), config, &readme);
+            fixture
+                .write(
+                    ".github/workflows/checks.yml",
+                    "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
+                )
+                .write(
+                    "scripts/check-all.sh",
+                    "run \"Docs\" scripts/check-docs.sh\n",
+                )
+                .write("scripts/check-docs.sh", "true\n")
+                .write(
+                    "CONTRIBUTING.md",
+                    "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
+                )
+                .write("scripts/host/github/check-github.sh", "true\n");
+            let outside = fixture.root().with_extension("outside");
+            std::fs::create_dir_all(&outside).expect("a directory outside");
+            std::fs::write(outside.join("deploy.sh"), "true\n").expect("a script outside");
+            let target = if case == "file" {
+                outside.join("deploy.sh")
+            } else {
+                outside.clone()
+            };
+            std::os::unix::fs::symlink(&target, fixture.root().join(link)).expect("a link");
+            let output = fixture.nuc(&["check"]);
+            let _ = std::fs::remove_dir_all(&outside);
+            let err = stderr(&output);
+            if release == "v0.13.0" {
+                assert_eq!(code(&output), Some(0), "{case} {release}: {err}");
+            } else {
+                assert_eq!(code(&output), Some(2), "{case} {release}: {err}");
+                assert!(
+                    err.contains(&format!("{link}: resolves outside the repository")),
+                    "{case} {release}: {err}"
+                );
+                assert_eq!(stdout(&output), "", "{case} {release}");
+            }
+        }
+    }
+}
+
+/// From v0.13.1 on, the template-finding issue template after the setup is the GitHub adapter's,
+/// and `docs/template-identity` reports nothing for it; before, it reports `finding`.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_template_identity_leaves_the_finding_form_to_the_adapter() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
+    for (release, want) in [
+        (
+            "v0.13.0",
+            &[".github/ISSUE_TEMPLATE/template-finding.md docs/template-identity:finding"][..],
+        ),
+        ("v0.13.1", &[][..]),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("identity-form-{release}"), config, &readme);
+        for role in ["harness", "toolchain"] {
+            let id = cat_id("OPS", &format!("the-{role}"));
+            fixture.write(
+                &format!("docs/adr/{id}.md"),
+                &format!("# {id}: x\n\n- **Status:** 🟢 accepted\n- **Role:** {role}\n"),
+            );
+        }
+        fixture.write(".github/ISSUE_TEMPLATE/template-finding.md", "---\n");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// From v0.13.1 on, while the setup runs, `docs/opens-no-issue` reads no file under `.github/`
+/// and no fixture of a host's subdirectory; before, it reports the first.
+/// Verifies: API-releases-decided-from-v0-11
+#[test]
+fn from_v0_13_1_opens_no_issue_reads_neither_the_adapter_s_files_nor_a_host_s_fixtures() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/opens-no-issue\"]\n";
+    for (release, want) in [
+        (
+            "v0.13.0",
+            &[
+                ".github/actions/send/action.yml:3 docs/opens-no-issue:cli",
+                "scripts/host/acme/fixtures/cases.txt:1 docs/opens-no-issue:cli",
+            ][..],
+        ),
+        ("v0.13.1", &[][..]),
+    ] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("opens-host-{release}"), config, &readme);
+        fixture
+            .write("TEMPLATE-SETUP.md", "# Setup\n")
+            .write(
+                ".github/actions/send/action.yml",
+                "runs:\n  steps:\n    - run: gh issue create --title x\n",
+            )
+            .write(
+                "scripts/host/acme/fixtures/cases.txt",
+                "gh issue create --repo o/r --title x\n",
+            );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            keys(&stdout(&output)),
+            want,
+            "{release}: {}",
+            stderr(&output)
+        );
+    }
+}
+
 #[test]
 fn a_path_git_quotes_names_no_file_as_for_the_bash() {
     let fixture = references("quoted-path");
@@ -1658,38 +1951,52 @@ fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     );
 }
 
+/// On a README without a release line, with the release rule on, `docs/check-lists` reports the
+/// findings every release it knows reports alike: a runner without a `run` line, but no script it
+/// does not run, which v0.12.2 and v0.13.1 word anew.
 /// Verifies: API-releases-decided-from-v0-11
 #[test]
 fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
-    let fixture = Fixture::project(
-        "lists-unplaced",
-        "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/check-lists\"]\n",
-        "# Fixture\n",
-    );
-    fixture.write(
-        ".github/workflows/checks.yml",
-        "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
-    );
-    fixture.write(
-        "scripts/check-all.sh",
-        "run \"Docs\" scripts/check-docs.sh\n",
-    );
-    fixture.write("scripts/check-docs.sh", "true\n");
-    fixture.write("scripts/extra.sh", "true\n");
-    // The guide lacks the markers: the rule reads no release and reports its findings beside
-    // the release rule's.
-    fixture.write("CONTRIBUTING.md", "# Contributing\n");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(
-        stdout(&output).lines().collect::<Vec<_>>(),
-        [
-            "scripts/extra.sh: docs/check-lists: no workflow and not scripts/check-all.sh runs it — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]",
-            "CONTRIBUTING.md: docs/check-lists: no job names between the 'required-checks' markers — the required status checks are unverifiable [docs/check-lists:unnamed]",
-            "README.md: docs/template-release: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (NUC-releases-are-semver-tags §4) [docs/template-release:line]",
-        ],
-        "{}",
-        stderr(&output)
-    );
+    let release = "README.md: docs/template-release: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (NUC-releases-are-semver-tags §4) [docs/template-release:line]";
+    for (name, runner, want) in [
+        (
+            "lists-unplaced-runless",
+            "# runs nothing\n",
+            vec![
+                "scripts/check-all.sh: docs/check-lists: no 'run <label> <script>' invocations found — the check lists cannot be compared [docs/check-lists:runless]",
+                release,
+            ],
+        ),
+        (
+            "lists-unplaced-orphan",
+            "run \"Docs\" scripts/check-docs.sh\n",
+            vec![release],
+        ),
+    ] {
+        let fixture = Fixture::project(
+            name,
+            "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/check-lists\"]\n",
+            "# Fixture\n",
+        );
+        fixture.write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
+        );
+        fixture.write("scripts/check-all.sh", runner);
+        fixture.write("scripts/check-docs.sh", "true\n");
+        fixture.write("scripts/extra.sh", "true\n");
+        fixture.write(
+            "CONTRIBUTING.md",
+            "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            stdout(&output).lines().collect::<Vec<_>>(),
+            want,
+            "{runner}: {}",
+            stderr(&output)
+        );
+    }
 }
 
 /// Verifies: Q-12

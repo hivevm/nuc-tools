@@ -64,11 +64,12 @@
 # check-docs.sh, check 9: the check lists.
 ^[^:]+: not found — the check lists cannot be compared$	docs/check-lists	-
 ^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	docs/check-lists	-
-^[^:]+: job '[^']*' runs no script under scripts/ — the local gate cannot run what it does$	docs/check-lists	-
+^[^:]+: job '[^']*' runs no script under scripts/( on a one-line 'run: bash scripts/<name>\.sh' step)? — the local gate cannot run what it does$	docs/check-lists	-
 ^\.github/workflows/checks\.yml: no jobs found under 'jobs:'	docs/check-lists	-
 ^scripts/check-all\.sh: no 'run <label> <script>' invocations found	docs/check-lists	-
-^scripts/check-all\.sh: (does not run|runs) '.*', which (a workflow runs|no job of a workflow runs) — CI and the local gate disagree$	docs/check-lists	-
-^scripts/[^:]+: no workflow and not scripts/check-all\.sh runs it	docs/check-lists	-
+^scripts/check-all\.sh: (does not run|runs) '.*', which (a workflow runs|no job of a workflow runs( on a one-line 'run: bash' step)?) — CI and the local gate disagree$	docs/check-lists	-
+^scripts/[^:]+: no workflow (and not scripts/check-all\.sh runs it|runs it on a one-line 'run: bash' step, and scripts/check-all\.sh does not)	docs/check-lists	-
+^scripts/[^:]+: scripts/check-all\.sh does not (run it — add a 'run' line|find it — name it test-, check-, or sensor-\*\.sh)	docs/check-lists	-
 ^CONTRIBUTING\.md: no job names between the 'required-checks' markers	docs/check-lists	-
 ^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	docs/check-lists	-
 ^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	docs/check-lists	-

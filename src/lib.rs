@@ -11,6 +11,7 @@ pub mod format;
 pub mod gate;
 pub mod glob;
 pub mod hook;
+pub mod host;
 pub mod markdown;
 pub mod measure;
 pub mod pin;

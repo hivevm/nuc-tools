@@ -121,7 +121,13 @@ impl Inputs {
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
-pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS, CHECK_TABLES, HOST_ADAPTERS];
+pub const RELEASES: &[Version] = &[
+    Version(0, 11, 0),
+    HOOK_PINS,
+    ONE_LINE_STEPS,
+    CHECK_TABLES,
+    HOST_ADAPTERS,
+];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
@@ -129,13 +135,20 @@ pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS, CHECK_TABLES, H
 /// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
 pub const HOOK_PINS: Version = Version(0, 12, 0);
 
+/// The release from which `docs/check-lists` counts a step as running a script only on a one-line
+/// `run: bash scripts/<name>.sh`, and says so in the findings `inline`, `extra`, and `orphan`.
+pub const ONE_LINE_STEPS: Version = Version(0, 12, 2);
+
 /// The release from which every check of `scripts/` whose text holds a rule key has a table of its
 /// cases that its self-test reads (`docs/check-tables`), and a citation of a superseded or
 /// rejected ADR outside the record names its successor (`docs/adr-refs`).
 pub const CHECK_TABLES: Version = Version(0, 13, 0);
 
 /// The release from which a host's adapter holds its scripts in a subdirectory of `scripts/host/`,
-/// whose checks `docs/check-tables` holds as those of `scripts/`.
+/// whose checks `docs/check-tables` holds as those of `scripts/`, and which the runner finds by
+/// their names (`docs/check-lists`). The adapter's check reads its CI, its required checks, and
+/// its files under `.github/`, which `docs/check-lists`, `docs/template-identity`, and
+/// `docs/opens-no-issue` no longer read.
 pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
 
 /// The template release a README names on its `Template release` line.
@@ -162,7 +175,8 @@ pub enum Input {
     Agents,
     /// The template release `README.md` names, which the shell refuses when it cannot place it.
     Release,
-    /// The workflows, `scripts/check-all.sh`, and the scripts under `scripts/`.
+    /// The workflows, `scripts/check-all.sh`, the scripts under `scripts/`, and from v0.13.1 on
+    /// those of each host's subdirectory with their headers.
     CheckLists,
     /// The checks of `scripts/` and of each subdirectory of `scripts/host/`, the tables under
     /// their `fixtures/`, and their self-tests.

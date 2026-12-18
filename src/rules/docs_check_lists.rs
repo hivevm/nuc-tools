@@ -3,8 +3,14 @@
 //! run the same scripts, every job runs a script, and every script under `scripts/` runs. A
 //! workflow `check-all.sh` names on a `# Not a gate:` line is exempt from running a script, and a
 //! job with a matrix is named by its check runs, `<job> (<values>)`.
+//!
+//! From v0.13.1 on, the workflows and the required checks are the GitHub adapter's, and the rule
+//! holds only that `check-all.sh` runs every script under `scripts/`: by a `run` line, by the host
+//! loop, which finds the scripts of each subdirectory of `scripts/host/` by their names, or on an
+//! `# On instruction:` line, of the runner for a script of `scripts/`, of its own header for a
+//! host's.
 
-use super::{Input, Inputs, Rule, read_lines};
+use super::{HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
 use crate::adr::show;
 use crate::bash;
 use crate::bash::is_space;
@@ -37,8 +43,11 @@ pub const RULE: Rule = Rule {
               runs in CI and never in the local gate, and a script neither list runs is a check \
               nobody runs, unless check-all.sh names it on an '# On instruction:' line. A \
               workflow named on a '# Not a gate:' line publishes rather than checks, and a job \
-              with a matrix is named by its check runs.",
-    reads: &[Input::Contributing, Input::CheckLists],
+              with a matrix is named by its check runs. From template release v0.13.1 on, the \
+              workflows and the required checks are the host adapter's, and the rule holds only \
+              that check-all.sh runs every script under scripts/, a host's script found by its \
+              name unless its header says '# On instruction:'.",
+    reads: &[Input::Contributing, Input::CheckLists, Input::Release],
     check: |inputs| check(inputs).into(),
 };
 
@@ -55,12 +64,17 @@ pub struct CheckLists {
     pub workflow_files: std::collections::BTreeSet<String>,
     /// The name of every regular file `scripts/*.sh`, sorted, as `find -type f` lists them.
     pub scripts: Vec<String>,
+    /// From v0.13.1 on, each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
+    /// as `-f` finds it, in the order of the bytes of their paths.
+    pub hosts: Vec<crate::host::Script>,
 }
 
 const CHECKS: &str = ".github/workflows/checks.yml";
 const CHECK_ALL: &str = "scripts/check-all.sh";
 /// The guide that holds the required checks.
 const GUIDE: &str = "CONTRIBUTING.md";
+/// What the messages `extra` and `orphan` say of a step from v0.12.2 on.
+const STEP: &str = " on a one-line 'run: bash' step";
 
 fn finding(reason: &'static str, file: &str, message: String) -> Finding {
     Finding {
@@ -73,6 +87,9 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
+    if inputs.carries_at_least(HOST_ADAPTERS) {
+        return runner_runs_all(&inputs.check_lists);
+    }
     let lists = &inputs.check_lists;
     let guide_text = inputs.contributing.as_deref();
     let (Some(checks), Some(all), Some(text)) = (&lists.checks, &lists.check_all, guide_text)
@@ -91,9 +108,12 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             "not found — the check lists cannot be compared".to_owned(),
         )];
     };
+    // From v0.12.2 on, the bash names the one-line step it reads in three of its messages.
+    let one_line = inputs.carries_at_least(ONE_LINE_STEPS);
+    let step = if one_line { STEP } else { "" };
     let mut found = Vec::new();
     let not_gate = not_gate(all, lists, &mut found);
-    let workflows = Workflows::read(lists, checks, &not_gate, &mut found);
+    let workflows = Workflows::read(lists, checks, &not_gate, one_line, &mut found);
     if workflows.jobs.is_empty() {
         found.push(finding(
             "jobless",
@@ -134,7 +154,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
                 "extra",
                 CHECK_ALL,
                 format!(
-                    "runs '{}', which no job of a workflow runs — CI and the local gate disagree",
+                    "runs '{}', which no job of a workflow runs{step} — CI and the local gate \
+                     disagree",
                     show(s)
                 ),
             ));
@@ -151,12 +172,68 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         let runs =
             all_scripts.iter().any(|a| a == s.as_bytes()) || on_instruction.contains(&s.as_bytes());
         if !runs {
+            let runs_it = if one_line {
+                format!("no workflow runs it{step}, and {CHECK_ALL} does not")
+            } else {
+                format!("no workflow and not {CHECK_ALL} runs it")
+            };
             found.push(finding("orphan", &s, format!(
-                "no workflow and not {CHECK_ALL} runs it — add it to both lists, or name it on an '# On instruction:' line of {CHECK_ALL}"
+                "{runs_it} — add it to both lists, or name it on an '# On instruction:' line of {CHECK_ALL}"
             )));
         }
     }
     required_checks(text.as_bytes(), &workflows, &mut found);
+    found
+}
+
+/// The rule from v0.13.1 on: `check-all.sh` runs every script under `scripts/`, by a `run` line,
+/// by the host loop, or on an `# On instruction:` line.
+fn runner_runs_all(lists: &CheckLists) -> Vec<Finding> {
+    let Some(all) = &lists.check_all else {
+        return vec![finding(
+            "absent",
+            CHECK_ALL,
+            "not found — the check lists cannot be compared".to_owned(),
+        )];
+    };
+    let all_scripts: Vec<&[u8]> = read_lines(all)
+        .into_iter()
+        .filter_map(run_line_script)
+        .collect();
+    if all_scripts.is_empty() {
+        return vec![finding(
+            "runless",
+            CHECK_ALL,
+            "no 'run <label> <script>' invocations found — the check lists cannot be compared"
+                .to_owned(),
+        )];
+    }
+    let on_instruction: Vec<&[u8]> = bash::sed_lines(all)
+        .filter_map(on_instruction_script)
+        .collect();
+    let mut found = Vec::new();
+    for name in &lists.scripts {
+        let s = format!("scripts/{name}");
+        if s == CHECK_ALL {
+            continue;
+        }
+        let runs = all_scripts.contains(&s.as_bytes()) || on_instruction.contains(&s.as_bytes());
+        if !runs {
+            found.push(finding("orphan", &s, format!(
+                "{CHECK_ALL} does not run it — add a 'run' line, or name it on an '# On instruction:' line of {CHECK_ALL}"
+            )));
+        }
+    }
+    // The host loop finds a script by its name, a sensor only where its header does not say it
+    // runs on instruction; a script it does not find is exempt where its header says so. No `run`
+    // line names a script below `scripts/`.
+    for host in &lists.hosts {
+        if !host.runs() && !host.on_instruction {
+            found.push(finding("orphan", &host.path, format!(
+                "{CHECK_ALL} does not find it — name it test-, check-, or sensor-*.sh, or say in its header '# On instruction: <why>'"
+            )));
+        }
+    }
     found
 }
 
@@ -215,6 +292,7 @@ impl Workflows {
         lists: &CheckLists,
         checks: &[u8],
         not_gate: &[String],
+        one_line: bool,
         found: &mut Vec<Finding>,
     ) -> Self {
         let mut workflows = Self {
@@ -226,7 +304,7 @@ impl Workflows {
             let is_checks = rel == CHECKS;
             let text = if is_checks { checks } else { text };
             let is_gate = !not_gate.iter().any(|name| name == rel);
-            workflows.read_one(rel, text, is_checks, is_gate, found);
+            workflows.read_one(rel, text, is_checks, is_gate, one_line, found);
         }
         workflows
     }
@@ -237,6 +315,7 @@ impl Workflows {
         text: &[u8],
         is_checks: bool,
         is_gate: bool,
+        one_line: bool,
         found: &mut Vec<Finding>,
     ) {
         let mut job: Option<Vec<u8>> = None;
@@ -248,8 +327,13 @@ impl Workflows {
                 && is_gate
                 && job_scripts == 0
             {
+                let step = if one_line {
+                    " on a one-line 'run: bash scripts/<name>.sh' step"
+                } else {
+                    ""
+                };
                 found.push(finding("inline", rel, format!(
-                    "job '{}' runs no script under scripts/ — the local gate cannot run what it does",
+                    "job '{}' runs no script under scripts/{step} — the local gate cannot run what it does",
                     show(&name)
                 )));
             }
@@ -549,6 +633,8 @@ mod tests {
         "# P\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
 
     struct Tree {
+        release: Option<crate::config::Version>,
+        hosts: Vec<crate::host::Script>,
         checks: Option<String>,
         all: Option<String>,
         readme: Option<String>,
@@ -560,6 +646,8 @@ mod tests {
     impl Tree {
         fn new() -> Self {
             Self {
+                release: Some(crate::rules::HOOK_PINS),
+                hosts: Vec::new(),
                 checks: Some(CHECKS_YML.to_owned()),
                 all: Some(ALL.to_owned()),
                 readme: None,
@@ -570,6 +658,21 @@ mod tests {
         }
 
         fn messages(&self) -> Vec<String> {
+            self.findings()
+                .into_iter()
+                .map(|f| format!("{}: {}", f.file, f.message))
+                .collect()
+        }
+
+        /// The file and the reason of each finding.
+        fn keys(&self) -> Vec<String> {
+            self.findings()
+                .into_iter()
+                .map(|f| format!("{} {}", f.file, f.reason))
+                .collect()
+        }
+
+        fn findings(&self) -> Vec<Finding> {
             let mut workflows = vec![(
                 CHECKS.to_owned(),
                 self.checks.clone().unwrap_or_default().into_bytes(),
@@ -581,6 +684,7 @@ mod tests {
             );
             workflows.sort();
             let inputs = Inputs {
+                release: self.release,
                 readme: self.readme.clone(),
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
@@ -592,13 +696,11 @@ mod tests {
                         .collect(),
                     workflows,
                     scripts: self.scripts.clone(),
+                    hosts: self.hosts.clone(),
                 },
                 ..Inputs::default()
             };
             check(&inputs)
-                .into_iter()
-                .map(|f| format!("{}: {}", f.file, f.message))
-                .collect()
         }
     }
 
@@ -835,5 +937,126 @@ mod tests {
                 .to_owned(),
         );
         assert_eq!(tree.messages(), Vec::<String>::new());
+    }
+
+    /// From v0.12.2 on, the messages `inline`, `extra`, and `orphan` name the one-line step the
+    /// bash reads; before, they do not. The other messages stay.
+    /// Verifies: API-releases-decided-from-v0-11
+    #[test]
+    fn from_v0_12_2_three_messages_name_the_one_line_step() {
+        let mut tree = Tree::new();
+        tree.all = Some(format!("{ALL}run \"Shell\" scripts/check-shell.sh\n"));
+        tree.scripts.push("sensor-x.sh".to_owned());
+        tree.workflows.push((
+            ".github/workflows/other.yml".to_owned(),
+            "jobs:\n  lint:\n    steps:\n      - run: make lint\n  t:\n    steps:\n      - run: bash scripts/test-x.sh\n".to_owned(),
+        ));
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/other.yml: job 'lint' runs no script under scripts/ — the local gate cannot run what it does",
+                "scripts/check-all.sh: does not run 'scripts/test-x.sh', which a workflow runs — CI and the local gate disagree",
+                "scripts/check-all.sh: runs 'scripts/check-shell.sh', which no job of a workflow runs — CI and the local gate disagree",
+                "scripts/sensor-x.sh: no workflow and not scripts/check-all.sh runs it — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh",
+            ]
+        );
+        for release in [Some(ONE_LINE_STEPS), Some(crate::rules::CHECK_TABLES)] {
+            tree.release = release;
+            assert_eq!(
+                tree.messages(),
+                [
+                    ".github/workflows/other.yml: job 'lint' runs no script under scripts/ on a one-line 'run: bash scripts/<name>.sh' step — the local gate cannot run what it does",
+                    "scripts/check-all.sh: does not run 'scripts/test-x.sh', which a workflow runs — CI and the local gate disagree",
+                    "scripts/check-all.sh: runs 'scripts/check-shell.sh', which no job of a workflow runs on a one-line 'run: bash' step — CI and the local gate disagree",
+                    "scripts/sensor-x.sh: no workflow runs it on a one-line 'run: bash' step, and scripts/check-all.sh does not — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh",
+                ],
+                "{release:?}"
+            );
+        }
+    }
+
+    fn host(path: &str, on_instruction: bool) -> crate::host::Script {
+        crate::host::Script {
+            path: path.to_owned(),
+            on_instruction,
+        }
+    }
+
+    /// From v0.13.1 on, the workflows and the required checks are the adapter's: a script only a
+    /// workflow runs, one only the runner runs, a job of no script, and a guide without the
+    /// required checks pass, while a script the runner does not run still fails, worded anew.
+    /// Verifies: API-releases-decided-from-v0-11
+    #[test]
+    fn from_v0_13_1_only_the_runner_is_held_to_the_scripts() {
+        let mut tree = Tree::new();
+        tree.all = Some(format!("{ALL}run \"Shell\" scripts/check-shell.sh\n"));
+        tree.scripts.push("check-shell.sh".to_owned());
+        tree.scripts.push("sensor-x.sh".to_owned());
+        tree.checks = Some(format!(
+            "{CHECKS_YML}      - run: bash scripts/test-x.sh\n  build:\n    steps:\n      - run: make\n"
+        ));
+        tree.contributing = Some("# P\n".to_owned());
+        assert_eq!(
+            tree.keys(),
+            [
+                ".github/workflows/checks.yml inline",
+                "scripts/check-all.sh unrun",
+                "scripts/check-all.sh extra",
+                "scripts/sensor-x.sh orphan",
+                "CONTRIBUTING.md unnamed",
+            ],
+            "v0.12.0"
+        );
+        tree.contributing = None;
+        for release in [Some(HOST_ADAPTERS), None] {
+            tree.release = release;
+            assert_eq!(
+                tree.messages(),
+                [
+                    "scripts/sensor-x.sh: scripts/check-all.sh does not run it — add a 'run' line, or name it on an '# On instruction:' line of scripts/check-all.sh"
+                ],
+                "{release:?}"
+            );
+        }
+        tree.checks = None;
+        tree.all = Some(format!(
+            "{ALL}run \"Shell\" scripts/check-shell.sh\n# On instruction: scripts/sensor-x.sh\n"
+        ));
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.all = None;
+        assert_eq!(
+            tree.messages(),
+            ["scripts/check-all.sh: not found — the check lists cannot be compared"]
+        );
+        tree.all = Some("# no run line\n".to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                "scripts/check-all.sh: no 'run <label> <script>' invocations found — the check lists cannot be compared"
+            ]
+        );
+    }
+
+    /// From v0.13.1 on, the host loop finds a host's script by its name, and one it does not find
+    /// fails unless its header says it runs on instruction; before, no host's script counts.
+    /// Verifies: API-releases-decided-from-v0-11
+    #[test]
+    fn a_host_s_script_the_loop_does_not_find_fails_unless_its_header_says_on_instruction() {
+        let mut tree = Tree::new();
+        tree.hosts = vec![
+            host("scripts/host/a/check-a.sh", false),
+            host("scripts/host/a/deploy.sh", false),
+            host("scripts/host/a/notes.sh", true),
+            host("scripts/host/a/sensor-a.sh", true),
+            host("scripts/host/a/test-check-a.sh", false),
+        ];
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.release = Some(HOST_ADAPTERS);
+        assert_eq!(
+            tree.messages(),
+            [
+                "scripts/host/a/deploy.sh: scripts/check-all.sh does not find it — name it test-, check-, or sensor-*.sh, or say in its header '# On instruction: <why>'"
+            ]
+        );
     }
 }

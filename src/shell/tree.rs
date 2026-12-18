@@ -960,9 +960,53 @@ impl Tree {
         Ok(tickets)
     }
 
+    /// The scripts of the hosts' subdirectories, as the glob `scripts/host/*/*.sh` of the template
+    /// lists them and `-f` tests them: each `scripts/host/<host>/<name>.sh` in the working tree
+    /// whose name the caller wants, untracked and ignored files included, neither name starting
+    /// with a `.`, a symbolic link followed, a linked `scripts/host/` or `scripts/host/<host>/`
+    /// too; in the order of the bytes of their paths. Where `header` holds for its name, whether
+    /// its header says it runs on instruction, as `host_on_instruction` reads it; elsewhere it is
+    /// not read and taken to say nothing. A link, of a directory or of a wanted script, that
+    /// resolves outside the repository is not decided (Q-12).
+    pub(super) fn host_scripts(
+        &self,
+        wanted: &dyn Fn(&str) -> bool,
+        header: &dyn Fn(&str) -> bool,
+    ) -> Result<Vec<crate::host::Script>, String> {
+        let mut scripts = Vec::new();
+        for host in self.list(&self.path("scripts/host"))? {
+            if host.starts_with('.') {
+                continue;
+            }
+            let dir = format!("scripts/host/{host}");
+            for name in self.list(&self.path(&dir))? {
+                if name.starts_with('.') || !name.ends_with(".sh") || !wanted(&name) {
+                    continue;
+                }
+                let path = format!("{dir}/{name}");
+                let full = self.path(&path);
+                if !self.is_file_inside(&full)? {
+                    continue;
+                }
+                let on_instruction = header(&name)
+                    && crate::host::on_instruction(&self.read_bytes(&full)?.unwrap_or_default());
+                scripts.push(crate::host::Script {
+                    path,
+                    on_instruction,
+                });
+            }
+        }
+        scripts.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(scripts)
+    }
+
     /// The files of check 9: `checks.yml`, `check-all.sh`, the workflows as the bash's globs
-    /// list them, and the scripts as `find -type f` lists them.
-    pub(super) fn read_check_lists(&self) -> Result<rules::docs_check_lists::CheckLists, String> {
+    /// list them, and the scripts as `find -type f` lists them; with `host`, the scripts of each
+    /// host's subdirectory of `scripts/` as `host_scripts` reads them.
+    pub(super) fn read_check_lists(
+        &self,
+        host: bool,
+    ) -> Result<rules::docs_check_lists::CheckLists, String> {
         let file = |path: &str| -> Result<Option<Vec<u8>>, String> {
             let full = self.root.join(path);
             if full.is_file() {
@@ -1000,6 +1044,13 @@ impl Tree {
             if regular && name.ends_with(".sh") {
                 lists.scripts.push(name);
             }
+        }
+        if host {
+            // Every name: one the loop does not run is held too. The header decides only for such a
+            // name and a sensor's.
+            lists.hosts = self.host_scripts(&|_| true, &|name| {
+                !crate::host::named(name) || crate::host::is_sensor(name)
+            })?;
         }
         Ok(lists)
     }
