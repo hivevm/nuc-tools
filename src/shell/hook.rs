@@ -118,7 +118,7 @@ fn is_on<'a>(on: &'a [&HookRule]) -> impl Fn(&HookRule) -> bool + 'a {
 
 /// The exit code of an answer, its findings printed on the standard output; not decided where a
 /// finding's reason is not one its rule declares, whose key no list holds, or where a refusal
-/// carries no finding, whose refusal no key would name (API-command-line-declares-checks, Q-1).
+/// carries no finding, whose refusal no key would name (API-command-line-with-branch, Q-1).
 fn carry_out(answer: Answer) -> Result<u8, String> {
     match answer {
         Answer::Pass => Ok(PASSED),

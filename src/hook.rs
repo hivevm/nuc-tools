@@ -16,7 +16,7 @@ use crate::rules::{self, Carried};
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
 pub struct HookRule {
     pub id: &'static str,
-    /// The reasons of the findings it refuses with, as a rule's (API-command-line-declares-checks).
+    /// The reasons of the findings it refuses with, as a rule's (API-command-line-with-branch).
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
