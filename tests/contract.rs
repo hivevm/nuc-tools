@@ -6096,6 +6096,51 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     );
 }
 
+/// The ends of `nuc branch` that carry no key: a refusal of the script's, exit 1, and a lost claim,
+/// exit 2, whose line opens with the script's label. A refusal before the subcommand runs exits 2
+/// with a line that opens with `nuc:` and no `branch/` key.
+/// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
+/// Verifies: API-command-line-with-branch
+#[test]
+fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
+    let (checkout, _remote, _origin) = claim_fixture("branch-no-key");
+    let output = checkout.nuc(&["branch", "drop"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).starts_with("drop-merged-branch: refused — the checkout is on main"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+
+    checkout.git(&["branch", "ticket/s/01-first"]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(
+        stderr(&output),
+        "claim: ticket/s/01-first exists here — another session was first\n"
+    );
+
+    let output = checkout.nuc(&["branch", "claim", "--bogus"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+
+    let dir = std::env::temp_dir().join(format!("nuc-branch-no-repo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory is created");
+    let output = support::cleared(&mut std::process::Command::new(support::NUC))
+        .current_dir(&dir)
+        .args(["branch", "claim", "docs/plan/s/01-first.md"])
+        .output()
+        .expect("nuc runs");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+}
+
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
 /// Verifies: API-branch-commands-keep-remote-hooks
