@@ -1,4 +1,4 @@
-//! The sensors `nuc sense` ports from the template (API-sensor-cores-ask-the-shell): each a
+//! The sensors `nuc sense` ports from the template (API-sensors-ported-while-git-only): each a
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
@@ -10,9 +10,12 @@ pub mod binding_adrs;
 pub mod change;
 pub mod plain_rules;
 pub mod plan_frontier;
+pub mod release_notes;
 pub mod review_binding;
 pub mod revision_due;
+pub mod rule_load;
 pub mod tests_kept;
+pub mod work_measures;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -21,27 +24,36 @@ use crate::config::Version;
 use crate::rules::{self, Carried};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
-/// `.sh`; the releases after v0.11.0 from which it reports as their bash does and the one before
-/// did not, which `tests/parity/releases.tsv` holds to the template's trees; and the reasons of its
-/// refusals, each the end of a key `sense/<name>:<reason>`. Every sensor reports from the earliest
-/// release `nuc` decides on (API-releases-decided-from-v0-11 §5).
+/// `.sh`; the release it reports from, the earliest release `nuc` decides on
+/// (API-releases-decided-new-hooks-off §5), or a later one where the bash before it needs more than
+/// git (API-sensors-ported-while-git-only); the releases after v0.11.0 from which it reports as
+/// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
+/// template's trees, a later first release among them; and the reasons of its refusals, each the
+/// end of a key `sense/<name>:<reason>`.
 pub struct Sensor {
     pub name: &'static str,
+    pub since: Version,
     pub changes: &'static [Version],
     pub reasons: &'static [&'static str],
 }
 
+/// The earliest release `nuc` decides, from which most sensors report.
+pub use crate::rules::EARLIEST;
+
 /// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
-/// the network, are none of them (API-sensor-cores-ask-the-shell).
+/// the network, are none of them (API-sensors-ported-while-git-only).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
     binding_adrs::SENSOR,
     plain_rules::SENSOR,
     plan_frontier::SENSOR,
+    release_notes::SENSOR,
     review_binding::SENSOR,
     revision_due::SENSOR,
+    rule_load::SENSOR,
     tests_kept::SENSOR,
+    work_measures::SENSOR,
 ];
 
 /// The key of a name `nuc sense` does not know.
@@ -74,15 +86,16 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 }
 
 /// The release a sensor reports as: the one the README names, or the newest `nuc` knows where it
-/// names none or `unreleased`; refused below the earliest release `nuc` decides
-/// (API-releases-decided-from-v0-11 §5).
+/// names none or `unreleased`; refused below the sensor's first release, the earliest `nuc`
+/// decides (API-releases-decided-new-hooks-off §5) or the one from which its bash needs only git
+/// (API-sensors-ported-while-git-only).
 pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Refusal> {
     let newest = *rules::RELEASES.last().expect("nuc knows a release");
     let release = match carried {
         Some(Carried::Release(release)) => release,
         Some(Carried::Unreleased) | None => newest,
     };
-    let since = rules::RELEASES[0];
+    let since = sensor.since;
     if release < since {
         return Err(Refusal {
             sensor: sensor.name,
@@ -100,7 +113,7 @@ pub fn release(sensor: &Sensor, carried: Option<Carried>) -> Result<Version, Ref
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
 /// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
 /// a head refuses an argument that reads as an option, wherever it stands, and an argument past
-/// `most`, as the bash refuses them (API-sensor-cores-ask-the-shell).
+/// `most`, as the bash refuses them (API-sensors-ported-while-git-only).
 pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
     if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;
@@ -111,8 +124,10 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
 /// `major-tag` or `sha` for `action-refs`, an optional `--require` and the positional arguments for
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
-/// for `tests-kept`, and none for the rest. `nuc gate` runs a sensor in-process only where it does
-/// (API-gate-runs-check-all-list §2); `--root`, which the bash takes, is no such argument.
+/// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
+/// `rule-load` among them.
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-reads-closed-runner-forms §4);
+/// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
         "action-refs" => match args {
@@ -128,7 +143,10 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
         // A hand-off without a value names no file, which `nuc sense` always refuses.
         "review-binding" => review_binding::parse(args).is_some_and(|a| a.hand_off != Some("")),
         "tests-kept" => positional(args, 2).is_some(),
-        "backlog" | "plan-frontier" | "revision-due" => args.is_empty(),
+        "release-notes" => release_notes::parse(args).is_some(),
+        "backlog" | "plan-frontier" | "revision-due" | "rule-load" | "work-measures" => {
+            args.is_empty()
+        }
         _ => false,
     }
 }
@@ -289,15 +307,45 @@ mod tests {
             release(sensor, Some(Carried::Release(Version(0, 11, 0)))),
             Ok(Version(0, 11, 0))
         );
-        // Every sensor refuses below the earliest release `nuc` decides.
+        // Every sensor refuses below the earliest release `nuc` decides, and one that needs more
+        // than git before a later release below that one.
         for sensor in ALL {
             let refusal = release(sensor, Some(Carried::Release(Version(0, 10, 0)))).unwrap_err();
             assert_eq!(refusal.reason, RELEASE);
             let refusal = refusal.to_string();
-            assert!(refusal.contains("before v0.11.0"), "{refusal}");
+            assert!(
+                refusal.contains(&format!("before v{}", sensor.since)),
+                "{refusal}"
+            );
             assert!(
                 refusal.ends_with(&format!("[sense/{}:release]", sensor.name)),
                 "{refusal}"
+            );
+            assert_eq!(
+                release(sensor, Some(Carried::Release(sensor.since))),
+                Ok(sensor.since)
+            );
+        }
+        for sensor in [&work_measures::SENSOR, &release_notes::SENSOR] {
+            let before = Some(Carried::Release(Version(0, 13, 0)));
+            assert_eq!(release(sensor, before).unwrap_err().reason, RELEASE);
+        }
+        let before = Some(Carried::Release(Version(0, 13, 1)));
+        assert_eq!(
+            release(&rule_load::SENSOR, before).unwrap_err().reason,
+            RELEASE
+        );
+    }
+
+    /// A sensor reports from the earliest release `nuc` decides, or from a later one at which its
+    /// report changed.
+    #[test]
+    fn a_later_first_release_is_one_the_report_changed_at() {
+        for sensor in ALL {
+            assert!(
+                sensor.since == EARLIEST || sensor.changes.contains(&sensor.since),
+                "{}",
+                sensor.name
             );
         }
     }
@@ -344,6 +392,12 @@ mod tests {
             ("tests-kept", &["a", "b", "c"], false),
             ("backlog", &[], true),
             ("backlog", &["x"], false),
+            ("work-measures", &[], true),
+            ("work-measures", &["x"], false),
+            ("rule-load", &[], true),
+            ("rule-load", &["--sections"], false),
+            ("release-notes", &["--since", "v1"], true),
+            ("release-notes", &["--since"], false),
             ("repo-settings", &[], false),
         ] {
             assert_eq!(super::takes(name, args), takes, "{name} {args:?}");

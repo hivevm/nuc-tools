@@ -8,9 +8,10 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use crate::config;
+use crate::config::{self, Version};
 use crate::gate;
 use crate::hook::{self, Answer, HookRule};
+use crate::rules::Carried;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -115,15 +116,22 @@ fn is_on<'a>(on: &'a [&HookRule]) -> impl Fn(&HookRule) -> bool + 'a {
     move |rule| on.iter().any(|on| on.id == rule.id)
 }
 
-/// The exit code of an answer, its finding printed on the standard output; not decided where the
-/// finding's reason is not one its rule declares, whose key no list holds
-/// (API-command-line-declares-checks, Q-1).
+/// The exit code of an answer, its findings printed on the standard output; not decided where a
+/// finding's reason is not one its rule declares, whose key no list holds, or where a refusal
+/// carries no finding, whose refusal no key would name (API-command-line-declares-checks, Q-1).
 fn carry_out(answer: Answer) -> Result<u8, String> {
     match answer {
         Answer::Pass => Ok(PASSED),
-        Answer::Refuse(finding) => {
-            refusal_of(&finding).map_or(Ok(()), Err)?;
-            println!("{finding}");
+        Answer::Refuse(findings) => {
+            if findings.is_empty() {
+                return Err("a hook refuses with no finding — not decided".to_owned());
+            }
+            if let Some(why) = findings.iter().find_map(refusal_of) {
+                return Err(why);
+            }
+            for finding in &findings {
+                println!("{finding}");
+            }
             Ok(FOUND)
         }
         Answer::RunCheck => Ok(RUN_CHECK),
@@ -218,6 +226,7 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(tree) => read_in_git_dir(&green)?.is_some_and(|text| hook::holds(&text, tree)),
         None => false,
     };
+    let (release, judged) = judged(&dir, root.as_deref(), &pushed, &is_on(&on))?;
     let state = hook::Push {
         refs: pushed,
         tree,
@@ -226,6 +235,8 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         check_script: root
             .as_ref()
             .is_some_and(|root| root.join("scripts/check-all.sh").is_file()),
+        release,
+        judged,
     };
     let out = hook::pre_push(&state, &is_on(&on));
     for notice in &out.notices {
@@ -241,6 +252,105 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         }
     }
     carry_out(out.answer)
+}
+
+/// The release the hook decides the tree as and the commits of each ref of the push bound for
+/// `main`, where [`hook::reads_fixups`] says so; nothing is read otherwise, the README included
+/// (API-hook-refuses-fixups-for-main). The commits are read only where `hook/push-fixups` judges
+/// the push on that release: those the sent object reaches and `origin/main` does not, else
+/// `main`, else all. Not decided where the README cannot be read, where the sent object or the
+/// bound names no commit the repository has, which `nuc` never fetches
+/// (SEC-git-transport-on-users-route), or where git cannot list the commits.
+fn judged(
+    dir: &Path,
+    root: Option<&Path>,
+    pushed: &[hook::PushedRef],
+    on: &dyn Fn(&HookRule) -> bool,
+) -> Result<(Option<Version>, Vec<hook::Judged>), String> {
+    if !hook::reads_fixups(pushed, on) {
+        return Ok((None, Vec::new()));
+    }
+    let release = hook::decided_as(release_of(root)?);
+    if !hook::judges_fixups(release, on) {
+        return Ok((Some(release), Vec::new()));
+    }
+    let mut bound = None;
+    for (name, short) in hook::BOUNDS {
+        if git::probe(dir, &["rev-parse", "-q", "--verify", name])?.is_some() {
+            commit_of(dir, name, None)?;
+            bound = Some((name, short));
+            break;
+        }
+    }
+    let mut judged = Vec::new();
+    for pushed in pushed.iter().filter(|pushed| hook::bound_for_main(pushed)) {
+        let object = pushed.local_object.as_deref().unwrap_or_default();
+        commit_of(dir, object, Some(&pushed.remote_ref))?;
+        // The subjects as UTF-8 whatever encoding the repository's configuration asks for, so
+        // that a prefix reads as the template's check reads it.
+        let mut args = vec![
+            "-c",
+            "i18n.logOutputEncoding=UTF-8",
+            "log",
+            "-z",
+            "--format=%h %s",
+            object,
+        ];
+        if let Some((name, _)) = bound {
+            args.extend(["--not", name]);
+        }
+        args.push("--");
+        let out = git::run_bytes(dir, &args).map_err(|e| {
+            format!(
+                "{}: git cannot list the commits it sends: {e} — not decided",
+                pushed.remote_ref
+            )
+        })?;
+        let commits = out
+            .split(|&b| b == 0)
+            .filter(|commit| !commit.is_empty())
+            .map(|commit| String::from_utf8_lossy(commit).into_owned())
+            .collect();
+        judged.push(hook::Judged {
+            pushed: pushed.clone(),
+            bound: bound.map(|(_, short)| short),
+            commits,
+        });
+    }
+    Ok((Some(release), judged))
+}
+
+/// Not decided where `rev` names no commit the repository has, as `check-fixups.sh` refuses a
+/// base or a head that names none: a sent tag is peeled to its commit, while a blob, a tree, or an
+/// object the repository lacks names none. The message names the ref an object is sent to, where
+/// it is one, before the object; a bound names itself.
+fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String> {
+    let named = match sent_to {
+        Some(remote_ref) => format!("{remote_ref}: {rev}"),
+        None => rev.to_owned(),
+    };
+    let peeled = format!("{rev}^{{commit}}");
+    match git::probe(dir, &["rev-parse", "-q", "--verify", &peeled]) {
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err(format!(
+            "{named} names no commit the repository has, so hook/push-fixups cannot list its \
+             commits — not decided"
+        )),
+        Err(e) => Err(format!("{named}: {e} — not decided")),
+    }
+}
+
+/// The release the README of the work tree at `root` names, read through the tree; none without a
+/// work tree or a README. Not decided where the README cannot be read, as one whose link leads
+/// outside the repository, one with a NUL byte, or an I/O error (API-releases-decided-new-hooks-off
+/// §11, Q-12).
+fn release_of(root: Option<&Path>) -> Result<Option<Carried>, String> {
+    let Some(root) = root else {
+        return Ok(None);
+    };
+    super::template_release(root).map_err(|e| {
+        format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
+    })
 }
 
 /// The standard input git hands the hook, which reads no file. A ref name may hold bytes that are
@@ -417,18 +527,20 @@ fn work_tree(dir: &Path) -> Result<Option<PathBuf>, String> {
     git::toplevel(dir).map(Some)
 }
 
-/// The hook rules turned on: every one without `nuc.toml`; with it, those its list names, after
-/// it is read as `nuc check` reads it, fail closed (API-releases-decided-from-v0-11).
+/// The hook rules turned on: without `nuc.toml`, every one that ports a bash hook; with it, those
+/// its list names, after it is read as `nuc check` reads it, fail closed
+/// (API-releases-decided-new-hooks-off §11).
 fn turned_on(root: Option<&Path>) -> Result<Vec<&'static HookRule>, String> {
+    let defaults = || hook::ALL.iter().filter(|rule| rule.ports_bash).collect();
     let Some(root) = root else {
-        return Ok(hook::ALL.iter().collect());
+        return Ok(defaults());
     };
     let tree = Tree::new(root.to_path_buf())?;
     let Some(text) = tree
         .read(&root.join("nuc.toml"))
         .map_err(config::unreadable)?
     else {
-        return Ok(hook::ALL.iter().collect());
+        return Ok(defaults());
     };
     config::turned_on(&text, running(), hook::ALL).map_err(|refusal| refusal.to_string())
 }
@@ -445,7 +557,7 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let labels = labels.unwrap_or_default();
     let dir = here()?;
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
-    // here as in every hook (API-releases-decided-from-v0-11).
+    // here as in every hook (API-releases-decided-new-hooks-off).
     turned_on(Some(&dir))?;
     let scratch = scratch_dir(&dir)?;
     let merged = merge_sides(&dir, &scratch, [base, ours, theirs]);
@@ -546,6 +658,7 @@ mod tests {
         }
     }
 
+    /// Verifies: ARCH-rules-hooks-plans-with-findings
     #[test]
     fn a_refusal_prints_only_with_a_reason_its_hook_rule_declares() {
         for rule in hook::ALL {
@@ -562,6 +675,16 @@ mod tests {
         );
         assert!(refusal_of(&refusal("hook/merge-checks", "main")).is_some());
         assert!(refusal_of(&refusal("hook/no-such-rule", "main")).is_some());
-        assert!(carry_out(Answer::Refuse(refusal("hook/commit-on-main", "branch"))).is_err());
+        assert!(
+            carry_out(Answer::Refuse(vec![
+                refusal("hook/commit-on-main", "main"),
+                refusal("hook/commit-on-main", "branch"),
+            ]))
+            .is_err()
+        );
+        assert_eq!(
+            carry_out(Answer::Refuse(Vec::new())),
+            Err("a hook refuses with no finding — not decided".to_owned())
+        );
     }
 }

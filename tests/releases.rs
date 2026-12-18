@@ -1,5 +1,5 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-releases-decided-from-v0-11
+//! Verifies: API-releases-decided-new-hooks-off
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
@@ -10,7 +10,7 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensor-cores-ask-the-shell
+//! Verifies: API-sensors-ported-while-git-only
 
 use nuc::config::Version;
 use nuc::rules::{self, Input};
@@ -212,7 +212,7 @@ fn every_rule_whose_check_changed_reads_the_release() {
 }
 
 /// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
-/// change from v0.11.0 on (API-releases-decided-from-v0-11 §5, §6).
+/// change from v0.11.0 on (API-releases-decided-new-hooks-off §5, §6).
 #[test]
 fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
     assert_eq!(rules::RELEASES.first(), Some(&Version(0, 11, 0)));
@@ -272,7 +272,7 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
         }
         for release in sensor.changes {
             // A change at or before the earliest release `nuc` decides shows on no tree it decides,
-            // and the sensor knows no behaviour before it (API-releases-decided-from-v0-11 §5).
+            // and the sensor knows no behaviour before it (API-releases-decided-new-hooks-off §5).
             if *release <= rules::RELEASES[0] {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at or before v{}, the earliest release \
@@ -314,6 +314,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
+        since: sense::EARLIEST,
         changes: &[Version(0, 10, 0), Version(0, 11, 0)],
         reasons: &[],
     }];

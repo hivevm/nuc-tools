@@ -1,8 +1,9 @@
 //! Part 3 of the template's `scripts/check-traceability.sh`: every identifier a `Verifies:`
 //! marker cites names an ADR of `docs/adr/` that is in force, or a criterion of
-//! `docs/SPECIFICATION.md` (ADR-0002).
+//! `docs/SPECIFICATION.md` (ADR-0002). From template release v0.13.0 on, `and` joins the
+//! identifiers of a marker, and a marker split over two lines fails (NUC-decisions-cite-tests §2).
 
-use super::{Input, Inputs, Rule};
+use super::{CHECK_TABLES, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -13,24 +14,68 @@ pub const RULE_ID: &str = "traceability/citations";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
-    reasons: &["missing", "inactive", "criterion", "malformed"],
+    reasons: &["missing", "inactive", "criterion", "malformed", "split"],
     explain: "Every identifier a 'Verifies:' marker cites, in a file git does not ignore that is \
               not Markdown, names an ADR that exists in docs/adr/ and is neither superseded nor \
               rejected, or a criterion G-n or Q-n of docs/SPECIFICATION.md. A test that cites \
               what does not exist, or a decision no longer in force, verifies nothing the record \
               still asks for. An ADR is cited by its identifier of category and slug, and a cited \
-              word of another form is malformed.",
-    reads: &[Input::Markers, Input::Adr, Input::Specification],
-    check: |inputs| check(inputs).into(),
+              word of another form is malformed. From template release v0.13.0 on, a marker \
+              joins its identifiers by spaces, commas, or 'and', and stands on one line: one that \
+              ends in a comma or 'and', with a line of identifiers only after it, behind a comment \
+              mark or none, fails as split, since that line cites nothing.",
+    reads: &[
+        Input::Markers,
+        Input::Adr,
+        Input::Specification,
+        Input::Release,
+    ],
+    check: |inputs| match traceability::unspaced(
+        &inputs.markers,
+        inputs.carries_at_least(CHECK_TABLES),
+    ) {
+        Some(refusal) => Outcome {
+            refusal: Some(refusal),
+            ..Outcome::default()
+        },
+        None => check(inputs).into(),
+    },
 };
 
 /// What a cited word must be, as the bash words it.
 const MALFORMED: &str = "which is no identifier: <CAT>-<slug> of two to five words, G-n, or Q-n";
 
+/// What a split marker fails with, as the bash words it.
+const SPLIT: &str = "a marker split over two lines, whose next line's identifiers it does not cite \
+                     — write the marker on one line (NUC-decisions-cite-tests §2)";
+
+/// The findings in the bash's order: by file and line, a split marker before what its line cites.
 fn check(inputs: &Inputs) -> Vec<Finding> {
+    let joined = inputs.carries_at_least(CHECK_TABLES);
+    let mut found: Vec<Finding> = if joined {
+        traceability::split(&inputs.markers)
+            .into_iter()
+            .map(|(file, line)| Finding {
+                rule: RULE_ID,
+                reason: "split",
+                file,
+                line: Some(line),
+                message: SPLIT.to_owned(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    found.extend(cited(inputs, joined));
+    found.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    found
+}
+
+/// The findings of the identifiers the markers cite.
+fn cited(inputs: &Inputs, joined: bool) -> Vec<Finding> {
     let criteria = traceability::criteria(inputs.specification.as_deref()).ids;
     let (known, inactive) = record(&inputs.adr);
-    traceability::citations(&inputs.markers)
+    traceability::citations(&inputs.markers, joined)
         .into_iter()
         .filter_map(|citation| {
             let criterion = citation.id.starts_with(['G', 'Q'])
@@ -305,6 +350,41 @@ mod tests {
                     "cites 'Q-9', which is not a criterion of docs/SPECIFICATION.md".to_owned()
                 ),
             ]
+        );
+    }
+
+    // A split marker fails from v0.13.0 on, before what its line cites; `and` joins the
+    // identifiers of a marker from then on, and before it ends the marker.
+    #[test]
+    fn from_v0_13_0_a_split_marker_fails_and_and_joins_the_identifiers() {
+        use crate::config::Version;
+        let g1 = spec(&["**G-1** — it works."], Q1);
+        let text = format!(
+            "# {}# {}\n# {}",
+            mark("G-1, G-9,"),
+            id(1),
+            mark(&format!("G-1 and {}", id(42)))
+        );
+        let run = |release| {
+            let mut inputs = inputs(&g1, &[(1, "🟢 accepted")], &[("t.sh", &text)]);
+            inputs.release = release;
+            check(&inputs)
+                .into_iter()
+                .map(|f| (f.reason, f.line.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            run(Some(Version(0, 13, 0))),
+            [("split", 1), ("criterion", 1), ("missing", 3)]
+        );
+        assert_eq!(run(None), run(Some(Version(0, 13, 0))));
+        assert_eq!(run(Some(Version(0, 12, 3))), [("criterion", 1)]);
+        let mut found = inputs(&g1, &[], &[("t.sh", &text)]);
+        found.release = Some(Version(0, 13, 0));
+        assert_eq!(
+            check(&found)[0].message,
+            "a marker split over two lines, whose next line's identifiers it does not cite — \
+             write the marker on one line (NUC-decisions-cite-tests §2)"
         );
     }
 }

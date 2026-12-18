@@ -1,6 +1,9 @@
 # Every rule ID nuc has had, read by tests/contract.rs (G-6). An ID stays once listed: nuc.toml
 # files name it, so no rule is renamed or dropped while a project may still turn it on.
 
+boundary/core
+budget/list
+budget/size
 checks/declared
 devcontainer/definition
 devcontainer/git-settings
@@ -18,6 +21,7 @@ docs/adr-refs
 docs/adr-supersessions
 docs/base-blobs
 docs/check-lists
+docs/check-tables
 docs/inherited-adrs
 docs/links
 docs/no-draft-on-main
@@ -28,6 +32,9 @@ docs/section-refs
 docs/skill-pointers
 docs/template-identity
 docs/template-release
+github/check-lists
+github/opens-no-issue
+github/template-identity
 hook/commit-docs
 hook/commit-on-main
 hook/concluded-merge-on-feat
@@ -37,6 +44,7 @@ hook/merge-docs
 hook/merge-on-feat
 hook/merge-on-main
 hook/push-checks
+hook/push-fixups
 hook/push-to-main
 hooks/pin
 hooks/toml

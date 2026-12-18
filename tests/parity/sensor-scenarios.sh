@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The git states the sensors run on beside the trees of the corpus
-# (API-sensor-cores-ask-the-shell), sourced by scripts/lib/sensor-parity.sh. Each function gets
+# (API-sensors-ported-while-git-only), sourced by scripts/lib/sensor-parity.sh. Each function gets
 # a fixture repository on main whose README carries the release line of the template tree it runs
 # for and whose nuc.toml turns on no rule, nothing committed yet; it builds the state through
 # sp_git. tests/parity/sensors.tsv names the runs.
@@ -86,6 +86,80 @@ revision_no_overview() { change "$1" README.md start; }
 revision_unreadable() {
   overview "$1" '**Last design revision:** soon, due after some changes.'
   change "$1" README.md start
+}
+
+# revision_planned <dir> <spec>... — the plan of each spec, its spec.md and two tickets, then the
+# line of a revision, due after 3 changes, committed after it.
+revision_planned() {
+  local spec
+  for spec in "${@:2}"; do
+    mkdir -p "$1/docs/plan/$spec"
+    printf 'spec\n' > "$1/docs/plan/$spec/spec.md"
+    printf 'one\n' > "$1/docs/plan/$spec/01-a.md"
+    printf 'two\n' > "$1/docs/plan/$spec/02-b.md"
+  done
+  change "$1" README.md plan
+  overview "$1" '**Last design revision:** 2026-01-01, due after 3 changes.'
+  change "$1" README.md revision
+}
+
+# revision_merge <dir> <branch> <message> — merge the branch into main without fast-forward.
+revision_merge() {
+  sp_git "$1" switch -q main
+  sp_git "$1" merge -q --no-ff -m "$3" "$2"
+}
+
+# A spec closed by a pull request's merge after two ticket branches' merges, one a pull request's
+# and one git's, and a change on main whose message names a ticket of it: from v0.13.0, the count
+# leaves out what the spec covers and names it; before, it counts every change.
+revision_closed_spec() {
+  revision_planned "$1" s1
+  sp_git "$1" switch -q -c ticket/s1/01-a
+  change "$1" src/a.rs one
+  sp_git "$1" rm -q docs/plan/s1/01-a.md
+  sp_git "$1" commit -q -m "land ticket"
+  revision_merge "$1" ticket/s1/01-a "Merge pull request #1 from o/ticket/s1/01-a"
+  sp_git "$1" switch -q -c ticket/s1/02-b
+  change "$1" src/b.rs two
+  revision_merge "$1" ticket/s1/02-b "Merge branch 'ticket/s1/02-b'"
+  change "$1" lib/x.rs "Lands ticket 03 of s1."
+  change "$1" tools/t other
+  change "$1" src/c.rs other
+  sp_git "$1" switch -q -c revise
+  change "$1" src/d.rs survey
+  sp_git "$1" rm -q docs/plan/s1/spec.md
+  sp_git "$1" commit -q -m close
+  revision_merge "$1" revise "Merge pull request #3 from o/revise"
+  change "$1" src/e.rs after
+}
+
+# Four closed specs, each with a change whose message names a ticket of it: the report names three
+# and the number of the rest.
+revision_closed_specs() {
+  local spec
+  revision_planned "$1" s1 s2 s3 s4
+  for spec in s1 s2 s3 s4; do
+    change "$1" "src/$spec.rs" "ticket 01 of $spec"
+    sp_git "$1" rm -q "docs/plan/$spec/spec.md"
+    sp_git "$1" commit -q -m "close $spec"
+  done
+  change "$1" tools/t other
+}
+
+# A closing merge of a ticket branch of the open spec s2 that also closes s1: from v0.13.1, s1 takes
+# none of the commits the merge gives to s2; at v0.13.0, it takes every commit the merge brings in.
+revision_closing_gathers() {
+  revision_planned "$1" s1 s2
+  sp_git "$1" switch -q -c ticket/s2/01-a
+  change "$1" src/survey.rs survey
+  sp_git "$1" rm -q docs/plan/s1/spec.md
+  sp_git "$1" commit -q -m close
+  change "$1" src/a.rs work
+  sp_git "$1" rm -q docs/plan/s2/01-a.md
+  sp_git "$1" commit -q -m "land"
+  change "$1" src/b.rs "more, ticket 02 of s2"
+  revision_merge "$1" ticket/s2/01-a "Merge pull request #4 from o/ticket/s2/01-a"
+  change "$1" tools/t other
 }
 
 # tests_on_main <dir> — main with test files of several toolchains and paths git quotes.
@@ -378,6 +452,29 @@ plain_filtered_added() {
   sp_git "$1" config filter.bait.clean cat
 }
 
+# plain_status <dir> <name> <status> <text> — a project ADR with the status, its Decision the text.
+plain_status() {
+  mkdir -p "$1/docs/adr"
+  printf '# %s: X\n\n- **Status:** %s\n\n## Decision\n\n%s\n' "$2" "$3" "$4" > "$1/docs/adr/$2.md"
+}
+
+# A long sentence added to a project ADR proposed at the base and accepted on the branch, and to
+# one proposed at one commit of the branch only, accepted by the next: from v0.13.0, --require
+# fails on both; before, it reports them.
+plain_proposed() {
+  local long="The session that reads this rule before it starts any work must find every single word of it in the glossary and must also know who acts here."
+  plain_status "$1" FIX-rule-x "🟡 proposed" "The human decides."
+  plain_status "$1" FIX-rule-z "🟢 accepted" "The human decides."
+  sp_git "$1" add -A
+  sp_git "$1" commit -q -m start
+  sp_git "$1" switch -q -c work
+  plain_status "$1" FIX-rule-x "🟢 accepted" "$long"
+  plain_status "$1" FIX-rule-z "🟡 proposed" "$long"
+  sp_git "$1" commit -q -am proposed
+  plain_status "$1" FIX-rule-z "🟢 accepted" "$long"
+  sp_git "$1" commit -q -am accepted
+}
+
 # The identifier of the fixture's base ADR, assembled so that no reader of references reads one.
 BIND_NUC="NUC""-base-rule"
 
@@ -499,6 +596,26 @@ bind_same() { bind_main "$1"; sp_git "$1" switch -q main; }
 
 # A history without a main: nothing to compare.
 bind_no_main() { bind_main "$1"; sp_git "$1" branch -q -D main; }
+
+# A proposed ADR that supersedes two, its Supersedes field wrapped, beside an accepted one that
+# supersedes the first, an Applies to wrapped after a list of paths, and one joined by 'or': from
+# v0.13.0 the report lists the paths the proposed one drops, a directory with its slash, and from
+# v0.13.1 --sections prints neither Applies to as prose.
+# shellcheck disable=SC2016 # the backticks are Markdown, not a command substitution
+bind_drops() {
+  local body=$'## Decision\n\nWe will.\n\n## Enforcement\n\nA sensor lists it.'
+  bind_adr "$1" FIX-a-rule.md "🟢 accepted" '`src/a.rs`, `src/b.rs`, `tools/`, and `docs/x/y.md`'
+  bind_adr "$1" FIX-b-rule.md "🟢 accepted" '`a.sh` or `b c`'
+  bind_adr "$1" FIX-c-rule.md "🟡 proposed" '`src/a.rs` and `docs/x/`' \
+    $'- **Supersedes:** [FIX-a-rule](FIX-a-rule.md), and\n  FIX-b-rule\n\n'"$body"
+  bind_adr "$1" FIX-d-rule.md "🟢 accepted" '`x`' $'- **Supersedes:** FIX-a-rule\n\n'"$body"
+  bind_adr "$1" FIX-e-rule.md "🟢 accepted" $'`src/a.rs`, `src/b.rs`, and\n  the `plan-feature` skill'
+  printf '# ADRs\n\n## Categories\n\n- **FIX** — fixtures.\n' > "$1/docs/adr/README.md"
+  sp_git "$1" add -A
+  sp_git "$1" commit -q -m record
+  sp_git "$1" switch -q -c work
+  change "$1" zzz work
+}
 
 # This repository's record and checks on a branch off a main that has them, the branch editing
 # inside a rule's check, a source file, and the parity harness.
@@ -738,6 +855,167 @@ rb_orphan() {
   rb_commit "$1" "apart"
   change "$1" apart.py more
   rb_note "$1" root.md "Reviewed at: $(sp_git "$1" rev-parse --short HEAD~1)"
+  rb_note "$1" fold.md "- Reviewed at: $(sp_git "$1" rev-parse HEAD)\n- Folded from: \
+$(sp_git "$1" rev-parse HEAD), tree $(sp_git "$1" rev-parse 'HEAD^{tree}'), base \
+$(sp_git "$1" rev-parse main)"
+  rb_note "$1" lost.md "- Reviewed at: $(sp_git "$1" rev-parse HEAD)\n- Folded from: \
+abcdef0, tree $(sp_git "$1" rev-parse 'HEAD^{tree}'), base $(sp_git "$1" rev-parse main)"
+}
+
+# rb_fold <dir> — on the branch, a commit and its fixup folded into one commit of the same tree on
+# the same base. The hand-offs name the fold on 'Folded from:': as a list item and at the left
+# margin; with the base's tree; with a base of main's history it does not stand on, the folded head
+# found or not; without tree and base; and with a tree and a folded head no clone holds.
+rb_fold() {
+  local d="$1" folded tree base head other
+  rb_main "$d"
+  change "$d" src/a.py work
+  change "$d" src/a.py "fixup! work"
+  folded="$(sp_git "$d" rev-parse HEAD)" tree="$(sp_git "$d" rev-parse 'HEAD^{tree}')"
+  base="$(sp_git "$d" rev-parse base)" other="$(sp_git "$d" rev-parse 'base^{tree}')"
+  sp_git "$d" reset -q --soft base
+  sp_git "$d" commit -q -m work
+  head="$(sp_git "$d" rev-parse --short HEAD)"
+  rb_note "$d" kept.md "- Reviewed at: $head\n- Folded from: \`$folded\`, tree $tree, base ${base:0:9}"
+  rb_note "$d" margin.md "Folded from: $folded, tree $tree, base $base\nReviewed at: $head"
+  rb_note "$d" tree.md "- Reviewed at: $head\n- Folded from: abcdef0, tree $other, base $base"
+  rb_note "$d" own-tree.md "- Reviewed at: $head\n- Folded from: ${folded:0:7}, tree $other, base $base"
+  rb_note "$d" base.md "- Reviewed at: $head\n- Folded from: abcdef0, tree $tree, base $head"
+  rb_note "$d" own-base.md "- Reviewed at: $head\n- Folded from: $folded, tree $tree, base $folded"
+  rb_note "$d" bare.md "- Reviewed at: $head\n- Folded from: $folded"
+  rb_note "$d" lost.md "- Reviewed at: $head\n- Folded from: abcdef0123, tree 1234567890abcdef, base $base"
+}
+
+# rb_fields <dir> — on the branch, one commit; a pull request template with a comment, a field in
+# bold, and a heading of the project's own; hand-offs whose 'Reviewed at:' continues prose, stands
+# in a comment or a fence, or follows a field at the left margin, and one whose inline code quotes
+# a comment's opener.
+rb_fields() {
+  local d="$1" head
+  rb_main "$d"
+  mkdir -p "$d/.github"
+  printf '%s\n' '<!-- The hand-off.' '- Hidden: inside -->' '' '## Summary' '' '- Tests:' \
+    '- Demo:  <!-- where a test cannot show it' '  - Gone: still inside -->' '' '## Doubts' '' \
+    '- **Bold:**' '' '## Review' '' '- Reviewed at:' > "$d/.github/PULL_REQUEST_TEMPLATE.md"
+  printf '.github/\n' >> "$d/.git/info/exclude"
+  change "$d" src/a.py work
+  head="$(sp_git "$d" rev-parse --short HEAD)"
+  rb_note "$d" prose.md "## Review\n\nA sentence that wraps\nReviewed at: $head by accident."
+  rb_note "$d" comment.md "## Summary\n\n- Tests: none\n<!--\n- Demo: none\n-->\n- Reviewed at: $head"
+  rb_note "$d" fence.md "\`\`\`\n- Reviewed at: $head\n\`\`\`"
+  rb_note "$d" trailer.md "## Summary\n\nTests: none\nReviewed at: $head\n\n## Doubts\n\n- **Bold:** x\n## Review"
+  rb_note "$d" code.md "## Summary\n\nQuote \`<!--\` here.\n\n- Tests: x\n- Demo: y\n\n## Doubts\n\n- **Bold:** z\n\n## Review\n\n- Reviewed at: $head"
+}
+
+# rb_handoff <dir> <message> <trailer>... — an empty commit at the head, a hand-off commit where
+# its trailers make it one.
+rb_handoff() {
+  local d="$1" message="$2" trailer args=()
+  shift 2
+  for trailer in "$@"; do args+=(--trailer "$trailer"); done
+  sp_git "$d" commit -q --allow-empty -m "$message" ${args[@]+"${args[@]}"}
+}
+
+# rb_reviewed <dir> <commit> — the trailers of a hand-off commit that reviewed the commit: its tree
+# and its merge base with main, one a line.
+rb_reviewed() {
+  printf 'Reviewed-tree: %s\nReviewed-base: %s\n' "$(sp_git "$1" rev-parse "$2^{tree}")" \
+    "$(sp_git "$1" merge-base "$2" main)"
+}
+
+# rb_commits <dir> — a branch from base for each way the hand-off commit of v0.13.1 binds: at the
+# head, kept by a fold, fixes before it and a commit after it, a moved base, a trailer missing, a
+# hand-off that changes files, a tree no commit has, values in backticks, upper case, and a
+# carriage return, a ticket's hand-off on a feat/ branch with its base as written, and the
+# feat/ branch's own after it, a merge and an ADR mixed with code beside a hand-off, and a history
+# apart from main. 'tip' tags where the feat/ branch starts, 'moved' a base the branch moved to.
+rb_commits() {
+  local d="$1" x h tree
+  local -a t
+  rb_main "$d"
+  sp_git "$d" switch -q -c h-head base
+  change "$d" src/a.py first
+  change "$d" src/b.py second
+  mapfile -t t < <(rb_reviewed "$d" HEAD)
+  rb_handoff "$d" "docs(handoff): at the head" "${t[@]}"
+  h="$(sp_git "$d" rev-parse HEAD)"
+  sp_git "$d" switch -q -c h-fold
+  sp_git "$d" reset -q --soft base
+  sp_git "$d" commit -q -m "feat: one topic"
+  sp_git "$d" cherry-pick --allow-empty --keep-redundant-commits "$h" > /dev/null
+  sp_git "$d" switch -q -c h-fixes base
+  change "$d" src/a.py reviewed
+  x="$(sp_git "$d" rev-parse HEAD)"
+  change "$d" src/b.py "fix one"
+  change "$d" src/c.py "fix two"
+  mapfile -t t < <(rb_reviewed "$d" "$x")
+  rb_handoff "$d" "docs(handoff): before the fixes" "${t[@]}"
+  change "$d" src/d.py "after the hand-off"
+  sp_git "$d" switch -q -c h-moved base
+  change "$d" main.txt "main moves"
+  sp_git "$d" tag moved
+  change "$d" src/a.py reviewed
+  rb_handoff "$d" "docs(handoff): on the old base" \
+    "Reviewed-tree: $(sp_git "$d" rev-parse 'HEAD^{tree}')" "Reviewed-base: $(sp_git "$d" rev-parse base)"
+  sp_git "$d" switch -q -c h-no-tree base
+  change "$d" src/a.py reviewed
+  rb_handoff "$d" "docs(handoff): no tree" "Reviewed-base: $(sp_git "$d" rev-parse base)"
+  sp_git "$d" switch -q -c h-no-base base
+  change "$d" src/a.py reviewed
+  rb_handoff "$d" "docs(handoff): no base" "Reviewed-tree: $(sp_git "$d" rev-parse 'HEAD^{tree}')" \
+    "Reviewed-base: none"
+  sp_git "$d" switch -q -c h-files base
+  change "$d" src/a.py reviewed
+  printf 'staged\n' > "$d/src/b.py"
+  sp_git "$d" add -A
+  sp_git "$d" commit -q -m "docs(handoff): with a change" \
+    --trailer "Reviewed-tree: $(sp_git "$d" rev-parse 'HEAD^{tree}')" \
+    --trailer "Reviewed-base: $(sp_git "$d" rev-parse base)"
+  sp_git "$d" switch -q -c h-changed base
+  change "$d" src/a.py reviewed
+  mapfile -t t < <(rb_reviewed "$d" HEAD)
+  rb_handoff "$d" "docs(handoff): then folded with a change" "${t[@]}"
+  h="$(sp_git "$d" rev-parse HEAD)"
+  sp_git "$d" reset -q --soft base
+  printf 'changed in the fold\n' > "$d/src/a.py"
+  sp_git "$d" add -A
+  sp_git "$d" commit -q -m "feat: one topic, changed"
+  sp_git "$d" cherry-pick --allow-empty --keep-redundant-commits "$h" > /dev/null
+  sp_git "$d" switch -q -c h-cased base
+  change "$d" src/a.py reviewed
+  tree="$(sp_git "$d" rev-parse 'HEAD^{tree}')"
+  rb_handoff "$d" "docs(handoff): cased" "Reviewed-tree: \`$(printf '%s' "${tree:0:9}" | tr a-f A-F)\`" \
+    "Reviewed-base: \` $(sp_git "$d" rev-parse base | tr a-f A-F) \`"
+  sp_git "$d" switch -q -c h-cr base
+  change "$d" src/a.py reviewed
+  printf 'docs(handoff): carriage returns\r\n\r\nReviewed-tree: %s\r\nReviewed-base: %s\r\n' \
+    "$(sp_git "$d" rev-parse 'HEAD^{tree}')" "$(sp_git "$d" rev-parse base)" > "$d/.git/cr-message"
+  sp_git "$d" commit -q --allow-empty --cleanup=verbatim -F .git/cr-message
+  sp_git "$d" switch -q -c h-ticket base
+  change "$d" docs/notes.md "the feat/ branch starts"
+  sp_git "$d" tag tip
+  change "$d" src/a.py "ticket one"
+  rb_handoff "$d" "docs(handoff): the ticket" "Reviewed-tree: $(sp_git "$d" rev-parse 'HEAD^{tree}')" \
+    "Reviewed-base: $(sp_git "$d" rev-parse tip | tr a-f A-F)"
+  sp_git "$d" switch -q -c h-feat
+  mapfile -t t < <(rb_reviewed "$d" HEAD)
+  rb_handoff "$d" "docs(handoff): the feat/ branch" "${t[@]}"
+  sp_git "$d" switch -q -c h-merged base
+  sp_git "$d" switch -q -c h-topic
+  change "$d" src/t.py "merged work"
+  sp_git "$d" switch -q h-merged
+  sp_git "$d" merge -q --no-ff -m "Merge topic" h-topic
+  rb_adr "$d" FIX-rule.md "🟡 proposed" 2026-01-01 "We will do it, mixed."
+  printf 'code\n' > "$d/src/m.py"
+  rb_commit "$d" "decide and implement"
+  mapfile -t t < <(rb_reviewed "$d" HEAD)
+  rb_handoff "$d" "docs(handoff): beside a merge" "${t[@]}"
+  sp_git "$d" switch -q --orphan h-apart
+  sp_git "$d" checkout main -- README.md
+  change "$d" apart.py apart
+  rb_handoff "$d" "docs(handoff): apart" "Reviewed-tree: $(sp_git "$d" rev-parse 'HEAD^{tree}')" \
+    "Reviewed-base: $(sp_git "$d" rev-parse main)"
+  sp_git "$d" switch -q h-fixes
 }
 
 # The branch at main, with a hand-off.
@@ -745,3 +1023,175 @@ rb_none() { rb_main "$1"; rb_note "$1" h.md "Reviewed at: work"; }
 
 # A history without a main: nothing to compare.
 rb_no_main() { rb_none "$1"; sp_git "$1" branch -q -m main trunk; }
+
+# wm_at <author date> <committer date> <dir> <git args...> — git in the fixture at the two dates.
+wm_at() {
+  local author="$1" committer="$2"
+  shift 2
+  GIT_AUTHOR_DATE="$author" GIT_COMMITTER_DATE="$committer" sp_git "$@"
+}
+
+# wm_main <dir> — main with one commit, at a date of its own.
+wm_main() {
+  echo base > "$1/base.txt"
+  sp_git "$1" add -A
+  wm_at 2026-11-01T08:00:00Z 2026-11-01T08:00:00Z "$1" commit -q -m base
+}
+
+# wm_merge <dir> <branch> <first authored> <first committed> <merged> <subject> [<message>
+# [<base>]] — the branch from main: a commit authored and committed at the first two dates, then
+# at the third a hand-off commit with the message and the trailers of a review against the base,
+# main's merge base by default, or without a message a fix; merged into main with the subject at
+# the third date. A message is committed verbatim, its carriage returns and spaces kept.
+wm_merge() {
+  local d="$1" branch="$2" authored="$3" committed="$4" merged="$5" subject="$6" message="${7:-}"
+  local base="${8:-}"
+  sp_git "$d" switch -q -c "$branch" main
+  echo "$branch" >> "$d/work.txt"
+  sp_git "$d" add -A
+  wm_at "$authored" "$committed" "$d" commit -q -m "work on $branch"
+  echo more >> "$d/work.txt"
+  if [[ -n "$message" ]]; then
+    [[ -n "$base" ]] || base="$(sp_git "$d" merge-base HEAD main)"
+    printf '%b\n' "docs(handoff): $branch\n\n$message\n\nReviewed-tree: abc1234\nReviewed-base: $base" \
+      > "$d/.git/handoff-message"
+    wm_at "$merged" "$merged" "$d" commit -q -a --cleanup=verbatim -F "$d/.git/handoff-message"
+  else
+    wm_at "$merged" "$merged" "$d" commit -q -am "fix $branch"
+  fi
+  sp_git "$d" switch -q main
+  wm_at "$merged" "$merged" "$d" merge -q --no-ff -m "$subject" "$branch"
+}
+
+# wm_merges <dir> — twelve merges on main, the oldest two past the ten read: a ticket whose dates
+# differ by author and committer and by time zone, with rounds and repeats; one without a hand-off;
+# one whose hand-off names another base; another subject; a subject echo reads as its option; a
+# first commit authored after the merge; rounds in octal and two repeats fields; a branch with a
+# merge and two hand-offs, the newest read; a merge of a branch main holds; and a line verbatim,
+# with a tab and a carriage return.
+wm_merges() {
+  local d="$1" side
+  wm_main "$d"
+  wm_merge "$d" fix/m1 2026-11-01T09:00:00Z 2026-11-01T09:00:00Z 2026-11-01T10:00:00Z \
+    "Merge pull request #1 from owner/fix/m1"
+  wm_merge "$d" fix/m2 2026-11-01T11:00:00Z 2026-11-01T11:00:00Z 2026-11-01T12:00:00Z \
+    "Merge pull request #2 from owner/fix/m2" "- Measures: review rounds 1"
+  wm_merge "$d" ticket/spec/01-one 2026-11-02T08:00:00+05:00 2026-11-02T20:00:00-08:00 \
+    2026-11-03T10:00:00Z "Merge pull request #3 from owner/ticket/spec/01-one" \
+    '## Proof\n\n- Measures: tokens 1200 | checks 24 s | review rounds 2 | repeats 1\n\n## Review'
+  wm_merge "$d" fix/four 2026-11-04T08:00:00-03:30 2026-11-04T08:00:00Z 2026-11-04T12:00:00+01:00 \
+    "Merge pull request #4 from owner/fix/four"
+  wm_merge "$d" ticket/spec/05-five 2026-11-05T08:00:00Z 2026-11-05T08:00:00Z \
+    2026-11-05T09:30:00Z "Merge pull request #5 from owner/ticket/spec/05-five" \
+    '- Measures: checks 20 s | review rounds 5' "$(sp_git "$d" rev-parse HEAD~1)"
+  wm_merge "$d" feature 2026-11-06T08:00:00Z 2026-11-06T08:00:00Z 2026-11-06T11:00:00Z \
+    "Merge branch 'feature' into 'main'" '- Measures: checks 20 s | review rounds 1'
+  wm_merge "$d" fix/seven 2026-11-07T08:00:00Z 2026-11-07T08:00:00Z 2026-11-07T18:59:59Z "-n" \
+    '- Measures: review rounds 08'
+  wm_merge "$d" fix/late 2026-12-01T08:00:00Z 2026-11-08T07:00:00Z 2026-11-08T08:00:00Z \
+    "Merge pull request #8 from owner/fix/late" '- Measures: review rounds 010 | repeats 2 | repeats 3'
+  sp_git "$d" switch -q -c feat/nine main
+  wm_at 2026-11-09T10:00:00Z 2026-11-09T12:00:00Z "$d" commit -q --allow-empty -m "nine a"
+  wm_at 2026-11-09T09:00:00Z 2026-11-09T13:00:00Z "$d" commit -q --allow-empty -m "nine b" \
+    -m "- Measures: review rounds 9" --trailer "Reviewed-tree: abc1234"
+  side="$(sp_git "$d" rev-parse HEAD)"
+  sp_git "$d" switch -q -c feat/nine-side main
+  wm_at 2026-11-09T07:00:00Z 2026-11-09T14:00:00Z "$d" commit -q --allow-empty -m "nine side"
+  sp_git "$d" switch -q feat/nine
+  wm_at 2026-11-09T15:00:00Z 2026-11-09T15:00:00Z "$d" merge -q --no-ff -m "Merge side" feat/nine-side
+  wm_at 2026-11-09T16:00:00Z 2026-11-09T16:00:00Z "$d" commit -q --allow-empty -m "nine c" \
+    -m "- Measures: checks 1 s | review rounds 4 | repeats 3" --trailer "Reviewed-tree: abc1234" \
+    --trailer "Reviewed-base: $(sp_git "$d" merge-base HEAD main)"
+  sp_git "$d" switch -q main
+  wm_at 2026-11-09T17:00:00Z 2026-11-09T17:00:00Z "$d" merge -q --no-ff \
+    -m "Merge pull request #9 from owner/feat/nine" feat/nine
+  sp_git "$d" update-ref refs/heads/main "$(wm_at 2026-11-10T08:00:00Z 2026-11-10T08:00:00Z "$d" \
+    commit-tree 'HEAD^{tree}' -p HEAD -p "$side" -m "Merge pull request #10 from owner/feat/held")"
+  wm_merge "$d" fix/eleven 2026-11-11T08:00:00Z 2026-11-11T08:00:00Z 2026-11-11T09:00:00Z \
+    "Merge pull request #11 from owner/fix/eleven" '- Measures: review rounds 3 \t| repeats 1\r'
+  wm_merge "$d" fix/twelve 2026-11-12T08:00:00Z 2026-11-12T08:00:00Z 2026-11-12T09:00:00Z \
+    "Merge pull request #12 from owner/fix/twelve" '- Measures: review rounds 6 | repeats 2 (ticket 03)'
+}
+
+# wm_origin <dir> — origin/main stands at the fourth merge of wm_merges: it is the one read.
+wm_origin() {
+  wm_merges "$1"
+  sp_git "$1" update-ref refs/remotes/origin/main 'HEAD~8'
+}
+
+# wm_one <dir> — one merge, of a branch with its hand-off.
+wm_one() {
+  wm_main "$1"
+  wm_merge "$1" fix/one 2026-11-01T09:00:00Z 2026-11-01T09:00:00Z 2026-11-03T09:00:00Z \
+    "Merge pull request #1 from owner/fix/one" '- Measures: checks 3 s | review rounds 2 | repeats 0'
+}
+
+# A history without a merge on main.
+wm_none() { wm_main "$1"; }
+
+# A history without a main: no merge to read.
+wm_no_main() { wm_one "$1"; sp_git "$1" branch -q -m main trunk; }
+
+# rn_merge <dir> <branch> <subject> <merge message> [<hand-off message> [<base>]] — the branch from
+# main: a commit, and a hand-off commit with the message and the trailers of a review against the
+# base, main's merge base by default, where one is given; merged into main with the subject and the
+# merge message after it. Each message is committed verbatim.
+rn_merge() {
+  local d="$1" branch="$2" subject="$3" message="$4" handoff="${5:-}" base="${6:-}"
+  sp_git "$d" switch -q -c "$branch" main
+  change "$d" "$branch.txt" "work on $branch"
+  if [[ -n "$handoff" ]]; then
+    [[ -n "$base" ]] || base="$(sp_git "$d" merge-base HEAD main)"
+    printf '%b\n' "docs(handoff): $branch\n\n$handoff\n\nReviewed-tree: abc1234\nReviewed-base: $base" \
+      > "$d/.git/handoff-message"
+    sp_git "$d" commit -q --allow-empty --cleanup=verbatim -F "$d/.git/handoff-message"
+  fi
+  sp_git "$d" switch -q main
+  printf '%b\n' "$subject${message:+\n\n$message}" > "$d/.git/merge-message"
+  sp_git "$d" merge -q --no-ff --no-commit "$branch"
+  sp_git "$d" commit -q --cleanup=verbatim -F "$d/.git/merge-message"
+}
+
+# rn_merges <dir> — tags v0.9.0 and then v0.10.0 on main, v0.11.0 on a branch main does not hold,
+# and v0.2.0 later, below v0.10.0; after v0.10.0, a merge for each way the field is found: in the
+# hand-off commit as none, as lines, empty, or not at all; in the merge message alone, or in
+# neither; a hand-off that names another base, its merge message read; and a field written with
+# carriage returns.
+rn_merges() {
+  local d="$1"
+  change "$d" README.md start
+  sp_git "$d" tag v0.9.0
+  rn_merge "$d" feat/a "Merge pull request #1 from owner/feat/a" '- A derived project acts on: early'
+  sp_git "$d" tag -a -m "Release v0.10.0" v0.10.0
+  sp_git "$d" switch -q -c side
+  change "$d" side.txt side
+  sp_git "$d" tag v0.11.0
+  sp_git "$d" switch -q main
+  rn_merge "$d" feat/none "Merge pull request #2 from owner/feat/none" \
+    '- A derived project acts on: ignored' '## Doubts\n\n- A derived project acts on: None.'
+  rn_merge "$d" feat/lines "Merge pull request #3 from owner/feat/lines" '' \
+    '- A derived project acts on:\n  - run nuc upgrade\n\t- then check\n\n## Next'
+  sp_git "$d" tag v0.2.0
+  rn_merge "$d" feat/message "Merge branch 'feat/message'" \
+    '- A derived project acts on: renames x\n  and y\nTrailer: z'
+  rn_merge "$d" feat/neither "Merge pull request #5 from owner/feat/neither" 'no field'
+  rn_merge "$d" feat/no-field "Merge pull request #6 from owner/feat/no-field" \
+    '- A derived project acts on: ignored' '## Doubts\n\n- Disagreed: none'
+  rn_merge "$d" feat/empty "-e" '' '- A derived project acts on:\n\n- Other: x'
+  rn_merge "$d" feat/other "Merge pull request #8 from owner/feat/other" \
+    '- A derived project acts on: Nothing.' '- A derived project acts on: hidden' \
+    "$(sp_git "$d" rev-parse HEAD~1)"
+  rn_merge "$d" feat/cr "Merge pull request #9 from owner/feat/cr" '' \
+    '- A derived project acts on: one\r\n  two \r\n'
+  sp_git "$d" tag x1
+}
+
+# rn_no_tag <dir> — merges, and no tag v* main holds.
+rn_no_tag() {
+  change "$1" README.md start
+  sp_git "$1" tag x1
+  rn_merge "$1" feat/a "Merge pull request #1 from owner/feat/a" '- A derived project acts on: x'
+}
+
+# rn_at_tag <dir> — a merge, then the tag v1.0.0 at the head: no merge since.
+rn_at_tag() { rn_no_tag "$1"; sp_git "$1" tag v1.0.0; }

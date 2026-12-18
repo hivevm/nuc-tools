@@ -273,7 +273,7 @@ The hooks are the reference shims of `nuc`, the binary of
 script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the script and the
 libraries it sources are the template's of the release the tree carries, by their blobs. It leaves
 that script's self-test to CI, and runs every other script as bash
-([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). Here
+([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)). Here
 [`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
 self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.
@@ -372,6 +372,8 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
 7. Make the pull request ready. First rebuild the branch on `main` as one commit per topic:
    `git fetch origin`, then `git rebase -i --autosquash origin/main`, or a form of step 4 without
    an editor. A topic that changes ADRs carries them in a commit of ADRs only, before its code.
+   An acceptance that moves the citations of the ADRs it supersedes stays one commit with its
+   flip, as section 5 of the `propose-adr` skill asks.
    Each topic's message names the work it folds, such as the tickets and the reviewed branches.
    [`scripts/ready-for-main.sh`](scripts/ready-for-main.sh) then refuses a fixup the rework left,
    and rebases the branch onto the remote's `main` where it lacks it. The rebuild is a rework, so

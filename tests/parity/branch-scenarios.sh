@@ -203,6 +203,18 @@ ready_amended() {
   bp_git "$1/repo" commit -q --amend -m "an ADR, reworded"
 }
 
+# The hand-off of v0.13.1 at the branch's head: an empty commit with the trailers Reviewed-tree
+# and Reviewed-base, which the rebase onto the moved origin/main keeps, as git rebase keeps a
+# commit that starts empty. No case of the self-test, but the state every branch reaches from
+# v0.13.1 on.
+ready_handoff() {
+  local repo="$1/repo"
+  ready_repo "$1"
+  bp_git "$repo" commit -q --allow-empty -m "chore: hand-off" \
+    -m "Reviewed-tree: $(bp_git "$repo" rev-parse 'HEAD^{tree}')
+Reviewed-base: $(bp_git "$repo" rev-parse HEAD~1)"
+}
+
 # Already containing origin/main: nothing to do.
 ready_current() {
   ready_repo "$1"

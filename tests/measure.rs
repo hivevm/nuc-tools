@@ -157,6 +157,179 @@ fn a_subagent_counts_with_its_session_and_other_branches_do_not() {
     assert_no_canary(&output);
 }
 
+/// Issue #147: a session that moved from `main` to `feat/x` counts each request toward the branch
+/// of its own message, not the whole session toward either.
+#[test]
+fn a_session_that_moved_branches_counts_each_request_on_its_own_branch() {
+    let fixture = repo_on("measure-moved", "feat/x");
+    let transcripts = Transcripts::new("measure-moved");
+    transcripts.write(
+        "s1.jsonl",
+        &[
+            prompt(),
+            request("r1", "main", [1, 0, 0, 1]),
+            request("r1", "main", [1, 0, 0, 2]),
+            request("r2", "main", [3, 0, 0, 4]),
+            request("r3", "feat/x", [100, 0, 0, 10]),
+            request("r3", "feat/x", [100, 0, 0, 20]),
+            request("r4", "feat/x", [300, 0, 0, 400]),
+        ],
+    );
+    let output = measure(&fixture, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 820\n",
+        "only the requests on feat/x"
+    );
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--branch",
+        "main",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 830\n",
+        "feat/x and main, each once"
+    );
+    assert_no_canary(&output);
+}
+
+/// Issue #147: a `--branch` that selects no request is named on the standard error, and the
+/// branches that select one are measured; the current branch is not named, since measuring other
+/// branches from one without sessions is the use the README gives.
+#[test]
+fn a_branch_that_selects_nothing_is_named_beside_one_that_selects() {
+    let fixture = repo_on("measure-typo", "b");
+    let transcripts = Transcripts::new("measure-typo");
+    transcripts.write("s1.jsonl", &[request("r1", "b", [1, 2, 3, 4])]);
+    let run = |args: &[&str]| {
+        let mut all = vec!["measure", "--transcripts", transcripts.path()];
+        all.extend_from_slice(args);
+        fixture.nuc(&all)
+    };
+    let output = run(&["--branch", "typo", "--branch", "typo"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).ends_with("tokens 10\n"),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(
+        stderr(&output)
+            .matches("the branch typo selects no request")
+            .count(),
+        1,
+        "{}",
+        stderr(&output)
+    );
+    let output = run(&["--branch", "b"]);
+    assert_eq!(stderr(&output), "", "a branch that selects is not named");
+
+    fixture.git(&["switch", "-q", "-c", "empty"]);
+    let output = run(&["--branch", "b"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "tokens 10\n");
+    assert_eq!(stderr(&output), "", "the current branch is not named");
+    let output = run(&["--branch", "b", "--branch", "empty"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("the branch empty selects no request"),
+        "the current branch named by --branch is named: {}",
+        stderr(&output)
+    );
+}
+
+/// A branch whose requests all lie outside the time range selects none and is named.
+#[test]
+fn a_branch_whose_requests_lie_outside_the_range_is_named() {
+    let fixture = repo_on("measure-range", "b");
+    let transcripts = Transcripts::new("measure-range");
+    let at = |id: &str, branch: &str, time: &str| {
+        request(id, branch, [1, 2, 3, 4]).replacen(
+            "{\"type\"",
+            &format!("{{\"timestamp\":\"{time}\",\"type\""),
+            1,
+        )
+    };
+    transcripts.write(
+        "s1.jsonl",
+        &[
+            at("r1", "old", "2026-11-15T10:00:00.000Z"),
+            at("r2", "b", "2026-11-17T10:00:00.000Z"),
+        ],
+    );
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--branch",
+        "old",
+        "--since",
+        "2026-11-16",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "tokens 10\n");
+    assert!(
+        stderr(&output).contains("the branch old selects no request")
+            && stderr(&output).contains("within the time range"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn only_a_branch_that_selects_nothing_on_a_detached_head_stops() {
+    let fixture = repo_on("measure-detached", "b");
+    fixture.git(&["switch", "-q", "--detach"]);
+    let transcripts = Transcripts::new("measure-detached");
+    transcripts.write("s1.jsonl", &[request("r1", "b", [1, 2, 3, 4])]);
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--branch",
+        "typo",
+    ]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("no request of the harness on the branch typo"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// Issue #147: `--split` prints the tokens as a hand-off splits them before the last line, and
+/// the two parts sum to it.
+#[test]
+fn the_split_stands_before_the_line_and_sums_to_it() {
+    let fixture = repo_on("measure-split", "b");
+    let transcripts = Transcripts::new("measure-split");
+    transcripts.write(
+        "s1.jsonl",
+        &[
+            request("r1", "b", [1, 10, 100, 1000]),
+            request("r2", "b", [2, 20, 200, 2000]),
+        ],
+    );
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--breakdown",
+        "--split",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    let last: Vec<&str> = text.lines().rev().take(2).collect();
+    assert_eq!(last, ["tokens 3333", "tokens 3303 + 30 cached"], "{text}");
+    assert!(text.starts_with("session s1: "), "{text}");
+}
+
 #[test]
 fn what_cannot_be_read_stops_with_its_file_and_line() {
     let fixture = repo_on("measure-unread", "b");
@@ -365,6 +538,7 @@ fn an_unknown_harness_or_option_is_a_usage_error() {
         &["measure", "--until", "2026-11-16T10:00"],
         &["measure", "--breakdown", "--breakdown"],
         &["measure", "--finding", "--finding"],
+        &["measure", "--split", "--split"],
         &["measure", "--since", "2026-11-17", "--until", "2026-11-16"],
         &["measure", "--branch", ""],
     ] {

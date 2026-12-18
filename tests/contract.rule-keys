@@ -3,9 +3,18 @@
 # every key a refusal of nuc.toml ends in (API-config-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensor-cores-ask-the-shell), and every key of `nuc upgrade`, its judgments and its refusals
+# (API-sensors-ported-while-git-only),
+# and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-by-blob-toml-optional).
 
+boundary/core:adapter
+boundary/core:cli
+budget/list:absent
+budget/list:gone
+budget/list:malformed
+budget/list:missing
+budget/size:over
+budget/size:under
 checks/declared:unmatched
 config/toml:missing
 config/toml:old
@@ -50,6 +59,7 @@ docs/adr-link-targets:other
 docs/adr-numbering:form
 docs/adr-numbering:gap
 docs/adr-numbering:heading
+docs/adr-refs:inactive
 docs/adr-refs:unlisted
 docs/adr-refs:unmatched
 docs/adr-supersessions:base
@@ -78,6 +88,9 @@ docs/check-lists:ungated
 docs/check-lists:unnamed
 docs/check-lists:unreported
 docs/check-lists:unrun
+docs/check-tables:absent
+docs/check-tables:unread
+docs/check-tables:untested
 docs/inherited-adrs:proposed
 docs/inherited-adrs:undecided
 docs/links:anchor
@@ -132,6 +145,26 @@ docs/template-identity:why
 docs/template-release:line
 docs/template-release:proposed
 docs/template-release:version
+github/check-lists:absent
+github/check-lists:direct
+github/check-lists:gate
+github/check-lists:inline
+github/check-lists:jobless
+github/check-lists:matrix
+github/check-lists:nomatrix
+github/check-lists:nonworkflow
+github/check-lists:ungated
+github/check-lists:unnamed
+github/check-lists:unreported
+github/check-lists:unrun
+github/opens-no-issue:api
+github/opens-no-issue:cli
+github/opens-no-issue:graphql
+github/opens-no-issue:http
+github/opens-no-issue:script
+github/template-identity:codeowners
+github/template-identity:finding
+github/template-identity:instruction
 hook/commit-docs:red
 hook/commit-on-main:main
 hook/concluded-merge-on-feat:feat
@@ -141,6 +174,7 @@ hook/merge-docs:red
 hook/merge-on-feat:feat
 hook/merge-on-main:main
 hook/push-checks:red
+hook/push-fixups:fixup
 hook/push-to-main:main
 hooks/pin:absent
 hooks/pin:differs
@@ -184,6 +218,11 @@ sense/plan-frontier:file
 sense/plan-frontier:git
 sense/plan-frontier:release
 sense/plan-frontier:ticket
+sense/release-notes:environment
+sense/release-notes:git
+sense/release-notes:name
+sense/release-notes:release
+sense/release-notes:tag
 sense/review-binding:environment
 sense/review-binding:file
 sense/review-binding:git
@@ -198,6 +237,12 @@ sense/revision-due:number
 sense/revision-due:overview
 sense/revision-due:release
 sense/revision-due:unreadable
+sense/rule-load:binding
+sense/rule-load:blob
+sense/rule-load:environment
+sense/rule-load:file
+sense/rule-load:name
+sense/rule-load:release
 sense/tests-kept:driver
 sense/tests-kept:environment
 sense/tests-kept:git
@@ -205,6 +250,9 @@ sense/tests-kept:hunk
 sense/tests-kept:ref
 sense/tests-kept:release
 sense/unknown:name
+sense/work-measures:environment
+sense/work-measures:git
+sense/work-measures:release
 shell/mode:exec
 shim/merge-adr-index:missing
 shim/merge-adr-index:unknown
@@ -223,6 +271,7 @@ traceability/citations:criterion
 traceability/citations:inactive
 traceability/citations:malformed
 traceability/citations:missing
+traceability/citations:split
 traceability/coverage:uncited
 traceability/coverage:unreasoned
 traceability/criteria:absent

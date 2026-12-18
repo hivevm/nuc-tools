@@ -1,5 +1,5 @@
 # The sensors nuc ports and the runs that compare them with the bash
-# (API-sensor-cores-ask-the-shell), read by scripts/lib/sensor-parity.sh. One row per run, three
+# (API-sensors-ported-while-git-only), read by scripts/lib/sensor-parity.sh. One row per run, three
 # fields separated by tabs: the sensor, the name after 'sensor-' of its script; the state it runs
 # on, 'tree' for each tree and variant of the corpus, or a function of
 # tests/parity/sensor-scenarios.sh that builds a fixture repository on each template tree of the
@@ -15,6 +15,9 @@ revision-due	revision_uncommitted	-
 revision-due	revision_no_line	-
 revision-due	revision_no_overview	-
 revision-due	revision_unreadable	-
+revision-due	revision_closed_spec	-
+revision-due	revision_closed_specs	-
+revision-due	revision_closing_gathers	-
 tests-kept	tree	-
 tests-kept	tests_kept_branch	-
 tests-kept	tests_kept_named	base HEAD
@@ -67,6 +70,8 @@ plain-rules	plain_branch	no-such-ref
 plain-rules	plain_filtered	-
 plain-rules	plain_filtered	--require
 plain-rules	plain_filtered_added	--require main
+plain-rules	plain_proposed	--require main
+plain-rules	plain_proposed	--require main work
 binding-adrs	tree	-
 binding-adrs	tree	HEAD
 binding-adrs	tree	--sections HEAD
@@ -86,6 +91,10 @@ binding-adrs	bind_inside_key	main
 binding-adrs	bind_inside_number	--sections main
 binding-adrs	bind_tail	main
 binding-adrs	bind_same	-
+binding-adrs	bind_drops	-
+binding-adrs	bind_drops	main work
+binding-adrs	bind_drops	--sections main
+binding-adrs	bind_drops	--sections --path zzz
 binding-adrs	bind_same	--sections
 binding-adrs	bind_no_main	-
 binding-adrs	bind_no_main	--sections
@@ -138,8 +147,62 @@ review-binding	rb_merges	--hand-off notes/none.md
 review-binding	rb_merges	base work
 review-binding	rb_orphan	main orphan
 review-binding	rb_orphan	--hand-off notes/root.md main orphan
+review-binding	rb_orphan	--hand-off notes/fold.md main orphan
+review-binding	rb_orphan	--hand-off notes/lost.md main orphan
+review-binding	rb_fold	--hand-off notes/kept.md
+review-binding	rb_fold	--hand-off notes/margin.md
+review-binding	rb_fold	--hand-off notes/tree.md
+review-binding	rb_fold	--hand-off notes/own-tree.md
+review-binding	rb_fold	--hand-off notes/base.md
+review-binding	rb_fold	--hand-off notes/own-base.md
+review-binding	rb_fold	--hand-off notes/bare.md
+review-binding	rb_fold	--hand-off notes/lost.md
+review-binding	rb_fields	-
+review-binding	rb_fields	--hand-off notes/prose.md
+review-binding	rb_fields	--hand-off notes/comment.md
+review-binding	rb_fields	--hand-off notes/fence.md
+review-binding	rb_fields	--hand-off notes/trailer.md
+review-binding	rb_fields	--hand-off notes/code.md
 review-binding	rb_none	-
 review-binding	rb_none	--hand-off notes/h.md
 review-binding	rb_no_main	-
 review-binding	rb_no_main	--hand-off notes/h.md
 review-binding	rb_no_main	--hand-off notes/missing.md
+review-binding	rb_commits	-
+review-binding	rb_commits	base h-head
+review-binding	rb_commits	base h-fold
+review-binding	rb_commits	base h-fixes
+review-binding	rb_commits	moved h-moved
+review-binding	rb_commits	base h-no-tree
+review-binding	rb_commits	base h-no-base
+review-binding	rb_commits	base h-files
+review-binding	rb_commits	base h-changed
+review-binding	rb_commits	base h-cased
+review-binding	rb_commits	base h-cr
+review-binding	rb_commits	base h-ticket
+review-binding	rb_commits	tip h-ticket
+review-binding	rb_commits	base h-feat
+review-binding	rb_commits	base h-merged
+review-binding	rb_commits	main h-apart
+work-measures	tree	-
+work-measures	wm_merges	-
+work-measures	wm_merges	extra
+work-measures	wm_origin	-
+work-measures	wm_one	-
+work-measures	wm_none	-
+work-measures	wm_no_main	-
+work-measures	backlog_no_commit	-
+release-notes	tree	-
+release-notes	rn_merges	-
+release-notes	rn_merges	--since v0.9.0
+release-notes	rn_merges	--since v0.11.0
+release-notes	rn_merges	--since v0.2.0
+release-notes	rn_merges	--since no-such-tag
+release-notes	rn_merges	--since side
+release-notes	rn_merges	--since
+release-notes	rn_merges	extra
+release-notes	rn_merges	--since v0.10.0 extra
+release-notes	rn_no_tag	-
+release-notes	rn_at_tag	-
+release-notes	backlog_no_commit	-
+rule-load	tree	-

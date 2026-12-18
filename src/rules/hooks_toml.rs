@@ -162,7 +162,6 @@ mod tests {
 
     #[test]
     fn a_minimum_older_than_the_release_fails_as_written() {
-        // bash: a minimum older than the release of the hooks
         assert_eq!(
             keys(
                 "0.2.2",
@@ -182,19 +181,15 @@ mod tests {
 
     #[test]
     fn a_minimum_newer_than_the_release_and_further_rules_pass() {
-        // bash: a minimum newer than the release, on one line of rules
         assert!(keys("0.2.2", Some(&toml("0.2.3", &format!("rules = [{RULES}]")))).is_empty());
-        // bash: further rules besides the hook/ rules
         let further = format!("rules = [{RULES}, \"docs/prose-width\"]");
         assert!(keys("0.2.2", Some(&toml("0.3.0", &further))).is_empty());
-        // bash: a minimum of a newer major
         assert!(keys("0.2.2", Some(&toml("1.0.0", &format!("rules = [{RULES}]")))).is_empty());
         assert!(keys("0.2.2", Some(&toml("0.2.10", "rules = [\n  \"hook/commit-on-main\",\n  \"hook/push-checks\",\n  \"hook/main-moves\",\n]"))).is_empty());
     }
 
     #[test]
     fn a_rules_list_that_lacks_a_hook_rule_names_it() {
-        // bash: a rules list that lacks a hook/ rule
         let lacking = "rules = [\"hook/commit-on-main\", \"hook/main-moves\"]";
         assert_eq!(
             keys("0.2.2", Some(&toml("0.2.2", lacking))),
@@ -208,11 +203,9 @@ mod tests {
 
     #[test]
     fn a_hook_rule_only_in_a_comment_is_not_named_and_a_hash_in_a_string_is_no_comment() {
-        // bash: a hook/ rule only in a comment after a rule
         let after =
             "rules = [\n\"hook/commit-on-main\", \"hook/main-moves\", # \"hook/push-checks\",\n]";
         assert_eq!(keys("0.2.2", Some(&toml("0.2.2", after))).len(), 1);
-        // bash: a hook/ rule only in a comment of the rules list
         let commented =
             "rules = [\n  # \"hook/push-checks\",\n\"hook/commit-on-main\", \"hook/main-moves\"\n]";
         assert_eq!(keys("0.2.2", Some(&toml("0.2.2", commented))).len(), 1);

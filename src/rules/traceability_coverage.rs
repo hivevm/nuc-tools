@@ -1,8 +1,9 @@
 //! Parts 2 and 4 of the template's `scripts/check-traceability.sh`: every accepted ADR is cited by
 //! a `Verifies:` marker or declared not mechanically decidable with a reason, and the criteria no
-//! marker cites are pending work, named in the summary and never a finding (ADR-0002).
+//! marker cites are pending work, named in the summary and never a finding (ADR-0002). From
+//! template release v0.13.0 on, `and` joins the identifiers of a marker.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -21,8 +22,14 @@ pub const RULE: Rule = Rule {
               the gap is a choice and not an oversight. Proposed ADRs are out of scope, and the \
               criteria of the specification no test cites yet are listed in the summary as \
               pending work, never as a finding. The ADRs are those named by category, each cited \
-              by its name.",
-    reads: &[Input::Markers, Input::Adr, Input::Specification],
+              by its name. From template release v0.13.0 on, a marker joins its identifiers by \
+              spaces, commas, or 'and'.",
+    reads: &[
+        Input::Markers,
+        Input::Adr,
+        Input::Specification,
+        Input::Release,
+    ],
     check: outcome,
 };
 
@@ -32,6 +39,14 @@ const EXEMPTION: &[u8] = b"**Not mechanically decidable:**";
 /// The findings of the rule, and the criteria no test cites yet as a note, the way the bash's
 /// closing line names them; they are pending work and change no exit code (ADR-0002).
 fn outcome(inputs: &Inputs) -> Outcome {
+    if let Some(refusal) =
+        traceability::unspaced(&inputs.markers, inputs.carries_at_least(CHECK_TABLES))
+    {
+        return Outcome {
+            refusal: Some(refusal),
+            ..Outcome::default()
+        };
+    }
     let pending = pending(inputs);
     let notes = if pending.is_empty() {
         Vec::new()
@@ -107,7 +122,7 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 
 /// Every identifier a marker cites, whether it names anything or not.
 fn cited(inputs: &Inputs) -> BTreeSet<String> {
-    traceability::citations(&inputs.markers)
+    traceability::citations(&inputs.markers, inputs.carries_at_least(CHECK_TABLES))
         .into_iter()
         .map(|citation| citation.id)
         .collect()
@@ -246,6 +261,24 @@ mod tests {
             messages(&inputs(SPEC, &[(1, "🟢 accepted", review)], &named)),
             [uncited(1)]
         );
+    }
+
+    // From v0.13.0 on, an identifier a marker joins by `and` counts as cited, criteria and ADRs
+    // alike; before, the marker ends at `and`.
+    #[test]
+    fn from_v0_13_0_an_identifier_joined_by_and_counts_as_cited() {
+        use crate::config::Version;
+        let review = "Review only.";
+        let marks = mark(&format!("G-1 and {} and Q-1", id(1)));
+        let mut inputs = inputs(SPEC, &[(1, "🟢 accepted", review)], &marks);
+        for release in [Some(Version(0, 13, 0)), None] {
+            inputs.release = release;
+            assert!(messages(&inputs).is_empty(), "{release:?}");
+            assert!(pending(&inputs).is_empty(), "{release:?}");
+        }
+        inputs.release = Some(Version(0, 12, 3));
+        assert_eq!(messages(&inputs), [uncited(1)]);
+        assert_eq!(pending(&inputs), ["Q-1"]);
     }
 
     #[test]

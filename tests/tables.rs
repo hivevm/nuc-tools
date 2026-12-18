@@ -8,7 +8,8 @@
 //! self-test of the check builds it, runs `nuc check`, or `nuc sense plain-rules` for the table of
 //! that sensor, and compares the exit and the expected key and subjects as the header reads them.
 //! Every case that does not agree stands in `tests/tables.cases`, pending on the ticket that ports
-//! it or not ported (ARCH-rules-git-gate-runs-bash).
+//! it, not ported (ARCH-rules-git-gate-runs-bash), or decided by an ADR in force. A line of a table
+//! that is no case, blank line, or comment stops the read and names the line.
 //!
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
 //! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness does,
@@ -27,6 +28,20 @@
 //! describes it and staged nowhere, since the bash's tree is not under git; a case that passes
 //! expects the key of the bash's line of a passing check, which `nuc` does not print, and stands
 //! in the list as decided, where it must still exit 0 without a finding of its area.
+//! The tree of `check-hooks.txt` holds stand-ins of the five hooks, which `nuc` reads only by
+//! their blobs, the template's blob list of the copies' release pinning them, and its `nuc.toml`,
+//! staged nowhere; its `nuc.toml` and the placeholder `<rules>` name `hooks/pin` and `hooks/toml`
+//! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
+//! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
+//! stands as decided by the ADR on those refusals.
+//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
+//! and a `nuc.toml` that turns on `budget/list` and `budget/size`, and staged nowhere, since the
+//! bash's tree is not under git; its passing cases stand in the list as the Dev Container table's
+//! do.
+//! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
+//! README, which replaces the README a step writes, and a `nuc.toml` that turns on
+//! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
+//! stand in the list as the Dev Container table's do.
 //! The tree of `plain-rules.txt` gets a `nuc.toml` that turns on no rule and no README, so that the
 //! sensor reports as the newest release `nuc` knows; its step `takeup` copies the `NUC-` ADRs and
 //! `AGENTS.md` of this repository, as the template's self-test copies its own. Every tree
@@ -48,7 +63,7 @@ use std::process::Output;
 use support::{Fixture, stderr, stdout};
 
 /// The copies, by file name under `tests/tables/`.
-const TABLES: [(&str, &str); 5] = [
+const TABLES: [(&str, &str); 8] = [
     (
         "check-docs-record.txt",
         include_str!("tables/check-docs-record.txt"),
@@ -63,6 +78,12 @@ const TABLES: [(&str, &str); 5] = [
         include_str!("tables/check-devcontainer.txt"),
     ),
     ("plain-rules.txt", include_str!("tables/plain-rules.txt")),
+    ("check-hooks.txt", include_str!("tables/check-hooks.txt")),
+    ("check-budget.txt", include_str!("tables/check-budget.txt")),
+    (
+        "check-boundary.txt",
+        include_str!("tables/check-boundary.txt"),
+    ),
 ];
 const BLOBS: &str = include_str!("tables.blobs");
 const CASES: &str = include_str!("tables.cases");
@@ -157,27 +178,56 @@ fn hyphens(line: &str) -> String {
     String::from_utf8(out).expect("UTF-8 stays UTF-8")
 }
 
-/// The cases of a table, read as the template's self-test reads them.
-fn cases(table: &'static str, text: &str) -> Vec<Case> {
+/// What a line of a table is, as `table_row` of the template's self-test reads it: a case its
+/// reader runs, a line it skips, or an error that names the line. A blank line, or one that starts
+/// with '#' after any blanks, is a comment; the plain-rules table's glossary lines `= <name> |
+/// <line>` are read elsewhere; any other line that is no case stops the run.
+fn row(table: &str, number: usize, line: &str) -> Result<bool, String> {
+    let fields = line.split_once(" | ").map(|(first, _)| first);
+    let case = if table == "check-docs-record.txt" {
+        fields.is_some_and(|rule| {
+            rule == "all"
+                || rule.strip_prefix("docs/").is_some_and(|name| {
+                    !name.is_empty()
+                        && name
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                })
+        })
+    } else {
+        fields.is_some_and(|want| want == "pass" || want == "fail")
+    };
+    if case {
+        return Ok(true);
+    }
+    let rest = line.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
+    let glossary = table == "plain-rules.txt"
+        && fields
+            .and_then(|first| first.strip_prefix("= "))
+            .is_some_and(|name| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase()));
+    if rest.is_empty() || rest.starts_with('#') || glossary {
+        return Ok(false);
+    }
+    Err(format!(
+        "fixture table tests/tables/{table}:{number}: a line that is no row, blank, or comment: {line}"
+    ))
+}
+
+/// The cases of a table, read as the template's self-test reads them, or the first line that is
+/// no case, blank line, or comment.
+fn cases(table: &'static str, text: &str) -> Result<Vec<Case>, String> {
     let mut found = Vec::new();
-    for line in text.lines() {
+    for (number, line) in text.lines().enumerate() {
         let record = table == "check-docs-record.txt";
-        let starts = if record {
-            line.starts_with("all |")
-                || line
-                    .split_once(" | ")
-                    .is_some_and(|(rule, _)| rule.starts_with("docs/") && !rule.contains(' '))
-        } else {
-            line.starts_with("pass") || line.starts_with("fail")
-        };
-        if !starts {
+        if !row(table, number + 1, line)? {
             continue;
         }
-        // The plain-rules sensor's self-test reads every `NUC:` as `NUC-`, inside a word too.
-        let line = if table == "plain-rules.txt" {
-            line.replace("NUC:", "NUC-")
-        } else {
-            hyphens(line)
+        // The plain-rules sensor's self-test reads every `NUC:` as `NUC-`, inside a word too; the
+        // hooks table's self-test reads its lines as written.
+        let line = match table {
+            "plain-rules.txt" => line.replace("NUC:", "NUC-"),
+            "check-hooks.txt" => line.to_owned(),
+            _ => hyphens(line),
         };
         let mut fields = line.split(" | ");
         let rule = record.then(|| fields.next().expect("a rule").to_owned());
@@ -210,8 +260,10 @@ fn cases(table: &'static str, text: &str) -> Vec<Case> {
             steps,
         });
     }
-    assert!(!found.is_empty(), "{table}: no case read");
-    found
+    if found.is_empty() {
+        return Err(format!("{table}: no case read"));
+    }
+    Ok(found)
 }
 
 /// `table_datum` of the template: whether the text holds the subject with neither an ASCII letter,
@@ -383,7 +435,7 @@ fn record_base(fixture: &Fixture) {
              ```\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n\
              <!-- required-checks end -->\n",
         )
-        .write(".github/workflows/checks.yml", "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n")
+        .write(".github/workflows/checks.yml", "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n")
         .write("scripts/check-all.sh", "run \"Documentation consistency\" scripts/check-docs.sh\n")
         .write("scripts/check-docs.sh", STAND_IN_HEADER)
         .write(
@@ -751,6 +803,10 @@ fn traceability_step(fixture: &Fixture, step: &str) {
             fixture.write(file, &format!("{}: {ids}\n", "Verifies"));
         }
         "file" => drop(fixture.write(rest, "text\n")),
+        "text" => {
+            let (file, lines) = rest.split_once(' ').unwrap_or((rest, ""));
+            fixture.write(file, &format!("{}\n", lines.replace(" ⏎ ", "\n")));
+        }
         _ => panic!("fixture table: unknown step '{op}'"),
     }
 }
@@ -1035,13 +1091,27 @@ fn plain_rules_step(fixture: &Fixture, step: &str) {
             git(fixture, &["add", "-A"]);
             git(fixture, &["commit", "-q", "-m", "takeup"]);
         }
+        "status" | "uncommitted" => {
+            let (id, status) = rest.split_once(' ').expect("an id and a status");
+            rewrite(fixture, &format!("docs/adr/{id}.md"), |line| {
+                vec![if line.starts_with("- **Status:** ") {
+                    format!("- **Status:** {status}")
+                } else {
+                    line.to_owned()
+                }]
+            });
+            if verb == "status" {
+                git(fixture, &["commit", "-q", "-am", "status"]);
+            }
+        }
         other => panic!("plain-rules table: no step '{other}'"),
     }
 }
 
 /// The case of the plain-rules sensor's table: the self-test's repository, main with AGENTS.md and
 /// the two ADRs, the branch `work` off it checked out, the steps applied, and the sensor run
-/// against main, with `--require` unless a step says `noflag`.
+/// against main, with `--require` unless a step says `noflag`, and against the branch's head
+/// where a step says `head`.
 fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
     let short = "The human decides.";
     fixture.write(
@@ -1062,12 +1132,12 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
     git(fixture, &["add", "-A"]);
     git(fixture, &["commit", "-q", "-m", "start"]);
     git(fixture, &["switch", "-q", "-c", "work"]);
-    let mut require = true;
+    let (mut require, mut head) = (true, false);
     for step in &case.steps {
-        if step == "noflag" {
-            require = false;
-        } else {
-            plain_rules_step(fixture, step);
+        match step.as_str() {
+            "noflag" => require = false,
+            "head" => head = true,
+            _ => plain_rules_step(fixture, step),
         }
     }
     fixture.write("nuc.toml", "minimum = \"0.0.0\"\nrules = []\n");
@@ -1079,7 +1149,272 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
         args.push("--require");
     }
     args.push("main");
+    if head {
+        args.push("HEAD");
+    }
     let output = fixture.nuc(&args);
+    let want = if case.pass { 0 } else { 1 };
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
+    Run { output, agrees }
+}
+
+/// The five hooks the blob list pins.
+const HOOKS: [&str; 5] = [
+    "merge-adr-index",
+    "pre-commit",
+    "pre-merge-commit",
+    "pre-push",
+    "reference-transaction",
+];
+
+/// The release and the `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the
+/// copies, v0.13.2, whose `nuc.toml` names that minimum and those rules.
+const HOOKS_RELEASE: &str = "0.2.2";
+const HOOK_RULES: [&str; 10] = [
+    "hook/commit-docs",
+    "hook/commit-on-main",
+    "hook/concluded-merge-on-feat",
+    "hook/main-moves",
+    "hook/merge-checks",
+    "hook/merge-docs",
+    "hook/merge-on-feat",
+    "hook/merge-on-main",
+    "hook/push-checks",
+    "hook/push-to-main",
+];
+
+/// The rules `nuc` checks the hooks by, which the template's `nuc.toml` does not name since its
+/// bash check runs whatever the file says: each case's `nuc.toml` names them beside the `hook/`
+/// rules.
+const HOOKS_CHECKS: &str = "\"hooks/pin\", \"hooks/toml\"";
+
+/// `rules_of` of the template's self-test: the `hook/` rules of the fixture's blob list but the one
+/// given, quoted and comma-separated, with [`HOOKS_CHECKS`] after them.
+fn hook_rules(fixture: &Fixture, but: &str) -> String {
+    let mut rules: Vec<String> = read(fixture, ".githooks/nuc.blobs")
+        .lines()
+        .filter_map(|line| line.strip_prefix("rule "))
+        .filter(|rule| *rule != but)
+        .map(|rule| format!("\"{rule}\""))
+        .collect();
+    rules.push(HOOKS_CHECKS.to_owned());
+    rules.join(", ")
+}
+
+/// `rule_of` of the template's self-test: the last `hook/` rule of the fixture's blob list.
+fn hook_rule(fixture: &Fixture) -> String {
+    read(fixture, ".githooks/nuc.blobs")
+        .lines()
+        .filter_map(|line| line.strip_prefix("rule "))
+        .next_back()
+        .unwrap_or("")
+        .to_owned()
+}
+
+/// `placeholders` of the template's self-test: the text with each placeholder of the release
+/// replaced by the data of the fixture's blob list. As `IFS=. read -r major minor patch` reads it,
+/// a list without a release gives empty parts, which the arithmetic reads as 0.
+fn hook_placeholders(fixture: &Fixture, text: &str) -> String {
+    let release = read(fixture, ".githooks/nuc.blobs")
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("release ")
+                .map(|r| r.trim_start_matches('v').to_owned())
+        })
+        .unwrap_or_default();
+    let mut parts = release.splitn(3, '.');
+    let [major, minor, patch] = [(); 3].map(|()| parts.next().unwrap_or("").to_owned());
+    let next = |part: &str| part.parse::<u64>().unwrap_or(0) + 1;
+    let rule = hook_rule(fixture);
+    text.replace("<release>", &format!("{major}.{minor}.{patch}"))
+        .replace("<next-patch>", &format!("{major}.{minor}.{}", next(&patch)))
+        .replace("<next-minor>", &format!("{major}.{}.0", next(&minor)))
+        .replace("<next-major>", &format!("{}.0.0", next(&major)))
+        .replace("<rules>", &hook_rules(fixture, ""))
+        .replace("<other rules>", &hook_rules(fixture, &rule))
+        .replace("<rule>", &rule)
+}
+
+/// The base of the hooks table: on `main` with no commit, the five hooks as stand-ins, which `nuc`
+/// reads only by their blobs, the blob list of the template's release of the copies pinning each
+/// by the blob git computes, and its `nuc.toml`.
+fn hooks_base(fixture: &Fixture) {
+    let mut list = format!("# The pin\nrelease v{HOOKS_RELEASE}\n");
+    for hook in HOOKS {
+        let path = format!(".githooks/{hook}");
+        fixture.write(&path, &format!("#!/bin/sh\nexec nuc hook {hook} \"$@\"\n"));
+        list.push_str(&format!(
+            "{} {hook}\n",
+            git(fixture, &["hash-object", "--", &path]).trim()
+        ));
+    }
+    for rule in HOOK_RULES {
+        list.push_str(&format!("rule {rule}\n"));
+    }
+    fixture.write(".githooks/nuc.blobs", &list);
+    let rules: Vec<String> = HOOK_RULES.iter().map(|r| format!("  \"{r}\",")).collect();
+    fixture.write(
+        "nuc.toml",
+        &format!(
+            "minimum = \"{HOOKS_RELEASE}\"\nrules = [\n{}\n  {HOOKS_CHECKS},\n]\n",
+            rules.join("\n")
+        ),
+    );
+}
+
+/// One step of the hooks table, as `step` of the template's self-test, the words split as
+/// `read -r op arg` splits them.
+fn hooks_step(fixture: &Fixture, step: &str) {
+    let ifs = [' ', '\t', '\n'];
+    let trimmed = step.trim_matches(ifs);
+    let (op, arg) = trimmed.split_once(ifs).unwrap_or((trimmed, ""));
+    let arg = arg.trim_start_matches(ifs);
+    let (path, rest) = arg.split_once(' ').unwrap_or((arg, ""));
+    let list = ".githooks/nuc.blobs";
+    let keep = |keep: &dyn Fn(&[&str]) -> bool| {
+        rewrite(fixture, list, |line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            if keep(&words) {
+                vec![line.to_owned()]
+            } else {
+                Vec::new()
+            }
+        });
+    };
+    match op {
+        "rm" => fs::remove_file(fixture.root().join(arg)).expect("removed"),
+        "append" => {
+            let text = read(fixture, path);
+            fixture.write(path, &format!("{text}{rest}\n"));
+        }
+        "copy" => {
+            fs::copy(fixture.root().join(path), fixture.root().join(rest)).expect("copied");
+        }
+        "unpin" => keep(&|w| {
+            !(w.len() > 1
+                && w[0]
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                && w[1] == arg)
+        }),
+        "unrelease" => keep(&|w| w.first() != Some(&"release")),
+        "pin" => {
+            let blob = git(
+                fixture,
+                &["hash-object", "--", &format!(".githooks/{path}")],
+            );
+            let text = read(fixture, list);
+            fixture.write(list, &format!("{text}{} {rest}\n", blob.trim()));
+        }
+        "write" => {
+            let text = hook_placeholders(fixture, rest).replace("\\n", "\n");
+            fixture.write(path, &format!("{text}\n"));
+        }
+        "crlf" => {
+            git(fixture, &["config", "core.autocrlf", "true"]);
+            let text = read(fixture, arg);
+            let crlf: String = text.lines().map(|line| format!("{line}\r\n")).collect();
+            fixture.write(arg, &crlf);
+        }
+        _ => panic!("fixture table: unknown step '{op}'"),
+    }
+}
+
+/// The case of the hooks table: its base, its steps, and `nuc check` with the rules its `nuc.toml`
+/// names, `<rule>` in the field read as the last `hook/` rule of the blob list.
+fn hooks_case(fixture: &Fixture, case: &Case) -> Run {
+    hooks_base(fixture);
+    // As the template's self-test, `<rule>` is read from the blob list before the steps.
+    let field = case.field.replace("<rule>", &hook_rule(fixture));
+    for step in &case.steps {
+        hooks_step(fixture, step);
+    }
+    // The template's tree has no README, which `nuc` needs to run at all; nothing is staged.
+    fixture.write("README.md", STAND_IN_README);
+    let output = fixture.nuc(&["check"]);
+    let want = if case.pass { 0 } else { 1 };
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &field);
+    Run { output, agrees }
+}
+
+/// `n_words` of the budget table's self-test: <n> words 'w' on one line.
+fn n_words(n: &str) -> String {
+    let n: usize = n.parse().expect("a number of words");
+    format!("{}\n", "w ".repeat(n))
+}
+
+/// One step of the budget table, as `step` of the template's self-test, the words split as
+/// `read -r op arg` and `read -r path n` split them.
+fn budget_step(fixture: &Fixture, step: &str) {
+    let ifs = [' ', '\t', '\n'];
+    let trimmed = step.trim_matches(ifs);
+    let (op, arg) = trimmed.split_once(ifs).unwrap_or((trimmed, ""));
+    let arg = arg.trim_start_matches(ifs);
+    let (path, n) = arg.split_once(ifs).unwrap_or((arg, ""));
+    let n = n.trim_matches(ifs);
+    let list = "scripts/budget.txt";
+    match op {
+        "template" => {
+            fixture.write("TEMPLATE-SETUP.md", "");
+        }
+        "file" => {
+            fixture.write(path, &n_words(n));
+        }
+        "adr" => {
+            let name = path.rsplit('/').next().expect("a name");
+            let five = n_words("5");
+            let text = format!(
+                "# {name}: t\n\n## Context\n{five}\n## Decision\n{}\n## Consequences\n{five}\n\
+                 ## Enforcement\n",
+                n_words(n)
+            );
+            fixture.write(path, &text);
+        }
+        "line" => {
+            let text = read(fixture, list);
+            fixture.write(list, &format!("{text}{arg}\n"));
+        }
+        "nolist" => fs::remove_file(fixture.root().join(list)).expect("removed"),
+        _ => panic!("fixture table: unknown step '{op}'"),
+    }
+}
+
+/// The case of the budget table: an empty `scripts/budget.txt`, its steps, and `nuc check` with
+/// the two rules of the budget check. The template's tree is not under git, so nothing is staged.
+fn budget_case(fixture: &Fixture, case: &Case) -> Run {
+    fixture.write("scripts/budget.txt", "");
+    for step in &case.steps {
+        budget_step(fixture, step);
+    }
+    fixture.write("README.md", STAND_IN_README);
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    let want = if case.pass { 0 } else { 1 };
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
+    Run { output, agrees }
+}
+
+/// The case of the boundary table: its steps, each `line <path> <text>` appending the line to the
+/// file as `step` of the template's self-test splits it, and `nuc check` with `boundary/core`. The
+/// template's tree is not under git, so nothing is staged.
+fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
+    for step in &case.steps {
+        let (op, arg) = step.split_once(' ').unwrap_or((step, ""));
+        assert_eq!(op, "line", "fixture table: unknown step '{op}'");
+        let path = arg.split(' ').next().unwrap_or(arg);
+        let text = arg.strip_prefix(&format!("{path} ")).unwrap_or(arg);
+        let kept = read(fixture, path);
+        fixture.write(path, &format!("{kept}{text}\n"));
+    }
+    fixture.write("README.md", STAND_IN_README);
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n",
+    );
+    let output = fixture.nuc(&["check"]);
     let want = if case.pass { 0 } else { 1 };
     let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
     Run { output, agrees }
@@ -1108,12 +1443,13 @@ fn rules_of(case: &Case) -> Vec<String> {
 const STAND_IN_README: &str = "# Fixture\n\n- **Template release:** unreleased\n";
 
 /// The rule keys of the header of the template's `scripts/check-docs.sh` at the release of the
-/// copies, v0.12.0, which the bash reads from its own script and `docs/adr-refs` reads from the
+/// copies, v0.13.2, which the bash reads from its own script and `docs/adr-refs` reads from the
 /// tree's: the record table's tree holds them as a stand-in script.
 const STAND_IN_HEADER: &str = "#!/usr/bin/env bash\n\
 #   docs/adr-index\n#   docs/adr-identifiers (was: docs/adr-numbering)\n#   docs/links\n\
 #   docs/section-refs\n#   docs/adr-refs\n#   docs/adr-link-targets\n#   docs/adr-header\n\
-#   docs/adr-supersessions\n#   docs/check-lists\n#   docs/project-layout\n\
+#   docs/adr-supersessions\n#   docs/check-lists\n#   docs/check-tables\n\
+#   docs/project-layout\n\
 #   docs/skill-pointers\n#   docs/base-blobs\n#   docs/template-identity\n\
 #   docs/opens-no-issue\n#   docs/template-release\n#   docs/prose-width\nset -uo pipefail\n";
 
@@ -1123,6 +1459,15 @@ fn run(case: &Case, n: usize) -> Run {
     let fixture = Fixture::new(&format!("table-{n}"));
     if case.table == "plain-rules.txt" {
         return plain_rules_case(&fixture, case);
+    }
+    if case.table == "check-hooks.txt" {
+        return hooks_case(&fixture, case);
+    }
+    if case.table == "check-budget.txt" {
+        return budget_case(&fixture, case);
+    }
+    if case.table == "check-boundary.txt" {
+        return boundary_case(&fixture, case);
     }
     let mut deleted = String::new();
     match case.table {
@@ -1280,12 +1625,19 @@ fn judge(
     problems
 }
 
-/// What a passing case decided by an ADR still holds `nuc` to, where it expects the key of the
-/// bash's line of a passing check, `<area>/check:<word>`, which `nuc` does not print: exit 0, and
-/// no finding of the area. None where the run meets it, or the case is no such case.
+/// The ADR by which `nuc` prints no line for a passing check.
+const UNPRINTED_PASS: &str = "API-command-line-declares-checks";
+
+/// What a passing case decided by [`UNPRINTED_PASS`] still holds `nuc` to, where it expects the
+/// key of the bash's line of a passing check, `<area>/check:<word>`, which `nuc` does not print:
+/// exit 0, and no finding of the area. None where the run meets it, or the case is no such case,
+/// as one an ADR decides to refuse is not.
 fn decided_pass(case: &Case, status: Option<&str>, code: Option<i32>, out: &str) -> Option<String> {
     let area = case.field.split_once("/check:").map(|(area, _)| area)?;
-    if !case.pass || !status.is_some_and(|s| s.starts_with("decided by ")) {
+    let decided = status
+        .and_then(|s| s.strip_prefix("decided by "))
+        .and_then(|s| s.split(' ').next());
+    if !case.pass || decided != Some(UNPRINTED_PASS) {
         return None;
     }
     let finding = out
@@ -1300,6 +1652,30 @@ fn decided_pass(case: &Case, status: Option<&str>, code: Option<i32>, out: &str)
     }
 }
 
+/// The ADR by which `nuc` refuses a `nuc.toml` it cannot take, with exit 2 and a key
+/// `config/toml:<reason>` on the standard error.
+const REFUSED: &str = "API-config-refusals-keyed";
+
+/// What a case decided by [`REFUSED`] still holds `nuc` to: its line names the key of the refusal,
+/// and the run exits 2 with that key on the standard error. None where the run meets it, or the
+/// case is no such case.
+fn decided_refusal(status: Option<&str>, code: Option<i32>, err: &str) -> Option<String> {
+    let reason = status?.strip_prefix(&format!("decided by {REFUSED} "))?;
+    let Some(word) = reason.split_once("config/toml:").map(|(_, rest)| {
+        rest.chars()
+            .take_while(char::is_ascii_lowercase)
+            .collect::<String>()
+    }) else {
+        return Some(format!(
+            "decided by {REFUSED}, but its line names no key config/toml:<reason>"
+        ));
+    };
+    let key = format!("[config/toml:{word}]");
+    (code != Some(2) || !err.contains(&key)).then(|| {
+        format!("a case refused as {key} exits {code:?} without that key on the standard error")
+    })
+}
+
 /// The rules `nuc` leaves to the bash (ARCH-rules-git-gate-runs-bash).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
@@ -1308,7 +1684,7 @@ const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 fn every_case_agrees_or_is_listed() {
     let all: Vec<Case> = TABLES
         .iter()
-        .flat_map(|(name, text)| cases(name, text))
+        .flat_map(|(name, text)| cases(name, text).unwrap_or_else(|e| panic!("{e}")))
         .collect();
     let mut listed: BTreeMap<(String, String), (String, String)> = BTreeMap::new();
     for line in entries(CASES) {
@@ -1375,6 +1751,13 @@ fn every_case_agrees_or_is_listed() {
         ) {
             problems.push(format!("{table} | {}: {problem}", case.name));
         }
+        if let Some(problem) = decided_refusal(
+            entry.as_ref().map(|(_, status)| status.as_str()),
+            run.output.status.code(),
+            &stderr(&run.output),
+        ) {
+            problems.push(format!("{table} | {}: {problem}", case.name));
+        }
         for problem in judge(&verdict, entry, &exists, &accepted) {
             problems.push(if problem.ends_with("does not agree") {
                 format!(
@@ -1411,14 +1794,17 @@ fn a_decided_passing_case_still_exits_0_without_a_finding_of_its_area() {
         name: "n".to_owned(),
         steps: Vec::new(),
     };
-    let status = format!("decided by {}-{} r", "API", "x-y");
+    let status = format!("decided by {UNPRINTED_PASS} r");
     let decided = Some(status.as_str());
     assert_eq!(decided_pass(&case, decided, Some(0), ""), None);
     assert!(decided_pass(&case, decided, Some(1), "").is_some());
     let found = "a.json: devcontainer/lock: m [devcontainer/lock:tag]";
     assert!(decided_pass(&case, decided, Some(0), found).is_some());
-    // Another case, or one not decided, is the judge's alone.
+    // Another case, one not decided, or one another ADR decides, as one it refuses, is the
+    // judge's alone.
     assert_eq!(decided_pass(&case, None, Some(1), ""), None);
+    let refused = format!("decided by {}-{} r", "API", "x-y");
+    assert_eq!(decided_pass(&case, Some(&refused), Some(2), ""), None);
     let failing = Case {
         pass: false,
         ..case.clone()
@@ -1429,6 +1815,23 @@ fn a_decided_passing_case_still_exits_0_without_a_finding_of_its_area() {
         ..case
     };
     assert_eq!(decided_pass(&keyed, decided, Some(1), found), None);
+}
+
+#[test]
+fn a_refused_case_still_exits_2_with_the_key_its_line_names() {
+    let status =
+        format!("decided by {REFUSED} nuc refuses it as config/toml:missing, before a rule");
+    let decided = Some(status.as_str());
+    let err = "nuc: nuc.toml: not found — m [config/toml:missing]\n";
+    assert_eq!(decided_refusal(decided, Some(2), err), None);
+    assert!(decided_refusal(decided, Some(0), "").is_some());
+    assert!(decided_refusal(decided, Some(2), "nuc: m [config/toml:old]\n").is_some());
+    let keyless = format!("decided by {REFUSED} nuc refuses it");
+    assert!(decided_refusal(Some(&keyless), Some(2), err).is_some());
+    // A case another ADR decides, or none, is not held here.
+    let other = format!("decided by {UNPRINTED_PASS} r");
+    assert_eq!(decided_refusal(Some(&other), Some(0), ""), None);
+    assert_eq!(decided_refusal(None, Some(1), ""), None);
 }
 
 #[test]
@@ -1549,4 +1952,31 @@ fn the_notation_and_the_matching_read_as_the_template_reads_them() {
     assert!(holds(out, "-"));
     assert_eq!(table_text("a\\nb <prose 7>"), "a\nb word wo");
     assert_eq!(unescape("a\\nb\\\\n"), "a\nb\\n");
+}
+
+#[test]
+fn a_line_that_is_no_case_stops_the_read_naming_it_and_a_blank_line_is_a_comment() {
+    let shell = "# a comment\n\n   \n  # an indented comment\npass | - | a case | -\n";
+    let read = cases("check-shell.txt", shell).expect("blank lines and comments pass");
+    assert_eq!(read.len(), 1);
+    let stray = format!("{shell}pass - a case without its bars\n");
+    assert_eq!(
+        cases("check-shell.txt", &stray).map(|c| c.len()),
+        Err(
+            "fixture table tests/tables/check-shell.txt:6: a line that is no row, blank, or \
+             comment: pass - a case without its bars"
+                .to_owned()
+        )
+    );
+    // A record row's first field is its rule; a glossary line stands only in the plain-rules table.
+    let record = "docs/links | pass | - | a case | -\nall | pass | - | another | -\n";
+    assert_eq!(
+        cases("check-docs-record.txt", record).map(|c| c.len()),
+        Ok(2)
+    );
+    let wrong = "docs/Links | pass | - | a case | -\n";
+    assert!(cases("check-docs-record.txt", wrong).is_err());
+    let glossary = "= hook | - **Hook** — a git hook.\npass | - | a case | -\n";
+    assert_eq!(cases("plain-rules.txt", glossary).map(|c| c.len()), Ok(1));
+    assert!(cases("check-hooks.txt", glossary).is_err());
 }

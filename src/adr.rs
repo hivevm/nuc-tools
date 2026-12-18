@@ -489,8 +489,9 @@ fn reference_length(text: &[u8], categories: &[String], bounded: bool) -> Option
 }
 
 /// The references `<CAT>-<slug>` of the line, as the bash's loop over `ADR_REF_WORD_RE` finds them
-/// from template release v0.9.0 on: each with none of the word characters `A-Za-z0-9_-` before or
-/// after it, the leftmost and longest first, the search going on after it.
+/// from template release v0.9.0 on, and `adr_refs` from v0.13.0 on: each with none of the word
+/// characters `A-Za-z0-9_-` before or after it, the leftmost and longest first, the search going
+/// on after it.
 pub fn named_references<'a>(line: &'a [u8], categories: &[String]) -> Vec<&'a [u8]> {
     let mut found = Vec::new();
     let mut i = 0;
@@ -569,6 +570,49 @@ pub fn section<'a>(text: &'a [u8], name: &str) -> Vec<&'a [u8]> {
         }
     }
     found
+}
+
+/// The Decision and the Enforcement of an ADR without their headings, as the template's
+/// `scripts/check-budget.sh` hands them to `wc -w` from v0.13.1 on: [`section`] of each, one after
+/// the other, each line ended by a newline as awk prints it, and every line `## Decision` or
+/// `## Enforcement` left out, as `grep -vE` leaves it out, one inside a fence too.
+pub fn rule_text(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for name in ["Decision", "Enforcement"] {
+        for line in section(text, name) {
+            if line != b"## Decision" && line != b"## Enforcement" {
+                out.extend_from_slice(line);
+                out.push(b'\n');
+            }
+        }
+    }
+    out
+}
+
+/// The first line of the header field `name` and the continuation lines below it, as
+/// `adr_field_block` prints them from template release v0.13.0 on: the header ends at the first
+/// line that starts `## `, and a continuation line starts with POSIX space and holds a byte that is
+/// none.
+pub fn field_block<'a>(lines: &[&'a [u8]], name: &str) -> Vec<&'a [u8]> {
+    let item = [b"- **".as_slice(), name.as_bytes(), b":**"].concat();
+    let mut block = Vec::new();
+    let mut inside = false;
+    for &line in lines {
+        if line.starts_with(b"## ") {
+            break;
+        }
+        let space = line.iter().take_while(|&&b| is_space(b)).count();
+        if inside && space > 0 && space < line.len() {
+            block.push(line);
+            continue;
+        }
+        inside = false;
+        if block.is_empty() && line.starts_with(&item) {
+            inside = true;
+            block.push(line);
+        }
+    }
+    block
 }
 
 /// What follows the last `**Applies to:**` on the line, as `${line##*\*\*Applies to:\*\*}`
@@ -797,6 +841,19 @@ mod tests {
     use super::*;
     use crate::testing::adr_id;
 
+    /// The block of a header field is its item and the indented lines below it, up to a line
+    /// that is not one, the first item only, and nothing past the first `## ` heading.
+    #[test]
+    fn a_field_block_is_its_item_and_its_continuation_lines() {
+        let text: &[u8] =
+            b"# X\n\n- **Supersedes:** A,\n  B\n\tC\n \nD\n- **Supersedes:** E\n## F\n";
+        let lines: Vec<&[u8]> = text.split(|&b| b == b'\n').collect();
+        let block: Vec<&[u8]> = vec![b"- **Supersedes:** A,", b"  B", b"\tC"];
+        assert_eq!(field_block(&lines, "Supersedes"), block);
+        assert!(field_block(&lines, "Status").is_empty());
+        let late: Vec<&[u8]> = vec![b"## F", b"- **Status:** x"];
+        assert!(field_block(&late, "Status").is_empty());
+    }
     #[test]
     fn the_patterns_of_a_name_are_find_s_and_the_listing_s_are_the_sensors() {
         assert!(is_adr_name("0001-.md") && is_adr_name("draft-.md") && !is_adr_name("001-a.md"));
@@ -945,6 +1002,23 @@ mod tests {
     fn code_spans_go_and_a_lone_backtick_stays() {
         assert_eq!(code_spans_out(b"a `x` b `y` c"), b"a  b  c");
         assert_eq!(code_spans_out(b"a `x"), b"a `x");
+    }
+
+    /// The bytes `adr_section` of v0.13.1 and `grep -vE` hand `wc -w` for the sample, as the
+    /// template's bash gave them: a heading inside a fence is left out by grep alone, a fence of
+    /// four tildes is not closed by three, and the Enforcement follows the Decision whatever their
+    /// order in the file.
+    #[test]
+    fn the_rule_text_is_the_decision_then_the_enforcement_without_their_headings() {
+        let sample = b"# T\n\n## Enforcement\nlast one\n## Context\nc c\n## Decision\nd1 d2\n```\n\
+            ## Decision\n## Enforcement\n## Context\n```\n## Decision\nagain\n~~~~\n## x\n~~~\n\
+            ## Consequences\n## Decision\r\nno\n## Enforcement";
+        assert_eq!(
+            rule_text(sample),
+            b"d1 d2\n```\n## Context\n```\nagain\n~~~~\n## x\n~~~\n## Consequences\n\
+              ## Decision\r\nno\nlast one\n"
+        );
+        assert_eq!(rule_text(b"# T\n## Context\nc\n"), b"");
     }
 
     #[test]

@@ -42,11 +42,21 @@ skimmed. The design revision drops what prevented nothing
   the whole file for a backslash it knows no escape of, as a Windows path holds, and only CI's
   Windows job sees it: the tests of `nuc branch claim` on a global URL rewrite were red there
   alone until they quoted their paths.
+- **A test's names hold on every file system of Q-4** — a test names no ref, tag, or path that a
+  case-insensitive file system folds into another, as a tag `head` folds into `.git/HEAD`, nor one
+  of no UTF-8, which APFS refuses, unless it keeps the name where git holds it as data, as in
+  `packed-refs`. The suite runs locally on Linux, which holds both, so only CI's macOS and Windows
+  jobs see such a name.
+- **Prose names the constant, not its value** — a comment, a doc comment, the overview, or an ADR
+  names the constant or the list that holds a figure the next change moves, such as the newest
+  release `nuc` knows, the number of sensors, or the kinds of a table, or leaves the figure out.
+  The reviews of the spec `nuc-v0-13` found such figures stale in text the change had not touched;
+  *A rule changes everywhere it is stated* finds a wording, not a figure.
 - **The shell reads, the rules decide** — the shell reads every file a rule needs once, into the
   inputs, before any rule runs, and a rule gets text, never a path. A rule's tests are then cases
   of text without a repository, and a file `nuc` cannot read ends the run before a rule could
   pass on less than it should have seen (Q-1). Where a refusal stands is decided in
-  [ARCH-rules-hooks-and-command-plans](adr/ARCH-rules-hooks-and-command-plans.md),
+  [ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md),
   where a read may lead in Q-12, and where in the shell a read may stand in
   `tests/functional_core.rs`.
 - **A port copies the bash, quirks included** — a rule reports what its bash check reports on

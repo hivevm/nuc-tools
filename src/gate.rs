@@ -1,8 +1,9 @@
-//! The decisions of `nuc gate` (API-gate-runs-check-all-list): its list, read from the `run` lines
-//! of `scripts/check-all.sh` as the rule `docs/check-lists` reads them; its plan, how each check
-//! of the list runs; and the report of a run, from what each check returned. The shell reads the
-//! runner and `nuc.toml`, runs the plan, and prints the report
-//! (ARCH-rules-hooks-and-command-plans).
+//! The decisions of `nuc gate` (API-gate-reads-closed-runner-forms):
+//! its list, read from the `run` lines of `scripts/check-all.sh` as the rule `docs/check-lists`
+//! reads them, its range arrays as no argument, and its host loop as the scripts the shell finds
+//! under `scripts/host/`, each a closed form; its plan, how each check of the list runs; and the
+//! report of a run, from what each check returned. The shell reads the runner and `nuc.toml`, finds
+//! the host scripts, runs the plan, and prints the report (ARCH-rules-hooks-plans-with-findings).
 //!
 //! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
 //! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
@@ -11,16 +12,19 @@
 use std::collections::BTreeMap;
 
 use crate::bash;
+use crate::check_lists;
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
 use crate::rules::checks_declared;
-use crate::rules::{HOOK_PINS, RELEASES, docs_check_lists};
+use crate::rules::{
+    CHECK_TABLES, CORE_BOUNDARY, EARLIEST, HOOK_PINS, HOST_ADAPTERS, RELEASES, RULE_TEXT_BUDGET,
+};
 use crate::sense;
 
 /// The runner whose list `nuc gate` runs.
 pub const RUNNER: &str = "scripts/check-all.sh";
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-check-all-list §6).
+/// The usage of `nuc gate`, with the variables it reads (API-gate-reads-closed-runner-forms §8).
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
                          the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
                          runs at most n checks at once, 1 one after another, by default as many \
@@ -48,9 +52,12 @@ pub fn jobs(value: Option<&str>, processors: usize) -> Result<usize, String> {
     }
 }
 
-/// The earliest template release `nuc` decides, from which a script of `PORTED` has a rule unless
-/// the table names a later one.
-const EARLIEST: Version = RELEASES[0];
+/// The release `nuc gate` places a tree of `unreleased` at: the newest release the rules check it
+/// as, the last of `RELEASES`, or the newest of the blob list where that is newer. The blob-list
+/// test holds the two to the same release.
+pub fn unreleased() -> Version {
+    newest().max(*RELEASES.last().expect("nuc knows a release"))
+}
 
 /// The rule that reports a README without a release line, the one `nuc check` places such a tree
 /// for.
@@ -62,15 +69,27 @@ pub enum Port {
     /// As these rules of `nuc check`, each with the earliest template release whose bash script
     /// has it. A rule a release's script lacks is not named for that release.
     Rules(&'static [(&'static str, Version)]),
-    /// As this sensor of `nuc sense`, with the arguments of its `run` line.
-    Sensor(&'static str),
+    /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
+    /// template releases from `first` on, up to `last` where the template moved the script's file
+    /// after it: from the release `nuc sense` reports the sensor from, or the one that brought the
+    /// file to its path.
+    Sensor {
+        name: &'static str,
+        first: Version,
+        last: Option<Version>,
+    },
+    /// As its pass, printing this line, from this template release on: its bash judges nothing
+    /// without arguments and passes, so its line passes only where it carries none
+    /// (API-gate-reads-closed-runner-forms §4). `nuc.toml` turns nothing on for it.
+    Pass(Version, &'static str),
 }
 
-/// The table of the scripts `nuc gate` runs in-process (API-gate-runs-check-all-list §2), from
+/// The table of the scripts `nuc gate` runs in-process
+/// (API-gate-reads-closed-runner-forms §4), from
 /// template release v0.11.0 on, the earliest `nuc` decides. The rules a script of an earlier
-/// release dropped, such as `docs/inherited-adrs`, are none of them. `scripts/check-shell.sh` is
-/// not here: ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-git-gate-runs-bash).
+/// release dropped, such as `docs/inherited-adrs`, are none of them. A pass has its own first
+/// release, the one that brought its script. `scripts/check-shell.sh` is not here: ShellCheck,
+/// `shell/root`, and `shell/bash-floor` are left to the bash (ARCH-rules-git-gate-runs-bash).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -84,6 +103,7 @@ pub const PORTED: &[(&str, Port)] = &[
             ("docs/links", EARLIEST),
             ("docs/section-refs", EARLIEST),
             ("docs/check-lists", EARLIEST),
+            ("docs/check-tables", CHECK_TABLES),
             ("docs/project-layout", EARLIEST),
             ("docs/skill-pointers", EARLIEST),
             ("docs/base-blobs", EARLIEST),
@@ -118,34 +138,105 @@ pub const PORTED: &[(&str, Port)] = &[
         "scripts/check-hooks.sh",
         Port::Rules(&[("hooks/pin", HOOK_PINS), ("hooks/toml", HOOK_PINS)]),
     ),
-    ("scripts/sensor-tests-kept.sh", Port::Sensor("tests-kept")),
     (
-        "scripts/sensor-binding-adrs.sh",
-        Port::Sensor("binding-adrs"),
-    ),
-    ("scripts/sensor-plain-rules.sh", Port::Sensor("plain-rules")),
-    (
-        "scripts/sensor-revision-due.sh",
-        Port::Sensor("revision-due"),
+        "scripts/check-budget.sh",
+        Port::Rules(&[
+            ("budget/list", RULE_TEXT_BUDGET),
+            ("budget/size", RULE_TEXT_BUDGET),
+        ]),
     ),
     (
-        "scripts/sensor-plan-frontier.sh",
-        Port::Sensor("plan-frontier"),
+        "scripts/check-boundary.sh",
+        Port::Rules(&[("boundary/core", CORE_BOUNDARY)]),
     ),
-    ("scripts/sensor-backlog.sh", Port::Sensor("backlog")),
-    ("scripts/sensor-action-refs.sh", Port::Sensor("action-refs")),
     (
-        "scripts/sensor-review-binding.sh",
-        Port::Sensor("review-binding"),
+        "scripts/host/github/check-github.sh",
+        Port::Rules(&[
+            ("github/check-lists", HOST_ADAPTERS),
+            ("github/template-identity", HOST_ADAPTERS),
+            ("github/opens-no-issue", HOST_ADAPTERS),
+        ]),
+    ),
+    ("scripts/sensor-tests-kept.sh", sensor("tests-kept")),
+    ("scripts/sensor-binding-adrs.sh", sensor("binding-adrs")),
+    ("scripts/sensor-plain-rules.sh", sensor("plain-rules")),
+    ("scripts/sensor-revision-due.sh", sensor("revision-due")),
+    ("scripts/sensor-plan-frontier.sh", sensor("plan-frontier")),
+    ("scripts/sensor-backlog.sh", sensor("backlog")),
+    // The action references sensor up to v0.13.0; v0.13.1 moved it into the GitHub adapter.
+    (
+        "scripts/sensor-action-refs.sh",
+        Port::Sensor {
+            name: "action-refs",
+            first: EARLIEST,
+            last: Some(Version(0, 13, 0)),
+        },
+    ),
+    (
+        "scripts/host/github/sensor-action-refs.sh",
+        Port::Sensor {
+            name: "action-refs",
+            first: HOST_ADAPTERS,
+            last: None,
+        },
+    ),
+    ("scripts/sensor-review-binding.sh", sensor("review-binding")),
+    // The sensors whose bash before their first release asks the host, and the one a release
+    // brought: each from the release `nuc sense` reports it from.
+    (
+        "scripts/sensor-work-measures.sh",
+        Port::Sensor {
+            name: "work-measures",
+            first: sense::work_measures::GIT_ONLY,
+            last: None,
+        },
+    ),
+    (
+        "scripts/sensor-release-notes.sh",
+        Port::Sensor {
+            name: "release-notes",
+            first: sense::release_notes::GIT_ONLY,
+            last: None,
+        },
+    ),
+    (
+        "scripts/sensor-rule-load.sh",
+        Port::Sensor {
+            name: "rule-load",
+            first: sense::rule_load::SINCE,
+            last: None,
+        },
+    ),
+    // The fixups check, which judges only the pull request into `main` that CI hands it, from
+    // v0.13.0, the release that brought it.
+    (
+        "scripts/check-fixups.sh",
+        Port::Pass(
+            Version(0, 13, 0),
+            "nuc gate passed it in-process: no pull request into main to judge.\n",
+        ),
     ),
 ];
 
+/// The entry of a sensor that `nuc sense` reports from v0.11.0 on, at its path under `scripts/`
+/// at every release.
+const fn sensor(name: &'static str) -> Port {
+    Port::Sensor {
+        name,
+        first: EARLIEST,
+        last: None,
+    }
+}
+
 /// The blob of each script of `PORTED`, and of each library under `scripts/lib/` such a script
 /// sources, at each template release from v0.11.0 to the newest `nuc` knows
-/// (API-gate-runs-check-all-list §2): `<release> <blob> <file> [<library>...]` a line, each named
+/// (API-gate-reads-closed-runner-forms §4):
+/// `<release> <blob> <file> [<library>...]` a line, each named
 /// as in the template's `scripts/`; after the file, the libraries the template's file of that
-/// release sources. `scripts/check-parity.sh` holds each to the template's tag.
-const BLOBS: &str = include_str!("gate.blobs");
+/// release sources, and the scripts it runs by bash, which count as its libraries
+/// (API-gate-reads-closed-runner-forms §4). `scripts/check-parity.sh` holds each to the template's
+/// tag.
+pub const BLOBS: &str = include_str!("gate.blobs");
 
 /// A line of the blob list: its release, its blob, its file, and the libraries that file sources,
 /// each by its path from the root.
@@ -154,7 +245,12 @@ type BlobLine = (Version, &'static str, String, Vec<String>);
 /// The lines of the blob list, comments and blank lines left out. A line that does not read so is
 /// none of them, which the test of the list refuses.
 fn blob_lines() -> impl Iterator<Item = BlobLine> {
-    BLOBS
+    lines_of(BLOBS)
+}
+
+/// The lines of the blob list `carried`, as [`blob_lines`] reads them.
+fn lines_of(carried: &'static str) -> impl Iterator<Item = BlobLine> {
+    carried
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .filter_map(|line| {
@@ -179,11 +275,23 @@ pub fn template_blob(release: Version, file: &str) -> Option<&'static str> {
 /// library it sources, directly or through another library, once. None where `nuc` carries no
 /// blob of one of them at that release.
 pub fn template_files(release: Version, script: &str) -> Option<Vec<(String, &'static str)>> {
+    files_of(BLOBS, release, script)
+}
+
+/// The files of `script` at `release` in the blob list `carried`, as [`template_files`] reads
+/// them: `BLOBS`, or one a test gives. A script another runs by bash counts as its library, so
+/// the files of the rule-load sensor take in the binding ADRs sensor's
+/// (API-sensors-ported-while-git-only).
+fn files_of(
+    carried: &'static str,
+    release: Version,
+    script: &str,
+) -> Option<Vec<(String, &'static str)>> {
     let mut files = vec![script.to_owned()];
     let mut found = Vec::new();
     while let Some(file) = files.get(found.len()).cloned() {
         let (_, blob, _, sources) =
-            blob_lines().find(|(at, _, named, _)| *at == release && *named == file)?;
+            lines_of(carried).find(|(at, _, named, _)| *at == release && *named == file)?;
         found.push((file, blob));
         for library in sources {
             if !files.contains(&library) {
@@ -231,7 +339,7 @@ pub fn to_hash(list: &[Line], placed: Placed) -> Vec<String> {
 pub type Blobs = BTreeMap<String, Result<String, String>>;
 
 /// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
-/// leaves to CI whatever the tree (API-gate-runs-check-all-list §4).
+/// leaves to CI whatever the tree (API-gate-reads-closed-runner-forms §6).
 const PORTED_ELSEWHERE: &[(&str, &str)] = &[
     ("scripts/check-all.sh", "nuc gate"),
     ("scripts/ready-for-main.sh", "nuc branch ready"),
@@ -258,12 +366,15 @@ pub enum How {
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
     Skipped(String),
     /// As bash, `bash` with the script and the line's arguments, for why it does not run
-    /// in-process (API-gate-runs-check-all-list §3).
+    /// in-process (API-gate-reads-closed-runner-forms §5).
     Bash {
         script: String,
         args: Vec<String>,
         why: String,
     },
+    /// Passed in-process, printing this line, as the script's bash passes without arguments
+    /// (API-gate-reads-closed-runner-forms §4).
+    Pass(&'static str),
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
     /// (SEC-gate-runs-declared-commands §2).
     Declared(Declared),
@@ -277,7 +388,7 @@ pub enum How {
 }
 
 /// A check of the plan: its label, how it runs, and whether the runner shows it as a sensor, by
-/// its first line: a script `scripts/sensor-*.sh` whose line passes no `--require`.
+/// its first line: a script whose file is `sensor-*.sh` and whose line passes no `--require`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub label: String,
@@ -309,41 +420,219 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b"._-/=:,+@%".contains(&b)
 }
 
-/// The words after the script of a `run` line, each separated by spaces or tabs; none where a byte
-/// is no plain word byte, which a shell might read otherwise.
-fn plain_words(rest: &[u8]) -> Option<Vec<String>> {
-    rest.split(|&b| b == b' ' || b == b'\t')
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            word.iter()
-                .all(|&b| is_word_byte(b))
-                .then(|| String::from_utf8_lossy(word).into_owned())
-        })
-        .collect()
+/// The words of a `run` line that pass a range array, each read as no argument, since the runner
+/// fills the arrays only with its `--ci`, which `nuc gate` does not take
+/// (API-gate-reads-closed-runner-forms §2).
+const RANGE_WORDS: [&str; 3] = [
+    r#""${range_base[@]}""#,
+    r#""${range_review[@]}""#,
+    r#""${range_fixups[@]}""#,
+];
+
+/// The template's four lines of the range arrays, one after the other, as its runners of v0.13.1
+/// and v0.13.2 hold them (API-gate-reads-closed-runner-forms §2).
+const ARRAYS: [&str; 4] = [
+    "range_base=() range_review=() range_fixups=()",
+    r#"if [[ -n "${ci[0]:-}" ]]; then"#,
+    r#"  range_base=("${ci[1]}") range_review=("${ci[1]}" "${ci[2]}") range_fixups=("${ci[@]}")"#,
+    "fi",
+];
+
+/// The template's line that empties `ci` before the range arrays, so that no `ci` of the
+/// environment reaches them.
+const CI_EMPTIED: &str = "ci=()";
+
+/// The template's host loop, its four lines one after the other, as its runners of v0.13.1 and
+/// v0.13.2 hold it (API-gate-reads-closed-runner-forms §3).
+const LOOP: [&str; 4] = [
+    "while IFS= read -r script; do",
+    r#"  host="${script#scripts/host/}""#,
+    r#"  run "${host%%/*}: ${script##*/}" "$script""#,
+    r#"done < <(host_scripts "$ROOT")"#,
+];
+
+/// The template's line that sources the library of the host loop.
+const HOST_SOURCE: &str = r#"source "$(dirname "${BASH_SOURCE[0]}")/lib/host.sh""#;
+
+/// The library whose `host_scripts` the host loop runs.
+pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
+
+/// The names a runner with a range word or the host loop closes: only a line of
+/// [`TEMPLATE_LINES`] or a `run` line [`read_runner`] reads may name one.
+const RANGE_NAMES: [&str; 4] = ["range_base", "range_review", "range_fixups", "ci"];
+
+/// The names a runner with the host loop closes as well: its functions, its library, and the shell
+/// options and variables that change what the glob of `host_scripts` finds, or its order.
+const HOST_NAMES: [&str; 6] = [
+    "host_scripts",
+    "host_on_instruction",
+    "host.sh",
+    "shopt",
+    "GLOBIGNORE",
+    "GLOBSORT",
+];
+
+/// Each line of code of the template's runners of v0.13.1 and v0.13.2 that names a closed name,
+/// byte for byte, its indentation included, but their `run` lines: the lines a runner may hold
+/// that name one (API-gate-reads-closed-runner-forms §2, §3).
+const TEMPLATE_LINES: &[&str] = &[
+    HOST_SOURCE,
+    CI_EMPTIED,
+    r#"      ci=("$2" "$3" "$4")"#,
+    ARRAYS[0],
+    ARRAYS[1],
+    ARRAYS[2],
+    r#"  if [[ -n "$merged" && "$merged" == "$(git -C "$ROOT" rev-parse -q --verify "${ci[2]}^{commit}" 2>/dev/null)" ]]; then"#,
+    r#"    base="$(git -C "$ROOT" merge-base "${ci[1]}" HEAD 2>/dev/null)""#,
+    r#"    echo "check-all: the base '${ci[1]}' names no commit here, so every self-test runs" >&2"#,
+    LOOP[3],
+];
+
+/// The variables of the environment through which bash sets the options of `shopt`, or the order
+/// of the glob, of a runner it starts: `BASHOPTS` and `GLOBSORT`
+/// (API-gate-reads-closed-runner-forms §3). No line of the runner names them.
+pub const GLOB_ENVIRONMENT: [&str; 2] = ["BASHOPTS", "GLOBSORT"];
+
+/// Whether the host loop is decided with the variables of [`GLOB_ENVIRONMENT`] that `set` names as
+/// set in the environment of `nuc gate`: only where none is, since the runner's `host_scripts`
+/// would find other scripts, or order them otherwise, than `nuc gate` does.
+pub fn glob_environment(set: &[&str]) -> Result<(), String> {
+    match set.first() {
+        None => Ok(()),
+        Some(name) => Err(format!(
+            "{RUNNER}: the host loop runs host_scripts in a bash that takes {name} from the \
+             environment, which is set, so the runner may find other scripts than nuc gate \
+             finds — unset it — not decided"
+        )),
+    }
 }
 
-/// The `run` lines of the runner's text, in their order, as `docs/check-lists` reads them: each
-/// line whose first word is `run`, its label in double quotes, its script under `scripts/`, and
-/// plain words as its arguments. A line the bash would run otherwise than so read is refused, as
-/// is one the rule does not read, such as a last line without its newline, and a runner without
-/// any; each refusal is not decided (Q-1).
-pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
-    let terminated = bash::read_lines(text).len();
-    let mut list = Vec::new();
-    for (i, line) in bash::awk_lines(text).into_iter().enumerate() {
-        // A line the bash runs as `run`, or one the rule reads as a `run` line.
-        if bash::first_word(line) != b"run" && docs_check_lists::run_line(line).is_none() {
-            continue;
+/// The blob of `scripts/lib/host.sh` of each template release whose runner has the host loop
+/// (API-gate-reads-closed-runner-forms §3): `<release> <blob> lib/host.sh` a line. It is a list of
+/// its own beside `gate.blobs`, whose releases are those `nuc gate` runs a script in-process at.
+/// `scripts/check-parity.sh` holds each line to the template's tag.
+const HOST_BLOBS: &str = include_str!("gate.host.blobs");
+
+/// The blobs of the host loop's library, each with its release.
+pub fn host_blobs() -> impl Iterator<Item = (Version, &'static str)> {
+    HOST_BLOBS
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| {
+            let mut fields = line.split(' ');
+            let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
+            let blob = fields.next()?;
+            (fields.next()? == "lib/host.sh" && fields.next().is_none()).then_some((release, blob))
+        })
+}
+
+/// Whether the tree's `scripts/lib/host.sh`, by its blob as the shell hashed it, or why it has
+/// none, is the template's library of a release whose runner has the host loop. Otherwise the
+/// loop is not decided, since `host_scripts` may find other scripts than `nuc gate` does.
+pub fn host_library(blob: Result<&str, &str>) -> Result<(), String> {
+    let refused = |why: String| {
+        Err(format!(
+            "{RUNNER}: the host loop runs host_scripts of {HOST_LIBRARY}, which {why}, so nuc gate \
+             cannot find the scripts it runs — not decided"
+        ))
+    };
+    match blob {
+        Ok(blob) if host_blobs().any(|(_, template)| template == blob) => Ok(()),
+        Ok(_) => refused(
+            "is not the template's library of a release whose runner has the loop, by its blob"
+                .to_owned(),
+        ),
+        Err(why) => refused(format!("has no blob to compare: {why}")),
+    }
+}
+
+/// The words after the script of a `run` line, each separated by spaces or tabs, and whether one
+/// was a word of [`RANGE_WORDS`], which passes no argument; none where another word has a byte
+/// that is no plain word byte, which a shell might read otherwise.
+fn plain_words(rest: &[u8]) -> Option<(Vec<String>, bool)> {
+    let mut words = Vec::new();
+    let mut ranged = false;
+    for word in rest
+        .split(|&b| b == b' ' || b == b'\t')
+        .filter(|word| !word.is_empty())
+    {
+        if RANGE_WORDS.iter().any(|range| range.as_bytes() == word) {
+            ranged = true;
+        } else if word.iter().all(|&b| is_word_byte(b)) {
+            words.push(String::from_utf8_lossy(word).into_owned());
+        } else {
+            return None;
         }
+    }
+    Some((words, ranged))
+}
+
+/// The runner as `nuc gate` reads it: the `run` lines of its list, in their order, and the place
+/// of each host loop among them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Runner {
+    pub lines: Vec<Line>,
+    pub hosts: Vec<Hosts>,
+}
+
+/// The place of a host loop: the number of `run` lines of the list before it, and the number and
+/// text of the loop's `run` line, which each host script's check names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hosts {
+    pub at: usize,
+    pub number: usize,
+    pub text: String,
+}
+
+/// The `run` lines of the runner's text, as [`read_runner`] reads them, without the host scripts:
+/// the lines whose labels the hooks read (API-hook-contract-runs-gate).
+pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
+    read_runner(text).map(|runner| runner.lines)
+}
+
+/// The runner's text read as a closed set of forms (API-gate-reads-closed-runner-forms §1 to §3):
+/// the `run` lines, in their order, as `docs/check-lists` reads them, each line whose first word
+/// is `run`, its label in double quotes, its script under `scripts/`, and plain words or the words
+/// of [`RANGE_WORDS`] as its arguments; and each host loop, by its four lines of [`LOOP`]. A line
+/// the bash would run otherwise than so read is refused, as is one the rule does not read, such as
+/// a last line without its newline, and a runner without any. A runner with a range word or the
+/// loop must hold the template's lines that make the arrays empty and the loop the template's,
+/// and no other line of code that names a closed name. Each refusal is not decided (Q-1).
+pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
+    let terminated = bash::read_lines(text).len();
+    let all = bash::awk_lines(text);
+    let loops = blocks(&all, &LOOP);
+    if let Some(why) = differing(&all, &LOOP, 2, &loops, "host loop") {
+        return Err(why);
+    }
+    let mut lines = Vec::new();
+    let mut hosts = Vec::new();
+    let mut ranged = None;
+    let mut read = vec![false; all.len()];
+    for (i, line) in all.iter().enumerate() {
         let number = i + 1;
         let shown = String::from_utf8_lossy(line);
+        if let Some(start) = loops.iter().find(|&&start| (start..start + 4).contains(&i)) {
+            if i == start + 2 {
+                hosts.push(Hosts {
+                    at: lines.len(),
+                    number,
+                    text: shown.into_owned(),
+                });
+            }
+            continue;
+        }
+        // A line the bash runs as `run`, or one the rule reads as a `run` line.
+        if bash::first_word(line) != b"run" && check_lists::run_line(line).is_none() {
+            continue;
+        }
         if i >= terminated {
             return Err(format!(
                 "{RUNNER}:{number}: '{shown}' has no newline at its end, so the rule \
                  docs/check-lists does not read it — not decided"
             ));
         }
-        let read = docs_check_lists::run_line(line).and_then(|(label, script, rest)| {
+        let parsed = check_lists::run_line(line).and_then(|(label, script, rest)| {
             let blank = rest.first().is_none_or(|&b| b == b' ' || b == b'\t');
             let plain = !label
                 .iter()
@@ -353,37 +642,212 @@ pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
                 .take_while(|&&b| bash::is_space(b))
                 .all(|&b| b == b' ' || b == b'\t');
             (blank && plain && indented).then_some(())?;
+            let (args, range) = plain_words(rest)?;
+            if range && ranged.is_none() {
+                ranged = Some(number);
+            }
             Some(Line {
                 number,
                 label: String::from_utf8_lossy(label).into_owned(),
                 script: String::from_utf8_lossy(script).into_owned(),
-                args: plain_words(rest)?,
+                args,
                 text: shown.clone().into_owned(),
             })
         });
-        match read {
-            Some(line) => list.push(line),
+        match parsed {
+            Some(line) => {
+                read[i] = true;
+                lines.push(line);
+            }
             None => {
                 return Err(format!(
                     "{RUNNER}:{number}: cannot read '{shown}' as 'run \"<label>\" <script> \
-                     [<argument>...]' with plain words alone, as the bash would run it — not \
-                     decided"
+                     [<argument>...]' with plain words or a range array alone, as the bash would \
+                     run it — not decided"
                 ));
             }
         }
     }
-    if list.is_empty() {
+    if lines.is_empty() && hosts.is_empty() {
         return Err(format!(
             "{RUNNER}: no 'run <label> <script>' line found — nuc gate has no check to run — not \
              decided"
         ));
     }
-    Ok(list)
+    if ranged.is_some() || !loops.is_empty() {
+        closed_names(&all, &read, !loops.is_empty())?;
+    }
+    if let Some(number) = ranged {
+        emptied(&all, number)?;
+    }
+    if let Some(start) = loops.first()
+        && !all.iter().any(|line| *line == HOST_SOURCE.as_bytes())
+    {
+        return Err(format!(
+            "{RUNNER}:{}: the host loop stands without the template's line '{HOST_SOURCE}', so \
+             nuc gate cannot tell which host_scripts it runs — not decided",
+            start + 1
+        ));
+    }
+    Ok(Runner { lines, hosts })
+}
+
+/// The places of the block of the template's `lines` among `all`, each by the index of its first
+/// line, where every line of the block stands byte for byte, one after the other.
+fn blocks(all: &[&[u8]], lines: &[&str]) -> Vec<usize> {
+    (0..(all.len() + 1).saturating_sub(lines.len()))
+        .filter(|&start| {
+            lines
+                .iter()
+                .zip(&all[start..])
+                .all(|(template, line)| template.as_bytes() == *line)
+        })
+        .collect()
+}
+
+/// Why the block of the template's `lines` is not the template's, a line of `what`: a line equal
+/// to its line at the offset `anchor` stands outside every whole block of `starts`. The block it
+/// places starts `anchor` lines above it, and the first line there that differs is named. Where
+/// the runner ends inside the block, the anchor is named with the first template line missing;
+/// where it starts after the block's start, with the block's first line. None where no such line
+/// stands.
+fn differing(
+    all: &[&[u8]],
+    lines: &[&str],
+    anchor: usize,
+    starts: &[usize],
+    what: &str,
+) -> Option<String> {
+    let i = (0..all.len()).find(|&i| {
+        all[i] == lines[anchor].as_bytes()
+            && !i
+                .checked_sub(anchor)
+                .is_some_and(|start| starts.contains(&start))
+    })?;
+    let differs = |start: usize| {
+        let k = (0..lines.len()).find(|&k| all.get(start + k) != Some(&lines[k].as_bytes()))?;
+        Some(match all.get(start + k) {
+            Some(_) => (start + k, "is not", lines[k]),
+            None => (i, "stands without", lines[k]),
+        })
+    };
+    let (at, said, template) =
+        i.checked_sub(anchor)
+            .and_then(differs)
+            .unwrap_or((i, "stands without", lines[0]));
+    Some(format!(
+        "{RUNNER}:{}: '{}' {said} the template's line '{template}' of the {what}, which nuc gate \
+         reads by its lines alone — not decided",
+        at + 1,
+        String::from_utf8_lossy(all[at])
+    ))
+}
+
+/// Whether a line is a comment, whose first byte past its blanks is `#`, which no rule reads.
+fn is_comment(line: &[u8]) -> bool {
+    line.iter().find(|&&b| b != b' ' && b != b'\t') == Some(&b'#')
+}
+
+/// Whether `line` names `name`: it stands there with no letter, digit, `_`, or `-` on either side.
+fn names(line: &[u8], name: &str) -> bool {
+    let name = name.as_bytes();
+    let part =
+        |b: Option<&u8>| b.is_some_and(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    (0..line.len().saturating_sub(name.len() - 1)).any(|at| {
+        line[at..].starts_with(name)
+            && !part(at.checked_sub(1).and_then(|before| line.get(before)))
+            && !part(line.get(at + name.len()))
+    })
+}
+
+/// No line of code of the runner names a closed name but a line of [`TEMPLATE_LINES`] or a `run`
+/// line `read` marks as read: the names of the range arrays, and with `hosts` those of the host
+/// loop as well. The first other line that names one is not decided, whatever it does with it
+/// (API-gate-reads-closed-runner-forms §2, §3).
+fn closed_names(all: &[&[u8]], read: &[bool], hosts: bool) -> Result<(), String> {
+    let closed: Vec<&str> = RANGE_NAMES
+        .iter()
+        .chain(HOST_NAMES.iter().filter(|_| hosts))
+        .copied()
+        .collect();
+    for (i, line) in all.iter().enumerate() {
+        if read[i] || is_comment(line) || TEMPLATE_LINES.iter().any(|t| t.as_bytes() == *line) {
+            continue;
+        }
+        if let Some(name) = closed.iter().find(|name| names(line, name)) {
+            return Err(format!(
+                "{RUNNER}:{}: '{}' names '{name}', which only the template's lines and the run \
+                 lines nuc gate reads may name in a runner with the range arrays or the host loop \
+                 — not decided",
+                i + 1,
+                String::from_utf8_lossy(line)
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The runner, whose line `number` passes a range array, holds the template's lines of the arrays
+/// and its `ci=()` before them, so that the arrays are empty without `--ci`.
+fn emptied(all: &[&[u8]], number: usize) -> Result<(), String> {
+    let starts = blocks(all, &ARRAYS);
+    let Some(&start) = starts.first() else {
+        if let Some(why) = [0, 2]
+            .iter()
+            .find_map(|&anchor| differing(all, &ARRAYS, anchor, &starts, "range arrays"))
+        {
+            return Err(why);
+        }
+        return Err(format!(
+            "{RUNNER}:{number}: the line passes a range array, but the runner lacks the template's \
+             lines of the arrays, '{}' and the three after it — not decided",
+            ARRAYS[0]
+        ));
+    };
+    if !all[..start]
+        .iter()
+        .any(|line| *line == CI_EMPTIED.as_bytes())
+    {
+        return Err(format!(
+            "{RUNNER}:{}: the range arrays stand without the template's line '{CI_EMPTIED}' \
+             before them, so a ci of the environment would reach them — not decided",
+            start + 1
+        ));
+    }
+    Ok(())
+}
+
+/// The list of the runner with the scripts `found` under `scripts/host/` at the place of each host
+/// loop, as the loop runs them: each labelled `<host>: <name>.sh`, without arguments
+/// (API-gate-reads-closed-runner-forms §3). Each takes the number and text of the loop's `run`
+/// line.
+pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
+    let mut list = Vec::new();
+    let mut lines = runner.lines.into_iter();
+    let mut taken = 0;
+    for hosts in runner.hosts {
+        list.extend(lines.by_ref().take(hosts.at - taken));
+        taken = hosts.at;
+        for script in found {
+            let host = script.strip_prefix("scripts/host/").unwrap_or(script);
+            let dir = host.split('/').next().unwrap_or(host);
+            let name = script.rsplit('/').next().unwrap_or(script);
+            list.push(Line {
+                number: hosts.number,
+                label: format!("{dir}: {name}"),
+                script: script.clone(),
+                args: Vec::new(),
+                text: hosts.text.clone(),
+            });
+        }
+    }
+    list.extend(lines);
+    list
 }
 
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
-/// (API-releases-decided-from-v0-11 §7), the refusal names that release and how to get a `nuc`
+/// (API-releases-decided-new-hooks-off §7), the refusal names that release and how to get a `nuc`
 /// that may read its runner (API-command-line-declares-checks). It stays not decided either way.
 pub fn unread_list(why: String, placed: Placed) -> String {
     match placed {
@@ -405,10 +869,18 @@ fn ported(script: &str) -> Option<Port> {
         .map(|(_, port)| *port)
 }
 
-/// The script a self-test `scripts/test-<name>.sh` tests, `scripts/<name>.sh`.
+/// The name of the file of `script`, past its last `/`, as the runner's `${script##*/}` takes it.
+fn file_name(script: &str) -> &str {
+    script.rsplit('/').next().unwrap_or(script)
+}
+
+/// The script a self-test `<dir>/test-<name>.sh` tests, `<dir>/<name>.sh` in the same directory
+/// (API-gate-reads-closed-runner-forms §6).
 fn tested(script: &str) -> Option<String> {
-    let name = script.strip_prefix("scripts/test-")?;
-    Some(format!("scripts/{name}"))
+    is_self_test(script).then_some(())?;
+    let dir = &script[..script.len() - file_name(script).len()];
+    let name = file_name(script).strip_prefix("test-")?;
+    Some(format!("{dir}{name}"))
 }
 
 /// The first of the rules `nuc.toml` leaves off, none where it turns on every one. Where
@@ -441,24 +913,29 @@ pub enum Placed {
 }
 
 /// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
-/// tree as `placed`: where `nuc check` or `nuc sense` places it; none where that command places it
-/// nowhere.
+/// tree as `placed`: where `nuc check` or `nuc sense` places it, which for a tree that names no
+/// release they check and report as the newest release the rules know, as [`unreleased`] places
+/// it; none where that command places it nowhere. A pass, which neither command runs, is compared
+/// only at the release the README names, and a tree placed otherwise runs its script as bash.
 fn compared_at(port: Port, placed: Placed) -> Option<Version> {
     match (placed, port) {
         (Placed::At(release), _) => Some(release),
-        (Placed::NoLine, _) | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor(_)) => {
-            Some(newest())
-        }
-        (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_)) | (Placed::Before, _) => None,
+        (Placed::NoLine, Port::Rules(_) | Port::Sensor { .. })
+        | (Placed::NoReadme | Placed::Unplaceable, Port::Sensor { .. }) => Some(unreleased()),
+        (Placed::NoReadme | Placed::Unplaceable, Port::Rules(_))
+        | (Placed::NoLine | Placed::NoReadme | Placed::Unplaceable, Port::Pass(..))
+        | (Placed::Before, _) => None,
     }
 }
 
 /// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
-/// that release has no rule `nuc` ports, a check's line has arguments, `nuc.toml` leaves one of
-/// its rules off, `nuc sense` does not take a sensor's arguments, or the tree's script is not the
-/// template's of that release, by its blob.
+/// that release has no rule `nuc` ports, no pass, or no sensor at its path, a check's or a pass's
+/// line has arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a
+/// sensor's arguments, or the tree's script is not the template's of that release, by its blob in
+/// the list `carried`.
 fn in_process(
+    carried: &'static str,
     line: &Line,
     turned_on: Option<&[String]>,
     placed: Placed,
@@ -502,9 +979,21 @@ fn in_process(
             }
             (How::InProcess(rules), release)
         }
-        Port::Sensor(name) => {
+        Port::Sensor { name, first, last } => {
             let release =
                 compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
+            if release < first {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, is no sensor \
+                     nuc ports: nuc reports it from v{first} on"
+                ));
+            }
+            if let Some(last) = last.filter(|last| release > *last) {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, is no sensor \
+                     nuc ports: the template moved it after v{last}"
+                ));
+            }
             let args: Vec<&str> = line.args.iter().map(String::as_str).collect();
             if !sense::takes(name, &args) {
                 return Err(format!(
@@ -514,8 +1003,39 @@ fn in_process(
             }
             (How::Sense(name, line.args.clone()), release)
         }
+        Port::Pass(since, says) => {
+            let release = compared_at(port, placed).ok_or_else(|| {
+                format!(
+                    "README.md places the tree at no template release nuc decides, the one \
+                     {script} is compared at"
+                )
+            })?;
+            if release < since {
+                return Err(format!(
+                    "{script} of template release v{release}, which the tree carries, has no pass \
+                     nuc ports: the template brought it at v{since}"
+                ));
+            }
+            if !line.args.is_empty() {
+                return Err("nuc gate passes it in-process only without arguments".to_owned());
+            }
+            (How::Pass(says), release)
+        }
     };
-    let Some(files) = template_files(release, script) else {
+    the_template_s(carried, release, script, blobs)?;
+    Ok(how)
+}
+
+/// Whether the tree's `script`, and each library the template's script of `release` sources or
+/// runs by bash, is the template's of that release by its blob in the list `carried`, of `blobs`;
+/// why it is not.
+pub fn the_template_s(
+    carried: &'static str,
+    release: Version,
+    script: &str,
+    blobs: &Blobs,
+) -> Result<(), String> {
+    let Some(files) = files_of(carried, release, script) else {
         return Err(format!(
             "nuc carries no blob of {script} of template release v{release}"
         ));
@@ -527,7 +1047,10 @@ fn in_process(
         let (named, kind) = if file == script {
             (file, "script")
         } else {
-            (format!("{file}, which {script} sources,"), "library")
+            (
+                format!("{file}, which {script} sources or runs,"),
+                "library",
+            )
         };
         match hashed {
             Ok(blob) if blob == template => {}
@@ -539,22 +1062,34 @@ fn in_process(
             Err(why) => return Err(format!("{named} has no blob to compare: {why}")),
         }
     }
-    Ok(how)
+    Ok(())
 }
 
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
 /// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
 /// names for that release, and the script's blob, of `blobs`, is the template's of that release;
-/// skipped as the self-test of a script a line of the list runs in-process, or of one another
-/// command of `nuc` ports; and as bash otherwise, with why. `turned_on` is none where `nuc.toml`
-/// cannot be read.
+/// passed, for a pass of the table, where its line has no argument and its script is the
+/// template's of the release the README names; skipped as the self-test of a script a line of the
+/// list runs in-process, or of one another command of `nuc` ports; and as bash otherwise, with
+/// why. `turned_on` is none where `nuc.toml` cannot be read.
 pub fn plan(
     list: &[Line],
     turned_on: Option<&[String]>,
     placed: Placed,
     blobs: &Blobs,
 ) -> Vec<Check> {
-    let runs = |line: &Line| in_process(line, turned_on, placed, blobs);
+    plan_over(BLOBS, list, turned_on, placed, blobs)
+}
+
+/// The plan of [`plan`], with the template's blobs of the list `carried`.
+fn plan_over(
+    carried: &'static str,
+    list: &[Line],
+    turned_on: Option<&[String]>,
+    placed: Placed,
+    blobs: &Blobs,
+) -> Vec<Check> {
+    let runs = |line: &Line| in_process(carried, line, turned_on, placed, blobs);
     let bash = |line: &Line, why: String| How::Bash {
         script: line.script.clone(),
         args: line.args.clone(),
@@ -586,7 +1121,8 @@ pub fn plan(
             Check {
                 label: line.label.clone(),
                 how,
-                sensor: script.starts_with("scripts/sensor-")
+                sensor: file_name(script).starts_with("sensor-")
+                    && script.ends_with(".sh")
                     && !line.args.iter().any(|arg| arg == "--require"),
             }
         })
@@ -687,18 +1223,44 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
     Ok(())
 }
 
-/// What a self-test skipped in changed mode prints, as the runner's `echo` writes it.
+/// What a self-test skipped in changed mode prints on a tree whose runner's `echo` writes these
+/// words, the runners up to v0.13.1; [`unchanged`] words the skip for the tree's release.
 pub const UNCHANGED: &str =
     "skipped — neither it nor its inputs changed against main; CI runs it\n";
 
-/// Whether `script` is a self-test, as the runner's glob `scripts/test-*.sh` matches it: the
-/// one kind of script changed mode may skip.
+/// What a self-test skipped in changed mode prints from v0.13.2 on, whose runner `echo`es its
+/// `skipped_note` without "; CI runs it", since CI's run of a pull request skips such a self-test
+/// too. `nuc gate` takes no `--ci`, so the note is the one of a run without it.
+const UNCHANGED_NOTE: &str = "skipped — neither it nor its inputs changed against main\n";
+
+/// The release whose runner words the skip of changed mode as [`UNCHANGED_NOTE`].
+const NOTE_SINCE: Version = Version(0, 13, 2);
+
+/// What a self-test skipped in changed mode prints in a tree placed as `placed`, as the runner of
+/// that release words it: a tree placed at no release as one of [`unreleased`], and one before
+/// v0.11.0 as the earliest runners.
+pub fn unchanged(placed: Placed) -> &'static str {
+    let release = match placed {
+        Placed::At(release) => release,
+        Placed::NoLine | Placed::NoReadme | Placed::Unplaceable => unreleased(),
+        Placed::Before => EARLIEST,
+    };
+    if release >= NOTE_SINCE {
+        UNCHANGED_NOTE
+    } else {
+        UNCHANGED
+    }
+}
+
+/// Whether `script` is a self-test, as the runner's `${script##*/}` matches `test-*.sh`, wherever
+/// the file lies (API-gate-reads-closed-runner-forms §6): the one kind of script changed mode may
+/// skip.
 pub fn is_self_test(script: &str) -> bool {
-    script.starts_with("scripts/test-") && script.ends_with(".sh")
+    file_name(script).starts_with("test-") && script.ends_with(".sh")
 }
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
-/// `scripts/test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
+/// `test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
 /// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
 /// exist, as `exists` tests it from the root; or a path of `changed` is the self-test itself, a
 /// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
@@ -744,7 +1306,8 @@ pub fn skipped(why: &str) -> String {
 }
 
 /// The report of a run on the standard error, written as its checks end
-/// (API-gate-runs-check-all-list §7): each check's line once it and every check before it in the
+/// (API-gate-reads-closed-runner-forms §9):
+/// each check's line once it and every check before it in the
 /// list have ended, with its findings for the standard output, and the slowest check and the
 /// summary once all have. The bytes of each stream are those of a report written at the end; only
 /// the moment each line is written moves.
@@ -926,7 +1489,7 @@ mod tests {
     /// A check of the plan that never ended fails at the end of the run, shown in its place in
     /// the list with the checks after it that ended, and named under the failed ones, so that a
     /// run whose other checks all passed does not pass.
-    /// Verifies: API-gate-runs-check-all-list
+    /// Verifies: API-gate-reads-closed-runner-forms
     #[test]
     fn a_check_that_never_ended_fails_the_run() {
         let passed = |label: &str| Ran {
@@ -964,7 +1527,7 @@ mod tests {
     /// Each check's findings and line are due once it and every check before it in the list have
     /// ended, in the order of the list, whatever order the checks end in; what is due, put
     /// together, and the end are byte for byte the report of a run that printed it at the end.
-    /// Verifies: API-gate-runs-check-all-list
+    /// Verifies: API-gate-reads-closed-runner-forms
     #[test]
     fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
         let check = |label: &str, seconds: u64, verdict: Verdict| Ran {
@@ -1086,6 +1649,14 @@ mod tests {
         table.iter().map(|(id, _)| (*id).to_owned()).collect()
     }
 
+    /// The list of one line that runs `script`, which may lie under `scripts/host/`, where the
+    /// runner's host loop runs it.
+    fn line_of(script: &str) -> Vec<Line> {
+        let mut list = read_list(b"run \"C\" scripts/c.sh\n").expect("readable");
+        script.clone_into(&mut list[0].script);
+        list
+    }
+
     fn docs_on() -> Vec<String> {
         rules_of("scripts/check-docs.sh")
     }
@@ -1180,7 +1751,14 @@ mod tests {
             plan[0].how,
             How::Skipped("nuc gate runs scripts/check-docs.sh in-process".to_owned())
         );
-        assert!(matches!(&plan[1].how, How::InProcess(rules) if rules.len() == on.len()));
+        // Every rule the script of v0.12.0 has: docs/check-tables comes at v0.13.0.
+        let of_release: Vec<&str> = on
+            .iter()
+            .map(String::as_str)
+            .filter(|id| *id != "docs/check-tables")
+            .collect();
+        assert_eq!(on.len(), of_release.len() + 1);
+        assert!(matches!(&plan[1].how, How::InProcess(rules) if *rules == of_release));
         // nuc.toml unreadable: in-process, where the check fails on it.
         assert!(planned(&list, None, NEWEST).is_ok());
         let off: Vec<String> = on.iter().skip(1).cloned().collect();
@@ -1275,10 +1853,11 @@ mod tests {
 
     /// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
     /// places in the same script, not gone before v0.11.0, and first changed at the release the
-    /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script;
-    /// every rule that table places in a script of the table, and every sensor, stands in it; and
-    /// the shell lint is none of them.
-    /// Verifies: API-gate-runs-check-all-list, ARCH-rules-git-gate-runs-bash
+    /// table names where that is a later one; each sensor is one `nuc sense` knows, of its script
+    /// under `scripts/` or a host's directory, its entries one after another from the release
+    /// `nuc sense` reports it from; every rule that table places in a script of the table, and
+    /// every sensor, stands in it; and the shell lint is none of them.
+    /// Verifies: API-gate-reads-closed-runner-forms, ARCH-rules-git-gate-runs-bash
     #[test]
     fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
         let rows: Vec<Vec<&str>> = include_str!("../tests/parity/releases.tsv")
@@ -1308,30 +1887,278 @@ mod tests {
                         named.push(*id);
                     }
                 }
-                Port::Sensor(name) => {
+                Port::Sensor { name, .. } => {
                     assert!(
                         sense::find(name).is_some(),
                         "{name}: no sensor nuc sense knows"
                     );
-                    assert_eq!(*script, format!("scripts/sensor-{name}.sh"));
+                    let in_host = script
+                        .strip_prefix("scripts/host/")
+                        .and_then(|rest| rest.split_once('/'))
+                        .is_some_and(|(host, file)| {
+                            !host.is_empty() && file == format!("sensor-{name}.sh")
+                        });
+                    assert!(
+                        *script == format!("scripts/sensor-{name}.sh") || in_host,
+                        "{script}: not the script of {name}"
+                    );
+                }
+                Port::Pass(since, _) => {
+                    assert!(*since > EARLIEST, "{script}: a pass from v{since}");
+                    let table = format!(
+                        "{}.txt",
+                        file_name(script).strip_suffix(".sh").expect("a script")
+                    );
+                    let (_, text) = PASS_TABLES
+                        .iter()
+                        .find(|(name, _)| *name == table)
+                        .unwrap_or_else(|| panic!("{script}: no copy tests/passes/{table}"));
+                    if let Err(why) = passes_without_a_pull_request(text) {
+                        panic!("{script}: {why}");
+                    }
+                    if let Err(why) = copied_since(PASS_BLOBS, &table, BLOBS, script) {
+                        panic!("{why}");
+                    }
                 }
             }
         }
-        for row in &rows {
-            let in_table = PORTED
-                .iter()
-                .any(|(script, port)| *script == row[1] && matches!(port, Port::Rules(_)));
-            if in_table && row[3] != "gone" {
-                assert!(named.contains(&row[0]), "{}: not in the table", row[0]);
+        assert_eq!(
+            unnamed(&rows, PORTED),
+            Vec::<&str>::new(),
+            "not in the table"
+        );
+        for sensor in sense::ALL {
+            if let Err(why) = sensor_entries(PORTED, sensor.name, sensor.since) {
+                panic!("{why}");
             }
         }
-        for sensor in sense::ALL {
-            assert_eq!(
-                ported(&format!("scripts/sensor-{}.sh", sensor.name)),
-                Some(Port::Sensor(sensor.name))
-            );
-        }
         assert_eq!(ported("scripts/check-shell.sh"), None);
+    }
+
+    /// Why the entries of the sensor `name` in `table` do not port it from `since` on: one after
+    /// another by their first releases, the first from `since`, each but the last up to its last
+    /// release, the next from the first release of the blob list after it, and the last without
+    /// one.
+    fn sensor_entries(table: &[(&str, Port)], name: &str, since: Version) -> Result<(), String> {
+        let mut entries: Vec<(Version, Option<Version>)> = table
+            .iter()
+            .filter_map(|(_, port)| match *port {
+                Port::Sensor {
+                    name: n,
+                    first,
+                    last,
+                } if n == name => Some((first, last)),
+                _ => None,
+            })
+            .collect();
+        entries.sort();
+        let Some((first, _)) = entries.first() else {
+            return Err(format!("{name}: no entry in the table"));
+        };
+        if *first != since {
+            return Err(format!(
+                "{name}: its first entry is from v{first}, not from v{since}, the release nuc sense \
+                 reports it from"
+            ));
+        }
+        for pair in entries.windows(2) {
+            let ((_, last), (next, _)) = (pair[0], pair[1]);
+            let after = last.and_then(|last| {
+                blob_lines()
+                    .map(|(release, ..)| release)
+                    .filter(|release| *release > last)
+                    .min()
+            });
+            if after != Some(next) {
+                return Err(format!(
+                    "{name}: an entry from v{next} does not follow the one before it"
+                ));
+            }
+        }
+        match entries.last() {
+            Some((_, Some(last))) => Err(format!("{name}: its last entry ends at v{last}")),
+            _ => Ok(()),
+        }
+    }
+
+    /// The copies under `tests/passes/` of the template's tables of the scripts the table maps
+    /// to a pass, each pinned in `tests/passes.blobs`, which `scripts/check-parity.sh` holds to
+    /// the template's tag.
+    const PASS_TABLES: [(&str, &str); 1] = [(
+        "check-fixups.txt",
+        include_str!("../tests/passes/check-fixups.txt"),
+    )];
+
+    /// The pins of the copies under `tests/passes/`, `<release> <blob> <file>` a line.
+    const PASS_BLOBS: &str = include_str!("../tests/passes.blobs");
+
+    /// Why the copy `table`, pinned in `pins`, is older than the newest release of the blob list
+    /// `carried` with a line of `script`: a pass whose script the gate accepts at a later release
+    /// would be held to the cases of an older table. None where no release has a line of it.
+    fn copied_since(
+        pins: &str,
+        table: &str,
+        carried: &'static str,
+        script: &str,
+    ) -> Result<(), String> {
+        let copied = pins
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .find_map(|line| {
+                let mut fields = line.split(' ');
+                let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
+                (fields.nth(1)? == table).then_some(release)
+            })
+            .ok_or_else(|| format!("tests/passes.blobs: no line of {table}"))?;
+        let accepted = lines_of(carried)
+            .filter(|(_, _, file, _)| file == script)
+            .map(|(release, ..)| release)
+            .max();
+        match accepted {
+            Some(newest) if newest > copied => Err(format!(
+                "tests/passes/{table} is the copy of v{copied}, older than v{newest}, the newest \
+                 release whose {script} nuc gate passes: copy it anew from that tag"
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// The copy of a pass's table is no older than the newest release whose script the gate
+    /// accepts: the pin of v0.13.2 holds over the lines of v0.13.0 to v0.13.2, and fails over a
+    /// line of v0.13.3; a table without a pin fails.
+    #[test]
+    fn the_copy_of_a_pass_s_table_is_no_older_than_the_script_the_gate_accepts() {
+        let pins =
+            "# a comment\n\nv0.13.2 b3d588942203995ca8ca2e780c0375239b1cb797 check-fixups.txt\n";
+        let table = "check-fixups.txt";
+        assert_eq!(
+            copied_since(pins, table, FIXUPS_CARRIED, FIXUPS_SCRIPT),
+            Ok(())
+        );
+        assert_eq!(copied_since(pins, table, BLOBS, FIXUPS_SCRIPT), Ok(()));
+        let later: &'static str = Box::leak(
+            format!(
+                "{FIXUPS_CARRIED}v0.13.3 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh\n"
+            )
+            .into_boxed_str(),
+        );
+        assert!(
+            copied_since(pins, table, later, FIXUPS_SCRIPT)
+                .is_err_and(|why| why.contains("older than v0.13.3")),
+        );
+        assert!(copied_since(pins, "other.txt", FIXUPS_CARRIED, FIXUPS_SCRIPT).is_err());
+    }
+
+    /// Why a table of the template's fixtures does not hold its script to a pass without
+    /// arguments: a case without a pull request into `main`, which passes no arguments, or names
+    /// another branch to go into, that does not pass by the key `history/check:none`, or no case
+    /// without arguments at all. A case is a line whose first field is `pass` or `fail`, of the
+    /// fields `<want> | <key> | <name> | <arguments> | <history>`, `-` for no arguments.
+    fn passes_without_a_pull_request(table: &str) -> Result<usize, String> {
+        let mut bare = 0;
+        for line in table.lines() {
+            let fields: Vec<&str> = line.split(" | ").collect();
+            let [want @ ("pass" | "fail"), key, name, args, ..] = fields[..] else {
+                continue;
+            };
+            let into = args.split(' ').next().unwrap_or_default();
+            if args != "-" && into == "main" {
+                continue;
+            }
+            if (want, key) != ("pass", "history/check:none") {
+                return Err(format!(
+                    "the case '{name}', without a pull request into main, is '{want} | {key}'"
+                ));
+            }
+            bare += usize::from(args == "-");
+        }
+        if bare == 0 {
+            return Err("no case without arguments".to_owned());
+        }
+        Ok(bare)
+    }
+
+    /// The table of the fixups check holds it to a pass: its one case without arguments passes by
+    /// the key `history/check:none`, as do its cases into another branch. A copy whose case
+    /// without arguments fails, or that has none, does not.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn a_pass_is_held_to_the_cases_of_its_table_without_a_pull_request() {
+        let (_, text) = PASS_TABLES[0];
+        assert_eq!(passes_without_a_pull_request(text), Ok(1));
+        let bare =
+            "pass | history/check:none | without a pull request, a fixup is not judged | - |";
+        assert!(text.contains(bare), "{text}");
+        let failing = text.replace(bare, &bare.replacen("pass", "fail", 1));
+        assert!(passes_without_a_pull_request(&failing).is_err());
+        let judged = text.replace(
+            bare,
+            &bare.replace("history/check:none", "history/check:passed"),
+        );
+        assert!(passes_without_a_pull_request(&judged).is_err());
+        let none = text.replace(bare, "");
+        assert_eq!(
+            passes_without_a_pull_request(&none),
+            Err("no case without arguments".to_owned())
+        );
+        for into in [
+            "pass | history/check:none | a pull request into a feat/ branch carries a fixup |",
+            "pass | history/check:none | a branch whose name starts with main is not main |",
+        ] {
+            assert!(text.contains(into), "{into}");
+            let failing = text.replace(into, &into.replacen("pass", "fail", 1));
+            assert!(passes_without_a_pull_request(&failing).is_err(), "{into}");
+        }
+    }
+
+    /// The rules that `releases.tsv` places in a script whose rules the table maps, not gone, that
+    /// `table` does not name.
+    fn unnamed<'a>(rows: &[Vec<&'a str>], table: &[(&str, Port)]) -> Vec<&'a str> {
+        let named: Vec<&str> = table
+            .iter()
+            .flat_map(|(_, port)| match port {
+                Port::Rules(rules) => rules.iter().map(|(id, _)| *id).collect(),
+                Port::Sensor { .. } | Port::Pass(..) => Vec::new(),
+            })
+            .collect();
+        rows.iter()
+            .filter(|row| {
+                table
+                    .iter()
+                    .any(|(script, port)| *script == row[1] && matches!(port, Port::Rules(_)))
+                    && row[3] != "gone"
+                    && !named.contains(&row[0])
+            })
+            .map(|row| row[0])
+            .collect()
+    }
+
+    /// A rule the table named stays held, whatever release its bash changed at: the table without
+    /// `docs/adr-refs`, `docs/prose-width`, or `budget/size` fails.
+    #[test]
+    fn the_table_without_a_rule_it_named_fails() {
+        let rows: Vec<Vec<&str>> = include_str!("../tests/parity/releases.tsv")
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(|line| line.split('\t').collect())
+            .collect();
+        for dropped in ["docs/adr-refs", "docs/prose-width", "budget/size"] {
+            let table: Vec<(&str, Port)> = PORTED
+                .iter()
+                .map(|&(script, port)| match port {
+                    Port::Rules(rules) => {
+                        let kept: Vec<(&'static str, Version)> = rules
+                            .iter()
+                            .copied()
+                            .filter(|(id, _)| *id != dropped)
+                            .collect();
+                        (script, Port::Rules(Box::leak(kept.into_boxed_slice())))
+                    }
+                    Port::Sensor { .. } | Port::Pass(..) => (script, port),
+                })
+                .collect();
+            assert_eq!(unnamed(&rows, &table), [dropped]);
+        }
     }
 
     #[test]
@@ -1423,6 +2250,59 @@ mod tests {
         assert!(planned(&list, None, Placed::NoReadme).is_ok());
     }
 
+    /// A sensor runs in-process only between the first and the last release of its entry: the
+    /// work-measures sensor from v0.13.1, whose bash before asks the host, and the action
+    /// references sensor at `scripts/` up to v0.13.0 and in the GitHub adapter from v0.13.1 on.
+    /// Elsewhere it runs as bash, for that reason, even with a blob of the script given.
+    /// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
+    #[test]
+    fn a_sensor_runs_in_process_only_within_the_releases_of_its_entry() {
+        let v0_12_3 = Version(0, 12, 3);
+        let v0_13_0 = Version(0, 13, 0);
+        let v0_13_1 = Version(0, 13, 1);
+        // Each script's file as the template's of v0.13.1, given at the release asked too.
+        let given = |release: Version, script: &str| {
+            let mut blobs = kept(release);
+            for (file, blob) in files_of(BLOBS, v0_13_1, script)
+                .or_else(|| files_of(BLOBS, v0_13_0, script))
+                .expect("carried")
+            {
+                blobs.insert(file, Ok(blob.to_owned()));
+            }
+            blobs
+        };
+        let how = |script: &str, release: Version| {
+            plan(
+                &line_of(script),
+                None,
+                Placed::At(release),
+                &given(release, script),
+            )
+            .remove(0)
+            .how
+        };
+        let bash = |script: &str, release: Version, why: &str| match how(script, release) {
+            How::Bash { why: w, .. } => assert!(
+                w == format!(
+                    "{script} of template release v{release}, which the tree carries, is no \
+                     sensor nuc ports: {why}"
+                ),
+                "{w}"
+            ),
+            other => panic!("{script} v{release}: {other:?}"),
+        };
+        let measures = "scripts/sensor-work-measures.sh";
+        bash(measures, v0_12_3, "nuc reports it from v0.13.1 on");
+        bash(measures, v0_13_0, "nuc reports it from v0.13.1 on");
+        assert_eq!(how(measures, v0_13_1), How::Sense("work-measures", vec![]));
+        let moved = "scripts/sensor-action-refs.sh";
+        assert_eq!(how(moved, v0_13_0), How::Sense("action-refs", vec![]));
+        bash(moved, v0_13_1, "the template moved it after v0.13.0");
+        let host = "scripts/host/github/sensor-action-refs.sh";
+        bash(host, v0_13_0, "nuc reports it from v0.13.1 on");
+        assert_eq!(how(host, v0_13_1), How::Sense("action-refs", vec![]));
+    }
+
     #[test]
     fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
         let sensor = |printed: &str| Ran {
@@ -1461,12 +2341,18 @@ mod tests {
     }
 
     /// The blob list reads whole: each line a release, a blob of 40 hex digits, a script of the
-    /// table or a library under `scripts/lib/`, and the libraries it sources, each with a line of
-    /// its own at that release. Each release from v0.11.0 to the newest has a blob of every sensor,
-    /// and of each check whose script has a rule there, and of no other script; a library has a
-    /// line only where a file of that release sources it. The newest is no earlier than the last
-    /// release a ported check changed at.
-    /// Verifies: API-gate-runs-check-all-list
+    /// table or a library under `scripts/lib/`, and the libraries it sources, then the scripts it
+    /// runs by bash, each with a line of its own at that release. Each entry of the table has a
+    /// blob exactly at the releases from its first to its last, as [`entry_blobs`] holds it, and no
+    /// other script has one; a library has a line only where a file of that release sources it.
+    /// The newest is the last release of `RELEASES`, as [`behind_the_rules`] holds it.
+    ///
+    /// The changes of ticket 21 of `nuc-v0-13`: the newest release is held to the last of
+    /// `RELEASES` again, since the list of releases ahead of the blob list is gone with their
+    /// lines; and a script of [`RUN_BY_BASH`] stands among the libraries of the file that runs it,
+    /// since the rule-load sensor runs the binding ADRs sensor by bash
+    /// (API-gate-reads-closed-runner-forms §4).
+    /// Verifies: API-gate-reads-closed-runner-forms
     #[test]
     fn the_blob_list_names_each_ported_script_at_each_release_nuc_decides() {
         let lines: Vec<&str> = BLOBS
@@ -1477,7 +2363,8 @@ mod tests {
         let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
         releases.dedup();
         assert_eq!(releases.first(), Some(&EARLIEST));
-        assert!(newest() >= *RELEASES.last().expect("a release"));
+        assert_eq!(behind_the_rules(newest(), RELEASES), None);
+        assert_eq!(newest(), unreleased());
         let library = |file: &str| {
             file.strip_prefix("scripts/lib/")
                 .and_then(|name| name.strip_suffix(".sh"))
@@ -1500,7 +2387,10 @@ mod tests {
             let same = blob_lines().filter(|(r, _, f, _)| *r == release && *f == file);
             assert_eq!(same.count(), 1, "v{release} {file}: named twice");
             for source in &sources {
-                assert!(library(source), "v{release} {file}: {source} is no library");
+                assert!(
+                    library(source) || RUN_BY_BASH.contains(&(file.as_str(), source.as_str())),
+                    "v{release} {file}: {source} is no library"
+                );
                 assert!(
                     template_blob(release, source).is_some(),
                     "v{release} {file}: {source} has no line"
@@ -1513,19 +2403,444 @@ mod tests {
                 );
             }
         }
-        for release in releases {
-            for (script, port) in PORTED {
-                let has = match port {
-                    Port::Rules(table) => table.iter().any(|(_, since)| *since <= release),
-                    Port::Sensor(_) => true,
-                };
-                assert_eq!(
-                    template_blob(release, script).is_some(),
-                    has,
-                    "v{release} {script}"
+        for (script, port) in PORTED {
+            if let Err(why) = entry_blobs(BLOBS, &releases, script, *port) {
+                panic!("{why}");
+            }
+        }
+        for (file, ran) in RUN_BY_BASH {
+            for (release, _, _, sources) in blob_lines().filter(|(_, _, f, _)| f == file) {
+                assert!(
+                    sources.iter().any(|source| source == ran),
+                    "v{release} {file}: {ran} not among its libraries"
                 );
             }
         }
+    }
+
+    /// The scripts a script of the table runs by bash, which each of its blob lines names among its
+    /// libraries: the rule-load sensor runs the binding ADRs sensor.
+    const RUN_BY_BASH: &[(&str, &str)] = &[(
+        "scripts/sensor-rule-load.sh",
+        "scripts/sensor-binding-adrs.sh",
+    )];
+
+    /// The first template release whose script has what the entry `port` ports: its earliest rule,
+    /// a sensor's own, and a pass's own.
+    fn first_release(port: Port) -> Version {
+        match port {
+            Port::Rules(table) => table.iter().map(|(_, since)| *since).min().expect("a rule"),
+            Port::Sensor { first, .. } => first,
+            Port::Pass(since, _) => since,
+        }
+    }
+
+    /// The last template release whose script at the entry's path `nuc gate` ports: a sensor's,
+    /// where the template moved its file after it; none for every other entry.
+    fn last_release(port: Port) -> Option<Version> {
+        match port {
+            Port::Sensor { last, .. } => last,
+            Port::Rules(_) | Port::Pass(..) => None,
+        }
+    }
+
+    /// Why the blob list `carried` fails the entry of `script`, ported as `port`, over `releases`:
+    /// a release from its first to its last without a blob of it, or one before or after with a
+    /// blob.
+    ///
+    /// The change of ticket 13 of `nuc-v0-13`: this check stands for one entry, where the test of
+    /// the list asked a blob of every sensor at every release before, and of each check where a
+    /// rule had come. A pass has no file before the release that brought it, so its entry asks one
+    /// exactly from there on, and so does every other entry from its own first release. Ticket 21
+    /// adds the last release, after which the template moved a sensor's file, and the first of a
+    /// sensor whose bash before it asks the host: without it, the list could carry a blob of the
+    /// work-measures sensor of v0.12.3, and `nuc gate` would run `nuc sense work-measures` on a
+    /// tree where it refuses.
+    fn entry_blobs(
+        carried: &'static str,
+        releases: &[Version],
+        script: &str,
+        port: Port,
+    ) -> Result<(), String> {
+        let first = first_release(port);
+        let last = last_release(port);
+        for &release in releases {
+            let has = lines_of(carried).any(|(at, _, file, _)| at == release && file == script);
+            let after = last.filter(|last| release > *last);
+            match (has, release >= first, after) {
+                (false, true, None) => {
+                    return Err(format!(
+                        "v{release} {script}: no blob, from v{first} on, where it has one"
+                    ));
+                }
+                (true, false, _) => {
+                    return Err(format!(
+                        "v{release} {script}: a blob before v{first}, where it has none"
+                    ));
+                }
+                (true, _, Some(last)) => {
+                    return Err(format!(
+                        "v{release} {script}: a blob after v{last}, where it has none"
+                    ));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// A blob list a test gives: the template's lines of `scripts/check-fixups.sh` of v0.13.0 to
+    /// v0.13.2, by the blobs of their tags, with the libraries it sources, and a line of the
+    /// documentation check of v0.12.3, which has no fixups check.
+    const FIXUPS_CARRIED: &str = "\
+v0.12.3 f8c7f20e29c9e1331705bc7260a5e9aace66e982 check-docs.sh
+v0.13.0 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.0 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.0 d1203872036d822675e09fa7facc2abda8524d62 lib/check.sh
+v0.13.0 857a4e28307a4ddba180c5502f9b50d7792295a1 lib/root.sh
+v0.13.1 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.1 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.1 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
+v0.13.1 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
+v0.13.2 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh lib/bash.sh lib/check.sh lib/root.sh
+v0.13.2 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
+v0.13.2 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
+v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
+";
+
+    const FIXUPS_SCRIPT: &str = "scripts/check-fixups.sh";
+
+    /// The releases a test gives the check of one entry: v0.12.3 to v0.13.2.
+    const AROUND_FIXUPS: [Version; 4] = [
+        Version(0, 12, 3),
+        Version(0, 13, 0),
+        Version(0, 13, 1),
+        Version(0, 13, 2),
+    ];
+
+    /// The tree's blobs of the fixups check and its libraries at `release`, as the template's in
+    /// the list [`FIXUPS_CARRIED`] a test gives, with `file` changed where one is named.
+    fn fixups_blobs(release: Version, changed: Option<&str>) -> Blobs {
+        files_of(FIXUPS_CARRIED, release, FIXUPS_SCRIPT)
+            .expect("carried")
+            .into_iter()
+            .map(|(file, blob)| {
+                let blob = if changed == Some(file.as_str()) {
+                    "0".repeat(40)
+                } else {
+                    blob.to_owned()
+                };
+                (file, Ok(blob))
+            })
+            .collect()
+    }
+
+    /// The fixups check's line without arguments, the template's script and libraries by their
+    /// blobs of a list a test gives, passes in-process from v0.13.0 on, whatever `nuc.toml` turns
+    /// on, and its self-test is skipped with CI named. A changed script or library, a line with an
+    /// argument, a tree of v0.12.3, and a tree the README places at no release run it as bash with
+    /// its self-test. The blob list `nuc` carries passes it on a tree of v0.13.x alike.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
+        let list = read_list(
+            b"run \"Fixups check self-test\" scripts/test-check-fixups.sh\n\
+              run \"Fixups check\" scripts/check-fixups.sh\n",
+        )
+        .expect("readable");
+        let Some(Port::Pass(_, says)) = ported(FIXUPS_SCRIPT) else {
+            panic!("a pass");
+        };
+        let skipped = How::Skipped(format!("nuc gate runs {FIXUPS_SCRIPT} in-process"));
+        let none: Vec<String> = Vec::new();
+        let docs = docs_on();
+        let bash = |plan: &[Check], why: &str| {
+            assert_eq!(plan.len(), 2, "{plan:?}");
+            for check in plan {
+                assert!(
+                    matches!(&check.how, How::Bash { why: w, .. } if w.contains(why)),
+                    "{why}: {:?}",
+                    check.how
+                );
+            }
+        };
+        for release in &AROUND_FIXUPS[1..] {
+            let at = Placed::At(*release);
+            let kept = fixups_blobs(*release, None);
+            for turned_on in [Some(&none[..]), Some(&docs[..]), None] {
+                let plan = plan_over(FIXUPS_CARRIED, &list, turned_on, at, &kept);
+                let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
+                assert_eq!(hows, [&skipped, &How::Pass(says)], "v{release}");
+                assert!(!plan[1].sensor);
+            }
+            for changed in [
+                "scripts/check-fixups.sh",
+                "scripts/lib/bash.sh",
+                "scripts/lib/check.sh",
+                "scripts/lib/root.sh",
+            ] {
+                let blobs = fixups_blobs(*release, Some(changed));
+                let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), at, &blobs);
+                bash(&plan, changed);
+                bash(&plan, "is not the template's");
+            }
+            let mut missing = kept.clone();
+            missing.insert(
+                "scripts/lib/root.sh".to_owned(),
+                Err("it is no file".to_owned()),
+            );
+            let plan = plan_over(FIXUPS_CARRIED, &list, Some(&none), at, &missing);
+            bash(&plan, "has no blob to compare: it is no file");
+            for argument in ["main", "feat/x", "--root"] {
+                let line = format!(
+                    "run \"Fixups check self-test\" scripts/test-check-fixups.sh\n\
+                     run \"Fixups check\" scripts/check-fixups.sh {argument}\n"
+                );
+                let argued = read_list(line.as_bytes()).expect("readable");
+                let plan = plan_over(FIXUPS_CARRIED, &argued, Some(&none), at, &kept);
+                bash(&plan, "in-process only without arguments");
+            }
+            // The list nuc carries holds the same blobs, and passes it alike.
+            let plan = super::plan(&list, Some(&none), at, &kept);
+            let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
+            assert_eq!(hows, [&skipped, &How::Pass(says)], "v{release}");
+        }
+        let before = Version(0, 12, 3);
+        let plan = plan_over(
+            FIXUPS_CARRIED,
+            &list,
+            Some(&none),
+            Placed::At(before),
+            &fixups_blobs(Version(0, 13, 0), None),
+        );
+        bash(
+            &plan,
+            "of template release v0.12.3, which the tree carries, has no pass",
+        );
+        for placed in [
+            Placed::NoLine,
+            Placed::NoReadme,
+            Placed::Unplaceable,
+            Placed::Before,
+        ] {
+            let plan = plan_over(
+                FIXUPS_CARRIED,
+                &list,
+                Some(&none),
+                placed,
+                &fixups_blobs(Version(0, 13, 2), None),
+            );
+            bash(&plan, "places the tree at no template release nuc decides");
+        }
+    }
+
+    /// The check of one entry holds the fixups entry to its first release, v0.13.0: a list with a
+    /// line at each of v0.13.0 to v0.13.2 and none before passes; one without the line of v0.13.1
+    /// fails, and so does one with a line of v0.12.3.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn the_check_of_one_entry_asks_the_fixups_blob_exactly_from_v0_13_0_on() {
+        let port = ported(FIXUPS_SCRIPT).expect("in the table");
+        assert_eq!(first_release(port), Version(0, 13, 0));
+        assert_eq!(
+            entry_blobs(FIXUPS_CARRIED, &AROUND_FIXUPS, FIXUPS_SCRIPT, port),
+            Ok(())
+        );
+        let lacking: &'static str = Box::leak(
+            FIXUPS_CARRIED
+                .lines()
+                .filter(|line| !line.starts_with("v0.13.1 b95e306"))
+                .map(|line| format!("{line}\n"))
+                .collect::<String>()
+                .into_boxed_str(),
+        );
+        assert_eq!(
+            entry_blobs(lacking, &AROUND_FIXUPS, FIXUPS_SCRIPT, port),
+            Err(
+                "v0.13.1 scripts/check-fixups.sh: no blob, from v0.13.0 on, where it has one"
+                    .into()
+            )
+        );
+        let before: &'static str = Box::leak(
+            format!(
+                "{FIXUPS_CARRIED}v0.12.3 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh\n"
+            )
+            .into_boxed_str(),
+        );
+        assert_eq!(
+            entry_blobs(before, &AROUND_FIXUPS, FIXUPS_SCRIPT, port),
+            Err("v0.12.3 scripts/check-fixups.sh: a blob before v0.13.0, where it has none".into())
+        );
+    }
+
+    /// The check of one entry holds a sensor's entry between its first and its last release: the
+    /// blob list `nuc` carries passes for the work-measures sensor and both entries of the action
+    /// references sensor; a list with a work-measures line of v0.12.3, before its first release,
+    /// fails, and so does one with an action-refs line at `scripts/sensor-action-refs.sh` of
+    /// v0.13.1, after its last, and one without the line of v0.13.2 of either.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn the_check_of_one_entry_holds_a_sensor_between_its_first_and_last_release() {
+        let releases: Vec<Version> = {
+            let mut releases: Vec<Version> = blob_lines().map(|(release, ..)| release).collect();
+            releases.dedup();
+            releases
+        };
+        let check = |script: &'static str, carried: &'static str| {
+            entry_blobs(
+                carried,
+                &releases,
+                script,
+                ported(script).expect("in the table"),
+            )
+        };
+        let with =
+            |line: &str| -> &'static str { Box::leak(format!("{BLOBS}{line}\n").into_boxed_str()) };
+        let without = |prefix: &str| -> &'static str {
+            Box::leak(
+                BLOBS
+                    .lines()
+                    .filter(|line| !line.starts_with(prefix))
+                    .map(|line| format!("{line}\n"))
+                    .collect::<String>()
+                    .into_boxed_str(),
+            )
+        };
+        let measures = |carried| check("scripts/sensor-work-measures.sh", carried);
+        let moved = |carried| check("scripts/sensor-action-refs.sh", carried);
+        let host = |carried| check("scripts/host/github/sensor-action-refs.sh", carried);
+        assert_eq!(measures(BLOBS), Ok(()));
+        assert_eq!(moved(BLOBS), Ok(()));
+        assert_eq!(host(BLOBS), Ok(()));
+        assert_eq!(
+            measures(with(
+                "v0.12.3 f5b3a37ea08e48035aa72f31834b658e72aa5781 sensor-work-measures.sh \
+                 lib/bash.sh lib/root.sh"
+            )),
+            Err(
+                "v0.12.3 scripts/sensor-work-measures.sh: a blob before v0.13.1, where it has none"
+                    .into()
+            )
+        );
+        assert_eq!(
+            moved(with(
+                "v0.13.1 1c6cfa029e6f60f94b9e8240b97db128fd6ef6fb sensor-action-refs.sh \
+                 lib/bash.sh lib/root.sh"
+            )),
+            Err(
+                "v0.13.1 scripts/sensor-action-refs.sh: a blob after v0.13.0, where it has none"
+                    .into()
+            )
+        );
+        assert_eq!(
+            measures(without("v0.13.2 4e53b10")),
+            Err(
+                "v0.13.2 scripts/sensor-work-measures.sh: no blob, from v0.13.1 on, where it has \
+                 one"
+                .into()
+            )
+        );
+        assert_eq!(
+            host(without("v0.13.2 1b51b1e")),
+            Err(
+                "v0.13.2 scripts/host/github/sensor-action-refs.sh: no blob, from v0.13.1 on, \
+                 where it has one"
+                    .into()
+            )
+        );
+    }
+
+    /// The entries of a sensor follow each other from the release `nuc sense` reports it from:
+    /// the table's do; one without the entry of the GitHub adapter ends at v0.13.0, one whose
+    /// first entry starts later fails, and so does a sensor without an entry.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn the_entries_of_a_sensor_follow_each_other_from_its_first_release() {
+        let since = |name| sense::find(name).expect("a sensor").since;
+        assert_eq!(
+            sensor_entries(PORTED, "action-refs", since("action-refs")),
+            Ok(())
+        );
+        let moved_only: Vec<(&str, Port)> = PORTED
+            .iter()
+            .copied()
+            .filter(|(script, _)| !script.starts_with("scripts/host/"))
+            .collect();
+        assert_eq!(
+            sensor_entries(&moved_only, "action-refs", since("action-refs")),
+            Err("action-refs: its last entry ends at v0.13.0".into())
+        );
+        let host_only: Vec<(&str, Port)> = PORTED
+            .iter()
+            .copied()
+            .filter(|(script, _)| *script != "scripts/sensor-action-refs.sh")
+            .collect();
+        assert!(sensor_entries(&host_only, "action-refs", since("action-refs")).is_err());
+        let late = [(
+            "scripts/sensor-work-measures.sh",
+            Port::Sensor {
+                name: "work-measures",
+                first: Version(0, 13, 2),
+                last: None,
+            },
+        )];
+        assert!(sensor_entries(&late, "work-measures", since("work-measures")).is_err());
+        assert!(sensor_entries(&late, "backlog", since("backlog")).is_err());
+        let gap = [
+            (
+                "scripts/sensor-action-refs.sh",
+                Port::Sensor {
+                    name: "action-refs",
+                    first: EARLIEST,
+                    last: Some(Version(0, 12, 3)),
+                },
+            ),
+            (
+                "scripts/host/github/sensor-action-refs.sh",
+                Port::Sensor {
+                    name: "action-refs",
+                    first: Version(0, 13, 1),
+                    last: None,
+                },
+            ),
+        ];
+        assert!(sensor_entries(&gap, "action-refs", since("action-refs")).is_err());
+    }
+
+    /// Why the blob list, whose newest release is `newest`, lags the rules that know `releases`:
+    /// it is older than the last of them; none where it is not.
+    fn behind_the_rules(newest: Version, releases: &[Version]) -> Option<String> {
+        let last = releases.last().expect("a release the rules know");
+        (newest < *last).then(|| {
+            format!(
+                "the newest release of the blob list, v{newest}, is older than v{last}, the last \
+                 release the rules know"
+            )
+        })
+    }
+
+    /// The blob list lags the rules where its newest release is older than the last release of
+    /// `RELEASES`, and only there: the list without the lines of v0.13.2 lags the rules this `nuc`
+    /// knows.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn a_blob_list_older_than_the_rules_fails() {
+        let releases = [Version(0, 11, 0), Version(0, 12, 0), Version(0, 13, 0)];
+        assert_eq!(behind_the_rules(Version(0, 13, 0), &releases), None);
+        assert_eq!(behind_the_rules(Version(0, 13, 1), &releases), None);
+        assert_eq!(
+            behind_the_rules(Version(0, 12, 3), &releases).as_deref(),
+            Some(
+                "the newest release of the blob list, v0.12.3, is older than v0.13.0, the last \
+                 release the rules know"
+            )
+        );
+        let before = blob_lines()
+            .map(|(release, ..)| release)
+            .filter(|release| *release < *RELEASES.last().expect("a release"))
+            .max()
+            .expect("a release before the last");
+        assert!(behind_the_rules(before, RELEASES).is_some());
     }
 
     /// The files of a script are the script and each library it sources, once, a library sourced
@@ -1616,7 +2931,7 @@ mod tests {
                 .expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
-                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources, {why}"
+                    "scripts/lib/adr.sh, which scripts/check-docs.sh sources or runs, {why}"
                 )),
                 "{refusal}"
             );
@@ -1670,7 +2985,7 @@ mod tests {
     /// self-test, a file it names, or lies under a directory it names with a trailing `/`, not
     /// under a name it merely starts. The first `# Inputs:` line counts, its words split at spaces,
     /// tabs, and nothing else.
-    /// Verifies: API-gate-runs-check-all-list
+    /// Verifies: API-gate-reads-closed-runner-forms
     #[test]
     fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
         let test = "scripts/test-x.sh";
@@ -1704,6 +3019,31 @@ mod tests {
         assert!(!runs(test, Some(b"# Inputs: src/a.sh"), &[]));
     }
 
+    /// A self-test skipped in changed mode is worded as the runner of the tree's release words it:
+    /// the `echo` of the runners up to v0.13.1 adds that CI runs it, the `skipped_note` of v0.13.2
+    /// without `--ci` does not; a tree placed at no release as one of v0.13.2, the newest, and one
+    /// before v0.11.0 as the earliest runners.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn the_skip_of_changed_mode_is_worded_as_the_runner_of_the_tree_s_release() {
+        let up_to = "skipped — neither it nor its inputs changed against main; CI runs it\n";
+        let from = "skipped — neither it nor its inputs changed against main\n";
+        for release in [
+            EARLIEST,
+            Version(0, 12, 3),
+            Version(0, 13, 0),
+            Version(0, 13, 1),
+        ] {
+            assert_eq!(unchanged(Placed::At(release)), up_to, "v{release}");
+        }
+        assert_eq!(unchanged(Placed::Before), up_to);
+        assert_eq!(unchanged(Placed::At(Version(0, 13, 2))), from);
+        for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
+            assert_eq!(unchanged(placed), unchanged(Placed::At(unreleased())));
+            assert_eq!(unchanged(placed), from, "{placed:?}");
+        }
+    }
+
     #[test]
     fn a_readme_without_a_release_line_places_only_the_documentation_check() {
         let mut on: Vec<String> = Vec::new();
@@ -1712,15 +3052,19 @@ mod tests {
                 on.extend(rules_of(script));
             }
         }
+        // The tree is placed at the newest release the rules know.
         let docs = read_list(LIST).expect("readable");
         assert!(planned(&docs, Some(&on), Placed::NoLine).is_ok());
         for script in [
             "scripts/check-traceability.sh",
             "scripts/check-devcontainer.sh",
             "scripts/check-hooks.sh",
+            "scripts/check-budget.sh",
+            "scripts/check-boundary.sh",
+            "scripts/host/github/check-github.sh",
         ] {
-            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
-            let refusal = planned(&list, Some(&on), Placed::NoLine).expect_err("as bash");
+            let refusal =
+                planned(&line_of(script), Some(&on), Placed::NoLine).expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
                     "README.md names no template release, so nuc check places the tree only for \
@@ -1731,6 +3075,53 @@ mod tests {
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
         assert!(planned(&sensor, None, Placed::NoLine).is_ok());
+    }
+
+    /// A tree without a release line, or without a README, or with a tag `nuc check` cannot place,
+    /// runs its sensors in-process as the newest release the rules know, at which `nuc sense`
+    /// reports for it, where its scripts are the template's of that release; one whose script is
+    /// of v0.12.3 runs as bash: a sensor of v0.13.x never runs in-process on a script of v0.12.x.
+    /// Verifies: API-gate-reads-closed-runner-forms
+    #[test]
+    fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
+        let list = read_list(
+            b"run \"B\" scripts/sensor-backlog.sh\nrun \"P\" scripts/sensor-plain-rules.sh --require\n",
+        )
+        .expect("readable");
+        let mut older = kept(newest());
+        older.insert(
+            "scripts/sensor-plain-rules.sh".to_owned(),
+            Ok(
+                template_blob(Version(0, 12, 3), "scripts/sensor-plain-rules.sh")
+                    .expect("carried")
+                    .to_owned(),
+            ),
+        );
+        for placed in [Placed::NoLine, Placed::NoReadme, Placed::Unplaceable] {
+            let hows: Vec<How> = plan(&list, None, placed, &kept(newest()))
+                .into_iter()
+                .map(|check| check.how)
+                .collect();
+            assert_eq!(
+                hows,
+                [
+                    How::Sense("backlog", vec![]),
+                    How::Sense("plain-rules", vec!["--require".to_owned()])
+                ],
+                "{placed:?}"
+            );
+            let plan = plan(&list, None, placed, &older);
+            assert_eq!(plan[0].how, How::Sense("backlog", vec![]), "{placed:?}");
+            assert!(
+                matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
+                    "scripts/sensor-plain-rules.sh is not the template's script of release v{}, \
+                     by its blob",
+                    newest()
+                )),
+                "{placed:?}: {:?}",
+                plan[1].how
+            );
+        }
     }
 
     /// A README whose tag `nuc check` cannot place runs every check as bash, the documentation
@@ -1747,8 +3138,8 @@ mod tests {
             if !matches!(port, Port::Rules(_)) {
                 continue;
             }
-            let list = read_list(format!("run \"C\" {script}\n").as_bytes()).expect("readable");
-            let refusal = planned(&list, Some(&on), Placed::Unplaceable).expect_err("as bash");
+            let refusal =
+                planned(&line_of(script), Some(&on), Placed::Unplaceable).expect_err("as bash");
             assert!(
                 refusal.contains(&format!(
                     "nuc check cannot place the template release the tree carries, which {script} \
@@ -1759,5 +3150,159 @@ mod tests {
         }
         let sensor = read_list(b"run \"B\" scripts/sensor-backlog.sh\n").expect("readable");
         assert!(planned(&sensor, None, Placed::Unplaceable).is_ok());
+    }
+
+    /// A runner with the template's lines of `--ci`, the range arrays, the host library, and the
+    /// host loop, and `list` between the arrays and the loop.
+    fn closed(list: &str) -> String {
+        format!(
+            "{HOST_SOURCE}\nci=()\n    --ci)\n{}\n{}\n{list}{}\n",
+            TEMPLATE_LINES[2],
+            ARRAYS.join("\n"),
+            LOOP.join("\n")
+        )
+    }
+
+    // The range words pass no argument, the loop's place is kept among the lines, and every
+    // template line that names a closed name is read.
+    #[test]
+    fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
+        let text = closed(
+            "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n\
+             run \"Plain\" scripts/sensor-plain-rules.sh --require \"${range_base[@]}\"\n",
+        );
+        let runner = read_runner(text.as_bytes()).expect("read");
+        let args: Vec<&[String]> = runner.lines.iter().map(|l| l.args.as_slice()).collect();
+        assert_eq!(args, [&[][..], &["--require".to_owned()][..]]);
+        assert_eq!(runner.hosts.len(), 1);
+        assert_eq!(runner.hosts[0].at, 2);
+        let mut all = text.clone();
+        for line in TEMPLATE_LINES {
+            all.push_str(line);
+            all.push('\n');
+        }
+        assert!(
+            read_runner(all.as_bytes()).is_ok(),
+            "a template line stands anywhere"
+        );
+        let list = with_hosts(
+            runner,
+            &[
+                "scripts/host/a/check-x.sh".to_owned(),
+                "scripts/host/b/test-y.sh".to_owned(),
+            ],
+        );
+        let labels: Vec<&str> = list.iter().map(|l| l.label.as_str()).collect();
+        assert_eq!(labels, ["Kept", "Plain", "a: check-x.sh", "b: test-y.sh"]);
+        assert!(list[2].args.is_empty());
+        assert_eq!(list[2].number, list[3].number);
+    }
+
+    // A range word counts only as a whole word, written exactly so.
+    #[test]
+    fn a_range_word_counts_only_whole() {
+        for word in [
+            "\"${range_base[@]}\"x",
+            "${range_base[@]}",
+            "\"${range_base[*]}\"",
+            "\"${range_other[@]}\"",
+        ] {
+            let text = closed(&format!("run \"K\" scripts/sensor-tests-kept.sh {word}\n"));
+            let refusal = read_runner(text.as_bytes()).expect_err(word);
+            assert!(refusal.contains("cannot read"), "{word}: {refusal}");
+        }
+    }
+
+    // A name is named where no letter, digit, `_`, or `-` stands on either side.
+    #[test]
+    fn a_line_names_a_closed_name_standing_alone() {
+        for (line, name, named) in [
+            ("ci=()", "ci", true),
+            ("x=\"${ci[0]}\"", "ci", true),
+            ("    --ci)", "ci", false),
+            ("cix=1", "ci", false),
+            ("ci_x=1", "ci", false),
+            ("2ci", "ci", false),
+            ("source lib/host.sh.local", "host.sh", true),
+            ("source lib/myhost.sh", "host.sh", false),
+            ("source lib/other-host.sh", "host.sh", false),
+            ("eval 'range_fixups=(x)'", "range_fixups", true),
+            ("c", "ci", false),
+        ] {
+            assert_eq!(names(line.as_bytes(), name), named, "{line}");
+        }
+    }
+
+    // The closed names hold only where a range word or the loop stands.
+    #[test]
+    fn the_names_are_closed_only_with_a_range_word_or_the_loop() {
+        let open = "ci=(x)\nhost_scripts() { :; }\nrun \"C\" scripts/c.sh\n";
+        assert!(read_runner(open.as_bytes()).is_ok());
+        let ranged = format!(
+            "ci=()\n{}\nhost_scripts() {{ :; }}\nrun \"K\" scripts/k.sh \"${{range_fixups[@]}}\"\n",
+            ARRAYS.join("\n")
+        );
+        assert!(
+            read_runner(ranged.as_bytes()).is_ok(),
+            "host names stay open"
+        );
+        let refusal = read_runner(format!("{ranged}x=$ci\n").as_bytes()).expect_err("closed");
+        assert!(refusal.contains(":8: 'x=$ci' names 'ci'"), "{refusal}");
+    }
+
+    // The kind of a script is told by the name of its file, wherever it lies.
+    #[test]
+    fn a_script_s_kind_is_told_by_the_name_of_its_file() {
+        assert!(is_self_test("scripts/host/github/test-check-github.sh"));
+        assert!(!is_self_test("scripts/host/test/check-x.sh"));
+        assert_eq!(
+            tested("scripts/host/github/test-check-github.sh").as_deref(),
+            Some("scripts/host/github/check-github.sh")
+        );
+        assert_eq!(
+            tested("scripts/test-check-docs.sh").as_deref(),
+            Some("scripts/check-docs.sh")
+        );
+        assert_eq!(tested("scripts/check-docs.sh"), None);
+        let mut host = read_list(b"run \"S\" scripts/sensor-x.sh\n").expect("readable");
+        host[0].script = "scripts/host/github/sensor-action-refs.sh".to_owned();
+        let plan = plan(&host, None, Placed::At(newest()), &Blobs::new());
+        assert!(plan[0].sensor);
+    }
+
+    // The library of the loop is the template's by its blob, at a release whose runner has it.
+    #[test]
+    fn the_host_library_is_the_template_s_by_its_blob() {
+        let lines = HOST_BLOBS
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .count();
+        assert_eq!(
+            host_blobs().count(),
+            lines,
+            "a line that is not '<release> <blob> lib/host.sh'"
+        );
+        let releases: Vec<Version> = host_blobs().map(|(release, _)| release).collect();
+        assert_eq!(releases, [Version(0, 13, 1), Version(0, 13, 2)]);
+        let (_, blob) = host_blobs().next().expect("a blob");
+        assert!(host_library(Ok(blob)).is_ok());
+        let other = host_library(Ok("0000000000000000000000000000000000000000"));
+        assert!(other.expect_err("refused").contains("by its blob"));
+        assert!(
+            host_library(Err("it is no file"))
+                .expect_err("refused")
+                .contains("no file")
+        );
+    }
+
+    // A variable through which bash sets the glob of the runner refuses the loop, by its name.
+    #[test]
+    fn a_glob_variable_of_the_environment_is_not_decided() {
+        assert!(glob_environment(&[]).is_ok());
+        for name in GLOB_ENVIRONMENT {
+            let refusal = glob_environment(&[name]).expect_err(name);
+            assert!(refusal.contains(&format!("takes {name} from")), "{refusal}");
+            assert!(refusal.ends_with("not decided"), "{refusal}");
+        }
     }
 }

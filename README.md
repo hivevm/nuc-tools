@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-decided-from-v0-11](docs/adr/API-releases-decided-from-v0-11.md)):
+([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -113,12 +113,17 @@ rules = ["docs/template-release", "docs/prose-width"]
 ```
 
 A `nuc` older than the minimum refuses to decide, and so does an unknown rule ID, so that a file
-`nuc` does not understand never passes. Without a `nuc.toml` every `hook/` rule is on; with one,
-each `hook/` rule its list leaves out is off, as the example above turns off all seven:
-`hook/commit-on-main`, `hook/merge-checks`, `hook/merge-on-main`, `hook/merge-docs`,
-`hook/push-to-main`, `hook/push-checks`, and `hook/main-moves`; `nuc explain <rule ID>` gives each
-one's reason. A `nuc` built from source carries the version of its `Cargo.toml`, which the
-minimum holds like a release's.
+`nuc` does not understand never passes. Without a `nuc.toml` every `hook/` rule that ports a bash
+hook is on; with one, each `hook/` rule its list leaves out is off, as the example above turns off
+all ten: `hook/commit-on-main`, `hook/merge-checks`, `hook/merge-on-main`, `hook/commit-docs`,
+`hook/concluded-merge-on-feat`, `hook/merge-on-feat`, `hook/merge-docs`, `hook/push-to-main`,
+`hook/push-checks`, and `hook/main-moves`. `hook/push-fixups`, `nuc`'s own, ports no bash hook and
+is on only where the list names it: on a tree of v0.13.0 or later, the pre-push hook refuses a
+branch bound for `main` that carries a commit whose subject starts with `fixup! `, `squash! `, or
+`amend! `
+([API-hook-refuses-fixups-for-main](docs/adr/API-hook-refuses-fixups-for-main.md)).
+`nuc explain <rule ID>` gives each one's reason. A `nuc` built from source carries the version of
+its `Cargo.toml`, which the minimum holds like a release's.
 
 After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
 each a `[[check]]` table with a `label` and a `run`, the program and its arguments
@@ -166,17 +171,23 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-runs-check-all-list](docs/adr/API-gate-runs-check-all-list.md)). It runs the
-  documentation, traceability, Dev Container, and hooks pin checks in-process as their rules of
-  `nuc check`, where `nuc.toml` turns on every rule the check's script of the tree's template
-  release has, and the eight sensors of `nuc sense` with the line's arguments. It skips the
-  self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
+  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)).
+  It runs the
+  documentation, traceability, Dev Container, and hooks pin checks, and from v0.13.1 the budget,
+  boundary, and GitHub adapter checks, in-process as their rules of `nuc check`, where `nuc.toml`
+  turns on every rule the check's script of the tree's template release has, and the sensors of
+  `nuc sense` with the line's arguments, each from the release `nuc sense` reports it from; it
+  passes the fixups check of v0.13.0 on, whose line has no arguments, as its bash passes without a
+  pull request to judge
+  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)). It skips
+  the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
   leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
   v0.11.0, one whose tag has a number too large for `nuc` to read, or without a README; a sensor on
-  a tree before v0.11.0; and a ported script the project changed, or whose library under
-  `scripts/lib/` it changed, with its self-test. After the list it runs each check `nuc.toml`
+  a tree before the release `nuc sense` reports it from, or at a path the template moved it from;
+  and a ported script the project changed, or whose library under `scripts/lib/`, or script it
+  runs by bash, it changed, with its self-test. After the list it runs each check `nuc.toml`
   declares, its program with its arguments, from the root; one that no step of `checks.yml` runs
   fails with the finding of `checks/declared`, on the standard output, instead of running; where
   `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
@@ -189,9 +200,10 @@ read. `nuc gate` holds each declared check to it whatever
   `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories
   come first. With `--changed`, a self-test run as bash runs only where the branch changed it or a
   path its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
-  files included, as the runner decides; on `main`, without a merge base, and where git would
-  compare a file through a filter, a submodule, or a driver the caller's environment names, every
-  one runs, and a notice says why. With `--only <label>` it runs
+  files included, as the runner decides, and is shown as skipped in the words of the runner of the
+  tree's release; on `main`, without a merge base, and where git would compare a file through a
+  filter, a submodule, or a driver the caller's environment names, every one runs, and a notice
+  says why. With `--only <label>` it runs
   the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
   run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
   under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
@@ -205,8 +217,8 @@ read. `nuc gate` holds each declared check to it whatever
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
   or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
-  a tree whose README names a template release newer than any this `nuc` knows, such as one of
-  v0.13.x with its `"${range_base[@]}"` arguments, names that release and where to update `nuc`.
+  a tree whose README names a template release newer than any this `nuc` knows, after v0.13.2,
+  names that release and where to update `nuc`.
   Where `nuc.toml` cannot be read otherwise, one check under the label
   `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
   once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows
@@ -223,26 +235,42 @@ read. `nuc gate` holds each declared check to it whatever
   `nuc` that executes a script of the repository or a declared check, and only on the call of a user
   or a shim.
 - `nuc hook <name>` decides a git hook; the shims below call it.
+- `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
+  `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
+  ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)):
+  `action-refs`,
+  `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `review-binding`, `revision-due`, and
+  `tests-kept` from v0.11.0 on; `work-measures` and `release-notes` from v0.13.1 on, before which
+  their bash asks the host; and `rule-load` from v0.13.2 on, which counts the words a session
+  starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
+  the template's
+  ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)). It exits 2
+  where it cannot decide, and on a tree before the sensor's first release, each refusal ending in
+  a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
-  [--until <time>] [--breakdown] [--finding]` prints `tokens <n>`, the part of a hand-off's Measures
-  line the harness knows: the input, cache read, cache written, and output tokens of every request
-  the harness's sessions made on the current branch and on each branch `--branch` adds, subagents
-  included, each request once. The current branch always counts: to measure other branches alone, as
-  the tickets a `feat/` branch gathered, run it on a branch without sessions, such as `main`, or on
-  a detached HEAD. `--since` and `--until` take a date `YYYY-MM-DD` or a UTC time
-  `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first and before the second. `--breakdown`
-  prints before that line each session's and subagent's tokens in those four parts, each tool's
-  calls and output bytes, and the three costliest subagents and largest tool outputs. `--finding`
-  prints before it a draft of a template finding in the fields of the template's issue form: the
-  README's Template release, the tokens and their four parts, and the tools and sizes of the largest
-  outputs, an MCP tool as `mcp`, with no session, subagent, branch, or path; the human completes it
-  and decides whether to send it. It reads Claude Code's transcripts of this working tree, in the
-  directory under `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code names for the working tree's
-  path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a
-  session started in a subdirectory or in another worktree has a directory of its own, which
-  `--transcripts` names. It prints nothing of their text but a subagent's type and description and
-  the names of tools. It exits 0, or 2 where a transcript does not read as it expects, no request
-  was selected, or, for `--finding`, the README cannot be read, with nothing on the standard output
+  [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
+  hand-off's Measures line the harness knows: the input, cache read, cache written, and output
+  tokens of every request the harness's sessions made on the current branch and on each branch
+  `--branch` adds, subagents included, each request once on the branch of its first line. A
+  `--branch` that selects no request is named on the standard error. The current branch always
+  counts: to measure other branches alone, as the tickets a `feat/` branch gathered, run it on a
+  branch without sessions, such as `main`, or on a detached HEAD. `--since` and `--until` take a
+  date `YYYY-MM-DD` or a UTC time `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first
+  and before the second. `--breakdown` prints before that line each session's and subagent's
+  tokens in those four parts, each tool's calls and output bytes, and the three costliest
+  subagents and largest tool outputs. `--finding` prints before it a draft of a template finding in
+  the fields of the template's issue form: the README's Template release, the tokens and their four
+  parts, and the tools and sizes of the largest outputs, an MCP tool as `mcp`, with no session,
+  subagent, branch, or path; the human completes it and decides whether to send it. `--split`
+  prints before the last line `tokens <fresh> + <cache reads> cached`, the split a hand-off writes,
+  fresh being the input, cache written, and output tokens. It reads Claude Code's transcripts of
+  this working tree, in the directory under `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code
+  names for the working tree's path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set
+  `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session started in a subdirectory or in another
+  worktree has a directory of its own, which `--transcripts` names. It prints nothing of their text
+  but a subagent's type and description and the names of tools. It exits 0, or 2 where a transcript
+  does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
+  read, with nothing on the standard output
   ([API-reads-outside-without-repo-links](docs/adr/API-reads-outside-without-repo-links.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch
@@ -260,14 +288,20 @@ read. `nuc gate` holds each declared check to it whatever
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
+`nuc` decides the template releases v0.11.0 to v0.13.2, the newest it knows, and checks a tree
+that names a later one, or `unreleased`, as v0.13.2
+([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16, each as the release a tree
 carries checks it, v0.11.0 or later: `docs/adr-index`, `docs/adr-numbering`, `docs/links`,
 `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`, `docs/adr-header`,
 `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`, `docs/skill-pointers`,
 `docs/inherited-adrs`, `docs/template-identity`, `docs/prose-width`, `docs/no-draft-on-main`, and
-`docs/template-release`. They port every part of the template's `check-traceability.sh` too:
-`traceability/criteria`, `traceability/citations`, `traceability/coverage`, which names the
-criteria no test cites yet in the summary on standard error, and `traceability/sensor-tests`.
+`docs/template-release`; the checks of `check-docs.sh` beside the numbered ones,
+`docs/adr-identifiers`, `docs/base-blobs`, and `docs/opens-no-issue`; and from v0.13.0 on
+`docs/check-tables`. They port
+every part of the template's `check-traceability.sh` too: `traceability/criteria`,
+`traceability/citations`, `traceability/coverage`, which names the criteria no test cites yet in
+the summary on standard error, and `traceability/sensor-tests`.
 `shell/mode` ports the one rule of `check-shell.sh` that needs only git. From v0.12.0 on,
 `hooks/pin` and `hooks/toml` port `check-hooks.sh`: the blob list `.githooks/nuc.blobs` pins each
 hook unchanged, and `nuc.toml` names a minimum no older than the hooks' release and every `hook/`
@@ -275,7 +309,10 @@ rule the list names. The rules of the area
 `devcontainer` port every rule of `check-devcontainer.sh`, each as the release a tree carries
 checks it: `devcontainer/definition`, `devcontainer/socket`, `devcontainer/lock`,
 `devcontainer/settings`, `devcontainer/git-settings`, `devcontainer/mount-path`, and from v0.12.0
-on `devcontainer/nuc`. A tree without `.devcontainer/` has no Dev Container and is held to nothing,
+on `devcontainer/nuc`. From v0.13.1 on, `budget/list` and `budget/size` port `check-budget.sh`,
+`boundary/core` ports `check-boundary.sh`, and `github/check-lists`, `github/template-identity`,
+and `github/opens-no-issue` port the GitHub adapter's `scripts/host/github/check-github.sh`.
+A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
 to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.

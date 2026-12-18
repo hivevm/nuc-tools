@@ -31,7 +31,7 @@ it was accepted. After the citations moved by the map of an acceptance, one sent
 wrong ADR as the successor. The check of accepted ADR text refused the corrections. The backlog
 entry `accepted-gate-adrs-carry-stale-text` carries them until the next normalization or a
 successor. The lines still stand in SEC-gate-runs-declared-commands (clause 7 and *Out of scope*)
-and in the *Context* of API-gate-runs-check-all-list.
+and in the *Context* of `API-gate-runs-check-all-list`.
 
 The design revision of 2026-12-15 first wrote this as a convention entry. Its review, in the pull
 request of that revision, found that a check can decide most of it: the status word next to

@@ -40,13 +40,12 @@
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
 #      ready (CI_ENV): scripts/check-docs.sh and scripts/check-traceability.sh (BASH_CHECKS),
 #      whose findings are their '  - ' lines; scripts/check-hooks.sh where the tree has it, from
-#      v0.12.0 on, and scripts/check-devcontainer.sh where it has it, whose
-#      findings are their '  - ' lines too; and scripts/check-shell.sh where it has
-#      the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
-#      shell/.
-#      Their outputs are read as one, and bash fails when
-#      either fails; a tree that lacks one of them, or a script that fails without a finding,
-#      fails the harness.
+#      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh,
+#      scripts/check-boundary.sh, and scripts/host/github/check-github.sh where it has them, from
+#      v0.13.1 on, whose findings are their '  - ' lines too; and scripts/check-shell.sh where it
+#      has the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
+#      shell/. Their outputs are read as one, and bash fails when either fails; a tree that lacks
+#      one of them, or a script that fails without a finding, fails the harness.
 #   2. nuc runs 'check' on the tree, with a nuc.toml the harness writes beside it, ignored through
 #      the cache's .git/info/exclude, that turns on every rule the table maps to. Where the tree
 #      has a nuc.toml of its own, the harness's keeps its minimum and its hook/ rules, which
@@ -61,36 +60,49 @@
 # trees of the corpus that are the template's, those that still carry TEMPLATE-SETUP.md, in the
 # order of their releases. A change the table does not list, or one it lists that the trees do not
 # show, fails the harness and names the rule; tests/releases.rs holds the rules to the table
-# (API-releases-decided-from-v0-11). A tree whose script lacks the function has no such check,
+# (API-releases-decided-new-hooks-off). A tree whose script lacks the function has no such check,
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is
-# later than every tree of the template is ahead of the corpus and not compared; a function no
-# tree has fails, unless its row names such a release. With fewer than two trees of the template
-# there is nothing to compare. A helper the function calls is not compared.
+# later than every tree of the template is ahead of the corpus and not compared. Any other release
+# it names that no tree of the template carries fails: the corpus must pin a tree of each release
+# at which a check or sensor changed
+# (API-releases-decided-new-hooks-off §10), as a later tree cannot
+# tell the change of a release between two trees from that of another. A function no tree has
+# fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
+# the first a tree has being its script there, and the move is a change. With fewer than two trees
+# of the template there is nothing to compare. A helper the function calls is not compared.
 #
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, fetched from the corpus's template into the cache
-# (TEST-template-tables-alone). So is each blob of src/gate.blobs, the template's scripts that nuc
-# gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-runs-check-all-list).
+# (TEST-template-tables-alone), and so is each blob of tests/passes.blobs, the pins of the copies
+# under tests/passes/ of the tables of the scripts nuc gate passes without arguments
+# (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
+# that nuc gate runs in-process, to the blob its release's tag has at scripts/
+# (API-gate-reads-closed-runner-forms),
+# with the libraries each sources and the scripts it runs by bash,
+# and each blob of src/gate.host.blobs, the library of the host
+# loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
+# (API-gate-reads-closed-runner-forms).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
-# (API-sensor-cores-ask-the-shell). The last shard also runs the branch scenarios through
+# (API-sensors-ported-while-git-only). The last shard also runs the branch scenarios through
 # scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-runs-check-all-list): each row of tests/parity/gates.tsv on a fixture repository of
-# each template tree of the corpus, built from the tree's HEAD with its scripts stubbed but those
-# nuc gate runs in-process and the libraries, run by the tree's scripts/check-all.sh and by nuc
-# gate, and compared on the exit status and on each check's result, passed, failed, or skipped. A
-# self-test nuc gate leaves to CI agrees where the runner's run of it passes or the runner skips it
-# in changed mode. Wording, order, and timings are not compared, and a scenario whose runner does
-# not fail the labels its row names, or skips nothing with --changed, fails.
+# (API-gate-reads-closed-runner-forms): each row of
+# tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
+# the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
+# run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
+# each check's result, passed, failed, or skipped, a script of the runner's host loop by the label
+# the loop gives it. A self-test nuc gate leaves to CI agrees where the runner's run of it passes
+# or the runner skips it in changed mode. Wording, order, and timings are not compared, and a
+# scenario whose runner does not fail the labels its row names, or skips nothing with --changed,
+# fails.
 #
 # Then the hook scenarios run on the template's trees of the corpus, through
 # scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
@@ -143,8 +155,10 @@
 # trees, each named by its directory, PARITY_JOBS at once, for the same. PARITY_GATE_TABLE and
 # PARITY_GATE_SCENARIOS name other files of the gate scenarios. PARITY_TABLE names
 # another normalization table, PARITY_RELEASES another table of releases, PARITY_TABLE_BLOBS
-# another list of the blobs of the copied fixture tables, PARITY_GATE_BLOBS another list of the
-# blobs of the scripts nuc gate runs in-process, PARITY_JOBS the number of comparisons,
+# another list of the blobs of the copied fixture tables, PARITY_PASS_BLOBS another list of the
+# blobs of the copied tables of the scripts nuc gate passes, PARITY_GATE_BLOBS another list of the
+# blobs of the scripts nuc gate runs in-process, PARITY_GATE_HOST_BLOBS another list of the blobs
+# of the library of the host loop, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
 # last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
 # Exit code 0 when every repository and variant agrees, or when a change that is documentation
@@ -178,7 +192,9 @@ enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
 TABLE_BLOBS="${PARITY_TABLE_BLOBS:-$ROOT/tests/tables.blobs}"
+PASS_BLOBS="${PARITY_PASS_BLOBS:-$ROOT/tests/passes.blobs}"
 GATE_BLOBS="${PARITY_GATE_BLOBS:-$ROOT/src/gate.blobs}"
+GATE_HOST_BLOBS="${PARITY_GATE_HOST_BLOBS:-$ROOT/src/gate.host.blobs}"
 RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
 
 # shellcheck source-path=SCRIPTDIR source=lib/check.sh
@@ -244,7 +260,26 @@ canonical() {
 }
 
 # The key that ends a bash message from v0.9.1 on, '[<rule>:<reason>]', as nuc's lines end.
-BASH_KEY_RE=' \[[a-z0-9]+/[a-z0-9-]+:([a-z]+)\]$'
+BASH_KEY_RE=' \[([a-z0-9]+/[a-z0-9-]+):([a-z]+)\]$'
+
+# row_of <message> <key's rule> — the row of the table the message maps to, in 'row', or none: the
+# first row whose pattern it matches and whose rule is the rule of its key, else the first row whose
+# pattern it matches. A message two checks word alike, as the documentation check before v0.13.1
+# and the GitHub adapter's check from then on word the rules that moved between them, maps to the
+# rule its key names.
+row_of() {
+  local i
+  row=""
+  for i in "${!patterns[@]}"; do
+    [[ "$1" =~ ${patterns[i]} ]] || continue
+    [[ -z "$row" ]] && row="$i"
+    if [[ -n "$2" && "${rules[i]}" == "$2" ]]; then
+      row="$i"
+      return
+    fi
+    [[ -z "$2" ]] && return
+  done
+}
 
 # unkeyed <message> — the bash message without its key: the table matches the wording before it.
 unkeyed() {
@@ -258,10 +293,11 @@ unkeyed() {
 compare() {
   local label="$1" bash_out="$2" bash_rc="$3" nuc_out="$4" nuc_rc="$5"
   local -a diffs=() bash_keys=() nuc_keys=() nuc_files=()
-  local line msg i f best rule file n text reason bash_any=0 k
+  local line msg i f best rule file n text reason bash_any=0 k key_rule row
   # The reason of each finding nuc reports, by its key; and of each the bash reports with a key,
   # from v0.9.1 on, whose reason is compared with nuc's. The key's rule ID is not compared, since
-  # it is the one of the bash's release.
+  # it is the one of the bash's release; it only chooses among the rows of a message two checks
+  # word alike (row_of).
   local -A nuc_reasons=() bash_reasons=()
   while IFS= read -r line; do
     # The location ends before the leftmost ': <rule ID>: ' of a rule the table knows, so that a
@@ -311,11 +347,10 @@ compare() {
   while IFS= read -r line; do
     case "$line" in
       "  - "*)
-        bash_any=1 msg="$(unkeyed "${line#  - }")" rule="" reason=""
-        [[ "$line" =~ $BASH_KEY_RE ]] && reason="${BASH_REMATCH[1]}"
-        for i in "${!patterns[@]}"; do
-          [[ "$msg" =~ ${patterns[i]} ]] && { rule="${rules[i]}"; break; }
-        done
+        bash_any=1 msg="$(unkeyed "${line#  - }")" rule="" reason="" key_rule=""
+        [[ "$line" =~ $BASH_KEY_RE ]] && key_rule="${BASH_REMATCH[1]}" reason="${BASH_REMATCH[2]}"
+        row_of "$msg" "$key_rule"
+        [[ -n "$row" ]] && { i="$row"; rule="${rules[i]}"; }
         if [[ -z "$rule" ]]; then
           diffs+=("bash message the table does not know: $msg")
         elif [[ "$rule" != "-" ]]; then
@@ -611,21 +646,30 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # few more. The sensor scenarios, which ran one at a time then, run PARITY_JOBS at once since; the
 # cost is not measured again on CI. The gate scenarios add 80 s: 23.3 s in two runs on a
 # workstation with PARITY_JOBS=4, scaled by 3.5, the ratio of the hook scenarios' seconds on CI to
-# their 40 s there, as both start processes alone; not measured on CI.
-WHOLE_COST=230
+# their 40 s there, as both start processes alone; not measured on CI. The pins of v0.12.1 to
+# v0.13.2 add 260 s: on that workstation with PARITY_JOBS=4, the sensor scenarios went from 21 to
+# 65 s, the branch scenarios from 8 to 21 s, and the gate scenarios from 20 to 37 s, 74 s in all,
+# scaled by 3.5 as well; not measured on CI, and the scale of the trees' costs, 1.50, would give
+# 111 s. The gate scenarios of v0.13.x, 55 runs before and 81 after, add 20 s: on that workstation
+# with PARITY_JOBS=4 they went from 36.8 to 42.3 s, the mean of two runs each, scaled by 3.5; not
+# measured on CI.
+WHOLE_COST=510
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 
 # The table of releases, one 'rule<TAB>script<TAB>function<TAB>releases' entry per row; the fields
 # after them, the releases a reason covers and the reason, are tests/releases.rs's, not the
-# harness's.
+# harness's. A script that moved between releases, as the action references sensor moved to
+# scripts/host/github/ at v0.13.1, names its paths separated by commas: each tree's is the first
+# of them it has, and its body is compared with the last tree's at the same path, so that the move
+# is a change (API-sensors-ported-while-git-only).
 release_rows=()
 while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r r_rule r_script r_function r_changed _ <<< "$row"
-  [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" == scripts/*.sh \
+  [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" =~ ^scripts/[^,[:space:]]+\.sh(,scripts/[^,[:space:]]+\.sh)*$ \
     && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*)$ && "$r_changed" =~ ^(-|gone|v[0-9.]+(,v[0-9.]+)*)$ ]] \
-    || die "$RELEASES: a row needs a rule ID, a script under scripts/, a function or '-', and releases, '-', or 'gone': '$row'"
+    || die "$RELEASES: a row needs a rule ID, a script under scripts/ or its paths separated by commas, a function or '-', and releases, '-', or 'gone': '$row'"
   [[ "$r_changed" != gone || "$r_function" != - ]] \
     || die "$RELEASES: a row whose check is gone names its function, not '-': '$row'"
   release_rows+=("$r_rule $r_script $r_function $r_changed")
@@ -697,8 +741,10 @@ check_body() {
 }
 
 # sourced_libs <script> — the libraries under scripts/lib/ that the script sources, as its lines
-# that are no comment name them with 'source' or '.', each once (API-sensor-cores-ask-the-shell: a
-# change of a library a sensor sources counts). What a library sources in turn is not followed: no
+# that are no comment name them with 'source' or '.', each once
+# (API-sensors-ported-while-git-only: a
+# change of a library a sensor sources counts); a host script's '../../lib/<file>' names
+# scripts/lib/<file> too. What a library sources in turn is not followed: no
 # sensor of the template sources a library that does.
 sourced_libs() {
   [[ -f "$1" ]] || return 0
@@ -710,12 +756,16 @@ at_least_floor() {
   [[ -n "$1" ]] && [[ "$(printf '%s\n%s\n' "$FLOOR" "$1" | sort -V | head -1)" == "$FLOOR" ]]
 }
 
-# The bash scripts whose rules nuc ports, run in this order; check-hooks.sh and
-# check-devcontainer.sh, each run where the tree has it; and check-shell.sh, run where it has the
-# one rule of it nuc ports, whose finding lines end in a key of shell/.
+# The bash scripts whose rules nuc ports, run in this order; check-hooks.sh,
+# check-devcontainer.sh, check-budget.sh, check-boundary.sh, and the GitHub adapter's
+# check-github.sh, each run where the tree has it; and check-shell.sh, run where it has the one
+# rule of it nuc ports, whose finding lines end in a key of shell/.
 BASH_CHECKS=(scripts/check-docs.sh scripts/check-traceability.sh)
 HOOKS_CHECK=scripts/check-hooks.sh
 DEVCONTAINER_CHECK=scripts/check-devcontainer.sh
+BUDGET_CHECK=scripts/check-budget.sh
+BOUNDARY_CHECK=scripts/check-boundary.sh
+GITHUB_CHECK=scripts/host/github/check-github.sh
 SHELL_CHECK=scripts/check-shell.sh
 SHELL_FINDING_RE='^[^ ].* \[shell/[a-z-]+:[a-z]+\]$'
 
@@ -738,10 +788,11 @@ run_pair() {
     cat "$out.script" >> "$out.bash"
     ((bash_rc)) || bash_rc=$rc
   done
-  # check-hooks.sh of a tree that has it, from v0.12.0 on, and check-devcontainer.sh, which every
-  # release from v0.11.0 on has: their findings are their '  - ' lines, as those of check-docs.sh
-  # are, and each fails only with one.
-  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK"; do
+  # check-hooks.sh of a tree that has it, from v0.12.0 on, check-devcontainer.sh, which every
+  # release from v0.11.0 on has, and check-budget.sh, check-boundary.sh, and check-github.sh,
+  # from v0.13.1 on: their findings are their '  - ' lines, as those of check-docs.sh are, and
+  # each fails only with one.
+  for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK" "$GITHUB_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
     rc=$?
@@ -827,16 +878,13 @@ apply_variant() {
 
 # rule_messages <bash output> <rule> — the bash messages the table maps to the rule, sorted.
 rule_messages() {
-  local line msg i
+  local line msg key_rule row
   while IFS= read -r line; do
     [[ "$line" == "  - "* ]] || continue
-    msg="$(unkeyed "${line#  - }")"
-    for i in "${!patterns[@]}"; do
-      if [[ "$msg" =~ ${patterns[i]} ]]; then
-        [[ "${rules[i]}" == "$2" ]] && printf '%s\n' "$msg"
-        break
-      fi
-    done
+    msg="$(unkeyed "${line#  - }")" key_rule=""
+    [[ "$line" =~ $BASH_KEY_RE ]] && key_rule="${BASH_REMATCH[1]}"
+    row_of "$msg" "$key_rule"
+    [[ -n "$row" && "${rules[row]}" == "$2" ]] && printf '%s\n' "$msg"
   done < "$1" | sort -u
 }
 
@@ -933,26 +981,68 @@ if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
 fi
 
+# resolved <path> — the path with each '.' and each '<dir>/..' taken out, as a host script's
+# '../../lib/<file>' from scripts/host/<host>/ names lib/<file>; a '..' above the start stays.
+resolved() {
+  local part out=()
+  local -a parts
+  IFS=/ read -r -a parts <<< "$1"
+  for part in "${parts[@]}"; do
+    if [[ "$part" == . ]]; then
+      continue
+    elif [[ "$part" == .. && ${#out[@]} -gt 0 && "${out[-1]}" != .. ]]; then
+      unset 'out[-1]'
+    else
+      out+=("$part")
+    fi
+  done
+  (IFS=/; printf '%s\n' "${out[*]}")
+}
+
 # check_blobs <list> <dir> [sources] — the pins of a list of blobs of the template's files: each
 # line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of
 # the template, which a repository of its own in the cache fetches from the corpus's template where
 # it lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
-# that release need be pinned. With sources, a file may be a library, 'lib/<name>', and its line
-# names after it the libraries the file at the tag sources, 'lib/<name>' each, in the order of its
-# source lines: a library it sources that the line lacks fails, as does one the line names that it
-# does not source, and a source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>'.
+# that release need be pinned. With sources, a file may be a library, 'lib/<name>', or a host
+# adapter's script, 'host/<host>/<name>', and its line names after it the libraries the file at
+# the tag sources, 'lib/<name>' each, in the order of its source lines, a path the source line
+# names from the file's directory, as a host script's '../../lib/<name>', read as from scripts/;
+# then the scripts the file runs by bash, each once in the order of the lines that run them, named
+# so too (API-gate-reads-closed-runner-forms §4): a library it sources or a script it runs that the
+# line lacks fails, as does one the line names that it neither sources nor runs, a source line
+# read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash otherwise
+# than on such a path or on a variable a line of its own sets to one, as the rule-load sensor runs
+# "$BINDING".
 # A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
-# '$( )'.
+# '$( )'. A line runs bash where 'bash', '$BASH', or '${BASH}' stands so, or after 'exec', or
+# after 'env', 'time', 'nohup', 'nice', 'xargs', or 'timeout' and their options; a variable that
+# names the script must be set by one line of its own, and by no other write the harness sees: a
+# second assignment, '+=', 'read', 'mapfile', 'readarray', 'for', 'printf -v', 'unset', 'declare',
+# 'typeset', 'local', 'export', 'readonly', or '${var:=…}'. It does not see a variable written
+# through 'eval' or a name built at run time, nor whether the line that sets it runs before the
+# line that runs bash, as a line in a function that is never called does not; the template's
+# scripts write none so.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
-# (TEST-template-tables-alone), and GATE_BLOBS, with sources, the template's scripts that nuc gate
-# runs in-process under scripts/ and the libraries they source (API-gate-runs-check-all-list).
+# (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
+# GATE_BLOBS, with sources, the template's scripts that nuc gate
+# runs in-process under scripts/ and the libraries they source
+# (API-gate-reads-closed-runner-forms), and
+# GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
+# (API-gate-reads-closed-runner-forms).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
   local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
   local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
-  [[ -n "$sources" ]] && form='^(lib/)?[A-Za-z0-9._-]+$' libs='^(lib/[A-Za-z0-9._-]+( lib/[A-Za-z0-9._-]+)*)?$'
+  local pre='(env|time|nohup|nice|xargs|timeout)([[:space:]]+(-[^[:space:]]*|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9][0-9.]*[smhd]?))*[[:space:]]+'
+  local runs='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command|exec)[[:space:]]+)('"$pre"')?(bash|"?\$\{?BASH\}?"?)([[:space:]]|$)'
+  # shellcheck disable=SC2016 # a pattern of a line, not an expansion
+  local ran_by='bash[[:space:]]+"(\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)|\$([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\})"'
+  local set_to='^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)="\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"[[:space:]]*$'
+  local ran var code write
+  local -A paths=()
+  [[ -n "$sources" ]] && form='^(lib/|host/[A-Za-z0-9_-]+/)?[A-Za-z0-9._-]+$' libs='^((lib/)?[A-Za-z0-9._-]+( (lib/)?[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
@@ -997,7 +1087,7 @@ check_blobs() {
       rest="$src" left=""
       while [[ "$rest" =~ $sourced ]]; do
         name="${BASH_REMATCH[2]}"
-        [[ "$file" == */* ]] && name="${file%/*}/$name"
+        [[ "$file" == */* ]] && name="$(resolved "${file%/*}/$name")"
         got+="${got:+ }$name"
         left+="${rest%%"${BASH_REMATCH[0]}"*}:"
         rest="${rest#*"${BASH_REMATCH[0]}"}"
@@ -1008,15 +1098,52 @@ check_blobs() {
         continue 2
       fi
     done < <(grep -Ev '^[[:space:]]*#' <<< "$text" | grep -E "$starts")
+    # The variables a line of their own sets to a path from the file's directory, which a line
+    # that runs bash may name; one written on another line too is no such variable.
+    code="$(grep -Ev '^[[:space:]]*#' <<< "$text")" paths=()
+    while IFS= read -r src; do
+      [[ "$src" =~ $set_to ]] || continue
+      var="${BASH_REMATCH[1]}"
+      # Each line that writes the variable, the one that sets it among them.
+      write="(^|[^A-Za-z0-9_])$var\+?=|\\{$var:?=|(^|[^A-Za-z0-9_])for[[:space:]]+$var([^A-Za-z0-9_]|$)"
+      write+="|-v[[:space:]]+$var([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])(read|mapfile|readarray|unset|declare|typeset|local|export|readonly)[[:space:]](.*[^A-Za-z0-9_$])?$var([^A-Za-z0-9_]|$)"
+      if (($(grep -cE "$write" <<< "$code") == 1)); then
+        paths["$var"]="${BASH_REMATCH[2]}"
+      fi
+    done <<< "$code"
+    ran=""
+    while IFS= read -r src; do
+      # As for a source: each readable run on the line names a script and gives way to ':'.
+      rest="$src" left=""
+      while [[ "$rest" =~ $ran_by ]]; do
+        name="${BASH_REMATCH[2]}" var="${BASH_REMATCH[4]}${BASH_REMATCH[5]}"
+        if [[ -n "$var" ]]; then
+          [[ -v "paths[$var]" ]] || break
+          name="${paths[$var]}"
+        fi
+        [[ "$file" == */* ]] && name="$(resolved "${file%/*}/$name")"
+        [[ " $ran " == *" $name "* ]] || ran+="${ran:+ }$name"
+        left+="${rest%%"${BASH_REMATCH[0]}"*}:"
+        rest="${rest#*"${BASH_REMATCH[0]}"}"
+      done
+      if [[ "$left$rest" =~ $runs ]]; then
+        echo "Parity check: $list — $file of $release has a line that runs bash the harness cannot read: $src" >&2
+        failed=1
+        continue 2
+      fi
+    done < <(grep -E "$runs" <<< "$code")
+    got+="${got:+${ran:+ }}$ran"
     if [[ "$got" != "$extra" ]]; then
-      echo "Parity check: $list — $file of $release sources '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
+      echo "Parity check: $list — $file of $release sources or runs '${got:-none}', not the libraries its line names, '${extra:-none}'" >&2
       failed=1
     fi
   done < "$list"
 }
 if ((whole)); then
   check_blobs "$TABLE_BLOBS" scripts/fixtures
+  check_blobs "$PASS_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
+  check_blobs "$GATE_HOST_BLOBS" scripts sources
 fi
 
 # run_variant <name> <commit> <dir> <index> — bash and nuc on a copy of the tree with the variant
@@ -1140,6 +1267,8 @@ for unit in "${units[@]}"; do report "$unit"; done
 # The releases at which each rule's bash check changed, across the template's trees in order.
 if ((whole && ${#template_trees[@]} >= 2)); then
   mapfile -t template_trees < <(printf '%s\n' "${template_trees[@]}" | sort -V -k1,1)
+  template_releases=()
+  for tree in "${template_trees[@]}"; do template_releases+=("${tree%% *}"); done
   for row in "${release_rows[@]}"; do
     read -r r_rule r_script r_function r_changed <<< "$row"
     changed=() first=1 present=0 why=()
@@ -1147,15 +1276,23 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     for tree in "${template_trees[@]}"; do
       t_release="${tree%% *}" t_dir="${tree#* }"
       current=()
+      # The tree's script is the first of the row's paths it has, else the first.
+      IFS=, read -r -a r_paths <<< "$r_script"
+      t_script="${r_paths[0]}"
+      for path in "${r_paths[@]}"; do
+        [[ -f "$t_dir/$path" ]] && { t_script="$path"; break; }
+      done
       # A release whose script has no such function has no such check yet, or no longer: its body
       # is empty, so that the release it comes or goes at is a change.
-      if body="$(check_body "$t_dir/$r_script" "$r_function")"; then present=1; else body=""; fi
-      current["$r_script"]="$body"
+      if body="$(check_body "$t_dir/$t_script" "$r_function")"; then present=1; else body=""; fi
+      # Keyed by the path the tree has, so that a script that moved, its body left as it was, is a
+      # change at the release it moved at.
+      current["$t_script"]="$body"
       # A sensor's row holds the libraries its script sources too, each whole, comments left out.
       if [[ "$r_rule" == sense/* ]]; then
         while IFS= read -r lib; do
           current["scripts/$lib"]="$(check_body "$t_dir/scripts/$lib" - || true)"
-        done < <(sourced_libs "$t_dir/$r_script")
+        done < <(sourced_libs "$t_dir/$t_script")
       fi
       parts=()
       for part in "${!previous[@]}" "${!current[@]}"; do
@@ -1207,6 +1344,18 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     fi
     ((present)) || echo "Parity check: $r_rule — its check comes at ${ahead[*]}, ahead of the corpus, and nothing of it is compared yet"
     r_changed="$(IFS=,; echo "${listed[*]:--}")"
+    # A release the row names that no tree of the template carries, and that is not ahead of the
+    # corpus, fails: a later tree would show its change together with that of the releases up to
+    # it, so the corpus must pin a tree of it (API-releases-decided-new-hooks-off §10).
+    unpinned=()
+    for t_release in "${listed[@]}"; do
+      _contains "$t_release" "${template_releases[@]}" || unpinned+=("$t_release")
+    done
+    if ((${#unpinned[@]})); then
+      echo "Parity check: $r_rule — ${RELEASES#"$ROOT/"} says its check changed at ${unpinned[*]}, of which the corpus pins no tree of the template: pin one" >&2
+      failed=1
+      continue
+    fi
     got="$(IFS=,; echo "${changed[*]:--}")"
     if [[ "$got" != "$r_changed" ]]; then
       parts_named=""
@@ -1222,7 +1371,7 @@ fi
 tree_dirs=()
 for tree in "${template_trees[@]}"; do tree_dirs+=("${tree#* }"); done
 
-# The sensor scenarios, on the template's trees of the corpus (API-sensor-cores-ask-the-shell).
+# The sensor scenarios, on the template's trees of the corpus (API-sensors-ported-while-git-only).
 if ((whole)); then
   SENSOR_JOBS="$jobs_max" sensor_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
@@ -1233,7 +1382,7 @@ if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The gate scenarios, on the template's trees of the corpus (API-gate-runs-check-all-list).
+# The gate scenarios, on the template's trees of the corpus (API-gate-reads-closed-runner-forms).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi

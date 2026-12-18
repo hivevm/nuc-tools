@@ -6,11 +6,18 @@ fn adr(path: &str, status: &str, applies: &str, body: &str) -> Adr {
         path: path.as_bytes().to_vec(),
         text: format!("# X: T\n\n- **Status:** {status}\n- **Applies to:** {applies}\n\n{body}")
             .into_bytes(),
+        searched: true,
     }
 }
 
+/// The last release before the drops and the words of `has_prose`.
+const EARLIER: Version = Version(0, 12, 3);
+
 fn record(adrs: Vec<Adr>) -> Record {
-    Record { adrs }
+    Record {
+        adrs,
+        ..Record::default()
+    }
 }
 
 fn changed(paths: &[&str]) -> Listing {
@@ -20,13 +27,18 @@ fn changed(paths: &[&str]) -> Listing {
     }
 }
 
-/// The report where no path is named with checks of its own.
+/// The report of v0.12.3 where no path is named with checks of its own.
 fn plain(sections: bool, listing: &Listing, record: &Record) -> String {
+    plain_at(EARLIER, sections, listing, record)
+}
+
+/// The report of the release where no path is named with checks of its own.
+fn plain_at(release: Version, sections: bool, listing: &Listing, record: &Record) -> String {
     assert!(
         checked_paths(listing, record).is_empty(),
         "no file is read for checks"
     );
-    let report = report(sections, listing, record, &Diffs::new()).expect("a report");
+    let report = report(release, sections, listing, record, &Diffs::new()).expect("a report");
     String::from_utf8(report).expect("UTF-8")
 }
 
@@ -209,14 +221,26 @@ fn prose_is_an_item_that_is_not_one_path_in_backticks() {
 
 #[test]
 fn ads_head_listing_matches_the_pattern_and_no_quoted_name() {
-    let ls_tree =
-        b"docs/adr/0001-a.md\ndocs/adr/draft-b.md\ndocs/adr/Ab-c-d.md\ndocs/adr/README.md\n\
-                    docs/adr/sub/0002-x.md\n\"docs/adr/0003-\\303\\274.md\"\n";
-    let listed: Vec<String> = listed_adrs(ls_tree)
+    let ls_tree = b"100644 blob 1\tdocs/adr/0001-a.md\n100644 blob 2\tdocs/adr/draft-b.md\n\
+                    100755 blob 3\tdocs/adr/Ab-c-d.md\n100644 blob 4\tdocs/adr/README.md\n\
+                    100644 blob 5\tdocs/adr/sub/0002-x.md\n120000 blob 6\tdocs/adr/L-ink.md\n\
+                    160000 commit 7\tdocs/adr/S-ub.md\n\
+                    100644 blob 8\t\"docs/adr/0003-\\303\\274.md\"\n";
+    let listed: Vec<(String, bool)> = listed_entries(ls_tree)
         .into_iter()
-        .map(|p| String::from_utf8(p).unwrap())
+        .map(|(p, regular)| (String::from_utf8(p).unwrap(), regular))
         .collect();
-    assert_eq!(listed, ["docs/adr/draft-b.md", "docs/adr/Ab-c-d.md"]);
+    // A symbolic link and a submodule are listed, as `ls-tree --name-only` lists them, but no
+    // regular file that `git grep` reads.
+    assert_eq!(
+        listed,
+        [
+            ("docs/adr/draft-b.md".to_owned(), true),
+            ("docs/adr/Ab-c-d.md".to_owned(), true),
+            ("docs/adr/L-ink.md".to_owned(), false),
+            ("docs/adr/S-ub.md".to_owned(), false),
+        ]
+    );
     assert!(!adr::is_category_name("0001-a.md"));
     assert!(adr::is_category_name("a1-x.md"));
 }
@@ -224,10 +248,13 @@ fn ads_head_listing_matches_the_pattern_and_no_quoted_name() {
 #[test]
 fn nothing_to_compare_and_no_change_end_the_report() {
     // The ADRs are read where a path binds, and for `--sections` whatever the change.
-    assert!(reads_adrs(&changed(&["a"]), false));
-    assert!(reads_adrs(&Listing::Nothing, true));
-    assert!(!reads_adrs(&Listing::Nothing, false));
-    assert!(!reads_adrs(&changed(&[]), false));
+    assert!(reads_adrs(EARLIER, &changed(&["a"]), false));
+    assert!(reads_adrs(EARLIER, &Listing::Nothing, true));
+    assert!(!reads_adrs(EARLIER, &Listing::Nothing, false));
+    assert!(!reads_adrs(EARLIER, &changed(&[]), false));
+    // From v0.13.0 the drops read them whatever the change.
+    assert!(reads_adrs(DROPS, &Listing::Nothing, false));
+    assert!(reads_adrs(DROPS, &changed(&[]), false));
     let record = record(Vec::new());
     assert_eq!(
         plain(false, &Listing::Nothing, &record),
@@ -328,19 +355,17 @@ fn sections_print_the_prose_and_of_each_adr_listed_its_header_decision_and_enfor
         )
     );
     // The other ADRs in force name paths alone.
-    let paths_alone = Record {
-        adrs: vec![
-            adr("docs/adr/FIX-a-b.md", "🟢 accepted", "`README.md`", ""),
-            adr("docs/adr/FIX-e-f.md", "🟢 accepted", "`x/`, `y`", ""),
-            // Listed, its prose is not repeated among the ADRs whose Applies to is prose.
-            adr(
-                "docs/adr/FIX-g-h.md",
-                "🟢 accepted",
-                "`README.md` and the guide",
-                "",
-            ),
-        ],
-    };
+    let paths_alone = self::record(vec![
+        adr("docs/adr/FIX-a-b.md", "🟢 accepted", "`README.md`", ""),
+        adr("docs/adr/FIX-e-f.md", "🟢 accepted", "`x/`, `y`", ""),
+        // Listed, its prose is not repeated among the ADRs whose Applies to is prose.
+        adr(
+            "docs/adr/FIX-g-h.md",
+            "🟢 accepted",
+            "`README.md` and the guide",
+            "",
+        ),
+    ]);
     let report = plain(true, &listing, &paths_alone);
     assert!(
         report.contains(
@@ -415,7 +440,7 @@ fn a_file_named_with_checks_is_read_only_where_the_bash_runs_checked() {
             (path.clone(), diffed)
         })
         .collect();
-    let report = report(false, &listing, &record, &diffs).unwrap();
+    let report = report(EARLIER, false, &listing, &record, &diffs).unwrap();
     let report = String::from_utf8(report).unwrap();
     assert!(!report.contains("FIX-a-b"), "{report}");
     assert!(report.contains("  - FIX-c-d (docs/adr/FIX-c-d.md) — c.sh\n"));
@@ -424,4 +449,184 @@ fn a_file_named_with_checks_is_read_only_where_the_bash_runs_checked() {
     // Named, the file is not read.
     let named = Listing::Named(vec![b"c.sh".to_vec()]);
     assert!(plain(false, &named, &record).contains("3 ADR(s) in force"));
+}
+
+/// An ADR file with the status, the *Applies to*, and the *Supersedes* lines below them.
+fn successor(path: &str, status: &str, applies: &str, supersedes: &str) -> Adr {
+    Adr {
+        path: path.as_bytes().to_vec(),
+        text: format!(
+            "# X: T\n\n- **Status:** {status}\n- **Applies to:** {applies}\n\
+             - **Supersedes:** {supersedes}\n\n## Decision\n\nD.\n"
+        )
+        .into_bytes(),
+        searched: true,
+    }
+}
+
+/// From v0.13.0 the report lists, whatever paths the run asks about, each path of a predecessor's
+/// *Applies to* that a proposed successor names neither itself nor by a directory above it, a
+/// directory with its slash; the *Supersedes* field is read with its continuation lines, each
+/// predecessor once, by the categories of the index. An accepted successor drops nothing, and
+/// v0.12.3 reads no drop.
+#[test]
+fn a_proposed_successor_lists_the_paths_it_drops_from_v0_13_0() {
+    let index = b"# ADRs\n\n## Categories\n\n- **FIX** \xe2\x80\x94 fixtures.\n".to_vec();
+    let mut record = Record {
+        index,
+        ..record(vec![
+            adr(
+                "docs/adr/FIX-a-rule.md",
+                "🟢 accepted",
+                "`src/a.rs`, `src/b.rs`, `tools/`, and `docs/x/y.md`",
+                "",
+            ),
+            adr("docs/adr/FIX-b-rule.md", "🟢 accepted", "`a` or `b c`", ""),
+            successor(
+                "docs/adr/FIX-c-rule.md",
+                "🟡 proposed",
+                "`src/a.rs` and `docs/x/`",
+                "[FIX-a-rule](FIX-a-rule.md), and\n  FIX-b-rule, FIX-a-rule\n\nFIX-z-rule",
+            ),
+            successor("docs/adr/FIX-d-rule.md", "🟢 accepted", "`x`", "FIX-a-rule"),
+        ])
+    };
+    // The predecessors the shell reads, each once; FIX-z-rule stands below the field.
+    assert_eq!(
+        superseded(DROPS, &record),
+        [
+            b"docs/adr/FIX-a-rule.md".to_vec(),
+            b"docs/adr/FIX-b-rule.md".to_vec()
+        ]
+    );
+    assert!(superseded(EARLIER, &record).is_empty());
+    for adr in &record.adrs[..2] {
+        record.superseded.insert(adr.path.clone(), adr.text.clone());
+    }
+    let drops = "\nPaths a proposed ADR drops from the Applies to of an ADR it supersedes; judge each \
+                 drop:\n  \
+                 - src/b.rs — in the Applies to of FIX-a-rule, not of its successor FIX-c-rule\n  \
+                 - tools/ — in the Applies to of FIX-a-rule, not of its successor FIX-c-rule\n  \
+                 - a — in the Applies to of FIX-b-rule, not of its successor FIX-c-rule\n";
+    let nothing =
+        "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n";
+    assert_eq!(
+        plain_at(DROPS, false, &Listing::Nothing, &record),
+        format!("{nothing}{drops}")
+    );
+    assert_eq!(
+        plain_at(EARLIER, false, &Listing::Nothing, &record),
+        nothing
+    );
+    // The drops stand before what --sections prints.
+    let report = plain_at(DROPS, true, &changed(&["zzz"]), &record);
+    assert!(
+        report.contains(&format!("{drops}\nThe ADRs in force no path above decides")),
+        "{report}"
+    );
+    // Without the index, FIX is no category, and the field cites nothing.
+    record.index.clear();
+    assert!(superseded(DROPS, &record).is_empty());
+    assert_eq!(plain_at(DROPS, false, &Listing::Nothing, &record), nothing);
+}
+
+/// From v0.13.0 an ADR of the working tree whose name `xargs` may split or stop at is not decided,
+/// since the bash lists the successors through it; one at a head, or before v0.13.0, is.
+#[test]
+fn a_name_xargs_reads_otherwise_is_not_decided_in_the_working_tree() {
+    for name in [
+        "FIX-a b.md",
+        "FIX-a\tb.md",
+        "FIX-it's.md",
+        "FIX-a\"b.md",
+        "FIX-a\\b.md",
+    ] {
+        let mut record = record(vec![adr(
+            &format!("docs/adr/{name}"),
+            "🟢 accepted",
+            "",
+            "",
+        )]);
+        assert!(refuse_split_names(DROPS, &record).is_ok(), "{name}");
+        record.worktree = true;
+        let refusal = refuse_split_names(DROPS, &record).expect_err(name);
+        assert_eq!(refusal.reason, "name");
+        assert!(refuse_split_names(EARLIER, &record).is_ok(), "{name}");
+    }
+    // GNU xargs splits at no other space, such as a carriage return.
+    for name in ["FIX-a-b.md", "FIX-a\rb.md", "FIX-a\x0bb.md"] {
+        let mut record = record(vec![adr(
+            &format!("docs/adr/{name}"),
+            "🟢 accepted",
+            "",
+            "",
+        )]);
+        record.worktree = true;
+        assert!(refuse_split_names(DROPS, &record).is_ok(), "{name:?}");
+    }
+}
+
+/// From v0.13.1 `--sections` prints an *Applies to* where a word stands outside its code spans
+/// and the commas, `and`, and `or` of a list: a list joined by `or`, or a path with a space, is
+/// none, and a wrapped field whose first line ends in `and` holds no word there.
+#[test]
+fn prose_holds_a_word_outside_the_code_spans_from_v0_13_1() {
+    assert!(!has_prose(b"`a/`, `b`, and `c` or `d`"));
+    assert!(!has_prose(b"`pull request`"));
+    assert!(!has_prose(b"`src/a.rs`, `src/b.rs`, and"));
+    assert!(!has_prose(b""));
+    assert!(has_prose(b"the code under `src/`"));
+    assert!(has_prose(b"`a`; `b`"));
+    assert!(has_prose(b"`a`, `b"));
+    assert!(has_prose(b"`a`\r"));
+    let record = record(vec![
+        adr(
+            "docs/adr/FIX-a-rule.md",
+            "🟢 accepted",
+            "`src/a.rs`, `src/b.rs`, and\n  the `plan-feature` skill",
+            "",
+        ),
+        adr("docs/adr/FIX-b-rule.md", "🟢 accepted", "`a` or `b c`", ""),
+        adr("docs/adr/FIX-c-rule.md", "🟡 proposed", "every ADR", ""),
+    ]);
+    let named = Listing::Named(vec![b"zzz".to_vec()]);
+    let rows = |release| {
+        let report = plain_at(release, true, &named, &record);
+        report
+            .lines()
+            .filter(|l| l.starts_with("  - "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows(DROPS),
+        [
+            "  - FIX-a-rule: `src/a.rs`, `src/b.rs`, and",
+            "  - FIX-b-rule: `a` or `b c`",
+            "  - FIX-c-rule: every ADR",
+        ]
+    );
+    assert_eq!(rows(PROSE_WORDS), ["  - FIX-c-rule: every ADR"]);
+}
+
+/// A successor `git grep` does not read, a symbolic link at a commit, drops nothing; and a
+/// predecessor the shell did not read is refused, never read as empty.
+#[test]
+fn an_unsearched_successor_drops_nothing_and_an_unread_predecessor_is_refused() {
+    let index = b"# ADRs\n\n## Categories\n\n- **FIX** \xe2\x80\x94 fixtures.\n".to_vec();
+    let mut link = successor("docs/adr/FIX-l-rule.md", "🟡 proposed", "`x`", "FIX-a-rule");
+    link.searched = false;
+    let predecessor = adr("docs/adr/FIX-a-rule.md", "🟢 accepted", "`y`", "");
+    let mut record = Record {
+        index,
+        ..record(vec![predecessor, link])
+    };
+    assert!(superseded(DROPS, &record).is_empty());
+    let nothing =
+        "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n";
+    assert_eq!(plain_at(DROPS, false, &Listing::Nothing, &record), nothing);
+    record.adrs[1].searched = true;
+    let refusal = report(DROPS, false, &Listing::Nothing, &record, &Diffs::new())
+        .expect_err("the predecessor is not read");
+    assert_eq!(refusal.reason, "file");
 }

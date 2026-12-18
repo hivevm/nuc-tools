@@ -132,9 +132,16 @@ impl Repo for Fake {
     }
 }
 
-/// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
-fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let outcome = run(&mut fake);
+/// The run on the fake as the script of v0.13.0, the last that names `gh pr ready`, a refusal of
+/// `nuc`'s own as the error, and the steps it took.
+fn ready(fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
+    ready_as(fake, Version(0, 13, 0))
+}
+
+/// The run on the fake as the script of `release`, a refusal of `nuc`'s own as the error, and the
+/// steps it took.
+fn ready_as(mut fake: Fake, release: Version) -> (Result<Outcome, Refusal>, Vec<String>) {
+    let outcome = run(&mut fake, release);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -201,6 +208,47 @@ fn a_pushed_branch_is_pushed_plainly_or_with_lease() {
                 ),
             ]))
         );
+    }
+}
+
+/// The last line names the step that marks the pull request ready as the script of the tree's
+/// release words it: `gh pr ready` up to v0.13.0, the host's step from v0.13.1 on, as
+/// `scripts/ready-for-main.sh` of each release prints it.
+#[test]
+fn the_last_line_names_the_step_of_the_trees_release() {
+    let host = "mark the pull request ready for review on the host";
+    for (release, mark) in [
+        (Version(0, 11, 0), "gh pr ready"),
+        (Version(0, 13, 0), "gh pr ready"),
+        (Version(0, 13, 1), host),
+        (Version(0, 13, 2), host),
+    ] {
+        for contains in [false, true] {
+            let (outcome, _) = ready_as(
+                Fake {
+                    contains,
+                    upstream: Some(true),
+                    ..Fake::default()
+                },
+                release,
+            );
+            let review = if contains { "" } else { REVIEW };
+            let first = if contains {
+                "ready-for-main: feat/work already contains origin/main."
+            } else {
+                REBASED
+            };
+            assert_eq!(
+                outcome,
+                Ok(done(&[
+                    first,
+                    &format!(
+                        "ready-for-main: ready. Next, on instruction: {review}git push, then {mark}."
+                    ),
+                ])),
+                "v{release}"
+            );
+        }
     }
 }
 

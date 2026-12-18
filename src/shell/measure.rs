@@ -16,8 +16,8 @@ use super::{PASSED, git};
 
 /// The options of `nuc measure`: the harness, Claude Code where none is named; the directory of
 /// its transcripts, the harness's own where none is named; the branches each `--branch` adds to the
-/// current one; the time range; whether to break the tokens down; and whether to draft a template
-/// finding. Each but `--branch` at most once.
+/// current one; the time range; whether to break the tokens down; whether to draft a template
+/// finding; and whether to split the tokens. Each but `--branch` at most once.
 #[derive(Default)]
 struct Options<'a> {
     harness: Option<Harness>,
@@ -27,6 +27,7 @@ struct Options<'a> {
     until: Option<String>,
     breakdown: bool,
     finding: bool,
+    split: bool,
 }
 
 /// A transcript as the shell read it: its name under the directory, where it was written, its
@@ -39,8 +40,9 @@ struct Transcript {
 }
 
 /// `nuc measure`: the tokens the harness's sessions on the selected branches read and wrote,
-/// written as `tokens <n>` on the standard output, after their breakdown and a draft of a template
-/// finding where they are asked for.
+/// written as `tokens <n>` on the standard output, after their breakdown, a draft of a template
+/// finding, and their split where they are asked for. Each `--branch` that selects no request is
+/// named on the standard error, where another branch selects one.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let options = parse(options).ok_or_else(super::usage)?;
     let harness = options.harness.unwrap_or(Harness::ClaudeCode);
@@ -55,7 +57,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             "HEAD is on no branch: name the branches with --branch — not decided".to_owned(),
         );
     }
-    let mut branches: Vec<String> = current.into_iter().chain(options.branches).collect();
+    let named = options.branches;
+    let mut branches: Vec<String> = current.into_iter().chain(named.iter().cloned()).collect();
     let mut seen = std::collections::BTreeSet::new();
     branches.retain(|branch| seen.insert(branch.clone()));
     // Components drop a trailing separator, through which a link to a directory would be
@@ -94,6 +97,25 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     if options.finding {
         out.push_str(&measure::finding(&measures, release(&root)?.as_deref()));
     }
+    if options.split {
+        out.push_str(&measure::split(measures.total));
+        out.push('\n');
+    }
+    let unselected: std::collections::BTreeSet<&String> = named
+        .iter()
+        .filter(|branch| !measures.branches.contains(*branch))
+        .collect();
+    let range = if selection.since.is_some() || selection.until.is_some() {
+        " within the time range"
+    } else {
+        ""
+    };
+    for branch in unselected {
+        eprintln!(
+            "nuc measure: the branch {branch} selects no request of the harness in {}{range} — measured without it",
+            dir.display()
+        );
+    }
     println!("{out}{}", measure::line(measures.total.total()));
     Ok(PASSED)
 }
@@ -120,6 +142,10 @@ fn parse<'a>(options: &[&'a str]) -> Option<Options<'a>> {
         }
         if option == "--finding" && !parsed.finding {
             parsed.finding = true;
+            continue;
+        }
+        if option == "--split" && !parsed.split {
+            parsed.split = true;
             continue;
         }
         let value = *options.next()?;

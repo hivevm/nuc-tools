@@ -272,9 +272,72 @@ pub fn hunk_third_field(line: &[u8]) -> Result<Option<(u64, u64)>, Overflow> {
     Ok(Some((start, count)))
 }
 
+/// The value bash's arithmetic gives the digits: octal after a leading zero, decimal otherwise,
+/// wrapping at 64 bits as bash does; none for a digit the base lacks, which bash reports as an
+/// error that makes the whole test false.
+pub fn bash_number(digits: &[u8]) -> Option<i64> {
+    let base: i64 = if digits.len() > 1 && digits[0] == b'0' {
+        8
+    } else {
+        10
+    };
+    digits.iter().try_fold(0i64, |value, &b| {
+        let digit = i64::from(b - b'0');
+        (digit < base).then(|| value.wrapping_mul(base).wrapping_add(digit))
+    })
+}
+
+/// The words `wc -w` counts in the bytes under `LC_ALL=C`, as GNU coreutils counts them from 9.5
+/// on with glibc and `POSIXLY_CORRECT` unset, as the parity harness runs it: each run of bytes
+/// between the bytes of the space class of POSIX and the byte 0xA0, which `wc` from 8.31 on takes
+/// as a no-break space; any other byte is part of a word, a NUL byte, a control byte, and a byte of
+/// no ASCII character among them. Before 9.5, `wc` started no word on a byte that is no printable
+/// ASCII, so that a run of such bytes alone, as an em dash between spaces, was no word; with
+/// `POSIXLY_CORRECT` set, 0xA0 is part of a word; and in a UTF-8 locale, `wc` splits at Unicode's
+/// white space. `nuc` counts as the parity harness's `wc` does, the Dev Container's.
+pub fn wc_words(text: &[u8]) -> u64 {
+    let mut words = 0;
+    let mut inside = false;
+    for &b in text {
+        if is_space(b) || b == 0xA0 {
+            inside = false;
+        } else if !inside {
+            inside = true;
+            words += 1;
+        }
+    }
+    words
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wc_counts_runs_between_posix_space_and_the_no_break_space() {
+        assert_eq!(wc_words(b""), 0);
+        assert_eq!(wc_words(b" \t\n\x0b\x0c\r\xa0"), 0);
+        assert_eq!(wc_words(b"a b\tc\nd\x0be\x0cf\rg"), 7);
+        // A run of bytes that are no printable ASCII is a word, as an em dash between spaces.
+        assert_eq!(wc_words(b"a \xe2\x80\x94 b"), 3);
+        assert_eq!(wc_words(b"\x00 \x01 \x1f \x7f \xff"), 5);
+        // Unicode's white space that is no POSIX space is part of a word in the C locale.
+        assert_eq!(wc_words(b"a\xc2\x85b \xe2\x80\x83 \x1c"), 3);
+        assert_eq!(wc_words(b"x\xe2\x80\x83x"), 1);
+        // The byte 0xA0 parts words, inside a character of UTF-8 too: U+00A0, `à`, and `Р`.
+        assert_eq!(wc_words(b"a\xc2\xa0b"), 2);
+        assert_eq!(wc_words(b"voil\xc3\xa0x \xd0\xa0"), 3);
+    }
+
+    #[test]
+    fn bash_reads_a_number_as_octal_after_a_leading_zero_and_wraps_at_64_bits() {
+        assert_eq!(bash_number(b"2276"), Some(2276));
+        assert_eq!(bash_number(b"0"), Some(0));
+        assert_eq!(bash_number(b"010"), Some(8));
+        assert_eq!(bash_number(b"08"), None);
+        assert_eq!(bash_number(b"18446744073709551616"), Some(0));
+        assert_eq!(bash_number(b"9223372036854775808"), Some(i64::MIN));
+    }
 
     #[test]
     fn awk_reads_the_leading_digits_and_nuc_refuses_a_number_awk_reads_inexactly() {

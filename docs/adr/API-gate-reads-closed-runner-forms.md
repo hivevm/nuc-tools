@@ -1,7 +1,7 @@
 # API-gate-reads-closed-runner-forms: `nuc gate` reads the list of `scripts/check-all.sh` as a closed set of forms, its range arrays as empty and its host loop as the scripts it finds under `scripts/host/`, runs each script `nuc` ports in-process and every other one as bash, leaves the self-tests of the ported scripts to CI, and is what the hooks run in its place
 
-- **Status:** 🟡 proposed
-- **Date:** 2026-12-16
+- **Status:** 🟢 accepted
+- **Date:** 2026-12-17
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the forms of `scripts/check-all.sh` it reads and its discovery of the scripts under `scripts/host/`, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source or run, which it carries per release, and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
 - **Supersedes:** [API-gate-runs-check-all-list](API-gate-runs-check-all-list.md)
@@ -144,6 +144,18 @@ a closed set of forms.
      one of the two kinds of clause 2. It is a line of the template's runner, byte for byte, or a
      `run` line that clause 1 reads. So a runner that defines either function, or sources another
      file for it, is not decided. A line `run "Lint lib/host.sh" scripts/check-host-lib.sh` is read.
+   - The names `shopt`, `GLOBIGNORE`, and `GLOBSORT` are closed the same way, for a runner that
+     carries the loop. An option of `shopt`, `GLOBIGNORE`, or `GLOBSORT` changes what
+     `host_scripts` finds, or its order. `shopt -s dotglob` finds a script in a hidden host
+     directory such as `scripts/host/.x/`. With `shopt -s nocasematch`, the name test of
+     `host_scripts` takes `CHECK-z.sh`. `GLOBSORT` of bash 5.3 orders the glob otherwise. So a
+     runner that names one of them is not decided. The template's runners of v0.13.1 and v0.13.2
+     name none of them.
+   - The environment of `nuc gate` must set neither `BASHOPTS` nor `GLOBSORT`, for a runner that
+     carries the loop. Bash enables each option `BASHOPTS` names in its environment when it
+     starts, and `GLOBSORT` of bash 5.3 may come from it too. Through either, a caller sets the
+     glob of the runner, and no line of the runner names it. So `nuc gate` exits 2 where either is
+     set, and names it. A runner without the loop is read whatever the environment sets.
    - Any other line of the loop, and a loop whose library differs, is not decided.
 4. **In-process.** A table beside the source of `nuc gate` maps a script to `nuc check` rules or
    to a `nuc sense` sensor. A script is a path the list names, under `scripts/` or under
@@ -157,7 +169,8 @@ a closed set of forms.
    - The fixups check `scripts/check-fixups.sh` of v0.13.0 and later maps to its pass, since its
      bash judges nothing without a pull request. `nuc gate` passes its line only where the line
      carries no argument and the script is the template's by clause 4's blobs. A line with any
-     plain argument runs as bash. `nuc.toml` turns nothing on for it.
+     plain argument runs as bash. `nuc.toml` turns nothing on for it. `nuc gate` compares it only
+     at the release the README names, and runs it as bash on a tree placed otherwise.
    - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.11.0,
      `nuc gate` runs that script as bash instead. Its self-test runs with it.
    - A README without a release line places the tree only for a script whose rules include
@@ -238,6 +251,7 @@ a closed set of forms.
      - a `run` line it cannot read, a word outside the closed forms included;
      - range arrays whose lines are not the template's, or that another line assigns;
      - a host loop it does not recognise, or one whose library is not the template's;
+     - a host loop while the environment sets `BASHOPTS` or `GLOBSORT`;
      - a host script, or a directory of them, whose symbolic link leads outside the repository;
      - an `--only` label that no check or two checks carry;
      - an `--only` label while `nuc.toml` cannot be read;
@@ -387,7 +401,19 @@ None.
   - A function there, such as one named `bash` or `git`, can change the arguments of every check.
   - A `shopt -s dotglob` in `scripts/lib/bash.sh` changes the discovery of the host scripts.
   - The gate sees neither. The closed names hold against an edit of the runner's own lines, not
-    of those libraries.
+    of those libraries. Clause 3 closes `shopt`, `GLOBIGNORE`, and `GLOBSORT` in the runner's own
+    lines only.
+  - The closed names hold against `shopt` and the glob's variables `GLOBIGNORE` and `GLOBSORT`, not
+    against every edit that changes what `host_scripts` finds.
+  - A function of the runner that shadows a builtin the library calls changes what it finds, or
+    its order.
+    Examples are `continue() { :; }`, `echo`, `read`, and `local`. Such a function is a plain edit
+    through a name no rule closes, and the gate does not see it.
+  - `set -f` and `set -o noglob` stay open: they make `host_scripts` find nothing, while the gate
+    still runs every host script. There the gate is only stricter than the runner. So does
+    `SHELLOPTS=noglob` in the environment, which stays open as well.
+  - A caller's environment sets the options of the glob through `BASHOPTS`, and perhaps its order
+    through `GLOBSORT` of bash 5.3. Clause 3 refuses the loop where either is set.
 - Follow-ups: `--ci` for `nuc gate`, should CI run the gate; the template's take-up of the shims
   that run `nuc gate`.
 
@@ -412,6 +438,11 @@ None.
     runner, since a line is compared with its indentation;
   - a changed line of the loop, and a `scripts/lib/host.sh` that differs;
   - a runner that defines `host_scripts` or sources another file for it;
+  - a runner with the loop that names `shopt`, `GLOBIGNORE`, or `GLOBSORT`, such as
+    `shopt -s dotglob`, `shopt -s nocasematch`, `shopt -s nocaseglob`, `GLOBIGNORE=x`, or
+    `GLOBSORT=-name`, while a runner of v0.12.x with such a line is read as before;
+  - a runner with the loop where the environment of `nuc gate` sets `BASHOPTS` or `GLOBSORT`,
+    while a runner of v0.12.x is read as before;
   - a host script, or a directory of them, whose link leads outside the repository.
 - Contract tests hold the in-process mapping, the self-tests by the name of the file, and the
   options (clauses 4 to 7). They hold `--ci` refused, the output streams, and the exit codes

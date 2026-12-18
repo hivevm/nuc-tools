@@ -36,6 +36,51 @@ url = "https://github.com/hivevm/nuc.git"
 commit = "aa7847a8c548395c42746c833220f2e18c7bf80a"
 cost = 5.93
 
+# The template at the commit of its release v0.12.1, whose sensors unset in scripts/lib/bash.sh the
+# variables of git that bind it to a repository. Its cost was measured on a workstation, not on a
+# runner of CI, and scaled by the mean ratio of the measured costs of nuc-tools-v0-11-0 and
+# nuc-v0-11-1 to their costs here.
+[[repository]]
+name = "nuc-v0-12-1"
+url = "https://github.com/hivevm/nuc.git"
+commit = "612d2c52245bdeea3486d35db3c696133359b360"
+cost = 8.99
+
+# The template at the commit of its release v0.12.2, whose docs/check-lists names the one-line
+# 'run: bash' step in its messages. Its cost was measured as that of nuc-v0-12-1.
+[[repository]]
+name = "nuc-v0-12-2"
+url = "https://github.com/hivevm/nuc.git"
+commit = "a7d6042da7d804b4a08a5beb74a51f06ae6a98e1"
+cost = 9.01
+
+# The template at the commit of its release v0.13.0, which the rules and sensors that read the
+# release check as v0.13.0. Its cost was measured on a workstation, not on a runner of CI, and
+# scaled by the mean ratio of the measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their
+# costs here.
+[[repository]]
+name = "nuc-v0-13-0"
+url = "https://github.com/hivevm/nuc.git"
+commit = "38797bf67915a27811ab673395bf34eb72bbe17c"
+cost = 9.41
+
+# The template at the commit of its release v0.13.1, which moves the action references sensor to
+# scripts/host/github/ and binds a review by the hand-off commit. Its cost was measured as that
+# of nuc-v0-13-0.
+[[repository]]
+name = "nuc-v0-13-1"
+url = "https://github.com/hivevm/nuc.git"
+commit = "ebbd5386c93d1ef8127a2474ad96a69d9b0d5fda"
+cost = 9.69
+
+# The template at the commit of its release v0.13.2, whose runner nuc gate reads with the rule
+# load sensor. Its cost was measured as that of nuc-v0-13-0.
+[[repository]]
+name = "nuc-v0-13-2"
+url = "https://github.com/hivevm/nuc.git"
+commit = "794fc0ac7dd8a5d382f6cff030f189203903af5c"
+cost = 7.53
+
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
 [[repository]]

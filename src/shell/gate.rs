@@ -1,11 +1,13 @@
-//! `nuc gate` (API-gate-runs-check-all-list): reads the runner's list and `nuc.toml`, has the core
-//! plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
+//! `nuc gate` (API-gate-reads-closed-runner-forms): reads the
+//! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
+//! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
 //! or as bash, prints the findings on the standard output and the core's report on the standard
 //! error, both in the order of the list, each check's as soon as it and every check before it have
 //! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
 //! the foreground process group, and the operating system releases the lock however the run ends
-//! (API-gate-runs-check-all-list §6). It is the one module of `nuc` that spawns a process other
+//! (API-gate-reads-closed-runner-forms §8).
+//! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
 //! way, with its arguments, each never through a shell (SEC-gate-runs-declared-commands).
@@ -53,7 +55,9 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             gate::RUNNER
         )
     })?;
-    let list = gate::read_list(&runner).map_err(|why| gate::unread_list(why, placed(&tree)))?;
+    let runner = gate::read_runner(&runner)
+        .map_err(|why| gate::unread_list(why, placed(&tree, gate::newest())))?;
+    let list = with_hosts(&tree, runner)?;
     let Toml {
         turned_on,
         declared,
@@ -70,7 +74,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             checks.retain(|check| check.label == label);
         }
     }
-    let placed = placed(&tree);
+    let placed = placed(&tree, gate::unreleased());
     let mut plan = gate::plan(
         &list,
         turned_on.as_deref(),
@@ -120,6 +124,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         root: &root,
         processes: processes.as_ref(),
         changed: changed.as_deref(),
+        unchanged: gate::unchanged(placed),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -223,6 +228,9 @@ struct Jobs<'a> {
     root: &'a Path,
     processes: Option<&'a Processes>,
     changed: Option<&'a [Vec<u8>]>,
+    /// What a self-test skipped in changed mode prints, as the runner of the tree's release words
+    /// it.
+    unchanged: &'static str,
 }
 
 /// How often the run looks whether a check has ended.
@@ -308,7 +316,7 @@ impl Jobs<'_> {
                     .changed
                     .is_some_and(|changed| !needs_run(self.tree, script, changed)) =>
             {
-                Err((false, Verdict::Skipped(gate::UNCHANGED.into()), Vec::new()))
+                Err((false, Verdict::Skipped(self.unchanged.into()), Vec::new()))
             }
             How::Bash { script, args, why } => self
                 .processes
@@ -322,6 +330,7 @@ impl Jobs<'_> {
                 .start(&Run::Declared(declared))
                 .map(Job::Process)
                 .map_err(|verdict| (true, verdict, Vec::new())),
+            How::Pass(says) => Err((true, Verdict::Passed(says.as_bytes().to_vec()), Vec::new())),
             How::Failed(why) => Err((false, Verdict::Failed(why.clone().into_bytes()), Vec::new())),
             How::Unmatched(finding) => Err((
                 false,
@@ -412,21 +421,20 @@ fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
     }
 }
 
-/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; at the
-/// newest release `nuc` knows where it names `unreleased`, as `nuc sense` reports for it; for a
-/// README that names no release, only where `docs/template-release` reports the line; nowhere for
-/// `nuc check` without a README or with a tag it cannot place; and nowhere before the earliest
-/// release whose checks this `nuc` ports. A README that cannot be read is placed at the newest
-/// release, and the check in-process fails on it.
-fn placed(tree: &Tree) -> Placed {
+/// Where `nuc check` and `nuc sense` place the tree: at the release its README names; for
+/// `unreleased`, at `unreleased`: the plan's `gate::unreleased`, as `nuc check` checks it, or the
+/// refusal's `gate::newest`, which names no newer `nuc`; for a README that names no release, only
+/// where `docs/template-release` reports the line; nowhere for `nuc check` without a README or with
+/// a tag it cannot place; and nowhere before the earliest release whose checks this `nuc` ports. A
+/// README that cannot be read is placed at the newest release, and the check in-process fails on
+/// it.
+fn placed(tree: &Tree, unreleased: config::Version) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(None) => Placed::NoReadme,
         Ok(Some(readme)) => match rules::docs_template_release::carried(&readme) {
-            Some(rules::Carried::Release(release)) if release < super::EARLIEST_RELEASE => {
-                Placed::Before
-            }
+            Some(rules::Carried::Release(release)) if release < rules::EARLIEST => Placed::Before,
             Some(rules::Carried::Release(release)) => Placed::At(release),
-            Some(rules::Carried::Unreleased) => Placed::At(gate::newest()),
+            Some(rules::Carried::Unreleased) => Placed::At(unreleased),
             None => match rules::docs_template_release::unplaceable(&readme) {
                 Some(_) => Placed::Unplaceable,
                 None => Placed::NoLine,
@@ -436,12 +444,60 @@ fn placed(tree: &Tree) -> Placed {
     }
 }
 
+/// The list of the runner with the host scripts at the place of each host loop, where the runner
+/// has one: only where the environment sets none of `gate::GLOB_ENVIRONMENT` and the loop's
+/// library is the template's (API-gate-reads-closed-runner-forms §3).
+fn with_hosts(tree: &Tree, runner: gate::Runner) -> Result<Vec<gate::Line>, String> {
+    if runner.hosts.is_empty() {
+        return Ok(runner.lines);
+    }
+    let set: Vec<&str> = gate::GLOB_ENVIRONMENT
+        .into_iter()
+        .filter(|name| env::var_os(name).is_some())
+        .collect();
+    gate::glob_environment(&set)?;
+    host_library(tree)?;
+    Ok(gate::with_hosts(runner, &host_scripts(tree)?))
+}
+
+/// Whether the tree's library of the host loop is the template's, by its blob, as
+/// `gate::host_library` decides (API-gate-reads-closed-runner-forms §3).
+fn host_library(tree: &Tree) -> Result<(), String> {
+    let blob = if tree.path(gate::HOST_LIBRARY).is_file() {
+        tree.hash_files(&[gate::HOST_LIBRARY])
+            .pop()
+            .unwrap_or_else(|| Err("git did not hash it".to_owned()))
+            .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
+    } else {
+        Err("it is no file".to_owned())
+    };
+    gate::host_library(blob.as_deref().map_err(String::as_str))
+}
+
+/// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
+/// finds them (API-gate-reads-closed-runner-forms §3): of those `Tree::host_scripts` finds whose
+/// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
+/// does not say it runs on instruction.
+fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
+    Ok(tree
+        .host_scripts(&crate::host::named, &crate::host::is_sensor)?
+        .into_iter()
+        .filter(crate::host::Script::runs)
+        .map(|script| script.path)
+        .collect())
+}
+
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
 /// ports and the libraries the template's script of the release the tree is placed at sources,
-/// as git would store the file, or why it has none (API-gate-runs-check-all-list §2). One
+/// as git would store the file, or why it has none (API-gate-reads-closed-runner-forms §4). One
 /// `git check-attr` and one `git hash-object` hash them all.
 fn blobs(tree: &Tree, list: &[gate::Line], placed: Placed) -> gate::Blobs {
-    let files = gate::to_hash(list, placed);
+    hashed(tree, &gate::to_hash(list, placed))
+}
+
+/// The blob of each of `files`, by its path from the root, as git would store the file, or why it
+/// has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash through it.
+pub(super) fn hashed(tree: &Tree, files: &[String]) -> gate::Blobs {
     let (present, absent): (Vec<&str>, Vec<&str>) = files
         .iter()
         .map(String::as_str)
@@ -877,4 +933,42 @@ fn holder(pid_file: &Path) -> Option<String> {
     let pid = String::from_utf8(text).ok()?;
     let pid = pid.trim_end();
     (!pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())).then(|| pid.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
+    /// mode too, where only a self-test run as bash may be skipped
+    /// (API-gate-reads-closed-runner-forms §4).
+    #[test]
+    fn a_pass_ends_at_once_as_passed_with_its_line() {
+        // The pass reads nothing, so any directory stands for the root.
+        let root = PathBuf::from(".");
+        let tree = Tree::new(root.clone()).expect("a directory is a tree");
+        let check = gate::Check {
+            label: "Fixups check".to_owned(),
+            how: How::Pass("passed\n"),
+            sensor: false,
+        };
+        for changed in [None, Some(&[][..])] {
+            let jobs = Jobs {
+                tree: &tree,
+                root: &root,
+                processes: None,
+                changed,
+                unchanged: gate::UNCHANGED,
+            };
+            match jobs.start(&check) {
+                Err((timed, Verdict::Passed(printed), findings)) => {
+                    assert!(timed);
+                    assert_eq!(printed, b"passed\n");
+                    assert!(findings.is_empty());
+                }
+                Err((_, verdict, _)) => panic!("{verdict:?}"),
+                Ok(_) => panic!("a pass started a job"),
+            }
+        }
+    }
 }

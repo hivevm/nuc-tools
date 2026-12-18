@@ -12,6 +12,13 @@ tree.rs Tree::read_bytes fs::read
 tree.rs Tree::read_adr read_dir
 tree.rs Tree::list read_dir
 tree.rs Tree::regular_files read_dir
+tree.rs Tree::found read_dir
+# Walks a skill's directory below the one it resolved, no link below followed, so it lists only
+# what lies inside.
+tree.rs Tree::markdown_below read_dir
+# Lists the core scripts in the directories it resolved, and walks the skills below the one it
+# resolved, no link below followed, so it lists only what lies inside.
+tree.rs Tree::read_core_scripts read_dir
 # Resolves the pointers of the skills as `cd -P` does, to compare and show them, never to read.
 tree.rs Tree::read_skills canonicalize
 # Reads the two files of the green-tree record in the git directory, at the paths git gives.

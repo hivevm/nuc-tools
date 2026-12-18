@@ -306,6 +306,12 @@ mod stand_in {
         list.split(", ").map(str::to_owned).collect()
     }
 
+    /// The README of [`baited`], and the ones the sensors that report from v0.13.1 and from v0.13.2
+    /// run on there.
+    const BAITED_README: &str = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    const GIT_ONLY_README: &str = "# Fixture\n\n- **Template release:** v0.13.1\n";
+    const RULE_LOAD_README: &str = "# Fixture\n\n- **Template release:** v0.13.2\n";
+
     /// A repository whose configuration names a command for the diffs a sensor could start: a
     /// clean and a process filter, a textconv driver, and a diff command, all on the paths
     /// `*.txt`, which no commit changes, and `diff.submodule`, each the bait that creates the
@@ -317,8 +323,7 @@ mod stand_in {
     /// has a path under the filter, older than the index, whose stat alone changed where `dirty`
     /// says so, on which binding-adrs is not decided.
     fn baited(dirty: bool) -> (Fixture, std::path::PathBuf) {
-        let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
-        let fixture = Fixture::project("stand-in-sensors", CONFIG, readme);
+        let fixture = Fixture::project("stand-in-sensors", CONFIG, BAITED_README);
         fixture
             .write(".gitattributes", "*.txt diff=bait filter=bait\n")
             .write("AGENTS.md", "# Agent Guide\n\n- The human decides.\n")
@@ -487,6 +492,14 @@ mod stand_in {
             ),
             ("revision-due", &[], &[("log", "-G")]),
             ("tests-kept", &["main", "feature"], name_and_hunks),
+            // They start no diff, and report from v0.13.1 on, on a README that says so.
+            ("work-measures", &[], &[]),
+            ("release-notes", &[], &[]),
+            // It reports from v0.13.2 on. The fixture carries no
+            // `scripts/sensor-binding-adrs.sh`, so it exits 2 by blob before it reads anything,
+            // whatever `src/gate.blobs` holds; with --path its port of binding-adrs starts no
+            // diff.
+            ("rule-load", &[], &[]),
         ];
         for sensor in sensors(&fixture) {
             assert!(
@@ -497,15 +510,29 @@ mod stand_in {
         for (sensor, args, expected) in runs {
             let run = format!("{sensor} {args:?}");
             let _ = fs::remove_file(bin.root().join("args"));
+            let git_only = ["work-measures", "release-notes"].contains(sensor);
+            if git_only {
+                fixture.write("README.md", GIT_ONLY_README);
+            }
+            let rule_load = *sensor == "rule-load";
+            if rule_load {
+                fixture.write("README.md", RULE_LOAD_README);
+            }
             let output = fixture.nuc_with(
                 &[("PATH", path.as_str())],
                 &[&["sense", sensor][..], args].concat(),
             );
+            if git_only || rule_load {
+                fixture.write("README.md", BAITED_README);
+            }
             let refused = *sensor == "binding-adrs" && args == &["main"];
             assert!(
                 if refused {
                     output.status.code() == Some(2)
                         && stderr(&output).ends_with("[sense/binding-adrs:filter]\n")
+                } else if rule_load {
+                    output.status.code() == Some(2)
+                        && stderr(&output).ends_with("[sense/rule-load:blob]\n")
                 } else {
                     matches!(output.status.code(), Some(0 | 1))
                 },
@@ -857,6 +884,66 @@ mod stand_in {
                 "{args:?}: {}",
                 stderr(&output)
             );
+        }
+    }
+
+    /// A `git` in `dir` that runs the real git, but exits 128 for a call whose arguments contain
+    /// `when`, after the real git's output where `after` says so, else at once; and the `PATH`
+    /// that finds it first.
+    fn failing_stand_in(dir: &Path, when: &str, after: bool) -> String {
+        let git = real_git();
+        let fail = if after {
+            format!("'{git}' \"$@\"; exit 128")
+        } else {
+            "exit 128".to_owned()
+        };
+        crate::support::write_script(
+            &dir.join("git"),
+            &format!(
+                "#!/bin/sh\ncase \" $* \" in *' {when} '*) {fail};; esac\nexec '{git}' \"$@\"\n"
+            ),
+        );
+        format!(
+            "{}:{}",
+            dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        )
+    }
+
+    /// The two sensors that read the merges of main do not decide where git fails after it wrote
+    /// the merges, which the bash would read as they stand, nor where `git merge-base` fails
+    /// otherwise than by finding none, which the bash would read as no merge base, nor where
+    /// `git rev-list` or `git log -1` fails, which the bash would read as nothing: each exits 2
+    /// with its key `:git`, and writes nothing.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn the_merge_sensors_refuse_a_git_that_fails_where_the_bash_reads_on() {
+        let fixture = Fixture::project("stand-in-merges", CONFIG, GIT_ONLY_README);
+        fixture.git(&["tag", "v0.1.0"]);
+        fixture.git(&["switch", "-q", "-c", "b"]);
+        fixture.write("b.txt", "b\n").commit("b");
+        fixture.git(&["switch", "-q", "main"]);
+        fixture.git(&["merge", "-q", "--no-ff", "-m", "Merge b", "b"]);
+        for (when, after) in [
+            ("--first-parent", true),
+            ("merge-base", false),
+            ("rev-list", false),
+            ("-1", false),
+        ] {
+            let bin = Fixture::new("stand-in-merges-bin");
+            let path = failing_stand_in(bin.root(), when, after);
+            for sensor in ["work-measures", "release-notes"] {
+                let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", sensor]);
+                assert_eq!(output.status.code(), Some(2), "{when} {sensor}");
+                assert!(output.stdout.is_empty(), "{when} {sensor}");
+                assert!(
+                    stderr(&output)
+                        .trim_end()
+                        .ends_with(&format!("[sense/{sensor}:git]")),
+                    "{when} {sensor}: {}",
+                    stderr(&output)
+                );
+            }
         }
     }
 }

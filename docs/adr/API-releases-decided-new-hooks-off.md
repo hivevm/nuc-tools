@@ -1,7 +1,7 @@
 # API-releases-decided-new-hooks-off: A project's `nuc.toml` names the minimum `nuc` and the rules turned on, the template release ships both, each rule checks the tree as the bash check of the release its README names from v0.11.0 on, `nuc` refuses an earlier release, and the hooks run on defaults without it, a `hook/` rule added later off until `nuc.toml` lists it
 
-- **Status:** 🟡 proposed
-- **Date:** 2026-12-16
+- **Status:** 🟢 accepted
+- **Date:** 2026-12-17
 - **Deciders:** Markus Brigl
 - **Applies to:** the format of `nuc.toml`, how `nuc` loads it and the README's `Template release` line, every rule's default state, every rule whose bash check differs between template releases, the earliest release `nuc check`, `nuc sense`, `nuc branch`, and `nuc hook` decide, the trees `tests/parity/corpus.toml` pins for each such release, and how `nuc hook` reads both
 - **Supersedes:** [API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md)
@@ -87,8 +87,11 @@ v0.11.0 on. `nuc` refuses a tree whose release it cannot place. `nuc hook` alone
       `nuc`, and an unknown rule ID each exit 2. Its list governs the `hook/` rules.
     - **The release:** clauses 5 and 9 do not hold. Where the README or its release line is missing
       or names no release, a hook decides as the newest release `nuc` knows.
-    - A hook decides a release before v0.11.0 as v0.11.0. A hook refuses nothing for the release.
-      The rule `docs/template-release` gates the line.
+    - A hook reads the README only where a `hook/` rule turned on needs the release to decide.
+    - Where a hook cannot read the README, it exits 2 (Q-12). Such a README has a link that leads
+      outside the repository, a NUL byte, or a read that fails.
+    - A hook decides a release before v0.11.0 as v0.11.0. Apart from the README it cannot read, a
+      hook refuses nothing for the release. The rule `docs/template-release` gates the line.
     - The release a hook decides as is the release each clause of the hook contract names.
     - The reference shims of [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)
       report the missing binary.
@@ -220,7 +223,9 @@ Others, in `tests/hooks.rs`, must run `nuc hook` and check each of the following
   refuses;
 - with a `nuc.toml` listing no `hook/` rule, it exits 0;
 - with an unreadable `nuc.toml`, a higher minimum, and an unknown rule ID, it exits 2;
-- with a release before v0.11.0, it decides as v0.11.0.
+- with a release before v0.11.0, it decides as v0.11.0;
+- with `hook/push-fixups` on, it exits 2 on a README it cannot read, and with the rule off, the same
+  README changes nothing.
 
 The tests of the rules that read the release, and those of `tests/check.rs` and
 `tests/releases.rs`, must cite this ADR with a `Verifies:` marker. They check the following:

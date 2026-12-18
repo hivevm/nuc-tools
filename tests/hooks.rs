@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-declares-checks API-hook-contract-runs-gate
-//! Verifies: API-releases-decided-from-v0-11
+//! Verifies: API-releases-decided-new-hooks-off
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -12,9 +12,12 @@
 //! a commit that concludes no merge, and runs no script itself, on a tree of a release before
 //! v0.11.0 as on v0.11.0. Every shim stops without `nuc`, with a `nuc` older than `nuc.toml`
 //! requires, on a panic, and where git names no work tree, and decides with no bash on the `PATH`
-//! (G-5, Q-4). Without `nuc.toml` every `hook/` rule is on; with one, its list governs and it is
-//! read fail closed. A canary token in the environment and the git configuration shows in no
-//! output and no file, and on Linux the network blocked changes nothing.
+//! (G-5, Q-4). Without `nuc.toml` every `hook/` rule that ports a bash hook is on, and
+//! `hook/push-fixups` is off; with one, its list governs and it is read fail closed. Where it
+//! lists `hook/push-fixups` on a tree of v0.13.0 or later, `nuc hook pre-push` refuses each fixup
+//! a branch bound for `main` carries, as the template's cases of `check-fixups.txt` hold. A canary
+//! token in the environment and the git configuration shows in no output and no file, and on
+//! Linux the network blocked changes nothing.
 
 mod support;
 
@@ -467,7 +470,7 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11
+// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off
 // §11): `nuc hook pre-commit` answers 4 on it as on v0.11.0, though the bash hooks of v0.8.1 and
 // earlier ran no documentation check on a commit.
 #[test]
@@ -572,7 +575,7 @@ fn decide(fixture: &Fixture) -> Output {
 }
 
 #[test]
-fn without_nuc_toml_every_hook_rule_is_on() {
+fn without_nuc_toml_every_hook_rule_that_ports_a_bash_hook_is_on() {
     let fixture = shimmed("hooks-defaults");
     let output = decide(&fixture);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
@@ -1471,10 +1474,21 @@ fn feed(child: &mut std::process::Child, input: &str) {
 
 /// `nuc hook pre-push` in the fixture, called directly with the standard input given.
 fn decide_push(fixture: &Fixture, input: &str, vars: &[(&str, std::ffi::OsString)]) -> Output {
+    decide_push_to(fixture, "origin", input, vars)
+}
+
+/// `nuc hook pre-push` in the fixture for a push to the remote, called directly with the standard
+/// input given.
+fn decide_push_to(
+    fixture: &Fixture,
+    remote: &str,
+    input: &str,
+    vars: &[(&str, std::ffi::OsString)],
+) -> Output {
     let mut command = Command::new(NUC);
     cleared(&mut command)
         .current_dir(fixture.root())
-        .args(["hook", "pre-push", "origin", "url"])
+        .args(["hook", "pre-push", remote, "url"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
@@ -1660,7 +1674,7 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-from-v0-11 §11): not
+/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off §11): not
 /// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]
@@ -1681,6 +1695,708 @@ fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
             both(&output)
         );
     }
+}
+
+/// A `nuc.toml` that turns on `hook/push-fixups` alone.
+const FIXUPS_ON: &str = "minimum = \"0.0.0\"\nrules = [\"hook/push-fixups\"]\n";
+
+/// A fixture whose README and `nuc.toml` are those given, each where given and left untracked,
+/// with one commit `start` on `main`, `origin/main` at it, and the branch `fix/x` checked out.
+fn fixup_tree(name: &str, readme: Option<&str>, toml: Option<&str>) -> Fixture {
+    let fixture = Fixture::new(name);
+    if let Some(readme) = readme {
+        fixture.write("README.md", readme);
+    }
+    if let Some(toml) = toml {
+        fixture.write("nuc.toml", toml);
+    }
+    empty(&fixture, "start");
+    fixture.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    fixture.git(&["switch", "-q", "-c", "fix/x"]);
+    fixture
+}
+
+/// An empty commit in the fixture with the message given, each `-m` a paragraph.
+fn empty(fixture: &Fixture, message: &str) {
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", message]);
+}
+
+/// The full and the short hash of the revision in the fixture.
+fn hashes(fixture: &Fixture, rev: &str) -> (String, String) {
+    let hash = |args: &[&str]| stdout(&fixture.git(args)).trim().to_owned();
+    (
+        hash(&["rev-parse", rev]),
+        hash(&["rev-parse", "--short", rev]),
+    )
+}
+
+/// The line git hands `pre-push` for a push of the revision to the remote ref.
+fn sending(fixture: &Fixture, rev: &str, remote_ref: &str) -> String {
+    let (object, _) = hashes(fixture, rev);
+    format!("{remote_ref} {object} {remote_ref} {}\n", "0".repeat(40))
+}
+
+/// The output of a push of `HEAD` to the remote ref on the fixture.
+fn push_head(fixture: &Fixture, remote_ref: &str) -> Output {
+    decide_push(fixture, &sending(fixture, "HEAD", remote_ref), &[])
+}
+
+/// Asserts that the output refuses exactly the fixups given, each at the remote ref and named by
+/// its short hash and subject, in the order given, each line ending in the rule's key.
+fn refuses_fixups(output: &Output, remote_ref: &str, fixups: &[(&str, &str)]) {
+    assert_eq!(output.status.code(), Some(1), "{}", both(output));
+    let out = stdout(output);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), fixups.len(), "{out}");
+    for (line, (short, subject)) in lines.iter().zip(fixups) {
+        assert!(
+            line.starts_with(&format!(
+                "{remote_ref}: hook/push-fixups: {short} '{subject}': "
+            )),
+            "{line}"
+        );
+        assert!(line.ends_with(" [hook/push-fixups:fixup]"), "{line}");
+    }
+}
+
+/// Asserts that the output passes the push and prints nothing.
+fn passes(output: &Output, case: &str) {
+    assert_eq!(output.status.code(), Some(0), "{case}: {}", both(output));
+    assert_eq!(stdout(output), "", "{case}");
+}
+
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
+    let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.13.0")), Some(FIXUPS_ON));
+    empty(&fixture, "work");
+    empty(&fixture, "fixup! work");
+    let (_, one) = hashes(&fixture, "HEAD");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&one, "fixup! work")],
+    );
+    empty(&fixture, "squash! work");
+    let (_, two) = hashes(&fixture, "HEAD");
+    empty(&fixture, "amend! work");
+    let (_, three) = hashes(&fixture, "HEAD");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[
+            (&three, "amend! work"),
+            (&two, "squash! work"),
+            (&one, "fixup! work"),
+        ],
+    );
+    // Two refs bound for main, each with its own fixups, the deletion of a third beside them.
+    let input = format!(
+        "{}{}(delete) {} refs/heads/old {}\n",
+        sending(&fixture, "HEAD~2", "refs/heads/docs/y"),
+        sending(&fixture, "HEAD", "refs/heads/fix/x"),
+        "0".repeat(40),
+        hashes(&fixture, "HEAD").0
+    );
+    let output = decide_push(&fixture, &input, &[]);
+    assert_eq!(output.status.code(), Some(1), "{}", both(&output));
+    let out = stdout(&output);
+    assert_eq!(
+        out.matches("refs/heads/docs/y: hook/push-fixups: ").count(),
+        1
+    );
+    assert_eq!(
+        out.matches("refs/heads/fix/x: hook/push-fixups: ").count(),
+        3
+    );
+}
+
+/// The record of green trees does not spare a fixup: the rule refuses before any check.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
+    let fixture = fixup_tree(
+        "hooks-fixups-record",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.commit("fixup! work");
+    let (_, short) = hashes(&fixture, "HEAD");
+    std::fs::write(
+        fixture.root().join(".git/checks-green-trees"),
+        format!("{}\n", head_tree(&fixture)),
+    )
+    .expect("the record is written");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&short, "fixup! work")],
+    );
+    // The same tree without the fixup passes on the record.
+    fixture.git(&["commit", "-q", "--amend", "-m", "work"]);
+    let output = push_head(&fixture, "refs/heads/fix/x");
+    passes(&output, "the record");
+    assert!(
+        stderr(&output).contains("the checks passed on this tree before"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// Through the shim: a real `git push` of the branch is refused, with the key at the end.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
+    let fixture = fixup_tree(
+        "hooks-fixups-shim",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.git(&[
+        "config",
+        "core.hooksPath",
+        &shims().display().to_string().replace('\\', "/"),
+    ]);
+    remote(&fixture);
+    empty(&fixture, "fixup! work");
+    let output = git_hooked(
+        &fixture,
+        Some(&built()),
+        &[],
+        &["push", "-q", "origin", "fix/x"],
+    );
+    assert!(!output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains("'fixup! work': a fixup on a branch bound for main"),
+        "{}",
+        both(&output)
+    );
+    assert!(
+        both(&output).contains(" [hook/push-fixups:fixup]"),
+        "{}",
+        both(&output)
+    );
+    fixture.git(&["switch", "-q", "-c", "ticket/s/01-x"]);
+    let output = git_hooked(
+        &fixture,
+        Some(&built()),
+        &[],
+        &["push", "-q", "origin", "ticket/s/01-x"],
+    );
+    assert!(output.status.success(), "{}", both(&output));
+}
+
+/// A push to a remote other than `origin` is bounded by `origin/main` all the same.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
+    let fixture = fixup_tree(
+        "hooks-fixups-fork",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    empty(&fixture, "fixup! work");
+    let (_, short) = hashes(&fixture, "HEAD");
+    fixture.git(&["update-ref", "refs/remotes/fork/main", "HEAD"]);
+    let input = sending(&fixture, "HEAD", "refs/heads/fix/x");
+    refuses_fixups(
+        &decide_push_to(&fixture, "fork", &input, &[]),
+        "refs/heads/fix/x",
+        &[(&short, "fixup! work")],
+    );
+}
+
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
+    let fixture = fixup_tree(
+        "hooks-fixups-pass",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    empty(&fixture, "work");
+    empty(&fixture, "fixup! work");
+    // main is the push hook/push-to-main refuses, turned off here.
+    for remote_ref in [
+        "refs/heads/ticket/s/01-x",
+        "refs/heads/feat/topic",
+        "refs/heads/main",
+    ] {
+        passes(&push_head(&fixture, remote_ref), remote_ref);
+    }
+    let (object, _) = hashes(&fixture, "HEAD");
+    let deletion = format!("(delete) {} refs/heads/fix/x {object}\n", "0".repeat(40));
+    passes(&decide_push(&fixture, &deletion, &[]), "a deletion");
+    // A fixup origin/main already holds.
+    fixture.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    empty(&fixture, "more work");
+    passes(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "a fixup on origin/main",
+    );
+    for (case, message) in [
+        (
+            "a body that names fixup!",
+            &["work", "folds fixup! in the body"][..],
+        ),
+        ("a subject without the blank", &["fixup!work"]),
+        (
+            "a subject that names it after its start",
+            &["work on fixup! subjects"],
+        ),
+    ] {
+        fixture.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let mut args = vec!["commit", "-q", "--allow-empty"];
+        for paragraph in message {
+            args.extend(["-m", paragraph]);
+        }
+        fixture.git(&args);
+        passes(&push_head(&fixture, "refs/heads/fix/x"), case);
+    }
+}
+
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_count() {
+    let fixture = fixup_tree(
+        "hooks-fixups-bounds",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.git(&["switch", "-q", "main"]);
+    empty(&fixture, "fixup! old");
+    let (_, old) = hashes(&fixture, "HEAD");
+    fixture.git(&["switch", "-q", "fix/x"]);
+    fixture.git(&["reset", "-q", "--hard", "main"]);
+    empty(&fixture, "work");
+    // Each refusal's hint names the bound it rebases onto.
+    let hints = |output: &Output, hint: &str| {
+        for line in stdout(output).lines() {
+            assert!(
+                line.ends_with(&format!(": {hint} [hook/push-fixups:fixup]")),
+                "{line}"
+            );
+        }
+    };
+    // origin/main at start: the fixup main took since is judged.
+    let output = push_head(&fixture, "refs/heads/fix/x");
+    refuses_fixups(&output, "refs/heads/fix/x", &[(&old, "fixup! old")]);
+    hints(&output, "git rebase -i --autosquash origin/main");
+    fixture.git(&["update-ref", "-d", "refs/remotes/origin/main"]);
+    passes(&push_head(&fixture, "refs/heads/fix/x"), "main bounds");
+    empty(&fixture, "fixup! new");
+    let (_, new) = hashes(&fixture, "HEAD");
+    let output = push_head(&fixture, "refs/heads/fix/x");
+    refuses_fixups(&output, "refs/heads/fix/x", &[(&new, "fixup! new")]);
+    hints(&output, "git rebase -i --autosquash main");
+    fixture.git(&["update-ref", "-d", "refs/heads/main"]);
+    let output = push_head(&fixture, "refs/heads/fix/x");
+    refuses_fixups(
+        &output,
+        "refs/heads/fix/x",
+        &[(&new, "fixup! new"), (&old, "fixup! old")],
+    );
+    hints(&output, "git rebase -i --autosquash --root");
+}
+
+/// The release alone decides whether the rule refuses: not on v0.12.3, and on a tree whose
+/// README names none as on the newest release.
+///
+/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off
+#[test]
+fn the_rule_refuses_from_v0_13_0_on_and_where_the_readme_names_no_release() {
+    let readmes = [
+        ("v0.12.3", Some(carrying("v0.12.3")), false),
+        ("v0.13.0", Some(carrying("v0.13.0")), true),
+        ("v0.13.2", Some(carrying("v0.13.2")), true),
+        ("unreleased", Some(carrying("unreleased")), true),
+        ("no line", Some("# X\n".to_owned()), true),
+        (
+            "no release",
+            Some("# X\n\n- **Template release:** -\n".to_owned()),
+            true,
+        ),
+        ("no README", None, true),
+    ];
+    for (case, readme, refuses) in readmes {
+        let fixture = fixup_tree(
+            &format!("hooks-fixups-release-{}", case.replace(' ', "-")),
+            readme.as_deref(),
+            Some(FIXUPS_ON),
+        );
+        empty(&fixture, "fixup! work");
+        let output = push_head(&fixture, "refs/heads/fix/x");
+        if refuses {
+            let (_, short) = hashes(&fixture, "HEAD");
+            refuses_fixups(&output, "refs/heads/fix/x", &[(&short, "fixup! work")]);
+        } else {
+            passes(&output, case);
+        }
+    }
+}
+
+/// Asserts that the push of `fix/x` is not decided for the README, which the hook cannot read,
+/// and that a push with no ref bound for `main` passes, since it reads no README.
+fn readme_not_decided(fixture: &Fixture, case: &str) {
+    empty(fixture, "fixup! work");
+    let output = push_head(fixture, "refs/heads/fix/x");
+    assert_eq!(output.status.code(), Some(2), "{case}: {}", both(&output));
+    assert!(
+        stderr(&output)
+            .contains("hook/push-fixups cannot tell the release the tree carries — not decided"),
+        "{case}: {}",
+        stderr(&output)
+    );
+    assert_eq!(stdout(&output), "", "{case}");
+    passes(&push_head(fixture, "refs/heads/ticket/s/01-x"), case);
+}
+
+/// A README the hook cannot read is not decided where the rule judges a push: one with a NUL
+/// byte here; one whose link leads outside the repository and one it may not read in the Unix
+/// cases.
+///
+/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off, Q-12
+#[test]
+fn a_readme_the_hook_cannot_read_is_not_decided_where_the_rule_judges() {
+    let fixture = fixup_tree(
+        "hooks-fixups-readme-nul",
+        Some("# X\n\0\n- **Template release:** v0.12.3\n"),
+        Some(FIXUPS_ON),
+    );
+    readme_not_decided(&fixture, "a NUL byte");
+}
+
+/// Verifies: API-releases-decided-new-hooks-off, Q-12
+#[cfg(unix)]
+#[test]
+fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
+    let fixture = fixup_tree("hooks-fixups-readme-outside", None, Some(FIXUPS_ON));
+    let outside = fixture.root().with_extension("outside");
+    std::fs::write(&outside, carrying("v0.12.3")).expect("the outside file");
+    std::os::unix::fs::symlink(&outside, fixture.root().join("README.md")).expect("a link");
+    readme_not_decided(&fixture, "a link outside");
+    let _ = std::fs::remove_file(&outside);
+
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = fixup_tree(
+        "hooks-fixups-readme-unreadable",
+        Some(&carrying("v0.12.3")),
+        Some(FIXUPS_ON),
+    );
+    let readme = fixture.root().join("README.md");
+    std::fs::set_permissions(&readme, std::fs::Permissions::from_mode(0o000))
+        .expect("the mode is set");
+    // A user who reads the file all the same, as root does, has no case here.
+    if std::fs::read(&readme).is_err() {
+        readme_not_decided(&fixture, "unreadable");
+    }
+    std::fs::set_permissions(&readme, std::fs::Permissions::from_mode(0o644))
+        .expect("the mode is set back");
+}
+
+/// The rule ships off: a `nuc.toml` that does not list it, and a tree without one, refuse nothing
+/// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on. Off, it reads
+/// nothing for itself: a README it could not read passes as before.
+///
+/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off
+#[test]
+fn the_rule_refuses_only_where_nuc_toml_lists_it() {
+    for (case, toml) in [
+        (
+            "unlisted",
+            Some("minimum = \"0.0.0\"\nrules = [\"hook/push-to-main\"]\n"),
+        ),
+        ("without", None),
+    ] {
+        let fixture = fixup_tree(
+            &format!("hooks-fixups-{case}"),
+            Some(&carrying("v0.13.0")),
+            toml,
+        );
+        empty(&fixture, "fixup! work");
+        passes(&push_head(&fixture, "refs/heads/fix/x"), case);
+        fixture.write("README.md", "# X\n\0\n- **Template release:** v0.13.0\n");
+        passes(&push_head(&fixture, "refs/heads/fix/x"), case);
+        let output = push_head(&fixture, "refs/heads/main");
+        assert_eq!(output.status.code(), Some(1), "{case}: {}", both(&output));
+        assert!(
+            stdout(&output).starts_with("refs/heads/main: hook/push-to-main: "),
+            "{case}: {}",
+            stdout(&output)
+        );
+    }
+}
+
+/// git's subject joins the lines of the first paragraph by a blank.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_first_paragraph_of_fixup_and_rework_on_two_lines_is_a_fixup() {
+    let fixture = fixup_tree(
+        "hooks-fixups-paragraph",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    empty(&fixture, "fixup!\nrework");
+    let (_, short) = hashes(&fixture, "HEAD");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&short, "fixup! rework")],
+    );
+}
+
+/// Asserts that the push is not decided, its message on the standard error.
+fn not_decided(output: &Output, case: &str, message: &str) {
+    assert_eq!(output.status.code(), Some(2), "{case}: {}", both(output));
+    assert!(
+        stderr(output).contains(message) && stderr(output).contains("— not decided"),
+        "{case}: {}",
+        stderr(output)
+    );
+    assert_eq!(stdout(output), "", "{case}");
+}
+
+/// A judged ref whose sent object names no commit the repository has, a missing object or a
+/// blob, whose commits git cannot list, or whose bound names no commit, is not decided, as
+/// `check-fixups.sh` refuses a ref that names no commit. Where the rule judges nothing, nothing is
+/// read and the push passes as before; a push of `main` beside it is refused by its own rule.
+///
+/// Verifies: API-hook-refuses-fixups-for-main, Q-1
+#[test]
+fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
+    let line = |object: &str, branch: &str| {
+        format!(
+            "refs/heads/{branch} {object} refs/heads/{branch} {}\n",
+            "0".repeat(40)
+        )
+    };
+    let missing = "1".repeat(40);
+    let fixture = fixup_tree(
+        "hooks-fixups-missing",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    not_decided(
+        &decide_push(&fixture, &line(&missing, "fix/x"), &[]),
+        "a missing object",
+        &format!("refs/heads/fix/x: {missing} names no commit the repository has"),
+    );
+    let blob = stdout(&fixture.git_with_input(&["hash-object", "-w", "--stdin"], b"x\n"))
+        .trim()
+        .to_owned();
+    not_decided(
+        &decide_push(&fixture, &line(&blob, "fix/x"), &[]),
+        "a blob",
+        &format!("refs/heads/fix/x: {blob} names no commit the repository has"),
+    );
+    // A commit whose parent the repository lacks, which git cannot walk past.
+    let (tree, _) = hashes(&fixture, "HEAD^{tree}");
+    let orphan = format!(
+        "tree {tree}\nparent {missing}\nauthor a <a@b> 0 +0000\ncommitter a <a@b> 0 +0000\n\nwork\n"
+    );
+    let commit = stdout(&fixture.git_with_input(
+        &["hash-object", "-t", "commit", "-w", "--stdin"],
+        orphan.as_bytes(),
+    ))
+    .trim()
+    .to_owned();
+    not_decided(
+        &decide_push(&fixture, &line(&commit, "fix/x"), &[]),
+        "a missing parent",
+        "refs/heads/fix/x: git cannot list the commits it sends",
+    );
+    // An origin/main whose object the repository lacks.
+    let (head, _) = hashes(&fixture, "HEAD");
+    std::fs::write(
+        fixture.root().join(".git/refs/remotes/origin/main"),
+        format!("{missing}\n"),
+    )
+    .expect("the ref is written");
+    not_decided(
+        &decide_push(&fixture, &line(&head, "fix/x"), &[]),
+        "a missing bound",
+        "refs/remotes/origin/main names no commit the repository has",
+    );
+    for (case, readme, branch) in [
+        ("old", carrying("v0.12.3"), "fix/x"),
+        ("ticket", carrying("v0.13.0"), "ticket/s/01-x"),
+    ] {
+        let fixture = fixup_tree(
+            &format!("hooks-fixups-missing-{case}"),
+            Some(&readme),
+            Some(FIXUPS_ON),
+        );
+        passes(&decide_push(&fixture, &line(&missing, branch), &[]), case);
+    }
+    let fixture = fixup_tree(
+        "hooks-fixups-missing-main",
+        Some(&carrying("v0.13.0")),
+        Some("minimum = \"0.0.0\"\nrules = [\"hook/push-to-main\", \"hook/push-fixups\"]\n"),
+    );
+    let (head, _) = hashes(&fixture, "HEAD");
+    let output = decide_push(
+        &fixture,
+        &format!("{}{}", line(&head, "main"), line(&missing, "fix/x")),
+        &[],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", both(&output));
+    assert!(
+        stdout(&output).starts_with("refs/heads/main: hook/push-to-main: "),
+        "{}",
+        stdout(&output)
+    );
+}
+
+/// A subject whose bytes are no UTF-8 is refused like any other, and makes the push not decided
+/// nowhere: git hands it over as UTF-8 as its encoding leads it to, and a byte that would still be
+/// no UTF-8 stands replaced.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
+    let fixture = fixup_tree(
+        "hooks-fixups-bytes",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    let tree = stdout(&fixture.git(&["rev-parse", "HEAD^{tree}"]))
+        .trim()
+        .to_owned();
+    let commit = fixture.git_with_input(&["commit-tree", &tree, "-p", "HEAD"], b"fixup! caf\xe9\n");
+    let commit = stdout(&commit).trim().to_owned();
+    fixture.git(&["reset", "-q", "--hard", &commit]);
+    let (_, short) = hashes(&fixture, "HEAD");
+    let output = push_head(&fixture, "refs/heads/fix/x");
+    assert_eq!(output.status.code(), Some(1), "{}", both(&output));
+    let out = stdout(&output);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(
+        out.starts_with(&format!(
+            "refs/heads/fix/x: hook/push-fixups: {short} 'fixup! caf"
+        )),
+        "{out}"
+    );
+}
+
+/// The repository's own configuration cannot have git hand the subjects over in another
+/// encoding, as UTF-16, which would hide every prefix. Linux only, where git's iconv is known to
+/// write UTF-16.
+///
+/// Verifies: API-hook-refuses-fixups-for-main, Q-1
+#[cfg(target_os = "linux")]
+#[test]
+fn the_subjects_are_read_as_utf8_whatever_encoding_the_repository_asks_for() {
+    let fixture = fixup_tree(
+        "hooks-fixups-encoding",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.git(&["config", "i18n.logOutputEncoding", "UTF-16"]);
+    empty(&fixture, "fixup! work");
+    let (_, short) = hashes(&fixture, "HEAD");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&short, "fixup! work")],
+    );
+}
+
+/// The cases of the template's `check-fixups.txt` of v0.13.0, copied under `tests/passes/` at the
+/// same blob, that judge a pull request into `main`, run as pushes: each history replayed,
+/// `origin/main` at the pull request's base, and its head pushed to the branch checked out.
+///
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
+    // A case the hook decides otherwise, with the reason the ADR gives (§1): a feat/ branch may
+    // carry fixups until its rebuild, so the hook passes its push, and CI fails its pull request.
+    let stands = ["a feat/ branch's pull request into main before its rebuild"];
+    let table = include_str!("passes/check-fixups.txt");
+    let mut run = 0;
+    for line in table.lines() {
+        if line.trim().is_empty() || line.trim_start().starts_with('#') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split(" | ").collect();
+        let [outcome, expected, name, args, history] = fields[..] else {
+            panic!("a case of five fields: {line}");
+        };
+        let args: Vec<&str> = args.split(' ').collect();
+        if args[0] != "main" {
+            continue;
+        }
+        run += 1;
+        let fixture = Fixture::new(&format!("hooks-fixups-case-{run}"));
+        fixture
+            .write("README.md", &carrying("v0.13.0"))
+            .write("nuc.toml", FIXUPS_ON);
+        empty(&fixture, "start");
+        for step in history.split("; ") {
+            let (verb, arg) = step.split_once(' ').unwrap_or((step, ""));
+            match verb {
+                "commit" => empty(&fixture, arg),
+                "body" => {
+                    fixture.git(&[
+                        "commit",
+                        "-q",
+                        "--allow-empty",
+                        "-m",
+                        arg,
+                        "-m",
+                        "folds fixup! in the body",
+                    ]);
+                }
+                "base" | "head" => {
+                    fixture.git(&["tag", verb]);
+                }
+                "branch" => {
+                    fixture.git(&["checkout", "-q", "-b", arg]);
+                }
+                _ => panic!("{name}: a step the table does not define: {step}"),
+            }
+        }
+        // A tag of the history by its full name: git looks a bare name up in `.git/` first, where
+        // a file system that ignores case finds `HEAD` for `head`.
+        let revision = |name: &str| match name {
+            "base" | "head" => format!("refs/tags/{name}"),
+            _ => name.to_owned(),
+        };
+        fixture.git(&["update-ref", "refs/remotes/origin/main", &revision(args[1])]);
+        let branch = stdout(&fixture.git(&["symbolic-ref", "--short", "HEAD"]))
+            .trim()
+            .to_owned();
+        let remote_ref = format!("refs/heads/{branch}");
+        let sent = sending(&fixture, &revision(args[2]), &remote_ref);
+        let output = decide_push(&fixture, &sent, &[]);
+        if stands.contains(&name) {
+            assert_eq!(
+                outcome, "fail",
+                "{name} agrees now: drop it from the cases that stand"
+            );
+            passes(&output, name);
+            continue;
+        }
+        if outcome == "pass" {
+            passes(&output, name);
+            continue;
+        }
+        assert_eq!(output.status.code(), Some(1), "{name}: {}", both(&output));
+        let out = stdout(&output);
+        for subject in expected.split(" @ ").skip(1) {
+            assert!(
+                out.lines()
+                    .any(|line| line.starts_with(&format!("{remote_ref}: "))
+                        && line.contains(&format!("! {subject}': "))
+                        && line.ends_with(" [hook/push-fixups:fixup]")),
+                "{name}: {subject} is not named: {out}"
+            );
+        }
+    }
+    assert_eq!(run, 13, "the cases of a pull request into main");
 }
 
 /// `nuc hook reference-transaction prepared` in the fixture, with the updates given.
@@ -2297,6 +3013,37 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
     fixture
 }
 
+/// `nuc hook` reads the template's runner of v0.13.2, with its range arrays and its host loop,
+/// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
+/// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
+/// 0, as for any list it reads.
+/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+#[test]
+fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
+    let runner = support::gate::runner_copy("check-all.v0-13-2");
+    let fixture = labelled("hooks-label-v0-13-2", Some(&runner));
+    support::gate::host_library(&fixture);
+    // An unreadable runner answered 4 as well; the run of --only and the runner without the
+    // label below are what tell that the hook reads it.
+    assert_eq!(decide(&fixture).status.code(), Some(4));
+    let output = fixture.nuc(&["gate", "--only", "Documentation consistency"]);
+    let out = stderr(&output);
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert!(
+        out.starts_with("ok: Documentation consistency (")
+            && out.contains(" — docs output for the test\n"),
+        "{out}"
+    );
+
+    let without: String = runner
+        .lines()
+        .filter(|line| !line.contains("\"Documentation consistency\""))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let fixture = labelled("hooks-label-v0-13-2-without", Some(&without));
+    assert_eq!(docs_answers(&fixture), (Some(0), Some(0)));
+}
+
 /// The shims run the documentation check by its label, so `nuc hook pre-commit` answers 0 in place
 /// of 4, and `nuc hook pre-merge-commit` 0 in place of 3, where the runner's list lacks the label
 /// `Documentation consistency`, byte for byte, or the runner is missing or no file. A runner it
@@ -2385,7 +3132,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-runs-gate, API-gate-runs-check-all-list, G-11, Q-4
+/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

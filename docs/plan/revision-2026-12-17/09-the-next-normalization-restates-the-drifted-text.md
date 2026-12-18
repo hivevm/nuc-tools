@@ -1,0 +1,80 @@
+# Ticket: The next normalization restates the drifted text of the record
+
+## What to build
+
+Accepted ADRs carry text that no longer says what the system does or what the record decides. An
+accepted ADR changes only through a successor or a normalization
+(NUC-decisions-are-proposed-then-accepted §6), and `scripts/check-adr-text.sh` refuses any other
+change. This ticket gathers each such text in one place, so that the next normalization the human
+orders, or a successor, restates it. It is worked with the `normalize` skill, on the human's
+instruction alone; until then, the ticket waits.
+
+The texts:
+
+- From the backlog entry this ticket replaces, of 2026-12-15:
+  - SEC-gate-runs-declared-commands, clause 7: a sentence calls SEC-gates-switch-per-check "its
+    proposed successor", which names the wrong ADR;
+  - SEC-gate-runs-declared-commands, the paragraph after clause 7: it calls an ADR "proposed" that
+    is accepted now;
+  - SEC-gate-runs-declared-commands, *Sources*: the line says it was consulted from memory. A check
+    against the projects' documentation found that pre-commit runs a hook's `entry` and `args` as an
+    argument vector without a shell (<https://pre-commit.com/#creating-new-hooks>, `hook_cmd` in
+    `pre_commit/lang_base.py`), and that lefthook runs a command's `run` through `sh`
+    (<https://lefthook.dev/configuration/run/>), prior art for the alternative the ADR rejects;
+    the decision rests on Q-7 and stands;
+  - API-hook-contract-runs-gate cites pre-commit and lefthook from memory as well, unverified.
+- From `nuc-v0-13`:
+  - API-command-line-declares-checks, its clause on `nuc measure`: it says that "a breakdown or a
+    draft it is asked for" stands before the last line `tokens <n>`, and does not name the split
+    of `--split`, which ticket 20 added before that line. The hand-off of ticket 20 left it to the
+    maintainer;
+  - accepted ADRs name, in their *Decision* or *Consequences*, an ADR superseded on 2026-12-17
+    as the one that decides:
+    - API-gate-runs-check-all-list gave way to API-gate-reads-closed-runner-forms;
+    - API-sensor-cores-ask-the-shell gave way to API-sensors-ported-while-git-only;
+    - API-releases-decided-from-v0-11 gave way to API-releases-decided-new-hooks-off.
+
+    The lines of their accepted text, which no change moves:
+    - API-command-line-declares-checks, lines 97 and 103 (*Decision*);
+    - API-hook-contract-runs-gate, lines 179 and 204 (*Decision*) and 285 (*Consequences*);
+    - ARCH-rules-hooks-plans-with-findings, line 134 (*Decision*);
+    - SEC-gates-switch-per-check, lines 61 and 64 (*Decision*);
+    - TEST-parity-corpus-from-v0-11, line 93 (*Decision*);
+    - API-sensors-ported-while-git-only, line 131 (*Decision*).
+
+    A citation in a *Context* or among the *Alternatives* tells the history and stays as text.
+
+The normalization restates each clause as the system and the record now stand. The map of its
+commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above
+are the ones a reader checks after it, not the whole of its work.
+
+## Acceptance criteria
+
+- [ ] Given the normalization the human orders, when it restates the ADRs above, then each text of
+  this ticket reads as the system and the record stand, and the hand-off names each.
+- [ ] Given the restated SEC-gate-runs-declared-commands and API-hook-contract-runs-gate, when a
+  reader reads their *Sources*, then each cited project is linked, and no line says it was
+  consulted from memory.
+- [ ] Given the restated API-command-line-declares-checks, when a reader reads its clause on `nuc
+  measure`, then it names the split of the tokens and where it stands.
+- [ ] Given the normalization's commit, when `scripts/check-adr-text.sh` runs, then it passes by
+  the commit's `ADR map:` line.
+
+## Read first
+
+- Touches: `docs/adr/SEC-gate-runs-declared-commands.md`,
+  `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-declares-checks.md`,
+  `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
+  `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
+  and what the normalization renames
+- The skill `normalize`; NUC-decisions-are-proposed-then-accepted §6 and §8
+- `docs/CONVENTIONS.md`: *A commit that restates accepted ADRs carries its map*
+
+## Blocked by
+
+- None (can start immediately)
+
+## Mode
+
+with the human: a normalization runs only on the human's instruction
+(NUC-decisions-are-proposed-then-accepted §8), and the human accepts each restated ADR.

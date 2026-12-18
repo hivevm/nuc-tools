@@ -1,10 +1,13 @@
 //! The rules: one module each, with one rule ID, unique across the crate (G-6,
-//! ARCH-rules-hooks-and-command-plans). A rule is a pure function from the [`Inputs`] the shell
+//! ARCH-rules-hooks-plans-with-findings). A rule is a pure function from the [`Inputs`] the shell
 //! gathered to its outcome: its findings, a refusal of its own, and notes for the summary.
 
 use crate::config::Version;
 use crate::finding::Finding;
 
+pub mod boundary_core;
+pub mod budget_list;
+pub mod budget_size;
 pub mod checks_declared;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
@@ -22,6 +25,7 @@ pub mod docs_adr_refs;
 pub mod docs_adr_supersessions;
 pub mod docs_base_blobs;
 pub mod docs_check_lists;
+pub mod docs_check_tables;
 pub mod docs_inherited_adrs;
 pub mod docs_links;
 pub mod docs_no_draft_on_main;
@@ -32,6 +36,9 @@ pub mod docs_section_refs;
 pub mod docs_skill_pointers;
 pub mod docs_template_identity;
 pub mod docs_template_release;
+pub mod github_check_lists;
+pub mod github_opens_no_issue;
+pub mod github_template_identity;
 pub mod hooks_pin;
 pub mod hooks_toml;
 pub mod shell_mode;
@@ -65,7 +72,9 @@ pub struct Inputs {
     /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
     pub release: Option<Version>,
     /// The files of the check lists.
-    pub check_lists: docs_check_lists::CheckLists,
+    pub check_lists: crate::check_lists::CheckLists,
+    /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
+    pub check_tables: docs_check_tables::Checks,
     /// What the paths of the Project Layout name, and the top-level parts of the tree.
     pub layout: docs_project_layout::Layout,
     /// The skills and their pointers.
@@ -74,8 +83,7 @@ pub struct Inputs {
     pub setup_file: bool,
     /// The files check 13 reads for the template's placeholders, by path, each that is a file.
     pub identity: std::collections::BTreeMap<String, Vec<u8>>,
-    /// The Markdown files with a line over 100 bytes that git's attributes mark
-    /// `linguist-generated`, as `set` or `true`.
+    /// The text files that git's attributes mark `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
@@ -105,6 +113,12 @@ pub struct Inputs {
     pub toml: Option<crate::config::Config>,
     /// The Dev Container's files, as `scripts/check-devcontainer.sh` reads them.
     pub devcontainer: crate::devcontainer::Devcontainer,
+    /// The list of the budget and the items of the rule text, as `scripts/check-budget.sh` reads
+    /// them.
+    pub budget: crate::budget::Budget,
+    /// The core scripts by their paths, each with its bytes, as `scripts/check-boundary.sh` lists
+    /// and reads them.
+    pub core_scripts: Vec<(String, Vec<u8>)>,
 }
 
 pub use crate::bash::read_lines;
@@ -118,14 +132,60 @@ impl Inputs {
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did (API-releases-decided-from-v0-11).
-pub const RELEASES: &[Version] = &[Version(0, 11, 0), HOOK_PINS];
+/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did
+/// (API-releases-decided-new-hooks-off).
+pub const RELEASES: &[Version] = &[
+    Version(0, 11, 0),
+    HOOK_PINS,
+    ONE_LINE_STEPS,
+    CHECK_TABLES,
+    HOST_ADAPTERS,
+    CORE_NEEDS_NO_HOST,
+];
+
+/// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
+/// the gate decide no tree before it (API-releases-decided-new-hooks-off §5).
+pub const EARLIEST: Version = RELEASES[0];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
 /// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
 /// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and
 /// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
 pub const HOOK_PINS: Version = Version(0, 12, 0);
+
+/// The release from which `docs/check-lists` counts a step as running a script only on a one-line
+/// `run: bash scripts/<name>.sh`, and says so in the findings `inline`, `extra`, and `orphan`.
+pub const ONE_LINE_STEPS: Version = Version(0, 12, 2);
+
+/// The release from which every check of `scripts/` whose text holds a rule key has a table of its
+/// cases that its self-test reads (`docs/check-tables`), a citation of a superseded or rejected ADR
+/// outside the record names its successor (`docs/adr-refs`), and `and` joins the identifiers of a
+/// `Verifies:` marker, which stands on one line (`traceability/citations`, `traceability/coverage`,
+/// and `traceability/sensor-tests`).
+pub const CHECK_TABLES: Version = Version(0, 13, 0);
+
+/// The release from which a host's adapter holds its scripts in a subdirectory of `scripts/host/`,
+/// whose checks `docs/check-tables` holds as those of `scripts/`, and which the runner finds by
+/// their names (`docs/check-lists`), and whose scripts the rules hold as those of `scripts/`: a
+/// sensor has its self-test beside it (`traceability/sensor-tests`), and a script its executable
+/// bit (`shell/mode`). The adapter's check reads its CI, its required checks, and its files under
+/// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
+/// longer read.
+pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
+
+/// The release from which the template's `scripts/check-budget.sh` holds the words of its rule
+/// text to the counts `scripts/budget.txt` records (`budget/list`, `budget/size`): the release of
+/// [`HOST_ADAPTERS`], which [`RELEASES`] names once.
+pub const RULE_TEXT_BUDGET: Version = HOST_ADAPTERS;
+
+/// The release from which the template's `scripts/check-boundary.sh` holds the core scripts apart
+/// from the host (`boundary/core`): the release of [`HOST_ADAPTERS`], which [`RELEASES`] names
+/// once.
+pub const CORE_BOUNDARY: Version = HOST_ADAPTERS;
+
+/// The release from which the finding `cli` of `boundary/core` says that a core script needs no
+/// host, where v0.13.1 says that it needs git and bash only.
+pub const CORE_NEEDS_NO_HOST: Version = Version(0, 13, 2);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,8 +211,12 @@ pub enum Input {
     Agents,
     /// The template release `README.md` names, which the shell refuses when it cannot place it.
     Release,
-    /// The workflows, `scripts/check-all.sh`, and the scripts under `scripts/`.
+    /// The workflows, `scripts/check-all.sh`, the scripts under `scripts/`, and from v0.13.1 on
+    /// those of each host's subdirectory with their headers.
     CheckLists,
+    /// The checks of `scripts/` and of each subdirectory of `scripts/host/`, the tables under
+    /// their `fixtures/`, and their self-tests.
+    CheckTables,
     /// The paths of the Project Layout, in `CONTRIBUTING.md`, tested, and the tracked top-level
     /// parts.
     Layout,
@@ -162,7 +226,7 @@ pub enum Input {
     SetupFile,
     /// The files the template's placeholders stand in.
     Identity,
-    /// The Markdown files git's attributes mark generated.
+    /// The text files git's attributes mark generated.
     Generated,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
@@ -190,6 +254,11 @@ pub enum Input {
     Devcontainer,
     /// `.devcontainer/devcontainer-lock.json`.
     DevcontainerLock,
+    /// From v0.13.1 on, `scripts/budget.txt` and the items of the rule text the budget check
+    /// counts.
+    Budget,
+    /// From v0.13.1 on, the core scripts the boundary check reads, with their bytes.
+    CoreScripts,
     /// Whether `.vscode/` is a directory, and `.vscode/settings.json`.
     VscodeSettings,
 }
@@ -208,7 +277,7 @@ pub struct Rule {
 
 /// What a rule returns: its findings; a refusal of its own, the reason it cannot decide the tree
 /// as its bash check would; and notes for the summary of the run, which are no findings
-/// (ARCH-rules-hooks-and-command-plans).
+/// (ARCH-rules-hooks-plans-with-findings).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub findings: Vec<Finding>,
@@ -267,6 +336,7 @@ pub const ALL: &[Rule] = &[
     docs_links::RULE,
     docs_section_refs::RULE,
     docs_check_lists::RULE,
+    docs_check_tables::RULE,
     docs_project_layout::RULE,
     docs_skill_pointers::RULE,
     docs_inherited_adrs::RULE,
@@ -276,6 +346,9 @@ pub const ALL: &[Rule] = &[
     docs_no_draft_on_main::RULE,
     docs_opens_no_issue::RULE,
     docs_template_release::RULE,
+    github_check_lists::RULE,
+    github_template_identity::RULE,
+    github_opens_no_issue::RULE,
     devcontainer_definition::RULE,
     devcontainer_socket::RULE,
     devcontainer_lock::RULE,
@@ -290,6 +363,9 @@ pub const ALL: &[Rule] = &[
     traceability_citations::RULE,
     traceability_coverage::RULE,
     traceability_sensor_tests::RULE,
+    budget_list::RULE,
+    budget_size::RULE,
+    boundary_core::RULE,
     checks_declared::RULE,
 ];
 

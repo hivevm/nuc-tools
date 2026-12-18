@@ -3,7 +3,7 @@
 //! project.
 //! The bash of v0.9.0 dropped the check with the numbered record, so the rule reports nothing on
 //! every release `nuc` decides; its ID stays known, since the `nuc.toml` of template release
-//! v0.12.0 lists it (API-releases-decided-from-v0-11).
+//! v0.12.0 lists it (API-releases-decided-new-hooks-off).
 
 use super::{Outcome, Rule};
 

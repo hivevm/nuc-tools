@@ -36,6 +36,7 @@
 # check-docs.sh, check 5: the ADR references.
 ^[^:]+:[0-9]+: reference '.*' matches no ADR file in docs/adr/$	docs/adr-refs	line
 ^[^ :]+: Applies to names the rule '[^']+' of scripts/check-docs\.sh, which its header does not list$	docs/adr-refs	line
+^[^:]+:[0-9]+: cites '[^']+', which is (superseded by [^ ]+ — cite the successor on this line|rejected — cite the decision in force instead)(; only a human lands a change of docs/SPECIFICATION\.md)? \(NUC-adrs-are-named-by-category §6\)$	docs/adr-refs	line
 
 # check-docs.sh, check 6: a link citing an ADR points at its file.
 ^[^:]+: link '.*' cites [A-Z]+-.* but points at '.*'$	docs/adr-link-targets	-
@@ -63,14 +64,21 @@
 # check-docs.sh, check 9: the check lists.
 ^[^:]+: not found — the check lists cannot be compared$	docs/check-lists	-
 ^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	docs/check-lists	-
-^[^:]+: job '[^']*' runs no script under scripts/ — the local gate cannot run what it does$	docs/check-lists	-
+^[^:]+: job '[^']*' runs no script under scripts/( on a one-line 'run: bash scripts/<name>\.sh' step)? — the local gate cannot run what it does$	docs/check-lists	-
 ^\.github/workflows/checks\.yml: no jobs found under 'jobs:'	docs/check-lists	-
 ^scripts/check-all\.sh: no 'run <label> <script>' invocations found	docs/check-lists	-
-^scripts/check-all\.sh: (does not run|runs) '.*', which (a workflow runs|no job of a workflow runs) — CI and the local gate disagree$	docs/check-lists	-
-^scripts/[^:]+: no workflow and not scripts/check-all\.sh runs it	docs/check-lists	-
+^scripts/check-all\.sh: (does not run|runs) '.*', which (a workflow runs|no job of a workflow runs( on a one-line 'run: bash' step)?) — CI and the local gate disagree$	docs/check-lists	-
+^scripts/[^:]+: no workflow (and not scripts/check-all\.sh runs it|runs it on a one-line 'run: bash' step, and scripts/check-all\.sh does not)	docs/check-lists	-
+^scripts/[^:]+: scripts/check-all\.sh does not (run it — add a 'run' line|find it — name it test-, check-, or sensor-\*\.sh)	docs/check-lists	-
 ^CONTRIBUTING\.md: no job names between the 'required-checks' markers	docs/check-lists	-
 ^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	docs/check-lists	-
 ^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	docs/check-lists	-
+
+# check-docs.sh of v0.13.0 on: the tables of the checks' cases, of scripts/ and, from v0.13.1 on,
+# of each host's adapter under scripts/host/.
+^[^ :]+: no table [^ ]+ or [^ ]+ holds its cases — 	docs/check-tables	-
+^[^ :]+: has a table, but no self-test [^ ]+ reads it$	docs/check-tables	-
+^[^ :]+: names no table of [^ ]+, .+, on a line that is no comment — 	docs/check-tables	-
 
 # check-docs.sh, check 10: the Project Layout.
 ^CONTRIBUTING\.md: not found — the Project Layout block cannot be checked$	docs/project-layout	-
@@ -102,6 +110,7 @@
 
 # check-traceability.sh, part 3: the citations of the markers.
 ^.+:[0-9]+: cites '[^']+', which (does not exist in docs/adr/|is superseded or rejected — |is not a criterion of docs/SPECIFICATION\.md|is no identifier: )	traceability/citations	line
+^.+:[0-9]+: a marker split over two lines, whose next line's identifiers it does not cite — 	traceability/citations	line
 
 # check-traceability.sh, parts 2 and 4: the coverage of the accepted ADRs.
 ^docs/adr/.+: 'Not mechanically decidable' declared without a reason — 	traceability/coverage	-
@@ -170,3 +179,34 @@
 ^\.devcontainer/devcontainer\.json: workspaceMount does not target 	devcontainer/mount-path	-
 ^\.devcontainer/devcontainer\.json: adds no Feature 'ghcr\.io/hivevm/features/nuc' — 	devcontainer/nuc	-
 ^\.devcontainer/devcontainer\.json: postStartCommand does not run 'git config 	devcontainer/git-settings	-
+
+# check-budget.sh, from v0.13.1 on: the list of the counts of the rule text, and each count. The
+# list's findings name its line where they name one.
+^scripts/budget\.txt: not found — it holds one line '<count> <item>' per item of the rule text \(	budget/list	line
+^scripts/budget\.txt:[0-9]+: '.*' is no line '<count> <item>'$	budget/list	line
+^scripts/budget\.txt:[0-9]+: names .*, which is no item of the rule text — remove the line$	budget/list	line
+^[^ ]+: no line in scripts/budget\.txt — add '[0-9]+ [^ ]+', and name it in the hand-off$	budget/list	line
+^[^ ]+: [0-9]+ words over its line of [0-9]+ — a rise is the human's to accept: raise the line in scripts/budget\.txt and name it in the hand-off \(	budget/size	-
+^[^ ]+: [0-9]+ words under its line of [0-9]+ — record the cut: lower the line in scripts/budget\.txt to [0-9]+$	budget/size	-
+
+# check-boundary.sh, from v0.13.1 on: a code line of a core script calls the host's CLI or names
+# the adapter's directory, each finding with its line. The message of the call is worded as
+# v0.13.1 or as v0.13.2 words it.
+^[^:]+:[0-9]+: calls gh, the host's CLI — a core script needs (git and bash only|no host); the call belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
+^[^:]+:[0-9]+: names the adapter's directory \.github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
+
+# check-github.sh of the GitHub adapter, from v0.13.1 on: the rules that moved out of check-docs.sh
+# with the files under .github/. Most of their messages are worded as the documentation rules
+# worded them before v0.13.1, whose rows come first; the key of a bash message chooses its row.
+^[^:]+: not found — the check lists cannot be compared$	github/check-lists	-
+^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	github/check-lists	-
+^[^:]+: job '[^']*' does not call scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh' step — the local gate cannot run what it does$	github/check-lists	-
+^[^:]+: job '[^']*' runs .* itself — a gate job calls scripts/check-all\.sh, which runs it$	github/check-lists	-
+^\.github/workflows/checks\.yml: no jobs found under 'jobs:'	github/check-lists	-
+^scripts/check-all\.sh: does not run '.*', which a workflow that is no gate runs — CI and the local gate disagree$	github/check-lists	-
+^CONTRIBUTING\.md: no job names between the 'required-checks' markers	github/check-lists	-
+^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	github/check-lists	-
+^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	github/check-lists	-
+^\.github/CODEOWNERS: (no active rule|the instruction to add a code owner is still there)	github/template-identity	-
+^\.github/ISSUE_TEMPLATE/template-finding\.md: the template's form for findings about itself is still here; 	github/template-identity	-
+^[^:]+:[0-9]+: opens an issue on its own \((cli|api|graphql|http|script)\) — 	github/opens-no-issue	line
