@@ -372,6 +372,8 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
 7. Make the pull request ready. First rebuild the branch on `main` as one commit per topic:
    `git fetch origin`, then `git rebase -i --autosquash origin/main`, or a form of step 4 without
    an editor. A topic that changes ADRs carries them in a commit of ADRs only, before its code.
+   An acceptance that moves the citations of the ADRs it supersedes stays one commit with its
+   flip, as section 5 of the `propose-adr` skill asks.
    Each topic's message names the work it folds, such as the tickets and the reviewed branches.
    [`scripts/ready-for-main.sh`](scripts/ready-for-main.sh) then refuses a fixup the rework left,
    and rebases the branch onto the remote's `main` where it lacks it. The rebuild is a rework, so

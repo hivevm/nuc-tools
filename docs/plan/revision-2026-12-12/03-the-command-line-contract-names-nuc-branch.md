@@ -25,9 +25,9 @@ and `sign`, and the transport's refusals (#138) end in `[branch/<name>:transport
 
 Two accepted ADRs now say different things about one command. The hand-off of #134 raised the
 question under *Unsure*. A superseding ADR of API-command-line-declares-checks adds a clause for
-`nuc branch`, as API-command-line-with-sense itself added one for `nuc sense` when it superseded
-API-command-line-with-measure. The session runs the `propose-adr` skill, whose second step asks the
-human; this revision could not.
+`nuc branch`, as `API-command-line-with-sense` itself added one for `nuc sense` when it superseded
+`API-command-line-with-measure`. The session runs the `propose-adr` skill, whose second step asks
+the human; this revision could not.
 
 ## Acceptance criteria
 
@@ -45,7 +45,7 @@ human; this revision could not.
 
 - Touches: `docs/adr/`, `docs/adr/README.md`, `tests/contract.rs`
 - API-command-line-declares-checks (in full), API-branch-commands-keep-remote-hooks (*Decision*,
-  *Output and exit*), API-command-line-with-measure (how the last supersession was cut)
+  *Output and exit*), `API-command-line-with-measure` (how the last supersession was cut)
 - The `propose-adr` skill
 
 ## Blocked by

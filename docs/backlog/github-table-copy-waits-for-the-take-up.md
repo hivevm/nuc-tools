@@ -5,9 +5,9 @@ the template's table `scripts/host/github/fixtures/check-github.txt` under `test
 in `tests/tables.blobs`, which `tests/tables.rs` runs against the rules `github/check-lists`,
 `github/template-identity`, and `github/opens-no-issue`. Its criterion "Given the copy of
 `check-github.txt`, when `tests/tables.rs` runs, then every case agrees or is listed with its
-reason" stays open. So does, for these three rules, the testing decision of the spec
-`docs/plan/nuc-v0-13/spec.md`: a copy of the template's table at v0.13.2 for every rule `nuc`
-ports.
+reason" stays open. So does, for these three rules, what TEST-template-tables-alone asks and the
+spec `nuc-v0-13`, closed on 2026-12-17, planned: a copy of the template's table at v0.13.2 for
+every rule `nuc` ports.
 
 The copy's third line cites the template's ADR on the host adapter, which arrives with template
 release v0.13.1, and this repository's record does not hold it yet. So `docs/adr-refs` reports the

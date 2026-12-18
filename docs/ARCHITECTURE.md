@@ -6,7 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-15, due after 50 changes. The revision that took the count
+> **Last design revision:** 2026-12-17, due after 50 changes. The revision that took the count
 > moves the date; the number is this project's to set; a sensor counts the changes outside
 > `docs/` since the commit that set the date and says when the next is due
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
@@ -72,11 +72,13 @@ golden path and the test pattern an agent copies from are named here.
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
   through `src/glob.rs`. A rule whose bash check changed from v0.11.0 on reads the release the
-  tree carries and checks as that release does: `hooks/pin`, `hooks/toml`, and `devcontainer/nuc`,
-  each at v0.12.0. Every other rule checks every release `nuc` decides alike and reads no release
-  (API-releases-decided-new-hooks-off). The three rules the numbered record retired,
-  `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read nothing and
-  report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
+  tree carries and checks as that release does. Each release at which a check changed is a
+  constant beside `rules::RELEASES`, named for what changed there, and the row of each rule in
+  `tests/parity/releases.tsv` names the releases at which its check changed. A rule a release
+  brings reports nothing on a tree before it. Every other rule checks every release `nuc` decides
+  alike and reads no release (API-releases-decided-new-hooks-off). The three rules the numbered
+  record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read
+  nothing and report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
   (API-releases-decided-new-hooks-off). The releases the rules check by stand in `src/rules/mod.rs`,
   `rules::RELEASES`. Of the hooks, only `hook/push-fixups` reads the release.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
@@ -87,7 +89,8 @@ golden path and the test pattern an agent copies from are named here.
   `github/opens-no-issue`, read from v0.13.1 on what the documentation rules `docs/check-lists`,
   `docs/template-identity`, and `docs/opens-no-issue` read before it, and share each reading with
   its documentation rule beside them, so that no rule module calls another: the check lists, the
-  workflows' jobs, the runner's lines, and the required checks in `src/check_lists.rs`; the code
+  lines of the workflows' jobs, the runner's lines, and the required checks in
+  `src/check_lists.rs`, while each rule keeps its own loop over the jobs; the code
   owners and the issue template of findings in `src/identity.rs`; and the forms of a command that
   opens an issue in `src/issue.rs`, beside the template's `issue.sh`.
   The rules `docs/check-lists` and `github/check-lists` share with `nuc gate` the reading of which
@@ -151,12 +154,12 @@ golden path and the test pattern an agent copies from are named here.
   answers that the documentation check runs only where `hook::lists_docs` finds the label on a
   line of the runner's list, which `shell::hook` reads through the `Tree`. Each refusal of a shim's
   own ends in its key, `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The ten rules that port a
-  bash hook decide every release from v0.11.0 on alike, and a tree of an earlier release is decided
-  as v0.11.0. `hook/push-fixups`, added later, refuses only on a tree `hook::decided_as` decides as
-  v0.13.0 or later, the newest release where the README names none; `hook::pre_push` decides the
-  release and the refs it judges from the values the shell reads, and the rule shares
-  `branch::ready::is_fixup` with `nuc branch ready`
+  ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The rules of `hook::ALL`
+  that port a bash hook decide every release from `rules::EARLIEST` on alike, and a tree of an
+  earlier release is decided as that one. `hook/push-fixups`, added later, refuses only on a tree
+  `hook::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the README
+  names none; `hook::pre_push` decides the release and the refs it judges from the values the
+  shell reads, and the rule shares `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-refuses-fixups-for-main](adr/API-hook-refuses-fixups-for-main.md)). A hook's
   function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
@@ -247,9 +250,9 @@ golden path and the test pattern an agent copies from are named here.
   `change::merged_handoff` finds the hand-off commit of the branch a merge merged, for
   work-measures and release-notes. `shell::sense` reads `nuc.toml` as
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
-  and writes the report. A tree before v0.11.0, the earliest release `nuc` decides, is not decided;
-  every sensor reports alike from it on but plain-rules, which reads an ADR identifier as one token
-  from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
+  and writes the report. A tree before `rules::EARLIEST`, the earliest release `nuc` decides, is not
+  decided; every sensor reports alike from it on but plain-rules, which reads an ADR identifier as
+  one token from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
   binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
   *Applies to* by its words from v0.13.1
   ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)).
@@ -342,9 +345,8 @@ golden path and the test pattern an agent copies from are named here.
   place, as one past the range of a version, places no check. Either runs in-process only where the
   tree's script, each library under `scripts/lib/` the template's script of that release sources,
   and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
-  template's blob of that release, of the list `src/gate.blobs`, from v0.11.0 to v0.13.2. That list
-  names the libraries of each script itself, and `scripts/check-parity.sh` holds it to the
-  template's tags.
+  template's blob of that release, of the list `src/gate.blobs`. That list names the libraries of
+  each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
