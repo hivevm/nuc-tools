@@ -499,9 +499,15 @@ golden path and the test pattern an agent copies from are named here.
     - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
     - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version
       of no plain form `X.Y.Z`, or locks older than that `minimum`.
-  - `scripts/check-adr-text.sh` fails on a commit that changes a project ADR, accepted at its
-    parent or flipped to accepted, beyond its Status and Date lines, unless the commit message
-    carries an `ADR map:` line. The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
+  - `scripts/check-adr-text.sh` fails on each of these, in a commit whose message carries no
+    `ADR map:` line:
+    - a change to a project ADR, accepted at its parent or flipped to accepted, beyond its Status
+      and Date lines;
+    - a line added to a project ADR whose sentence names another ADR as `proposed` or `accepted`,
+      by its identifier, a link, or as "the proposed ADR", a status the text cannot follow once
+      accepted.
+
+    The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
 
   A sensor is this project's own too: `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none

@@ -5,9 +5,11 @@
 # Each case builds a git repository under a temporary directory: main with a proposed, an accepted,
 # and a NUC- ADR, and a branch with the commits of the case. It runs the check with the branch's
 # base and asserts the exit code and, for a failing case, the commit, the ADR, the line, and the
-# key of the finding.
+# key of the finding. The cases of the status a line names of another ADR stand in
+# scripts/fixtures/check-adr-text.txt, which says its format, so that a port of the check is held to
+# them.
 #
-# Inputs: scripts/check-adr-text.sh scripts/lib/
+# Inputs: scripts/check-adr-text.sh scripts/lib/ scripts/fixtures/check-adr-text.txt
 #
 # Usage:
 #     scripts/test-check-adr-text.sh
@@ -154,5 +156,47 @@ expect "no main to compare with" 0 "nothing to compare"
 out="$(bash "$CHECK" --root "$work/body" main HEAD extra 2>&1)"
 code=$?
 expect "a third argument" 2 "unknown argument"
+
+# --- the status a line names of another ADR, cases read from the fixture table ---------------
+
+TABLE="$ROOT/scripts/fixtures/check-adr-text.txt"
+
+# table_cases — run each case of the table against $CHECK.
+table_cases() {
+  local n=0 line want needle name tree s op path at text d message
+  while IFS= read -r line; do
+    table_row "$line" "^(pass|fail) \\| " || continue
+    n=$((n + 1))
+    line="$(table_hyphens "$line")"
+    IFS=$'\x1f' read -r want needle name tree <<< "${line// | /$'\x1f'}"
+    d="$(repo "table-$n")"
+    message="A case of the table"
+    while IFS= read -r s; do
+      [[ -n "$s" ]] || continue
+      read -r op path at _ <<< "$s"
+      case "$op" in
+        edit)
+          text="${s#edit "$path" "$at" }"
+          awk -v n="$at" -v text="${text//\\n/$'\n'}" 'NR == n { print text; next } { print }' \
+            "$d/$path" > "$d/$path.new" && mv "$d/$path.new" "$d/$path" ;;
+        merged) commit "$d" "The record before the case"; g "$d" branch -q -f main HEAD ;;
+        commit) commit "$d" "$message" ;;
+        adr) adr '🟡 proposed' > "$d/$path" ;;
+        rm) rm "$d/$path" ;;
+        map) message="$message"$'\n\nADR map:\n\nAPI-proposed API-proposed' ;;
+        *) echo "fixture table: unknown step '$op'" >&2; exit 1 ;;
+      esac
+    done <<< "${tree//; /$'\n'}"
+    commit "$d" "$message"
+    run_check "$d"
+    # The template's reader of a field takes an area of letters alone: 'adr-text' reads as one.
+    needle="${needle//<commit>/$(g "$d" rev-parse --short HEAD)}"
+    table_case "$name" "$want" "${needle//adr-text\//adrtext/}" "$code" "${out//adr-text\//adrtext/}"
+    [[ "$want" == pass ]] || check "$name: the key as the table writes it" \
+      grep -qF "[${needle%% @ *}]" <<< "$out"
+  done < "$TABLE"
+  ((n > 0)) || { echo "FAIL: no case read from $TABLE" >&2; failed=$((failed + 1)); }
+}
+table_cases
 
 summary "Accepted ADR text check self-test"

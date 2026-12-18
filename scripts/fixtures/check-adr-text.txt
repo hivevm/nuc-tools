@@ -1,0 +1,86 @@
+# Cases of the part of scripts/check-adr-text.sh that reads the status a line of a project ADR
+# names of another ADR, read by scripts/test-check-adr-text.sh. The other cases of the check stand
+# in its self-test.
+#
+# One case per line, four fields separated by ' | ':
+#
+#   <pass or fail> | <what the output holds, or -> | <name> | <tree>
+#
+# A run exits 0 for pass and 1 for fail. The second field is '<key>', then ' @ <subject>' for each
+# datum the line names: the commit, then the ADR and the line, as '<file>:<line>'. '<commit>' stands
+# for the short hash of the case's last commit. A line of the output ends in '[<key>]', the rule and a
+# reason word, and holds each subject, in that order and with no ASCII letter, digit, hyphen, or
+# underscore beside it; the rest of its wording is free. A line that starts with '#' is a comment,
+# not a case. A field may start with '!': it then holds where no line that ends in '[<key>]' holds
+# the subjects in their order.
+#
+# The tree is a list of steps separated by '; ' applied in order to a repository whose main holds
+# three ADRs, and then committed on a branch off main, the case's last commit. Each ADR has a title
+# on line 1, its Status on line 3, a Date on line 4, '## Decision' on line 6, and two lines of prose
+# on lines 8 and 9, 'We will do it.' and 'And so on.':
+#
+#   docs/adr/API:proposed.md    🟡 proposed
+#   docs/adr/API:accepted.md    🟢 accepted
+#   docs/adr/NUC:base.md        🟢 accepted
+#
+# The steps:
+#
+#   edit <path> <n> <text>    line n of the ADR replaced by the text, each '\n' a line break
+#   merged                    the steps so far committed on the branch and main moved to it, so
+#                             that what they wrote is already in the record
+#   map                       the commit's message carries a line that reads 'ADR map:' alone
+#   commit                    the steps so far committed on the branch, a commit of their own
+#   adr <path>                the ADR written as a proposed one of the form above
+#   rm <path>                 the file removed
+#
+# An id is written as in scripts/fixtures/check-docs-record.txt, and so is the notation of that
+# file's header: a colon after two to five capital letters, not preceded by a letter, a digit, or
+# '_', and before a letter or a digit, reads as a hyphen. API:other names an ADR the fixture lacks.
+
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | its proposed successor, by a link | edit docs/adr/API:proposed.md 9 Its proposed successor [API:other](API:other.md) keeps that.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | its accepted successor, by a link | edit docs/adr/API:proposed.md 9 Its accepted successor [API:other](API:other.md) keeps that.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | another ADR by its identifier alone | edit docs/adr/API:proposed.md 9 API:other is proposed as its successor.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a sibling called the proposed ADR | edit docs/adr/API:proposed.md 9 The keys stand in the proposed ADR of the command line.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a sibling called the accepted ADRs | edit docs/adr/API:proposed.md 9 The accepted ADRs that cite it keep their tests.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a status word capitalized | edit docs/adr/API:proposed.md 9 Proposed beside API:other, it keeps that.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a sentence across two lines, the status word on the first | edit docs/adr/API:proposed.md 9 It keeps the keys, which the proposed\n[API:other](API:other.md) declares.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:10 | a sentence across two lines, the status word on the second | edit docs/adr/API:proposed.md 9 It keeps the keys, which [API:other](API:other.md), still\nproposed, declares.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a sentence in the record whose other line the commit changes | edit docs/adr/API:proposed.md 9 It keeps the keys, which the proposed\nAPI:other declares.; merged; edit docs/adr/API:proposed.md 10 API:other declares now.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a list item | edit docs/adr/API:proposed.md 9 - the keys, which API:other, proposed, declares
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a sibling across an indented line | edit docs/adr/API:proposed.md 9 - the keys, which the proposed\n  ADR of the command line declares
+fail | adr-text/status:named @ <commit> @ docs/adr/API:accepted.md:9 | a line of an accepted ADR | edit docs/adr/API:accepted.md 9 Its proposed successor API:other keeps that.
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a NUC- ADR named by a status | edit docs/adr/API:proposed.md 9 It narrows NUC:base, accepted for now.
+pass | adr-text/check:passed | a superseded ADR | edit docs/adr/API:proposed.md 9 API:accepted is superseded by API:other.
+pass | adr-text/check:passed | a rejected ADR | edit docs/adr/API:proposed.md 9 Its alternative API:other was rejected, and is rejected still.
+pass | adr-text/check:passed | a status word inside an identifier | edit docs/adr/API:proposed.md 9 It follows NUC:decisions-are-proposed-then-accepted §6.
+pass | adr-text/check:passed | the ADR's own Status line | edit docs/adr/API:proposed.md 3 - **Status:** 🟡 proposed, beside API:other
+pass | adr-text/check:passed | the ADR's own identifier | edit docs/adr/API:proposed.md 9 API:proposed stays proposed until the review.
+pass | adr-text/check:passed | a word of six capitals before a hyphen, of no ADR category | edit docs/adr/API:proposed.md 9 The BRANCH-rules stay proposed until the review.
+pass | adr-text/check:passed | a list item, a sentence of its own | edit docs/adr/API:proposed.md 8 It stays proposed for now; edit docs/adr/API:proposed.md 9 - API:other keeps that.
+pass | adr-text/check:passed | the ADR's own status | edit docs/adr/API:proposed.md 9 Until this ADR is accepted, the tests cite it.
+pass | adr-text/check:passed | a line of a NUC- ADR | edit docs/adr/NUC:base.md 9 Its proposed successor API:other keeps that.
+pass | adr-text/check:passed | a line already in the record | edit docs/adr/API:proposed.md 9 Its proposed successor API:other keeps that.; merged; edit docs/adr/API:proposed.md 8 We will do it now.
+pass | adr-text/check:passed | the status word and the identifier in two sentences | edit docs/adr/API:proposed.md 9 It follows API:other. This ADR stays proposed until the review.
+pass | adr-text/check:passed | a normalization's commit | edit docs/adr/API:proposed.md 9 Its proposed successor API:other keeps that.; map
+pass | adr-text/check:passed | an acceptance on a date, a form of the record | edit docs/adr/API:proposed.md 9 - what API:other decided, accepted on 2026-10-31.
+pass | adr-text/check:passed | an acceptance in the past tense, a form of the record | edit docs/adr/API:proposed.md 9 What changed since API:other was accepted:
+pass | adr-text/check:passed | an accepted ADR in general, a form of the record | edit docs/adr/API:proposed.md 9 It follows ([NUC:base](NUC:base.md)), and a project changes an accepted project ADR by a successor.
+pass | adr-text/check:passed | a proposed ADR in general, a form of the record | edit docs/adr/API:proposed.md 9 The review of API:other built a proposed ADR under a driver.
+pass | adr-text/check:passed | accepted ADRs in general, by a quantity, a form of the record | edit docs/adr/API:proposed.md 9 It says what API:other says, so no two accepted ADRs disagree.
+pass | adr-text/check:passed | the ADR's own status beside another ADR, a form of the record | edit docs/adr/API:proposed.md 9 Until this ADR is accepted, the tests cite [API:other](API:other.md).
+fail | adr-text/status:named @ <commit> @ docs/adr/API:proposed.md:9 | a heading, read as a sentence of its own | edit docs/adr/API:proposed.md 9 ## The proposed API:other
+pass | adr-text/check:passed | a fenced block | edit docs/adr/API:proposed.md 9 ```\nthe proposed API:other\n```
+pass | adr-text/check:passed | a heading apart from the paragraph below it | edit docs/adr/API:proposed.md 8 ## It stays proposed; edit docs/adr/API:proposed.md 9 API:other keeps that.
+pass | adr-text/check:passed | a table row apart from the line below it | edit docs/adr/API:proposed.md 8 |It stays proposed|; edit docs/adr/API:proposed.md 9 API:other keeps that.
+pass | adr-text/check:passed | a sentence that ends after a closing mark | edit docs/adr/API:proposed.md 9 It stays **proposed.** API:other keeps that.
+pass | adr-text/check:passed | an acceptance in the past tense, plural | edit docs/adr/API:proposed.md 9 API:other and API:more were accepted together.
+pass | adr-text/check:passed | the ADR's own status in the past tense beside another ADR | edit docs/adr/API:proposed.md 9 This ADR was proposed beside API:other.
+pass | adr-text/check:passed | the ADR's own status that stays beside another ADR | edit docs/adr/API:proposed.md 9 This ADR stays proposed until API:other lands.
+pass | adr-text/check:passed | the ADR's own status that remains beside another ADR | edit docs/adr/API:proposed.md 9 This ADR remains proposed until API:other lands.
+pass | adr-text/check:passed | a word of no ADR category before a hyphen | edit docs/adr/API:proposed.md 9 UTF-8 names stay proposed.
+pass | adr-text/check:passed | each accepted ADR in general | edit docs/adr/API:proposed.md 9 Each accepted ADR cites API:other.
+pass | adr-text/check:passed | any proposed ADR in general | edit docs/adr/API:proposed.md 9 Any proposed ADR beside API:other waits.
+pass | adr-text/check:passed | every accepted ADR in general | edit docs/adr/API:proposed.md 9 Every accepted ADR cites API:other.
+pass | adr-text/check:passed | two accepted ADRs in general, capitalized | edit docs/adr/API:proposed.md 9 Two accepted ADRs, API:other and API:more, disagree.
+fail | adr-text/status:named @ docs/adr/API:proposed.md:9 | a category only a later commit of the change adds | edit docs/adr/API:proposed.md 9 The proposed OPS:deploy replaces it.; commit; adr docs/adr/OPS:deploy.md
+fail | adr-text/status:named @ docs/adr/API:proposed.md:9 | a category only the commit adds, which a later commit of the change removes | edit docs/adr/API:proposed.md 9 The proposed OPS:deploy replaces it.; adr docs/adr/OPS:deploy.md; commit; rm docs/adr/OPS:deploy.md
