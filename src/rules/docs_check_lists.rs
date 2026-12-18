@@ -349,7 +349,7 @@ mod tests {
     impl Tree {
         fn new() -> Self {
             Self {
-                release: Some(crate::rules::HOOK_PINS),
+                release: Some(crate::rules::EARLIEST),
                 hosts: Vec::new(),
                 checks: Some(CHECKS_YML.to_owned()),
                 all: Some(ALL.to_owned()),
@@ -663,6 +663,10 @@ mod tests {
                 "scripts/sensor-x.sh: no workflow and not scripts/check-all.sh runs it — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh",
             ]
         );
+        // v0.12.1, the release just before, words them as v0.11.0 does.
+        let before = tree.messages();
+        tree.release = Some(crate::config::Version(0, 12, 1));
+        assert_eq!(tree.messages(), before);
         for release in [Some(ONE_LINE_STEPS), Some(crate::rules::CHECK_TABLES)] {
             tree.release = release;
             assert_eq!(

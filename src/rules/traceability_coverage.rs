@@ -336,4 +336,17 @@ mod tests {
         );
         assert_eq!(messages(&inputs), [uncited(1)]);
     }
+
+    /// From v0.13.0 the line after a marker split by a comma is read, so a space of a UTF-8 locale
+    /// there is not decided; a tree of v0.12.3 reads no such line.
+    #[test]
+    fn from_v0_13_0_a_space_after_a_split_marker_is_not_decided() {
+        use crate::config::Version;
+        let marks = format!("# {}#\u{3000}Q-1\n", mark("G-1,"));
+        let mut inputs = inputs(SPEC, &[], &marks);
+        inputs.release = Some(Version(0, 13, 0));
+        assert!((RULE.check)(&inputs).refusal.is_some());
+        inputs.release = Some(Version(0, 12, 3));
+        assert_eq!((RULE.check)(&inputs).refusal, None);
+    }
 }

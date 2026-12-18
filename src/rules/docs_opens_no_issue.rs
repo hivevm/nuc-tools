@@ -132,7 +132,7 @@ mod tests {
         let text = b"gh issue create\n".to_vec();
         let inputs = |setup| Inputs {
             setup_file: setup,
-            release: Some(crate::rules::HOOK_PINS),
+            release: Some(crate::rules::EARLIEST),
             text_files: [
                 ("scripts/a.sh".to_owned(), text.clone()),
                 ("scripts/fixtures/t.txt".to_owned(), text.clone()),

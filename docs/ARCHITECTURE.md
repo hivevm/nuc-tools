@@ -128,10 +128,17 @@ golden path and the test pattern an agent copies from are named here.
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
   its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
-  reason there, after a field that names the releases the reason covers, or `-` for all. The row of
-  a check the template dropped before v0.11.0, as those of the three retired rules, reads `gone`:
-  the harness compares nothing for it and fails a template tree of the corpus that still has its
-  function.
+  reason there, after a field that names the releases the reason covers, or `-` for all. The same
+  test holds the unit tests of each rule and sensor to the releases its row says it changed at and
+  no reason covers, the template release just before each, and then v0.11.0; a module without a
+  row, as a rule of `nuc`'s own, to none; `src/hook.rs` to `hook::FIXUPS_SINCE`, the release
+  before it, one before v0.11.0, and one past every release; and `src/sense.rs` to each sensor's
+  first release, the one before it, and one before v0.11.0. It reads a release where a test
+  passes it to a parameter of a function, closure, or method that takes one, or gives it for a
+  field or a binding named `release`, directly or through a variable, and no other version. The
+  row of a check the template dropped before v0.11.0, as those of the three retired rules, reads
+  `gone`: the harness compares nothing for it and fails a template tree of the corpus that still
+  has its function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)), each refusal

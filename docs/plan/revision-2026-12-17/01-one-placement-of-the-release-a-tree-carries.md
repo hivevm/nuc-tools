@@ -54,13 +54,16 @@ Evidence, from the reviews and hand-offs of `nuc-v0-13`:
 
 - Touches: `src/sense.rs`, `src/branch.rs`, `src/hook.rs`, `src/shell/mod.rs`,
   `src/shell/gate.rs`, `src/gate.rs`, `src/rules/docs_template_release.rs`, a new module under
-  `src/`, `docs/ARCHITECTURE.md` (*Rules*, *Gate*), `tests/overview.unnamed` where needed
+  `src/`, `tests/releases.rs`, `docs/ARCHITECTURE.md` (*Rules*, *Gate*), `tests/overview.unnamed`
+  where needed
 - API-releases-decided-new-hooks-off (clauses 5, 9, 11), API-gate-reads-closed-runner-forms,
   API-sensors-ported-while-git-only, ARCH-rules-hooks-plans-with-findings
 - `docs/CONVENTIONS.md`: *The shell reads, the rules decide*, *Prose names the constant, not its
   value*
-- The open ticket 07 of `docs/plan/revision-2026-12-15/`, *A unit test sets only a release its
-  code reads*, touches the same tests; whichever lands second takes up the other.
+- `tests/releases.rs` holds the unit tests of rules, sensors, `src/hook.rs`, and `src/sense.rs`
+  to the releases their code reads (ticket 07 of the revision of 2026-12-15, `test(releases)`),
+  among them `hook::FIXUPS_SINCE`, `hook::decided_as`, and the sensors' first releases; the
+  session takes it up.
 
 ## Blocked by
 
