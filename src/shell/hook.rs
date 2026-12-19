@@ -226,7 +226,11 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(tree) => read_in_git_dir(&green)?.is_some_and(|text| hook::holds(&text, tree)),
         None => false,
     };
-    let (release, judged) = judged(&dir, root.as_deref(), &pushed, &is_on(&on))?;
+    // Without a work tree, `nuc.toml` turns on no rule that reads the fixups, so none is judged.
+    let (release, judged) = match root.as_deref() {
+        Some(root) => judged(&dir, root, &pushed, &is_on(&on))?,
+        None => (None, Vec::new()),
+    };
     let state = hook::Push {
         refs: pushed,
         tree,
@@ -263,7 +267,7 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
 /// (SEC-git-transport-on-users-route), or where git cannot list the commits.
 fn judged(
     dir: &Path,
-    root: Option<&Path>,
+    root: &Path,
     pushed: &[hook::PushedRef],
     on: &dyn Fn(&HookRule) -> bool,
 ) -> Result<(Option<Version>, Vec<hook::Judged>), String> {
@@ -340,14 +344,10 @@ fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String>
     }
 }
 
-/// The form of the README of the work tree at `root`, read through the tree; without a work tree,
-/// as without a README. Not decided where the README cannot be read, as one whose link leads
-/// outside the repository, one with a NUL byte, or an I/O error (API-releases-decided-new-hooks-off
-/// §11, Q-12).
-fn placed_of(root: Option<&Path>) -> Result<Placed, String> {
-    let Some(root) = root else {
-        return Ok(Placed::NoReadme);
-    };
+/// The form of the README of the work tree at `root`, read through the tree. Not decided where the
+/// README cannot be read, as one whose link leads outside the repository, one with a NUL byte, or
+/// an I/O error (API-releases-decided-new-hooks-off §11, Q-12).
+fn placed_of(root: &Path) -> Result<Placed, String> {
     super::placed(root).map_err(|e| {
         format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
     })

@@ -1485,9 +1485,20 @@ fn decide_push_to(
     input: &str,
     vars: &[(&str, std::ffi::OsString)],
 ) -> Output {
+    decide_push_in(fixture.root(), remote, input, vars)
+}
+
+/// `nuc hook pre-push` in the directory for a push to the remote, called directly with the
+/// standard input given.
+fn decide_push_in(
+    dir: &Path,
+    remote: &str,
+    input: &str,
+    vars: &[(&str, std::ffi::OsString)],
+) -> Output {
     let mut command = Command::new(NUC);
     cleared(&mut command)
-        .current_dir(fixture.root())
+        .current_dir(dir)
         .args(["hook", "pre-push", remote, "url"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -1935,6 +1946,36 @@ fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
         "refs/heads/fix/x",
         &[(&short, "fixup! work")],
     );
+}
+
+/// A push from a bare repository judges no fixup: without a work tree there is no `nuc.toml`
+/// to turn `hook/push-fixups` on, and no README to place, so the fixup passes as the rule's
+/// default leaves it.
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_push_from_a_bare_repository_judges_no_fixup() {
+    let fixture = fixup_tree(
+        "hooks-fixups-bare",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.commit("with the README and nuc.toml");
+    empty(&fixture, "fixup! work");
+    let input = sending(&fixture, "HEAD", "refs/heads/fix/x");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&hashes(&fixture, "HEAD").1, "fixup! work")],
+    );
+    let bare = fixture.root().with_extension("bare");
+    let _ = std::fs::remove_dir_all(&bare);
+    support::git_in(
+        fixture.root(),
+        &["clone", "-q", "--bare", ".", &bare.display().to_string()],
+    );
+    let output = decide_push_in(&bare, "origin", &input, &[]);
+    let _ = std::fs::remove_dir_all(&bare);
+    passes(&output, "a bare repository");
 }
 
 /// Verifies: API-hook-refuses-fixups-for-main
