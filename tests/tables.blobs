@@ -1,6 +1,8 @@
 # The blob of each copy under tests/tables/ at the tag of the template release it was copied
 # from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-alone):
-# '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
+# '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/, or
+# a host adapter's table as 'host/<host>/fixtures/<file>', its path under the template's scripts/,
+# whose copy is named by <file>.
 
 v0.13.2 5d96ec034d79fc15f760e203fd2248c0c56cc500 check-docs-record.txt
 v0.13.2 64eada8d23ddba754844c0f83e88a2f2ea5c25b2 check-shell.txt
@@ -10,3 +12,4 @@ v0.13.2 2a909c6360889cf8d25ff8e05cca1d51e0a47052 plain-rules.txt
 v0.13.2 323c5983bbc4f08b79af342dc22e8d53dd33dbc0 check-hooks.txt
 v0.13.2 051946a4cb798aae35ae5dde4a17a4048ff7050c check-budget.txt
 v0.13.2 719fe0900cd526565beb24fdd99d00c4fba35375 check-boundary.txt
+v0.13.2 299c3a11522d4414b167bc035620c7738963ce0f host/github/fixtures/check-github.txt

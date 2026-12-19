@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-shellcheck.sh, the one ShellCheck of the Dev Container and of
-# the shell job of CI. Verifies: OPS-dev-container-carries-and-reaches
+# the job of CI. Verifies: OPS-dev-container-carries-and-reaches
 #
 # Each case serves a fake release archive from a directory under $work through
 # SHELLCHECK_BASE_URL, so no case reaches the network. A copy of the script whose checksums are
 # those of the fake archive installs it; the script itself refuses it. The download of the real
-# archive is not tested: it needs the network, and the shell job of CI runs it on every push.
+# archive is not tested: it needs the network, and the job of CI runs it on every push.
 #
 # Inputs: .devcontainer/install-shellcheck.sh .devcontainer/devcontainer.json .github/workflows/checks.yml scripts/lib/
 #
@@ -110,21 +110,19 @@ no_apt() { ! grep -qE 'apt-get install[^"]*shellcheck' "$CONFIG"; }
 check "the container installs no shellcheck of the archive" no_apt
 # shellcheck disable=SC2016 # the variable is the workflow's, not the shell's
 ci_installs() { grep -qF 'bash .devcontainer/install-shellcheck.sh "$RUNNER_TEMP/shellcheck"' "$WORKFLOW"; }
-check "the shell job installs the pinned shellcheck" ci_installs
+check "the job installs the pinned shellcheck" ci_installs
 ci_verifies() { grep -qF 'bash .devcontainer/install-shellcheck.sh --verify' "$WORKFLOW"; }
-check "the shell job verifies the version it lints with" ci_verifies
-# The line of the first step that runs scripts/<name>.sh, or of the install, in the workflow.
+check "the job verifies the version it lints with" ci_verifies
+# The line of the first step that holds the words, in the workflow.
 step_line() { grep -nF -- "$1" "$WORKFLOW" | head -n 1 | cut -d: -f1; }
 installs_before_lint() {
-  local install lint_test lint
+  local install runner
   # shellcheck disable=SC2016 # the variable is the workflow's, not the shell's
   install="$(step_line 'install-shellcheck.sh "$RUNNER_TEMP')"
-  lint_test="$(step_line 'scripts/test-check-shell.sh')"
-  lint="$(step_line 'scripts/check-shell.sh')"
-  [[ -n "$install" && -n "$lint_test" && -n "$lint" ]] \
-    && (( install < lint_test && install < lint ))
+  runner="$(step_line 'run: bash scripts/check-all.sh')"
+  [[ -n "$install" && -n "$runner" ]] && ((install < runner))
 }
-check "the shell job lints, its self-test included, only after the install" installs_before_lint
+check "the job runs the checks, the lint among them, only after the install" installs_before_lint
 
 # On macOS, whose Apple machines uname calls arm64 as it does on Linux for ARM, the Linux archive
 # would install and pass its checksum, then not run: the system is refused before anything is

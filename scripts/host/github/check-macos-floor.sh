@@ -11,7 +11,7 @@
 # 'if:' skips macOS: 'runner.os != 'macOS'', or 'runner.os == 'Linux'' or '== 'Windows''. A
 # finding names the workflow, the job, and the script.
 #
-# The workflows are read line by line, not as YAML, as scripts/check-workflows.sh reads them:
+# The workflows are read line by line, not as YAML, as check-workflows.sh beside it reads them:
 # full-line comments are dropped, a job is a key at the indentation of the first key under the
 # top-level 'jobs:', and a step runs from its '- ' to the next at its indentation, its 'run:' block
 # included. The check errs towards failing where it cannot tell:
@@ -27,22 +27,22 @@
 # scripts/check-shell.sh holds it by running the script.
 #
 # Pure bash + coreutils/grep/awk. Usage:
-#     scripts/check-macos-floor.sh [--root <dir>]
-# The root defaults to this repository; scripts/test-check-macos-floor.sh passes fixtures.
+#     scripts/host/github/check-macos-floor.sh [--root <dir>]
+# The root defaults to this repository; test-check-macos-floor.sh beside it passes fixtures.
 # Exit code 0 when the check passes, 1 otherwise, and 2 on an argument it does not read or a root
 # that is no directory.
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/bash.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/bash.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/bash.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/bash.sh"
 
-# shellcheck source-path=SCRIPTDIR source=lib/check.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/check.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/check.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/check.sh"
 
-# shellcheck source-path=SCRIPTDIR source=lib/root.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/root.sh"
-usage="scripts/check-macos-floor.sh [--root <dir>]"
+# shellcheck source-path=SCRIPTDIR source=../../lib/root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/root.sh"
+usage="scripts/host/github/check-macos-floor.sh [--root <dir>]"
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 rest_args "${BASH_SOURCE[0]}" "$usage" 0 "${ARGS[@]}"
 WORKFLOWS=".github/workflows"

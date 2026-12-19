@@ -22,7 +22,7 @@
 # scripts/check-all.sh runs it, locally and in CI; it reads git only. It reports and never fails.
 # scripts/test-sensor-work-measures.sh runs it on fixture repositories.
 #
-# Bash + coreutils + git + grep + sed; no host CLI (@host-adapter-adr@ §1). Usage:
+# Bash + coreutils + git + grep + sed; no host CLI (NUC-host-is-an-adapter §1). Usage:
 #     scripts/sensor-work-measures.sh [--root <dir>]
 # The root defaults to this repository. main is origin/main where it exists, else main. Exit
 # code 0 always, except 2 on an unknown argument or a root that is no git repository.

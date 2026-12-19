@@ -42,6 +42,9 @@
 //! README, which replaces the README a step writes, and a `nuc.toml` that turns on
 //! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
 //! stand in the list as the Dev Container table's do.
+//! The tree of `check-github.txt`, the table of the GitHub adapter, whose lines open with their
+//! rule as the record table's do, is written as its header describes it, with the stand-in README,
+//! and staged, since the bash's tree is.
 //! The tree of `plain-rules.txt` gets a `nuc.toml` that turns on no rule and no README, so that the
 //! sensor reports as the newest release `nuc` knows; its step `takeup` copies the `NUC-` ADRs and
 //! `AGENTS.md` of this repository, as the template's self-test copies its own. Every tree
@@ -63,7 +66,7 @@ use std::process::Output;
 use support::{Fixture, stderr, stdout};
 
 /// The copies, by file name under `tests/tables/`.
-const TABLES: [(&str, &str); 8] = [
+const TABLES: [(&str, &str); 9] = [
     (
         "check-docs-record.txt",
         include_str!("tables/check-docs-record.txt"),
@@ -84,6 +87,7 @@ const TABLES: [(&str, &str); 8] = [
         "check-boundary.txt",
         include_str!("tables/check-boundary.txt"),
     ),
+    ("check-github.txt", include_str!("tables/check-github.txt")),
 ];
 const BLOBS: &str = include_str!("tables.blobs");
 const CASES: &str = include_str!("tables.cases");
@@ -103,6 +107,13 @@ fn each_copy_is_the_blob_its_line_names() {
         let fields: Vec<&str> = line.split(' ').collect();
         let [release, blob, name] = fields[..] else {
             panic!("tests/tables.blobs: '{line}' is not '<release> <blob> <file>'");
+        };
+        // A host adapter's table is named by its path, its copy by the file's name.
+        let name = match name.split('/').collect::<Vec<_>>()[..] {
+            [file] | ["host", _, "fixtures", file] => file,
+            _ => panic!(
+                "tests/tables.blobs: '{name}' is no file of scripts/fixtures/ or of a host's"
+            ),
         };
         assert!(
             release.starts_with('v') && blob.len() == 40,
@@ -184,10 +195,15 @@ fn hyphens(line: &str) -> String {
 /// <line>` are read elsewhere; any other line that is no case stops the run.
 fn row(table: &str, number: usize, line: &str) -> Result<bool, String> {
     let fields = line.split_once(" | ").map(|(first, _)| first);
-    let case = if table == "check-docs-record.txt" {
+    let ruled = match table {
+        "check-docs-record.txt" => Some("docs/"),
+        "check-github.txt" => Some("github/"),
+        _ => None,
+    };
+    let case = if let Some(area) = ruled {
         fields.is_some_and(|rule| {
-            rule == "all"
-                || rule.strip_prefix("docs/").is_some_and(|name| {
+            (rule == "all" && area == "docs/")
+                || rule.strip_prefix(area).is_some_and(|name| {
                     !name.is_empty()
                         && name
                             .bytes()
@@ -218,7 +234,7 @@ fn row(table: &str, number: usize, line: &str) -> Result<bool, String> {
 fn cases(table: &'static str, text: &str) -> Result<Vec<Case>, String> {
     let mut found = Vec::new();
     for (number, line) in text.lines().enumerate() {
-        let record = table == "check-docs-record.txt";
+        let record = matches!(table, "check-docs-record.txt" | "check-github.txt");
         if !row(table, number + 1, line)? {
             continue;
         }
@@ -1420,6 +1436,34 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
     Run { output, agrees }
 }
 
+/// The case of the GitHub adapter's table: the base its header describes, its steps, which are
+/// steps of the record table too, and the stand-in README, all staged.
+fn github_tree(fixture: &Fixture, steps: &[String]) {
+    fixture
+        .write(
+            "CONTRIBUTING.md",
+            "# Contributing\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n\
+             <!-- required-checks end -->\n",
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n",
+        )
+        .write(
+            "scripts/check-all.sh",
+            "run \"Documentation consistency\" scripts/check-docs.sh\n",
+        );
+    for step in steps {
+        match step.split(' ').next().unwrap_or("") {
+            "setup" => drop(fixture.write("TEMPLATE-SETUP.md", "# Template setup\n")),
+            "text" | "write" | "edit" | "rm" => record_step(fixture, step, &mut String::new()),
+            op => panic!("fixture table: unknown step '{op}'"),
+        }
+    }
+    fixture.write("README.md", STAND_IN_README);
+    git(fixture, &["add", "-A"]);
+}
+
 /// The rules a case turns on.
 fn rules_of(case: &Case) -> Vec<String> {
     let area = match case.table {
@@ -1478,6 +1522,7 @@ fn run(case: &Case, n: usize) -> Run {
             }
             git(&fixture, &["add", "-A"]);
         }
+        "check-github.txt" => github_tree(&fixture, &case.steps),
         "check-devcontainer.txt" => {
             devcontainer_case(&fixture, &case.steps);
             // The bash's tree is not under git, so nothing is staged.
@@ -1974,6 +2019,9 @@ fn a_line_that_is_no_case_stops_the_read_naming_it_and_a_blank_line_is_a_comment
         cases("check-docs-record.txt", record).map(|c| c.len()),
         Ok(2)
     );
+    let host = "github/check-lists | pass | - | a case | -\n";
+    assert_eq!(cases("check-github.txt", host).map(|c| c.len()), Ok(1));
+    assert!(cases("check-docs-record.txt", host).is_err());
     let wrong = "docs/Links | pass | - | a case | -\n";
     assert!(cases("check-docs-record.txt", wrong).is_err());
     let glossary = "= hook | - **Hook** — a git hook.\npass | - | a case | -\n";

@@ -94,11 +94,11 @@ if [[ ! -s "$tmp/change.diff" ]]; then
   exit 0
 fi
 
-# scripts/check-gates.sh refuses a path written under the build directory, and does not see this
-# one, which is joined from a variable. The rule it holds is that no gate runs a build of the
-# working tree (SEC-gates-switch-per-check §5). This sensor is no gate, and it runs nothing from
-# there itself. cargo-mutants builds its copies there and runs their tests, for a report that
-# passes or refuses no change.
+# scripts/host/github/check-gates.sh refuses a path written under the build directory, and
+# does not see this one, which is joined from a variable. The rule it holds is that no gate
+# runs a build of the working tree (SEC-gates-switch-per-check §5). This sensor is no gate, and it
+# runs nothing from there itself. cargo-mutants builds its copies there and runs their tests, for a
+# report that passes or refuses no change.
 build="$ROOT/target"
 out="$build/mutants"
 # cargo-mutants waits for a run that writes the same output, then moves that output away, perhaps

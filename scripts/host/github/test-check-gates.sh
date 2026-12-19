@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Self-test of scripts/check-gates.sh.
+# Self-test of scripts/host/github/check-gates.sh.
 # Verifies: SEC-gates-switch-per-check
 #
 # Each case builds a fixture under a temporary directory — a check-all.sh, a hook, and a
@@ -11,21 +11,22 @@
 # the hooks on a released nuc: a pinned hook and the version query of the hooks' self-test may run
 # nuc, the installer is read as a gate, a job that runs a hook installs nuc from release/gate/
 # first, and release/gate/VERSION is no older than the minimum of nuc.toml. The cases of the Feature
-# nuc the Dev Container locks, held to that minimum too, stand in scripts/fixtures/check-gates.txt,
-# which says its format, so that a port of the check is held to them. The table is read twice, the
-# second time against a copy of the check that rewords its messages.
+# nuc the Dev Container locks, held to that minimum too, stand in
+# scripts/host/github/fixtures/check-gates.txt, which says its format, so that a port of the check
+# is held to them. The table is read twice, the second time against a copy of the check that
+# rewords its messages.
 #
-# Inputs: scripts/check-gates.sh scripts/lib/ scripts/fixtures/check-gates.txt
+# Inputs: scripts/host/github/check-gates.sh scripts/lib/ scripts/host/github/fixtures/check-gates.txt
 #
 # Usage:
-#     scripts/test-check-gates.sh
+#     scripts/host/github/test-check-gates.sh
 # Exit code 0 when every case passes, 1 otherwise.
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
-CHECK="$ROOT/scripts/check-gates.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/selftest.sh"
+CHECK="$ROOT/scripts/host/github/check-gates.sh"
 
 # gates <name> — a fixture whose gates pass, printed as its path.
 gates() {
@@ -93,6 +94,13 @@ expect pass "gates that run only the bash checks and the build's own tests pass"
 d="$(gates cargo-run)"
 echo '        run: cargo run --locked -- check' >> "$d/.github/workflows/checks.yml"
 expect fail "'cargo run' in a job" "$d" "checks.yml:8: 'cargo run'"
+
+d="$(gates second-workflow)"
+printf 'jobs:\n  parity:\n    steps:\n      - run: cargo run --locked -- check\n' > "$d/.github/workflows/parity-and-platforms.yml"
+expect fail "'cargo run' in a job of the second workflow" "$d" "parity-and-platforms.yml:4: 'cargo run'"
+printf 'jobs:\n  parity:\n    steps:\n      - run: bash scripts/test-git-hooks.sh\n' > "$d/.github/workflows/parity-and-platforms.yml"
+expect fail "a job of the second workflow that runs a hook without installing nuc" "$d" \
+  "parity-and-platforms.yml:4: the job 'parity' runs scripts/test-git-hooks.sh"
 
 d="$(gates cargo-toolchain-run)"
 echo 'cargo +stable -q run -- check' >> "$d/scripts/check-all.sh"
@@ -200,7 +208,7 @@ expect fail "an installer that copies a build" "$d" "release/install-nuc.sh:2: a
 
 # shellcheck disable=SC2016 # the variable is the workflow's
 install='      - run: sh release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION "$RUNNER_TEMP/n"'
-for t in test-git-hooks test-ready-for-main test-normalize-remap; do
+for t in check-all test-git-hooks test-ready-for-main test-normalize-remap; do
   d="$(gates "uninstalled-$t")"
   echo "      - run: bash scripts/$t.sh" >> "$d/.github/workflows/checks.yml"
   expect fail "a job that runs scripts/$t.sh without installing nuc" "$d" \
@@ -230,7 +238,7 @@ expect fail "a nuc.toml without release/gate/VERSION" "$d" "release/gate/VERSION
 
 # --- the locked Feature nuc, cases read from the fixture table ------------------------------
 
-TABLE="$ROOT/scripts/fixtures/check-gates.txt"
+TABLE="$ROOT/scripts/host/github/fixtures/check-gates.txt"
 NUC_ID="ghcr.io/hivevm/features/nuc:0"
 
 # locked <dir> <version> — the lock of the fixture, its entry for the Feature nuc at the version.
@@ -294,16 +302,16 @@ table_cases table
 
 # The key decides, not the wording: every message the table expects, reworded in a copy of the
 # check, its keys and its data kept, still passes the table.
-copy="$work/reworded/scripts"
+copy="$work/reworded/scripts/host/github"
 mkdir -p "$copy"
-cp -R "$ROOT/scripts/lib" "$copy/"
+cp -R "$ROOT/scripts/lib" "$work/reworded/scripts/"
 sed -E '/\[gates\//s/ (a|is|no|not|the|of) / reworded /g' "$CHECK" > "$copy/check-gates.sh"
 keyed="$(grep -c '\[gates/' "$CHECK")"
 check "a copy of the check rewords each message with a key" \
   test "$keyed" -gt 0 -a "$keyed" -eq "$(grep -c ' reworded .*\[gates/' "$copy/check-gates.sh")"
 CHECK="$copy/check-gates.sh"
 table_cases reworded
-CHECK="$ROOT/scripts/check-gates.sh"
+CHECK="$ROOT/scripts/host/github/check-gates.sh"
 
 # --- the rest ------------------------------------------------------------------------------
 

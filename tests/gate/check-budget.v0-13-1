@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Budget check of the template's rule text (@rule-text-budget-adr@).
+# Budget check of the template's rule text (NUC-rule-text-is-budgeted).
 #
 # Counts the words of each item an agent reads as rules, and compares each count with its line in
 # scripts/budget.txt. The items are AGENTS.md, each skill under .agents/skills/ with all its
@@ -59,7 +59,7 @@ for f in "$ROOT"/docs/adr/NUC-*.md; do [[ -f "$f" ]] && have["docs/adr/${f##*/}"
 compared=0 total=0
 
 if [[ ! -f "$ROOT/$list" ]]; then
-  add_error "$list: not found — it holds one line '<count> <item>' per item of the rule text (@rule-text-budget-adr@) [budget/list:absent]"
+  add_error "$list: not found — it holds one line '<count> <item>' per item of the rule text (NUC-rule-text-is-budgeted) [budget/list:absent]"
 else
   declare -A seen=()
   n=0
@@ -80,7 +80,7 @@ else
     got="$(words "$item")"
     compared=$((compared + 1)) total=$((total + got))
     if ((got > want)); then
-      add_error "$item: $got words over its line of $want — a rise is the human's to accept: raise the line in $list and name it in the hand-off (@rule-text-budget-adr@) [budget/size:over]"
+      add_error "$item: $got words over its line of $want — a rise is the human's to accept: raise the line in $list and name it in the hand-off (NUC-rule-text-is-budgeted) [budget/size:over]"
     elif ((got < want)); then
       add_error "$item: $got words under its line of $want — record the cut: lower the line in $list to $got [budget/size:under]"
     fi

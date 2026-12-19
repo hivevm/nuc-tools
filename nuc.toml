@@ -6,7 +6,7 @@
 # template's by its blob. scripts/check-devcontainer.sh is not, since it adds the project's own
 # reason devcontainer/git-settings:split, so nuc gate runs it as bash. checks/declared holds each
 # declared check to its step in .github/workflows/checks.yml (SEC-gate-runs-declared-commands §8).
-minimum = "0.3.0"
+minimum = "0.4.0"
 rules = [
   "hook/commit-docs",
   "hook/commit-on-main",
@@ -17,6 +17,7 @@ rules = [
   "hook/merge-on-feat",
   "hook/merge-on-main",
   "hook/push-checks",
+  "hook/push-fixups",
   "hook/push-to-main",
   # scripts/check-docs.sh
   "docs/adr-index",
@@ -56,8 +57,8 @@ rules = [
 ]
 
 # The format of the code, the example of a declared check: nuc gate runs it after the list of
-# scripts/check-all.sh, and the build job of checks.yml runs it as its own step
-# (OPS-rust-behind-scripts-or-declared).
+# scripts/check-all.sh, and the job checks of checks.yml runs it as its own step
+# (OPS-rust-through-the-runner).
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]

@@ -27,9 +27,7 @@
 # WHOLE_COST, the seconds of the parts that read all the template's trees at once, the pins of the
 # copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the branch
 # scenarios, the gate scenarios, the hook scenarios, and the replay of the take-ups, which run in
-# the last shard alone, n/n, is appended at the end of the sequence. PARITY_FIRST_COST, the
-# seconds the job of the first shard spends before its comparisons, as CI's on the self-test,
-# stands at its start, 0 by default.
+# the last shard alone, n/n, is appended at the end of the sequence.
 # The deal reads the corpus and the variants alone, so that every shard deals the same, a tree it
 # refuses or cannot fetch included. A slice that starts inside a tree also compares that tree as
 # pinned, since its variants are measured against it, but reports that comparison only where it is
@@ -78,7 +76,8 @@
 #
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
-# release has at scripts/fixtures/, fetched from the corpus's template into the cache
+# release has at scripts/fixtures/, or a host adapter's at its path under scripts/, fetched from
+# the corpus's template into the cache
 # (TEST-template-tables-alone), and so is each blob of tests/passes.blobs, the pins of the copies
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
 # (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
@@ -174,8 +173,7 @@
 # blobs of the scripts nuc gate runs in-process, PARITY_GATE_HOST_BLOBS another list of the blobs
 # of the library of the host loop, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
-# last shard alone runs, PARITY_FIRST_COST the seconds the first shard's job spends before its
-# comparisons. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
+# last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
 # Exit code 0 when every repository and variant agrees, or when a change that is documentation
 # alone leaves the comparison out, 1 on a difference, a refused tree, a variant that fits no tree
 # or does not fire, a cache that cannot be filled, a pin of a copied table or of a script nuc gate
@@ -184,7 +182,7 @@
 # a tree the corpus has no template tree of, 2 on a missing or malformed list of pins, a malformed
 # corpus, table, variants file, table of the gate scenarios, or table of the take-ups, a cost of a
 # tree that is no number of seconds above 0, a PARITY_JOBS that is no number of jobs, a
-# PARITY_WHOLE_COST or a PARITY_FIRST_COST that is none, a shard that is not <k>/<n> with 1 <= k
+# PARITY_WHOLE_COST that is none, a shard that is not <k>/<n> with 1 <= k
 # <= n, a deal of the comparisons that does not come out whole, a root that does not exist, or an
 # argument it does not read.
 
@@ -550,12 +548,15 @@ docs_only() {
     && "$base" == "$(git rev-parse -q --verify HEAD)" ]]; then
     return 1
   fi
-  # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
-  # the process substitution so, and wait returns its status.
-  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --)
-  wait "$!" || return 1
-  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard)
-  wait "$!" || return 1
+  # NUL-separated, as a path with a special character is quoted on lines. Each git's exit status is
+  # the last record read: bash 5.2 now and then answers a wait for a process substitution that
+  # succeeded with a failure, which ran the comparison on a change to documentation alone.
+  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --; printf '%s\0' "$?")
+  ((${#paths[@]})) && [[ "${paths[-1]}" == 0 ]] || return 1
+  unset 'paths[-1]'
+  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard; printf '%s\0' "$?")
+  ((${#paths[@]})) && [[ "${paths[-1]}" == 0 ]] || return 1
+  unset 'paths[-1]'
   ((${#paths[@]})) || return 1
   for path in "${paths[@]}"; do
     case "$path" in
@@ -575,8 +576,12 @@ docs_only() {
 # comparison reads the nuc built from src/, the harness, its tables and pins under tests/, the
 # corpus by URL and commit, and of this repository's documentation the ADRs, the glossary, and
 # AGENTS.md alone. A change to other documentation cannot move its result, so the run leaves the
-# comparison out, says so, and passes. CI runs it on every pull request, every shard; CI or
-# PARITY_ALWAYS set to any value runs it here too.
+# comparison out, says so, and passes. Where CI is set, the run leaves the comparison to CI's
+# shards, which give the option --shard. PARITY_ALWAYS set to any value runs it here in both cases.
+if (($# == 0)) && [[ -n "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]]; then
+  echo "Parity: skipped — CI compares the corpus in shards, each a job of its own; PARITY_ALWAYS=1 compares it here"
+  exit 0
+fi
 if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
   echo "Parity: skipped — the change is documentation the comparison does not read, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it, and so does PARITY_ALWAYS=1 here"
   exit 0
@@ -663,9 +668,6 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 WHOLE_COST=390
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
-# The seconds the job of the first shard spends before its comparisons, on other work of its own.
-first_cost="${PARITY_FIRST_COST:-0}"
-[[ "$first_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_FIRST_COST is '$first_cost', not a number of seconds"
 
 # The table of releases, one 'rule<TAB>script<TAB>function<TAB>releases' entry per row; the fields
 # after them, the releases a reason covers and the reason, are tests/releases.rs's, not the
@@ -817,7 +819,7 @@ run_pair() {
   # a key of shell/, read as findings of the other scripts are; the rest of its output,
   # ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are not
   # compared (ARCH-rules-git-gate-runs-bash).
-  if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qF '[shell/mode:exec]' "$dir/$SHELL_CHECK"; then
+  if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qE '\[shell/mode:exec\]' "$dir/$SHELL_CHECK"; then
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
       ((bash_rc)) || bash_rc=1
@@ -1041,20 +1043,20 @@ resolved() {
   (IFS=/; printf '%s\n' "${out[*]}")
 }
 
-# check_blobs <list> <dir> [sources] — the pins of a list of blobs of the template's files: each
-# line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the release's tag of
-# the template, which a repository of its own in the cache fetches from the corpus's template where
-# it lacks the tag. A tag it cannot read fails, and so does a blob the tag does not hold; no tree of
-# that release need be pinned. With sources, a file may be a library, 'lib/<name>', or a host
-# adapter's script, 'host/<host>/<name>', and its line names after it the libraries the file at
-# the tag sources, 'lib/<name>' each, in the order of its source lines, a path the source line
-# names from the file's directory, as a host script's '../../lib/<name>', read as from scripts/;
-# then the scripts the file runs by bash, each once in the order of the lines that run them, named
-# so too (API-gate-reads-closed-runner-forms §4): a library it sources or a script it runs that the
-# line lacks fails, as does one the line names that it neither sources nor runs, a source line
-# read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash otherwise
-# than on such a path or on a variable a line of its own sets to one, as the rule-load sensor runs
-# "$BINDING".
+# check_blobs <list> <dir> [sources|tables] — the pins of a list of blobs of the template's
+# files: each line '<release> <blob> <file>' of the list names the blob of <dir>/<file> at the
+# release's tag of the template, which a repository of its own in the cache fetches from the
+# corpus's template where it lacks the tag. A tag it cannot read fails, and so does a blob the tag
+# does not hold; no tree of that release need be pinned. With sources, a file may be a library,
+# 'lib/<name>', or a host adapter's script, 'host/<host>/<name>', and its line names after it the
+# libraries the file at the tag sources, 'lib/<name>' each, in the order of its source lines, a path
+# the source line names from the file's directory, as a host script's '../../lib/<name>', read as
+# from scripts/; then the scripts the file runs by bash, each once in the order of the lines that
+# run them, named so too (API-gate-reads-closed-runner-forms §4): a library it sources or a script
+# it runs that the line lacks fails, as does one the line names that it neither sources nor runs, a
+# source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash
+# otherwise than on such a path or on a variable a line of its own sets to one, as the rule-load
+# sensor runs "$BINDING".
 # A source line is any line but a comment with 'source' or '.' where a command starts: at the line's
 # start, after ';', '&', '|', '(', '{', '`', '!', or after a keyword such as 'then', so also inside
 # '$( )'. A line runs bash where 'bash', '$BASH', or '${BASH}' stands so, or after 'exec', or
@@ -1065,7 +1067,8 @@ resolved() {
 # through 'eval' or a name built at run time, nor whether the line that sets it runs before the
 # line that runs bash, as a line in a function that is never called does not; the template's
 # scripts write none so.
-# TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/
+# TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/, and with
+# tables also a host adapter's, named 'host/<host>/fixtures/<file>' and read at scripts/<that path>
 # (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source
@@ -1084,13 +1087,16 @@ check_blobs() {
   local set_to='^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)="\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"[[:space:]]*$'
   local ran var code write
   local -A paths=()
+  local host='^$' where
+  # A host adapter's table is named by its path under scripts/, in the list of TABLE_BLOBS alone.
+  [[ "$sources" == tables ]] && sources="" host='^(host/[A-Za-z0-9_-]+/fixtures)/[A-Za-z0-9._-]+$'
   [[ -n "$sources" ]] && form='^(lib/|host/[A-Za-z0-9_-]+/)?[A-Za-z0-9._-]+$' libs='^((lib/)?[A-Za-z0-9._-]+( (lib/)?[A-Za-z0-9._-]+)*)?$'
   [[ -f "$list" ]] || { echo "Parity check: $list — not found" >&2; exit 2; }
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == "#"* ]] && continue
     read -r release blob file extra <<< "$line"
     if ! [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$blob" =~ ^[0-9a-f]{40}$ \
-      && "$file" =~ $form && "$extra" =~ $libs ]]; then
+      && ("$file" =~ $form || "$file" =~ $host) && "$extra" =~ $libs ]]; then
       if [[ -n "$sources" ]]; then
         echo "Parity check: $list — the line '$line' is not '<release> <blob> <file> [<library>...]'" >&2
       else
@@ -1099,6 +1105,8 @@ check_blobs() {
       exit 2
     fi
     pins=$((pins + 1))
+    where="$dir/$file"
+    [[ "$file" =~ $host ]] && where="scripts/$file"
     if [[ -z "$template_url" ]]; then
       echo "Parity check: $list — no tree of the template in the corpus to read $release from" >&2
       failed=1
@@ -1111,9 +1119,9 @@ check_blobs() {
       failed=1
       continue
     fi
-    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:$dir/$file" 2> /dev/null)"
+    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:$where" 2> /dev/null)"
     if [[ "$at" != "$blob" ]]; then
-      echo "Parity check: $list — $file is not the blob $release holds at $dir/$file (${at:-none there})" >&2
+      echo "Parity check: $list — $file is not the blob $release holds at $where (${at:-none there})" >&2
       failed=1
       continue
     fi
@@ -1186,7 +1194,7 @@ check_blobs() {
 # parts before it are kept aside meanwhile, so that its own alone decide whether it passed.
 if ((whole)); then
   start="$SECONDS" before="$failed" failed=0 pins=0
-  check_blobs "$TABLE_BLOBS" scripts/fixtures
+  check_blobs "$TABLE_BLOBS" scripts/fixtures tables
   check_blobs "$PASS_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
   check_blobs "$GATE_HOST_BLOBS" scripts sources
@@ -1257,8 +1265,7 @@ report() {
 # The shards take contiguous slices of this sequence of about equal cost. The cost of the parts
 # that read all the template's trees, which the last shard alone runs, is appended at the end of
 # the sequence, so that it falls in the last slice: a comparison goes to the shard in whose share
-# of the whole cost its middle falls. The seconds the first shard's job spends before them stand at
-# the start of the sequence in the same way. The deal reads the corpus and the variants alone,
+# of the whole cost its middle falls. The deal reads the corpus and the variants alone,
 # never what a fetch did, so that every shard deals the same. A shard keeps its own, '<tree> -'
 # for a tree as pinned and '<tree> <variant index>' for a variant, of the trees that are ready.
 sequence=()
@@ -1272,11 +1279,10 @@ for j in "${!trees[@]}"; do
   done
 done
 count="${#sequence[@]}"
-mapfile -t dealt < <(printf '%s\n' "${sequence[@]}" | awk -v n="$shard_n" -v whole="$whole_cost" -v first="$first_cost" '
+mapfile -t dealt < <(printf '%s\n' "${sequence[@]}" | awk -v n="$shard_n" -v whole="$whole_cost" '
   { cost[NR] = $3; total += $3 }
   END {
-    total += first + whole
-    at = first
+    total += whole
     for (u = 1; u <= NR; u++) {
       s = int((at + cost[u] / 2) * n / total) + 1
       print (s > n ? n : s)

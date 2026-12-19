@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Git pre-commit hook, the reference shim of nuc (API-hook-contract-keyed-shims): 'nuc hook
+# Git pre-commit hook, the reference shim of nuc (@keyed-shims-adr@): 'nuc hook
 # pre-commit' decides from the git state, and this shim runs the project's full check or its
 # documentation check where nuc answers that one runs.
 #

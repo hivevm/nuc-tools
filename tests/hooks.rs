@@ -424,20 +424,20 @@ fn the_released_pre_commit_shim_runs_the_documentation_check_only_where_the_runn
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
     let old = support::sources::root().join("tests/shims/pre-commit.v0-2-2");
-    let blob = fixture.git(&["hash-object", "--", &old.display().to_string()]);
+    let text = support::gate::restored(&std::fs::read_to_string(old).expect("the shim reads"));
+    fixture.write("released-shim", &text);
+    let blob = fixture.git(&["hash-object", "--", "released-shim"]);
     assert_eq!(
         stdout(&blob).trim(),
         "52f4c0c748c7a392f346a46a823a4488079f497e",
-        "tests/shims/pre-commit.v0-2-2 is the shim of release 0.2.2 unchanged; copy it again \
-         from shims/ of v0.2.2, never edit it"
+        "tests/shims/pre-commit.v0-2-2 is the shim of release 0.2.2 but for its mark of MARKS; \
+         copy it again from shims/ of v0.2.2, never edit it otherwise"
     );
+    std::fs::remove_file(fixture.root().join("released-shim")).expect("the probe is removed");
     #[cfg(unix)]
-    support::write_script(
-        &dir.join("pre-commit"),
-        &std::fs::read_to_string(old).expect("the shim reads"),
-    );
+    support::write_script(&dir.join("pre-commit"), &text);
     #[cfg(not(unix))]
-    std::fs::copy(old, dir.join("pre-commit")).expect("the shim is copied");
+    std::fs::write(dir.join("pre-commit"), &text).expect("the shim is copied");
     fixture.git(&[
         "config",
         "core.hooksPath",

@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 #
-# Self-test of scripts/check-workflows.sh. Verifies: SEC-no-stored-secrets
+# Self-test of scripts/host/github/check-workflows.sh. Verifies: SEC-no-stored-secrets
 #
 # Each case builds a fixture under a temporary directory — one workflow whose two jobs each set
 # their permissions and use only secrets.GITHUB_TOKEN — runs the check against it, and asserts the
 # exit code and, for a failing case, the message that names the violation. The baseline passes;
 # every other case adds a stored secret, hands secrets on, or drops a job's permissions.
 #
-# Inputs: scripts/check-workflows.sh scripts/lib/
+# Inputs: scripts/host/github/check-workflows.sh scripts/lib/
 #
 # Usage:
-#     scripts/test-check-workflows.sh
+#     scripts/host/github/test-check-workflows.sh
 # Exit code 0 when every case passes, 1 otherwise.
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
-CHECK="$ROOT/scripts/check-workflows.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/selftest.sh"
+CHECK="$ROOT/scripts/host/github/check-workflows.sh"
 
 # workflow <dir> [extra step lines...] — write a workflow with the jobs 'one' and 'two', each
 # with its permissions; the extra lines are added as steps of 'two'.

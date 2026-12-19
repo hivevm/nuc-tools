@@ -120,8 +120,8 @@ diff_lacks() { ! grep -qF -- "$1" "$work/diff"; }
 
 dir="$(repo worktree)"
 change "$dir"
-# Joined, not written as one path: scripts/check-gates.sh reads a path under the build directory
-# as one a gate runs.
+# Joined, not written as one path: scripts/host/github/check-gates.sh reads a path under the
+# build directory as one a gate runs.
 build="$dir/target"
 out="$build/mutants"
 TMPDIR="$work" CARGO_TARGET_DIR="$work/elsewhere" sense one-survives "$dir"

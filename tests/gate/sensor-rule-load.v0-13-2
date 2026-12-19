@@ -2,7 +2,7 @@
 #
 # Sensor: the rule load, the words of rule text a session reads before it works.
 #
-# scripts/check-budget.sh holds the size of each rule file (@rule-text-budget-adr@); this
+# scripts/check-budget.sh holds the size of each rule file (NUC-rule-text-is-budgeted); this
 # sensor adds them up the way a session meets them (AGENTS.md section 2), in words, as the budget
 # counts them:
 #

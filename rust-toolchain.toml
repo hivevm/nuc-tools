@@ -1,5 +1,5 @@
 # The Rust toolchain of this repository, one fixed stable version; a pull request moves it
-# (OPS-rust-behind-scripts-or-declared).
+# (OPS-rust-through-the-runner).
 [toolchain]
 channel = "1.99.1"
 components = ["rustfmt", "clippy"]

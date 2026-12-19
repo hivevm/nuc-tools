@@ -8,7 +8,8 @@
 >
 > **Last design revision:** 2026-12-17, due after 50 changes. The revision that took the count
 > moves the date; the number is this project's to set; a sensor counts the changes outside
-> `docs/` since the commit that set the date and says when the next is due
+> `docs/` since the commit that set the date, leaves out those a closed spec covers, and says when
+> the next is due
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
 
 ## Context
@@ -47,6 +48,11 @@ runs as a hook, or CI. What crosses its boundary:
   from, and the remote a claim pushes to; and `hivevm/features`, which is to take each release
   into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
   nothing here writes.
+
+The host crosses the boundary through its adapter alone: what the host reads and the scripts
+that call it, on GitHub `.github/` and `scripts/host/github/`. The core of the template, its
+scripts and their library, the git hooks, and the scripts of the skills, needs git and bash, and
+`nuc` for its hooks ([NUC-host-is-an-adapter](adr/NUC-host-is-an-adapter.md)).
 
 ## Building blocks
 
@@ -528,16 +534,20 @@ golden path and the test pattern an agent copies from are named here.
   by their blobs. It runs every other script as bash. Here `scripts/check-devcontainer.sh` runs as
   bash although its rules are on: it adds the project's own `devcontainer/git-settings:split`, so
   its blob differs. After the list it runs the check `nuc.toml` declares, `Rust formatting`, whose
-  step stands in the `build` job of `checks.yml`
-  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)). CI runs
-  each script as a step of its own and no `nuc gate`. In CI each job that runs a hook installs it
-  by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed under
-  `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
-  which its lock pins. Two checks are this project's own:
-  - `scripts/check-gates.sh` fails on each of these:
+  step stands in the job `checks` of `checks.yml`
+  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)). CI runs
+  `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs
+  it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
+  under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
+  which its lock pins. A second workflow, `parity-and-platforms.yml`, runs beside it what does not
+  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on the other
+  platforms of Q-4. Each of its jobs is a required check; the runner's parity line leaves the
+  comparison to it where CI is set. Two checks are this project's own:
+  - `scripts/host/github/check-gates.sh` fails on each of these:
     - a line of a gate that would run a build of the working tree;
     - `nuc` run outside the hooks;
-    - a job of `checks.yml` that runs a hook without first installing `nuc` from `release/gate/`;
+    - a job of `checks.yml` or `parity-and-platforms.yml` that runs a hook without first
+      installing `nuc` from `release/gate/`;
     - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
     - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version
       of no plain form `X.Y.Z`, or locks older than that `minimum`.
@@ -554,7 +564,7 @@ golden path and the test pattern an agent copies from are named here.
   Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
   of them ([OPS-coverage-names-unrun-lines](adr/OPS-coverage-names-unrun-lines.md)). The Dev
-  Container and the `sensors` job install the cargo-llvm-cov it runs by
+  Container and the job `checks` install the cargo-llvm-cov it runs by
   `.devcontainer/install-cargo-llvm-cov.sh`, which pins it by checksum.
   `scripts/sensor-surviving-mutants.sh` runs cargo-mutants over the same change and names each
   mutant that survives the tests
@@ -609,11 +619,11 @@ golden path and the test pattern an agent copies from are named here.
   script of a release, and each library it sources, from this repository's `scripts/`, from a
   copy under `tests/gate/` whose blob `nuc` carries, or from one under `tests/runners/`, and the
   template's runner of v0.13.2 with the libraries it sources from the copies under
-  `tests/runners/`, each held to its blob. A copy holds a mark in place of each citation of a
-  template's ADR this repository's record lacks, which `tests/support/gate.rs` restores.
-  `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `build`
+  `tests/runners/`, each held to its blob. A copy holds a mark in place of each citation of an
+  ADR this repository's record lacks or superseded, which `tests/support/gate.rs` restores.
+  `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)); it reads
+  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)); it reads
   the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

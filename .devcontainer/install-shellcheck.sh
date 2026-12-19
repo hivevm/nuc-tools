@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The one ShellCheck the shell lint runs with. The Dev Container installs it on creation
-# (postCreateCommand of devcontainer.json), and the shell job of .github/workflows/checks.yml
+# (postCreateCommand of devcontainer.json), and the job checks of .github/workflows/checks.yml
 # before it lints, so a script clean in the container is clean in CI. The version and the
 # checksums of its release archives are written here and nowhere else: a change of version is a
 # change of this file.

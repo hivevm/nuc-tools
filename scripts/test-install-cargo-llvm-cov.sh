@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-cargo-llvm-cov.sh, the one cargo-llvm-cov of the Dev Container
-# and of the sensors job of CI. Verifies: OPS-coverage-names-unrun-lines
+# and of the job checks of CI. Verifies: OPS-coverage-names-unrun-lines
 #
 # Each case serves a fake release archive from a directory under $work through
 # CARGO_LLVM_COV_BASE_URL, and puts a stand-in of rustup first on PATH, so no case reaches the
 # network or changes the toolchain. A copy of the script whose checksums are those of the fake
 # archive installs it; the script itself refuses it. The download of the real archive is not
-# tested: it needs the network, and the sensors job of CI runs it on every push.
+# tested: it needs the network, and the job checks of CI runs it on every push.
 #
 # Inputs: .devcontainer/install-cargo-llvm-cov.sh .devcontainer/devcontainer.json scripts/lib/
 #

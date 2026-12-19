@@ -225,22 +225,22 @@ pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
     ),
 ];
 
-/// What a copy under `tests/gate/` or `tests/runners/` holds in place of each citation of a
-/// template's ADR this repository's record lacks, so that the rule `docs/adr-refs` passes on it,
-/// each with the slug of the `NUC-` ADR it stands for: that of the host adapter, and that of the
-/// budget of the rule text. A test writes the foreign identifier through `tests/support/`
-/// (TEST-copies-keep-old-identifiers §5), and the pin holds the restored text. The take-up that
-/// brings these ADRs empties the list and restores the copies verbatim.
-pub const MARKS: [(&str, &str); 2] = [
-    ("@host-adapter-adr@", "host-is-an-adapter"),
-    ("@rule-text-budget-adr@", "rule-text-is-budgeted"),
-];
+/// What a copy of another record's file under `tests/gate/`, `tests/runners/`, or `tests/shims/`
+/// holds in place of each citation of an ADR this repository's record lacks or superseded, so that
+/// the rule `docs/adr-refs` passes on it, each with the category and the slug of the ADR it stands
+/// for: that of the keyed shims, which the pre-commit shim of release 0.2.2 cites. A test writes
+/// the foreign identifier through `tests/support/` (TEST-copies-keep-old-identifiers §5), and the
+/// pin holds the restored text.
+pub const MARKS: [(&str, &str, &str); 1] =
+    [("@keyed-shims-adr@", "API", "hook-contract-keyed-shims")];
 
 /// The text of a copy with each mark of [`MARKS`] the identifier it stands for.
 pub fn restored(text: &str) -> String {
-    MARKS.iter().fold(text.to_owned(), |text, (mark, slug)| {
-        text.replace(mark, &format!("{}-{slug}", "NUC"))
-    })
+    MARKS
+        .iter()
+        .fold(text.to_owned(), |text, (mark, category, slug)| {
+            text.replace(mark, &format!("{category}-{slug}"))
+        })
 }
 
 /// The text of the template's file the copy `copy` under `tests/runners/` holds, each mark

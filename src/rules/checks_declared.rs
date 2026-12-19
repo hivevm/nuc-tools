@@ -24,8 +24,8 @@
 //! [`read`] is that reading, the one of the workflow in the crate: the workflow's own keys, its
 //! jobs by name with their own keys, and each job's steps with their keys and their one-line
 //! `run`, each key with the lines below it. `tests/declared_steps.rs` asks it which keys move the
-//! steps of the job `build` off the root or the pinned toolchain
-//! (OPS-rust-behind-scripts-or-declared); [`unmatched`] decides on it alone.
+//! steps of the job `checks` off the root or the pinned toolchain
+//! (OPS-rust-through-the-runner); [`unmatched`] decides on it alone.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
