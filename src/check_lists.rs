@@ -1,7 +1,8 @@
 //! The readings of the check lists that the rules `docs/check-lists` and `github/check-lists`
 //! share here, beside them, so that no rule module calls another: the files the lists stand in,
-//! the `# Not a gate:` lines and the `run` lines of `scripts/check-all.sh`, the jobs of a workflow
-//! and their matrices, the scripts a step names, and the required checks of `CONTRIBUTING.md`.
+//! the `# Not a gate:` lines and the `run` lines of `scripts/check-all.sh`, the one walk of a
+//! workflow's jobs, their matrices, and the scripts their steps run, and the required checks of
+//! `CONTRIBUTING.md`. Each rule keeps only what it decides from what [`walk`] hands it.
 //! The template's `scripts/check-docs.sh` held them before v0.13.1, and its GitHub adapter's
 //! `scripts/host/github/check-github.sh` holds them unchanged from then on. `nuc gate` reads the
 //! runner's list through [`run_line`] (API-gate-reads-closed-runner-forms §1).
@@ -244,7 +245,7 @@ pub fn check_name_at(s: &[u8]) -> Option<usize> {
 }
 
 /// A job line, `^  ([a-z][a-z0-9-]*):[[:space:]]*$`: its name.
-pub fn job_line(line: &[u8]) -> Option<&[u8]> {
+fn job_line(line: &[u8]) -> Option<&[u8]> {
     let rest = line.strip_prefix(b"  ")?;
     if !rest.first()?.is_ascii_lowercase() {
         return None;
@@ -261,7 +262,7 @@ pub fn job_line(line: &[u8]) -> Option<&[u8]> {
 }
 
 /// A key of the job, `^ {4}([a-z][a-z-]*):`: its name.
-pub fn key_line(line: &[u8]) -> Option<&[u8]> {
+fn key_line(line: &[u8]) -> Option<&[u8]> {
     let rest = line.strip_prefix(b"    ")?;
     if !rest.first()?.is_ascii_lowercase() {
         return None;
@@ -275,17 +276,17 @@ pub fn key_line(line: &[u8]) -> Option<&[u8]> {
 
 /// Whether the line opens the matrix of the job's strategy, in block style under its key
 /// `strategy:` or in flow style on that line; a `matrix` elsewhere is no strategy of the job.
-pub fn strategy_matrix(key: Option<&[u8]>, line: &[u8]) -> bool {
+fn strategy_matrix(key: Option<&[u8]>, line: &[u8]) -> bool {
     (key == Some(b"strategy") && indented(line, 6, b"matrix:")) || flow_matrix(line)
 }
 
 /// Whether the line is `^ {n}<word>`: exactly `n` spaces, then the word.
-pub fn indented(line: &[u8], n: usize, word: &[u8]) -> bool {
+fn indented(line: &[u8], n: usize, word: &[u8]) -> bool {
     line.len() > n && line[..n].iter().all(|&b| b == b' ') && line[n..].starts_with(word)
 }
 
 /// Whether the line is a strategy in flow style, `^ {4}strategy:.*[{,][[:space:]]*matrix:`.
-pub fn flow_matrix(line: &[u8]) -> bool {
+fn flow_matrix(line: &[u8]) -> bool {
     if !indented(line, 4, b"strategy:") {
         return false;
     }
@@ -299,8 +300,109 @@ pub fn flow_matrix(line: &[u8]) -> bool {
     })
 }
 
+/// A workflow as the bash's awk pass walks it: what its steps run before the first job, in no job,
+/// and its jobs.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Walk<'a> {
+    /// The script each step under `jobs:` before the first job runs, in order.
+    pub lead: Vec<&'a [u8]>,
+    /// The jobs, in order.
+    pub jobs: Vec<Job<'a>>,
+}
+
+/// A job of a workflow as the bash's awk pass walks it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Job<'a> {
+    /// Its name.
+    pub name: &'a [u8],
+    /// Whether a line of it opens the matrix of its strategy.
+    pub matrix: bool,
+    /// The script each of its steps runs, in order.
+    pub scripts: Vec<&'a [u8]>,
+}
+
+/// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
+/// job line opens a job and forgets the key the job before it stood under, and a step's script is
+/// [`step_script`]'s, a host's among them where `hosts` says so, as from v0.13.1 on.
+pub fn walk(text: &[u8], hosts: bool) -> Walk<'_> {
+    let mut walk = Walk {
+        lead: Vec::new(),
+        jobs: Vec::new(),
+    };
+    let mut in_jobs = false;
+    let mut key: Option<&[u8]> = None;
+    for line in read_lines(text) {
+        if line.starts_with(b"jobs:") {
+            in_jobs = true;
+            continue;
+        }
+        if !in_jobs {
+            continue;
+        }
+        if let Some(name) = job_line(line) {
+            walk.jobs.push(Job {
+                name,
+                matrix: false,
+                scripts: Vec::new(),
+            });
+            key = None;
+            continue;
+        }
+        if let Some(k) = key_line(line) {
+            key = Some(k);
+        }
+        if strategy_matrix(key, line)
+            && let Some(job) = walk.jobs.last_mut()
+        {
+            job.matrix = true;
+        }
+        if let Some(script) = step_script(line, hosts) {
+            match walk.jobs.last_mut() {
+                Some(job) => job.scripts.push(script),
+                None => walk.lead.push(script),
+            }
+        }
+    }
+    walk
+}
+
+/// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`, the
+/// leftmost match and the longest there. Where `hosts` says so, as from v0.13.1 on, the pattern
+/// takes a host's script too, `scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh`.
+fn step_script(line: &[u8], hosts: bool) -> Option<&[u8]> {
+    (0..line.len()).find_map(|i| {
+        let rest = line[i..].strip_prefix(b"run:")?;
+        let rest = space_then(rest, b"bash")?;
+        let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
+        if spaces == 0 {
+            return None;
+        }
+        let s = &rest[spaces..];
+        hosts
+            .then(|| host_script_at(s))
+            .flatten()
+            .or_else(|| script_at(s, false))
+    })
+}
+
+/// The script of a host's subdirectory at the start of `s`,
+/// `scripts/host/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.sh`, as long as it can be.
+fn host_script_at(s: &[u8]) -> Option<&[u8]> {
+    let rest = s.strip_prefix(b"scripts/host/")?;
+    let host = rest.iter().take_while(|&&b| is_script_byte(b)).count();
+    if host == 0 || rest.get(host) != Some(&b'/') {
+        return None;
+    }
+    let name = &rest[host + 1..];
+    let run = name.iter().take_while(|&&b| is_script_byte(b)).count();
+    (4..=run)
+        .rev()
+        .find(|&end| name[..end].ends_with(b".sh"))
+        .map(|end| &s[..b"scripts/host/".len() + host + 1 + end])
+}
+
 /// Whether the byte is in `[A-Za-z0-9._-]`.
-pub fn is_script_byte(b: u8) -> bool {
+fn is_script_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')
 }
 
@@ -317,7 +419,7 @@ pub fn script_at(s: &[u8], empty: bool) -> Option<&[u8]> {
 }
 
 /// The text after one or more spaces and then the word.
-pub fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
+fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
     let spaces = s.iter().take_while(|&&b| is_space(b)).count();
     if spaces == 0 {
         return None;
@@ -366,4 +468,86 @@ pub fn comment_value<'a>(line: &'a [u8], label: &[u8]) -> Option<&'a [u8]> {
 pub fn not_gate_name(line: &[u8]) -> Option<&[u8]> {
     let value = comment_value(line, b"Not a gate:")?;
     Some(&value[..value.iter().take_while(|&&b| !is_space(b)).count()])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job<'a>(name: &'a str, matrix: bool, scripts: &[&'a str]) -> Job<'a> {
+        Job {
+            name: name.as_bytes(),
+            matrix,
+            scripts: scripts.iter().map(|s| s.as_bytes()).collect(),
+        }
+    }
+
+    /// What stands before `jobs:` is no job; a step before the first job runs its script in none;
+    /// a job forgets the strategy of the job before it; and a matrix opens only under a strategy.
+    #[test]
+    fn the_walk_reads_the_jobs_as_the_bash_s_awk_pass_reads_them() {
+        let text = b"on:\n  push:\njobs:\n      - run: bash scripts/a.sh\n  docs:\n    strategy:\n  build:\n      matrix:\n  test:\n    strategy:\n      matrix:\n        os: [a]\n      - run: bash scripts/b.sh\n";
+        assert_eq!(
+            walk(text, false),
+            Walk {
+                lead: vec![&b"scripts/a.sh"[..]],
+                jobs: vec![
+                    job("docs", false, &[]),
+                    job("build", false, &[]),
+                    job("test", true, &["scripts/b.sh"]),
+                ],
+            }
+        );
+        let none = Walk {
+            lead: Vec::new(),
+            jobs: Vec::new(),
+        };
+        assert_eq!(walk(b"on: [push]\n", false), none);
+    }
+
+    /// A job line is a name at two spaces and nothing but space after its colon.
+    #[test]
+    fn a_job_line_is_a_name_at_two_spaces() {
+        assert_eq!(job_line(b"  build-1:\r"), Some(&b"build-1"[..]));
+        assert_eq!(job_line(b"   build:"), None);
+    }
+
+    /// A step's script follows `run:`, spaces, `bash`, and spaces; a host's script, from v0.13.1
+    /// on, needs a host and a name before `.sh`, and is the longest the pattern takes.
+    #[test]
+    fn a_step_s_script_is_the_longest_the_pattern_takes_a_host_s_where_the_release_has_them() {
+        for (line, hosts, script) in [
+            (
+                "- run: bash scripts/a.sh.sh --x",
+                false,
+                Some("scripts/a.sh.sh"),
+            ),
+            (
+                "      - run:  bash  scripts/a.sh.sh --x",
+                false,
+                Some("scripts/a.sh.sh"),
+            ),
+            ("- run: bash scripts/.sh", false, None),
+            ("- run: bashscripts/a.sh", false, None),
+            (
+                "- run: bash scripts/host/g/a.sh.sh",
+                true,
+                Some("scripts/host/g/a.sh.sh"),
+            ),
+            ("- run: bash scripts/host/g/a.sh", false, None),
+            ("- run: bash scripts/host//a.sh", true, None),
+            ("- run: bash scripts/host/g/.sh", true, None),
+            (
+                "- run: bash scripts/host/g/a.sh",
+                true,
+                Some("scripts/host/g/a.sh"),
+            ),
+        ] {
+            assert_eq!(
+                step_script(line.as_bytes(), hosts),
+                script.map(str::as_bytes),
+                "{line} {hosts}"
+            );
+        }
+    }
 }

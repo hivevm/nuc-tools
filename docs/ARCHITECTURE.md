@@ -94,11 +94,13 @@ golden path and the test pattern an agent copies from are named here.
   The rules of the GitHub adapter's check, `github/check-lists`, `github/template-identity`, and
   `github/opens-no-issue`, read from v0.13.1 on what the documentation rules `docs/check-lists`,
   `docs/template-identity`, and `docs/opens-no-issue` read before it, and share each reading with
-  its documentation rule beside them, so that no rule module calls another: the check lists, the
-  lines of the workflows' jobs, the runner's lines, and the required checks in
-  `src/check_lists.rs`, while each rule keeps its own loop over the jobs; the code
-  owners and the issue template of findings in `src/identity.rs`; and the forms of a command that
-  opens an issue in `src/issue.rs`, beside the template's `issue.sh`.
+  its documentation rule beside them, so that no rule module calls another: the check lists, the one
+  walk of a workflow's jobs, which hands each rule the scripts of the steps before the first job
+  apart and each job, its matrix, and its steps' scripts, a host's from the release the rule names,
+  the runner's lines, and the required checks in `src/check_lists.rs`, while each rule decides only
+  which findings, from which release; the code owners and the issue template of findings in
+  `src/identity.rs`; and the forms of a command that opens an issue in `src/issue.rs`, beside the
+  template's `issue.sh`.
   The rules `docs/check-lists` and `github/check-lists` share with `nuc gate` the reading of which
   scripts of a host's subdirectory of `scripts/` the runner finds, by their names and a sensor's
   header, in `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
