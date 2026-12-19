@@ -209,6 +209,14 @@ pub fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+/// The sensor a key `[sense/<name>:<reason>]` names.
+pub fn sensor_of(key: &str) -> &str {
+    key.trim_start_matches("[sense/")
+        .split(':')
+        .next()
+        .expect("a key names its sensor")
+}
+
 /// Writes `text` to `path` as an executable script by way of a child `sh`, so that no thread of
 /// the test binary holds the file open for writing. A test that forks in that moment carries the
 /// descriptor into its child until the child runs its program, and Linux refuses to run a file

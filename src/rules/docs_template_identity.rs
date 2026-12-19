@@ -375,6 +375,13 @@ mod tests {
 
     /// The findings on a record whose ADRs fill every role.
     fn found(files: &[(&str, &str)], setup: bool) -> Vec<String> {
+        findings(files, setup)
+            .into_iter()
+            .map(|f| format!("{}: {}", f.file, f.message))
+            .collect()
+    }
+
+    fn findings(files: &[(&str, &str)], setup: bool) -> Vec<Finding> {
         let inputs = Inputs {
             setup_file: setup,
             release: Some(crate::rules::EARLIEST),
@@ -386,9 +393,6 @@ mod tests {
             ..Inputs::default()
         };
         check(&inputs)
-            .into_iter()
-            .map(|f| format!("{}: {}", f.file, f.message))
-            .collect()
     }
 
     fn readme(line: &str) -> Vec<String> {
@@ -440,6 +444,11 @@ mod tests {
         assert_eq!(
             readme("## Why NUC"),
             ["README.md: the Why NUC section still presents the template; delete it"]
+        );
+        let why = findings(&[("README.md", "# Fixture\n\n## Why NUC\n")], false);
+        assert_eq!(
+            format!("{}:{}", why[0].rule, why[0].reason),
+            "docs/template-identity:why"
         );
     }
 
@@ -665,14 +674,22 @@ mod tests {
             };
             check(&inputs)
                 .into_iter()
-                .map(|f| f.reason)
+                .map(|f| format!("{}:{}", f.rule, f.reason))
                 .collect::<Vec<_>>()
         };
         assert_eq!(
             reasons(Some(crate::rules::CHECK_TABLES)),
-            ["security", "instruction", "codeowners", "finding"]
+            [
+                "docs/template-identity:security",
+                "docs/template-identity:instruction",
+                "docs/template-identity:codeowners",
+                "docs/template-identity:finding"
+            ]
         );
-        assert_eq!(reasons(Some(HOST_ADAPTERS)), ["security"]);
-        assert_eq!(reasons(None), ["security"]);
+        assert_eq!(
+            reasons(Some(HOST_ADAPTERS)),
+            ["docs/template-identity:security"]
+        );
+        assert_eq!(reasons(None), ["docs/template-identity:security"]);
     }
 }

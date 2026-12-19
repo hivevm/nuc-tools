@@ -114,7 +114,8 @@ mod tests {
         .into_bytes()
     }
 
-    /// The findings on `nuc.toml` as `nuc` reads `toml`, or none, beside the list of the release.
+    /// The findings, each ending in its key, on `nuc.toml` as `nuc` reads `toml`, or none, beside
+    /// the list of the release.
     fn keys(release: &str, toml: Option<&str>) -> Vec<String> {
         let toml = toml.map(|text| {
             config::read(text, Version(u64::MAX, 0, 0)).expect("nuc reads the nuc.toml")
@@ -130,7 +131,7 @@ mod tests {
         check(&inputs)
             .findings
             .into_iter()
-            .map(|f| format!("{}: {} [{}]", f.file, f.message, f.reason))
+            .map(|f| format!("{}: {} [{}:{}]", f.file, f.message, f.rule, f.reason))
             .collect()
     }
 
@@ -156,7 +157,7 @@ mod tests {
             keys("0.2.2", None),
             [
                 "nuc.toml: not found — it names the minimum nuc and the hook/ rules the hooks run \
-              (NUC-hooks-run-nuc §3) [absent]"
+              (NUC-hooks-run-nuc §3) [hooks/toml:absent]"
             ]
         );
     }
@@ -171,7 +172,7 @@ mod tests {
             [
                 "nuc.toml: its minimum 0.01.0 is older than nuc-tools v0.2.2, the release of the \
               hooks — a nuc older than its shims decides what no release tested \
-              (NUC-hooks-run-nuc §3) [minimum]"
+              (NUC-hooks-run-nuc §3) [hooks/toml:minimum]"
             ]
         );
         assert_eq!(
@@ -197,7 +198,7 @@ mod tests {
             [
                 "nuc.toml: its rules do not name 'hook/push-checks' — with a nuc.toml its list \
               governs which rules run, and no project removes a hook/ rule \
-              (NUC-hooks-run-nuc §3) [rule]"
+              (NUC-hooks-run-nuc §3) [hooks/toml:rule]"
             ]
         );
     }

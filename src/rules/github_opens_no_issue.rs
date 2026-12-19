@@ -52,6 +52,36 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 mod tests {
     use super::*;
 
+    /// The GraphQL mutation and a POST by curl under `.github/` end in their keys.
+    #[test]
+    fn a_mutation_and_a_post_by_curl_end_in_their_keys() {
+        let inputs = Inputs {
+            setup_file: true,
+            release: Some(HOST_ADAPTERS),
+            text_files: [
+                (".github/a.yml", "mutation { createIssue (input: {}) }\n"),
+                (
+                    ".github/b.yml",
+                    "curl -d '{}' https://api.github.com/repos/o/r/issues\n",
+                ),
+            ]
+            .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+            .into(),
+            ..Inputs::default()
+        };
+        let keys: Vec<String> = check(&inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "github/opens-no-issue:graphql",
+                "github/opens-no-issue:http"
+            ]
+        );
+    }
+
     /// The file, line, and key of each finding on a tree of `release` with the files.
     fn found(setup: bool, release: Option<crate::config::Version>) -> Vec<String> {
         let inputs = Inputs {

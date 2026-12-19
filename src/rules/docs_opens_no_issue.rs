@@ -65,6 +65,25 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 mod tests {
     use super::*;
 
+    /// An issue opened by a script's library call, read while the setup runs, ends in its key.
+    #[test]
+    fn a_script_s_call_that_opens_an_issue_ends_in_its_key() {
+        let inputs = Inputs {
+            setup_file: true,
+            text_files: [(
+                "scripts/a.js".to_owned(),
+                b"await github.rest.issues.create({})\n".to_vec(),
+            )]
+            .into(),
+            ..Inputs::default()
+        };
+        let keys: Vec<String> = check(&inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(keys, ["docs/opens-no-issue:script"]);
+    }
+
     fn forms_of(text: &str) -> Vec<(usize, &'static str)> {
         commands(text.as_bytes())
     }

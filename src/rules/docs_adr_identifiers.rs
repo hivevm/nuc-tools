@@ -251,5 +251,10 @@ mod tests {
             ..Inputs::default()
         };
         assert_eq!(reasons(&inputs), [("history", "docs/adr".to_owned())]);
+        let finding = check(&inputs).remove(0);
+        assert_eq!(
+            format!("{}:{}", finding.rule, finding.reason),
+            "docs/adr-identifiers:history"
+        );
     }
 }

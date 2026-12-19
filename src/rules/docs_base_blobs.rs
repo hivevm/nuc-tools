@@ -261,5 +261,10 @@ mod tests {
         let mut failing = inputs(&[], None, "");
         failing.base.blobs = Err("fatal: x".to_owned());
         assert_eq!(reasons(&failing), [("compute", LIST.to_owned())]);
+        let finding = check(&failing).remove(0);
+        assert_eq!(
+            format!("{}:{}", finding.rule, finding.reason),
+            "docs/base-blobs:compute"
+        );
     }
 }

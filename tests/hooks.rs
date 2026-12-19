@@ -559,7 +559,8 @@ fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_ref() {
         "the conclusion of a merge on feat/x passed"
     );
     assert!(
-        both(&output).contains("refs/heads/feat/x: hook/concluded-merge-on-feat: "),
+        both(&output).contains("refs/heads/feat/x: hook/concluded-merge-on-feat: ")
+            && both(&output).contains(" [hook/concluded-merge-on-feat:feat]"),
         "{}",
         both(&output)
     );
@@ -941,6 +942,7 @@ fn every_shim() -> Vec<String> {
 /// Verifies: API-hook-contract-runs-gate, API-config-refusals-keyed
 #[test]
 fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let fixture = shimmed_only(&format!("hooks-absent-{hook}"), &hook);
         let args = trigger(&fixture, &hook);
@@ -959,6 +961,7 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(format!("[shim/{hook}:missing]"));
 
         let fixture = shimmed_only(&format!("hooks-old-{hook}"), &hook);
         let canary = fixture.root().join("canary-ran");
@@ -991,6 +994,16 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
         );
         assert!(!canary.exists(), "{hook} ran a check before it stopped");
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:missing]",
+            "[shim/pre-commit:missing]",
+            "[shim/pre-merge-commit:missing]",
+            "[shim/pre-push:missing]",
+            "[shim/reference-transaction:missing]",
+        ]
+    );
 }
 
 /// git with `args` in the fixture, its hooks run, with a `PATH` of `first` and git alone.
@@ -1068,6 +1081,7 @@ fn the_shims_decide_with_no_bash_on_the_path_and_refuse_a_check_that_needs_it() 
 
 #[test]
 fn a_panic_of_nuc_hook_is_refused_and_named() {
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let fixture = shimmed_only(&format!("hooks-panic-{hook}"), &hook);
         let args = trigger(&fixture, &hook);
@@ -1080,7 +1094,18 @@ fn a_panic_of_nuc_hook_is_refused_and_named() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(format!("[shim/{hook}:unknown]"));
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:unknown]",
+            "[shim/pre-commit:unknown]",
+            "[shim/pre-merge-commit:unknown]",
+            "[shim/pre-push:unknown]",
+            "[shim/reference-transaction:unknown]",
+        ]
+    );
 }
 
 /// On Unix, where `sh` is on the `PATH` to run a shim by hand.
@@ -1091,6 +1116,7 @@ fn a_shim_refuses_where_git_names_no_work_tree() {
     let bin = stand_in(&fixture, "exit 3");
     let outside = fixture.beside("outside");
     std::fs::create_dir_all(&outside).expect("a directory outside any repository");
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let output = cleared(&mut Command::new("sh"))
             .arg(shims().join(&hook))
@@ -1124,7 +1150,18 @@ fn a_shim_refuses_where_git_names_no_work_tree() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(key);
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:unknown]",
+            "[shim/pre-commit:outside]",
+            "[shim/pre-merge-commit:outside]",
+            "[shim/pre-push:outside]",
+            "[shim/reference-transaction:unknown]",
+        ]
+    );
     let _ = std::fs::remove_dir_all(outside);
     let _ = std::fs::remove_dir_all(bin);
 }

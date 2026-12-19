@@ -562,7 +562,8 @@ golden path and the test pattern an agent copies from are named here.
      `rules::ALL`, whose `since` names the release it reports from, `rules::EARLIEST` or the later
      one whose bash script first has its check, in the one place `nuc gate` reads it from too, its
      ID in `tests/contract.rule-ids` and its keys in `tests/contract.rule-keys`, which keep them
-     from then on, the cases of the template's fixture tables, which
+     from then on, each key named by a test or a table, or listed with its reason in
+     `tests/contract.unshown`, the cases of the template's fixture tables, which
      `tests/tables.rs` runs, and, where its check's self-test keeps its cases inline, its unit tests
      copy them, each named in a `// bash:` comment and given its rule in `tests/bash_cases.tsv`,
      which `tests/bash_cases.rs` holds to the comments;

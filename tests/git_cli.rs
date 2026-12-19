@@ -132,7 +132,7 @@ mod stand_in {
     use std::path::Path;
     use std::process::Command;
 
-    use super::support::{CONFIG, Fixture, README, stderr, stdout};
+    use super::support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
 
     const NEUTRALIZED: &str = include_str!("git_cli.neutralized");
 
@@ -968,14 +968,13 @@ mod stand_in {
         ] {
             let bin = Fixture::new("stand-in-merges-bin");
             let path = failing_stand_in(bin.root(), when, after);
-            for sensor in ["work-measures", "release-notes"] {
+            for key in ["[sense/work-measures:git]", "[sense/release-notes:git]"] {
+                let sensor = sensor_of(key);
                 let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", sensor]);
                 assert_eq!(output.status.code(), Some(2), "{when} {sensor}");
                 assert!(output.stdout.is_empty(), "{when} {sensor}");
                 assert!(
-                    stderr(&output)
-                        .trim_end()
-                        .ends_with(&format!("[sense/{sensor}:git]")),
+                    stderr(&output).trim_end().ends_with(key),
                     "{when} {sensor}: {}",
                     stderr(&output)
                 );
@@ -1088,7 +1087,8 @@ mod stand_in {
 
     /// Each sensor whose core asks git through the shell's one adapter names itself where git
     /// fails on a question of its core, which the shell asks of git nowhere else: exit 2, with its
-    /// own key `:git`, and nothing written.
+    /// own key `:git`, and nothing written. So does each sensor whose shell asks git, where git
+    /// fails on the call its report is read by.
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn each_sensor_that_asks_git_names_itself_where_its_git_fails() {
@@ -1110,18 +1110,51 @@ mod stand_in {
             .commit("more");
         let review = Fixture::project("stand-in-review", CONFIG, GIT_ONLY_README);
         review.write("a.txt", "a\n").commit("a");
-        for (fixture, sensor, args, when) in [
-            (&revision, "revision-due", &[][..], "--no-merges"),
-            (&plain, "plain-rules", &["HEAD~1", "HEAD"][..], "rev-list"),
+        let backlog = Fixture::project("stand-in-backlog", CONFIG, GIT_ONLY_README);
+        backlog.write("docs/backlog/a.md", "# A\n").commit("entry");
+        for (fixture, key, args, when) in [
+            (
+                &revision,
+                "[sense/revision-due:git]",
+                &[][..],
+                "*' --no-merges '*",
+            ),
+            (
+                &plain,
+                "[sense/plain-rules:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' rev-list '*",
+            ),
             (
                 &review,
-                "review-binding",
+                "[sense/review-binding:git]",
                 &["HEAD~1", "HEAD"][..],
-                "rev-list",
+                "*' rev-list '*",
+            ),
+            // The sensors whose shell asks git: a failure of the call the sensor reads by.
+            (&backlog, "[sense/backlog:git]", &[][..], "*' ls-tree '*"),
+            (
+                &plain,
+                "[sense/plan-frontier:git]",
+                &[][..],
+                "*' for-each-ref '*",
+            ),
+            (
+                &plain,
+                "[sense/tests-kept:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' --name-status '*",
+            ),
+            (
+                &plain,
+                "[sense/binding-adrs:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' diff '*' --name-only '*",
             ),
         ] {
+            let sensor = sensor_of(key);
             let bin = Fixture::new("stand-in-sensors-bin");
-            let path = failing_stand_in(bin.root(), when, false);
+            let path = exiting_stand_in(bin.root(), when, false, 128);
             let output = fixture.nuc_with(
                 &[("PATH", path.as_str())],
                 &[&["sense", sensor][..], args].concat(),
@@ -1134,9 +1167,7 @@ mod stand_in {
             );
             assert!(output.stdout.is_empty(), "{sensor}");
             assert!(
-                stderr(&output)
-                    .trim_end()
-                    .ends_with(&format!("[sense/{sensor}:git]")),
+                stderr(&output).trim_end().ends_with(key),
                 "{sensor}: {}",
                 stderr(&output)
             );

@@ -286,6 +286,15 @@ mod tests {
     }
 
     #[test]
+    fn an_unreadable_ticket_is_not_decided() {
+        let refusal = report(1, &[], &["x".to_owned()]).unwrap_err().to_string();
+        assert!(
+            refusal.ends_with(" [sense/plan-frontier:ticket]"),
+            "{refusal}"
+        );
+    }
+
+    #[test]
     fn an_unreadable_ticket_names_why() {
         assert!(
             read("docs/plan/s/01-a b.md", b"")

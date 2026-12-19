@@ -3157,6 +3157,26 @@ fn the_criteria_of_the_specification_are_checked_where_the_bash_finds_them() {
         "docs/SPECIFICATION.md:4: traceability/criteria: identifier 'G-1' appears twice — \
          identifiers are never reused [traceability/criteria:twice]\n"
     );
+    // An identifier under the other section, and an item without one.
+    fixture.write(
+        "docs/SPECIFICATION.md",
+        "## Goals / Success Criteria\n\n- **Q-1** — fast.\n- it works.\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let keys: Vec<&str> = out
+        .lines()
+        .filter_map(|line| line.rsplit(' ').next())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "[traceability/criteria:section]",
+            "[traceability/criteria:unnamed]"
+        ],
+        "{out}"
+    );
     fixture.write(
         "docs/SPECIFICATION.md",
         "## Goals / Success Criteria\n\n- **G-1** — it works.\n",

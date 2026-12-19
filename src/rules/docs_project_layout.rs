@@ -261,12 +261,12 @@ mod tests {
         let reported: Vec<String> = check(&inputs)
             .findings
             .into_iter()
-            .map(|f| format!("{}: {}", f.file, f.message))
+            .map(|f| format!("{}: {} [{}:{}]", f.file, f.message, f.rule, f.reason))
             .collect();
         assert_eq!(
             reported,
             [
-                "CONTRIBUTING.md: no paths found under '## Project Layout' — the inventory is unverifiable"
+                "CONTRIBUTING.md: no paths found under '## Project Layout' — the inventory is unverifiable [docs/project-layout:empty]"
             ]
         );
         // A README that holds the block stands in for no missing guide.

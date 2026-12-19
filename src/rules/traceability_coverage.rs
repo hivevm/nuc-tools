@@ -234,6 +234,17 @@ mod tests {
                 uncited(1)
             ]
         );
+        let keys: Vec<String> = check(&inputs(SPEC, &[(1, "🟢 accepted", bare)], &mark("G-1")))
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "traceability/coverage:unreasoned",
+                "traceability/coverage:uncited"
+            ]
+        );
     }
 
     #[test]

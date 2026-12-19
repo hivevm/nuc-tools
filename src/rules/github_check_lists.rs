@@ -279,6 +279,49 @@ mod tests {
         assert_eq!(Tree::new().messages(), Vec::<String>::new());
     }
 
+    /// The keys of the lists that disagree as the rule shares them with `docs/check-lists`: a
+    /// required check that is no job and a job no required check names, a `# Not a gate:` line of
+    /// the required checks' workflow or of no workflow, a check run of a job without a matrix,
+    /// and a guide that names no job.
+    #[test]
+    fn the_lists_that_disagree_end_in_their_keys() {
+        let keys = |tree: &Tree| -> Vec<String> {
+            tree.findings()
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        };
+        let mut tree = Tree::new();
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`build`"));
+        assert_eq!(
+            keys(&tree),
+            [
+                "github/check-lists:unreported",
+                "github/check-lists:ungated"
+            ]
+        );
+        for (line, key) in [
+            (
+                "# Not a gate: .github/workflows/checks.yml",
+                "github/check-lists:gate",
+            ),
+            (
+                "# Not a gate: .github/workflows/gone.yml",
+                "github/check-lists:nonworkflow",
+            ),
+        ] {
+            let mut tree = Tree::new();
+            tree.all = Some(format!("{ALL}{line}\n"));
+            assert_eq!(keys(&tree), [key], "{line}");
+        }
+        let mut tree = Tree::new();
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs (a)`"));
+        assert_eq!(keys(&tree), ["github/check-lists:nomatrix"]);
+        let mut tree = Tree::new();
+        tree.contributing = Some("# P\n".to_owned());
+        assert_eq!(keys(&tree), ["github/check-lists:unnamed"]);
+    }
+
     /// A job that runs a script beside the runner, a job that does not call it, and a matrix job
     /// named by its bare name: the messages are those the template's bash of v0.13.1 prints on
     /// the same tree.

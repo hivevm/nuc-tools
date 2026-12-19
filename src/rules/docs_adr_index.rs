@@ -323,12 +323,21 @@ mod tests {
         check(inputs).into_iter().map(|f| f.message).collect()
     }
 
+    /// The key of each finding, `<rule ID>:<reason>`.
+    fn keys(inputs: &Inputs) -> Vec<String> {
+        check(inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect()
+    }
+
     #[test]
     fn a_missing_index_fails() {
         assert_eq!(
             messages(&Inputs::default()),
             ["ADR index not found: docs/adr/README.md"]
         );
+        assert_eq!(keys(&Inputs::default()), ["docs/adr-index:absent"]);
     }
 
     #[test]
@@ -364,6 +373,19 @@ mod tests {
                 ),
             ]
         );
+        assert_eq!(
+            keys(&dir(index.as_bytes(), &files)),
+            ["docs/adr-index:status", "docs/adr-index:applies"]
+        );
+    }
+
+    #[test]
+    fn a_row_that_links_another_file_fails_at_the_index() {
+        let (id, file) = a();
+        let files = [(file.as_str(), adr_file("🟢 accepted", "every commit"))];
+        let index = format!("{HEAD}| [{id}](other.md) | T | every commit | 🟢 accepted |\n");
+        let keys = keys(&dir(index.as_bytes(), &files));
+        assert!(keys.iter().any(|k| k == "docs/adr-index:link"), "{keys:?}");
     }
 
     #[test]
@@ -371,12 +393,18 @@ mod tests {
         let (id, file) = a();
         let index = row(&file, "x", "🟢");
         let heading = format!("# {id}: T\n").into_bytes();
-        let found: Vec<(&str, String)> = check(&dir(index.as_bytes(), &[(&file, heading)]))
+        let found: Vec<(String, String)> = check(&dir(index.as_bytes(), &[(&file, heading)]))
             .into_iter()
-            .map(|f| (f.reason, f.file))
+            .map(|f| (format!("{}:{}", f.rule, f.reason), f.file))
             .collect();
         let path = format!("docs/adr/{file}");
-        assert_eq!(found, [("nostatus", path.clone()), ("noapplies", path)]);
+        assert_eq!(
+            found,
+            [
+                ("docs/adr-index:nostatus".to_owned(), path.clone()),
+                ("docs/adr-index:noapplies".to_owned(), path)
+            ]
+        );
     }
 
     #[test]

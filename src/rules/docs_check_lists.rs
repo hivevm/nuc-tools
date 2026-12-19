@@ -332,6 +332,14 @@ mod tests {
                 .collect()
         }
 
+        /// The key of each finding, `<rule ID>:<reason>`.
+        fn rule_keys(&self) -> Vec<String> {
+            self.findings()
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        }
+
         fn findings(&self) -> Vec<Finding> {
             let mut workflows = vec![(
                 CHECKS.to_owned(),
@@ -390,6 +398,10 @@ mod tests {
                 "CONTRIBUTING.md: required check 'build' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports",
                 "CONTRIBUTING.md: job 'docs' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge",
             ]
+        );
+        assert_eq!(
+            tree.rule_keys(),
+            ["docs/check-lists:unreported", "docs/check-lists:ungated"]
         );
     }
 
@@ -451,24 +463,28 @@ mod tests {
             "{ALL}# Not a gate: .github/workflows/release.yml\n"
         ));
         assert_eq!(tree.messages(), Vec::<String>::new());
-        for (line, message) in [
+        for (line, message, key) in [
             (
                 "# Not a gate: .github/workflows/gone.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/gone.yml' names no workflow of this repository",
+                "docs/check-lists:nonworkflow",
             ),
             (
                 "# Not a gate: README.md",
                 "scripts/check-all.sh: '# Not a gate: README.md' names no workflow of this repository",
+                "docs/check-lists:nonworkflow",
             ),
             (
                 "# Not a gate: .github/workflows/checks.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/checks.yml' names the workflow of the required checks",
+                "docs/check-lists:gate",
             ),
         ] {
             tree.all = Some(format!(
                 "{ALL}# Not a gate: .github/workflows/release.yml\n{line}"
             ));
             assert_eq!(tree.messages(), [message], "{line}");
+            assert_eq!(tree.rule_keys(), [key], "{line}");
         }
         tree.workflows = vec![release("      - run: bash scripts/sign.sh\n")];
         tree.all = Some(format!(
@@ -514,10 +530,18 @@ mod tests {
             ]
         );
         assert_eq!(
+            matrix_tree("`build`", BLOCK).rule_keys(),
+            ["docs/check-lists:matrix"]
+        );
+        assert_eq!(
             matrix_tree("`build (ubuntu-latest)`", "").messages(),
             [
                 "CONTRIBUTING.md: required check 'build (ubuntu-latest)' names a check run of 'build', which has no matrix and reports as 'build'"
             ]
+        );
+        assert_eq!(
+            matrix_tree("`build (ubuntu-latest)`", "").rule_keys(),
+            ["docs/check-lists:nomatrix"]
         );
     }
 
@@ -538,6 +562,20 @@ mod tests {
                 "CONTRIBUTING.md: no job names between the 'required-checks' markers — the required status checks are unverifiable"
             ]
         );
+        assert_eq!(tree.rule_keys(), ["docs/check-lists:unnamed"]);
+    }
+
+    #[test]
+    fn a_checks_yml_without_jobs_stops_the_check() {
+        let mut tree = Tree::new();
+        tree.checks = Some("on: [push]\n".to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: no jobs found under 'jobs:' — the check lists cannot be compared"
+            ]
+        );
+        assert_eq!(tree.rule_keys(), ["docs/check-lists:jobless"]);
     }
 
     #[test]

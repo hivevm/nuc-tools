@@ -891,6 +891,18 @@ mod tests {
             line("**Last design revision:** none yet, due after 99999999999999999999 changes."),
             Err("number")
         );
+        let key = |overview: Option<&[u8]>| read(overview).map(|_| ()).map_err(|r| r.to_string());
+        assert!(
+            key(None)
+                .unwrap_err()
+                .ends_with(" [sense/revision-due:overview]")
+        );
+        let past = b"**Last design revision:** none yet, due after 99999999999999999999 changes.\n";
+        assert!(
+            key(Some(past))
+                .unwrap_err()
+                .ends_with(" [sense/revision-due:number]")
+        );
     }
 
     #[test]
