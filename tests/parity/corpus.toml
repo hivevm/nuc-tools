@@ -1,14 +1,18 @@
-# The corpus of the parity harness (TEST-parity-corpus-from-v0-11), read by scripts/check-parity.sh: each
-# repository by URL and commit, on template release v0.11.0 or later, run with the bash checks it
-# carries and with nuc. A pull request moves a pin. The format is one '[[repository]]' table per
-# entry with the three keys below, each a string on a line of its own, and the key 'cost', a
-# number on a line of its own: the seconds one comparison of the tree takes, its run alone divided
-# by its comparisons, the tree as pinned and each variant for it. It is measured on a runner of
-# CI, ubuntu-latest, with PARITY_JOBS=4, the jobs the parity job runs on that runner's four
-# processors, on a corpus of the one entry with --no-hooks and an empty PARITY_TABLE_BLOBS, its
-# cache filled by a run before: the mean of two runs, which lay within 2% of each other. The
-# shards of the harness cut the comparisons into slices of about equal cost by it; a tree without
-# it is dealt at the largest cost of the corpus.
+# The corpus of the parity harness (TEST-parity-corpus-from-v0-11), read by
+# scripts/check-parity.sh: each repository by URL and commit, on template release v0.11.0 or
+# later, run with the bash checks it carries and with nuc. A pull request moves a pin. The format
+# is one '[[repository]]' table per entry with the three keys below, each a string on a line of
+# its own, and the key 'cost', a number on a line of its own: the seconds one comparison of the
+# tree takes a shard of CI, the tree as pinned and each variant for it. The shards of the harness
+# cut the comparisons into slices of about equal cost by it; a tree without it is dealt at the
+# largest cost of the corpus.
+#
+# The costs were measured on 2026-12-19 on ubuntu-latest, the runner of CI, whose four processors
+# run four comparisons at once. They come from the runs 50514948513, 50516711735, and 50516728292
+# of checks.yml, at one commit. In each run, the seconds the harness names for the jobs of a tree,
+# added up over the shards, are divided by the tree's comparisons and by four; the cost is the
+# mean of the three. One run does not do: each shard has a runner of its own, and their speeds
+# differ by half and more. The tree whose entry says so is measured otherwise.
 
 # The template at the commit of its release v0.11.0, whose checks differ from those of v0.10.0
 # only in their comments and the root they read: every rule checks it as v0.11.0.
@@ -16,7 +20,7 @@
 name = "nuc-v0-11-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "d48b23f90d61c4230a85e2a3c78d5421764f8b56"
-cost = 5.79
+cost = 6.79
 
 # The template at the commit of its release v0.11.1, whose checks differ from those of v0.11.0
 # only in their comments: every rule checks it as v0.11.0.
@@ -24,7 +28,7 @@ cost = 5.79
 name = "nuc-v0-11-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "dfb7774826f02ad6e0b32a277971879f8304c75d"
-cost = 5.91
+cost = 6.72
 
 # The template at the commit of its release v0.12.0, whose hooks are the shims of nuc that
 # .githooks/nuc.blobs pins, which check-docs.sh reads as no text file of the tree and
@@ -34,52 +38,47 @@ cost = 5.91
 name = "nuc-v0-12-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "aa7847a8c548395c42746c833220f2e18c7bf80a"
-cost = 5.93
+cost = 7.08
 
-# The template at the commit of its release v0.12.1, whose sensors unset in scripts/lib/bash.sh the
-# variables of git that bind it to a repository. Its cost was measured on a workstation, not on a
-# runner of CI, and scaled by the mean ratio of the measured costs of nuc-tools-v0-11-0 and
-# nuc-v0-11-1 to their costs here.
+# The template at the commit of its release v0.12.1, whose sensors unset in scripts/lib/bash.sh
+# the variables of git that bind it to a repository.
 [[repository]]
 name = "nuc-v0-12-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "612d2c52245bdeea3486d35db3c696133359b360"
-cost = 8.99
+cost = 7.42
 
 # The template at the commit of its release v0.12.2, whose docs/check-lists names the one-line
-# 'run: bash' step in its messages. Its cost was measured as that of nuc-v0-12-1.
+# 'run: bash' step in its messages.
 [[repository]]
 name = "nuc-v0-12-2"
 url = "https://github.com/hivevm/nuc.git"
 commit = "a7d6042da7d804b4a08a5beb74a51f06ae6a98e1"
-cost = 9.01
+cost = 6.64
 
 # The template at the commit of its release v0.13.0, which the rules and sensors that read the
-# release check as v0.13.0. Its cost was measured on a workstation, not on a runner of CI, and
-# scaled by the mean ratio of the measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their
-# costs here.
+# release check as v0.13.0.
 [[repository]]
 name = "nuc-v0-13-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "38797bf67915a27811ab673395bf34eb72bbe17c"
-cost = 9.41
+cost = 6.80
 
 # The template at the commit of its release v0.13.1, which moves the action references sensor to
-# scripts/host/github/ and binds a review by the hand-off commit. Its cost was measured as that
-# of nuc-v0-13-0.
+# scripts/host/github/ and binds a review by the hand-off commit.
 [[repository]]
 name = "nuc-v0-13-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "ebbd5386c93d1ef8127a2474ad96a69d9b0d5fda"
-cost = 9.69
+cost = 7.43
 
 # The template at the commit of its release v0.13.2, whose runner nuc gate reads with the rule
-# load sensor. Its cost was measured as that of nuc-v0-13-0.
+# load sensor.
 [[repository]]
 name = "nuc-v0-13-2"
 url = "https://github.com/hivevm/nuc.git"
 commit = "794fc0ac7dd8a5d382f6cff030f189203903af5c"
-cost = 7.53
+cost = 7.76
 
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
@@ -87,7 +86,7 @@ cost = 7.53
 name = "nuc-tools-v0-11-0"
 url = "https://github.com/hivevm/nuc-tools.git"
 commit = "ec2a93a610523dd2afa895c660f8ba96735d46e2"
-cost = 9.46
+cost = 7.65
 
 # This repository at the commit of its main after the record was restated, on template release
 # v0.12.0: a derived tree of that release, whose hooks the blob list pins.
@@ -95,32 +94,30 @@ cost = 9.46
 name = "nuc-tools-v0-12-0"
 url = "https://github.com/hivevm/nuc-tools.git"
 commit = "c86f4fad4887618d06a34956bfed4883d13d39a7"
-cost = 8.25
+cost = 9.90
 
-# A derived repository on template release v0.11.0, at a fixed commit of its main. Its cost was
-# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
-# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
+# A derived repository on template release v0.11.0, at a fixed commit of its main.
 [[repository]]
 name = "nectar"
 url = "https://github.com/hivevm/nectar.git"
 commit = "d0f21529f51fa12e02260c8f4098f4289f8a13d1"
-cost = 6.15
+cost = 8.10
 
-# A derived repository on template release v0.11.0, at a fixed commit of its main. Its cost was
-# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
-# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
+# A derived repository on template release v0.11.0, at a fixed commit of its main.
 [[repository]]
 name = "ocelli"
 url = "https://github.com/hivevm/ocelli.git"
 commit = "c21c8a894e7f397bd9a186c80ef6c7526a3f9505"
-cost = 7.91
+cost = 10.30
 
-# A derived repository on template release v0.11.1, at a fixed commit of its main. For its cost,
-# no variant names it: it is compared as pinned and on the variants for every tree. Its cost was
-# measured on a workstation, not on a runner of CI, and scaled by the mean ratio of the
-# measured costs of nuc-tools-v0-11-0 and nuc-v0-11-1 to their costs here.
+# A derived repository on template release v0.11.1, at a fixed commit of its main. No variant
+# names it: it is compared as pinned and on the variants for every tree. Its few comparisons are
+# long, and the processors stand idle while the variants wait for the tree as pinned and at the
+# end, which the seconds of its jobs leave out. So its cost is the seconds of the comparisons of
+# shard 6/6, which compared this tree alone in the three runs, divided by its comparisons: the
+# mean of 389, 521, and 644 s.
 [[repository]]
 name = "opamp-fleet"
 url = "https://github.com/mbrigl/opamp-fleet.git"
 commit = "d5d89a6fa23052bff9e3f98c2f9aecef23f31772"
-cost = 18.57
+cost = 32.38
