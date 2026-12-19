@@ -30,8 +30,10 @@ of its 21 tickets. Of these, a check of the keys would have shown two:
 - ticket 18, review 1, S2: the refusal `[sense/rule-load:file]` for a file that is gone between
   two reads had no test.
 
-The other findings are readings that a key does not name, which the ticket
-`docs/plan/revision-2026-12-17/07-propose-how-a-review-finds-surviving-mutants.md` takes up.
+The other findings are readings that a key does not name, which
+[DEV-review-reads-surviving-mutants](../../adr/DEV-review-reads-surviving-mutants.md), proposed,
+takes up, and the ticket `docs/plan/revision-2026-12-17/14-the-review-reads-surviving-mutants.md`
+implements.
 
 ## Acceptance criteria
 
