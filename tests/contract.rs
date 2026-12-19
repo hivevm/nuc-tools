@@ -7717,20 +7717,23 @@ fn every_mapped_rule() -> Vec<&'static str> {
     nuc::gate::PORTED
         .iter()
         .filter_map(|(_, port)| match port {
-            nuc::gate::Port::Rules(table) => Some(table.iter().map(|(id, _)| *id)),
+            nuc::gate::Port::Rules(table) => Some(table.iter().copied()),
             nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => None,
         })
         .flatten()
         .collect()
 }
 
-/// Whether the table's entry `port` ports its script at `release`: from the release of its first
-/// rule, its pass, or its sensor on, and up to a sensor's last.
+/// Whether the table's entry `port` ports its script at `release`: from the release its first
+/// rule or its sensor reports from on, or its pass's, and up to a sensor's last.
 fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
     match port {
-        nuc::gate::Port::Rules(table) => table.iter().any(|(_, since)| *since <= release),
-        nuc::gate::Port::Sensor { first, last, .. } => {
-            first <= release && last.is_none_or(|last| release <= last)
+        nuc::gate::Port::Rules(table) => table
+            .iter()
+            .any(|id| nuc::rules::find(id).is_some_and(|rule| rule.since <= release)),
+        nuc::gate::Port::Sensor { name, last } => {
+            nuc::sense::find(name).is_some_and(|sensor| sensor.since <= release)
+                && last.is_none_or(|last| release <= last)
         }
         nuc::gate::Port::Pass(since, _) => since <= release,
     }
@@ -7810,7 +7813,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
 }
 
 /// A runner of v0.12.3 that lists the work-measures sensor runs it as bash with its self-test,
-/// since the sensor's entry begins at v0.13.1, the first release whose bash needs only git:
+/// since `nuc sense` reports it from v0.13.1, the first release whose bash needs only git:
 /// without bash on the `PATH`, both fail naming why.
 /// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
 #[test]

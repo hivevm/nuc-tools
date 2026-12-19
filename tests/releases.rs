@@ -134,7 +134,9 @@ fn rows(table: &str) -> Vec<Row<'_>> {
 /// What the table says against the rules: a rule without a row or with two, a row of no rule, a
 /// release that is none or before the earliest the rules know, a malformed reason, a reason for a
 /// release the row does not list, a rule whose check changed at a release no reason covers that
-/// does not read the release, and a rule that reads it though no such change asks it to.
+/// does not read the release, a rule that reads it though no such change asks it to, and a rule
+/// that reports from a later release than the earliest the rules know whose row does not list that
+/// release first, the one its bash check came at, or from an earlier one.
 fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<String> {
     let rows: Vec<Row> = rows(table)
         .into_iter()
@@ -196,6 +198,20 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
                 Some(_) => {}
             }
         }
+        if let Some(&earliest) = known.first() {
+            let since = format!("v{}", rule.since);
+            if rule.since < earliest {
+                found.push(format!(
+                    "{}: it reports from {since}, before the earliest release the rules know",
+                    row.rule
+                ));
+            } else if rule.since > earliest && row.changed.first() != Some(&since.as_str()) {
+                found.push(format!(
+                    "{}: it reports from {since}, which the row does not list first",
+                    row.rule
+                ));
+            }
+        }
         let reads = rule.reads.contains(&Input::Release);
         if !uncovered.is_empty() && !reads {
             found.push(format!(
@@ -219,6 +235,26 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
 fn every_rule_whose_check_changed_reads_the_release() {
     let found = disagreements(TABLE, rules::ALL, rules::RELEASES);
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// A rule that no script of `nuc gate`'s table names reports from v0.11.0. A later first release
+/// would decide nothing: the gate reads it for none of its scripts, and the check has no guard on
+/// it, so it would state what no test holds.
+#[test]
+fn a_rule_the_gate_names_for_no_script_reports_from_the_earliest_release() {
+    let named: Vec<&str> = nuc::gate::PORTED
+        .iter()
+        .flat_map(|(_, port)| match port {
+            nuc::gate::Port::Rules(ids) => ids.to_vec(),
+            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => Vec::new(),
+        })
+        .collect();
+    let later: Vec<String> = rules::ALL
+        .iter()
+        .filter(|rule| !named.contains(&rule.id) && rule.since != rules::EARLIEST)
+        .map(|rule| format!("{} reports from v{}", rule.id, rule.since))
+        .collect();
+    assert_eq!(later, Vec::<String>::new());
 }
 
 /// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
@@ -324,7 +360,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
-        since: sense::EARLIEST,
+        since: rules::EARLIEST,
         changes: &[Version(0, 10, 0), Version(0, 11, 0)],
         reasons: &[],
     }];
@@ -340,14 +376,15 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     );
 }
 
-/// Two rules for the tables of the tests: `docs/x` reads no release, `docs/y` reads it; and the
-/// one release they know.
+/// Two rules for the tables of the tests: `docs/x` reads no release, `docs/y` reads it, both
+/// reporting from the one release they know; and that release.
 fn two_rules() -> ([rules::Rule; 2], [Version; 1]) {
     let ignores_release = rules::Rule {
         id: "docs/x",
         reasons: &[],
         explain: "",
         reads: &[Input::Readme],
+        since: Version(0, 6, 0),
         check: |_| rules::Outcome::default(),
     };
     let reads_release = rules::Rule {
@@ -433,6 +470,31 @@ fn a_rule_that_reads_the_release_for_no_change_and_a_release_before_the_earliest
     );
 }
 
+/// A rule that reports from a later release than the earliest the rules know is held to its row,
+/// which lists that release first, the one its bash check came at; one that reports from an
+/// earlier release is named.
+#[test]
+fn a_rule_that_reports_from_a_release_its_row_does_not_list_first_is_named() {
+    let ([x, y], known) = two_rules();
+    let known = [known[0], Version(0, 6, 1), Version(0, 6, 2)];
+    let later = |since| rules::Rule { since, ..y };
+    let table = "docs/x\ts.sh\tf\t-\ndocs/y\ts.sh\tg\tv0.6.1,v0.6.2\n";
+    let all = [x, later(Version(0, 6, 1))];
+    assert_eq!(disagreements(table, &all, &known), Vec::<String>::new());
+    let [x, _] = all;
+    let all = [x, later(Version(0, 6, 2))];
+    assert_eq!(
+        disagreements(table, &all, &known),
+        ["docs/y: it reports from v0.6.2, which the row does not list first"]
+    );
+    let [x, _] = all;
+    let all = [x, later(Version(0, 5, 9))];
+    assert_eq!(
+        disagreements(table, &all, &known),
+        ["docs/y: it reports from v0.5.9, before the earliest release the rules know"]
+    );
+}
+
 #[test]
 fn a_malformed_row_covers_nothing_and_is_named() {
     let (all, known) = two_rules();
@@ -512,7 +574,7 @@ fn a_malformed_row_covers_nothing_and_is_named() {
 /// template's without a row is.
 #[test]
 fn a_rule_of_nuc_s_own_has_no_row() {
-    let known = [Version(0, 6, 0)];
+    let known = [rules::EARLIEST];
     let all = [rules::checks_declared::RULE];
     assert_eq!(disagreements("", &all, &known), Vec::<String>::new());
     assert_eq!(

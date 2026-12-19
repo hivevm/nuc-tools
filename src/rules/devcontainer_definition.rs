@@ -3,7 +3,7 @@
 //! (NUC-container-hides-host-daemon §1). A tree without `.devcontainer/` has no Dev Container, and
 //! nothing binds it.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
@@ -16,6 +16,7 @@ pub const RULE: Rule = Rule {
               which the other devcontainer/ rules read: a Dev Container without it is not \
               governed. A tree without .devcontainer/ has no Dev Container, and nothing binds it.",
     reads: &[Input::Devcontainer],
+    since: EARLIEST,
     check,
 };
 

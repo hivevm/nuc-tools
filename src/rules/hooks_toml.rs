@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               a hook/ rule. A rule only in a comment is not named. From template release v0.12.0 \
               on.",
     reads: &[Input::HookList, Input::Toml, Input::Release],
+    since: HOOK_PINS,
     check,
 };
 
@@ -38,7 +39,7 @@ fn finding(reason: &'static str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(HOOK_PINS) {
+    if !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let list = inputs

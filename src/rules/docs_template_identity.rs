@@ -7,7 +7,7 @@
 //! In a badge the template's name ends where a URL goes on, so a badge of a repository whose name
 //! only starts with it, such as `hivevm/nuc-tools`, is the project's own.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, Rule};
 use crate::bash::{awk_lines, contains};
 use crate::finding::Finding;
 use crate::identity::{CODEOWNERS, FINDING_FORM, code_owners, finding_form};
@@ -53,6 +53,7 @@ pub const RULE: Rule = Rule {
         Input::Adr,
         Input::Release,
     ],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

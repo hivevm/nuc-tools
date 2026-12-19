@@ -969,6 +969,76 @@ fn boundary_does_not_decide_what_the_bash_reads_otherwise() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
 }
 
+/// The checks are read for their tables only where a rule turned on reads them and the tree
+/// carries v0.13.0 or later: a check under `scripts/` whose name holds a line break, which
+/// `nuc check` does not decide where it reads the checks, refuses nothing on a tree of v0.13.1
+/// whose `nuc.toml` turns on only `docs/template-release`, nor on one of v0.12.3 that turns on
+/// `docs/check-tables`; on one of v0.13.0 that turns it on, it is not decided.
+#[cfg(unix)]
+#[test]
+fn the_checks_are_read_for_their_tables_only_where_a_rule_reads_them_from_v0_13_0() {
+    for (rule, release, decided) in [
+        ("docs/template-release", "v0.13.1", true),
+        ("docs/check-tables", "v0.12.3", true),
+        ("docs/check-tables", "v0.13.0", false),
+    ] {
+        let config = format!("minimum = \"0.0.0\"\nrules = [\"{rule}\"]\n");
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let name = format!("tables-read-{}-{release}", rule.replace('/', "-"));
+        let fixture = Fixture::project(&name, &config, &readme);
+        fixture.write("scripts/check-a\nb.sh", "true\n");
+        let output = fixture.nuc(&["check"]);
+        let err = stderr(&output);
+        if decided {
+            assert_eq!(code(&output), Some(0), "{rule} {release}: {err}");
+        } else {
+            assert_eq!(code(&output), Some(2), "{rule} {release}: {err}");
+            assert!(
+                err.contains("holds a line break"),
+                "{rule} {release}: {err}"
+            );
+        }
+    }
+}
+
+/// The blob list of the hooks is read only where a rule turned on reads it and the tree carries
+/// v0.12.0 or later: a list `.githooks/nuc.blobs` linked outside the repository refuses nothing on
+/// a tree of v0.13.1 whose `nuc.toml` turns on only `docs/template-release`, nor on one of v0.11.1
+/// that turns on `hooks/pin`; on one of v0.12.0 that turns it on, it is not decided.
+#[cfg(unix)]
+#[test]
+fn the_hook_list_is_read_only_where_a_rule_reads_it_from_v0_12_0() {
+    let outside = Fixture::new("hook-list-outside");
+    outside.write("nuc.blobs", "release v0.4.0\n");
+    for (rule, release, decided) in [
+        ("docs/template-release", "v0.13.1", true),
+        ("hooks/pin", "v0.11.1", true),
+        ("hooks/pin", "v0.12.0", false),
+    ] {
+        let config = format!("minimum = \"0.0.0\"\nrules = [\"{rule}\"]\n");
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let name = format!("hook-list-read-{}-{release}", rule.replace('/', "-"));
+        let fixture = Fixture::project(&name, &config, &readme);
+        std::fs::create_dir_all(fixture.root().join(".githooks")).expect("the hooks' directory");
+        std::os::unix::fs::symlink(
+            outside.root().join("nuc.blobs"),
+            fixture.root().join(".githooks/nuc.blobs"),
+        )
+        .expect("a link");
+        let output = fixture.nuc(&["check"]);
+        let err = stderr(&output);
+        if decided {
+            assert_eq!(code(&output), Some(0), "{rule} {release}: {err}");
+        } else {
+            assert_eq!(code(&output), Some(2), "{rule} {release}: {err}");
+            assert!(
+                err.contains("outside the repository"),
+                "{rule} {release}: {err}"
+            );
+        }
+    }
+}
+
 /// `nuc explain boundary/core` gives the first sentence of the rule's explanation.
 /// Verifies: G-6
 #[test]

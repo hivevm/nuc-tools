@@ -225,6 +225,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     }
     // The release whose bash reads the tree: the newest where the README names none.
     let release = checked.release();
+    // What a rule turned on reads, where the tree carries the release it reports from or later.
+    let needs_from = |input: Input| {
+        selected
+            .iter()
+            .any(|rule| rule.reads.contains(&input) && carries_since(release, rule.since))
+    };
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
         read_record(&tree, &mut inputs)?;
@@ -254,12 +260,14 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.skills = tree.read_skills()?;
     }
     let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
-    // The bash holds the rule text to its budget from v0.13.1 on, the template's every item.
-    if needs(Input::Budget) && carries_since(release, rules::RULE_TEXT_BUDGET) {
+    // The bash holds the rule text to its budget from the release the budget rules report from,
+    // the template's every item.
+    if needs_from(Input::Budget) {
         inputs.budget = tree.read_budget(setup_file)?;
     }
-    // The bash holds the core scripts apart from the host from v0.13.1 on.
-    if needs(Input::CoreScripts) && carries_since(release, rules::CORE_BOUNDARY) {
+    // The bash holds the core scripts apart from the host from the release `boundary/core`
+    // reports from.
+    if needs_from(Input::CoreScripts) {
         inputs.core_scripts = tree.read_core_scripts()?;
     }
     if needs(Input::SetupFile) {
@@ -772,6 +780,7 @@ mod tests {
             reasons: &["stray", "unmatched"],
             explain: "",
             reads: &[],
+            since: rules::EARLIEST,
             check,
         };
         let kept: Vec<String> = on_every_release(&rule, &Inputs::default())
@@ -804,6 +813,7 @@ mod tests {
             reasons: &["r"],
             explain: "",
             reads: &[],
+            since: rules::EARLIEST,
             check: |_| {
                 vec![Finding {
                     rule: "x/b",

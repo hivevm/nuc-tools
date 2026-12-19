@@ -6,7 +6,7 @@
 //! subdirectory of `scripts/`. The forms, which it shares with `github/opens-no-issue`, stand in
 //! `src/issue.rs`.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::issue::{commands, opener};
 
@@ -24,6 +24,7 @@ pub const RULE: Rule = Rule {
               of the host adapter under .github/ are its check's, and a host's fixtures are not \
               read.",
     reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

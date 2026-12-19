@@ -20,7 +20,7 @@ use crate::config::Version;
 /// `PROPOSED`.
 pub const SENSOR: Sensor = Sensor {
     name: "plain-rules",
-    since: super::EARLIEST,
+    since: crate::rules::EARLIEST,
     changes: &[TOKENS, PROPOSED],
     reasons: &[
         "file",

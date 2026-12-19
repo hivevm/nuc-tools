@@ -36,9 +36,6 @@ pub struct Sensor {
     pub reasons: &'static [&'static str],
 }
 
-/// The earliest release `nuc` decides, from which most sensors report.
-pub use crate::rules::EARLIEST;
-
 /// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
 /// the network, are none of them (API-sensors-ported-while-git-only).
 pub const ALL: &[Sensor] = &[
@@ -255,7 +252,7 @@ mod tests {
     fn a_later_first_release_is_one_the_report_changed_at() {
         for sensor in ALL {
             assert!(
-                sensor.since == EARLIEST || sensor.changes.contains(&sensor.since),
+                sensor.since == crate::rules::EARLIEST || sensor.changes.contains(&sensor.since),
                 "{}",
                 sensor.name
             );

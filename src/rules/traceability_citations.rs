@@ -3,7 +3,7 @@
 //! `docs/SPECIFICATION.md` (ADR-0002). From template release v0.13.0 on, `and` joins the
 //! identifiers of a marker, and a marker split over two lines fails (NUC-decisions-cite-tests §2).
 
-use super::{CHECK_TABLES, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
         Input::Specification,
         Input::Release,
     ],
+    since: EARLIEST,
     check: |inputs| match traceability::unspaced(
         &inputs.markers,
         inputs.carries_at_least(CHECK_TABLES),

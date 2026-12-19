@@ -2,7 +2,7 @@
 //! `CONTRIBUTING.md` lists exists, a trailing `/` meaning a directory and a `*` a pattern that
 //! matches, and every tracked top-level part of the tree is named, by itself or by a path under it.
 
-use super::{Input, Inputs, Outcome, Rule, read_lines};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule, read_lines};
 use crate::bash::is_space;
 use crate::finding::Finding;
 
@@ -25,6 +25,7 @@ pub const RULE: Rule = Rule {
               gone stale. Every tracked top-level file and directory is named, by itself or by a \
               path under it; below the top level the block is a tour, not a listing.",
     reads: &[Input::Contributing, Input::Layout],
+    since: EARLIEST,
     check,
 };
 

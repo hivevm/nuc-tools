@@ -12,7 +12,7 @@
 //!
 //! The readings the rule shares with `github/check-lists` stand in `src/check_lists.rs`.
 
-use super::{HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
 use crate::adr::show;
 use crate::bash;
 use crate::bash::is_space;
@@ -55,6 +55,7 @@ pub const RULE: Rule = Rule {
               that check-all.sh runs every script under scripts/, a host's script found by its \
               name unless its header says '# On instruction:'.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

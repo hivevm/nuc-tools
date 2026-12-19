@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -35,6 +35,7 @@ pub const RULE: Rule = Rule {
               stands in the wrong table, misroutes them. A row links '<CAT>-<slug>.md' of its own \
               identifier, and the index lists no ADR of the base.",
     reads: &[Input::Adr],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

@@ -10,7 +10,7 @@ pub fn table_rules(script: &str) -> Vec<&'static str> {
         .iter()
         .find(|(ported, _)| *ported == script)
     {
-        Some((_, nuc::gate::Port::Rules(table))) => table.iter().map(|(id, _)| *id).collect(),
+        Some((_, nuc::gate::Port::Rules(table))) => table.to_vec(),
         _ => panic!("{script} maps to no rules"),
     }
 }

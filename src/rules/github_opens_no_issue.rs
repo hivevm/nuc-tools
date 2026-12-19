@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               over lines is read as one, and a comment line is not read. From template release \
               v0.13.1 on; before, docs/opens-no-issue read these files.",
     reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
+    since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
 };
 
@@ -32,7 +33,7 @@ fn is_read(path: &str) -> bool {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.setup_file || !inputs.carries_at_least(HOST_ADAPTERS) {
+    if !inputs.setup_file || !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     let mut found = Vec::new();

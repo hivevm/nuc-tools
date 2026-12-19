@@ -49,6 +49,7 @@ pub const RULE: Rule = Rule {
               runner runs. From template release v0.13.1 on; before, docs/check-lists held the \
               workflows.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
+    since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
 };
 
@@ -57,7 +58,7 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(HOST_ADAPTERS) {
+    if !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     let lists = &inputs.check_lists;

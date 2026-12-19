@@ -33,7 +33,7 @@ macro_rules! regex {
 /// `OWN_CHANGES`.
 pub const SENSOR: Sensor = Sensor {
     name: "revision-due",
-    since: super::EARLIEST,
+    since: crate::rules::EARLIEST,
     changes: &[CLOSED_SPECS, OWN_CHANGES],
     reasons: &[
         "overview",

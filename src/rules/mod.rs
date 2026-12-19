@@ -170,18 +170,10 @@ pub const CHECK_TABLES: Version = Version(0, 13, 0);
 /// sensor has its self-test beside it (`traceability/sensor-tests`), and a script its executable
 /// bit (`shell/mode`). The adapter's check reads its CI, its required checks, and its files under
 /// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
-/// longer read.
+/// longer read. The same release brought the budget of the rule text (`budget/list`,
+/// `budget/size`) and the boundary of the core scripts (`boundary/core`), whose rules report from
+/// it.
 pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
-
-/// The release from which the template's `scripts/check-budget.sh` holds the words of its rule
-/// text to the counts `scripts/budget.txt` records (`budget/list`, `budget/size`): the release of
-/// [`HOST_ADAPTERS`], which [`RELEASES`] names once.
-pub const RULE_TEXT_BUDGET: Version = HOST_ADAPTERS;
-
-/// The release from which the template's `scripts/check-boundary.sh` holds the core scripts apart
-/// from the host (`boundary/core`): the release of [`HOST_ADAPTERS`], which [`RELEASES`] names
-/// once.
-pub const CORE_BOUNDARY: Version = HOST_ADAPTERS;
 
 /// The release from which the finding `cli` of `boundary/core` says that a core script needs no
 /// host, where v0.13.1 says that it needs git and bash only.
@@ -272,6 +264,10 @@ pub struct Rule {
     pub explain: &'static str,
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
     pub reads: &'static [Input],
+    /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
+    /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
+    /// names it for a script of that release on (API-gate-reads-closed-runner-forms §4).
+    pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }
 

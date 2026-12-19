@@ -3,7 +3,7 @@
 //! section's anchor. A clause citation of an ADR is none, and superseded and rejected ADRs are not
 //! read.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
               clause citation of an ADR, its identifier and the section signs after it, is no \
               section reference.",
     reads: &[Input::Adr, Input::TextFiles, Input::Agents],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Input, Inputs, Outcome, RULE_TEXT_BUDGET, Rule};
+use super::{HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, LIST, Line, item, lines, words};
 use crate::finding::Finding;
 
@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               project lacks. A list that drifts from the items holds no budget. From template \
               release v0.13.1 on.",
     reads: &[Input::Budget, Input::SetupFile, Input::Release],
+    since: HOST_ADAPTERS,
     check,
 };
 
@@ -36,7 +37,7 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE_TEXT_BUDGET) {
+    if !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let budget = &inputs.budget;

@@ -4,7 +4,7 @@
 //! every release `nuc` decides; its ID stays known, since the `nuc.toml` of template release
 //! v0.12.0 lists it (API-releases-decided-new-hooks-off).
 
-use super::{Outcome, Rule};
+use super::{EARLIEST, Outcome, Rule};
 
 pub const RULE_ID: &str = "docs/no-draft-on-main";
 
@@ -20,5 +20,6 @@ pub const RULE: Rule = Rule {
               rule reports nothing on every release nuc decides; it stays known, since the \
               nuc.toml of v0.12.0 lists it.",
     reads: &[],
+    since: EARLIEST,
     check: |_| Outcome::default(),
 };

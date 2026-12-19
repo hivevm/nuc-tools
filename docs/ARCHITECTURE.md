@@ -343,12 +343,13 @@ golden path and the test pattern an agent copies from are named here.
   them the loop finds, by its name and a sensor's header, is `src/host.rs`, the readings of
   `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
-  `PORTED` of the scripts it runs in-process, each check mapped to its rules with the template
-  release from which its script has each: the documentation, traceability, Dev Container, and
-  hooks pin checks, and from v0.13.1 the budget and boundary checks and the GitHub adapter's check
-  under `scripts/host/github/`; each sensor to its name in `nuc sense`, with the first release it
-  runs in-process at and, where the template moved its file, the last at that path, as the action
-  references sensor moved into the adapter at v0.13.1; and the fixups check, from v0.13.0, to a
+  `PORTED` of the scripts it runs in-process, each check mapped to its rules, each named from the
+  release `rules::Rule::since` the rule reports from: the documentation, traceability, Dev
+  Container, and hooks pin checks, and from v0.13.1 the budget and boundary checks and the GitHub
+  adapter's check under `scripts/host/github/`; each sensor to its name in `nuc sense`, from the
+  release `sense::Sensor::since` it reports from, and, where the template moved its file, up to the
+  last release at that path, as the action references sensor moved into the adapter at v0.13.1,
+  whose script there has a blob from v0.13.1 on; and the fixups check, from v0.13.0, to a
   pass that runs no process, for its line without arguments; and the report of a run on the
   standard error, worded as the runner of the tree's release words it, the skip of changed mode
   included. A check runs
@@ -534,8 +535,10 @@ golden path and the test pattern an agent copies from are named here.
 - **The golden path** — the rule `docs/template-release` of the template's `check-docs.sh`, and
   the pieces it takes through every layer. A new rule copies it:
   1. a module under `src/rules/` with its `RULE_ID`, an `area/name`, and its `RULE`, listed in
-     `rules::ALL`, its ID in `tests/contract.rule-ids` and its keys in `tests/contract.rule-keys`,
-     which keep them from then on, the cases of the template's fixture tables, which
+     `rules::ALL`, whose `since` names the release it reports from, `rules::EARLIEST` or the later
+     one whose bash script first has its check, in the one place `nuc gate` reads it from too, its
+     ID in `tests/contract.rule-ids` and its keys in `tests/contract.rule-keys`, which keep them
+     from then on, the cases of the template's fixture tables, which
      `tests/tables.rs` runs, and, where its check's self-test keeps its cases inline, its unit tests
      copy them, each named in a `// bash:` comment and given its rule in `tests/bash_cases.tsv`,
      which `tests/bash_cases.rs` holds to the comments;

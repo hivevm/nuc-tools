@@ -24,6 +24,7 @@ pub const RULE: Rule = Rule {
               check owns it, as check-<name>-<more>.sh owns check-<name>-<more>.txt and \
               check-<name>-<more>-*.txt. From template release v0.13.0 on.",
     reads: &[Input::CheckTables, Input::Release],
+    since: CHECK_TABLES,
     check: |inputs| check(inputs).into(),
 };
 
@@ -136,7 +137,7 @@ fn finding(reason: &'static str, file: String, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(CHECK_TABLES) {
+    if !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     // The checks of a host's adapter come with v0.13.1.

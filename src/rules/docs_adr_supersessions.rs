@@ -5,7 +5,7 @@
 //! successor that is not accepted. One superseded in its turn counts as accepted, so a chain stays
 //! whole.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
               old ones in force. No project ADR supersedes an ADR of the base, and each clause an \
               Extends or Narrows field names is a numbered clause of that ADR's Decision.",
     reads: &[Input::Adr],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

@@ -3,7 +3,7 @@
 //! marker cites are pending work, named in the summary and never a finding (ADR-0002). From
 //! template release v0.13.0 on, `and` joins the identifiers of a marker.
 
-use super::{CHECK_TABLES, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
         Input::Specification,
         Input::Release,
     ],
+    since: EARLIEST,
     check: outcome,
 };
 

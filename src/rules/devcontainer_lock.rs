@@ -4,7 +4,7 @@
 //! (NUC-container-hides-host-daemon §3). A Feature that stands twice is reported twice, as the bash
 //! reports it.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG, LOCK};
 use crate::finding::Finding;
 
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               so that the same commit yields the same Features. Regenerate the lock by \
               rebuilding the container.",
     reads: &[Input::Devcontainer, Input::DevcontainerLock],
+    since: EARLIEST,
     check,
 };
 

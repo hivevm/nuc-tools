@@ -4,7 +4,7 @@
 //! joins the identifiers of a marker; from v0.13.1 on, a sensor of a host's subdirectory,
 //! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory.
 
-use super::{CHECK_TABLES, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
 use crate::traceability;
 
@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in \
               the same directory.",
     reads: &[Input::Sensors, Input::Markers, Input::Release],
+    since: EARLIEST,
     check: |inputs| match traceability::unspaced(
         &inputs.markers,
         inputs.carries_at_least(CHECK_TABLES),

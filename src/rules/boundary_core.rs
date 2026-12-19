@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use regex::bytes::Regex;
 
-use super::{CORE_BOUNDARY, CORE_NEEDS_NO_HOST, Input, Inputs, Outcome, Rule};
+use super::{CORE_NEEDS_NO_HOST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
 use crate::bash::{awk_lines, contains, is_space};
 use crate::finding::Finding;
 
@@ -38,6 +38,7 @@ pub const RULE: Rule = Rule {
               them. A line that must call the host or read its files belongs in the host's \
               subdirectory of scripts/host/. From template release v0.13.1 on.",
     reads: &[Input::CoreScripts, Input::Release],
+    since: HOST_ADAPTERS,
     check,
 };
 
@@ -124,7 +125,7 @@ fn finding(inputs: &Inputs, reason: &'static str, file: &str, line: usize) -> Fi
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(CORE_BOUNDARY) {
+    if !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let mut findings = Vec::new();

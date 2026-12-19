@@ -2,7 +2,7 @@
 //! an ADR points at that ADR's own file. Only links to ADR files are compared; the template and
 //! the superseded and rejected ADRs are not read.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 use crate::markdown;
@@ -17,6 +17,7 @@ pub const RULE: Rule = Rule {
               their own, so a renumbering, a copied line, or a consolidated decision set can leave \
               them naming different ADRs. Only links into ADR files are compared.",
     reads: &[Input::Adr, Input::TextFiles],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

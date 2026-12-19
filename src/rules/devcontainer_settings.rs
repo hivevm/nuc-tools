@@ -6,7 +6,7 @@
 //! both `.devcontainer/` and `.vscode/` is held to it, since the bash passes a tree without
 //! `.devcontainer/` as unbound before it looks at the settings.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, SETTINGS};
 use crate::finding::Finding;
 
@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               the 'remote.extensionKind' object. Without it the extension runs in the container \
               and asks for the host's socket.",
     reads: &[Input::Devcontainer, Input::VscodeSettings],
+    since: EARLIEST,
     check,
 };
 

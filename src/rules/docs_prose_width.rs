@@ -3,7 +3,7 @@
 //! cannot break are exempt; superseded and rejected ADRs are not read, nor is a file marked
 //! `linguist-generated`. Indented code is read as prose.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash::{awk_lines, is_space};
 use crate::finding::Finding;
@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               .gitattributes marks 'linguist-generated', such as a changelog a tool writes. \
               Indented code blocks are read as prose.",
     reads: &[Input::Adr, Input::TextFiles, Input::Generated],
+    since: EARLIEST,
     check: outcome,
 };
 

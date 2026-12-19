@@ -3,7 +3,7 @@
 //! heading opens with its identifier, no numbered ADR file is left, and no ADR takes the
 //! identifier of one the first-parent history deleted.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr;
 use crate::finding::Finding;
 use std::collections::BTreeMap;
@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               ADR takes the identifier of one the first-parent history deleted, since commits and \
               code cite an identifier for good: a successor takes a new slug.",
     reads: &[Input::Adr, Input::History],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
