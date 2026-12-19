@@ -9,11 +9,12 @@
 //! `needs_run` decides.
 
 use crate::bash;
-use crate::catalogue::{self, Blobs, Catalogue, newest};
+use crate::catalogue::{self, Blobs, Catalogue};
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
+use crate::hook;
 use crate::host::{is_self_test, tested};
-use crate::placement::{self, Checked, Placed};
+use crate::placement::{self, Checked, Placed, newest};
 use crate::rules::checks_declared;
 use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
@@ -59,11 +60,11 @@ pub enum Port {
     Rules(&'static [&'static str]),
     /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
     /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`],
-    /// up to `last` where the template moved the script's file after it. At the path the file
-    /// moved to, the blob list carries the script from the release after the move.
+    /// up to the release before `moved`, at which the template moved the script's file. At the
+    /// path the file moved to, the blob list carries the script from `moved` on.
     Sensor {
         name: &'static str,
-        last: Option<Version>,
+        moved: Option<Version>,
     },
     /// As its pass, printing this line, from this template release on: its bash judges nothing
     /// without arguments and passes, so its line passes only where it carries none
@@ -76,8 +77,10 @@ pub enum Port {
 /// template release v0.11.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. The rules a script of an earlier
 /// release dropped, such as `docs/inherited-adrs`, are none of them. A pass has its own first
-/// release, the one that brought its script. `scripts/check-shell.sh` is not here: ShellCheck,
-/// `shell/root`, and `shell/bash-floor` are left to the bash (ARCH-rules-git-gate-runs-bash).
+/// release, the one that brought its script, and a sensor whose file moved the release that moved
+/// it, each by the constant another module keeps and no literal. `scripts/check-shell.sh` is not
+/// here: ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
+/// (ARCH-rules-git-gate-runs-bash).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -145,12 +148,13 @@ pub const PORTED: &[(&str, Port)] = &[
     ("scripts/sensor-revision-due.sh", sensor("revision-due")),
     ("scripts/sensor-plan-frontier.sh", sensor("plan-frontier")),
     ("scripts/sensor-backlog.sh", sensor("backlog")),
-    // The action references sensor up to v0.13.0; v0.13.1 moved it into the GitHub adapter.
+    // The action references sensor up to the release before the host adapters, which moved it
+    // into the GitHub adapter.
     (
         "scripts/sensor-action-refs.sh",
         Port::Sensor {
             name: "action-refs",
-            last: Some(Version(0, 13, 0)),
+            moved: Some(rules::HOST_ADAPTERS),
         },
     ),
     (
@@ -164,11 +168,11 @@ pub const PORTED: &[(&str, Port)] = &[
     ("scripts/sensor-release-notes.sh", sensor("release-notes")),
     ("scripts/sensor-rule-load.sh", sensor("rule-load")),
     // The fixups check, which judges only the pull request into `main` that CI hands it, from
-    // v0.13.0, the release that brought it.
+    // the release that brought it, the one from which `hook/push-fixups` refuses a fixup.
     (
         "scripts/check-fixups.sh",
         Port::Pass(
-            Version(0, 13, 0),
+            hook::FIXUPS_SINCE,
             "nuc gate passed it in-process: no pull request into main to judge.\n",
         ),
     ),
@@ -176,7 +180,7 @@ pub const PORTED: &[(&str, Port)] = &[
 
 /// The entry of a sensor at a path it keeps up to the newest release.
 const fn sensor(name: &'static str) -> Port {
-    Port::Sensor { name, last: None }
+    Port::Sensor { name, moved: None }
 }
 
 /// The files the shell hashes for the plan of `list`, with the tree as `placed`: each script of
@@ -380,7 +384,7 @@ fn in_process(
             }
             (How::InProcess(rules), release)
         }
-        Port::Sensor { name, last } => {
+        Port::Sensor { name, moved } => {
             let release =
                 compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
             let first = sense::find(name)
@@ -392,10 +396,10 @@ fn in_process(
                      nuc ports: nuc reports it from v{first} on"
                 ));
             }
-            if let Some(last) = last.filter(|last| release > *last) {
+            if let Some(moved) = moved.filter(|moved| release >= *moved) {
                 return Err(format!(
                     "{script} of template release v{release}, which the tree carries, is no sensor \
-                     nuc ports: the template moved it after v{last}"
+                     nuc ports: the template moved it at v{moved}"
                 ));
             }
             let args: Vec<&str> = line.args.iter().map(String::as_str).collect();

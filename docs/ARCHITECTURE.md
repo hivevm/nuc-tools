@@ -288,8 +288,8 @@ golden path and the test pattern an agent copies from are named here.
   reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
-  sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, the list
-  `src/gate.blobs`, which it asks as `nuc gate` does and through no function of the gate
+  sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
+  asks as `nuc gate` does and through no function of the gate
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)). The template's
   sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)).
@@ -343,14 +343,16 @@ golden path and the test pattern an agent copies from are named here.
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
   with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
-  `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the list
-  `src/gate.blobs`, a `catalogue::Catalogue` value that a test builds from a list of its own, and
-  `catalogue::host_blobs` of `src/gate.host.blobs`. `gate::plan` takes the catalogue it compares
-  with, and the rule-load sensor compares with `catalogue::TEMPLATE`, each file hashed by
-  `Tree::blobs_of`. The list, the `run` lines of `scripts/check-all.sh` read by
-  `runner::read_runner` through
-  `check_lists::run_line`, the reading of the rules `docs/check-lists` and `github/check-lists`,
-  as a closed set of forms, a line the bash would run otherwise than so read refused as not decided.
+  `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the lists
+  `src/gate.blobs` and `src/gate.host.blobs`, read one after the other by one parser, a
+  `catalogue::Catalogue` value that a test builds from a list of its own, and
+  `catalogue::host_blobs` of `src/gate.host.blobs`, the one list that holds the blob of
+  `scripts/lib/host.sh`, which `src/gate.blobs` names only among a script's libraries.
+  `gate::plan` takes the catalogue it compares with, and the rule-load sensor compares with
+  `catalogue::TEMPLATE`, each file hashed by `Tree::blobs_of`. The list, the `run` lines of
+  `scripts/check-all.sh` read by `runner::read_runner` through `check_lists::run_line`, the reading
+  of the rules `docs/check-lists` and `github/check-lists`, as a closed set of forms, a line the
+  bash would run otherwise than so read refused as not decided.
   The three words of the range arrays pass no argument, where the runner holds the template's lines
   of the arrays and its `ci=()`. The host loop is recognised by its four lines, where the runner
   sources the template's `scripts/lib/host.sh` by its line and that library is a blob of the list
@@ -369,11 +371,12 @@ golden path and the test pattern an agent copies from are named here.
   Container, and hooks pin checks, and from v0.13.1 the budget and boundary checks and the GitHub
   adapter's check under `scripts/host/github/`; each sensor to its name in `nuc sense`, from the
   release `sense::Sensor::since` it reports from, and, where the template moved its file, up to the
-  last release at that path, as the action references sensor moved into the adapter at v0.13.1,
-  whose script there has a blob from v0.13.1 on; and the fixups check, from v0.13.0, to a
-  pass that runs no process, for its line without arguments; and the report of a run on the
-  standard error, worded as the runner of the tree's release words it, the skip of changed mode
-  included. A check runs
+  release before the move, as the action references sensor moved into the adapter at
+  `rules::HOST_ADAPTERS`, whose script there has a blob from that release on; and the fixups check,
+  from `hook::FIXUPS_SINCE`, the release `hook/push-fixups` refuses from, to a pass that runs no
+  process, for its line without arguments, the table naming no release by a literal; and the report
+  of a run on the standard error, worded as the runner of the tree's release words it, the skip of
+  changed mode included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
   not needed, its entry has that release, and `sense::takes` accepts the line's arguments; each
@@ -383,10 +386,10 @@ golden path and the test pattern an agent copies from are named here.
   place, as one past the range of a version, places no check. Either runs in-process only where the
   tree's script, each library under `scripts/lib/` the template's script of that release sources,
   and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
-  template's blob of that release, of the list `src/gate.blobs`. A README the gate cannot read is
+  template's blob of that release, of `catalogue::TEMPLATE`. A README the gate cannot read is
   placed at the newest release, so that a check and a sensor run in-process read it again and fail
-  on it. That list names the libraries of
-  each script itself, and `scripts/check-parity.sh` holds it to the template's tags.
+  on it. `src/gate.blobs` names the libraries of each script itself, and `scripts/check-parity.sh`
+  holds both lists to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from

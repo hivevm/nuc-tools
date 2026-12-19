@@ -229,7 +229,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let needs_from = |input: Input| {
         selected
             .iter()
-            .any(|rule| rule.reads.contains(&input) && carries_since(release, rule.since))
+            .any(|rule| rule.reads.contains(&input) && release >= rule.since)
     };
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
@@ -248,12 +248,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     }
     // The bash counts the scripts of a host's subdirectory from v0.13.1 on.
     if needs(Input::CheckLists) {
-        let host = carries_since(release, rules::HOST_ADAPTERS);
+        let host = release >= rules::HOST_ADAPTERS;
         inputs.check_lists = tree.read_check_lists(host)?;
     }
     // The bash reads the checks for their tables from v0.13.0 on, a host's from v0.13.1 on.
-    if needs(Input::CheckTables) && carries_since(release, rules::CHECK_TABLES) {
-        let host = carries_since(release, rules::HOST_ADAPTERS);
+    if needs(Input::CheckTables) && release >= rules::CHECK_TABLES {
+        let host = release >= rules::HOST_ADAPTERS;
         inputs.check_tables = tree.read_check_tables(host)?;
     }
     if needs(Input::Skills) {
@@ -274,7 +274,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        let every = carries_since(release, rules::CHECK_TABLES);
+        let every = release >= rules::CHECK_TABLES;
         inputs.generated = generated(&tree, &inputs.text_files, every);
     }
     read_by_git(&tree, &mut inputs, &needs, release)?;
@@ -518,7 +518,7 @@ fn read_traceability(
     }
     // The bash holds the sensors of a host's subdirectory from v0.13.1 on.
     if needs(Input::Sensors) {
-        let host = carries_since(release, rules::HOST_ADAPTERS);
+        let host = release >= rules::HOST_ADAPTERS;
         inputs.sensors = tree.read_sensors(host)?;
     }
     Ok(())
@@ -676,12 +676,7 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
 /// v0.12.0 on (NUC-hooks-run-nuc §2): the files it pins are left out of the text files, and the
 /// list and the hooks' blobs are read for the rules of `scripts/check-hooks.sh`.
 fn hooks_pinned(release: Version) -> bool {
-    carries_since(release, rules::HOOK_PINS)
-}
-
-/// Whether the tree is read as the bash of `since` or of a later one, its bash `release`'s.
-fn carries_since(release: Version, since: Version) -> bool {
-    release >= since
+    release >= rules::HOOK_PINS
 }
 
 /// The files of the record and the targets of its index.

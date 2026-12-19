@@ -9,18 +9,25 @@ use std::collections::BTreeMap;
 
 use crate::config::Version;
 
+/// The library whose `host_scripts` the runner's host loop runs.
+pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
+
 /// The blob of each script `nuc gate` runs in-process, and of each library under `scripts/lib/`
 /// such a script sources, at each template release from v0.11.0 to the newest `nuc` knows
 /// (API-gate-reads-closed-runner-forms §4):
 /// `<release> <blob> <file> [<library>...]` a line, each named
 /// as in the template's `scripts/`; after the file, the libraries the template's file of that
 /// release sources, and the scripts it runs by bash, which count as its libraries
-/// (API-gate-reads-closed-runner-forms §4). `scripts/check-parity.sh` holds each to the template's
-/// tag.
+/// (API-gate-reads-closed-runner-forms §4). The blob of `lib/host.sh` stands in [`HOST_BLOBS`]
+/// alone. `scripts/check-parity.sh` holds each to the template's tag.
 pub const BLOBS: &str = include_str!("gate.blobs");
 
-/// The catalogue `nuc` carries, of the list [`BLOBS`].
-pub const TEMPLATE: Catalogue<'static> = Catalogue::new(BLOBS);
+/// The catalogue `nuc` carries, of the lists [`BLOBS`] and [`HOST_BLOBS`] one after the other,
+/// read by one parser, so that the blob of `lib/host.sh` a script sources is the host loop's.
+pub const TEMPLATE: Catalogue<'static> = Catalogue::new(concat!(
+    include_str!("gate.blobs"),
+    include_str!("gate.host.blobs")
+));
 
 /// A line of the blob list: its release, its blob, its file, and the libraries that file sources,
 /// each by its path from the root.
@@ -140,20 +147,18 @@ pub fn newest() -> Version {
 }
 
 /// The blob of `scripts/lib/host.sh` of each template release whose runner has the host loop
-/// (API-gate-reads-closed-runner-forms §3): `<release> <blob> lib/host.sh` a line. It is a list of
-/// its own beside `gate.blobs`, whose releases are those `nuc gate` runs a script in-process at.
-/// `scripts/check-parity.sh` holds each line to the template's tag.
+/// (API-gate-reads-closed-runner-forms §3): `<release> <blob> lib/host.sh` a line, in the form of
+/// [`BLOBS`]. It is a list of its own beside `gate.blobs`, whose releases are those `nuc gate` runs
+/// a script in-process at, and the one place its blob stands: [`TEMPLATE`] reads it after
+/// `gate.blobs` for the scripts that source it. `scripts/check-parity.sh` holds each line to the
+/// template's tag.
 pub const HOST_BLOBS: &str = include_str!("gate.host.blobs");
 
-/// The blobs of the host loop's library, each with its release.
+/// The blobs of the host loop's library, each with its release: the lines of [`HOST_BLOBS`], read
+/// as [`Catalogue::lines`] reads every list, that name the library and nothing it sources.
 pub fn host_blobs() -> impl Iterator<Item = (Version, &'static str)> {
-    HOST_BLOBS
+    Catalogue::new(HOST_BLOBS)
         .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter_map(|line| {
-            let mut fields = line.split(' ');
-            let release = Version::parse(fields.next()?.strip_prefix('v')?)?;
-            let blob = fields.next()?;
-            (fields.next()? == "lib/host.sh" && fields.next().is_none()).then_some((release, blob))
-        })
+        .filter(|(_, _, file, sources)| file == HOST_LIBRARY && sources.is_empty())
+        .map(|(release, blob, _, _)| (release, blob))
 }

@@ -7725,15 +7725,15 @@ fn every_mapped_rule() -> Vec<&'static str> {
 }
 
 /// Whether the table's entry `port` ports its script at `release`: from the release its first
-/// rule or its sensor reports from on, or its pass's, and up to a sensor's last.
+/// rule or its sensor reports from on, or its pass's, and before the release that moved a sensor.
 fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
     match port {
         nuc::gate::Port::Rules(table) => table
             .iter()
             .any(|id| nuc::rules::find(id).is_some_and(|rule| rule.since <= release)),
-        nuc::gate::Port::Sensor { name, last } => {
+        nuc::gate::Port::Sensor { name, moved } => {
             nuc::sense::find(name).is_some_and(|sensor| sensor.since <= release)
-                && last.is_none_or(|last| release <= last)
+                && moved.is_none_or(|moved| release < moved)
         }
         nuc::gate::Port::Pass(since, _) => since <= release,
     }
@@ -8119,7 +8119,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
                     script,
                     &format!(
                         "{script} of template release v{}, which the tree carries, is no sensor \
-                         nuc ports: the template moved it after v0.13.0",
+                         nuc ports: the template moved it at v0.13.1",
                         nuc::catalogue::newest()
                     )
                 )),

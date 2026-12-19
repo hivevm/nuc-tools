@@ -371,7 +371,8 @@ pub const BOUNDS: [(&str, &str); 2] = [
 
 /// The first template release whose checks fail a fixup bound for `main`: `hook/push-fixups`
 /// refuses on a tree the hook decides as this release or a later one
-/// (API-hook-refuses-fixups-for-main §6).
+/// (API-hook-refuses-fixups-for-main §6). It brought `scripts/check-fixups.sh`, whose pass
+/// `gate::PORTED` names from this release on.
 pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
 
 /// Whether `hook/push-fixups` judges a push on a tree decided as `release`: where it is turned on
@@ -1120,6 +1121,46 @@ mod tests {
         assert!(!judges_fixups(Version(0, 12, 3), &all));
         let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
         assert!(!judges_fixups(Version(0, 13, 0), &off));
+    }
+
+    /// The hook's code names the release it judges the fixups from once, as [`FIXUPS_SINCE`]:
+    /// `judges_fixups` compares with the constant, which `gate::PORTED` names too, and the code
+    /// before its unit tests sets no other release. The source is read, since a copy of the same
+    /// value behaves alike.
+    /// Verifies: API-hook-refuses-fixups-for-main
+    #[test]
+    fn the_hook_names_the_fixups_release_once_by_its_constant() {
+        let source = include_str!("hook.rs");
+        let (code, _) = source
+            .split_once("\n#[cfg(test)]\nmod tests")
+            .expect("the unit tests");
+        let set: Vec<&str> = code
+            .lines()
+            .filter(|line| line.contains("Version("))
+            .collect();
+        assert_eq!(
+            set,
+            ["pub const FIXUPS_SINCE: Version = Version(0, 13, 0);"]
+        );
+        let judges = code
+            .split_once("pub fn judges_fixups(")
+            .and_then(|(_, rest)| rest.split_once("\n}\n"))
+            .map(|(body, _)| body)
+            .expect("judges_fixups");
+        assert!(judges.contains("release >= FIXUPS_SINCE"), "{judges}");
+    }
+
+    /// The explanation of `hook/push-fixups` is a text fixed at compile time, which cannot take
+    /// [`FIXUPS_SINCE`]; it names the release as the constant has it.
+    /// Verifies: API-hook-refuses-fixups-for-main
+    #[test]
+    fn the_explanation_of_push_fixups_names_its_release_as_the_constant() {
+        let since = format!("template release v{FIXUPS_SINCE} or later");
+        assert!(
+            PUSH_FIXUPS.explain.contains(&since),
+            "{}",
+            PUSH_FIXUPS.explain
+        );
     }
 
     #[test]

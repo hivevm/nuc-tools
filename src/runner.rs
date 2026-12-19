@@ -5,7 +5,7 @@
 //! and `nuc hook` reads the labels of its lines (API-hook-contract-runs-gate).
 
 use crate::bash;
-use crate::catalogue::host_blobs;
+use crate::catalogue::{HOST_LIBRARY, host_blobs};
 use crate::check_lists;
 
 /// The runner whose list `nuc gate` runs.
@@ -59,9 +59,6 @@ const LOOP: [&str; 4] = [
 
 /// The template's line that sources the library of the host loop.
 const HOST_SOURCE: &str = r#"source "$(dirname "${BASH_SOURCE[0]}")/lib/host.sh""#;
-
-/// The library whose `host_scripts` the host loop runs.
-pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
 
 /// The names a runner with a range word or the host loop closes: only a line of
 /// [`TEMPLATE_LINES`] or a `run` line [`read_runner`] reads may name one.

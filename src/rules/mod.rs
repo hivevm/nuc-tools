@@ -172,7 +172,8 @@ pub const CHECK_TABLES: Version = Version(0, 13, 0);
 /// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
 /// longer read. The same release brought the budget of the rule text (`budget/list`,
 /// `budget/size`) and the boundary of the core scripts (`boundary/core`), whose rules report from
-/// it.
+/// it. It moved the action references sensor into the GitHub adapter, which `gate::PORTED` reads
+/// as the end of that sensor's entry at `scripts/`.
 pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
 
 /// The release from which the finding `cli` of `boundary/core` says that a core script needs no

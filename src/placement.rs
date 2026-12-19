@@ -29,8 +29,8 @@ pub enum Placed {
     Unreadable,
 }
 
-/// The newest release `nuc` knows, the newest of the blob list `src/gate.blobs`, as
-/// `catalogue::newest` reads it: where a command places a tree of `unreleased`, and one whose
+/// The newest release `nuc` knows, the newest of the blob lists `catalogue::TEMPLATE` reads, as
+/// `catalogue::newest` finds it: where a command places a tree of `unreleased`, and one whose
 /// README names no release it can place.
 pub fn newest() -> Version {
     crate::catalogue::newest()

@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::catalogue::{self, Blobs};
+use crate::catalogue::{self, Blobs, HOST_LIBRARY};
 use crate::config;
 use crate::format::Format;
 use crate::gate::{self, How, Ran, Verdict};
@@ -455,14 +455,8 @@ fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
 /// Whether the tree's library of the host loop is the template's, by its blob, as
 /// `runner::host_library` decides (API-gate-reads-closed-runner-forms §3).
 fn host_library(tree: &Tree) -> Result<(), String> {
-    let blob = if tree.path(runner::HOST_LIBRARY).is_file() {
-        tree.hash_files(&[runner::HOST_LIBRARY])
-            .pop()
-            .unwrap_or_else(|| Err("git did not hash it".to_owned()))
-            .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
-    } else {
-        Err("it is no file".to_owned())
-    };
+    let blobs = tree.blobs_of(&[HOST_LIBRARY.to_owned()]);
+    let blob = &blobs[HOST_LIBRARY];
     runner::host_library(blob.as_deref().map_err(String::as_str))
 }
 

@@ -1141,11 +1141,10 @@ impl Tree {
         }
         let mut checks = Checks::default();
         for dir in dirs {
-            let wanted = |name: &str| crate::host::is_check(name);
             // Sorted without `.sh`, as the bash's `sed | LC_ALL=C sort` sorts them, so that
             // `check-a` comes before `check-a-b`.
             let mut names: Vec<String> = self
-                .found(&self.root.join(&dir), &wanted)?
+                .found(&self.root.join(&dir), &crate::host::is_check)?
                 .into_iter()
                 .filter(|(_, kind)| kind.is_file() || kind.is_symlink())
                 .map(|(name, _)| name[..name.len() - ".sh".len()].to_owned())
@@ -1429,7 +1428,7 @@ impl Tree {
                 at.display()
             )),
         };
-        let self_test = |name: &str| crate::host::is_self_test(name);
+        use crate::host::is_self_test;
         let mut paths = Vec::new();
         for (dir, suffix) in [("scripts", ".sh"), ("scripts/lib", ""), (".githooks", "")] {
             let full = self.path(dir);
@@ -1449,7 +1448,7 @@ impl Tree {
                 let entry = entry.map_err(|e| unreadable(&full, e))?;
                 let name = entry.file_name();
                 let lossy = name.to_string_lossy();
-                if lossy.starts_with('.') || !lossy.ends_with(suffix) || self_test(&lossy) {
+                if lossy.starts_with('.') || !lossy.ends_with(suffix) || is_self_test(&lossy) {
                     continue;
                 }
                 let file = full.join(&name);
@@ -1476,7 +1475,7 @@ impl Tree {
                     let lossy = name.to_string_lossy();
                     if kind.is_dir() {
                         pending.push(entry.path());
-                    } else if kind.is_file() && lossy.ends_with(".sh") && !self_test(&lossy) {
+                    } else if kind.is_file() && lossy.ends_with(".sh") && !is_self_test(&lossy) {
                         let file = entry.path();
                         let below = file.strip_prefix(&real).ok().and_then(|below| {
                             let parts: Option<Vec<&str>> =
