@@ -1,7 +1,9 @@
 # The blob of scripts/lib/host.sh at each template release whose runner has the host loop, read
-# by src/gate.rs (API-gate-reads-closed-runner-forms §3): nuc gate reads the loop only where the
-# tree's library is one of these blobs. '<release> <blob> lib/host.sh' a line; a list of its own
-# beside src/gate.blobs, whose releases are those nuc gate runs a script in-process at.
+# by src/catalogue.rs (API-gate-reads-closed-runner-forms §3): nuc gate reads the loop only where
+# the tree's library is one of these blobs. '<release> <blob> lib/host.sh' a line; a list of its
+# own beside src/gate.blobs, whose releases are those nuc gate runs a script in-process at, and the
+# one place the blob stands: nuc reads it after src/gate.blobs, by the same parser, for the scripts
+# whose line there names lib/host.sh among their libraries.
 # scripts/check-parity.sh holds each line to the blob the template's tag of its release has at
 # scripts/lib/host.sh, and to the source lines of that file, which are none.
 

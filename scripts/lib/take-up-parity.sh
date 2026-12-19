@@ -59,7 +59,7 @@ take_up_load() {
 # take_up_replays <nuc> <work> <cache> — each take-up take_up_load read, replayed; 0 where each
 # agrees, 1 where one differs or cannot be replayed.
 take_up_replays() {
-  local nuc="$1" work="$2" cache="$3" failed=0
+  local nuc="$1" work="$2" cache="$3" failed=0 start="$SECONDS"
   local repo="$cache/.take-ups" differences="$TAKE_UP_DIFFERENCES"
   # The binary runs in the directory of each replay, so a path given relative is made absolute.
   [[ "$nuc" == /* ]] || nuc="$PWD/$nuc"
@@ -148,5 +148,6 @@ take_up_replays() {
     echo "Parity check: ${differences#"$ROOT/"} — '${entry/ /: }' is listed, and no replay writes it otherwise than its take-up" >&2
     failed=1
   done
+  ((failed)) || echo "Parity check: the take-ups — ${#TAKE_UP_ROWS[@]} replay(s), each as its take-up was committed ($((SECONDS - start)) s)."
   return "$failed"
 }

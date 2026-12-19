@@ -267,24 +267,24 @@ hp_compare() {
 
 # hook_parity <nuc> <work dir> <tree>...
 hook_parity() {
-  local nuc="$1" hw="$2/hooks"; shift 2
+  local nuc="$1" hw="$2/hooks" start="$SECONDS"; shift 2
   local -a trees=()
   local given release
   local failed=0 pattern id field extra name reason
   for given in "$@"; do
     release="$(release_of "$given/README.md")"
     if [[ -n "$(pinned_files "$given")" ]]; then
-      echo "Parity check: hooks — the tree at ${release:-$given} pins its hooks in .githooks/nuc.blobs, the shims of nuc; it has no bash hook to compare, so its hooks are not compared"
+      echo "Parity check: the hook scenarios — the tree at ${release:-$given} pins its hooks in .githooks/nuc.blobs, the shims of nuc; it has no bash hook to compare, so its hooks are not compared"
       continue
     fi
     if [[ -n "$release" && "$(printf '%s\n%s\n' "$HOOKS_PORTED" "$release" | sort -V | tail -1)" != "$HOOKS_PORTED" ]]; then
-      echo "Parity check: hooks — the tree at $release is later than $HOOKS_PORTED, whose hooks nuc ports; its hooks are not compared"
+      echo "Parity check: the hook scenarios — the tree at $release is later than $HOOKS_PORTED, whose hooks nuc ports; its hooks are not compared"
       continue
     fi
     trees+=("$given")
   done
   if (($# && ${#trees[@]} == 0)); then
-    echo "Parity check: hooks — every tree of the template is later than $HOOKS_PORTED, whose hooks nuc ports, or pins nuc's shims as its hooks, so no hook is compared" >&2
+    echo "Parity check: the hook scenarios — every tree of the template is later than $HOOKS_PORTED, whose hooks nuc ports, or pins nuc's shims as its hooks, so no hook is compared" >&2
     return 1
   fi
 
@@ -314,7 +314,7 @@ hook_parity() {
   ((${#hs_names[@]})) || { echo "Parity check: $HOOK_SCENARIOS: no scenario" >&2; return 2; }
 
   if ((${#trees[@]} == 0)); then
-    echo "Parity check: hooks — the corpus pins no tree of the template, so no hook is compared" >&2
+    echo "Parity check: the hook scenarios — the corpus pins no tree of the template, so no hook is compared" >&2
     return 1
   fi
 
@@ -326,7 +326,7 @@ hook_parity() {
   for tree in "${trees[@]}"; do
     release="$(release_of "$tree/README.md")"
     if [[ ! -f "$tree/scripts/test-git-hooks.sh" ]]; then
-      echo "Parity check: hooks — the tree at ${release:-$tree} has no scripts/test-git-hooks.sh" >&2
+      echo "Parity check: the hook scenarios — the tree at ${release:-$tree} has no scripts/test-git-hooks.sh" >&2
       failed=1
       continue
     fi
@@ -358,12 +358,12 @@ hook_parity() {
   done
   for c in "${all_names[@]}"; do
     _contains "$c" "${covered[@]}" "${listed[@]}" && continue
-    echo "Parity check: hooks — the self-test case '$c' is covered by no scenario and not listed in ${HOOK_CASES#"$ROOT/"}" >&2
+    echo "Parity check: the hook scenarios — the self-test case '$c' is covered by no scenario and not listed in ${HOOK_CASES#"$ROOT/"}" >&2
     failed=1
   done
   for c in "${listed[@]}"; do
     _contains "$c" "${all_names[@]}" && continue
-    echo "Parity check: hooks — ${HOOK_CASES#"$ROOT/"} lists the case '$c', which no tree's self-test has" >&2
+    echo "Parity check: the hook scenarios — ${HOOK_CASES#"$ROOT/"} lists the case '$c', which no tree's self-test has" >&2
     failed=1
   done
 
@@ -392,7 +392,7 @@ rules = [$ids]"
       # The tree whose runner the stand-in checks run in (hp_runner).
       hp_tree="$tree"
       if [[ ! -f "$tree/.githooks/$hook" ]]; then
-        echo "Parity check: hooks — the tree at $release has no .githooks/$hook" >&2
+        echo "Parity check: the hook scenarios — the tree at $release has no .githooks/$hook" >&2
         failed=1
         continue
       fi
@@ -422,5 +422,5 @@ rules = [$ids]"
     done
   done
   ((failed)) && return 1
-  echo "Parity check: hooks — ${#hs_names[@]} scenario(s) on ${#trees[@]} tree(s), the same from bash and nuc; ${#listed[@]} self-test case(s) listed as no scenario."
+  echo "Parity check: the hook scenarios — ${#hs_names[@]} scenario(s) on ${#trees[@]} tree(s), the same from bash and nuc; ${#listed[@]} self-test case(s) listed as no scenario ($((SECONDS - start)) s)."
 }

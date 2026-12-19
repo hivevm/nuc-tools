@@ -8,7 +8,7 @@ mod support;
 
 use support::gate::{copy_name, docs_rules, gate_fixture, stub, table_rules, template_script};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
-use support::{CONFIG, Fixture, README, stderr, stdout};
+use support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
 
 fn code(output: &std::process::Output) -> Option<i32> {
     output.status.code()
@@ -463,6 +463,264 @@ fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
     );
 }
 
+/// The keys no run of the suite can show, each with its reason, kept beside this test.
+const UNSHOWN: &str = include_str!("contract.unshown");
+
+/// The entries of a list kept beside a test: its lines but comments and blank ones, trimmed.
+fn entries(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// Whether `text` names `key`: the key whole, with no letter, digit, hyphen, or slash before it
+/// and no lower-case letter after it, so that `a/b:mode` is not named by `a/b:modes` or
+/// `xa/b:mode`.
+fn names_key(text: &str, key: &str) -> bool {
+    text.match_indices(key).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + key.len()..].chars().next();
+        !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '/')
+            && !after.is_some_and(|c| c.is_ascii_lowercase())
+    })
+}
+
+/// The keys a table under `tests/tables/` or `tests/passes/` names by its columns: the field its
+/// header calls `<what the output holds ...>`, up to its first subject, of each case but those
+/// `cases` lists as not agreeing, `(table, case name)`, and those whose field opens with `!`,
+/// which holds where no line ends in the key.
+fn table_keys(table: &str, text: &str, cases: &[(&str, &str)]) -> Vec<String> {
+    let header: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix('#'))
+        .find(|line| line.contains("<what the output holds"))
+        .unwrap_or_else(|| panic!("{table}: no header names the field of the output"))
+        .trim()
+        .split(" | ")
+        .collect();
+    let field = |name: &str| {
+        header
+            .iter()
+            .position(|column| column.starts_with(name))
+            .unwrap_or_else(|| panic!("{table}: the header names no field {name}"))
+    };
+    let (holds, name) = (field("<what the output holds"), field("<name>"));
+    entries(text)
+        .filter(|line| !line.starts_with('='))
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split(" | ").map(str::trim).collect();
+            let disagrees = cases.contains(&(table, *fields.get(name)?));
+            let key = fields.get(holds)?.split(" @ ").next()?;
+            (!disagrees && !key.starts_with('!')).then(|| key.to_owned())
+        })
+        .collect()
+}
+
+/// The rule IDs of the rows of a table of the parity harness, its second field by tabs.
+fn parity_rules(text: &str) -> Vec<String> {
+    entries(text)
+        .filter_map(|line| line.split('\t').nth(1))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The findings on the keys of `keys` against the places a key is shown in: each key that no
+/// text of `texts` names, no table key of `tables` is, and no rule of `rules` fires with as its
+/// one key, and that `unshown` does not list; each line of `unshown` without a reason, of a key
+/// `keys` does not hold, or of a key shown after all.
+fn unshown_findings(
+    keys: &[&str],
+    texts: &[String],
+    tables: &[String],
+    rules: &[String],
+    unshown: &str,
+) -> Vec<String> {
+    let shown = |key: &str| {
+        let (rule, _) = key.split_once(':').expect("a key has a reason");
+        let one = keys
+            .iter()
+            .filter(|k| k.split(':').next() == Some(rule))
+            .count()
+            == 1;
+        texts.iter().any(|text| names_key(text, key))
+            || tables.iter().any(|k| k == key)
+            || (one && rules.iter().any(|r| r == rule))
+    };
+    let mut findings = Vec::new();
+    let mut listed = Vec::new();
+    for line in entries(unshown) {
+        let (key, reason) = line.split_once('|').unwrap_or((line, ""));
+        let key = key.trim();
+        listed.push(key);
+        if reason.trim().is_empty() {
+            findings.push(format!("contract.unshown lists '{key}' without a reason"));
+        } else if !keys.contains(&key) {
+            findings.push(format!(
+                "contract.unshown lists '{key}', which contract.rule-keys does not"
+            ));
+        } else if shown(key) {
+            findings.push(format!(
+                "contract.unshown lists '{key}', which a test or a table shows: drop its line"
+            ));
+        }
+    }
+    for key in keys {
+        if !shown(key) && !listed.contains(key) {
+            findings.push(format!(
+                "the key '{key}' is shown by no test or table: add a test that reaches it, or \
+                 list it in contract.unshown with its reason"
+            ));
+        }
+    }
+    findings
+}
+
+/// The code of a Rust source without its `//` comments: a line that opens with `//` after any
+/// blanks is dropped, and a line is cut where ` //` starts a trailing comment. A comment is no
+/// run, so a key named only there is shown by no test. A `//` inside a string after a blank cuts
+/// the line too, which may hide a key but never shows one. A block comment stays, so a key named
+/// in one counts as shown; no test of this tree names a key there.
+fn without_comments(text: &str) -> String {
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .map(|line| line.find(" //").map_or(line, |at| &line[..at]))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The texts a key is shown in, without their comments: every `.rs` file under `tests/`, and of
+/// each under `src/` its unit tests, a file `tests.rs` whole and the rest of any other from its
+/// `mod tests`.
+fn test_texts() -> Vec<String> {
+    let root = support::sources::root();
+    let read = |path: &std::path::PathBuf| std::fs::read_to_string(path).expect("a source is read");
+    let tests = support::sources::rust_files(&root.join("tests"), None)
+        .iter()
+        .map(read)
+        .collect::<Vec<_>>();
+    let units = support::sources::rust_files(&root.join("src"), None)
+        .iter()
+        .filter_map(|path| {
+            let text = read(path);
+            if path.file_name().is_some_and(|name| name == "tests.rs") {
+                return Some(text);
+            }
+            let at = text.find("#[cfg(test)]\nmod tests {")?;
+            Some(text[at..].to_owned())
+        })
+        .collect::<Vec<_>>();
+    tests
+        .into_iter()
+        .chain(units)
+        .map(|text| without_comments(&text))
+        .collect()
+}
+
+/// Verifies: API-command-line-with-branch, NUC-decisions-cite-tests
+#[test]
+fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
+    let root = support::sources::root();
+    let keys: Vec<&str> = entries(RULE_KEYS).collect();
+    let cases_text = std::fs::read_to_string(root.join("tests/tables.cases")).expect("the cases");
+    let cases: Vec<(&str, &str)> = entries(&cases_text)
+        .filter_map(|line| {
+            let mut fields = line.split(" | ").map(str::trim);
+            Some((fields.next()?, fields.next()?))
+        })
+        .collect();
+    let mut tables = Vec::new();
+    for dir in ["tests/tables", "tests/passes"] {
+        for entry in std::fs::read_dir(root.join(dir)).expect("the tables are listed") {
+            let path = entry.expect("an entry").path();
+            let name = path.file_stem().and_then(|n| n.to_str()).expect("a name");
+            let text = std::fs::read_to_string(&path).expect("a table is read");
+            tables.extend(table_keys(name, &text, &cases));
+        }
+    }
+    let rules: Vec<String> = ["variants.tsv", "normalize.tsv"]
+        .iter()
+        .flat_map(|name| {
+            let path = root.join("tests/parity").join(name);
+            parity_rules(&std::fs::read_to_string(path).expect("a parity table is read"))
+        })
+        .collect();
+    let findings = unshown_findings(&keys, &test_texts(), &tables, &rules, UNSHOWN);
+    assert!(findings.is_empty(), "{}", findings.join("\n"));
+}
+
+/// Verifies: API-command-line-with-branch
+#[test]
+fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
+    let keys = ["a/b:shown", "a/b:tabled", "a/b:untested", "c/d:one"];
+    let texts = ["assert!(out.ends_with(\"[a/b:shown]\"));".to_owned()];
+    let table = "# <pass or fail> | <what the output holds, or -> | <name> | <tree>\n\
+                 fail | a/b:tabled @ x | a case | -\n\
+                 fail | a/b:untested @ x | a case that does not agree | -\n\
+                 fail | !a/b:untested @ x | a case of no such line | -\n";
+    let tables = table_keys("t", table, &[("t", "a case that does not agree")]);
+    assert_eq!(tables, ["a/b:tabled"]);
+    let rules = ["c/d".to_owned()];
+    assert_eq!(
+        unshown_findings(&keys, &texts, &tables, &rules, ""),
+        [
+            "the key 'a/b:untested' is shown by no test or table: add a test that reaches it, or \
+             list it in contract.unshown with its reason"
+        ]
+    );
+    assert!(
+        unshown_findings(&keys, &texts, &tables, &rules, "a/b:untested | the bash's").is_empty()
+    );
+    let rules = ["a/b".to_owned()];
+    let findings = unshown_findings(&keys, &texts, &tables, &rules, "");
+    assert!(
+        findings.len() == 2 && findings[0].contains("'a/b:untested'"),
+        "a rule of several keys shows none of them by a row of the parity harness: {findings:?}"
+    );
+}
+
+/// Verifies: API-command-line-with-branch
+#[test]
+fn a_key_named_only_in_a_comment_is_not_shown() {
+    let text = "/// Shows [a/b:doc].\n    // a/b:line\nlet _ = keys; // a/b:trailing\n\
+                let url = \"https://x\"; assert!(out.ends_with(\"[a/b:code]\"));\n";
+    let code = without_comments(text);
+    for key in ["a/b:doc", "a/b:line", "a/b:trailing"] {
+        assert!(!names_key(&code, key), "{key}: {code}");
+    }
+    assert!(names_key(&code, "a/b:code"), "{code}");
+    // This line is a comment of a file `test_texts` reads, and no text it gives holds one.
+    for text in test_texts() {
+        let comment = text.lines().find(|l| l.trim_start().starts_with("//"));
+        assert_eq!(comment, None);
+    }
+}
+
+/// Verifies: API-command-line-with-branch
+#[test]
+fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
+    let keys = ["a/b:shown", "a/b:gone"];
+    let texts = ["\"[a/b:shown]\" \"[a/b:goner]\" \"xa/b:gone\"".to_owned()];
+    assert_eq!(
+        unshown_findings(
+            &keys,
+            &texts,
+            &[],
+            &[],
+            "a/b:gone |  \na/b:shown | a reason\nz/z:z | r"
+        ),
+        [
+            "contract.unshown lists 'a/b:gone' without a reason",
+            "contract.unshown lists 'a/b:shown', which a test or a table shows: drop its line",
+            "contract.unshown lists 'z/z:z', which contract.rule-keys does not",
+        ]
+    );
+    // A longer reason, or a key inside another rule's, names no key.
+    assert_eq!(
+        unshown_findings(&keys, &texts, &[], &[], "a/b:gone | a reason"),
+        Vec::<String>::new()
+    );
+}
+
 /// Verifies: ARCH-rules-hooks-plans-with-findings, G-6
 #[test]
 fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
@@ -550,6 +808,7 @@ fn repo_names_the_repository_and_root_is_refused() {
     assert!(stderr(&output).contains("usage:"), "{}", stderr(&output));
 }
 
+/// A tree of a release before every sensor's is not decided by any: each exits 2 with its key.
 #[test]
 fn a_tree_whose_release_has_no_such_sensor_is_not_decided() {
     let fixture = project(
@@ -557,16 +816,28 @@ fn a_tree_whose_release_has_no_such_sensor_is_not_decided() {
         "# Fixture\n\n- **Template release:** v0.0.9\n",
         LINE,
     );
-    let output = fixture.nuc(&["sense", "revision-due"]);
-    assert_eq!(code(&output), Some(2));
-    assert_eq!(stdout(&output), "");
-    assert!(
-        stderr(&output)
-            .trim_end()
-            .ends_with("[sense/revision-due:release]"),
-        "{}",
-        stderr(&output)
-    );
+    for key in [
+        "[sense/action-refs:release]",
+        "[sense/backlog:release]",
+        "[sense/binding-adrs:release]",
+        "[sense/plain-rules:release]",
+        "[sense/plan-frontier:release]",
+        "[sense/release-notes:release]",
+        "[sense/review-binding:release]",
+        "[sense/revision-due:release]",
+        "[sense/rule-load:release]",
+        "[sense/tests-kept:release]",
+        "[sense/work-measures:release]",
+    ] {
+        let output = fixture.nuc(&["sense", sensor_of(key)]);
+        assert_eq!(code(&output), Some(2), "{key}");
+        assert_eq!(stdout(&output), "", "{key}");
+        assert!(
+            stderr(&output).trim_end().ends_with(key),
+            "{key}: {}",
+            stderr(&output)
+        );
+    }
 }
 
 /// `release-notes` and `work-measures` ask the host before v0.13.1: on a tree of v0.13.0, each
@@ -691,15 +962,10 @@ fn rule_load(fixture: &Fixture) -> Result<String, String> {
     }
 }
 
-/// The refusal of `rule-load` with the reason, as shown.
-fn rule_load_refused(result: Result<String, String>, reason: &str) -> String {
+/// The refusal of `rule-load` that ends in the key, as shown.
+fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
     let refusal = result.expect_err("refused");
-    assert!(
-        refusal
-            .trim_end()
-            .ends_with(&format!("[sense/rule-load:{reason}]")),
-        "{refusal}"
-    );
+    assert!(refusal.trim_end().ends_with(key), "{refusal}");
     refusal
 }
 
@@ -778,7 +1044,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         BINDING_SCRIPT,
         &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
     );
-    let shown = rule_load_refused(rule_load(&fixture), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
             "scripts/sensor-binding-adrs.sh is not the template's script of release v0.13.2, by \
@@ -790,7 +1056,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
 
     let fixture = rule_load_fixture("rule-load-library");
     fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
-    let shown = rule_load_refused(rule_load(&fixture), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
@@ -799,7 +1065,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         "{shown}"
     );
     std::fs::remove_file(fixture.root().join("scripts/lib/adr.sh")).expect("removed");
-    let shown = rule_load_refused(rule_load(&fixture), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains("has no blob to compare: it is no file"),
         "{shown}"
@@ -810,7 +1076,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         "README.md",
         "# Fixture\n\n- **Template release:** v0.13.3\n",
     );
-    let shown = rule_load_refused(rule_load(&fixture), "blob");
+    let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
             "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v0.13.3"
@@ -842,7 +1108,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
         fixture
             .write("AGENTS.md", "one two three\n")
             .write(file, text);
-        let shown = rule_load_refused(rule_load(&fixture), "binding");
+        let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:binding]");
         assert!(shown.contains(key), "{name}: {shown}");
         assert!(
             shown.trim_end().ends_with("[sense/rule-load:binding]"),
@@ -857,7 +1123,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
     fixture.write(".agents/skills/a b/SKILL.md", "one\n");
-    rule_load_refused(rule_load(&fixture), "name");
+    rule_load_refused(rule_load(&fixture), "[sense/rule-load:name]");
 }
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
@@ -885,7 +1151,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
         let _ = std::fs::remove_file(&at);
         std::fs::create_dir_all(at.parent().expect("a parent")).expect("made");
         symlink(outside.root().join(target), &at).expect("linked");
-        let shown = rule_load_refused(rule_load(&fixture), "file");
+        let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:file]");
         assert!(shown.contains("outside"), "{name}: {shown}");
     }
     for (name, file) in [
@@ -898,7 +1164,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("chmod");
         // Where the user reads it all the same, as root does, the case decides nothing.
         if std::fs::read(&path).is_err() {
-            let shown = rule_load_refused(rule_load(&fixture), "file");
+            let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:file]");
             assert!(shown.contains("unreadable"), "{name}: {shown}");
         }
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("chmod");
@@ -919,8 +1185,104 @@ fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
         .join(std::ffi::OsStr::from_bytes(b"x\xff"));
     std::fs::create_dir_all(&skill).expect("made");
     std::fs::write(skill.join("SKILL.md"), "one\n").expect("written");
-    let shown = rule_load_refused(rule_load(&fixture), "file");
+    let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:file]");
     assert!(shown.contains("no UTF-8"), "{shown}");
+}
+
+const V0_12_0: &str = "# Fixture\n\n- **Template release:** v0.12.0\n";
+
+/// The sensor's run on the fixture exits 2, writes nothing on the standard output, and ends its
+/// refusal in the key; the refusal, as shown.
+fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
+    let output = fixture.nuc(&[&["sense", sensor_of(key)][..], args].concat());
+    assert_eq!(code(&output), Some(2), "{key}: {}", stdout(&output));
+    assert_eq!(stdout(&output), "", "{key}");
+    let err = stderr(&output);
+    assert!(err.trim_end().ends_with(key), "{key}: {err}");
+    err
+}
+
+/// A base that resolves to no commit is not decided by a sensor that reads a change, where the
+/// bash exits 2.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn a_base_that_resolves_to_no_commit_is_not_decided() {
+    let fixture = project("sense-ref", V0_12_0, LINE);
+    for key in [
+        "[sense/binding-adrs:ref]",
+        "[sense/plain-rules:ref]",
+        "[sense/review-binding:ref]",
+        "[sense/tests-kept:ref]",
+    ] {
+        let shown = sensor_refused(&fixture, key, &["nosuch", "HEAD"]);
+        assert!(
+            shown.contains("'nosuch' does not resolve"),
+            "{key}: {shown}"
+        );
+    }
+}
+
+/// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
+/// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
+/// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
+/// Verifies: API-sensors-ported-while-git-only, Q-1
+#[test]
+fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
+    let fixture = project("sense-nul-overview", V0_12_0, "\0");
+    sensor_refused(&fixture, "[sense/revision-due:file]", &[]);
+    let fixture = project("sense-nul-ticket", V0_12_0, LINE);
+    fixture.write("docs/plan/s/01-a.md", "# A\n\0\n");
+    sensor_refused(&fixture, "[sense/plan-frontier:file]", &[]);
+    // A file of rules the working tree adds, which the sensor reads whole.
+    let fixture = project("sense-nul-rules", V0_12_0, LINE);
+    fixture.write("AGENTS.md", "# Agent Guide\n\0\n");
+    sensor_refused(&fixture, "[sense/plain-rules:file]", &["HEAD"]);
+}
+
+/// The directory of the workflows that resolves outside the repository is not listed, and
+/// `action-refs` is not decided.
+/// Verifies: API-sensors-ported-while-git-only
+#[cfg(unix)]
+#[test]
+fn action_refs_refuses_workflows_outside_the_repository() {
+    let outside = Fixture::new("sense-action-refs-outside");
+    outside.write("checks.yml", "jobs: {}\n");
+    let fixture = project("sense-action-refs-file", V0_12_0, LINE);
+    std::fs::create_dir_all(fixture.root().join(".github")).expect("made");
+    std::os::unix::fs::symlink(outside.root(), fixture.root().join(".github/workflows"))
+        .expect("linked");
+    sensor_refused(&fixture, "[sense/action-refs:file]", &[]);
+}
+
+/// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
+/// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
+/// Linux alone, whose file systems take such a name.
+/// Verifies: API-sensors-ported-while-git-only
+#[cfg(target_os = "linux")]
+#[test]
+fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
+    use std::os::unix::ffi::OsStrExt;
+    let name = |fixture: &Fixture, path: &[u8], text: &str| {
+        let at = fixture.root().join(std::ffi::OsStr::from_bytes(path));
+        std::fs::create_dir_all(at.parent().expect("a parent")).expect("made");
+        std::fs::write(at, text).expect("written");
+    };
+    let fixture = project("sense-backlog-name", V0_12_0, LINE);
+    fixture.write("docs/backlog/a.md", "# An entry\n");
+    fixture.commit("entry");
+    // The branch stands in packed-refs alone, as a loose ref of that name might not.
+    let head = stdout(&fixture.git(&["rev-parse", "HEAD"]));
+    let packed = [head.trim_end().as_bytes(), b" refs/heads/b\xff\n"].concat();
+    std::fs::write(fixture.root().join(".git/packed-refs"), packed).expect("written");
+    sensor_refused(&fixture, "[sense/backlog:name]", &[]);
+    let fixture = project("sense-plain-name", V0_12_0, LINE);
+    name(
+        &fixture,
+        b"docs/adr/FIX-r\xffle.md",
+        "# FIX: X\n\nThe human decides.\n",
+    );
+    fixture.commit("rule");
+    sensor_refused(&fixture, "[sense/plain-rules:name]", &["HEAD~1", "HEAD"]);
 }
 
 /// git on the fixture, its author and committer dates those given.
@@ -1299,12 +1661,12 @@ fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
 
 #[test]
 fn a_sensor_that_cannot_read_its_input_exits_two_with_its_key() {
-    for (name, overview, reason) in [
-        ("sense-no-line", "No line.", "line"),
+    for (name, overview, key) in [
+        ("sense-no-line", "No line.", "[sense/revision-due:line]"),
         (
             "sense-unreadable",
             "**Last design revision:** soon, due after some changes.",
-            "unreadable",
+            "[sense/revision-due:unreadable]",
         ),
     ] {
         let fixture = project(name, README, overview);
@@ -1312,9 +1674,7 @@ fn a_sensor_that_cannot_read_its_input_exits_two_with_its_key() {
         assert_eq!(code(&output), Some(2), "{name}");
         assert_eq!(stdout(&output), "", "{name}");
         assert!(
-            stderr(&output)
-                .trim_end()
-                .ends_with(&format!("[sense/revision-due:{reason}]")),
+            stderr(&output).trim_end().ends_with(key),
             "{name}: {}",
             stderr(&output)
         );
@@ -3009,22 +3369,14 @@ fn environment_fixture(name: &str) -> Fixture {
     fixture
 }
 
-/// The run is not decided, `:environment`, nothing on the standard output, and names what
-/// configures the driver.
-fn refused_by_environment(output: &std::process::Output, sensor: &str, names: &str) {
-    assert_eq!(
-        code(output),
-        Some(2),
-        "{sensor} {names}: {}",
-        stdout(output)
-    );
-    assert_eq!(stdout(output), "", "{sensor} {names}");
+/// The run is not decided, ending in the key of `:environment`, nothing on the standard output,
+/// and names what configures the driver.
+fn refused_by_environment(output: &std::process::Output, key: &str, names: &str) {
+    assert_eq!(code(output), Some(2), "{key} {names}: {}", stdout(output));
+    assert_eq!(stdout(output), "", "{key} {names}");
     assert!(
-        stderr(output).contains(names)
-            && stderr(output)
-                .trim_end()
-                .ends_with(&format!("[sense/{sensor}:environment]")),
-        "{sensor} {names}: {}",
+        stderr(output).contains(names) && stderr(output).trim_end().ends_with(key),
+        "{key} {names}: {}",
         stderr(output)
     );
 }
@@ -3039,15 +3391,19 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
     let fixture = environment_fixture("sense-environment");
     let plain = |vars: &[(&str, &str)]| fixture.nuc_with(vars, &["sense", "plain-rules", "HEAD"]);
     let output = plain(&[("GIT_CONFIG_PARAMETERS", "'filter.lfs.clean'='cat'")]);
-    refused_by_environment(&output, "plain-rules", "filter.lfs.clean");
+    refused_by_environment(
+        &output,
+        "[sense/plain-rules:environment]",
+        "filter.lfs.clean",
+    );
     refused_by_environment(
         &plain(&[("GIT_CONFIG_PARAMETERS", "'unclosed")]),
-        "plain-rules",
+        "[sense/plain-rules:environment]",
         "cannot read",
     );
     for key in ["diff.conv.textconv", "diff.conv.command", "diff.submodule"] {
         let output = plain(&[("GIT_CONFIG_PARAMETERS", &format!("'{key}'='cat'"))]);
-        refused_by_environment(&output, "plain-rules", key);
+        refused_by_environment(&output, "[sense/plain-rules:environment]", key);
     }
     // Every sensor, for an external diff by `GIT_CONFIG_COUNT` and by `GIT_EXTERNAL_DIFF`.
     let count = [
@@ -3055,20 +3411,30 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
         ("GIT_CONFIG_KEY_0", "diff.external"),
         ("GIT_CONFIG_VALUE_0", "cat"),
     ];
-    for sensor in [
-        "action-refs",
-        "backlog",
-        "binding-adrs",
-        "plain-rules",
-        "plan-frontier",
-        "review-binding",
-        "revision-due",
-        "tests-kept",
+    // The three that report from a later release, on a tree of that release.
+    let late = Fixture::project(
+        "sense-environment-late",
+        CONFIG,
+        "# Fixture\n\n- **Template release:** v0.13.2\n",
+    );
+    for (fixture, key) in [
+        (&fixture, "[sense/action-refs:environment]"),
+        (&fixture, "[sense/backlog:environment]"),
+        (&fixture, "[sense/binding-adrs:environment]"),
+        (&fixture, "[sense/plain-rules:environment]"),
+        (&fixture, "[sense/plan-frontier:environment]"),
+        (&late, "[sense/release-notes:environment]"),
+        (&fixture, "[sense/review-binding:environment]"),
+        (&fixture, "[sense/revision-due:environment]"),
+        (&late, "[sense/rule-load:environment]"),
+        (&fixture, "[sense/tests-kept:environment]"),
+        (&late, "[sense/work-measures:environment]"),
     ] {
+        let sensor = sensor_of(key);
         let output = fixture.nuc_with(&count, &["sense", sensor]);
-        refused_by_environment(&output, sensor, "diff.external");
+        refused_by_environment(&output, key, "diff.external");
         let output = fixture.nuc_with(&[("GIT_EXTERNAL_DIFF", "cat")], &["sense", sensor]);
-        refused_by_environment(&output, sensor, "GIT_EXTERNAL_DIFF");
+        refused_by_environment(&output, key, "GIT_EXTERNAL_DIFF");
     }
 }
 
@@ -3099,26 +3465,42 @@ fn a_file_the_caller_s_environment_has_git_read_is_not_decided() {
         let attributes = file(name, line);
         let parameters = format!("'core.attributesfile'='{attributes}'");
         let output = plain(&[("GIT_CONFIG_PARAMETERS", &parameters)]);
-        refused_by_environment(&output, "plain-rules", "AGENTS.md: ");
+        refused_by_environment(&output, "[sense/plain-rules:environment]", "AGENTS.md: ");
     }
     let driver = "[filter \"lfs\"]\n\tclean = cat\n";
     file("xdg/git/config", driver);
     let xdg = outside.root().join("xdg");
     let output = plain(&[("XDG_CONFIG_HOME", xdg.to_str().expect("UTF-8"))]);
-    refused_by_environment(&output, "plain-rules", "filter.lfs.clean");
+    refused_by_environment(
+        &output,
+        "[sense/plain-rules:environment]",
+        "filter.lfs.clean",
+    );
     file("xdg-attributes/git/attributes", "*.md filter=bait\n");
     let xdg = outside.root().join("xdg-attributes");
     let output = plain(&[("XDG_CONFIG_HOME", xdg.to_str().expect("UTF-8"))]);
-    refused_by_environment(&output, "plain-rules", "AGENTS.md: ");
+    refused_by_environment(&output, "[sense/plain-rules:environment]", "AGENTS.md: ");
     let global = file("global", driver);
     let output = plain(&[("GIT_CONFIG_GLOBAL", &global)]);
-    refused_by_environment(&output, "plain-rules", "filter.lfs.clean");
+    refused_by_environment(
+        &output,
+        "[sense/plain-rules:environment]",
+        "filter.lfs.clean",
+    );
     let included = file("included", driver);
     let including = file("including", &format!("[include]\n\tpath = {included}\n"));
     let output = plain(&[("GIT_CONFIG_GLOBAL", &including)]);
-    refused_by_environment(&output, "plain-rules", "filter.lfs.clean");
+    refused_by_environment(
+        &output,
+        "[sense/plain-rules:environment]",
+        "filter.lfs.clean",
+    );
     let output = plain(&[("GIT_ATTR_SOURCE", "HEAD")]);
-    refused_by_environment(&output, "plain-rules", "GIT_ATTR_SOURCE");
+    refused_by_environment(
+        &output,
+        "[sense/plain-rules:environment]",
+        "GIT_ATTR_SOURCE",
+    );
 
     // A path a range of commits reads that the index lacks, under a driver of the repository by an
     // attribute of the environment: the diff that reads it refuses.
@@ -4746,7 +5128,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_
 
 /// From v0.13.1, `--hand-off <file>` is an argument the sensor does not read, and `nuc sense`
 /// exits 2 before it tests the file, as the bash of v0.13.1 does; on v0.13.0 it reads the file.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-ported-while-git-only, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-file", "v0.13.1", None);
@@ -5015,35 +5397,35 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
 /// The setup of a case of a refusal: the project and the template.
 type Setup = fn(&Fixture, &Fixture);
 
-/// Each refusal of `nuc upgrade`: its reason, the arguments, and what makes the project refuse.
+/// Each refusal of `nuc upgrade`: its key, the arguments, and what makes the project refuse.
 fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
     vec![
-        ("usage", &[], |_, _| {}),
-        ("usage", &["v0.10.0", "v0.11.0"], |_, _| {}),
-        ("usage", &["0.10.0"], |_, _| {}),
-        ("main", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:usage]", &[], |_, _| {}),
+        ("[upgrade/run:usage]", &["v0.10.0", "v0.11.0"], |_, _| {}),
+        ("[upgrade/run:usage]", &["0.10.0"], |_, _| {}),
+        ("[upgrade/run:main]", &["v0.10.0"], |p, _| {
             p.git(&["switch", "-q", "main"]);
         }),
-        ("changed", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, unstaged\n");
         }),
-        ("changed", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
             p.write("notes.txt", "untracked\n");
         }),
-        ("changed", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, staged\n");
             p.git(&["add", "AGENTS.md"]);
             p.write("AGENTS.md", "# Agents v0.9.0\n");
         }),
-        ("release", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
             p.write("README.md", "- **Template release:** banana\n")
                 .commit("Unreadable");
         }),
-        ("release", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
             p.git(&["rm", "-q", "README.md"]);
             p.commit("No README");
         }),
-        ("release", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
             // The first release line is no UTF-8; a later example line is not written in its
             // place.
             let readme =
@@ -5051,21 +5433,21 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
             std::fs::write(p.root().join("README.md"), readme).expect("written");
             p.commit("Latin-1 line");
         }),
-        ("release", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
             p.write("README.md", "- **Template release:** unreleased\n")
                 .commit("Unreleased");
         }),
-        ("release", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
             p.write("README.md", "- **Template release:** v0.9.0, forked\n")
                 .commit("Fork");
         }),
-        ("old", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:old]", &["v0.10.0"], |p, _| {
             p.write("README.md", "- **Template release:** v0.8.1\n")
                 .commit("Old");
         }),
-        ("order", &["v0.9.0"], |_, _| {}),
-        ("ref", &["v0.12.0"], |_, _| {}),
-        ("ref", &["v0.12.1"], |p, t| {
+        ("[upgrade/run:order]", &["v0.9.0"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.12.0"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.12.1"], |p, t| {
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
             p.git(&[
                 "fetch",
@@ -5075,16 +5457,16 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
                 "refs/tags/v0.12.1:refs/template/v0.12.1",
             ]);
         }),
-        ("ref", &["v0.10.0"], |p, t| {
+        ("[upgrade/run:ref]", &["v0.10.0"], |p, t| {
             // The annotated tag v0.12.0 where v0.10.0 is asked for.
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
             let refspec = "refs/tags/v0.12.0:refs/template/v0.10.0";
             p.git(&["fetch", "-q", "--no-tags", "--force", &source, refspec]);
         }),
-        ("version", &["v0.12.0"], |p, t| {
+        ("[upgrade/run:version]", &["v0.12.0"], |p, t| {
             fetch_release(p, t, "v0.12.0")
         }),
-        ("version", &["v0.13.0"], |p, t| {
+        ("[upgrade/run:version]", &["v0.13.0"], |p, t| {
             fetch_release(p, t, "v0.13.0")
         }),
     ]
@@ -5136,6 +5518,40 @@ fn upgrade_takes_up_the_first_release_with_a_nuc_toml_into_a_project_without_one
     );
 }
 
+/// A write of the plan that fails once the run has written refuses it, `write`, and names what
+/// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
+/// of the new release stands in.
+/// Verifies: API-upgrade-by-blob-toml-optional
+#[cfg(unix)]
+#[test]
+fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let template = two_releases();
+    let project = derived(&template);
+    let scripts = project.root().join("scripts");
+    let mode = std::fs::metadata(&scripts)
+        .expect("a directory")
+        .permissions();
+    std::fs::set_permissions(&scripts, std::fs::Permissions::from_mode(0o555)).expect("chmod");
+    // Where the user writes the directory all the same, as root does, the case decides nothing.
+    let probe = scripts.join("probe");
+    if std::fs::write(&probe, "").is_ok() {
+        std::fs::remove_file(&probe).expect("the probe is removed");
+        std::fs::set_permissions(&scripts, mode).expect("chmod");
+        return;
+    }
+    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    std::fs::set_permissions(&scripts, mode).expect("chmod");
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    let err = stderr(&output);
+    assert!(
+        err.contains("scripts/check-docs.sh: ")
+            && err.contains("written before it: docs/adr/NUC-gone.md")
+            && err.trim_end().ends_with("[upgrade/run:write]"),
+        "{err}"
+    );
+}
+
 /// Verifies: API-upgrade-by-blob-toml-optional, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
@@ -5152,7 +5568,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
         .write("nuc.toml", "unknown = 1\n")
         .commit("v0.13.0");
     template.git(&["tag", "-a", "-m", "NUC v0.13.0", "v0.13.0"]);
-    for (reason, args, setup) in upgrade_refusals() {
+    for (key, args, setup) in upgrade_refusals() {
         let project = derived(&template);
         setup(&project, &template);
         let status = stdout(&project.git(&["status", "--porcelain"]));
@@ -5163,25 +5579,23 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
         assert_eq!(
             code(&output),
             Some(2),
-            "{reason} {args:?}: {}",
+            "{key} {args:?}: {}",
             stderr(&output)
         );
         assert!(
-            stderr(&output)
-                .trim_end()
-                .ends_with(&format!("[upgrade/run:{reason}]")),
-            "{reason} {args:?}: {}",
+            stderr(&output).trim_end().ends_with(key),
+            "{key} {args:?}: {}",
             stderr(&output)
         );
-        assert_eq!(stdout(&output), "", "{reason} {args:?}");
+        assert_eq!(stdout(&output), "", "{key} {args:?}");
         assert_eq!(
             stdout(&project.git(&["status", "--porcelain"])),
             status,
-            "{reason} {args:?}"
+            "{key} {args:?}"
         );
         assert!(
             support::changed(&before, &work_tree(&project)).is_empty(),
-            "{reason} {args:?}"
+            "{key} {args:?}"
         );
     }
 }
@@ -7283,7 +7697,7 @@ fn gate_release(release: &str) -> nuc::config::Version {
     release
         .strip_prefix('v')
         .and_then(nuc::config::Version::parse)
-        .unwrap_or_else(nuc::gate::newest)
+        .unwrap_or_else(nuc::catalogue::newest)
 }
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
@@ -7315,7 +7729,7 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
         assert_eq!(copy_name(&script), name);
         assert_eq!(
             Some(stdout(&output).trim()),
-            nuc::gate::template_blob(release, &script),
+            nuc::catalogue::TEMPLATE.blob(release, &script),
             "tests/gate/{file} is not the blob nuc carries for {script} of v{release}"
         );
     }
@@ -7717,20 +8131,23 @@ fn every_mapped_rule() -> Vec<&'static str> {
     nuc::gate::PORTED
         .iter()
         .filter_map(|(_, port)| match port {
-            nuc::gate::Port::Rules(table) => Some(table.iter().map(|(id, _)| *id)),
+            nuc::gate::Port::Rules(table) => Some(table.iter().copied()),
             nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => None,
         })
         .flatten()
         .collect()
 }
 
-/// Whether the table's entry `port` ports its script at `release`: from the release of its first
-/// rule, its pass, or its sensor on, and up to a sensor's last.
+/// Whether the table's entry `port` ports its script at `release`: from the release its first
+/// rule or its sensor reports from on, or its pass's, and before the release that moved a sensor.
 fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
     match port {
-        nuc::gate::Port::Rules(table) => table.iter().any(|(_, since)| *since <= release),
-        nuc::gate::Port::Sensor { first, last, .. } => {
-            first <= release && last.is_none_or(|last| release <= last)
+        nuc::gate::Port::Rules(table) => table
+            .iter()
+            .any(|id| nuc::rules::find(id).is_some_and(|rule| rule.since <= release)),
+        nuc::gate::Port::Sensor { name, moved } => {
+            nuc::sense::find(name).is_some_and(|sensor| sensor.since <= release)
+                && moved.is_none_or(|moved| release < moved)
         }
         nuc::gate::Port::Pass(since, _) => since <= release,
     }
@@ -7750,7 +8167,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
-        if !ports_at(*port, nuc::gate::newest()) || script.starts_with("scripts/host/") {
+        if !ports_at(*port, nuc::catalogue::newest()) || script.starts_with("scripts/host/") {
             continue;
         }
         let name = script
@@ -7788,7 +8205,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let newest = format!("v{}", nuc::gate::newest());
+    let newest = format!("v{}", nuc::catalogue::newest());
     let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
@@ -7810,7 +8227,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
 }
 
 /// A runner of v0.12.3 that lists the work-measures sensor runs it as bash with its self-test,
-/// since the sensor's entry begins at v0.13.1, the first release whose bash needs only git:
+/// since `nuc sense` reports it from v0.13.1, the first release whose bash needs only git:
 /// without bash on the `PATH`, both fail naming why.
 /// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
 #[test]
@@ -7844,7 +8261,6 @@ fn gate_runs_the_work_measures_sensor_of_v0_12_3_as_bash() {
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() {
-    assert_eq!(nuc::gate::unreleased(), nuc::gate::newest());
     let scripts = [
         "scripts/check-docs.sh",
         "scripts/check-traceability.sh",
@@ -8103,7 +8519,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         }
         std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
         // Without a README, the tree's scripts compare with the newest release's.
-        template_script(&fixture, script, nuc::gate::newest());
+        template_script(&fixture, script, nuc::catalogue::newest());
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         if line.contains("check-traceability") {
@@ -8117,8 +8533,8 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
                     script,
                     &format!(
                         "{script} of template release v{}, which the tree carries, is no sensor \
-                         nuc ports: the template moved it after v0.13.0",
-                        nuc::gate::newest()
+                         nuc ports: the template moved it at v0.13.1",
+                        nuc::catalogue::newest()
                     )
                 )),
                 "{line}: {err}"
@@ -9343,7 +9759,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     assert_eq!(holder, format!("{nuc}\n"));
     assert!(lock.join("lock").is_file() && !lock.join("pid").exists());
 
-    let elsewhere = fixture.root().with_extension("lock");
+    let elsewhere = fixture.beside("lock");
     let ended = 4_000_000_000_u32;
     std::fs::create_dir_all(&elsewhere).expect("the lock named");
     std::fs::write(elsewhere.join("pid"), format!("{ended}\n")).expect("the ended holder");
@@ -9497,7 +9913,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     let (home, temp) = (outside.join("home"), outside.join("temp"));
     for dir in [&home, &temp] {
         std::fs::create_dir_all(dir).expect("an empty directory");
@@ -9982,7 +10398,7 @@ fn newer_hint(release: &str) -> String {
     format!(
         "README.md names template release {release}, newer than v{}, the newest this nuc knows; a \
          newer nuc may read its runner: {}",
-        nuc::gate::newest(),
+        nuc::catalogue::newest(),
         nuc::config::INSTALL
     )
 }
@@ -10031,7 +10447,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
-    let newest = format!("v{}", nuc::gate::newest());
+    let newest = format!("v{}", nuc::catalogue::newest());
     for release in [newest.as_str(), "unreleased", "README.md a directory"] {
         let fixture = gate_tree(
             &format!("gate-known-release-{}", release.replace(' ', "-")),
@@ -10056,6 +10472,49 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
         assert!(!err.contains(nuc::config::INSTALL), "{release}: {err}");
         assert_eq!(ran(&fixture), Vec::<String>::new(), "{release}");
     }
+}
+
+/// A README that cannot be read, here a directory, is placed at the newest release: each script
+/// of that release runs in-process, so that the command that reads the README again refuses it.
+/// `nuc check` and `nuc sense` fail their checks on it; the fixups pass, which reads no README,
+/// passes. Nothing runs as bash.
+/// Verifies: API-gate-reads-closed-runner-forms
+#[test]
+fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
+    let newest = format!("v{}", nuc::catalogue::newest());
+    let fixture = gate_tree(
+        "gate-readme-unreadable",
+        &newest,
+        &every_mapped_rule(),
+        &[
+            "run \"Docs\" scripts/check-docs.sh",
+            "run \"Backlog\" scripts/sensor-backlog.sh",
+            "run \"Fixups\" scripts/check-fixups.sh",
+        ],
+    );
+    std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
+    fixture.write("README.md/x", "- **Template release:** v0.4.0\n");
+    let output = gate(&fixture, false, &["--verbose"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(!err.contains("runs as bash"), "{err}");
+    for label in ["Docs", "Backlog"] {
+        let shown = err
+            .split(&format!("==> {label} (N s)\n"))
+            .nth(1)
+            .and_then(|rest| rest.lines().next())
+            .unwrap_or_default();
+        assert!(
+            shown.starts_with("nuc: ") && shown.contains("README.md: unreadable"),
+            "{label}: {err}"
+        );
+    }
+    assert!(
+        err.contains("==> Fixups (N s)\nnuc gate passed it in-process"),
+        "{err}"
+    );
+    assert!(err.ends_with("FAILED:\n  - Docs\n  - Backlog\n"), "{err}");
+    assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
@@ -10417,7 +10876,7 @@ fn forms_tree(name: &str, runner: &str) -> Fixture {
     let fixture = Fixture::new(name);
     fixture.write("scripts/check-all.sh", runner);
     support::gate::host_library(&fixture);
-    if let Ok(list) = nuc::gate::read_list(runner.as_bytes()) {
+    if let Ok(list) = nuc::runner::read_list(runner.as_bytes()) {
         for line in list {
             support::gate::arg_stub(&fixture, &line.script, "", 0);
         }
@@ -10521,7 +10980,7 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
         Some("1 --require")
     );
     let runner = support::gate::runner_copy("check-all.v0-13-2");
-    let list = nuc::gate::read_list(runner.as_bytes()).expect("read");
+    let list = nuc::runner::read_list(runner.as_bytes()).expect("read");
     let left = [
         "scripts/test-check-all.sh",
         "scripts/test-ready-for-main.sh",
@@ -11229,7 +11688,7 @@ fn gate_does_not_decide_a_host_script_that_links_outside() {
         ("dir", "scripts/host/out"),
     ] {
         let fixture = forms_tree(&format!("gate-host-outside-{case}"), &runner);
-        let outside = fixture.root().with_extension("outside");
+        let outside = fixture.beside("outside");
         std::fs::create_dir_all(&outside).expect("a directory outside");
         std::fs::write(outside.join("check-o.sh"), "exit 0\n").expect("a script outside");
         let target = if case == "file" {
@@ -11262,7 +11721,7 @@ fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
     let runner =
         format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
     let fixture = forms_tree("gate-host-outside-unnamed", &runner);
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     std::fs::create_dir_all(&outside).expect("a directory outside");
     std::fs::write(outside.join("lib.sh"), "exit 0\n").expect("a script outside");
     std::fs::create_dir_all(fixture.root().join("scripts/host/github")).expect("directories");
@@ -11403,5 +11862,5 @@ fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
         );
     }
     let host = support::gate::RUNNER_FILES[3].2;
-    assert!(nuc::gate::host_blobs().any(|(_, blob)| blob == host));
+    assert!(nuc::catalogue::host_blobs().any(|(_, blob)| blob == host));
 }

@@ -12,7 +12,7 @@ use crate::bash;
 use crate::config::Version;
 
 /// The release from which the bash reads git alone, and `nuc` reports.
-pub const GIT_ONLY: Version = Version(0, 13, 1);
+const GIT_ONLY: Version = Version(0, 13, 1);
 
 /// The sensor, which reports from v0.13.1 on.
 pub const SENSOR: Sensor = Sensor {

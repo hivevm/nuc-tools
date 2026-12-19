@@ -5,7 +5,7 @@
 //! `docs/adr/` names on its line, outside a code span, the successor its status names; a file
 //! `.gitattributes` marks `linguist-generated` is exempt.
 
-use super::{CHECK_TABLES, Input, Inputs, Rule};
+use super::{CHECK_TABLES, EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -34,6 +34,7 @@ pub const RULE: Rule = Rule {
         Input::Generated,
         Input::Release,
     ],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

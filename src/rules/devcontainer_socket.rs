@@ -3,7 +3,7 @@
 //! `.devcontainer/devcontainer.json` that is no full-line comment, and adds no Feature whose id
 //! names `docker-outside-of-docker` (NUC-container-hides-host-daemon §2).
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               container, such as Docker-in-Docker, is the project's choice. Manage host \
               containers from the host-side extension instead.",
     reads: &[Input::Devcontainer],
+    since: EARLIEST,
     check,
 };
 

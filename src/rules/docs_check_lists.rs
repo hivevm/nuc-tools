@@ -12,14 +12,13 @@
 //!
 //! The readings the rule shares with `github/check-lists` stand in `src/check_lists.rs`.
 
-use super::{HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, ONE_LINE_STEPS, Rule, read_lines};
 use crate::adr::show;
 use crate::bash;
-use crate::bash::is_space;
 use crate::check_lists::CheckLists;
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, comment_value, compared, finding_of, job_line, key_line, not_gate,
-    required_checks, run_line_script, script_at, space_then, strategy_matrix,
+    CHECK_ALL, CHECKS, comment_value, compared, finding_of, not_gate, required_checks,
+    run_line_script, script_at, walk,
 };
 use crate::finding::Finding;
 
@@ -55,6 +54,7 @@ pub const RULE: Rule = Rule {
               that check-all.sh runs every script under scripts/, a host's script found by its \
               name unless its header says '# On instruction:'.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -239,6 +239,7 @@ impl Workflows {
         workflows
     }
 
+    /// One workflow: a job of a gate whose steps run no script is `inline`.
     fn read_one(
         &mut self,
         rel: &str,
@@ -248,15 +249,19 @@ impl Workflows {
         one_line: bool,
         found: &mut Vec<Finding>,
     ) {
-        let mut job: Option<Vec<u8>> = None;
-        let mut job_scripts = 0;
-        let mut in_jobs = false;
-        let mut key: Option<&[u8]> = None;
-        let mut job_done = |job: &mut Option<Vec<u8>>, job_scripts: usize| {
-            if let Some(name) = job.take()
-                && is_gate
-                && job_scripts == 0
-            {
+        let walk = walk(text, false);
+        self.scripts
+            .extend(walk.lead.iter().map(|script| script.to_vec()));
+        for job in walk.jobs {
+            self.scripts
+                .extend(job.scripts.iter().map(|script| script.to_vec()));
+            if is_checks {
+                self.jobs.push(job.name.to_vec());
+                if job.matrix {
+                    self.matrix_jobs.push(job.name.to_vec());
+                }
+            }
+            if is_gate && job.scripts.is_empty() {
                 let step = if one_line {
                     " on a one-line 'run: bash scripts/<name>.sh' step"
                 } else {
@@ -264,59 +269,11 @@ impl Workflows {
                 };
                 found.push(finding("inline", rel, format!(
                     "job '{}' runs no script under scripts/{step} — the local gate cannot run what it does",
-                    show(&name)
+                    show(job.name)
                 )));
             }
-        };
-        for line in read_lines(text) {
-            if line.starts_with(b"jobs:") {
-                in_jobs = true;
-                continue;
-            }
-            if !in_jobs {
-                continue;
-            }
-            if let Some(name) = job_line(line) {
-                job_done(&mut job, job_scripts);
-                job = Some(name.to_vec());
-                job_scripts = 0;
-                if is_checks {
-                    self.jobs.push(name.to_vec());
-                }
-                key = None;
-                continue;
-            }
-            if let Some(k) = key_line(line) {
-                key = Some(k);
-            }
-            let matrix = strategy_matrix(key, line);
-            if is_checks
-                && matrix
-                && let Some(name) = &job
-                && !self.matrix_jobs.contains(name)
-            {
-                self.matrix_jobs.push(name.clone());
-            }
-            if let Some(script) = step_script(line) {
-                self.scripts.push(script.to_vec());
-                job_scripts += 1;
-            }
         }
-        job_done(&mut job, job_scripts);
     }
-}
-
-/// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/…\.sh)`, leftmost.
-fn step_script(line: &[u8]) -> Option<&[u8]> {
-    (0..line.len()).find_map(|i| {
-        let rest = line[i..].strip_prefix(b"run:")?;
-        let rest = space_then(rest, b"bash")?;
-        let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-        if spaces == 0 {
-            return None;
-        }
-        script_at(&rest[spaces..], false)
-    })
 }
 
 /// The script an `# On instruction:` line names, `scripts/[A-Za-z0-9._-]*\.sh`.
@@ -372,6 +329,14 @@ mod tests {
             self.findings()
                 .into_iter()
                 .map(|f| format!("{} {}", f.file, f.reason))
+                .collect()
+        }
+
+        /// The key of each finding, `<rule ID>:<reason>`.
+        fn rule_keys(&self) -> Vec<String> {
+            self.findings()
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
                 .collect()
         }
 
@@ -434,6 +399,10 @@ mod tests {
                 "CONTRIBUTING.md: job 'docs' of .github/workflows/checks.yml is missing from the required checks — it would run without gating a merge",
             ]
         );
+        assert_eq!(
+            tree.rule_keys(),
+            ["docs/check-lists:unreported", "docs/check-lists:ungated"]
+        );
     }
 
     #[test]
@@ -494,24 +463,28 @@ mod tests {
             "{ALL}# Not a gate: .github/workflows/release.yml\n"
         ));
         assert_eq!(tree.messages(), Vec::<String>::new());
-        for (line, message) in [
+        for (line, message, key) in [
             (
                 "# Not a gate: .github/workflows/gone.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/gone.yml' names no workflow of this repository",
+                "docs/check-lists:nonworkflow",
             ),
             (
                 "# Not a gate: README.md",
                 "scripts/check-all.sh: '# Not a gate: README.md' names no workflow of this repository",
+                "docs/check-lists:nonworkflow",
             ),
             (
                 "# Not a gate: .github/workflows/checks.yml",
                 "scripts/check-all.sh: '# Not a gate: .github/workflows/checks.yml' names the workflow of the required checks",
+                "docs/check-lists:gate",
             ),
         ] {
             tree.all = Some(format!(
                 "{ALL}# Not a gate: .github/workflows/release.yml\n{line}"
             ));
             assert_eq!(tree.messages(), [message], "{line}");
+            assert_eq!(tree.rule_keys(), [key], "{line}");
         }
         tree.workflows = vec![release("      - run: bash scripts/sign.sh\n")];
         tree.all = Some(format!(
@@ -557,10 +530,18 @@ mod tests {
             ]
         );
         assert_eq!(
+            matrix_tree("`build`", BLOCK).rule_keys(),
+            ["docs/check-lists:matrix"]
+        );
+        assert_eq!(
             matrix_tree("`build (ubuntu-latest)`", "").messages(),
             [
                 "CONTRIBUTING.md: required check 'build (ubuntu-latest)' names a check run of 'build', which has no matrix and reports as 'build'"
             ]
+        );
+        assert_eq!(
+            matrix_tree("`build (ubuntu-latest)`", "").rule_keys(),
+            ["docs/check-lists:nomatrix"]
         );
     }
 
@@ -581,24 +562,70 @@ mod tests {
                 "CONTRIBUTING.md: no job names between the 'required-checks' markers — the required status checks are unverifiable"
             ]
         );
+        assert_eq!(tree.rule_keys(), ["docs/check-lists:unnamed"]);
+    }
+
+    #[test]
+    fn a_checks_yml_without_jobs_stops_the_check() {
+        let mut tree = Tree::new();
+        tree.checks = Some("on: [push]\n".to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: no jobs found under 'jobs:' — the check lists cannot be compared"
+            ]
+        );
+        assert_eq!(tree.rule_keys(), ["docs/check-lists:jobless"]);
     }
 
     #[test]
     fn the_patterns_read_as_the_bash_reads_them() {
         assert_eq!(
-            step_script(b"      - run:  bash  scripts/a.sh.sh --x"),
-            Some(&b"scripts/a.sh.sh"[..])
-        );
-        assert_eq!(step_script(b"- run: bash scripts/.sh"), None);
-        assert_eq!(
             on_instruction_script(b"#On instruction:scripts/.sh"),
             Some(&b"scripts/.sh"[..])
         );
-        assert_eq!(job_line(b"  build-1:\r"), Some(&b"build-1"[..]));
-        assert_eq!(job_line(b"   build:"), None);
         assert_eq!(
             check_names(b"`docs` `Build` ` x` `a (b)` `c ()` `d (e`"),
             [b"docs".to_vec(), b"a (b)".to_vec()]
+        );
+    }
+
+    /// Before v0.13.1 the pattern of a step takes no host's script: a job whose only step runs
+    /// one runs no script, and no list holds it.
+    /// Verifies: API-releases-decided-new-hooks-off
+    #[test]
+    fn before_v0_13_1_a_host_s_script_is_no_script_a_step_runs() {
+        let mut tree = Tree::new();
+        tree.checks = Some(format!(
+            "{CHECKS_YML}  host:\n    steps:\n      - run: bash scripts/host/github/check-github.sh\n"
+        ));
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `host`"));
+        for release in [crate::rules::EARLIEST, crate::rules::CHECK_TABLES] {
+            tree.release = Some(release);
+            assert_eq!(
+                tree.keys(),
+                [".github/workflows/checks.yml inline"],
+                "{release:?}"
+            );
+        }
+    }
+
+    /// A step under `jobs:` before the first job runs its script in no job, and the workflows
+    /// run it all the same, as the bash's awk pass counts it.
+    #[test]
+    fn a_step_before_the_first_job_runs_its_script_in_the_workflows() {
+        let mut tree = Tree::new();
+        tree.checks = Some(format!(
+            "jobs:\n      - run: bash scripts/lead.sh\n{}",
+            &CHECKS_YML["on: [push]\njobs:\n".len()..]
+        ));
+        tree.scripts.push("lead.sh".to_owned());
+        tree.all = Some(format!("{ALL}run \"Lead\" scripts/lead.sh\n"));
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.all = Some(ALL.to_owned());
+        assert_eq!(
+            tree.keys(),
+            ["scripts/check-all.sh unrun", "scripts/lead.sh orphan"]
         );
     }
 

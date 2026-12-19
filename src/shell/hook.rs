@@ -9,9 +9,9 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config::{self, Version};
-use crate::gate;
 use crate::hook::{self, Answer, HookRule};
-use crate::rules::Carried;
+use crate::placement::{self, Placed};
+use crate::runner;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -94,7 +94,7 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
 /// repository (Q-12): none where the runner is no file, as `-f` finds it; why where it cannot be
 /// read, one that resolves outside the repository included.
 fn runner(root: &Path) -> Result<Option<Vec<u8>>, String> {
-    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(gate::RUNNER));
+    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(runner::RUNNER));
     if !tree.is_file_inside(&path)? {
         return Ok(None);
     }
@@ -226,7 +226,11 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(tree) => read_in_git_dir(&green)?.is_some_and(|text| hook::holds(&text, tree)),
         None => false,
     };
-    let (release, judged) = judged(&dir, root.as_deref(), &pushed, &is_on(&on))?;
+    // Without a work tree, `nuc.toml` turns on no rule that reads the fixups, so none is judged.
+    let (release, judged) = match root.as_deref() {
+        Some(root) => judged(&dir, root, &pushed, &is_on(&on))?,
+        None => (None, Vec::new()),
+    };
     let state = hook::Push {
         refs: pushed,
         tree,
@@ -263,14 +267,14 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
 /// (SEC-git-transport-on-users-route), or where git cannot list the commits.
 fn judged(
     dir: &Path,
-    root: Option<&Path>,
+    root: &Path,
     pushed: &[hook::PushedRef],
     on: &dyn Fn(&HookRule) -> bool,
 ) -> Result<(Option<Version>, Vec<hook::Judged>), String> {
     if !hook::reads_fixups(pushed, on) {
         return Ok((None, Vec::new()));
     }
-    let release = hook::decided_as(release_of(root)?);
+    let release = placement::decided_as(&placed_of(root)?);
     if !hook::judges_fixups(release, on) {
         return Ok((Some(release), Vec::new()));
     }
@@ -340,15 +344,11 @@ fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String>
     }
 }
 
-/// The release the README of the work tree at `root` names, read through the tree; none without a
-/// work tree or a README. Not decided where the README cannot be read, as one whose link leads
-/// outside the repository, one with a NUL byte, or an I/O error (API-releases-decided-new-hooks-off
-/// §11, Q-12).
-fn release_of(root: Option<&Path>) -> Result<Option<Carried>, String> {
-    let Some(root) = root else {
-        return Ok(None);
-    };
-    super::template_release(root).map_err(|e| {
+/// The form of the README of the work tree at `root`, read through the tree. Not decided where the
+/// README cannot be read, as one whose link leads outside the repository, one with a NUL byte, or
+/// an I/O error (API-releases-decided-new-hooks-off §11, Q-12).
+fn placed_of(root: &Path) -> Result<Placed, String> {
+    super::placed(root).map_err(|e| {
         format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
     })
 }

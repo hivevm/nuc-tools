@@ -5,7 +5,7 @@
 //! (NUC-container-hides-host-daemon §5). Each value is the text from its top-level key to the next
 //! one; the target is one of the mount's comma-separated options, under any of its names.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               default of Dev Containers: a path every project shares gives every project one agent \
               memory.",
     reads: &[Input::Devcontainer],
+    since: EARLIEST,
     check,
 };
 

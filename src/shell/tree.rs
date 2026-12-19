@@ -9,6 +9,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use super::git;
 use crate::adr;
 use crate::bash;
+use crate::catalogue::Blobs;
 use crate::glob;
 use crate::markdown;
 use crate::rules;
@@ -634,6 +635,25 @@ impl Tree {
         hashed
     }
 
+    /// The blob of each of `files`, by its path from the root, as git would store the file, or why
+    /// it has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash
+    /// through it.
+    pub(super) fn blobs_of(&self, files: &[String]) -> Blobs {
+        let (present, absent): (Vec<&str>, Vec<&str>) = files
+            .iter()
+            .map(String::as_str)
+            .partition(|file| self.path(file).is_file());
+        let mut blobs: Blobs = absent
+            .into_iter()
+            .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
+            .collect();
+        for (file, blob) in present.iter().zip(self.hash_files(&present)) {
+            let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
+            blobs.insert((*file).to_owned(), blob);
+        }
+        blobs
+    }
+
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
     /// tracked or new and not ignored that is a sensor, with `host` a host's too, and is a file,
     /// as `-f` finds it, with whether its self-test is a file; and whether `docs/adr/` holds the
@@ -643,7 +663,8 @@ impl Tree {
         &self,
         host: bool,
     ) -> Result<rules::traceability_sensor_tests::Sensors, String> {
-        use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, is_sensor, self_test};
+        use crate::host::self_test;
+        use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, is_sensor};
         let mut sensors = Vec::new();
         for raw in self.listed(Listing::Nul, Files::TrackedAndNew)? {
             // A byte that is no UTF-8 reads as U+FFFD, which is neither a `/` nor part of the
@@ -971,6 +992,45 @@ impl Tree {
         Ok(tickets)
     }
 
+    /// The hosts' subdirectories as the glob `scripts/host/*/` of `host_scripts` lists them, each
+    /// `scripts/host/<host>` from the root, in the order of their bytes. Unlike
+    /// [`Tree::host_dirs_found`], it reads through links and skips dot names: each entry whose
+    /// name does not start with a `.`, a symbolic link followed, a linked `scripts/host/` too, and
+    /// an entry that is no directory kept, since listing it finds nothing. It refuses a name that
+    /// is no UTF-8 and a `scripts/host/` that resolves outside the repository (Q-12).
+    fn host_dirs_globbed(&self) -> Result<Vec<String>, String> {
+        Ok(self
+            .list(&self.path(crate::host::DIR))?
+            .iter()
+            .filter(|host| !host.starts_with('.'))
+            .map(|host| crate::host::dir(host))
+            .collect())
+    }
+
+    /// The hosts' subdirectories as the bash's `find scripts` of `docs/check-tables` reaches them,
+    /// each `scripts/host/<host>` from the root, in the order of their bytes. Unlike
+    /// [`Tree::host_dirs_globbed`], it follows no link and keeps dot names: each directory, a name
+    /// starting with a `.` too, none that is a link, and none where `scripts/` or `scripts/host/`
+    /// is one. It refuses a name that is no UTF-8 or holds a line break.
+    fn host_dirs_found(&self) -> Result<Vec<String>, String> {
+        let (scripts, host) = crate::host::DIR.split_once('/').unwrap_or_default();
+        let real_dir = |(_, kind): &(String, fs::FileType)| kind.is_dir();
+        if !self
+            .found(&self.root.join(scripts), &|name| name == host)?
+            .iter()
+            .any(real_dir)
+        {
+            return Ok(Vec::new());
+        }
+        // Only spares a read: `found` lists nothing in a link or a file.
+        Ok(self
+            .found(&self.path(crate::host::DIR), &|_| true)?
+            .iter()
+            .filter(|entry| real_dir(entry))
+            .map(|(name, _)| crate::host::dir(name))
+            .collect())
+    }
+
     /// The scripts of the hosts' subdirectories, as the glob `scripts/host/*/*.sh` of the template
     /// lists them and `-f` tests them: each `scripts/host/<host>/<name>.sh` in the working tree
     /// whose name the caller wants, untracked and ignored files included, neither name starting
@@ -985,11 +1045,7 @@ impl Tree {
         header: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<crate::host::Script>, String> {
         let mut scripts = Vec::new();
-        for host in self.list(&self.path("scripts/host"))? {
-            if host.starts_with('.') {
-                continue;
-            }
-            let dir = format!("scripts/host/{host}");
+        for dir in self.host_dirs_globbed()? {
             for name in self.list(&self.path(&dir))? {
                 if name.starts_with('.') || !name.ends_with(".sh") || !wanted(&name) {
                     continue;
@@ -1080,25 +1136,15 @@ impl Tree {
             Checks, ChecksDir, Keyed, RUNNER, SCRIPTS, is_keyed, own_tables,
         };
         let mut dirs = vec![SCRIPTS.to_owned()];
-        if host
-            && self
-                .found(&self.root.join(SCRIPTS), &|name| name == "host")?
-                .iter()
-                .any(|(_, kind)| kind.is_dir())
-        {
-            for (name, kind) in self.found(&self.root.join("scripts/host"), &|_| true)? {
-                if kind.is_dir() {
-                    dirs.push(format!("scripts/host/{name}"));
-                }
-            }
+        if host {
+            dirs.extend(self.host_dirs_found()?);
         }
         let mut checks = Checks::default();
         for dir in dirs {
-            let wanted = |name: &str| name.starts_with("check-") && name.ends_with(".sh");
             // Sorted without `.sh`, as the bash's `sed | LC_ALL=C sort` sorts them, so that
             // `check-a` comes before `check-a-b`.
             let mut names: Vec<String> = self
-                .found(&self.root.join(&dir), &wanted)?
+                .found(&self.root.join(&dir), &crate::host::is_check)?
                 .into_iter()
                 .filter(|(_, kind)| kind.is_file() || kind.is_symlink())
                 .map(|(name, _)| name[..name.len() - ".sh".len()].to_owned())
@@ -1382,7 +1428,7 @@ impl Tree {
                 at.display()
             )),
         };
-        let self_test = |name: &str| name.starts_with("test-") && name.ends_with(".sh");
+        use crate::host::is_self_test;
         let mut paths = Vec::new();
         for (dir, suffix) in [("scripts", ".sh"), ("scripts/lib", ""), (".githooks", "")] {
             let full = self.path(dir);
@@ -1402,7 +1448,7 @@ impl Tree {
                 let entry = entry.map_err(|e| unreadable(&full, e))?;
                 let name = entry.file_name();
                 let lossy = name.to_string_lossy();
-                if lossy.starts_with('.') || !lossy.ends_with(suffix) || self_test(&lossy) {
+                if lossy.starts_with('.') || !lossy.ends_with(suffix) || is_self_test(&lossy) {
                     continue;
                 }
                 let file = full.join(&name);
@@ -1429,7 +1475,7 @@ impl Tree {
                     let lossy = name.to_string_lossy();
                     if kind.is_dir() {
                         pending.push(entry.path());
-                    } else if kind.is_file() && lossy.ends_with(".sh") && !self_test(&lossy) {
+                    } else if kind.is_file() && lossy.ends_with(".sh") && !is_self_test(&lossy) {
                         let file = entry.path();
                         let below = file.strip_prefix(&real).ok().and_then(|below| {
                             let parts: Option<Vec<&str>> =

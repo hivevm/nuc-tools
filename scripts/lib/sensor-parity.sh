@@ -217,7 +217,7 @@ sensor_scenario() {
 # tree that has the sensor. Up to SENSOR_JOBS run at once, one by default, each into files of its
 # own; their outputs follow in the order of the trees and the rows, whatever order they end in.
 sensor_scenarios() {
-  local nuc="$1" work="$2" tree i script release k=0 j rc=0 n=0 code
+  local nuc="$1" work="$2" tree i script release k=0 j rc=0 n=0 code start="$SECONDS"
   local dir="$work/sensor-scenarios" max="${SENSOR_JOBS:-1}"
   # A number of jobs that is none runs them one at a time.
   [[ "$max" =~ ^[1-9][0-9]*$ ]] || max=1
@@ -243,6 +243,6 @@ sensor_scenarios() {
     [[ "$code" == 0 ]] || rc=1
     rm -f "$dir/$j.log" "$dir/$j.err" "$dir/$j.rc"
   done
-  ((rc)) || echo "Parity check: the sensor scenarios — $n run(s), the same from bash and nuc."
+  ((rc)) || echo "Parity check: the sensor scenarios — $n run(s), the same from bash and nuc ($((SECONDS - start)) s)."
   return "$rc"
 }

@@ -61,7 +61,7 @@ fn built() -> PathBuf {
 
 /// A directory holding a stand-in `nuc` that runs the shell code, beside the fixture.
 fn stand_in(fixture: &Fixture, code: &str) -> PathBuf {
-    let dir = fixture.root().with_extension("bin");
+    let dir = fixture.beside("bin");
     std::fs::create_dir_all(&dir).expect("the stand-in's directory");
     let path = dir.join("nuc");
     let script = format!("#!/bin/sh\n{code}\n");
@@ -88,7 +88,7 @@ fn shimmed(name: &str) -> Fixture {
 /// shim answers for the git command that runs it.
 fn shimmed_only(name: &str, hook: &str) -> Fixture {
     let fixture = shimmed(name);
-    let dir = fixture.root().with_extension("hooks");
+    let dir = fixture.beside("hooks");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
     // Written through a child where the mode is a bit, since git runs the copy at once
@@ -295,7 +295,7 @@ fn a_git_dir_handed_from_elsewhere_is_not_decided_and_a_linked_worktree_is() {
     assert!(both(&output).contains("not decided"), "{}", both(&output));
 
     let fixture = shimmed("hooks-worktree");
-    let linked = fixture.root().with_extension("linked");
+    let linked = fixture.beside("linked");
     fixture.git(&[
         "worktree",
         "add",
@@ -420,7 +420,7 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
 #[test]
 fn the_released_pre_commit_shim_runs_the_documentation_check_only_where_the_runner_labels_it() {
     let fixture = shimmed("hooks-old-shim-docs");
-    let dir = fixture.root().with_extension("hooks");
+    let dir = fixture.beside("hooks");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the hooks directory");
     let old = support::sources::root().join("tests/shims/pre-commit.v0-2-2");
@@ -559,7 +559,8 @@ fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_ref() {
         "the conclusion of a merge on feat/x passed"
     );
     assert!(
-        both(&output).contains("refs/heads/feat/x: hook/concluded-merge-on-feat: "),
+        both(&output).contains("refs/heads/feat/x: hook/concluded-merge-on-feat: ")
+            && both(&output).contains(" [hook/concluded-merge-on-feat:feat]"),
         "{}",
         both(&output)
     );
@@ -941,6 +942,7 @@ fn every_shim() -> Vec<String> {
 /// Verifies: API-hook-contract-runs-gate, API-config-refusals-keyed
 #[test]
 fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let fixture = shimmed_only(&format!("hooks-absent-{hook}"), &hook);
         let args = trigger(&fixture, &hook);
@@ -959,6 +961,7 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(format!("[shim/{hook}:missing]"));
 
         let fixture = shimmed_only(&format!("hooks-old-{hook}"), &hook);
         let canary = fixture.root().join("canary-ran");
@@ -991,6 +994,16 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
         );
         assert!(!canary.exists(), "{hook} ran a check before it stopped");
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:missing]",
+            "[shim/pre-commit:missing]",
+            "[shim/pre-merge-commit:missing]",
+            "[shim/pre-push:missing]",
+            "[shim/reference-transaction:missing]",
+        ]
+    );
 }
 
 /// git with `args` in the fixture, its hooks run, with a `PATH` of `first` and git alone.
@@ -1068,6 +1081,7 @@ fn the_shims_decide_with_no_bash_on_the_path_and_refuse_a_check_that_needs_it() 
 
 #[test]
 fn a_panic_of_nuc_hook_is_refused_and_named() {
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let fixture = shimmed_only(&format!("hooks-panic-{hook}"), &hook);
         let args = trigger(&fixture, &hook);
@@ -1080,7 +1094,18 @@ fn a_panic_of_nuc_hook_is_refused_and_named() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(format!("[shim/{hook}:unknown]"));
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:unknown]",
+            "[shim/pre-commit:unknown]",
+            "[shim/pre-merge-commit:unknown]",
+            "[shim/pre-push:unknown]",
+            "[shim/reference-transaction:unknown]",
+        ]
+    );
 }
 
 /// On Unix, where `sh` is on the `PATH` to run a shim by hand.
@@ -1089,8 +1114,9 @@ fn a_panic_of_nuc_hook_is_refused_and_named() {
 fn a_shim_refuses_where_git_names_no_work_tree() {
     let fixture = shimmed("hooks-no-work-tree");
     let bin = stand_in(&fixture, "exit 3");
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     std::fs::create_dir_all(&outside).expect("a directory outside any repository");
+    let mut keys = Vec::new();
     for hook in every_shim() {
         let output = cleared(&mut Command::new("sh"))
             .arg(shims().join(&hook))
@@ -1124,7 +1150,18 @@ fn a_shim_refuses_where_git_names_no_work_tree() {
             "{hook}: {}",
             both(&output)
         );
+        keys.push(key);
     }
+    assert_eq!(
+        keys,
+        [
+            "[shim/merge-adr-index:unknown]",
+            "[shim/pre-commit:outside]",
+            "[shim/pre-merge-commit:outside]",
+            "[shim/pre-push:outside]",
+            "[shim/reference-transaction:unknown]",
+        ]
+    );
     let _ = std::fs::remove_dir_all(outside);
     let _ = std::fs::remove_dir_all(bin);
 }
@@ -1133,7 +1170,7 @@ const PUSH: &[&str] = &["push", "-q", "origin", "feature"];
 
 /// A bare repository beside the fixture as its remote `origin`.
 fn remote(fixture: &Fixture) {
-    let bare = fixture.root().with_extension("remote");
+    let bare = fixture.beside("remote");
     let _ = std::fs::remove_dir_all(&bare);
     support::git_in(
         fixture.root(),
@@ -1203,7 +1240,7 @@ fn the_tree_recorded_is_the_one_decided_before_the_checks_ran() {
     // From a linked worktree, whose git variables the shim clears for the checks, the record
     // lands in the common git directory, with the worktree's tree.
     let fixture = pushing("hooks-push-linked", "exit 0");
-    let linked = fixture.root().with_extension("linked");
+    let linked = fixture.beside("linked");
     fixture.git(&[
         "worktree",
         "add",
@@ -1485,9 +1522,20 @@ fn decide_push_to(
     input: &str,
     vars: &[(&str, std::ffi::OsString)],
 ) -> Output {
+    decide_push_in(fixture.root(), remote, input, vars)
+}
+
+/// `nuc hook pre-push` in the directory for a push to the remote, called directly with the
+/// standard input given.
+fn decide_push_in(
+    dir: &Path,
+    remote: &str,
+    input: &str,
+    vars: &[(&str, std::ffi::OsString)],
+) -> Output {
     let mut command = Command::new(NUC);
     cleared(&mut command)
-        .current_dir(fixture.root())
+        .current_dir(dir)
         .args(["hook", "pre-push", remote, "url"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -1937,6 +1985,36 @@ fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
     );
 }
 
+/// A push from a bare repository judges no fixup: without a work tree there is no `nuc.toml`
+/// to turn `hook/push-fixups` on, and no README to place, so the fixup passes as the rule's
+/// default leaves it.
+/// Verifies: API-hook-refuses-fixups-for-main
+#[test]
+fn a_push_from_a_bare_repository_judges_no_fixup() {
+    let fixture = fixup_tree(
+        "hooks-fixups-bare",
+        Some(&carrying("v0.13.0")),
+        Some(FIXUPS_ON),
+    );
+    fixture.commit("with the README and nuc.toml");
+    empty(&fixture, "fixup! work");
+    let input = sending(&fixture, "HEAD", "refs/heads/fix/x");
+    refuses_fixups(
+        &push_head(&fixture, "refs/heads/fix/x"),
+        "refs/heads/fix/x",
+        &[(&hashes(&fixture, "HEAD").1, "fixup! work")],
+    );
+    let bare = fixture.beside("bare");
+    let _ = std::fs::remove_dir_all(&bare);
+    support::git_in(
+        fixture.root(),
+        &["clone", "-q", "--bare", ".", &bare.display().to_string()],
+    );
+    let output = decide_push_in(&bare, "origin", &input, &[]);
+    let _ = std::fs::remove_dir_all(&bare);
+    passes(&output, "a bare repository");
+}
+
 /// Verifies: API-hook-refuses-fixups-for-main
 #[test]
 fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
@@ -2102,7 +2180,7 @@ fn a_readme_the_hook_cannot_read_is_not_decided_where_the_rule_judges() {
 #[test]
 fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
     let fixture = fixup_tree("hooks-fixups-readme-outside", None, Some(FIXUPS_ON));
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     std::fs::write(&outside, carrying("v0.12.3")).expect("the outside file");
     std::os::unix::fs::symlink(&outside, fixture.root().join("README.md")).expect("a link");
     readme_not_decided(&fixture, "a link outside");
@@ -2648,7 +2726,7 @@ fn the_driver_writes_nothing_outside_the_repository_and_ignores_a_fourth_label()
         "merge.adr-index.driver",
         &format!("{shim} %O %A %B %S %X %Y %P"),
     ]);
-    let tmp = fixture.root().with_extension("tmp");
+    let tmp = fixture.beside("tmp");
     std::fs::create_dir_all(&tmp).expect("a temporary directory of its own");
     let tmp_text = tmp.display().to_string();
     let output = git_hooked(
@@ -2919,7 +2997,7 @@ fn the_network_blocked_changes_no_shim() {
 /// `|`, into `calls` beside the fixture, answers `nuc hook` with the shell code, and `nuc gate`
 /// with exit 0.
 fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
-    let calls = fixture.root().with_extension("calls");
+    let calls = fixture.beside("calls");
     let _ = std::fs::remove_file(&calls);
     let log = calls.display().to_string().replace('\\', "/");
     let bin = stand_in(
@@ -3130,7 +3208,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
     #[cfg(unix)]
     {
         let fixture = labelled("hooks-label-outside", None);
-        let outside = fixture.root().with_extension("runner");
+        let outside = fixture.beside("runner");
         std::fs::write(&outside, listed).expect("a runner outside");
         std::os::unix::fs::symlink(&outside, fixture.root().join("scripts/check-all.sh"))
             .expect("a link");
@@ -3144,7 +3222,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
             both(&output)
         );
         let fixture = labelled("hooks-label-outside-direct", None);
-        let outside = fixture.root().with_extension("runner");
+        let outside = fixture.beside("runner");
         std::fs::write(&outside, "run \"Docs\" scripts/check-docs.sh\n").expect("outside");
         std::os::unix::fs::symlink(&outside, fixture.root().join("scripts/check-all.sh"))
             .expect("a link");

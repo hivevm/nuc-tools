@@ -613,10 +613,10 @@ check "scenarios that agree pass" grep -qx 'exit 0' "$work/st-scen-agree.out"
 # The scenarios run on a tree whose host adapter holds the sensor.
 scenarios_run host 8 "$work/st-scen-agree.tsv" "$work/st-host"
 check "the scenarios run on a tree whose host adapter holds the sensor" \
-  grep -qx 'Parity check: the sensor scenarios — 2 run(s), the same from bash and nuc.' \
+  grep -qxE 'Parity check: the sensor scenarios — 2 run\(s\), the same from bash and nuc \([0-9]+ s\)\.' \
   "$work/st-scen-host.out"
 check "the run counts the scenarios it compared" \
-  grep -qx 'Parity check: the sensor scenarios — 2 run(s), the same from bash and nuc.' \
+  grep -qxE 'Parity check: the sensor scenarios — 2 run\(s\), the same from bash and nuc \([0-9]+ s\)\.' \
   "$work/st-scen-agree.out"
 
 # Both sides run in the tree, so that a path an argument names from where the sensor runs, as
@@ -1405,11 +1405,13 @@ expect fail "a script that fails without a finding fails the harness, though the
 # failures in the order of the corpus and the variants.
 source_repo agree-too > /dev/null
 many="$(corpus "$work/many.toml" agree trace-fails agree-too)"
-# jobs_run <n> — the harness on three trees, two of which differ, with n jobs; its output and exit.
+# jobs_run <n> — the harness on three trees, two of which differ, with n jobs; its output and exit,
+# the seconds a line names left out, as they differ from run to run.
 # shellcheck disable=SC2317,SC2329 # run through check
 jobs_run() {
-  PARITY_JOBS="$1" run "$many" "$(stand_in silent)" > "$work/jobs-$1.out" 2>&1
-  echo "exit $?" >> "$work/jobs-$1.out"
+  PARITY_JOBS="$1" run "$many" "$(stand_in silent)" 2>&1 | sed -E 's/[0-9]+ s\)\.$/n s)./' \
+    > "$work/jobs-$1.out"
+  echo "exit ${PIPESTATUS[0]}" >> "$work/jobs-$1.out"
 }
 jobs_run 1
 jobs_run 8
@@ -2449,5 +2451,58 @@ else
   echo "FAIL: a shard other than the last refuses a malformed table of the take-ups (exit $rc)" >&2
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
 fi
+
+# --- cases: the seconds of each part ----------------------------------------------------------
+
+# Each part a run makes ends, where it passes, in a line that names its seconds, '(<n> s)' before
+# its last period, and a run names the parts it ran and no other. The table: a part, and the runs
+# that make it, 'all' a run of every shard, 'first' and 'last' the shards 1/2 and 2/2 of it, where
+# the default cost of the whole-corpus parts leaves every comparison to 1/2, and 'hooks' a run of
+# the hook scenarios alone. The run of every shard is on two trees of the template, so that it
+# compares the releases.
+PARTS=(
+  $'the preparation\tall first last'
+  $'the pins of the blob lists\tall last'
+  $'the rules on each tree and its variants\tall first'
+  $'the releases a check changed at\tall last'
+  $'the sensor scenarios\tall last'
+  $'the branch scenarios\tall last'
+  $'the gate scenarios\tall last'
+  $'the take-ups\tall last'
+  $'the hook scenarios\thooks'
+)
+seconds_table="$(releases "$work/r-seconds.tsv" v0.12.0)"
+run_releases "$changed" "$seconds_table" > "$work/seconds-all.out" 2>&1
+run_releases_shard 1/2 "$changed" "$seconds_table" > "$work/seconds-first.out" 2>&1
+run_releases_shard 2/2 "$changed" "$seconds_table" > "$work/seconds-last.out" 2>&1
+run_hooks "$(hook_nuc agrees "$HOOK_AGREES")" "$HOOK_SCENARIOS_FILE" "$NO_CASES" "$(hook_tree seconds "")" \
+  > "$work/seconds-hooks.out" 2>&1
+# timed <file> <part> — whether the file holds the part's line, its seconds named.
+# shellcheck disable=SC2317,SC2329 # run through check
+timed() { grep -qE "^Parity check: $2 — .* \([0-9]+ s\)\.$" "$1"; }
+# untimed <file> <part> — whether the file holds no line of the part at all.
+# shellcheck disable=SC2317,SC2329 # run through check
+untimed() { ! grep -qF "Parity check: $2 — " "$1"; }
+for row in "${PARTS[@]}"; do
+  IFS=$'\t' read -r part runs <<< "$row"
+  for kind in all first last hooks; do
+    if [[ " $runs " == *" $kind "* ]]; then
+      check "the run '$kind' names the seconds of $part" timed "$work/seconds-$kind.out" "$part"
+    else
+      check "the run '$kind' names no line of $part, which it does not run" \
+        untimed "$work/seconds-$kind.out" "$part"
+    fi
+  done
+done
+# The preparation, as each part, names its seconds only where it passed: a tree that cannot be
+# fetched leaves its line out.
+run "$work/gone.toml" "$(reactive_nuc)" > "$work/seconds-gone.out" 2>&1
+check "a preparation in which a tree cannot be fetched names no seconds" \
+  untimed "$work/seconds-gone.out" "the preparation"
+check "that run names the tree it could not fetch" grep -q "the cache could not be filled" "$work/seconds-gone.out"
+for kind in all first last; do
+  check "the line that passes the run '$kind' names its seconds" \
+    grep -qE '^Parity check passed \(.*; [0-9]+ s\)\.$' "$work/seconds-$kind.out"
+done
 
 summary "Parity harness self-test"

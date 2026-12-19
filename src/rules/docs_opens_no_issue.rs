@@ -6,7 +6,7 @@
 //! subdirectory of `scripts/`. The forms, which it shares with `github/opens-no-issue`, stand in
 //! `src/issue.rs`.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::issue::{commands, opener};
 
@@ -24,6 +24,7 @@ pub const RULE: Rule = Rule {
               of the host adapter under .github/ are its check's, and a host's fixtures are not \
               read.",
     reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -37,9 +38,7 @@ fn is_read(path: &str, adapter: bool) -> bool {
     } else {
         &["scripts/", ".githooks/", ".github/", ".agents/"]
     };
-    let host_fixture = path
-        .strip_prefix("scripts/host/")
-        .is_some_and(|rest| rest.contains("/fixtures/"));
+    let host_fixture = crate::host::below(path).is_some_and(|rest| rest.contains("/fixtures/"));
     !path.starts_with("scripts/fixtures/")
         && !(adapter && host_fixture)
         && dirs.iter().any(|dir| path.starts_with(dir))
@@ -65,6 +64,25 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An issue opened by a script's library call, read while the setup runs, ends in its key.
+    #[test]
+    fn a_script_s_call_that_opens_an_issue_ends_in_its_key() {
+        let inputs = Inputs {
+            setup_file: true,
+            text_files: [(
+                "scripts/a.js".to_owned(),
+                b"await github.rest.issues.create({})\n".to_vec(),
+            )]
+            .into(),
+            ..Inputs::default()
+        };
+        let keys: Vec<String> = check(&inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(keys, ["docs/opens-no-issue:script"]);
+    }
 
     fn forms_of(text: &str) -> Vec<(usize, &'static str)> {
         commands(text.as_bytes())

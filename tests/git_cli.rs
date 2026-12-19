@@ -132,7 +132,7 @@ mod stand_in {
     use std::path::Path;
     use std::process::Command;
 
-    use super::support::{CONFIG, Fixture, README, stderr};
+    use super::support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
 
     const NEUTRALIZED: &str = include_str!("git_cli.neutralized");
 
@@ -915,17 +915,29 @@ mod stand_in {
     /// `when`, after the real git's output where `after` says so, else at once; and the `PATH`
     /// that finds it first.
     fn failing_stand_in(dir: &Path, when: &str, after: bool) -> String {
+        exiting_stand_in(dir, &format!("*' {when} '*"), after, 128)
+    }
+
+    /// A `git` in `dir` that runs the real git, but exits `code` for a call whose arguments, each
+    /// set off by spaces, match the `case` pattern `pattern`, after the real git's output where
+    /// `after` says so, else at once; and the `PATH` that finds it first.
+    fn exiting_stand_in(dir: &Path, pattern: &str, after: bool, code: u8) -> String {
         let git = real_git();
         let fail = if after {
-            format!("'{git}' \"$@\"; exit 128")
+            format!("'{git}' \"$@\"; exit {code}")
         } else {
-            "exit 128".to_owned()
+            format!("exit {code}")
         };
+        scripted_stand_in(dir, &format!("case \" $* \" in {pattern}) {fail};; esac"))
+    }
+
+    /// A `git` in `dir` that runs `script` first and then the real git; and the `PATH` that finds
+    /// it first.
+    fn scripted_stand_in(dir: &Path, script: &str) -> String {
+        let git = real_git();
         crate::support::write_script(
             &dir.join("git"),
-            &format!(
-                "#!/bin/sh\ncase \" $* \" in *' {when} '*) {fail};; esac\nexec '{git}' \"$@\"\n"
-            ),
+            &format!("#!/bin/sh\n{script}\nexec '{git}' \"$@\"\n"),
         );
         format!(
             "{}:{}",
@@ -956,18 +968,217 @@ mod stand_in {
         ] {
             let bin = Fixture::new("stand-in-merges-bin");
             let path = failing_stand_in(bin.root(), when, after);
-            for sensor in ["work-measures", "release-notes"] {
+            for key in ["[sense/work-measures:git]", "[sense/release-notes:git]"] {
+                let sensor = sensor_of(key);
                 let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", sensor]);
                 assert_eq!(output.status.code(), Some(2), "{when} {sensor}");
                 assert!(output.stdout.is_empty(), "{when} {sensor}");
                 assert!(
-                    stderr(&output)
-                        .trim_end()
-                        .ends_with(&format!("[sense/{sensor}:git]")),
+                    stderr(&output).trim_end().ends_with(key),
                     "{when} {sensor}: {}",
                     stderr(&output)
                 );
             }
+        }
+    }
+
+    /// The two sensors that read the merges of main read `git merge-base` as finding none only
+    /// where it exits 1 without output: where it exits 1 after it wrote a commit, each exits 2 with
+    /// its key `:git`, and writes nothing.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn the_merge_sensors_refuse_a_merge_base_that_exits_1_after_its_output() {
+        let fixture = Fixture::project("stand-in-merge-base", CONFIG, GIT_ONLY_README);
+        fixture.git(&["tag", "v0.1.0"]);
+        fixture.git(&["switch", "-q", "-c", "b"]);
+        fixture.write("b.txt", "b\n").commit("b");
+        fixture.git(&["switch", "-q", "main"]);
+        fixture.git(&["merge", "-q", "--no-ff", "-m", "Merge b", "b"]);
+        let bin = Fixture::new("stand-in-merge-base-bin");
+        let path = exiting_stand_in(bin.root(), "*' merge-base '*", true, 1);
+        for sensor in ["work-measures", "release-notes"] {
+            let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", sensor]);
+            assert_eq!(
+                output.status.code(),
+                Some(2),
+                "{sensor}: {}",
+                stdout(&output)
+            );
+            assert!(output.stdout.is_empty(), "{sensor}");
+            assert!(
+                stderr(&output)
+                    .trim_end()
+                    .ends_with(&format!("[sense/{sensor}:git]")),
+                "{sensor}: {}",
+                stderr(&output)
+            );
+        }
+    }
+
+    /// review-binding reads `git rev-parse <commit>~1^{tree}` as naming nothing where it exits
+    /// other than 0, whatever it wrote: a hand-off commit whose parent's tree git writes and then
+    /// fails on is read as one that changes files, and binds nothing.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn review_binding_reads_a_parent_tree_git_fails_on_as_none() {
+        let fixture = Fixture::project("stand-in-parent-tree", CONFIG, GIT_ONLY_README);
+        fixture.git(&["switch", "-q", "-c", "b"]);
+        fixture.write("b.txt", "b\n").commit("b");
+        let rev = |rev: &str| {
+            stdout(&fixture.git(&["rev-parse", rev]))
+                .trim_end()
+                .to_owned()
+        };
+        let tree = format!("Reviewed-tree: {}", rev("HEAD^{tree}"));
+        let base = format!("Reviewed-base: {}", rev("main"));
+        fixture.git(&[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "docs(handoff): b",
+            "--trailer",
+            &tree,
+            "--trailer",
+            &base,
+        ]);
+        let output = fixture.nuc(&["sense", "review-binding"]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert!(
+            stdout(&output).contains("binds the review"),
+            "{}",
+            stdout(&output)
+        );
+        let bin = Fixture::new("stand-in-parent-tree-bin");
+        let path = exiting_stand_in(bin.root(), "*'~1^{tree} '*", true, 1);
+        let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", "review-binding"]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert!(
+            stdout(&output).contains("changes files; a hand-off commit has an empty diff"),
+            "{}",
+            stdout(&output)
+        );
+    }
+
+    /// revision-due passes its pathspecs to git after `--`, as its bash does: a git that refuses a
+    /// call with the pathspec `:(exclude)docs` and no `--` before it leaves the report as it is.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn revision_due_sets_its_pathspecs_off_by_a_double_dash() {
+        let fixture = Fixture::project("stand-in-pathspecs", CONFIG, GIT_ONLY_README);
+        fixture.write(
+            "docs/ARCHITECTURE.md",
+            "# A\n\n**Last design revision:** 2026-01-01, due after 9 changes.\n",
+        );
+        fixture.commit("overview");
+        fixture.write("src/a.rs", "a\n").commit("work");
+        let expected = fixture.nuc(&["sense", "revision-due"]);
+        assert_eq!(expected.status.code(), Some(0), "{}", stderr(&expected));
+        let bin = Fixture::new("stand-in-pathspecs-bin");
+        let path = scripted_stand_in(
+            bin.root(),
+            "case \" $* \" in *' :(exclude)docs '*) case \" $* \" in *' -- '*) ;; *) exit 128;; \
+             esac;; esac",
+        );
+        let output = fixture.nuc_with(&[("PATH", path.as_str())], &["sense", "revision-due"]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert_eq!(stdout(&output), stdout(&expected));
+    }
+
+    /// Each sensor whose core asks git through the shell's one adapter names itself where git
+    /// fails on a question of its core, which the shell asks of git nowhere else: exit 2, with its
+    /// own key `:git`, and nothing written. So does each sensor whose shell asks git, where git
+    /// fails on the call its report is read by.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn each_sensor_that_asks_git_names_itself_where_its_git_fails() {
+        let revision = Fixture::project("stand-in-revision", CONFIG, GIT_ONLY_README);
+        revision.write(
+            "docs/ARCHITECTURE.md",
+            "# A\n\n**Last design revision:** 2026-01-01, due after 9 changes.\n",
+        );
+        revision.commit("overview");
+        revision.write("src/a.rs", "a\n").commit("work");
+        let adr = "# FIX-rule-x: X\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe decide.\n";
+        let plain = Fixture::project("stand-in-plain", CONFIG, GIT_ONLY_README);
+        plain.write("docs/adr/FIX-rule-x.md", adr).commit("rule");
+        plain
+            .write(
+                "docs/adr/FIX-rule-x.md",
+                &format!("{adr}\nThe human decides.\n"),
+            )
+            .commit("more");
+        let review = Fixture::project("stand-in-review", CONFIG, GIT_ONLY_README);
+        review.write("a.txt", "a\n").commit("a");
+        let backlog = Fixture::project("stand-in-backlog", CONFIG, GIT_ONLY_README);
+        backlog.write("docs/backlog/a.md", "# A\n").commit("entry");
+        for (fixture, key, args, when) in [
+            (
+                &revision,
+                "[sense/revision-due:git]",
+                &[][..],
+                "*' --no-merges '*",
+            ),
+            (
+                &plain,
+                "[sense/plain-rules:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' rev-list '*",
+            ),
+            (
+                &review,
+                "[sense/review-binding:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' rev-list '*",
+            ),
+            // The sensors whose shell asks git: a failure of the call the sensor reads by.
+            (&backlog, "[sense/backlog:git]", &[][..], "*' ls-tree '*"),
+            (
+                &plain,
+                "[sense/plan-frontier:git]",
+                &[][..],
+                "*' for-each-ref '*",
+            ),
+            (
+                &plain,
+                "[sense/tests-kept:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' --name-status '*",
+            ),
+            (
+                &plain,
+                "[sense/binding-adrs:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' diff '*' --name-only '*",
+            ),
+        ] {
+            let sensor = sensor_of(key);
+            let bin = Fixture::new("stand-in-sensors-bin");
+            let path = exiting_stand_in(bin.root(), when, false, 128);
+            let output = fixture.nuc_with(
+                &[("PATH", path.as_str())],
+                &[&["sense", sensor][..], args].concat(),
+            );
+            assert_eq!(
+                output.status.code(),
+                Some(2),
+                "{sensor}: {}",
+                stdout(&output)
+            );
+            assert!(output.stdout.is_empty(), "{sensor}");
+            assert!(
+                stderr(&output).trim_end().ends_with(key),
+                "{sensor}: {}",
+                stderr(&output)
+            );
+            // The same tree with the real git: the failure above is the stand-in's alone.
+            let output = fixture.nuc(&[&["sense", sensor][..], args].concat());
+            assert_eq!(
+                output.status.code(),
+                Some(0),
+                "{sensor}: {}",
+                stderr(&output)
+            );
         }
     }
 }

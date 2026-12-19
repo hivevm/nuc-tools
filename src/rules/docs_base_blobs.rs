@@ -2,7 +2,7 @@
 //! `NUC-` ADR and `AGENTS.md`, the fixed base, is the blob its line of `docs/adr/NUC.blobs` names,
 //! and the list names no other file (NUC-base-is-fixed §2).
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::finding::Finding;
 use std::collections::BTreeMap;
 
@@ -17,6 +17,7 @@ pub const RULE: Rule = Rule {
               A fork names the release it forked on the Template release line, 'vX.Y.Z, forked', \
               and needs no list.",
     reads: &[Input::Base, Input::Readme],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -260,5 +261,10 @@ mod tests {
         let mut failing = inputs(&[], None, "");
         failing.base.blobs = Err("fatal: x".to_owned());
         assert_eq!(reasons(&failing), [("compute", LIST.to_owned())]);
+        let finding = check(&failing).remove(0);
+        assert_eq!(
+            format!("{}:{}", finding.rule, finding.reason),
+            "docs/base-blobs:compute"
+        );
     }
 }

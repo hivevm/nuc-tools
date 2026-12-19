@@ -2,7 +2,7 @@
 //! criteria sections of `docs/SPECIFICATION.md` starts with a bold identifier of its section,
 //! and no identifier appears twice (ADR-0002).
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::traceability::{self, SPECIFICATION};
 
@@ -17,6 +17,7 @@ pub const RULE: Rule = Rule {
               that identifier, so an item without one can never be verified, and an identifier \
               used twice makes a citation name two criteria.",
     reads: &[Input::Specification],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

@@ -1,0 +1,17 @@
+# The keys of tests/contract.rule-keys that no run of the suite shows, read by tests/contract.rs
+# (API-command-line-with-branch): '<key> | <reason>' a line, the reason why no test or table of
+# the suite can reach the key. A key any test or table shows stands in no line.
+
+# Rules the bash of v0.9.0 dropped with the numbered record: each reports nothing on every release
+# nuc decides, and its keys stay since a key is stable once listed.
+docs/adr-numbering:form | the rule reports nothing on every release nuc decides
+docs/adr-numbering:gap | the rule reports nothing on every release nuc decides
+docs/adr-numbering:heading | the rule reports nothing on every release nuc decides
+docs/inherited-adrs:proposed | the rule reports nothing on every release nuc decides
+docs/inherited-adrs:undecided | the rule reports nothing on every release nuc decides
+docs/no-draft-on-main:draft | the rule reports nothing on every release nuc decides
+
+# A submodule path of the index the platform cannot spell: on Unix `relative_path` spells every
+# path, so no run there reaches it. The suite runs on Windows too, but no test there builds an
+# index whose submodule path is no UTF-8: the key is untried on Windows, not unreachable.
+sense/binding-adrs:submodule | no run on Unix reaches it, and no test tries it on Windows

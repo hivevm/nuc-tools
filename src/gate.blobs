@@ -1,15 +1,16 @@
 # The blob of each script nuc gate runs in-process, and of each library under scripts/lib/ such a
 # script sources, at each template release from v0.11.0 to the newest nuc knows, read by
-# src/gate.rs (API-gate-reads-closed-runner-forms §4):
+# src/catalogue.rs (API-gate-reads-closed-runner-forms §4):
 # nuc gate runs a script in-process only where the
 # tree's file and each library it sources are these blobs of the release it carries.
 # '<release> <blob> <file> [<library>...]' a line, each named as in the template's scripts/; after
 # the file, the libraries the template's file of that release sources, in the order of its source
 # lines, and the scripts it runs by bash, which count as its libraries
 # (API-gate-reads-closed-runner-forms §4), in the order of the lines that run them; a release whose
-# scripts/ lacks a file has no line for it. scripts/check-parity.sh holds each line to the blob the
-# template's tag of its release has at scripts/<file>, and its libraries to the source lines and
-# the bash lines of that file.
+# scripts/ lacks a file has no line for it. The blob of lib/host.sh, which a file may source, stands
+# in src/gate.host.blobs alone, which nuc reads after this list. scripts/check-parity.sh holds each
+# line to the blob the template's tag of its release has at scripts/<file>, and its libraries to
+# the source lines and the bash lines of that file.
 
 v0.11.0 cbf9edf8841460a9ec0799bee982897836bf895f check-docs.sh lib/bash.sh lib/adr.sh lib/check.sh lib/git.sh lib/root.sh
 v0.11.0 1a6a16e21b83f4e0381b103c018c99c2baced52a check-traceability.sh lib/bash.sh lib/adr.sh lib/check.sh lib/root.sh
@@ -177,7 +178,6 @@ v0.13.1 d2025c0c46489c6e12142d2408b27c53c2ae28fa lib/adr.sh
 v0.13.1 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
 v0.13.1 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
 v0.13.1 ac5482da6b3ee8a066cca12888e84a48c400da8d lib/git.sh
-v0.13.1 a581f1ee5e6e3163f3df99eba73d8adcd6558430 lib/host.sh
 v0.13.1 8b2bfb63439825764aca24cfd912b5d1d48534f3 lib/issue.sh
 v0.13.1 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
 v0.13.1 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh
@@ -207,7 +207,6 @@ v0.13.2 d2025c0c46489c6e12142d2408b27c53c2ae28fa lib/adr.sh
 v0.13.2 c7834017339d0138b8b8620e2fd4a5f9ee1cdb23 lib/bash.sh
 v0.13.2 cc633a89e1b6d4672a969378f757a64a87be298e lib/check.sh
 v0.13.2 ac5482da6b3ee8a066cca12888e84a48c400da8d lib/git.sh
-v0.13.2 a581f1ee5e6e3163f3df99eba73d8adcd6558430 lib/host.sh
 v0.13.2 8b2bfb63439825764aca24cfd912b5d1d48534f3 lib/issue.sh
 v0.13.2 eb01975f530d278dce2c0546c6e28f8cb551e919 lib/pin.sh
 v0.13.2 df65b92626be5b65398fe6b5d96da51898fb9066 lib/root.sh

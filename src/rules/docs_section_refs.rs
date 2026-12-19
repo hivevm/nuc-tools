@@ -3,7 +3,7 @@
 //! section's anchor. A clause citation of an ADR is none, and superseded and rejected ADRs are not
 //! read.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
               clause citation of an ADR, its identifier and the section signs after it, is no \
               section reference.",
     reads: &[Input::Adr, Input::TextFiles, Input::Agents],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -323,6 +324,23 @@ mod tests {
             .collect()
     }
 
+    /// The key of each finding, `<rule ID>:<reason>`.
+    fn keys(agents: Option<&str>, files: &[(&str, &str)]) -> Vec<String> {
+        let mut inputs = Inputs {
+            agents: agents.map(|a| a.as_bytes().to_vec()),
+            ..Inputs::default()
+        };
+        for (path, text) in files {
+            inputs
+                .text_files
+                .insert((*path).to_owned(), text.as_bytes().to_vec());
+        }
+        check(&inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect()
+    }
+
     fn texts(agents: Option<&str>, files: &[(&str, &str)]) -> Vec<String> {
         messages(agents, files)
             .into_iter()
@@ -366,6 +384,12 @@ mod tests {
                 "AGENTS.md: numbered sections must run 1..N in order — expected '## 2.' at position 2, found '## 3.'"
             ]
         );
+        assert_eq!(keys(None, &[]), ["docs/section-refs:absent"]);
+        assert_eq!(keys(Some("# A\n"), &[]), ["docs/section-refs:unnumbered"]);
+        assert_eq!(
+            keys(Some("## 1. A\n## 3. C\n"), &[]),
+            ["docs/section-refs:order"]
+        );
     }
 
     #[test]
@@ -376,14 +400,21 @@ mod tests {
             .replace("[s](", "[§3](")
             .replace("[n](", "[§2](")
             .replace("[z](", "[§9](");
-        let found = messages(
-            Some(AGENTS),
-            &[
-                ("README.md", &readme),
-                ("x.yml", "a: §7\n"),
-                ("docs/n.txt", &format!("{}\n", agents_section("8"))),
-            ],
-        );
+        let files = [
+            ("README.md", readme.as_str()),
+            ("x.yml", "a: §7\n"),
+            ("docs/n.txt", &format!("{}\n", agents_section("8"))),
+        ];
+        let found = messages(Some(AGENTS), &files);
+        let keys = keys(Some(AGENTS), &files);
+        for key in [
+            "docs/section-refs:anchor",
+            "docs/section-refs:anchorless",
+            "docs/section-refs:unlinked",
+            "docs/section-refs:unmatched",
+        ] {
+            assert!(keys.iter().any(|k| k == key), "{key}: {keys:?}");
+        }
         let at: Vec<(&str, Option<usize>, &str)> = found
             .iter()
             .map(|(f, l, m)| (f.as_str(), *l, m.as_str()))

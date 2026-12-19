@@ -3,7 +3,7 @@
 //! any file it names. Links in fences, to the web, and with the template's placeholder `<CAT>` are
 //! not claims about files; superseded and rejected ADRs are not read.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 use crate::markdown::{self, Target};
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               illustrations, a target with the template's '<CAT>' is a placeholder, and \
               superseded and rejected ADRs describe a tree that no longer exists.",
     reads: &[Input::Adr, Input::TextFiles, Input::LinkTargets],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

@@ -950,6 +950,8 @@ mod tests {
         assert!(plan.changes.is_empty());
         assert_eq!(plan.judgments.len(), 1);
         assert_eq!(plan.judgments[0].reason, LINK);
+        let shown = plan.judgments[0].to_string();
+        assert!(shown.ends_with(" [upgrade/file:link]"), "{shown}");
         assert_eq!(plan.judgments[0].file, "AGENTS.md");
         // The same link in every tree is left alone.
         let same = tree(&[("AGENTS.md", link)]);

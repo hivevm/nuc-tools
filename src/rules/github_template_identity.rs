@@ -21,11 +21,12 @@ pub const RULE: Rule = Rule {
               the template, not the project. From template release v0.13.1 on; before, \
               docs/template-identity held both.",
     reads: &[Input::SetupFile, Input::Identity, Input::Release],
+    since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
 };
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if inputs.setup_file || !inputs.carries_at_least(HOST_ADAPTERS) {
+    if inputs.setup_file || !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     let mut found = code_owners(RULE_ID, &inputs.identity);

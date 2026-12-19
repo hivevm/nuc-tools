@@ -3,14 +3,13 @@
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules that port a bash hook decide every release from v0.11.0 on alike, and a tree of
 //! an earlier release is decided as v0.11.0. Only `hook/push-fixups` reads the release the hook
-//! decides as, the newest `nuc` knows where the README names none
-//! (API-releases-decided-new-hooks-off §11).
+//! decides as, which `placement::decided_as` places: the newest `nuc` knows where the README names
+//! none (API-releases-decided-new-hooks-off §11).
 
 use crate::branch::ready::is_fixup;
 use crate::config::Version;
 use crate::finding::Finding;
-use crate::gate;
-use crate::rules::{self, Carried};
+use crate::runner;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -214,7 +213,7 @@ pub const DOCS_LABEL: &str = "Documentation consistency";
 pub fn lists_docs(runner: Result<Option<&[u8]>, &str>) -> bool {
     match runner {
         Ok(None) => false,
-        Ok(Some(text)) => gate::read_list(text).map_or(true, |list| {
+        Ok(Some(text)) => runner::read_list(text).map_or(true, |list| {
             list.iter().any(|line| line.label == DOCS_LABEL)
         }),
         Err(_) => true,
@@ -372,18 +371,9 @@ pub const BOUNDS: [(&str, &str); 2] = [
 
 /// The first template release whose checks fail a fixup bound for `main`: `hook/push-fixups`
 /// refuses on a tree the hook decides as this release or a later one
-/// (API-hook-refuses-fixups-for-main §6).
+/// (API-hook-refuses-fixups-for-main §6). It brought `scripts/check-fixups.sh`, whose pass
+/// `gate::PORTED` names from this release on.
 pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
-
-/// The release a hook decides a tree as, from the one its README names: a release before v0.11.0
-/// as v0.11.0, and the newest `nuc` knows where there is no README, or its line names none or
-/// `unreleased` (API-releases-decided-new-hooks-off §11).
-pub fn decided_as(carried: Option<Carried>) -> Version {
-    match carried {
-        Some(Carried::Release(release)) => release.max(rules::EARLIEST),
-        Some(Carried::Unreleased) | None => *rules::RELEASES.last().expect("nuc knows a release"),
-    }
-}
 
 /// Whether `hook/push-fixups` judges a push on a tree decided as `release`: where it is turned on
 /// and the release is [`FIXUPS_SINCE`] or later. The shell reads the commits of a push only then.
@@ -829,7 +819,7 @@ mod tests {
             "run \"Documentation consistency\" scripts/check-docs.sh",
             "echo none\n",
         ] {
-            assert!(gate::read_list(text.as_bytes()).is_err(), "{text}");
+            assert!(runner::read_list(text.as_bytes()).is_err(), "{text}");
             assert!(listed(text), "a list nuc gate cannot read: {text}");
         }
         assert!(
@@ -1126,24 +1116,51 @@ mod tests {
 
     #[test]
     fn the_rule_judges_from_v0_13_0_on_and_a_tree_naming_no_release_as_the_newest() {
-        assert_eq!(decided_as(None), *rules::RELEASES.last().unwrap());
-        assert_eq!(
-            decided_as(Some(Carried::Unreleased)),
-            *rules::RELEASES.last().unwrap()
-        );
-        assert_eq!(
-            decided_as(Some(Carried::Release(Version(0, 4, 0)))),
-            Version(0, 11, 0)
-        );
-        assert_eq!(
-            decided_as(Some(Carried::Release(Version(9, 0, 0)))),
-            Version(9, 0, 0)
-        );
         assert!(judges_fixups(Version(0, 13, 0), &all));
-        assert!(judges_fixups(decided_as(None), &all));
+        assert!(judges_fixups(crate::placement::newest(), &all));
         assert!(!judges_fixups(Version(0, 12, 3), &all));
         let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
         assert!(!judges_fixups(Version(0, 13, 0), &off));
+    }
+
+    /// The hook's code names the release it judges the fixups from once, as [`FIXUPS_SINCE`]:
+    /// `judges_fixups` compares with the constant, which `gate::PORTED` names too, and the code
+    /// before its unit tests sets no other release. The source is read, since a copy of the same
+    /// value behaves alike.
+    /// Verifies: API-hook-refuses-fixups-for-main
+    #[test]
+    fn the_hook_names_the_fixups_release_once_by_its_constant() {
+        let source = include_str!("hook.rs");
+        let (code, _) = source
+            .split_once("\n#[cfg(test)]\nmod tests")
+            .expect("the unit tests");
+        let set: Vec<&str> = code
+            .lines()
+            .filter(|line| line.contains("Version("))
+            .collect();
+        assert_eq!(
+            set,
+            ["pub const FIXUPS_SINCE: Version = Version(0, 13, 0);"]
+        );
+        let judges = code
+            .split_once("pub fn judges_fixups(")
+            .and_then(|(_, rest)| rest.split_once("\n}\n"))
+            .map(|(body, _)| body)
+            .expect("judges_fixups");
+        assert!(judges.contains("release >= FIXUPS_SINCE"), "{judges}");
+    }
+
+    /// The explanation of `hook/push-fixups` is a text fixed at compile time, which cannot take
+    /// [`FIXUPS_SINCE`]; it names the release as the constant has it.
+    /// Verifies: API-hook-refuses-fixups-for-main
+    #[test]
+    fn the_explanation_of_push_fixups_names_its_release_as_the_constant() {
+        let since = format!("template release v{FIXUPS_SINCE} or later");
+        assert!(
+            PUSH_FIXUPS.explain.contains(&since),
+            "{}",
+            PUSH_FIXUPS.explain
+        );
     }
 
     #[test]

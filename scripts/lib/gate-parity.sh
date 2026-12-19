@@ -435,7 +435,7 @@ gate_scenario() {
 # into files of its own; their outputs follow in the order of the trees and the rows, whatever
 # order they end in.
 gate_scenarios() {
-  local nuc="$1" work="$2" tree name i k=0 j rc=0 n=0 code runs
+  local nuc="$1" work="$2" tree name i k=0 j rc=0 n=0 code runs start="$SECONDS"
   local dir="$work/gate-scenarios" max="${GATE_JOBS:-1}"
   [[ "$max" =~ ^[1-9][0-9]*$ ]] || max=1
   shift 2
@@ -477,6 +477,6 @@ gate_scenarios() {
     rm -f "$dir/$j.log" "$dir/$j.err" "$dir/$j.rc"
   done
   rm -rf "$dir"/base-*
-  ((rc)) || echo "Parity check: the gate scenarios — $n run(s), the same results from the runner and nuc gate."
+  ((rc)) || echo "Parity check: the gate scenarios — $n run(s), the same results from the runner and nuc gate ($((SECONDS - start)) s)."
   return "$rc"
 }

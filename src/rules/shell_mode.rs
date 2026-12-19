@@ -4,7 +4,7 @@
 //! is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
 //! (ARCH-rules-git-gate-runs-bash).
 
-use super::{HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "shell/mode";
@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               release v0.13.1 on, a script of a host's subdirectory, scripts/host/<host>/*.sh, is \
               held as one of scripts/, and a file below it, such as a fixture, is not.",
     reads: &[Input::IndexModes, Input::Release],
+    since: EARLIEST,
     check,
 };
 

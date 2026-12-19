@@ -4,8 +4,9 @@
 //! joins the identifiers of a marker; from v0.13.1 on, a sensor of a host's subdirectory,
 //! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory.
 
-use super::{CHECK_TABLES, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
+use crate::host::self_test;
 use crate::traceability;
 
 pub const RULE_ID: &str = "traceability/sensor-tests";
@@ -22,6 +23,7 @@ pub const RULE: Rule = Rule {
               scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in \
               the same directory.",
     reads: &[Input::Sensors, Input::Markers, Input::Release],
+    since: EARLIEST,
     check: |inputs| match traceability::unspaced(
         &inputs.markers,
         inputs.carries_at_least(CHECK_TABLES),
@@ -52,20 +54,11 @@ pub struct Sensors {
 /// `sensor-*.sh`, an empty `*` too, under `scripts/` or a host's subdirectory.
 pub fn is_sensor(path: &str, host: bool) -> bool {
     if host {
-        let name = path.rsplit('/').next().unwrap_or_default();
-        return crate::host::held_script(path) && name.starts_with("sensor-");
+        return crate::host::held_script(path) && crate::host::is_sensor(path);
     }
     path.strip_prefix("scripts/sensor-")
         .and_then(|rest| rest.strip_suffix(".sh"))
         .is_some_and(|name| !name.is_empty() && !name.contains('/'))
-}
-
-/// The self-test of a sensor's path: `test-` before its name, in the same directory.
-pub fn self_test(path: &str) -> String {
-    match path.rsplit_once('/') {
-        Some((dir, name)) => format!("{dir}/test-{name}"),
-        None => format!("test-{path}"),
-    }
 }
 
 fn finding(reason: &'static str, file: String, message: String) -> Finding {

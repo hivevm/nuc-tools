@@ -894,6 +894,7 @@ mod tests {
             reasons: &[],
             explain: "",
             reads: &[],
+            since: crate::rules::EARLIEST,
             check: |_| Vec::new().into(),
         };
         let all = [rule("docs/template-release"), rule("docs/adr-index")];

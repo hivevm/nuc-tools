@@ -27,7 +27,7 @@
 //! steps of the job `build` off the root or the pinned toolchain
 //! (OPS-rust-behind-scripts-or-declared); [`unmatched`] decides on it alone.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
 use crate::config::{Declared, is_plain};
 use crate::finding::Finding;
@@ -50,6 +50,7 @@ pub const RULE: Rule = Rule {
               backslash, a $, or another character a shell reads specially matches no check. \
               nuc gate fails such a check instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
+    since: EARLIEST,
     check,
 };
 

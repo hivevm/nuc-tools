@@ -4,7 +4,7 @@
 //! its top-level key to the next one, whatever its form, its tabs and newlines made spaces and its
 //! runs of spaces squeezed.
 
-use super::{Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::devcontainer::{self, CONFIG};
 use crate::finding::Finding;
 
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               CONTRIBUTING.md writes it, as a string, an array, or an object: the git hooks and \
               the merge settings they rely on are enabled on every start.",
     reads: &[Input::Devcontainer],
+    since: EARLIEST,
     check,
 };
 

@@ -336,3 +336,28 @@ fn a_fixture_runs_nothing_in_the_background() {
         assert_eq!(local.trim(), value, "{key}");
     }
 }
+
+// Two fixtures of a name with a release in it, whose root has a `.` that a cut at the extension
+// would take as its last, get siblings of their own, each beside its root.
+#[test]
+fn two_fixtures_of_a_release_s_name_get_siblings_of_their_own() {
+    let a = Fixture::new("beside-v0.13.1");
+    let b = Fixture::new("beside-v0.13.1");
+    assert_ne!(a.beside("outside"), b.beside("outside"));
+    for fixture in [&a, &b] {
+        let sibling = fixture.beside("outside");
+        assert_eq!(sibling.parent(), fixture.root().parent());
+        let name = sibling
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        let root = fixture
+            .root()
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(name, format!("{root}-outside"));
+    }
+}

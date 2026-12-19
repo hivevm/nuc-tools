@@ -10,7 +10,7 @@ use crate::bash;
 use crate::config::Version;
 
 /// The release that brings the sensor.
-pub const SINCE: Version = Version(0, 13, 2);
+const SINCE: Version = Version(0, 13, 2);
 
 /// The sensor, which reports from v0.13.2 on.
 pub const SENSOR: Sensor = Sensor {

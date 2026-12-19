@@ -17,10 +17,6 @@ const LABEL: &str = "ready-for-main";
 /// does not run (SEC-branch-merges-through-own-driver).
 pub const DRIVER: &str = "driver";
 
-/// The release from which the script's last line names the host's step that marks the pull request
-/// ready, where the earlier ones name `gh pr ready`.
-pub const HOST_STEP: Version = Version(0, 13, 1);
-
 /// The subcommand.
 pub const COMMAND: Command = Command {
     name: "ready",
@@ -210,7 +206,9 @@ fn steps(repo: &mut impl Repo, release: Version, lines: &mut Vec<String>) -> Res
         Some(_) => "git push --force-with-lease".to_owned(),
         None => format!("git push -u origin {branch}"),
     };
-    let mark = if release >= HOST_STEP {
+    // The script's last line names the host's step that marks the pull request ready from the
+    // release of the hosts' adapters on, where the earlier ones name `gh pr ready`.
+    let mark = if release >= crate::rules::HOST_ADAPTERS {
         "mark the pull request ready for review on the host"
     } else {
         "gh pr ready"

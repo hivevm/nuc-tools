@@ -35,6 +35,11 @@ The reviewer runs in a context that did not write the change and is handed only:
 - the output of the sensors the toolchain ADR names, and of
   [`scripts/check-all.sh`](../../../scripts/check-all.sh) `--verbose`, whose tests-kept sensor
   lists the test files deleted and the skip markers added since the base;
+- the report of
+  [`scripts/sensor-surviving-mutants.sh`](../../../scripts/sensor-surviving-mutants.sh) on the
+  change, which names each mutant of the lines it adds under `src/` that the tests let pass. The
+  implementer runs it before the hand-off, since `check-all.sh` does not
+  ([DEV-review-reads-surviving-mutants](../../../docs/adr/DEV-review-reads-surviving-mutants.md));
 - the report of [`scripts/sensor-plain-rules.sh`](../../../scripts/sensor-plain-rules.sh) on the
   change's commits, run by itself: `check-all.sh` passes a long sentence, and its report stands
   among a long output;
@@ -60,8 +65,9 @@ Beyond these inputs the reviewer opens a file only where a finding needs it: a f
 touches, or one that calls or reads what it changed. It reads the rest of an ADR only where the
 diff questions its *Decision*. It runs no check whose output it was handed.
 
-A second review that sees the fixes is handed two things: the commits after the one the first
-review saw, and the findings they answer. It judges those. Where the agent can continue a
+A second review that sees the fixes is handed three things: the commits after the one the first
+review saw, the findings they answer, and the report of a new run of the surviving mutants sensor.
+It judges those. Where the agent can continue a
 session, it continues the first review's, which has read the change already and wrote none of
 the fixes. A later change gets a review session of its own. After a rework, the review is of the
 whole branch at its head ([`AGENTS.md` §5](../../../AGENTS.md#5-quality-bar--definition-of-done)).

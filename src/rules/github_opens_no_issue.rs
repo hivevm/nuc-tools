@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               over lines is read as one, and a comment line is not read. From template release \
               v0.13.1 on; before, docs/opens-no-issue read these files.",
     reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
+    since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
 };
 
@@ -32,7 +33,7 @@ fn is_read(path: &str) -> bool {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.setup_file || !inputs.carries_at_least(HOST_ADAPTERS) {
+    if !inputs.setup_file || !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -50,6 +51,36 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The GraphQL mutation and a POST by curl under `.github/` end in their keys.
+    #[test]
+    fn a_mutation_and_a_post_by_curl_end_in_their_keys() {
+        let inputs = Inputs {
+            setup_file: true,
+            release: Some(HOST_ADAPTERS),
+            text_files: [
+                (".github/a.yml", "mutation { createIssue (input: {}) }\n"),
+                (
+                    ".github/b.yml",
+                    "curl -d '{}' https://api.github.com/repos/o/r/issues\n",
+                ),
+            ]
+            .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+            .into(),
+            ..Inputs::default()
+        };
+        let keys: Vec<String> = check(&inputs)
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "github/opens-no-issue:graphql",
+                "github/opens-no-issue:http"
+            ]
+        );
+    }
 
     /// The file, line, and key of each finding on a tree of `release` with the files.
     fn found(setup: bool, release: Option<crate::config::Version>) -> Vec<String> {

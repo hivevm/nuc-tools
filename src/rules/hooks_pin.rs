@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               is the one listed. A hook edited by hand would decide unseen. From template release \
               v0.12.0 on.",
     reads: &[Input::HookList, Input::HookBlobs, Input::Release],
+    since: HOOK_PINS,
     check,
 };
 
@@ -36,7 +37,7 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(HOOK_PINS) {
+    if !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let Some(bytes) = &inputs.hooks.list else {

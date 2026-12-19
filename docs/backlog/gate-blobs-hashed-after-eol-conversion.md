@@ -13,6 +13,7 @@ conversion, such as by `git hash-object --no-filters`. `Tree::hash_files` conver
 test then holds a CRLF copy under `core.autocrlf` to run as bash. Weigh whether the decision belongs
 in API-gate-reads-closed-runner-forms clause 4.
 
-Where: `src/shell/gate.rs` (`blobs`), `src/shell/tree.rs` (`hash_files`), `tests/contract.rs`.
+Where: `src/shell/gate.rs` (`blobs`), `src/shell/tree.rs` (`Tree::blobs_of`, `hash_files`),
+`tests/contract.rs`.
 
 Drafted: 2026-12-17

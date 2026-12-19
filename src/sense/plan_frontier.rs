@@ -15,7 +15,7 @@ use crate::bash;
 /// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "plan-frontier",
-    since: super::EARLIEST,
+    since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["ticket", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };
@@ -283,6 +283,15 @@ mod tests {
         .unwrap();
         assert!(none.blockers.is_empty());
         assert_eq!(none.mode, "with the human");
+    }
+
+    #[test]
+    fn an_unreadable_ticket_is_not_decided() {
+        let refusal = report(1, &[], &["x".to_owned()]).unwrap_err().to_string();
+        assert!(
+            refusal.ends_with(" [sense/plan-frontier:ticket]"),
+            "{refusal}"
+        );
     }
 
     #[test]

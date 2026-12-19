@@ -17,6 +17,7 @@ pub const RULE: Rule = Rule {
               hooks hand their work to nuc, and a hook without it refuses. \
               devcontainer/lock holds its tag and its lock. From template release v0.12.0 on.",
     reads: &[Input::Devcontainer, Input::Release],
+    since: HOOK_PINS,
     check,
 };
 
@@ -27,7 +28,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(config) = inputs.devcontainer.config.as_deref() else {
         return Outcome::default();
     };
-    if !devcontainer::binds(inputs) || !inputs.carries_at_least(HOOK_PINS) {
+    if !devcontainer::binds(inputs) || !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let tagged = format!("{FEATURE}:");

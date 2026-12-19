@@ -2,7 +2,7 @@
 //! `**Template release:**` line naming a `vX.Y.Z` tag or `unreleased`
 //! (NUC-releases-are-semver-tags).
 
-use super::{Carried, Input, Inputs, Rule};
+use super::{Carried, EARLIEST, Input, Inputs, Rule};
 use crate::adr;
 use crate::bash;
 use crate::config::Version;
@@ -21,6 +21,7 @@ pub const RULE: Rule = Rule {
               origin/main or else main, fails while a NUC- ADR is proposed: a release carries only \
               accepted NUC- ADRs.",
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

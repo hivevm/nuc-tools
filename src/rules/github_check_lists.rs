@@ -7,16 +7,15 @@
 //! `run` line or as a script the host loop finds. Before v0.13.1 the rule `docs/check-lists` held
 //! the workflows, and this rule reports nothing.
 //!
-//! The reading of the `# Not a gate:` lines, of the jobs and their matrices, and of the required
-//! checks, which the bash moved here unchanged, is shared with `docs/check-lists` in
-//! `src/check_lists.rs`; the job loop is this rule's own, as the bash's counts the runner's calls.
+//! The reading of the `# Not a gate:` lines, the walk of the jobs, their matrices, and their steps'
+//! scripts, and the reading of the required checks, which the bash moved here unchanged, are
+//! shared with `docs/check-lists` in `src/check_lists.rs`; the rule decides from them what its
+//! bash decides, as it counts the runner's calls.
 
 use super::{HOST_ADAPTERS, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
-use crate::bash::is_space;
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, compared, finding_of, is_script_byte, job_line, key_line, not_gate,
-    required_checks, run_line_script, script_at, space_then, strategy_matrix,
+    CHECK_ALL, CHECKS, compared, finding_of, not_gate, required_checks, run_line_script, walk,
 };
 use crate::finding::Finding;
 
@@ -49,6 +48,7 @@ pub const RULE: Rule = Rule {
               runner runs. From template release v0.13.1 on; before, docs/check-lists held the \
               workflows.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
+    since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
 };
 
@@ -57,7 +57,7 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(HOST_ADAPTERS) {
+    if !inputs.carries_at_least(RULE.since) {
         return Vec::new();
     }
     let lists = &inputs.check_lists;
@@ -141,107 +141,66 @@ impl Workflows {
         is_gate: bool,
         found: &mut Vec<Finding>,
     ) {
-        let mut job: Option<Vec<u8>> = None;
-        let mut runner = 0;
-        let mut in_jobs = false;
-        let mut key: Option<&[u8]> = None;
-        let job_done = |job: &mut Option<Vec<u8>>, runner: usize, found: &mut Vec<Finding>| {
-            if let Some(name) = job.take()
-                && is_gate
-                && runner == 0
-            {
+        let walk = walk(text, true);
+        // A step before the first job runs its script in none, named as the empty job.
+        for &script in &walk.lead {
+            self.step(rel, b"", script, is_gate, found);
+        }
+        for job in walk.jobs {
+            let mut runner = 0;
+            for &script in &job.scripts {
+                if self.step(rel, job.name, script, is_gate, found) {
+                    runner += 1;
+                }
+            }
+            if is_checks {
+                self.jobs.push(job.name.to_vec());
+                if job.matrix {
+                    self.matrix_jobs.push(job.name.to_vec());
+                }
+            }
+            if is_gate && runner == 0 {
                 found.push(finding(
                     "inline",
                     rel,
                     format!(
                         "job '{}' does not call {CHECK_ALL} on a one-line 'run: bash {CHECK_ALL}' \
                          step — the local gate cannot run what it does",
-                        show(&name)
+                        show(job.name)
                     ),
                 ));
             }
-        };
-        for line in read_lines(text) {
-            if line.starts_with(b"jobs:") {
-                in_jobs = true;
-                continue;
-            }
-            if !in_jobs {
-                continue;
-            }
-            if let Some(name) = job_line(line) {
-                job_done(&mut job, runner, found);
-                job = Some(name.to_vec());
-                runner = 0;
-                if is_checks {
-                    self.jobs.push(name.to_vec());
-                }
-                key = None;
-                continue;
-            }
-            if let Some(k) = key_line(line) {
-                key = Some(k);
-            }
-            if is_checks
-                && strategy_matrix(key, line)
-                && let Some(name) = &job
-                && !self.matrix_jobs.contains(name)
-            {
-                self.matrix_jobs.push(name.clone());
-            }
-            let Some(script) = step_script(line) else {
-                continue;
-            };
-            if script == CHECK_ALL.as_bytes() {
-                runner += 1;
-            } else if is_gate {
-                found.push(finding(
-                    "direct",
-                    rel,
-                    format!(
-                        "job '{}' runs {} itself — a gate job calls {CHECK_ALL}, which runs it",
-                        show(job.as_deref().unwrap_or_default()),
-                        show(script)
-                    ),
-                ));
-            } else {
-                self.published.push(script.to_vec());
-            }
         }
-        job_done(&mut job, runner, found);
     }
-}
 
-/// The script a step runs,
-/// `run:[[:space:]]+bash[[:space:]]+(scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh)`, the
-/// leftmost match and the longest there: a script of `scripts/` or of a host's subdirectory.
-fn step_script(line: &[u8]) -> Option<&[u8]> {
-    (0..line.len()).find_map(|i| {
-        let rest = line[i..].strip_prefix(b"run:")?;
-        let rest = space_then(rest, b"bash")?;
-        let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-        if spaces == 0 {
-            return None;
+    /// One step of the job: whether it calls the runner. Any other script is `direct` in a gate
+    /// and published in a workflow that is no gate.
+    fn step(
+        &mut self,
+        rel: &str,
+        job: &[u8],
+        script: &[u8],
+        is_gate: bool,
+        found: &mut Vec<Finding>,
+    ) -> bool {
+        if script == CHECK_ALL.as_bytes() {
+            return true;
         }
-        let s = &rest[spaces..];
-        host_script_at(s).or_else(|| script_at(s, false))
-    })
-}
-
-/// The script of a host's subdirectory at the start of `s`,
-/// `scripts/host/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.sh`, as long as it can be.
-fn host_script_at(s: &[u8]) -> Option<&[u8]> {
-    let rest = s.strip_prefix(b"scripts/host/")?;
-    let host = rest.iter().take_while(|&&b| is_script_byte(b)).count();
-    if host == 0 || rest.get(host) != Some(&b'/') {
-        return None;
+        if is_gate {
+            found.push(finding(
+                "direct",
+                rel,
+                format!(
+                    "job '{}' runs {} itself — a gate job calls {CHECK_ALL}, which runs it",
+                    show(job),
+                    show(script)
+                ),
+            ));
+        } else {
+            self.published.push(script.to_vec());
+        }
+        false
     }
-    let name = &rest[host + 1..];
-    let run = name.iter().take_while(|&&b| is_script_byte(b)).count();
-    (4..=run)
-        .rev()
-        .find(|&end| name[..end].ends_with(b".sh"))
-        .map(|end| &s[..b"scripts/host/".len() + host + 1 + end])
 }
 
 #[cfg(test)]
@@ -318,6 +277,49 @@ mod tests {
     #[test]
     fn the_base_tree_of_the_table_passes() {
         assert_eq!(Tree::new().messages(), Vec::<String>::new());
+    }
+
+    /// The keys of the lists that disagree as the rule shares them with `docs/check-lists`: a
+    /// required check that is no job and a job no required check names, a `# Not a gate:` line of
+    /// the required checks' workflow or of no workflow, a check run of a job without a matrix,
+    /// and a guide that names no job.
+    #[test]
+    fn the_lists_that_disagree_end_in_their_keys() {
+        let keys = |tree: &Tree| -> Vec<String> {
+            tree.findings()
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        };
+        let mut tree = Tree::new();
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`build`"));
+        assert_eq!(
+            keys(&tree),
+            [
+                "github/check-lists:unreported",
+                "github/check-lists:ungated"
+            ]
+        );
+        for (line, key) in [
+            (
+                "# Not a gate: .github/workflows/checks.yml",
+                "github/check-lists:gate",
+            ),
+            (
+                "# Not a gate: .github/workflows/gone.yml",
+                "github/check-lists:nonworkflow",
+            ),
+        ] {
+            let mut tree = Tree::new();
+            tree.all = Some(format!("{ALL}{line}\n"));
+            assert_eq!(keys(&tree), [key], "{line}");
+        }
+        let mut tree = Tree::new();
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs (a)`"));
+        assert_eq!(keys(&tree), ["github/check-lists:nomatrix"]);
+        let mut tree = Tree::new();
+        tree.contributing = Some("# P\n".to_owned());
+        assert_eq!(keys(&tree), ["github/check-lists:unnamed"]);
     }
 
     /// A job that runs a script beside the runner, a job that does not call it, and a matrix job
@@ -417,6 +419,40 @@ mod tests {
             "{CHECKS_YML}      - run: bashscripts/x.sh\n      - run: bash scripts/host//a.sh\n      - run: bash scripts/host/g/.sh\n"
         ));
         assert_eq!(tree.messages(), Vec::<String>::new());
+    }
+
+    /// A step under `jobs:` before the first job runs its script in no job: in a gate it is
+    /// `direct` under the empty job, as the bash's awk pass names it, and in a workflow that is
+    /// no gate it is held to the runner.
+    /// Verifies: API-releases-decided-new-hooks-off
+    #[test]
+    fn a_step_before_the_first_job_is_direct_in_a_gate_and_held_to_the_runner_elsewhere() {
+        let mut tree = Tree::new();
+        tree.checks = Some(format!(
+            "jobs:\n      - run: bash scripts/lead.sh\n{}",
+            &CHECKS_YML["jobs:\n".len()..]
+        ));
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job '' runs scripts/lead.sh itself — a gate job calls scripts/check-all.sh, which runs it [github/check-lists:direct]"
+            ]
+        );
+        let mut tree = Tree::new();
+        tree.all = Some(format!(
+            "{ALL}# Not a gate: .github/workflows/release.yml\n"
+        ));
+        tree.workflows.push((
+            ".github/workflows/release.yml".to_owned(),
+            "jobs:\n      - run: bash scripts/sign.sh\n  publish:\n    steps:\n      - run: make\n"
+                .to_owned(),
+        ));
+        assert_eq!(
+            tree.messages(),
+            [
+                "scripts/check-all.sh: does not run 'scripts/sign.sh', which a workflow that is no gate runs — CI and the local gate disagree [github/check-lists:unrun]"
+            ]
+        );
     }
 
     /// Before v0.13.1, `docs/check-lists` holds the workflows, and this rule reports nothing.

@@ -158,6 +158,9 @@ jobs:
       # The sensor's own tests run first: a sensor that is wrong reports nothing worth reading.
       - name: Self-test the cargo-llvm-cov install
         run: bash scripts/test-install-cargo-llvm-cov.sh
+      # No job runs the sensor of the surviving mutants, so none installs cargo-mutants.
+      - name: Self-test the cargo-mutants install
+        run: bash scripts/test-install-cargo-mutants.sh
       - name: Self-test the tests-kept sensor
         run: bash scripts/test-sensor-tests-kept.sh
       # The base is the pull request's base branch, or the previous tip on a push to main.
@@ -210,6 +213,10 @@ jobs:
       # The red commits sensor itself runs on a human's instruction, for its cost.
       - name: Self-test the red commits sensor
         run: bash scripts/test-sensor-red-commits.sh
+      # The surviving mutants sensor itself runs as a step of the review skill, for its cost
+      # (DEV-review-reads-surviving-mutants).
+      - name: Self-test the surviving mutants sensor
+        run: bash scripts/test-sensor-surviving-mutants.sh
       # The unrun lines sensor runs the suite instrumented, with the cargo-llvm-cov the Dev
       # Container pins (OPS-coverage-names-unrun-lines), and with the restriction lifted that the
       # build job lifts for the test of Q-11.

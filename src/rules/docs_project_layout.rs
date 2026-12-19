@@ -2,7 +2,7 @@
 //! `CONTRIBUTING.md` lists exists, a trailing `/` meaning a directory and a `*` a pattern that
 //! matches, and every tracked top-level part of the tree is named, by itself or by a path under it.
 
-use super::{Input, Inputs, Outcome, Rule, read_lines};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule, read_lines};
 use crate::bash::is_space;
 use crate::finding::Finding;
 
@@ -25,6 +25,7 @@ pub const RULE: Rule = Rule {
               gone stale. Every tracked top-level file and directory is named, by itself or by a \
               path under it; below the top level the block is a tour, not a listing.",
     reads: &[Input::Contributing, Input::Layout],
+    since: EARLIEST,
     check,
 };
 
@@ -260,12 +261,12 @@ mod tests {
         let reported: Vec<String> = check(&inputs)
             .findings
             .into_iter()
-            .map(|f| format!("{}: {}", f.file, f.message))
+            .map(|f| format!("{}: {} [{}:{}]", f.file, f.message, f.rule, f.reason))
             .collect();
         assert_eq!(
             reported,
             [
-                "CONTRIBUTING.md: no paths found under '## Project Layout' — the inventory is unverifiable"
+                "CONTRIBUTING.md: no paths found under '## Project Layout' — the inventory is unverifiable [docs/project-layout:empty]"
             ]
         );
         // A README that holds the block stands in for no missing guide.

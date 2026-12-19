@@ -2,7 +2,7 @@
 //! as the list item `- **<Name>:** …`, its status line carries exactly one legend emoji with the
 //! word that belongs to it, and no ADR keeps the instruction paragraph of `docs/adr/template.md`.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               survives the index check, and the word is what a reader believes; a field in \
               another form is skipped by every script that reads the header.",
     reads: &[Input::Adr],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -114,6 +115,32 @@ mod tests {
             .into_iter()
             .map(|f| f.message)
             .collect()
+    }
+
+    /// The key of each finding, `<rule ID>:<reason>`.
+    fn keys(text: &str) -> Vec<String> {
+        check(&inputs(text))
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect()
+    }
+
+    #[test]
+    fn each_status_and_the_instruction_fail_with_their_key() {
+        assert_eq!(
+            keys("- **Status:** 🟢 🟡 accepted\n"),
+            ["docs/adr-header:emojis"]
+        );
+        assert_eq!(
+            keys("- **Status:** 🟢 proposed\n"),
+            ["docs/adr-header:word"]
+        );
+        assert_eq!(
+            keys(
+                "- **Status:** 🟢 accepted\n\n*Complete the header and delete what does not apply.*\n"
+            ),
+            ["docs/adr-header:instruction"]
+        );
     }
 
     #[test]

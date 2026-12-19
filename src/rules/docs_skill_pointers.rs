@@ -2,7 +2,7 @@
 //! symlink of its name under `.claude/skills/` that resolves to it, and every entry there is such
 //! a symlink (NUC-procedures-are-skills of the template).
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "docs/skill-pointers";
@@ -26,6 +26,7 @@ pub const RULE: Rule = Rule {
               opens with a front matter an agent reads: '---', a 'name' \
               that is its directory, a 'description', unindented lines only keys, then '---'.",
     reads: &[Input::Skills],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 

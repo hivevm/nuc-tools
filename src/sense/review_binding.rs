@@ -36,7 +36,7 @@ macro_rules! regex {
 /// `HAND_OFF_COMMIT`.
 pub const SENSOR: Sensor = Sensor {
     name: "review-binding",
-    since: super::EARLIEST,
+    since: crate::rules::EARLIEST,
     changes: &[FOLD, HAND_OFF_COMMIT],
     reasons: &["ref", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };

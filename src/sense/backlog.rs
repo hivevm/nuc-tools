@@ -9,7 +9,7 @@ use crate::bash;
 /// The sensor, which reports alike on every release from v0.11.0 on.
 pub const SENSOR: Sensor = Sensor {
     name: "backlog",
-    since: super::EARLIEST,
+    since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["git", "name", super::ENVIRONMENT, super::RELEASE],
 };

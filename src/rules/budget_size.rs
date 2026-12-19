@@ -3,7 +3,7 @@
 //! records, as `wc -w` counts them, the count read as bash's arithmetic reads it. A tree of an
 //! earlier release has no such check.
 
-use super::{Input, Inputs, Outcome, RULE_TEXT_BUDGET, Rule};
+use super::{Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, LIST, Line, item, lines, words};
 use crate::finding::Finding;
 
@@ -20,6 +20,8 @@ pub const RULE: Rule = Rule {
               waits for the human to accept it, and a cut lowers its line in the change that \
               makes it, so the rule text grows only on purpose. From template release v0.13.1 on.",
     reads: &[Input::Budget, Input::Release],
+    // The list and its items come with the check of the list, from the same release.
+    since: super::budget_list::RULE.since,
     check,
 };
 
@@ -34,7 +36,7 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE_TEXT_BUDGET) {
+    if !inputs.carries_at_least(RULE.since) {
         return Outcome::default();
     }
     let budget = &inputs.budget;

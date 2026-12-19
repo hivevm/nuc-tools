@@ -5,7 +5,7 @@
 //! successor that is not accepted. One superseded in its turn counts as accepted, so a chain stays
 //! whole.
 
-use super::{Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 
@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
               old ones in force. No project ADR supersedes an ADR of the base, and each clause an \
               Extends or Narrows field names is a numbered clause of that ADR's Decision.",
     reads: &[Input::Adr],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -141,7 +142,8 @@ mod tests {
     use super::*;
     use crate::testing::cat_id;
 
-    fn found(adrs: &[(String, String)]) -> Vec<(&'static str, String)> {
+    /// The key, `<rule ID>:<reason>`, and the file of each finding.
+    fn found(adrs: &[(String, String)]) -> Vec<(String, String)> {
         let inputs = Inputs {
             adr: adrs
                 .iter()
@@ -151,7 +153,7 @@ mod tests {
         };
         check(&inputs)
             .into_iter()
-            .map(|f| (f.reason, f.file))
+            .map(|f| (format!("{}:{}", f.rule, f.reason), f.file))
             .collect()
     }
 
@@ -174,7 +176,13 @@ mod tests {
         let project = cat_id("SEC", "own-rule");
         let mut adrs = base.to_vec();
         adrs.push(adr(&project, "🟡 proposed", &field));
-        assert_eq!(found(&adrs), [("base", format!("docs/adr/{project}.md"))]);
+        assert_eq!(
+            found(&adrs),
+            [(
+                "docs/adr-supersessions:base".to_owned(),
+                format!("docs/adr/{project}.md")
+            )]
+        );
     }
 
     #[test]
@@ -182,7 +190,10 @@ mod tests {
         let id = cat_id("SEC", "old-rule");
         assert_eq!(
             found(&[adr(&id, "⚪ superseded", "")]),
-            [("unnamed", format!("docs/adr/{id}.md"))]
+            [(
+                "docs/adr-supersessions:unnamed".to_owned(),
+                format!("docs/adr/{id}.md")
+            )]
         );
     }
 }
