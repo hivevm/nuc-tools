@@ -9345,7 +9345,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     assert_eq!(holder, format!("{nuc}\n"));
     assert!(lock.join("lock").is_file() && !lock.join("pid").exists());
 
-    let elsewhere = fixture.root().with_extension("lock");
+    let elsewhere = fixture.beside("lock");
     let ended = 4_000_000_000_u32;
     std::fs::create_dir_all(&elsewhere).expect("the lock named");
     std::fs::write(elsewhere.join("pid"), format!("{ended}\n")).expect("the ended holder");
@@ -9499,7 +9499,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     let (home, temp) = (outside.join("home"), outside.join("temp"));
     for dir in [&home, &temp] {
         std::fs::create_dir_all(dir).expect("an empty directory");
@@ -11274,7 +11274,7 @@ fn gate_does_not_decide_a_host_script_that_links_outside() {
         ("dir", "scripts/host/out"),
     ] {
         let fixture = forms_tree(&format!("gate-host-outside-{case}"), &runner);
-        let outside = fixture.root().with_extension("outside");
+        let outside = fixture.beside("outside");
         std::fs::create_dir_all(&outside).expect("a directory outside");
         std::fs::write(outside.join("check-o.sh"), "exit 0\n").expect("a script outside");
         let target = if case == "file" {
@@ -11307,7 +11307,7 @@ fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
     let runner =
         format!("#!/usr/bin/env bash\n{HOST_SOURCE}run \"First\" scripts/first.sh\n{HOST_LOOP}");
     let fixture = forms_tree("gate-host-outside-unnamed", &runner);
-    let outside = fixture.root().with_extension("outside");
+    let outside = fixture.beside("outside");
     std::fs::create_dir_all(&outside).expect("a directory outside");
     std::fs::write(outside.join("lib.sh"), "exit 0\n").expect("a script outside");
     std::fs::create_dir_all(fixture.root().join("scripts/host/github")).expect("directories");

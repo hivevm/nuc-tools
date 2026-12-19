@@ -1914,7 +1914,7 @@ fn from_v0_13_1_check_lists_does_not_decide_a_host_script_that_links_outside() {
                     "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
                 )
                 .write("scripts/host/github/check-github.sh", "true\n");
-            let outside = fixture.root().with_extension("outside");
+            let outside = fixture.beside("outside");
             std::fs::create_dir_all(&outside).expect("a directory outside");
             std::fs::write(outside.join("deploy.sh"), "true\n").expect("a script outside");
             let target = if case == "file" {

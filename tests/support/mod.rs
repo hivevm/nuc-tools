@@ -249,7 +249,7 @@ pub fn git_alone(beside: &Fixture) -> PathBuf {
     }
     #[cfg(unix)]
     {
-        let dir = beside.root().with_extension("git");
+        let dir = beside.beside("git");
         std::fs::create_dir_all(&dir).expect("the directory of git");
         let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
             .map(|dir| dir.join("git"))
@@ -305,6 +305,15 @@ impl Fixture {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// A path beside the root, its full name followed by `-<what>`: the process and the number
+    /// of the root stay in it, so that no other fixture, of this process or another, shares it.
+    /// The caller creates and removes what it names.
+    pub fn beside(&self, what: &str) -> PathBuf {
+        let mut name = self.root.file_name().expect("a named root").to_os_string();
+        name.push(format!("-{what}"));
+        self.root.with_file_name(name)
     }
 
     /// Write the file at the path relative to the root, its directories included.
