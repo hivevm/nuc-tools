@@ -1,6 +1,6 @@
 # DEV-review-reads-surviving-mutants: The review reads the mutants of the lines a change adds under `src/` that survive the tests, from a sensor over cargo-mutants pinned in the Dev Container
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-19
 - **Deciders:** Markus Brigl
 - **Applies to:** `scripts/sensor-surviving-mutants.sh`, `scripts/test-sensor-surviving-mutants.sh`, their lines in the check runner `check-all.sh`, `.devcontainer/install-cargo-mutants.sh`, `scripts/test-install-cargo-mutants.sh`, the installer's line in `.devcontainer/devcontainer.json`, the step of `.agents/skills/review/SKILL.md` that names the sensor, and the directory `target/mutants/`
