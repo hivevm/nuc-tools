@@ -247,10 +247,15 @@ run "Release notes sensor self-test" scripts/test-sensor-release-notes.sh
 # instruction for its cost (NUC-checks-are-bash §7); its self-test runs here.
 # On instruction: scripts/sensor-red-commits.sh
 run "Red commits sensor self-test" scripts/test-sensor-red-commits.sh
+# The surviving mutants sensor runs the tests once per mutant of the change, as a step the review
+# skill names (DEV-review-reads-surviving-mutants); its self-test runs here.
+# On instruction: scripts/sensor-surviving-mutants.sh
+run "Surviving mutants sensor self-test" scripts/test-sensor-surviving-mutants.sh
 run "Check runner self-test" scripts/test-check-all.sh
 run "Git hooks self-test" scripts/test-git-hooks.sh
 run "ShellCheck install self-test" scripts/test-install-shellcheck.sh
 run "cargo-llvm-cov install self-test" scripts/test-install-cargo-llvm-cov.sh
+run "cargo-mutants install self-test" scripts/test-install-cargo-mutants.sh
 run "Hooks pin self-test" scripts/test-check-hooks.sh
 run "Hooks pin" scripts/check-hooks.sh
 run "Shell lint self-test" scripts/test-check-shell.sh

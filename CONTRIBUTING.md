@@ -63,7 +63,8 @@ scripts/check-all.sh  # runs the checks, sensors, and self-tests; its list is wh
 scripts/check-*.sh    # checks: each fails on what breaks a rule
 scripts/sensor-*.sh   # sensors: report for the reviewer; sensor-repo-settings.sh,
                       # sensor-work-measures.sh, sensor-release-notes.sh, and
-                      # sensor-red-commits.sh run by hand
+                      # sensor-red-commits.sh run by hand, sensor-surviving-mutants.sh as a
+                      # step of the review
 scripts/test-*.sh     # self-tests of the checks, the sensors, the hooks, the setup, and the scripts
                       # run by hand
 scripts/lib/          # what the scripts share: the bash floor (bash.sh), the ADR header (adr.sh),
