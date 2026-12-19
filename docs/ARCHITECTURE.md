@@ -235,7 +235,13 @@ golden path and the test pattern an agent copies from are named here.
   reads spec by spec, each read named by the answer before, and work-measures and release-notes
   through `work_measures::History` and `release_notes::History`, which extend `change::Merges`,
   since they find the hand-off commit of each merge's branch commit by commit; their cores read no
-  file and run no process. The *Core* of
+  file and run no process. `shell::sense` answers each of these traits with one adapter,
+  `SensorGit`. It holds the tree and the name of the sensor it refuses for, and the inputs only
+  some sensors need: the change for plain-rules and the hand-off for review-binding. It keeps one
+  helper for each way a bash sensor reads git's exit: refused on any exit but 0; read by the exit
+  alone; its output read where git exits 0, none on any other exit; its output read whatever git
+  exits with, refused where git failed after it wrote; and `merge-base` read as none where it
+  exits 1 without output, refused on any other failure. The *Core* of
   [API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md) allows that where
   gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the

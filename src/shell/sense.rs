@@ -149,20 +149,14 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == release_notes::SENSOR.name {
         let since = release_notes::parse(args).ok_or_else(super::usage)?;
-        let mut repo = MergeRepo {
-            root: &tree.root,
-            sensor: release_notes::SENSOR.name,
-        };
+        let mut repo = SensorGit::new(&tree, release_notes::SENSOR.name);
         let report =
             release_notes::report(&mut repo, since).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
     let report = match (sensor.name, args) {
         ("work-measures", []) => {
-            let mut repo = MergeRepo {
-                root: &tree.root,
-                sensor: work_measures::SENSOR.name,
-            };
+            let mut repo = SensorGit::new(&tree, work_measures::SENSOR.name);
             work_measures::report(&mut repo, release)
         }
         ("backlog", []) => backlog(&tree),
@@ -306,7 +300,7 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
             &existing_scopes(root, &log),
         ));
     }
-    let mut history = RevisionHistory { root };
+    let mut history = SensorGit::new(tree, revision_due::SENSOR.name);
     let changes =
         revision_due::History::rev_list(&mut history, &["--no-merges"], &range, &outside_docs)?;
     let left = revision_due::left_out(release, &range, &changes, &mut history)?;
@@ -388,71 +382,6 @@ fn revision_range(root: &Path, date: Option<&[u8]>) -> Result<Option<String>, Re
                 .map(|anchor| format!("{anchor}..HEAD"))
         }
     })
-}
-
-/// The history of the closed specs, asked of git as the bash asks it
-/// (API-sensors-ported-while-git-only).
-struct RevisionHistory<'a> {
-    root: &'a Path,
-}
-
-impl RevisionHistory<'_> {
-    /// The standard output of git for the command, the options, the range, and the pathspecs.
-    fn git(
-        &self,
-        command: &str,
-        options: &[&str],
-        range: &str,
-        pathspecs: &[&str],
-    ) -> Result<Vec<u8>, Refusal> {
-        let mut args = vec![command];
-        args.extend(options);
-        args.push(range);
-        if !pathspecs.is_empty() {
-            args.push("--");
-            args.extend(pathspecs);
-        }
-        git::run_bytes(self.root, &args).map_err(git_refusal(revision_due::SENSOR.name))
-    }
-}
-
-impl revision_due::History for RevisionHistory<'_> {
-    fn rev_list(
-        &mut self,
-        options: &[&str],
-        range: &str,
-        pathspecs: &[&str],
-    ) -> Result<Vec<String>, Refusal> {
-        let out = self.git("rev-list", options, range, pathspecs)?;
-        crate::bash::read_lines(&out)
-            .into_iter()
-            .map(|line| {
-                String::from_utf8(crate::bash::read_pair(line).0).map_err(|_| {
-                    git_refusal(revision_due::SENSOR.name)(format!(
-                        "git rev-list {range} wrote no UTF-8"
-                    ))
-                })
-            })
-            .collect()
-    }
-
-    fn log(
-        &mut self,
-        options: &[&str],
-        range: &str,
-        pathspecs: &[&str],
-    ) -> Result<Vec<u8>, Refusal> {
-        self.git("log", options, range, pathspecs)
-    }
-
-    fn is_ancestor(&mut self, ancestor: &str, commit: &str) -> Result<bool, Refusal> {
-        let (code, _) = git::status_and_output(
-            self.root,
-            &["merge-base", "--is-ancestor", ancestor, commit],
-        )
-        .map_err(git_refusal(revision_due::SENSOR.name))?;
-        Ok(code == 0)
-    }
 }
 
 /// The change a sensor reads, as `resolve_change` resolves it: the base and the head as named,
@@ -622,9 +551,9 @@ fn plain_rules(
     } else {
         Vec::new()
     };
-    let mut history = PlainHistory {
-        root,
-        change: &change,
+    let mut history = SensorGit {
+        change: Some(&change),
+        ..SensorGit::new(tree, sensor)
     };
     plain_rules::report(
         release,
@@ -634,40 +563,6 @@ fn plain_rules(
         require,
         &mut history,
     )
-}
-
-/// The history of a project ADR as `plain-rules` asks for it, from git as the bash asks it.
-struct PlainHistory<'a> {
-    root: &'a Path,
-    change: &'a Change,
-}
-
-impl plain_rules::History for PlainHistory<'_> {
-    fn commits(&mut self, path: &[u8]) -> Result<Vec<String>, Refusal> {
-        let sensor = plain_rules::SENSOR.name;
-        let path = spelled_for(sensor, path)?;
-        let range = format!("{}..{}", self.change.base, self.change.head);
-        let out = git::run_bytes(self.root, &["rev-list", &range, "--", &path])
-            .map_err(git_refusal(sensor))?;
-        crate::bash::read_lines(&out)
-            .into_iter()
-            .filter(|line| !line.is_empty())
-            .map(|line| spelled_for(sensor, line))
-            .collect()
-    }
-
-    fn file_at(&mut self, at: plain_rules::At, path: &[u8]) -> Result<Option<Vec<u8>>, Refusal> {
-        let sensor = plain_rules::SENSOR.name;
-        let path = spelled_for(sensor, path)?;
-        let rev = match at {
-            plain_rules::At::Base => self.change.base.as_str(),
-            plain_rules::At::Commit(commit) => commit,
-        };
-        git::blob_at(self.root, rev, &path)
-            .map_err(git_refusal(sensor))?
-            .map(|bytes| without_nul(&path, bytes))
-            .transpose()
-    }
 }
 
 /// A file as the change has it, as `change_file` reads it: in the working tree where the change
@@ -1332,7 +1227,7 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
 
 /// What `review-binding` needs: the hand-off, a file named from where `nuc` runs, as the bash names
 /// it from where it runs, refused before the change is resolved where it is no file; and git asked
-/// as the bash asks it, in its order, through [`ReviewRepo`].
+/// as the bash asks it, in its order, through [`SensorGit`].
 fn review_binding(
     tree: &Tree,
     release: config::Version,
@@ -1380,7 +1275,10 @@ fn review_binding(
         Err(report) => return Ok(report),
     };
     let given = hand_off.is_some();
-    let mut repo = ReviewRepo { tree, hand_off };
+    let mut repo = SensorGit {
+        hand_off,
+        ..SensorGit::new(tree, sensor)
+    };
     review_binding::report(&mut repo, release, &change.base, &change.head, given)
 }
 
@@ -1417,58 +1315,195 @@ fn hand_off_refusal(message: String) -> Refusal {
     }
 }
 
-/// The repository as `review-binding` asks it: git as the bash asks it, but never through a
-/// textconv driver or an external diff of the repository (Q-7). Its diffs compare commits and read
-/// no working tree, so no filter runs. The diffstat keeps the colour the repository's
-/// configuration gives it, since the report shows it as the bash's git writes it.
-struct ReviewRepo<'a> {
+/// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
+/// asks (API-sensors-ported-while-git-only), each refusal keyed `git` for the sensor it answers.
+/// Its diffs never run a textconv driver or an external diff of the repository (Q-7); they compare
+/// commits and read no working tree, so no filter runs. The diffstat keeps the colour the
+/// repository's configuration gives it, since review-binding shows it as the bash's git writes it.
+///
+/// Each reading of git's exit stands in one helper, whatever sensor asks: [`Self::output`] refuses
+/// any exit but 0, [`Self::succeeds`] and [`Self::text_if_succeeds`] read a failure as an answer,
+/// [`Self::written`] reads the output whatever git exits with, as work-measures and release-notes
+/// read the merges of main, and `merge_base` reads exit 1 without output as none.
+struct SensorGit<'a> {
     tree: &'a Tree,
+    sensor: &'static str,
+    /// The change in which plain-rules reads the history of a project ADR.
+    change: Option<&'a Change>,
+    /// The hand-off review-binding was given.
     hand_off: Option<HandOff>,
 }
 
-impl ReviewRepo<'_> {
-    fn git(&self, args: &[&str]) -> Result<Vec<u8>, Refusal> {
-        git::run_bytes(&self.tree.root, args).map_err(git_refusal(review_binding::SENSOR.name))
+impl<'a> SensorGit<'a> {
+    /// The adapter for `sensor` on the repository of `tree`, given no change and no hand-off.
+    fn new(tree: &'a Tree, sensor: &'static str) -> Self {
+        Self {
+            tree,
+            sensor,
+            change: None,
+            hand_off: None,
+        }
     }
 
+    /// A refusal of the sensor keyed `git`.
+    fn refusal(&self) -> impl Fn(String) -> Refusal + Copy {
+        git_refusal(self.sensor)
+    }
+
+    /// The change plain-rules gave.
+    fn change(&self) -> &Change {
+        self.change.expect("plain-rules gives its change")
+    }
+
+    /// The standard output of git, refused where git exits other than 0.
+    fn output(&self, args: &[&str]) -> Result<Vec<u8>, Refusal> {
+        git::run_bytes(&self.tree.root, args).map_err(self.refusal())
+    }
+
+    /// The lines of [`Self::output`], as `while IFS= read -r` reads them.
     fn lines(&self, args: &[&str]) -> Result<Vec<Vec<u8>>, Refusal> {
-        lines_of(
-            &self.tree.root,
-            args,
-            git_refusal(review_binding::SENSOR.name),
-        )
+        self.output(args).map(|out| output_lines(&out))
     }
 
-    /// The first line of git's output as text, as a command substitution gives it.
+    /// The first line of [`Self::output`] as text, as a command substitution gives it.
     fn text(&self, args: &[&str]) -> Result<String, Refusal> {
-        let out = self.git(args)?;
-        String::from_utf8(crate::bash::substituted(&out).to_vec()).map_err(|_| {
-            git_refusal(review_binding::SENSOR.name)(format!(
-                "git {} wrote no UTF-8",
-                args.join(" ")
-            ))
-        })
+        let out = self.output(args)?;
+        String::from_utf8(crate::bash::substituted(&out).to_vec())
+            .map_err(|_| self.refusal()(format!("git {} wrote no UTF-8", args.join(" "))))
     }
 
-    /// The standard output of the diff `command` with `args`, with every guard.
-    fn diff(&self, command: git::Diff, args: &[&str]) -> Result<Vec<u8>, Refusal> {
-        git::diff(&self.tree.root, &[], command, args)
-            .map_err(git_refusal(review_binding::SENSOR.name))
-    }
-
-    /// The exit code of git, for a call the bash tests by its status alone.
+    /// The exit code of git and its standard output, whatever the code; refused only where git
+    /// could not be run or was ended by a signal.
     fn status(&self, args: &[&str]) -> Result<(i32, Vec<u8>), Refusal> {
-        git::status_and_output(&self.tree.root, args)
-            .map_err(git_refusal(review_binding::SENSOR.name))
+        git::status_and_output(&self.tree.root, args).map_err(self.refusal())
+    }
+
+    /// Whether git exits 0, for a call the bash tests by its status alone.
+    fn succeeds(&self, args: &[&str]) -> Result<bool, Refusal> {
+        Ok(self.status(args)?.0 == 0)
+    }
+
+    /// The output as a command substitution gives it where git exits 0, none where it exits
+    /// otherwise, for a call the bash tests by its status and then reads.
+    fn text_if_succeeds(&self, args: &[&str]) -> Result<Option<String>, Refusal> {
+        let (code, out) = self.status(args)?;
+        Ok((code == 0)
+            .then(|| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+    }
+
+    /// The output of git, as the bash reads it whatever git exits with: nothing where git fails
+    /// before it writes anything; not decided where it fails after.
+    fn written(&self, args: &[&str]) -> Result<Vec<u8>, Refusal> {
+        let (code, out) = self.status(args)?;
+        if code != 0 && !out.is_empty() {
+            return Err(self.refusal()(format!(
+                "git {} exited {code} after it wrote its output",
+                args.join(" ")
+            )));
+        }
+        Ok(out)
+    }
+
+    /// The lines of [`Self::written`], as `mapfile -t` reads them, an unterminated last one kept.
+    fn mapped(&self, args: &[&str]) -> Result<Vec<Vec<u8>>, Refusal> {
+        let out = self.written(args)?;
+        Ok(crate::bash::awk_lines(&out)
+            .into_iter()
+            .map(<[u8]>::to_vec)
+            .collect())
+    }
+
+    /// The standard output of the diff `command` with `args`, with every guard, refused where git
+    /// exits other than 0.
+    fn diff(&self, command: git::Diff, args: &[&str]) -> Result<Vec<u8>, Refusal> {
+        git::diff(&self.tree.root, &[], command, args).map_err(self.refusal())
+    }
+
+    /// The first line of the output, as `| head -n 1` within a command substitution gives it.
+    fn first_line(out: &[u8]) -> Vec<u8> {
+        crate::bash::sed_lines(out)
+            .next()
+            .unwrap_or_default()
+            .to_vec()
     }
 }
 
-impl review_binding::Repo for ReviewRepo<'_> {
+/// The arguments of `git <command> <options> <range> [-- <pathspecs>]`.
+fn ranged<'s>(
+    command: &'s str,
+    options: &[&'s str],
+    range: &'s str,
+    pathspecs: &[&'s str],
+) -> Vec<&'s str> {
+    let mut args = vec![command];
+    args.extend(options);
+    args.push(range);
+    if !pathspecs.is_empty() {
+        args.push("--");
+        args.extend(pathspecs);
+    }
+    args
+}
+
+impl revision_due::History for SensorGit<'_> {
+    fn rev_list(
+        &mut self,
+        options: &[&str],
+        range: &str,
+        pathspecs: &[&str],
+    ) -> Result<Vec<String>, Refusal> {
+        let out = self.output(&ranged("rev-list", options, range, pathspecs))?;
+        crate::bash::read_lines(&out)
+            .into_iter()
+            .map(|line| {
+                String::from_utf8(crate::bash::read_pair(line).0)
+                    .map_err(|_| self.refusal()(format!("git rev-list {range} wrote no UTF-8")))
+            })
+            .collect()
+    }
+
+    fn log(
+        &mut self,
+        options: &[&str],
+        range: &str,
+        pathspecs: &[&str],
+    ) -> Result<Vec<u8>, Refusal> {
+        self.output(&ranged("log", options, range, pathspecs))
+    }
+
+    fn is_ancestor(&mut self, ancestor: &str, commit: &str) -> Result<bool, Refusal> {
+        self.succeeds(&["merge-base", "--is-ancestor", ancestor, commit])
+    }
+}
+
+impl plain_rules::History for SensorGit<'_> {
+    fn commits(&mut self, path: &[u8]) -> Result<Vec<String>, Refusal> {
+        let path = spelled_for(self.sensor, path)?;
+        let change = self.change();
+        let range = format!("{}..{}", change.base, change.head);
+        crate::bash::read_lines(&self.output(&["rev-list", &range, "--", &path])?)
+            .into_iter()
+            .filter(|line| !line.is_empty())
+            .map(|line| spelled_for(self.sensor, line))
+            .collect()
+    }
+
+    fn file_at(&mut self, at: plain_rules::At, path: &[u8]) -> Result<Option<Vec<u8>>, Refusal> {
+        let path = spelled_for(self.sensor, path)?;
+        let rev = match at {
+            plain_rules::At::Base => self.change().base.as_str(),
+            plain_rules::At::Commit(commit) => commit,
+        };
+        git::blob_at(&self.tree.root, rev, &path)
+            .map_err(self.refusal())?
+            .map(|bytes| without_nul(&path, bytes))
+            .transpose()
+    }
+}
+
+impl review_binding::Repo for SensorGit<'_> {
     fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
-        let named = format!("{rev}^{{commit}}");
-        let (code, out) = self.status(&["rev-parse", "--verify", "-q", &named])?;
-        Ok((code == 0)
-            .then(|| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+        self.text_if_succeeds(&["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")])
     }
 
     fn full(&mut self, rev: &str) -> Result<String, Refusal> {
@@ -1480,15 +1515,11 @@ impl review_binding::Repo for ReviewRepo<'_> {
     }
 
     fn is_ancestor(&mut self, ancestor: &str, rev: &str) -> Result<bool, Refusal> {
-        let (code, _) = self.status(&["merge-base", "--is-ancestor", ancestor, rev])?;
-        Ok(code == 0)
+        self.succeeds(&["merge-base", "--is-ancestor", ancestor, rev])
     }
 
     fn rev_list(&mut self, options: &[&str], range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
-        let mut args = vec!["rev-list"];
-        args.extend(options);
-        args.push(range);
-        self.lines(&args)
+        self.lines(&ranged("rev-list", options, range, &[]))
     }
 
     fn count(&mut self, options: &[&str], range: &str) -> Result<u64, Refusal> {
@@ -1496,11 +1527,9 @@ impl review_binding::Repo for ReviewRepo<'_> {
         args.extend(options);
         args.push(range);
         let count = self.text(&args)?;
-        count.parse().map_err(|_| {
-            git_refusal(review_binding::SENSOR.name)(format!(
-                "git rev-list --count wrote '{count}'"
-            ))
-        })
+        count
+            .parse()
+            .map_err(|_| self.refusal()(format!("git rev-list --count wrote '{count}'")))
     }
 
     fn subjects(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
@@ -1508,7 +1537,7 @@ impl review_binding::Repo for ReviewRepo<'_> {
     }
 
     fn subject(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
-        let out = self.git(&["log", "-1", "--format=%h %s", commit])?;
+        let out = self.output(&["log", "-1", "--format=%h %s", commit])?;
         Ok(crate::bash::substituted(&out).to_vec())
     }
 
@@ -1570,127 +1599,41 @@ impl review_binding::Repo for ReviewRepo<'_> {
     }
 
     fn exists(&mut self, object: &str) -> Result<bool, Refusal> {
-        let (code, _) = self.status(&["cat-file", "-e", object])?;
-        Ok(code == 0)
+        self.succeeds(&["cat-file", "-e", object])
     }
 
     fn object(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
-        let (code, out) = self.status(&["rev-parse", rev])?;
-        Ok((code == 0)
-            .then(|| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+        self.text_if_succeeds(&["rev-parse", rev])
     }
 }
 
-impl change::Merges for ReviewRepo<'_> {
-    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
-        merge_base(&self.tree.root, review_binding::SENSOR.name, one, other)
-    }
-
-    fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
-        review_binding::Repo::rev_list(self, &["--no-merges"], range)
-    }
-}
-
-impl change::Log for ReviewRepo<'_> {
+impl change::Log for SensorGit<'_> {
     fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
-        self.git(&["log", "-1", &format!("--format={format}"), commit])
+        self.output(&["log", "-1", &format!("--format={format}"), commit])
     }
 }
 
-/// The commit `git merge-base <one> <other>` writes, as the sensors that find a hand-off commit ask
-/// it: none where git exits 1 without output, finding none; not decided on any other exit.
-fn merge_base(
-    root: &Path,
-    sensor: &'static str,
-    one: &str,
-    other: &str,
-) -> Result<Option<String>, Refusal> {
-    let (code, out) =
-        git::status_and_output(root, &["merge-base", one, other]).map_err(git_refusal(sensor))?;
-    match code {
-        0 => Ok(Some(
-            String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned(),
-        )),
-        1 if out.is_empty() => Ok(None),
-        _ => Err(git_refusal(sensor)(format!(
-            "git merge-base {one} {other} exited {code}"
-        ))),
-    }
-}
-
-/// The repository as `work-measures` and `release-notes` ask it: git as the bash asks it, for the
-/// merges on main and the branch of each. A call the bash reads whatever it exits with is read so
-/// where git fails before it writes anything, and is not decided where it fails after.
-struct MergeRepo<'a> {
-    root: &'a Path,
-    sensor: &'static str,
-}
-
-impl MergeRepo<'_> {
-    /// The exit code of git, for a call the bash tests by its status alone.
-    fn succeeds(&self, args: &[&str]) -> Result<bool, Refusal> {
-        let (code, _) =
-            git::status_and_output(self.root, args).map_err(git_refusal(self.sensor))?;
-        Ok(code == 0)
-    }
-
-    /// The output of git, as the bash reads it whatever git exits with: nothing where git fails
-    /// before it writes anything; not decided where it fails after.
-    fn written(&self, args: &[&str]) -> Result<Vec<u8>, Refusal> {
-        let (code, out) =
-            git::status_and_output(self.root, args).map_err(git_refusal(self.sensor))?;
-        if code != 0 && !out.is_empty() {
-            return Err(git_refusal(self.sensor)(format!(
-                "git {} exited {code} after it wrote its output",
-                args.join(" ")
-            )));
+impl change::Merges for SensorGit<'_> {
+    /// None where git exits 1 without output, finding none; not decided on any other exit.
+    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
+        let (code, out) = self.status(&["merge-base", one, other])?;
+        match code {
+            0 => Ok(Some(
+                String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned(),
+            )),
+            1 if out.is_empty() => Ok(None),
+            _ => Err(self.refusal()(format!(
+                "git merge-base {one} {other} exited {code}"
+            ))),
         }
-        Ok(out)
-    }
-
-    /// The lines of the output, as `mapfile -t` reads them, an unterminated last one kept.
-    fn mapped(&self, args: &[&str]) -> Result<Vec<Vec<u8>>, Refusal> {
-        let out = self.written(args)?;
-        Ok(crate::bash::awk_lines(&out)
-            .into_iter()
-            .map(<[u8]>::to_vec)
-            .collect())
-    }
-
-    /// The first line of the output, as `| head -n 1` within a command substitution gives it.
-    fn first_line(out: &[u8]) -> Vec<u8> {
-        crate::bash::sed_lines(out)
-            .next()
-            .unwrap_or_default()
-            .to_vec()
-    }
-}
-
-impl change::Log for MergeRepo<'_> {
-    fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
-        git::run_bytes(
-            self.root,
-            &["log", "-1", &format!("--format={format}"), commit],
-        )
-        .map_err(git_refusal(self.sensor))
-    }
-}
-
-impl change::Merges for MergeRepo<'_> {
-    fn merge_base(&mut self, one: &str, other: &str) -> Result<Option<String>, Refusal> {
-        merge_base(self.root, self.sensor, one, other)
     }
 
     fn no_merges(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
-        lines_of(
-            self.root,
-            &["rev-list", "--no-merges", range],
-            git_refusal(self.sensor),
-        )
+        self.lines(&["rev-list", "--no-merges", range])
     }
 }
 
-impl work_measures::History for MergeRepo<'_> {
+impl work_measures::History for SensorGit<'_> {
     fn is_commit(&mut self, rev: &str) -> Result<bool, Refusal> {
         self.succeeds(&["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")])
     }
@@ -1707,13 +1650,12 @@ impl work_measures::History for MergeRepo<'_> {
     }
 
     fn first_authored(&mut self, range: &str) -> Result<Vec<u8>, Refusal> {
-        let out = git::run_bytes(self.root, &["log", "--reverse", "--format=%at", range])
-            .map_err(git_refusal(self.sensor))?;
+        let out = self.output(&["log", "--reverse", "--format=%at", range])?;
         Ok(Self::first_line(&out))
     }
 }
 
-impl release_notes::History for MergeRepo<'_> {
+impl release_notes::History for SensorGit<'_> {
     fn is_tag(&mut self, name: &str) -> Result<bool, Refusal> {
         self.succeeds(&["rev-parse", "-q", "--verify", &format!("refs/tags/{name}")])
     }
