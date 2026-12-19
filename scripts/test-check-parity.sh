@@ -33,7 +33,12 @@
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
 # malformed or unmapped row; a 'chomp' applies and is compared, does not apply to a file without a
 # last newline, and takes '-' alone; a 'chmod' applies and is compared, does not apply to a mode
-# left as it was or to a file git does not track, and takes +x or -x alone. The shell cases
+# left as it was or to a file git does not track, and takes +x or -x alone. A variant of several
+# rows makes its edits in their order and fails on one that does not apply; a row named '+' that
+# follows no variant row directly, or names a rule or trees, is refused, and one whose path leaves
+# the tree is named by its variant. A 'main' creates main at the copy's HEAD, which both sides see
+# and the cache does not, does not apply where main or origin/main is there, and takes
+# the path '.' and '-' alone, as '.' takes 'main' alone. The shell cases
 # compare the lines of check-shell.sh keyed shell/ alone, map a rule nuc leaves to the bash to
 # none, and run no check-shell.sh without the key of shell/mode. The hooks cases read the '  - '
 # lines of check-hooks.sh as findings, fail one that fails without a finding, and hand it the
@@ -362,47 +367,53 @@ expect fail "a place that only begins as '@adr' is refused" "is not 'pattern<TAB
   env PARITY_TABLE="$work/bad-adr.tsv" bash "$HARNESS" --compare "$(bash_out bad-adr)" 0 "$(nuc_out bad-adr)" 0
 
 # The two scripts' outputs read as one: a finding of check-traceability.sh beside a passing
-# check-docs.sh is understood and compared.
-UNCITED="ADR-0001 is accepted but no test cites it — add a 'Verifies' marker"
-UNCITED_ID="${UNCITED%% *}"
-UNCITED_KEY="${UNCITED_ID#ADR-}"
+# check-docs.sh is understood and compared. The identifiers are assembled, so that this file cites
+# no ADR of its own.
+UNCITED_ID="$(printf '%s-%s' SEC a-rule)"
+UNCITED="$UNCITED_ID is accepted but no test cites it — add a 'Verifies' marker"
 printf '%s\n' "Documentation checks passed." "Traceability check FAILED:" "  - $UNCITED" > "$work/joined.bash"
 expect pass "the outputs of both scripts are understood" "" \
-  compare "$work/joined.bash" 1 "$(nuc_out joined "docs/adr/${UNCITED_KEY}-a.md: traceability/coverage: $UNCITED")" 1
+  compare "$work/joined.bash" 1 "$(nuc_out joined "docs/adr/$UNCITED_ID.md: traceability/coverage: $UNCITED")" 1
 
-# A place '@adr' names the file of the ADR the message opens with, compared by its key. The
-# identifiers are taken from the message and assembled, so that this file cites no ADR of its own.
-expect fail "an ADR's finding at the file of another ADR is a difference" "only bash reports: traceability/coverage docs/adr/$UNCITED_KEY" \
-  compare "$work/joined.bash" 1 "$(nuc_out adr-other "docs/adr/9999-b.md: traceability/coverage: $UNCITED")" 1
+# A place '@adr' names the file of the ADR the message opens with, docs/adr/<CAT>-<slug>, to which
+# nuc's file is cut.
+expect fail "an ADR's finding at the file of another ADR is a difference" "only bash reports: traceability/coverage docs/adr/$UNCITED_ID" \
+  compare "$work/joined.bash" 1 "$(nuc_out adr-other "docs/adr/$(printf '%s-%s' SEC b-rule).md: traceability/coverage: $UNCITED")" 1
 expect fail "an ADR's finding at the directory is a difference" "only nuc reports: traceability/coverage docs/adr" \
   compare "$work/joined.bash" 1 "$(nuc_out adr-dir "docs/adr: traceability/coverage: $UNCITED")" 1
-DRAFT="$(printf '%s-%s' ADR draft-a-b)"
-printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$DRAFT}" > "$work/draft.bash"
-expect pass "a draft's finding names the draft's file" "" \
-  compare "$work/draft.bash" 1 "$(nuc_out adr-draft "docs/adr/draft-a-b.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$DRAFT}")" 1
 # A slug the citations cannot name, with capitals or '_', is compared whole.
-ODD="$(printf '%s-%s' ADR draft-Odd_b)"
+ODD="$(printf '%s-%s' SEC Odd_b)"
 printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$ODD}" > "$work/odd.bash"
-expect pass "a draft's slug with capitals and '_' names its file" "" \
-  compare "$work/odd.bash" 1 "$(nuc_out adr-odd "docs/adr/draft-Odd_b.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
-expect fail "a draft's finding at a shorter slug is a difference" "only bash reports: traceability/coverage docs/adr/draft-Odd_b" \
-  compare "$work/odd.bash" 1 "$(nuc_out adr-short "docs/adr/draft-Odd.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+expect pass "a slug with capitals and '_' names its file" "" \
+  compare "$work/odd.bash" 1 "$(nuc_out adr-odd "docs/adr/$ODD.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+expect fail "a finding at a shorter slug is a difference" "only bash reports: traceability/coverage docs/adr/$ODD" \
+  compare "$work/odd.bash" 1 "$(nuc_out adr-short "docs/adr/${ODD%_b}.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$ODD}")" 1
+# A numbered ADR, which no release from v0.11.0 on names, has no key the cut gives: the bash's
+# 'ADR-0001' and nuc's docs/adr/0001-a.md differ.
+NUMBERED="$(printf '%s-%s' ADR 0001)"
+printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$NUMBERED}" > "$work/numbered.bash"
+expect fail "a numbered ADR's finding is a difference" "only bash reports: traceability/coverage docs/adr/$NUMBERED" \
+  compare "$work/numbered.bash" 1 "$(nuc_out adr-numbered "docs/adr/0001-a.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$NUMBERED}")" 1
+# A category 'ADR' is a category as any other: its name is the key, not cut to what follows it.
+OF_ADR="$(printf '%s-%s' ADR a-rule)"
+printf '%s\n' "Traceability check FAILED:" "  - ${UNCITED/"$UNCITED_ID"/$OF_ADR}" > "$work/of-adr.bash"
+expect pass "an ADR of the category 'ADR' names its file" "" \
+  compare "$work/of-adr.bash" 1 "$(nuc_out adr-of-adr "docs/adr/$OF_ADR.md: traceability/coverage: ${UNCITED/"$UNCITED_ID"/$OF_ADR}")" 1
 # Another finding of the rule, whose text the row does not match, keeps its whole file.
-EXEMPT="docs/adr/${UNCITED_KEY}-a.md: 'Not mechanically decidable' declared without a reason — the paragraph has to say why no test can decide it"
+EXEMPT="docs/adr/$UNCITED_ID.md: 'Not mechanically decidable' declared without a reason — the paragraph has to say why no test can decide it"
 printf '%s\n' "Traceability check FAILED:" "  - $EXEMPT" > "$work/exempt.bash"
 expect pass "a finding the '@adr' row does not match keeps its file" "" \
-  compare "$work/exempt.bash" 1 "$(nuc_out adr-exempt "docs/adr/${UNCITED_KEY}-a.md: traceability/coverage: ${EXEMPT#*: }")" 1
+  compare "$work/exempt.bash" 1 "$(nuc_out adr-exempt "docs/adr/$UNCITED_ID.md: traceability/coverage: ${EXEMPT#*: }")" 1
 
-# From v0.9.1 on the bash ends a message in its key too, whose rule ID is the one of its release.
-# Its reason is compared with nuc's; its rule ID, which an earlier release names otherwise, is not.
+# The bash ends a message in its key too, whose rule ID is the one of its release. Its reason is
+# compared with nuc's; its rule ID, which another release may name otherwise, is not.
 expect pass "a bash message's own key is no part of its wording" "" \
   compare "$(bash_out keyed-bash "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-bash "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]")" 1
-expect pass "a bash key of another rule ID, as an earlier release names it, is left out as well" "" \
+expect pass "a bash key of another rule ID, as another release may name it, is left out as well" "" \
   compare "$(bash_out keyed-old "$MALFORMED [docs/template-version:version]")" 1 \
   "$(nuc_out keyed-old "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]")" 1
-# A message the bash writes without its key, as v0.9.1 writes one of the traceability, has no
-# reason to compare.
+# A message the bash writes without its key has no reason to compare.
 expect pass "a bash message without a key among keyed ones compares no reason" "" \
   compare "$(bash_out keyed-some "$MALFORMED [docs/template-release:version]" "$MISSING")" 1 \
   "$(nuc_out keyed-some "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:version]" \
@@ -1821,6 +1832,65 @@ expect fail "a sed expression that writes another file does not apply" "variant 
   run "$c" "$(reactive_nuc)" "$v"
 check "the file of the refused expression was not written" test ! -e "$work/WRITTEN"
 
+# A variant of several rows makes its edits in their order: the first renames the heading, which
+# fires nothing, and the second deletes the line below the renamed heading alone, which fires.
+RENAME=$'renamed\tdocs/template-release\tREADME.md\tsed\ts/^# Fixture$/# Renamed/'
+v="$(variants "$work/v-several.tsv" "$RENAME" $'+\t-\tREADME.md\tsed\t/^# Renamed$/,${/Template release:/d}')"
+expect pass "a variant of several rows makes each edit, in their order" "" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-apart.tsv" "$RENAME" '# A comment between the rows.' $'+\t-\tREADME.md\tsed\t/^# Renamed$/,${/Template release:/d}')"
+expect fail "a row named '+' after a comment line is refused and named by its line" \
+  "v-plus-apart.tsv:3: a row named '+' follows no variant row directly" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-outside.tsv" "$RENAME" $'+\t-\t../agree/README.md\tdelete\t-')"
+expect fail "a row named '+' whose path leaves the tree is refused by its variant's name" \
+  "the variant 'renamed' edits '../agree/README.md'" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-several-unfit.tsv" "$RENAME" $'+\t-\tNO-SUCH.md\tdelete\t-')"
+expect fail "a variant one of whose edits does not apply fails and names that edit" \
+  "variant renamed — its edit of NO-SUCH.md does not apply" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-first.tsv" $'+\t-\tREADME.md\tdelete\t-' "$DELETE")"
+expect fail "a row named '+' that follows no variant is refused" "follows no variant" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-rule.tsv" "$RENAME" $'+\tdocs/template-release\tREADME.md\tsed\t/Template release:/d')"
+expect fail "a row named '+' that names a rule is refused" "names a rule or trees" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-plus-trees.tsv" "$RENAME" $'+\t-\tREADME.md\tsed\t/Template release:/d\tagree')"
+expect fail "a row named '+' that names trees is refused" "names a rule or trees" run "$c" "$(reactive_nuc)" "$v"
+
+# 'main' creates the branch main at the copy's HEAD, which both sides then see: on a tree whose
+# check-docs.sh fails where main resolves, against a nuc that does the same.
+source_repo based > /dev/null
+printf '%s\n' '#!/usr/bin/env bash' \
+  'git rev-parse -q --verify "main^{commit}" > /dev/null || { echo "Documentation checks passed."; exit 0; }' \
+  "printf 'Documentation checks FAILED:\\n\\n  - %s\\n\\n1 problem(s) found.\\n' \"$MISSING\"" 'exit 1' \
+  > "$work/src-based/scripts/check-docs.sh"
+git -C "$work/src-based" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam based
+git -C "$work/src-based" rev-parse HEAD > "$work/src-based.commit"
+# shellcheck disable=SC2016 # the script is the stand-in's
+printf '%s\n' '#!/usr/bin/env bash' \
+  'git -C "$3" rev-parse -q --verify "main^{commit}" > /dev/null || exit 0' \
+  "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" \
+  > "$work/nuc-main" && chmod +x "$work/nuc-main"
+based="$(corpus "$work/based.toml" based)"
+MAIN=$'branched\tdocs/template-release\t.\tmain\t-'
+expect pass "a variant that creates main is compared with main at the copy's HEAD" "" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main.tsv" "$MAIN")"
+check "the variant leaves the cached tree without main" \
+  bash -c "! git -C \"$work/cache/based\" rev-parse -q --verify main > /dev/null"
+expect fail "a variant that would create main where the copy has it does not apply" \
+  "variant branched — its edit of . does not apply" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main-twice.tsv" "$MAIN" $'+\t-\t.\tmain\t-')"
+# A copy with origin/main, which the bash's main_merge_base prefers to main: the edit does not
+# apply, as the change would be measured against origin/main rather than the copy's HEAD. The cache
+# is fetched without remote refs, so the ref is put into the cached tree, which the harness keeps.
+git -C "$work/cache/based" update-ref refs/remotes/origin/main HEAD
+expect fail "a variant that would create main where the copy has origin/main does not apply" \
+  "variant branched — its edit of . does not apply" \
+  run "$based" "$work/nuc-main" "$(variants "$work/v-main-origin.tsv" "$MAIN")"
+git -C "$work/cache/based" update-ref -d refs/remotes/origin/main
+v="$(variants "$work/v-main-path.tsv" "$DELETE" $'branch\tdocs/template-release\tREADME.md\tmain\t-')"
+expect fail "a 'main' of a path other than '.' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-main-arg.tsv" "$DELETE" $'branch\tdocs/template-release\t.\tmain\tx')"
+expect fail "a 'main' with an argument other than '-' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
+v="$(variants "$work/v-dot.tsv" "$DELETE" $'dot\tdocs/template-release\t.\tdelete\t-')"
+expect fail "an edit of the path '.' other than 'main' is refused" "is not 'name<TAB>rule" run "$c" "$(reactive_nuc)" "$v"
+
 v="$(variants "$work/v-twice.tsv" "$DELETE" "$DELETE")"
 expect fail "a variant named twice is refused" "is named twice" run "$c" "$(reactive_nuc)" "$v"
 v="$(variants "$work/v-malformed.tsv" $'bad name\tdocs/template-release\tREADME.md\tsed')"
@@ -1886,7 +1956,7 @@ git -C "$work/src-tpl-same" -c user.name=F -c user.email=f@example.invalid -c co
 git -C "$work/src-tpl-same" rev-parse HEAD > "$work/src-tpl-same.commit"
 expect pass "a change of its comments alone is no change" "" \
   run_releases "$(corpus "$work/tpl-reworded.toml" tpl-old tpl-same)" "$(releases "$work/r-reworded.tsv" -)"
-# From v0.9.0 on the head of a function ends in a comment that names its check.
+# The head of a function may end in a comment that names its check.
 source_repo tpl-headed "- **Template release:** v0.12.0" > /dev/null
 printf '# Setup\n' > "$work/src-tpl-headed/TEMPLATE-SETUP.md"
 printf '%s\n' 'check_template_release() {  # check 14' '  : one' '}' >> "$work/src-tpl-headed/scripts/check-docs.sh"

@@ -11,8 +11,17 @@
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
 //! Verifies: API-sensors-ported-while-git-only
+//!
+//! The unit tests of a rule, a sensor, and the hooks set only a release their code reads: one at
+//! which the row says the check changed and no reason covers it, the template release just before
+//! it, which `release >= X` tells apart, and then v0.11.0, which checks as the bash before the
+//! first change (API-releases-decided-new-hooks-off §6). A module without a row sets none;
+//! `src/hook.rs` and `src/sense.rs` set those the hook core and the sensors' refusal read.
+
+mod support;
 
 use nuc::config::Version;
+use nuc::hook;
 use nuc::rules::{self, Input};
 use nuc::sense;
 
@@ -508,5 +517,1387 @@ fn a_rule_of_nuc_s_own_has_no_row() {
     assert_eq!(
         disagreements("checks/declared\ts.sh\tf\t-\n", &all, &known),
         ["checks/declared: 1 rows, not none"]
+    );
+}
+
+// The releases the unit tests of a rule, a sensor, and the hooks set: each one their code reads.
+
+/// A pattern over the code, whose `\s`, `\b`, and `\d` are ASCII's: the crate builds `regex`
+/// without its Unicode classes.
+fn re(pattern: &str) -> regex::Regex {
+    let ascii = pattern
+        .replace(r"\s", "[ \t\r\n]")
+        .replace(r"\b", "(?-u:\\b)")
+        .replace(r"\d", "[0-9]");
+    regex::Regex::new(&ascii).expect("the pattern compiles")
+}
+
+/// The code of a Rust source with each comment and the text of each string and character literal
+/// blanked to spaces, its lines kept, so that a scan finds neither and a line keeps its number.
+fn code_of(source: &str) -> String {
+    let chars: Vec<char> = source.chars().collect();
+    let mut code = String::with_capacity(source.len());
+    let blank = |code: &mut String, c: char| code.push(if c == '\n' { '\n' } else { ' ' });
+    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if c == '/' && next == Some('/') {
+            while i < chars.len() && chars[i] != '\n' {
+                blank(&mut code, chars[i]);
+                i += 1;
+            }
+        } else if c == '/' && next == Some('*') {
+            let mut depth = 0;
+            while i < chars.len() {
+                if chars[i] == '/' && chars.get(i + 1) == Some(&'*') {
+                    depth += 1;
+                    code.push_str("  ");
+                    i += 2;
+                } else if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
+                    depth -= 1;
+                    code.push_str("  ");
+                    i += 2;
+                    if depth == 0 {
+                        break;
+                    }
+                } else {
+                    blank(&mut code, chars[i]);
+                    i += 1;
+                }
+            }
+        } else if c == 'r'
+            && matches!(next, Some('"' | '#'))
+            && (i == 0
+                || !ident(chars[i - 1])
+                || (chars[i - 1] == 'b' && (i < 2 || !ident(chars[i - 2]))))
+        {
+            let hashes = chars[i + 1..].iter().take_while(|&&c| c == '#').count();
+            if chars.get(i + 1 + hashes) != Some(&'"') {
+                code.push(c);
+                i += 1;
+                continue;
+            }
+            code.push('r');
+            code.extend(std::iter::repeat_n('#', hashes));
+            code.push('"');
+            i += 2 + hashes;
+            while i < chars.len() {
+                if chars[i] == '"'
+                    && chars[i + 1..]
+                        .iter()
+                        .take(hashes)
+                        .filter(|&&c| c == '#')
+                        .count()
+                        == hashes
+                {
+                    code.push('"');
+                    code.extend(std::iter::repeat_n('#', hashes));
+                    i += 1 + hashes;
+                    break;
+                }
+                blank(&mut code, chars[i]);
+                i += 1;
+            }
+        } else if c == '"' || (c == '\'' && (next == Some('\\') || chars.get(i + 2) == Some(&'\'')))
+        {
+            // A string or a character literal; a quote followed by anything else opens a lifetime.
+            i = blank_quoted(&chars, i, &mut code);
+        } else {
+            code.push(c);
+            i += 1;
+        }
+    }
+    code
+}
+
+/// Blanks the text of the literal whose quote stands at `open`, escapes included, and returns
+/// where the code goes on after its closing quote.
+fn blank_quoted(chars: &[char], open: usize, code: &mut String) -> usize {
+    let quote = chars[open];
+    code.push(quote);
+    let mut i = open + 1;
+    while i < chars.len() && chars[i] != quote {
+        let width = if chars[i] == '\\' { 2 } else { 1 };
+        for c in chars.iter().skip(i).take(width) {
+            code.push(if *c == '\n' { '\n' } else { ' ' });
+        }
+        i += width;
+    }
+    if i < chars.len() {
+        code.push(quote);
+    }
+    i + 1
+}
+
+/// Where the expression from `start` ends: at a char of `stops` outside brackets, at a bracket
+/// that closes one opened before `start`, or at the end of the code.
+fn expression_end(code: &str, start: usize, stops: &[char]) -> usize {
+    let mut depth = 0usize;
+    for (at, c) in code[start..].char_indices() {
+        if depth == 0 && stops.contains(&c) {
+            return start + at;
+        }
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => return start + at,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    code.len()
+}
+
+/// The spans of the arguments of the list whose `(` stands at `open`, split at its top-level
+/// commas, an empty last one left out.
+fn arguments(code: &str, open: usize) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    let mut start = open + 1;
+    loop {
+        let end = expression_end(code, start, &[',']);
+        if !code[start..end].trim().is_empty() {
+            found.push((start, end));
+        }
+        if code[end..].starts_with(',') {
+            start = end + 1;
+        } else {
+            return found;
+        }
+    }
+}
+
+/// The spans of the parameters of the list whose `(` stands at `open`: its arguments, where a
+/// comma inside `<…>` splits nothing, as in `HashMap<K, V>`; a `>` of `->` closes nothing.
+fn parameters(code: &str, open: usize) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    let mut depth = 0usize;
+    let mut start = open + 1;
+    let bytes = code.as_bytes();
+    for (at, c) in code[open + 1..].char_indices() {
+        let at = open + 1 + at;
+        match c {
+            '(' | '[' | '{' | '<' => depth += 1,
+            '>' if at > 0 && bytes[at - 1] == b'-' => {}
+            ')' | ']' | '}' | '>' if depth > 0 => depth -= 1,
+            ')' => {
+                if !code[start..at].trim().is_empty() {
+                    found.push((start, at));
+                }
+                return found;
+            }
+            ',' if depth == 0 => {
+                found.push((start, at));
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Whether a parameter, `pattern: type` or a bare pattern, takes a tree's release: it is named
+/// `release`, or its type is a `Version` or a `Carried`, bare or in an `Option`.
+fn takes_a_release(parameter: &str) -> bool {
+    let (pattern, kind) = match parameter.find(':') {
+        Some(at) => (&parameter[..at], &parameter[at + 1..]),
+        None => (parameter, ""),
+    };
+    let pattern = pattern.trim().trim_start_matches("mut ").trim();
+    let paths = re(r"[a-z_][a-z0-9_]*::");
+    let kind: String = paths
+        .replace_all(kind, "")
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '&')
+        .collect();
+    pattern == "release"
+        || ["Version", "Option<Version>", "Carried", "Option<Carried>"].contains(&kind.as_str())
+}
+
+/// Whether a parameter is the receiver of a method: `self`, `&self`, `&'a mut self`, `mut self`,
+/// or `self: <type>`.
+fn is_receiver(parameter: &str) -> bool {
+    let words: Vec<&str> = parameter
+        .split(|c: char| c.is_whitespace() || c == '&' || c == ':')
+        .filter(|word| !word.is_empty() && !word.starts_with('\'') && *word != "mut")
+        .collect();
+    words.first() == Some(&"self")
+}
+
+/// The functions and closures of a module, and apart from them its methods, by name, with the
+/// positions of the parameters that take a tree's release, a method's receiver not counted; those
+/// of each name together.
+#[derive(Default)]
+struct Takers {
+    functions: Vec<(String, Vec<usize>)>,
+    methods: Vec<(String, Vec<usize>)>,
+}
+
+impl Takers {
+    fn add(&mut self, name: &str, parameters: &[&str]) {
+        let (list, parameters) = match parameters.first() {
+            Some(first) if is_receiver(first) => (&mut self.methods, &parameters[1..]),
+            _ => (&mut self.functions, parameters),
+        };
+        let positions: Vec<usize> = (0..parameters.len())
+            .filter(|&n| takes_a_release(parameters[n]))
+            .collect();
+        match list.iter_mut().find(|(known, _)| known == name) {
+            Some((_, known)) => known.extend(positions),
+            None => list.push((name.to_owned(), positions)),
+        }
+    }
+
+    fn read(&mut self, code: &str) {
+        let function = re(r"\bfn\s+([a-z_][a-z0-9_]*)\s*");
+        for caps in function.captures_iter(code) {
+            let mut at = caps.get(0).expect("a match").end();
+            if code[at..].starts_with('<') {
+                let mut depth = 0;
+                for (n, c) in code[at..].char_indices() {
+                    match c {
+                        '<' => depth += 1,
+                        '>' => depth -= 1,
+                        _ => {}
+                    }
+                    if depth == 0 {
+                        at += n + 1;
+                        break;
+                    }
+                }
+            }
+            let Some(open) = code[at..].find('(').map(|n| at + n) else {
+                continue;
+            };
+            let found: Vec<&str> = parameters(code, open)
+                .into_iter()
+                .map(|(start, end)| &code[start..end])
+                .collect();
+            self.add(&caps[1], &found);
+        }
+        let closure =
+            re(r"\blet\s+(?:mut\s+)?([a-z_][a-z0-9_]*)\s*(?::[^=;]*)?=\s*(?:move\s+)?\|([^|]*)\|");
+        for caps in closure.captures_iter(code) {
+            let found: Vec<&str> = caps[2]
+                .split(',')
+                .filter(|p| !p.trim().is_empty())
+                .collect();
+            self.add(&caps[1], &found);
+        }
+    }
+}
+
+/// The module a source file of the crate is, by its path under `src/`: `rules/docs_adr_refs` for
+/// `src/rules/docs_adr_refs.rs`, `rules` for `src/rules/mod.rs`, `sense/binding_adrs` for
+/// `src/sense/binding_adrs/tests.rs`, which holds that module's tests.
+fn module_of(path: &str) -> String {
+    let under = path.strip_prefix("src/").unwrap_or(path);
+    let under = under.strip_suffix(".rs").unwrap_or(under);
+    let under = under
+        .strip_suffix("/mod")
+        .or_else(|| under.strip_suffix("/tests"))
+        .unwrap_or(under);
+    match under {
+        "lib" | "main" => String::new(),
+        module => module.to_owned(),
+    }
+}
+
+/// The module `super` names from `module`.
+fn parent_of(module: &str) -> &str {
+    module.rsplit_once('/').map_or("", |(parent, _)| parent)
+}
+
+/// A name a module declares or brings in: a constant of type `Version` with its value, or a `use`
+/// with the path it names, `*` for a glob. `tests` marks what the module's unit tests declare,
+/// where `super` names the module itself.
+struct Item {
+    module: String,
+    name: String,
+    kind: Kind,
+    tests: bool,
+}
+
+enum Kind {
+    Const(String),
+    Use(String),
+}
+
+/// The paths a `use` tree names, each with the name it brings in: `a::{b, c::d as e}` gives
+/// `a::b` as `b` and `a::c::d` as `e`; `a::{self}` gives `a` as `a`; `a::*` gives `a::*` as `*`.
+fn use_paths(prefix: &str, tree: &str) -> Vec<(String, String)> {
+    let tree = tree.trim();
+    if let Some(open) = tree.find('{') {
+        let head = tree[..open].trim().trim_end_matches("::");
+        let prefix = [prefix, head]
+            .iter()
+            .filter(|p| !p.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join("::");
+        let inner = &tree[open + 1..tree.rfind('}').unwrap_or(tree.len())];
+        let mut found = Vec::new();
+        let mut depth = 0;
+        let mut start = 0;
+        for (at, c) in inner.char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                ',' if depth == 0 => {
+                    found.extend(use_paths(&prefix, &inner[start..at]));
+                    start = at + 1;
+                }
+                _ => {}
+            }
+        }
+        found.extend(use_paths(&prefix, &inner[start..]));
+        return found;
+    }
+    if tree.is_empty() {
+        return Vec::new();
+    }
+    let (path, alias) = match tree.split_once(" as ") {
+        Some((path, alias)) => (path.trim(), Some(alias.trim())),
+        None => (tree, None),
+    };
+    let full = if path == "self" {
+        prefix.to_owned()
+    } else if prefix.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{prefix}::{path}")
+    };
+    let name = alias.unwrap_or_else(|| full.rsplit("::").next().unwrap_or(&full));
+    vec![(name.to_owned(), full)]
+}
+
+/// The constants of type `Version` and the `use`s the code of a module holds; `tests_from` is where
+/// its unit tests start.
+fn items_of(module: &str, code: &str, tests_from: usize) -> Vec<Item> {
+    let mut found = Vec::new();
+    let declared = re(r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*([^=;]+)=\s*([^;]+);");
+    for caps in declared.captures_iter(code) {
+        let kind: String = caps[2].chars().filter(|c| !c.is_whitespace()).collect();
+        if kind.rsplit("::").next() == Some("Version") {
+            found.push(Item {
+                module: module.to_owned(),
+                name: caps[1].to_owned(),
+                kind: Kind::Const(caps[3].trim().to_owned()),
+                tests: caps.get(0).expect("a match").start() >= tests_from,
+            });
+        }
+    }
+    let used = re(r"\buse\s+([^;]+);");
+    for caps in used.captures_iter(code) {
+        let tests = caps.get(0).expect("a match").start() >= tests_from;
+        for (name, path) in use_paths("", &caps[1]) {
+            found.push(Item {
+                module: module.to_owned(),
+                name,
+                kind: Kind::Use(path),
+                tests,
+            });
+        }
+    }
+    found
+}
+
+/// The module a path of modules names from `module`, as code there, or its tests, write it:
+/// `crate::a::b` is `a/b`, `super` the module's parent, or the module itself for its tests, `self`
+/// the module, and a first segment a `use` brings in is the module it names; any other path is
+/// read from the crate's root. `None` for a path outside the crate.
+fn module_named(path: &str, module: &str, tests: bool, items: &[Item]) -> Option<String> {
+    let mut segments = path.split("::").filter(|s| !s.is_empty());
+    let mut at = match segments.next()? {
+        "crate" => String::new(),
+        "super" if tests => module.to_owned(),
+        "super" => parent_of(module).to_owned(),
+        "self" => module.to_owned(),
+        "std" | "core" | "alloc" => return None,
+        first => {
+            let used = items.iter().find_map(|item| match &item.kind {
+                Kind::Use(full)
+                    if item.module == module && item.name == first && (tests || !item.tests) =>
+                {
+                    Some(full.clone())
+                }
+                _ => None,
+            });
+            match used {
+                Some(full) if !full.ends_with("::*") && full != first => {
+                    let rest: Vec<&str> = segments.collect();
+                    let whole = [full.as_str()]
+                        .into_iter()
+                        .chain(rest)
+                        .collect::<Vec<_>>()
+                        .join("::");
+                    return module_named(&whole, module, false, items);
+                }
+                _ => first.to_owned(),
+            }
+        }
+    };
+    for segment in segments {
+        match segment {
+            "super" => at = parent_of(&at).to_owned(),
+            segment if at.is_empty() => at = segment.to_owned(),
+            segment => at = format!("{at}/{segment}"),
+        }
+    }
+    Some(at)
+}
+
+/// Adds a release a constant names to `values`, once, or fails where it names none the test reads.
+fn add(values: &mut Vec<Version>, name: &str, value: Option<Version>) -> Result<(), String> {
+    let Some(value) = value else {
+        return Err(format!("{name} names a release the test cannot read"));
+    };
+    if !values.contains(&value) {
+        values.push(value);
+    }
+    Ok(())
+}
+
+/// The release the constant `name` names, written with the module path `path`, bare or not, in
+/// `module`, or its tests: a constant the module declares, or one a `use` of the module brings in,
+/// by its name or by a glob. `None` where it names no constant of type `Version`.
+fn resolve(
+    path: &str,
+    name: &str,
+    module: &str,
+    tests: bool,
+    items: &[Item],
+    depth: usize,
+) -> Result<Option<Version>, String> {
+    if depth > 8 {
+        return Err(format!("{name} names a release the test cannot read"));
+    }
+    let within = if path.is_empty() {
+        module.to_owned()
+    } else {
+        match module_named(path.trim_end_matches("::"), module, tests, items) {
+            Some(within) => within,
+            None => return Ok(None),
+        }
+    };
+    let here = |item: &&Item| item.module == within && (tests || !item.tests || !path.is_empty());
+    let mut values = Vec::new();
+    let literal = re(r"^Version\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$");
+    let indexed = re(r"^(?:[a-z_][a-z0-9_]*::)*RELEASES\[(\d+)\]$");
+    let named = re(r"^((?:[a-z_][a-z0-9_]*::)*)([A-Z][A-Z0-9_]*)$");
+    for item in items.iter().filter(here).filter(|item| item.name == name) {
+        match &item.kind {
+            Kind::Const(value) => {
+                if let Some(caps) = literal.captures(value) {
+                    let part = |n: usize| caps[n].parse::<u64>().expect("a number");
+                    add(&mut values, name, Some(Version(part(1), part(2), part(3))))?;
+                } else if let Some(caps) = indexed.captures(value) {
+                    let n = caps[1].parse::<usize>().expect("a number");
+                    add(&mut values, name, rules::RELEASES.get(n).copied())?;
+                } else if let Some(caps) = named.captures(value) {
+                    let (path, name) = (&caps[1], &caps[2]);
+                    add(
+                        &mut values,
+                        name,
+                        resolve(path, name, &item.module, item.tests, items, depth + 1)?,
+                    )?;
+                } else {
+                    add(&mut values, name, None)?;
+                }
+            }
+            Kind::Use(full) => {
+                let (path, last) = full.rsplit_once("::").unwrap_or(("", full));
+                let target = module_named(path, &item.module, item.tests, items);
+                if path.is_empty() || (target.as_deref() == Some(within.as_str()) && last == name) {
+                    // A `use` of the module's own constant names what the module declares.
+                    continue;
+                }
+                let used = resolve(
+                    &format!("{path}::"),
+                    last,
+                    &item.module,
+                    item.tests,
+                    items,
+                    depth + 1,
+                )?;
+                if let Some(value) = used {
+                    add(&mut values, name, Some(value))?;
+                }
+            }
+        }
+    }
+    if values.is_empty() && path.is_empty() {
+        // A glob brings in the constants of the module it names.
+        for item in items.iter().filter(here).filter(|item| item.name == "*") {
+            let Kind::Use(full) = &item.kind else {
+                continue;
+            };
+            let glob = full.trim_end_matches("*");
+            if glob.trim_end_matches("::") == "super" && item.tests {
+                continue;
+            }
+            if let Some(value) = resolve(glob, name, &item.module, item.tests, items, depth + 1)? {
+                add(&mut values, name, Some(value))?;
+            }
+        }
+    }
+    match values[..] {
+        [] => Ok(None),
+        [one] => Ok(Some(one)),
+        _ => Err(format!("{name} names no one release the test can read")),
+    }
+}
+
+/// A source file of a module: its path as the test names it, its text, and whether it holds unit
+/// tests alone, as a `tests.rs` beside the module does; otherwise its unit tests are what follows
+/// its first `#[cfg(test)]`.
+struct Source<'a> {
+    path: &'a str,
+    text: &'a str,
+    tests_alone: bool,
+}
+
+/// Where the unit tests of a source start in its code.
+fn tests_from(source: &Source, code: &str) -> Option<usize> {
+    if source.tests_alone {
+        Some(0)
+    } else {
+        code.find("#[cfg(test)]")
+    }
+}
+
+/// The items of the crate's sources and of the module's own, read from their code.
+fn items_of_sources(sources: &[Source]) -> Vec<Item> {
+    let mut items = Vec::new();
+    for source in sources {
+        let code = code_of(source.text);
+        let from = tests_from(source, &code).unwrap_or(code.len());
+        items.extend(items_of(&module_of(source.path), &code, from));
+    }
+    items
+}
+
+/// The bare variable an argument is, through `&`, `Some(…)`, and `Carried::Release(…)`, if it is
+/// one.
+fn variable(argument: &str) -> Option<&str> {
+    let mut text = argument.trim();
+    loop {
+        let before = text;
+        text = text.trim_start_matches('&').trim();
+        for wrapper in ["Some(", "Carried::Release(", "rules::Carried::Release("] {
+            if let Some(inner) = text.strip_prefix(wrapper).and_then(|t| t.strip_suffix(')')) {
+                text = inner.trim();
+            }
+        }
+        if text == before {
+            break;
+        }
+    }
+    let ident = !text.is_empty()
+        && text
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    ident.then_some(text)
+}
+
+/// Adds to `spans`, for each that is a bare variable, the value of each `let` of it in the unit
+/// tests from `from`, and so on for a variable that value is. Every `let` of the name is read, not
+/// only the one in scope, so a variable of one test that holds a version for another purpose is
+/// read where another test sets a release through a variable of the same name: a false finding,
+/// never a false pass.
+fn follow_variables(code: &str, from: usize, spans: &mut Vec<(usize, usize)>) {
+    let binding = re(r"\blet\s+(?:mut\s+)?([a-z_][a-z0-9_]*)\s*(?::[^=;]*)?=");
+    let mut n = 0;
+    while n < spans.len() {
+        let (start, end) = spans[n];
+        if let Some(name) = variable(&code[start..end]) {
+            for caps in binding.captures_iter(&code[from..]) {
+                if &caps[1] == name {
+                    let at = from + caps.get(0).expect("a match").end();
+                    let span = (at, expression_end(code, at, &[';']));
+                    if !spans.contains(&span) {
+                        spans.push(span);
+                    }
+                }
+            }
+        }
+        n += 1;
+    }
+}
+
+/// Each release a module's unit tests set on a tree, with the file and the line, or what keeps the
+/// test from reading it. A release is set where it is passed to a parameter of a function, a
+/// closure, or a method of the module that takes one, given for a field or a binding named
+/// `release`, assigned to one, or iterated as one, alone or in a tuple: a `Version(…)` written
+/// there, or a constant of type `Version` named there, or the same in a `let` of a variable that
+/// stands there alone. No other version is read, such as the `minimum` of a `nuc.toml`, a version
+/// of `nuc`, or a release that reaches a tree through a field of another name, a return value,
+/// or a closure's capture.
+fn set_releases(
+    sources: &[Source],
+    items: &[Item],
+) -> Vec<(String, usize, Result<Version, String>)> {
+    let codes: Vec<String> = sources.iter().map(|s| code_of(s.text)).collect();
+    let mut takers = Takers::default();
+    for code in &codes {
+        takers.read(code);
+    }
+    let call = re(r"\b([a-z_][a-z0-9_]*)\s*\(");
+    let field = re(r"\brelease\s*:");
+    let assigned = re(r"\.release\s*=|\blet\s+(?:mut\s+)?release\s*(?::[^=;]*)?=");
+    let each = re(r"\bfor\s+(?:release|\([^()]*\brelease\b[^()]*\))\s+in\b");
+    let literal = re(r"\bVersion\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)");
+    let named = re(r"\b((?:[a-z_][a-z0-9_]*::)*)([A-Z][A-Z0-9_]*)\b");
+    let mut found = Vec::new();
+    for (source, code) in sources.iter().zip(&codes) {
+        let Some(from) = tests_from(source, code) else {
+            continue;
+        };
+        let module = module_of(source.path);
+        let mut spans = Vec::new();
+        for caps in call.captures_iter(&code[from..]) {
+            let whole = caps.get(0).expect("a match");
+            let start = from + whole.start();
+            let before = code[..start].trim_end();
+            if before.ends_with("fn") && !before.ends_with("_fn") {
+                continue;
+            }
+            let list = if before.ends_with('.') {
+                &takers.methods
+            } else {
+                &takers.functions
+            };
+            let Some((_, positions)) = list.iter().find(|(name, _)| *name == caps[1]) else {
+                continue;
+            };
+            let given = arguments(code, from + whole.end() - 1);
+            spans.extend(positions.iter().filter_map(|&n| given.get(n).copied()));
+        }
+        for at in field.find_iter(&code[from..]) {
+            let start = from + at.end();
+            if !code[start..].starts_with(':') && !code[..from + at.start()].ends_with("::") {
+                spans.push((start, expression_end(code, start, &[',', ';'])));
+            }
+        }
+        for at in assigned.find_iter(&code[from..]) {
+            let start = from + at.end();
+            if !code[start..].starts_with('=') {
+                spans.push((start, expression_end(code, start, &[';'])));
+            }
+        }
+        for at in each.find_iter(&code[from..]) {
+            let start = from + at.end();
+            spans.push((start, expression_end(code, start, &['{'])));
+        }
+        follow_variables(code, from, &mut spans);
+        let mut seen = Vec::new();
+        for (start, end) in spans {
+            let line = |at: usize| code[..at].matches('\n').count() + 1;
+            for caps in literal.captures_iter(&code[start..end]) {
+                let at = start + caps.get(0).expect("a match").start();
+                if seen.contains(&at) {
+                    continue;
+                }
+                seen.push(at);
+                let part = |n: usize| caps[n].parse::<u64>().expect("a number");
+                found.push((
+                    source.path.to_owned(),
+                    line(at),
+                    Ok(Version(part(1), part(2), part(3))),
+                ));
+            }
+            for caps in named.captures_iter(&code[start..end]) {
+                let at = start + caps.get(0).expect("a match").start();
+                if seen.contains(&at) {
+                    continue;
+                }
+                seen.push(at);
+                match resolve(&caps[1], &caps[2], &module, true, items, 0) {
+                    Ok(None) => {}
+                    Ok(Some(release)) => {
+                        found.push((source.path.to_owned(), line(at), Ok(release)))
+                    }
+                    Err(what) => found.push((source.path.to_owned(), line(at), Err(what))),
+                }
+            }
+        }
+    }
+    found.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+    found
+}
+
+/// The blob list of the scripts `nuc gate` runs in-process, one line per template release and
+/// script, from v0.11.0 to the newest release `nuc` knows.
+const GATE_BLOBS: &str = include_str!("../src/gate.blobs");
+
+/// The template's releases from the earliest `nuc` decides on: those `src/gate.blobs` names, the
+/// crate's one list of every release. The corpus of the parity harness pins a tree of most, not
+/// of v0.12.3, and `rules::RELEASES` names only those a rule changed at;
+/// `the_template_releases_hold_every_release_the_crate_names` holds the list to both, to the
+/// table, to the hooks, and to the sensors.
+fn template() -> Vec<Version> {
+    let mut releases: Vec<Version> = GATE_BLOBS
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split(' ').next())
+        .filter_map(|release| release.strip_prefix('v').and_then(Version::parse))
+        .collect();
+    releases.sort();
+    releases.dedup();
+    releases
+}
+
+/// The template release just before `release`, if one of [`template`] is.
+fn before(release: Version) -> Option<Version> {
+    template().into_iter().filter(|&r| r < release).max()
+}
+
+/// What a module's unit tests may set: the releases its row allows, none for a module without a
+/// row, those the hooks are allowed, or those of the sensors' common module.
+enum Held {
+    Row(String, Vec<Version>),
+    NoRow,
+    Hooks,
+    Sensors,
+}
+
+/// What the module at `path` is held to.
+/// - A rule's unit tests may set a release at which its row says the check changed and no reason
+///   covers it, the template release just before each such release, where `release >= X` tells
+///   the two apart, and then v0.11.0, the earliest release `nuc` decides, which checks as the
+///   bash before the first change; a row `sense/<name>` holds the sensor `<name>` alike.
+/// - `src/hook.rs` may set `hook::FIXUPS_SINCE`, the release just before it, a release before
+///   v0.11.0, which `hook::decided_as` places at v0.11.0, and one past every release.
+/// - `src/sense.rs`, the sensors' common module, may set each sensor's first release, the one
+///   just before it, and a release before v0.11.0, which every sensor refuses.
+/// - A rule of `nuc`'s own and any other module have no row and are held to no release.
+fn held(path: &str, table: &str) -> Held {
+    match path {
+        "src/hook.rs" => return Held::Hooks,
+        "src/sense.rs" => return Held::Sensors,
+        _ => {}
+    }
+    let stem = |id: &str| id.replace(['/', '-'], "_");
+    let module = module_of(path);
+    let id = if let Some(name) = module.strip_prefix("rules/") {
+        rules::ALL
+            .iter()
+            .find(|rule| stem(rule.id) == name)
+            .map(|rule| rule.id.to_owned())
+    } else if let Some(name) = module.strip_prefix("sense/") {
+        sense::ALL
+            .iter()
+            .find(|sensor| stem(sensor.name) == name)
+            .map(|sensor| format!("sense/{}", sensor.name))
+    } else {
+        None
+    };
+    let rows = rows(table);
+    let Some(row) = id.and_then(|id| rows.into_iter().find(|row| row.rule == id)) else {
+        return Held::NoRow;
+    };
+    let covered: &[&str] = match &row.covered {
+        Covered::Releases(releases) => releases,
+        Covered::All => &row.changed,
+        Covered::Malformed(_) => &[],
+    };
+    let changes: Vec<Version> = row
+        .changed
+        .iter()
+        .filter(|release| !covered.contains(release))
+        .filter_map(|release| release.strip_prefix('v').and_then(Version::parse))
+        .collect();
+    let mut allowed = changes.clone();
+    allowed.extend(changes.iter().filter_map(|&change| before(change)));
+    if !changes.is_empty() {
+        allowed.push(rules::EARLIEST);
+    }
+    allowed.sort();
+    allowed.dedup();
+    Held::Row(row.rule.to_owned(), allowed)
+}
+
+/// The release a list of releases names them by, `v` before each, joined by commas.
+fn listed(releases: &[Version]) -> String {
+    releases
+        .iter()
+        .map(|r| format!("v{r}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Each release the unit tests of the module set that its code does not read, with the file, the
+/// line, the release, and the row, or that the module has none.
+fn unread_releases(sources: &[Source], items: &[Item], table: &str) -> Vec<String> {
+    let held = held(sources[0].path, table);
+    let newest = *rules::RELEASES.last().expect("the rules know a release");
+    let fixups = before(hook::FIXUPS_SINCE).expect("a release comes before the fixups");
+    let mut firsts: Vec<Version> = sense::ALL.iter().map(|sensor| sensor.since).collect();
+    firsts.extend(sense::ALL.iter().filter_map(|sensor| before(sensor.since)));
+    firsts.sort();
+    firsts.dedup();
+    let mut found = Vec::new();
+    for (file, line, release) in set_releases(sources, items) {
+        let release = match release {
+            Ok(release) => release,
+            Err(what) => {
+                found.push(format!("{file}:{line}: {what}"));
+                continue;
+            }
+        };
+        match &held {
+            Held::Row(row, allowed) if !allowed.contains(&release) => {
+                let allows = if allowed.is_empty() {
+                    "no release".to_owned()
+                } else {
+                    listed(allowed)
+                };
+                found.push(format!(
+                    "{file}:{line}: sets v{release}, which the row {row} does not allow; it allows \
+                     {allows}"
+                ));
+            }
+            Held::Row(..) => {}
+            Held::NoRow => found.push(format!(
+                "{file}:{line}: sets v{release}, and the module has no row, so its unit tests set \
+                 no release"
+            )),
+            Held::Hooks
+                if release == hook::FIXUPS_SINCE
+                    || release == fixups
+                    || release < rules::EARLIEST
+                    || release > newest => {}
+            Held::Hooks => found.push(format!(
+                "{file}:{line}: sets v{release}, and the module has no row; the hooks may set \
+                 v{fixups}, v{}, a release before v{}, or one after v{newest}",
+                hook::FIXUPS_SINCE,
+                rules::EARLIEST
+            )),
+            Held::Sensors if firsts.contains(&release) || release < rules::EARLIEST => {}
+            Held::Sensors => found.push(format!(
+                "{file}:{line}: sets v{release}, and the module has no row; the sensors' module \
+                 may set {}, the first release of a sensor or the one just before it, or a \
+                 release before v{}",
+                listed(&firsts),
+                rules::EARLIEST
+            )),
+        }
+    }
+    found
+}
+
+/// A source file as read from the tree: its path, its text, and whether it holds unit tests alone.
+type Read = (String, String, bool);
+
+/// The path of a file under the root, its components joined by `/`.
+fn relative(path: &std::path::Path) -> String {
+    path.strip_prefix(support::sources::root())
+        .expect("under the root")
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// The modules whose unit tests the check holds: each of `src/rules/` and `src/sense/`, with the
+/// files of its directory, `src/hook.rs`, and `src/sense.rs`; and every file of the crate.
+fn held_modules() -> (Vec<Vec<Read>>, Vec<Read>) {
+    let root = support::sources::root();
+    let mut crate_files = Vec::new();
+    for path in support::sources::rust_files(&root.join("src"), None) {
+        let text = std::fs::read_to_string(&path).expect("a source is readable");
+        let tests_alone = path.file_stem().is_some_and(|stem| stem == "tests");
+        crate_files.push((relative(&path), text, tests_alone));
+    }
+    let read = |path: &str| {
+        crate_files
+            .iter()
+            .find(|(known, _, _)| known == path)
+            .cloned()
+            .expect("the crate has the file")
+    };
+    let mut modules = vec![vec![read("src/hook.rs")], vec![read("src/sense.rs")]];
+    for dir in ["src/rules", "src/sense"] {
+        let mut names: Vec<String> = std::fs::read_dir(root.join(dir))
+            .expect("the directory is readable")
+            .map(|entry| {
+                entry
+                    .expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter(|name| name.ends_with(".rs"))
+            .collect();
+        names.sort();
+        for name in names {
+            let module = name.trim_end_matches(".rs");
+            let mut sources = vec![read(&format!("{dir}/{name}"))];
+            let beside = root.join(dir).join(module);
+            if beside.is_dir() {
+                for path in support::sources::rust_files(&beside, None) {
+                    sources.push(read(&relative(&path)));
+                }
+            }
+            modules.push(sources);
+        }
+    }
+    (modules, crate_files)
+}
+
+/// The sources a list of files read from the tree stands for.
+fn sources_of(files: &[Read]) -> Vec<Source<'_>> {
+    files
+        .iter()
+        .map(|(path, text, tests_alone)| Source {
+            path,
+            text,
+            tests_alone: *tests_alone,
+        })
+        .collect()
+}
+
+#[test]
+fn a_unit_test_sets_only_a_release_its_code_reads() {
+    let (modules, crate_files) = held_modules();
+    let items = items_of_sources(&sources_of(&crate_files));
+    let mut found = Vec::new();
+    for files in &modules {
+        found.extend(unread_releases(&sources_of(files), &items, TABLE));
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// Every release the corpus pins a template tree of, the rules change at, the table names, a
+/// sensor reports by, and the hook refuses fixups from is one of [`template`], no release of the
+/// template known when the check was written drops from it, and the hook and
+/// each sensor have a release before their first.
+#[test]
+fn the_template_releases_hold_every_release_the_crate_names() {
+    let template = template();
+    // Each release of the template known when this check was written: none drops from the list.
+    let known = [
+        (0, 11, 0),
+        (0, 11, 1),
+        (0, 12, 0),
+        (0, 12, 1),
+        (0, 12, 2),
+        (0, 12, 3),
+    ];
+    let known = known
+        .into_iter()
+        .chain([(0, 13, 0), (0, 13, 1), (0, 13, 2)]);
+    for (a, b, c) in known {
+        assert!(
+            template.contains(&Version(a, b, c)),
+            "src/gate.blobs names no v{a}.{b}.{c}"
+        );
+    }
+    let corpus = include_str!("parity/corpus.toml");
+    let mut named: Vec<Version> = corpus
+        .lines()
+        .filter_map(|line| line.strip_prefix("name = \"nuc-v"))
+        .filter_map(|rest| Version::parse(&rest.trim_end_matches('"').replace('-', ".")))
+        .collect();
+    assert!(named.len() >= 8, "{named:?}");
+    named.extend(rules::RELEASES);
+    named.push(hook::FIXUPS_SINCE);
+    for sensor in sense::ALL {
+        named.push(sensor.since);
+        named.extend(sensor.changes);
+        assert!(before(sensor.since).is_some() || sensor.since == rules::EARLIEST);
+    }
+    for row in rows(TABLE) {
+        named.extend(
+            row.changed
+                .iter()
+                .filter_map(|r| r.strip_prefix('v').and_then(Version::parse)),
+        );
+    }
+    for release in named {
+        assert!(
+            template.contains(&release),
+            "v{release} is a template release src/gate.blobs does not name"
+        );
+    }
+    assert_eq!(template.first(), Some(&rules::EARLIEST));
+    assert_eq!(before(Version(0, 13, 0)), Some(Version(0, 12, 3)));
+    assert_eq!(before(rules::EARLIEST), None);
+}
+
+/// What the check says of a module at `path` whose unit tests are `body`, each line of it a line
+/// of the module from line 4 on, with the other files of the crate `others` at their paths.
+fn unread_among(others: &[(&str, &str)], path: &str, body: &str) -> Vec<String> {
+    let text = format!("fn check() {{}}\n#[cfg(test)]\nmod tests {{\n{body}}}\n");
+    let source = Source {
+        path,
+        text: &text,
+        tests_alone: false,
+    };
+    let mut all: Vec<Source> = others
+        .iter()
+        .map(|&(path, text)| Source {
+            path,
+            text,
+            tests_alone: false,
+        })
+        .collect();
+    all.push(Source {
+        path,
+        text: &text,
+        tests_alone: false,
+    });
+    unread_releases(&[source], &items_of_sources(&all), TABLE)
+}
+
+/// What the check says of a module at `path` whose unit tests are `body`.
+fn unread(path: &str, body: &str) -> Vec<String> {
+    unread_among(&[], path, body)
+}
+
+/// Unit tests that set each of the releases, one to a line from line 5 on, through a helper
+/// whose parameter is named `release`.
+fn setting(releases: &[&str]) -> String {
+    let mut body = String::from("    fn inputs(release: Option<Version>) -> Inputs { todo!() }\n");
+    for release in releases {
+        body.push_str(&format!("    check(&inputs(Some({release})));\n"));
+    }
+    body
+}
+
+#[test]
+fn a_rule_whose_row_names_no_release_sets_none_and_the_finding_names_where() {
+    assert_eq!(
+        unread(
+            "src/rules/docs_adr_index.rs",
+            &setting(&["Version(0, 12, 0)"])
+        ),
+        [
+            "src/rules/docs_adr_index.rs:5: sets v0.12.0, which the row docs/adr-index does not \
+             allow; it allows no release"
+        ]
+    );
+}
+
+/// A rule sets a release its row says the check changed at, the release just before it, which
+/// `release >= X` tells apart, and v0.11.0; each place a test sets a release is read.
+#[test]
+fn a_rule_sets_a_release_its_row_changed_at_the_one_before_and_v0_11_0() {
+    let rules = "pub const HOST_ADAPTERS: Version = Version(0, 13, 1);\n";
+    let body = "    const ONE_LINE: Version = Version(0, 12, 2);\n\
+                \x20   fn found(setup: bool, at: Version) {}\n\
+                \x20   let run = |release| check(release);\n\
+                \x20   found(true, Version(0, 13, 1));\n\
+                \x20   run(Some(ONE_LINE));\n\
+                \x20   tree.release = Some(Version(0, 11, 0));\n\
+                \x20   let inputs = Inputs { release: Some(crate::rules::HOST_ADAPTERS), ..x };\n\
+                \x20   for release in [Some(Version(0, 12, 1)), None] {}\n\
+                \x20   for (n, release) in [(1, Some(Version(0, 13, 0)))] {}\n\
+                \x20   fn at(&self, map: HashMap<K, V>, release: Version) {}\n\
+                \x20   tree.at(map, Version(0, 12, 2));\n\
+                \x20   let before = Some(Version(0, 12, 1));\n\
+                \x20   run(before);\n";
+    let path = "src/rules/docs_check_lists.rs";
+    let text = format!("fn check() {{}}\n#[cfg(test)]\nmod tests {{\n{body}}}\n");
+    let all = [
+        Source {
+            path: "src/rules/mod.rs",
+            text: rules,
+            tests_alone: false,
+        },
+        Source {
+            path,
+            text: &text,
+            tests_alone: false,
+        },
+    ];
+    let set: Vec<usize> = set_releases(&all[1..], &items_of_sources(&all))
+        .into_iter()
+        .map(|(_, line, _)| line)
+        .collect();
+    assert_eq!(set, [7, 8, 9, 10, 11, 12, 14, 15], "{set:?}");
+    assert_eq!(
+        unread_among(&[("src/rules/mod.rs", rules)], path, body),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() {
+    assert_eq!(
+        unread(
+            "src/rules/docs_check_lists.rs",
+            &setting(&["Version(0, 12, 0)"])
+        ),
+        [
+            "src/rules/docs_check_lists.rs:5: sets v0.12.0, which the row docs/check-lists does \
+             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+        ]
+    );
+    assert_eq!(
+        unread(
+            "src/rules/shell_mode.rs",
+            &setting(&["Version(0, 13, 1)", "Version(0, 12, 0)"])
+        ),
+        [
+            "src/rules/shell_mode.rs:6: sets v0.12.0, which the row shell/mode does not allow; it \
+             allows v0.11.0, v0.13.0, v0.13.1"
+        ]
+    );
+    // Every change of the row a reason covers: no release is read, v0.11.0 neither.
+    assert_eq!(
+        unread(
+            "src/rules/devcontainer_lock.rs",
+            &setting(&["Version(0, 11, 0)", "Version(0, 12, 0)"])
+        ),
+        [
+            "src/rules/devcontainer_lock.rs:5: sets v0.11.0, which the row devcontainer/lock does \
+             not allow; it allows no release",
+            "src/rules/devcontainer_lock.rs:6: sets v0.12.0, which the row devcontainer/lock does \
+             not allow; it allows no release",
+        ]
+    );
+}
+
+#[test]
+fn a_sensor_is_held_to_its_row_sense_name() {
+    let allowed = [
+        "Version(0, 11, 0)",
+        "Version(0, 11, 1)",
+        "Version(0, 12, 3)",
+        "Version(0, 13, 0)",
+    ];
+    assert_eq!(
+        unread("src/sense/plain_rules.rs", &setting(&allowed)),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        unread(
+            "src/sense/plain_rules.rs",
+            &setting(&["Version(0, 12, 1)", "Version(0, 12, 2)"])
+        ),
+        [
+            "src/sense/plain_rules.rs:5: sets v0.12.1, which the row sense/plain-rules does not \
+             allow; it allows v0.11.0, v0.11.1, v0.12.3, v0.13.0",
+            "src/sense/plain_rules.rs:6: sets v0.12.2, which the row sense/plain-rules does not \
+             allow; it allows v0.11.0, v0.11.1, v0.12.3, v0.13.0",
+        ]
+    );
+    assert_eq!(
+        unread("src/sense/backlog.rs", &setting(&["Version(0, 11, 0)"])),
+        [
+            "src/sense/backlog.rs:5: sets v0.11.0, which the row sense/backlog does not allow; it \
+             allows no release"
+        ]
+    );
+    // The tests beside a sensor's module are held to its row, each line of theirs.
+    let main = "pub const DROPS: Version = Version(0, 12, 0);\n#[cfg(test)]\nmod tests;\n";
+    let beside = "const EARLIER: Version = Version(0, 12, 2);\nfn at(release: Version) {}\n\
+                  #[test]\nfn t() {\n    at(EARLIER);\n    at(super::DROPS);\n}\n";
+    let sources = [
+        Source {
+            path: "src/sense/binding_adrs.rs",
+            text: main,
+            tests_alone: false,
+        },
+        Source {
+            path: "src/sense/binding_adrs/tests.rs",
+            text: beside,
+            tests_alone: true,
+        },
+    ];
+    assert_eq!(
+        unread_releases(&sources, &items_of_sources(&sources), TABLE),
+        [
+            "src/sense/binding_adrs/tests.rs:5: sets v0.12.2, which the row sense/binding-adrs \
+             does not allow; it allows v0.11.0, v0.12.3, v0.13.0, v0.13.1",
+            "src/sense/binding_adrs/tests.rs:6: sets v0.12.0, which the row sense/binding-adrs \
+             does not allow; it allows v0.11.0, v0.12.3, v0.13.0, v0.13.1",
+        ]
+    );
+}
+
+/// The hooks may set `hook::FIXUPS_SINCE`, the release before it, a release before v0.11.0, and
+/// one past every release; any other names the module as one without a row.
+#[test]
+fn the_hooks_set_only_the_releases_the_human_allowed() {
+    let newest = rules::RELEASES.last().unwrap();
+    let past = format!("Version({}, 0, 0)", newest.0 + 1);
+    let allowed = [
+        "FIXUPS_SINCE",
+        "Version(0, 12, 3)",
+        "Version(0, 4, 0)",
+        &past,
+    ];
+    let hook = "pub const FIXUPS_SINCE: Version = Version(0, 13, 0);\n";
+    let body = format!("    use super::FIXUPS_SINCE;\n{}", setting(&allowed));
+    assert_eq!(
+        unread_among(&[("src/hook.rs", hook)], "src/hook.rs", &body),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        unread(
+            "src/hook.rs",
+            &setting(&["Version(0, 12, 0)", "Version(0, 11, 0)"])
+        ),
+        [
+            format!(
+                "src/hook.rs:5: sets v0.12.0, and the module has no row; the hooks may set \
+                 v0.12.3, v0.13.0, a release before v0.11.0, or one after v{newest}"
+            ),
+            format!(
+                "src/hook.rs:6: sets v0.11.0, and the module has no row; the hooks may set \
+                 v0.12.3, v0.13.0, a release before v0.11.0, or one after v{newest}"
+            ),
+        ]
+    );
+}
+
+/// The sensors' common module may set each sensor's first release, the one just before it, and
+/// a release before v0.11.0, as its test of their refusal does, through a variable among others.
+#[test]
+fn the_sensors_module_sets_the_first_releases_and_the_ones_before() {
+    let body = "    fn release(sensor: &Sensor, carried: Option<Carried>) {}\n\
+                \x20   release(s, Some(Carried::Release(Version(0, 10, 0))));\n\
+                \x20   release(s, Some(Carried::Release(Version(0, 11, 0))));\n\
+                \x20   let before = Some(Carried::Release(Version(0, 13, 0)));\n\
+                \x20   release(s, before);\n\
+                \x20   release(s, Some(Carried::Release(Version(0, 13, 1))));\n\
+                \x20   release(s, Some(Carried::Release(Version(0, 12, 0))));\n";
+    let firsts = {
+        let mut firsts: Vec<Version> = sense::ALL.iter().map(|s| s.since).collect();
+        firsts.extend(sense::ALL.iter().filter_map(|s| before(s.since)));
+        firsts.sort();
+        firsts.dedup();
+        listed(&firsts)
+    };
+    assert_eq!(
+        unread("src/sense.rs", body),
+        [format!(
+            "src/sense.rs:10: sets v0.12.0, and the module has no row; the sensors' module may \
+             set {firsts}, the first release of a sensor or the one just before it, or a release \
+             before v0.11.0"
+        )]
+    );
+}
+
+#[test]
+fn a_rule_of_nuc_s_own_and_a_module_of_no_rule_set_no_release() {
+    for path in [
+        "src/rules/checks_declared.rs",
+        "src/rules/mod.rs",
+        "src/sense/change.rs",
+    ] {
+        assert_eq!(
+            unread(path, &setting(&["Version(0, 13, 1)"])),
+            [format!(
+                "{path}:5: sets v0.13.1, and the module has no row, so its unit tests set no \
+                 release"
+            )]
+        );
+    }
+}
+
+/// Only what is passed to a helper that sets a tree's release is read: a version of `nuc`, the
+/// `minimum` of a `nuc.toml`, an expected value, a comment, and a string are not, nor an argument
+/// of a function whose parameter only names `self` in a longer word.
+#[test]
+fn a_version_that_is_no_release_set_is_not_read() {
+    let body = "    // tree.release = Some(Version(0, 12, 0));\n\
+                \x20   let config = config::read(&toml(\"0.2.2\"), Version(9, 0, 0));\n\
+                \x20   assert_eq!(found(x), Version(0, 12, 0));\n\
+                \x20   let text = \"release: Some(Version(0, 12, 0))\";\n\
+                \x20   tree.minimum = Version(0, 12, 0);\n";
+    assert_eq!(
+        unread("src/rules/docs_adr_index.rs", body),
+        Vec::<String>::new()
+    );
+    // A parameter named `itself` is no receiver: the function's calls are read.
+    let body = "    fn at(itself: u8, release: Version) {}\n    at(1, Version(0, 12, 0));\n";
+    assert_eq!(
+        unread("src/rules/docs_adr_index.rs", body),
+        [
+            "src/rules/docs_adr_index.rs:5: sets v0.12.0, which the row docs/adr-index does not \
+             allow; it allows no release"
+        ]
+    );
+}
+
+/// A constant is read where the module declares it or a `use` brings it in, keyed by its path
+/// under `src/`: `src/hook.rs` and `src/shell/hook.rs` are two modules. A bare name no `use`
+/// brings in is no constant; one that names two releases is named.
+#[test]
+fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
+    let others = [
+        (
+            "src/upgrade.rs",
+            "pub const EARLIEST: Version = Version(0, 9, 0);\n",
+        ),
+        (
+            "src/rules/mod.rs",
+            "pub const EARLIEST: Version = RELEASES[0];\n",
+        ),
+        (
+            "src/hook.rs",
+            "pub const SINCE: Version = Version(0, 13, 0);\n",
+        ),
+        (
+            "src/shell/hook.rs",
+            "pub const SINCE: Version = Version(0, 12, 0);\n",
+        ),
+    ];
+    let path = "src/rules/docs_check_lists.rs";
+    assert_eq!(
+        unread_among(&others, path, &setting(&["EARLIEST"])),
+        Vec::<String>::new()
+    );
+    let used = format!(
+        "    use crate::upgrade::EARLIEST;\n{}",
+        setting(&["EARLIEST"])
+    );
+    assert_eq!(
+        unread_among(&others, path, &used),
+        [
+            "src/rules/docs_check_lists.rs:6: sets v0.9.0, which the row docs/check-lists does \
+             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+        ]
+    );
+    let used = format!(
+        "    use crate::rules::EARLIEST;\n{}",
+        setting(&["EARLIEST"])
+    );
+    assert_eq!(unread_among(&others, path, &used), Vec::<String>::new());
+    assert_eq!(
+        unread_among(&others, path, &setting(&["crate::shell::hook::SINCE"])),
+        [
+            "src/rules/docs_check_lists.rs:5: sets v0.12.0, which the row docs/check-lists does \
+             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+        ]
+    );
+    assert_eq!(
+        unread_among(&others, path, &setting(&["crate::hook::SINCE"])),
+        Vec::<String>::new()
+    );
+    let two = [
+        (
+            "src/rules/mod.rs",
+            "pub const X: Version = Version(0, 13, 0);\n",
+        ),
+        (
+            "src/rules/a.rs",
+            "pub const X: Version = Version(0, 12, 2);\n",
+        ),
+    ];
+    let glob = format!(
+        "    use crate::rules::*;\n    use crate::rules::a::*;\n{}",
+        setting(&["X"])
+    );
+    assert_eq!(
+        unread_among(&two, path, &glob),
+        ["src/rules/docs_check_lists.rs:7: X names no one release the test can read"]
     );
 }

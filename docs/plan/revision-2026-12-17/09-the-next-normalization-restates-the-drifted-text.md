@@ -45,6 +45,28 @@ The texts:
 - From the revision of 2026-12-12: API-branch-commands-keep-remote-hooks, line 134
   (*Consequences*), says "Q-7 holds for every command", while Q-7 now excepts the hooks of the
   remote the claim of `nuc branch` pushes to, which that ADR lets run.
+- From ticket 02 of the revision of 2026-12-15: SEC-gates-switch-per-check, *Applies to* and
+  *Enforcement*. Rule 7 of `scripts/check-gates.sh` holds the Feature `ghcr.io/hivevm/features/nuc`
+  that `.devcontainer/devcontainer-lock.json` locks to the `minimum` of `nuc.toml`, and so enforces
+  clause 4, the Dev Container's installation of `nuc` by the Feature its lock pins. *Applies to*
+  names neither `.devcontainer/devcontainer.json` nor `.devcontainer/devcontainer-lock.json`, so
+  `scripts/sensor-binding-adrs.sh` binds no change of the lock alone to the ADR, and its review
+  never reads clause 4. *Enforcement* names the comparison of `release/gate/VERSION` with the
+  `minimum` (rule 6) but not rule 7. Nothing in the *Decision* is contradicted; the restated ADR
+  names the two files in *Applies to* and rule 7 in *Enforcement*.
+- From ticket 04 of the revision of 2026-12-15: TEST-hook-scenarios-on-bash-hooks, line 102
+  (*Decision*), gives "the count of the draft notice" as an example of the fields an ID carries.
+  No row of `tests/parity/hooks.tsv` has carried that notice since the corpus starts at v0.11.0,
+  and the hook scenario of drafts is gone.
+- From ticket 05 of the revision of 2026-12-15: TEST-parity-corpus-from-v0-11, clause 2
+  (*Decision*), speaks of one edit per variant ("an edit on which the bash reports no finding of
+  its rule"), and says an edit "runs no command, and writes no other file". A variant now makes
+  several edits in their order, rows named `+` in `tests/parity/variants.tsv`, and its edit `main`
+  runs `git branch main HEAD`, which creates the branch `main` in its copy's `.git`, never in the
+  cache. The restated clause reads its "edit" as the variant's edits together, and names the
+  branch `main` of the copy. Line 118 (*Alternatives*) rejects "Several edits in one variant, one
+  making the check speak"; its reason, the setup file only on the template's trees, narrows it to
+  several edits so that one fires on trees where the others do not apply.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above
@@ -68,7 +90,7 @@ are the ones a reader checks after it, not the whole of its work.
   `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-with-branch.md`,
   `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
   `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
-  and what the normalization renames
+  `docs/adr/TEST-hook-scenarios-on-bash-hooks.md`, and what the normalization renames
 - The skill `normalize`; NUC-decisions-are-proposed-then-accepted §6 and §8
 - `docs/CONVENTIONS.md`: *A commit that restates accepted ADRs carries its map*
 

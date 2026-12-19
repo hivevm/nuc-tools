@@ -376,7 +376,7 @@ mod tests {
     fn found(files: &[(&str, &str)], setup: bool) -> Vec<String> {
         let inputs = Inputs {
             setup_file: setup,
-            release: Some(crate::rules::HOOK_PINS),
+            release: Some(crate::rules::EARLIEST),
             adr: ROLES.map(filler).into(),
             identity: files
                 .iter()
@@ -596,7 +596,7 @@ mod tests {
     #[test]
     fn the_finding_form_and_a_role_no_accepted_adr_fills_fail_after_setup() {
         let inputs = Inputs {
-            release: Some(crate::rules::HOOK_PINS),
+            release: Some(crate::rules::EARLIEST),
             identity: [(FINDING_FORM.to_owned(), b"---\n".to_vec())].into(),
             ..Inputs::default()
         };

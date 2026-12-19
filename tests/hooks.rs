@@ -1697,6 +1697,34 @@ fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
     }
 }
 
+/// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
+/// of v0.11.0, the floor, of the newest release, and of none, passes with green checks and says
+/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-decided-new-hooks-off
+/// §11). The harness compared it as the hook scenario push-drafts on the trees of v0.11.x.
+#[test]
+fn a_push_of_drafts_gives_no_notice_on_any_release() {
+    for release in ["v0.11.0", "v0.13.2", "unreleased"] {
+        let fixture = pushing(&format!("hooks-push-drafts-{release}"), "exit 0");
+        fixture.write("README.md", &carrying(release));
+        fixture.write("docs/adr/draft-x.md", "");
+        fixture.write(&format!("docs/adr/{}.md", support::cat_id("SEC", "y")), "");
+        fixture.write("docs/adr/draft-notes.txt", "");
+        fixture.commit("draft");
+        let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{release}: {}",
+            both(&output)
+        );
+        assert!(
+            !both(&output).to_lowercase().contains("draft"),
+            "{release} gives a notice on drafts: {}",
+            both(&output)
+        );
+    }
+}
+
 /// A `nuc.toml` that turns on `hook/push-fixups` alone.
 const FIXUPS_ON: &str = "minimum = \"0.0.0\"\nrules = [\"hook/push-fixups\"]\n";
 

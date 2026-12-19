@@ -13,6 +13,12 @@ and Date lines of `docs/adr/*.md` besides the index. It re-made each without the
 `git commit-tree`, with the same tree and parent, and the check passed on both: "5 changes ... each
 a flip" and "4 changes ... each a flip".
 
+Since ticket 06 of the revision of 2026-12-15, the skip covers both parts of the check: an
+acceptance commit with the line is read neither for `[adr-text/accepted:changed]` nor for
+`[adr-text/status:named]`. An acceptance that moves citations and adds a line naming another ADR
+by a status that moves, such as "its proposed successor", passes unread. The decision below covers
+both parts.
+
 The fix: decide with the human, either:
 
 - an acceptance commit writes its map under another heading, such as `Map:`, so that the check

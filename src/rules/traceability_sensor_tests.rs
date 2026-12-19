@@ -294,4 +294,20 @@ mod tests {
             [("uncited", "scripts/test-sensor-a.sh".to_owned())]
         );
     }
+
+    /// From v0.13.0 the line after a marker split by a comma is read, so a space of a UTF-8 locale
+    /// there is not decided; a tree of v0.12.3 reads no such line.
+    #[test]
+    fn from_v0_13_0_a_space_after_a_split_marker_is_not_decided() {
+        use crate::config::Version;
+        let text = format!("# {}#\u{3000}Q-1\n", mark("G-1,"));
+        let mut found = inputs(&[("scripts/sensor-a.sh", true)], true, &[]);
+        found
+            .markers
+            .insert("scripts/test-sensor-a.sh".to_owned(), text.into_bytes());
+        found.release = Some(Version(0, 13, 0));
+        assert!((RULE.check)(&found).refusal.is_some());
+        found.release = Some(Version(0, 12, 3));
+        assert_eq!((RULE.check)(&found).refusal, None);
+    }
 }

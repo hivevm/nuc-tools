@@ -1,0 +1,72 @@
+# Cases of the comparison scripts/check-gates.sh makes between the Feature nuc the Dev Container
+# locks and the minimum of nuc.toml, read by scripts/test-check-gates.sh. The other cases of the
+# check stand in its self-test.
+#
+# One case per line, four fields separated by ' | ':
+#
+#   <pass or fail> | <what the output holds, or -> | <name> | <tree>
+#
+# A run exits 0 for pass and 1 for fail. The second field is '<key>', then ' @ <subject>' for each
+# datum the line names: the lock, then the version it locks and the minimum, or the Feature it
+# lacks or locks at a version of another form, with that form; or, for the line that says the check
+# passed, the number of gates it read.
+# A line of the output ends in '[<key>]', the rule and a reason word, and holds each subject, in
+# that order and with no ASCII letter, digit, hyphen, or underscore beside it; the rest of its
+# wording is free. A subject in double quotes is looked for with its quotes. A line that starts
+# with '#' is a comment, not a case. A field may start with '!': it then holds where no line that
+# ends in '[<key>]' holds the subjects in their order.
+#
+# The tree is a list of steps separated by '; ', or '-' for none, applied in order to a repository
+# that passes the check: gates that run no build, a nuc.toml whose minimum is 0.3.0, a
+# release/gate/VERSION of 0.3.0, a .devcontainer/devcontainer.json whose 'features' name
+# "ghcr.io/hivevm/features/nuc:0": {}, and a .devcontainer/devcontainer-lock.json whose entry for
+# that Feature has the "version" 0.3.0, a "resolved", and an "integrity".
+#
+# The steps:
+#
+#   minimum <version>      the minimum of nuc.toml and release/gate/VERSION set to the version
+#   locked <version>       the lock written again with its entry for the Feature at the version
+#   rm <path>              the file or directory removed
+#   write <path> <text>    the file written with exactly the text, each '\n' a line break
+
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.3.0 @ 0.3.0 | the lock at the minimum | -
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.4.0 @ 0.3.0 | the lock above the minimum | locked 0.4.0
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.10.0 @ 0.9.1 | a part compared as a number, not as text | minimum 0.9.1; locked 0.10.0
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 1.0.0 @ 0.9.9 | a newer major above an older minor | minimum 0.9.9; locked 1.0.0
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.2.2 @ 0.3.0 | the lock below the minimum, as in #149 | locked 0.2.2
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.9.1 @ 0.10.0 | a part compared as a number below the minimum | minimum 0.10.0; locked 0.9.1
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.4.9 @ 1.0.0 | an older major above a newer minor | minimum 1.0.0; locked 0.4.9
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.3.0 @ 0.3.1 | the lock one patch below the minimum | minimum 0.3.1
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 | a lock without the Feature's entry | write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/devcontainers/features/github-cli:1": {\n      "version": "1.0.0"\n    }\n  }\n}\n
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 | no lock at all | rm .devcontainer/devcontainer-lock.json
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:latest | a lock of another tag of the Feature | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc:latest": {}\n  }\n}\n
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 | an entry without a version | write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc:0": {\n      "integrity": "sha256:0000"\n    }\n  }\n}\n
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 @ "0" | a version of one part | locked 0
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 @ "0.4" | a version of two parts | locked 0.4
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 @ "0.4.0-rc.1" | a pre-release | locked 0.4.0-rc.1
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 @ "v0.4.0" | a version with a prefix | locked v0.4.0
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.4.0 @ 0.3.0 | a lock written on one line | write .devcontainer/devcontainer-lock.json {"features":{"ghcr.io/devcontainers/features/github-cli:1":{"version":"0.0.1"},"ghcr.io/hivevm/features/nuc:0":{"version":"0.4.0","integrity":"sha256:0000"}}}\n
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.4.0 @ 0.3.0 | the Feature without a tag | write .devcontainer/devcontainer.json {\n  "features": { "ghcr.io/hivevm/features/nuc": {} }\n}\n; write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc": { "version": "0.4.0" }\n  }\n}\n
+pass | !gates/feature:met | a definition without the Feature nuc compares nothing | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/devcontainers/features/github-cli:1": {}\n  }\n}\n; locked 0.2.2
+pass | !gates/feature:met | a Feature nuc in a comment is none | write .devcontainer/devcontainer.json {\n  "features": {\n    // "ghcr.io/hivevm/features/nuc:0": {}\n  }\n}\n; locked 0.2.2
+pass | !gates/feature:met | no Dev Container compares nothing | rm .devcontainer
+pass | !gates/feature:met | no nuc.toml names no minimum to compare | rm nuc.toml; locked 0.2.2
+
+# A Feature named by a digest is held as a tag is: the digest names no version, so its entry in
+# the lock carries one, plain and no older than the minimum.
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc@sha256:1111 | a Feature by a digest the lock has no entry for | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": {}\n  }\n}\n
+pass | gates/feature:met @ .devcontainer/devcontainer-lock.json @ 0.4.0 @ 0.3.0 | a Feature by a digest locked above the minimum | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": {}\n  }\n}\n; write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": { "version": "0.4.0" }\n  }\n}\n
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.2.2 @ 0.3.0 | a Feature by a digest locked below the minimum | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": {}\n  }\n}\n; write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": { "version": "0.2.2" }\n  }\n}\n
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc@sha256:1111 | a Feature by a digest whose entry has no version | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": {}\n  }\n}\n; write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc@sha256:1111": { "integrity": "sha256:1111" }\n  }\n}\n
+
+# Each id the definition names is held, and an entry is found by its id, byte for byte.
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:latest | a second Feature id the lock has no entry for | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc:0": {},\n    "ghcr.io/hivevm/features/nuc:latest": {}\n  }\n}\n
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:latest | a first Feature id the lock has no entry for | write .devcontainer/devcontainer.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc:latest": {},\n    "ghcr.io/hivevm/features/nuc:0": {}\n  }\n}\n
+fail | gates/feature:unlocked @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 | an entry whose id differs only where a dot stands | write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcrXio/hivevm/features/nuc:0": { "version": "0.4.0" }\n  }\n}\n
+fail | gates/feature:form @ .devcontainer/devcontainer-lock.json @ ghcr.io/hivevm/features/nuc:0 | an empty entry is an entry without a version | write .devcontainer/devcontainer-lock.json {\n  "features": {\n    "ghcr.io/hivevm/features/nuc:0": {}\n  }\n}\n
+
+# A limit of the line-level reading, decided fail-closed: a block comment hides no Feature.
+fail | gates/feature:older @ .devcontainer/devcontainer-lock.json @ 0.2.2 @ 0.3.0 | a Feature in a block comment is read as the Feature | write .devcontainer/devcontainer.json {\n  "features": {\n    /* "ghcr.io/hivevm/features/nuc:0": {} */\n    "ghcr.io/devcontainers/features/github-cli:1": {}\n  }\n}\n; locked 0.2.2
+
+# The line that says the check passed.
+pass | gates/check:passed @ 3 | the check passes on its gates and names their number | -

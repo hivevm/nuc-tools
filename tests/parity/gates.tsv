@@ -15,6 +15,7 @@
 
 as-is	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	-	gate_as_is	-	Documentation self-test
 as-is-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	--changed	gate_readme_on_branch	-	Documentation self-test
+release-moved	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	-	gate_release_moved	-	Documentation self-test
 ported-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	-	gate_broken_link	Documentation consistency	Documentation self-test
 ported-red-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	--changed	gate_broken_link_on_branch	Documentation consistency	Documentation self-test
 bash-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2	-	gate_shell_lint_fails	Shell lint	Documentation self-test

@@ -1136,8 +1136,6 @@ fn leftmost_reference(s: &[u8], categories: &[String]) -> Option<(usize, usize)>
 mod tests {
     use super::*;
 
-    const NEWEST: Version = Version(0, 12, 0);
-
     fn file(path: &str, text: &str, added: &[usize]) -> RuleFile {
         RuleFile {
             path: path.as_bytes().to_vec(),
@@ -1307,7 +1305,7 @@ mod tests {
             file("docs/adr/FIX-x.md", adr, &[5]),
             file("docs/adr/NUC-x.md", adr, &[5]),
         ];
-        let outcome = run(NEWEST, &files, b"", true);
+        let outcome = run(TOKENS, &files, b"", true);
         assert!(outcome.failed);
         assert_eq!(
             lines(&outcome.report)[1..],
@@ -1317,7 +1315,10 @@ mod tests {
                 "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR (NUC-documents-are-fixed §5).",
             ]
         );
-        let outcome = run(NEWEST, &files, b"", false);
+        // Before v0.13.0 the closing line names no long sentence.
+        let before = run(Version(0, 12, 3), &files, b"", true);
+        assert_eq!(before.report, run(TOKENS, &files, b"", true).report);
+        let outcome = run(TOKENS, &files, b"", false);
         assert!(!outcome.failed);
         assert_eq!(lines(&outcome.report).len(), 3);
     }
@@ -1414,14 +1415,14 @@ mod tests {
     fn a_long_sentence_counts_across_lines_and_ends_at_a_stop() {
         let long = "one two three four five six seven eight nine ten eleven twelve thirteen";
         let text = format!("# Agent Guide\n\n{long}\n{long}.\nShort.\n");
-        let outcome = run(NEWEST, &[file("AGENTS.md", &text, &[4])], b"", false);
+        let outcome = run(TOKENS, &[file("AGENTS.md", &text, &[4])], b"", false);
         assert_eq!(
             lines(&outcome.report)[1],
             "  - AGENTS.md:3: a sentence of 26 words [rules/long-sentence:words]"
         );
         // A token without a letter or a digit ends the sentence wherever it holds a stop.
         let text = format!("# Agent Guide\n\n{long} ).\n{long}\n");
-        let outcome = run(NEWEST, &[file("AGENTS.md", &text, &[3, 4])], b"", false);
+        let outcome = run(TOKENS, &[file("AGENTS.md", &text, &[3, 4])], b"", false);
         assert_eq!(
             lines(&outcome.report).len(),
             1,
@@ -1452,7 +1453,7 @@ mod tests {
             ["  - AGENTS.md:3: the soft modal verb \"could\" [rules/soft-modal:verb]"]
         );
         assert_eq!(found(TOKENS, fix).len(), 1);
-        assert_eq!(found(NEWEST, fix).len(), 1);
-        assert_eq!(found(NEWEST, b"").len(), 2);
+        assert_eq!(found(PROPOSED, fix).len(), 1);
+        assert_eq!(found(PROPOSED, b"").len(), 2);
     }
 }

@@ -1126,22 +1126,21 @@ mod tests {
 
     #[test]
     fn the_rule_judges_from_v0_13_0_on_and_a_tree_naming_no_release_as_the_newest() {
-        let release = |carried| decided_as(carried);
-        assert_eq!(release(None), *rules::RELEASES.last().unwrap());
+        assert_eq!(decided_as(None), *rules::RELEASES.last().unwrap());
         assert_eq!(
-            release(Some(Carried::Unreleased)),
+            decided_as(Some(Carried::Unreleased)),
             *rules::RELEASES.last().unwrap()
         );
         assert_eq!(
-            release(Some(Carried::Release(Version(0, 4, 0)))),
+            decided_as(Some(Carried::Release(Version(0, 4, 0)))),
             Version(0, 11, 0)
         );
         assert_eq!(
-            release(Some(Carried::Release(Version(9, 0, 0)))),
+            decided_as(Some(Carried::Release(Version(9, 0, 0)))),
             Version(9, 0, 0)
         );
         assert!(judges_fixups(Version(0, 13, 0), &all));
-        assert!(judges_fixups(release(None), &all));
+        assert!(judges_fixups(decided_as(None), &all));
         assert!(!judges_fixups(Version(0, 12, 3), &all));
         let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
         assert!(!judges_fixups(Version(0, 13, 0), &off));

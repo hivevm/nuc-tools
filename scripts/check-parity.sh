@@ -11,6 +11,8 @@
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
 # never to the cache. A variant is for the trees it names, or for every tree when it names none.
+# Its edits are made in their order; one may create the branch main at the copy's HEAD, so that
+# the variant's other edits are a change against the merge base with main.
 # It fails on a tree it is for where its edit does not apply, or where bash reports no finding of
 # its rule, since agreement on a rule that never fires decides nothing; so does one that names a
 # tree the corpus lacks.
@@ -43,9 +45,9 @@
 #      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh,
 #      scripts/check-boundary.sh, and scripts/host/github/check-github.sh where it has them, from
 #      v0.13.1 on, whose findings are their '  - ' lines too; and scripts/check-shell.sh where it
-#      has the rule shell/mode, from v0.10.0 on, whose findings are its lines that end in a key of
-#      shell/. Their outputs are read as one, and bash fails when either fails; a tree that lacks
-#      one of them, or a script that fails without a finding, fails the harness.
+#      has the rule shell/mode, whose findings are its lines that end in a key of shell/. Their
+#      outputs are read as one, and bash fails when either fails; a tree that lacks one of them,
+#      or a script that fails without a finding, fails the harness.
 #   2. nuc runs 'check' on the tree, with a nuc.toml the harness writes beside it, ignored through
 #      the cache's .git/info/exclude, that turns on every rule the table maps to. Where the tree
 #      has a nuc.toml of its own, the harness's keeps its minimum and its hook/ rules, which
@@ -259,7 +261,7 @@ canonical() {
   printf '%s' "${text//$'\xef\xbf\xbd'/}"
 }
 
-# The key that ends a bash message from v0.9.1 on, '[<rule>:<reason>]', as nuc's lines end.
+# The key that ends a bash message, '[<rule>:<reason>]', as nuc's lines end.
 BASH_KEY_RE=' \[([a-z0-9]+/[a-z0-9-]+):([a-z]+)\]$'
 
 # row_of <message> <key's rule> — the row of the table the message maps to, in 'row', or none: the
@@ -295,7 +297,7 @@ compare() {
   local -a diffs=() bash_keys=() nuc_keys=() nuc_files=()
   local line msg i f best rule file n text reason bash_any=0 k key_rule row
   # The reason of each finding nuc reports, by its key; and of each the bash reports with a key,
-  # from v0.9.1 on, whose reason is compared with nuc's. The key's rule ID is not compared, since
+  # whose reason is compared with nuc's. The key's rule ID is not compared, since
   # it is the one of the bash's release; it only chooses among the rows of a message two checks
   # word alike (row_of).
   local -A nuc_reasons=() bash_reasons=()
@@ -316,7 +318,7 @@ compare() {
     if [[ -n "$rule" ]]; then
       n="" text="${line#"$file: $rule: "}"
       # The line ends in its key, '[<rule>:<reason>]' (API-command-line-with-branch), which
-      # is no part of the bash's wording before v0.9.1; a finding without it is a difference.
+      # is no part of the text compared; a finding without it is a difference.
       reason=""
       if [[ "$text" =~ \ \["$rule":([a-z]+)\]$ ]]; then
         reason="${BASH_REMATCH[1]}"
@@ -327,11 +329,11 @@ compare() {
       [[ "$(mode_of "$rule")" == "unknown" ]] && diffs+=("nuc reports '$rule', which the table maps no message to")
       if [[ "$file" =~ ^(.*):([0-9]+)$ ]]; then file="${BASH_REMATCH[1]}" n="${BASH_REMATCH[2]}"; fi
       nuc_files+=("$file")
-      # Where the table places the message by its ADR, nuc's file is cut to that ADR's key.
+      # Where the table places the message by its ADR, nuc's file is cut to that ADR's key, its
+      # identifier '<CAT>-<slug>'.
       for i in "${!patterns[@]}"; do
         if [[ "${rules[i]}" == "$rule" && "${places[i]}" == "@adr" && "$text" =~ ${patterns[i]} ]]; then
-          if [[ "$file" =~ ^docs/adr/([0-9]{4})-[^/]*\.md$ || "$file" =~ ^docs/adr/(draft-[^/]+)\.md$ \
-                || "$file" =~ ^docs/adr/([A-Za-z]+-[^/]+)\.md$ ]]; then
+          if [[ "$file" =~ ^docs/adr/([A-Za-z]+-[^/]+)\.md$ ]]; then
             file="docs/adr/${BASH_REMATCH[1]}"
           fi
           break
@@ -376,7 +378,7 @@ compare() {
           case "${places[i]}" in
             =*) file="${places[i]#=}" text="$msg" ;;
             +*) file="${places[i]#+}$file" ;;
-            @adr) file="${msg%% *}" file="docs/adr/${file#ADR-}" text="$msg" ;;
+            @adr) file="docs/adr/${msg%% *}" text="$msg" ;;
             @word) file="${msg%% *}" text="${msg#* }" ;;
           esac
           k="$(key "$rule" "$file" "$n" "$text")"
@@ -652,7 +654,8 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # scaled by 3.5 as well; not measured on CI, and the scale of the trees' costs, 1.50, would give
 # 111 s. The gate scenarios of v0.13.x, 55 runs before and 81 after, add 20 s: on that workstation
 # with PARITY_JOBS=4 they went from 36.8 to 42.3 s, the mean of two runs each, scaled by 3.5; not
-# measured on CI.
+# measured on CI. The scenario release-moved adds 8 runs, one per tree, to the 97 of the gate
+# scenarios before it, 105 in all; its cost is not measured, and the sum stays.
 WHOLE_COST=510
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
@@ -720,8 +723,8 @@ fi
 
 # check_body <script> <function> — the function's lines, from its 'name() {' line to the first
 # '}' alone on a line, or the whole script for '-', comment lines left out; fails when the script
-# or the function is missing. From v0.9.0 on the template ends the head in a comment that names
-# its check, '# check 15' or '# docs/prose-width', which is left out with it.
+# or the function is missing. The template may end the head in a comment that names its check,
+# '# check 15' or '# docs/prose-width', which is left out with it.
 check_body() {
   [[ -f "$1" ]] || return 1
   if [[ "$2" == - ]]; then
@@ -803,10 +806,10 @@ run_pair() {
     grep '^  - ' "$out.script" >> "$out.bash"
     ((bash_rc)) || bash_rc=$rc
   done
-  # check-shell.sh of a tree that has the rule shell/mode, from v0.10.0 on: its findings are the
-  # lines that end in a key of shell/, read as findings of the other scripts are; the rest of its
-  # output, ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are
-  # not compared (ARCH-rules-git-gate-runs-bash).
+  # check-shell.sh of a tree that has the rule shell/mode: its findings are the lines that end in
+  # a key of shell/, read as findings of the other scripts are; the rest of its output,
+  # ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are not
+  # compared (ARCH-rules-git-gate-runs-bash).
   if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qF '[shell/mode:exec]' "$dir/$SHELL_CHECK"; then
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
@@ -832,10 +835,20 @@ run_pair() {
 # its backslash escapes read as printf's %b reads them, as \x3a for a colon, in a directory the
 # copy already has; 'chomp' takes the newline off the file's last line, which sed cannot; 'chmod'
 # sets or clears the executable bit in the copy's index, +x or -x, where a rule reads the mode git
-# keeps rather than the file's. sed runs sandboxed, so an expression runs no command and reads or
-# writes no other file.
+# keeps rather than the file's. 'main', of the path '.', creates the branch main at the copy's HEAD,
+# so that the change against the merge base with main is the variant's other edits; it does not
+# apply where the copy already has main or origin/main. sed runs sandboxed, so an expression runs
+# no command and reads or writes no other file.
 apply_variant() {
   local copy="$1" file="$1/$2"
+  if [[ "$3" == main ]]; then
+    local ref
+    for ref in main origin/main; do
+      cgit "$copy" rev-parse -q --verify "$ref^{commit}" > /dev/null && return 1
+    done
+    cgit "$copy" branch main HEAD 2>/dev/null || return 1
+    return 0
+  fi
   if [[ "$3" == write ]]; then
     [[ ! -e "$file" && ! -L "$file" && -d "$(dirname "$file")" ]] || return 1
     local parent
@@ -895,28 +908,46 @@ fires() {
 }
 
 # The variants, one row each: name, rule, path in the tree, 'sed' with an extended expression,
-# 'delete' with '-', 'write' with a line, 'chomp' with '-', or 'chmod' with +x or -x, and
-# optionally the names of the corpus trees it is for, separated by commas, all separated by tabs.
-# Without names it is for every tree. The path stays inside the tree and out of its .git; every
-# ported rule brings one at least.
+# 'delete' with '-', 'write' with a line, 'chomp' with '-', 'chmod' with +x or -x, or 'main' of
+# the path '.' with '-', and optionally the names of the corpus trees it is for, separated by
+# commas, all separated by tabs. Without names it is for every tree. A row named '+' adds its edit
+# to the variant of the row directly above, no blank or comment line between, made after that
+# one's; its rule is '-' and it names no trees. The edits of a variant are kept one per line, in
+# their order. The path stays inside the tree and out of its .git; every ported rule brings one at
+# least.
 variant_names=() variant_rules=() variant_paths=() variant_ops=() variant_args=() variant_trees=()
 [[ -r "$variants" ]] || die "$variants: unreadable"
+vline=0 vfollows=0
 while IFS=$'\t' read -r vname vrule vpath vop varg vtrees extra || [[ -n "$vname" ]]; do
-  [[ -z "$vname" || "$vname" == \#* ]] && continue
-  if ! [[ "$vname" =~ ^[a-z0-9-]+$ && -n "$vpath" && -z "${extra:-}" ]] \
+  vline=$((vline + 1))
+  [[ -z "$vname" || "$vname" == \#* ]] && { vfollows=0; continue; }
+  if ! [[ "$vname" =~ ^([a-z0-9-]+|\+)$ && -n "$vpath" && -z "${extra:-}" ]] \
     || ! [[ -z "${vtrees:-}" || "$vtrees" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] \
-    || ! [[ ( "$vop" == sed && -n "$varg" ) || ( "$vop" =~ ^(delete|chomp)$ && "$varg" == - ) || ( "$vop" == write && -n "$varg" ) || ( "$vop" == chmod && "$varg" =~ ^[-+]x$ ) ]]; then
-    die "$variants: the row '$vname' is not 'name<TAB>rule<TAB>path<TAB>sed|delete|write|chomp|chmod<TAB>argument[<TAB>tree,…]'"
+    || ! [[ ( "$vop" == sed && -n "$varg" ) || ( "$vop" =~ ^(delete|chomp)$ && "$varg" == - ) || ( "$vop" == write && -n "$varg" ) || ( "$vop" == chmod && "$varg" =~ ^[-+]x$ ) || ( "$vop" == main && "$varg" == - ) ]] \
+    || ! [[ ( "$vop" == main && "$vpath" == . ) || ( "$vop" != main && "$vpath" != . ) ]]; then
+    die "$variants: the row '$vname' is not 'name<TAB>rule<TAB>path<TAB>sed|delete|write|chomp|chmod|main<TAB>argument[<TAB>tree,…]'"
+  fi
+  if [[ "$vname" == + ]]; then
+    ((vfollows)) || die "$variants:$vline: a row named '+' follows no variant row directly"
   fi
   # The repository's own .git is no part of the tree: an edit there could point git, and so both
-  # tools, at another repository.
+  # tools, at another repository. A row named '+' is named by its variant.
+  vlabel="$vname"
+  [[ "$vname" == + ]] && vlabel="${variant_names[-1]}"
   [[ "$vpath" != /* && "/$vpath/" != */../* && "/$vpath/" != */.git/* ]] \
-    || die "$variants: the variant '$vname' edits '$vpath', which is no path inside the tree"
+    || die "$variants: the variant '$vlabel' edits '$vpath', which is no path inside the tree"
+  if [[ "$vname" == + ]]; then
+    [[ "$vrule" == - && -z "${vtrees:-}" ]] \
+      || die "$variants: a row named '+' of the variant '${variant_names[-1]}' names a rule or trees"
+    variant_paths[-1]+=$'\n'"$vpath" variant_ops[-1]+=$'\n'"$vop" variant_args[-1]+=$'\n'"$varg"
+    continue
+  fi
   _contains "$vname" "${variant_names[@]}" && die "$variants: the variant '$vname' is named twice"
   [[ "$(mode_of "$vrule")" != unknown ]] \
     || die "$variants: the variant '$vname' names the rule '$vrule', which the table maps no message to"
   variant_names+=("$vname") variant_rules+=("$vrule") variant_paths+=("$vpath")
   variant_ops+=("$vop") variant_args+=("$varg") variant_trees+=("${vtrees:-}")
+  vfollows=1
 done < "$variants"
 for rule in $(printf '%s\n' "${rules[@]}" | grep -vx -- '-' | sort -u); do
   _contains "$rule" "${variant_rules[@]}" \
@@ -1150,18 +1181,23 @@ fi
 # applied, in a directory of its own, never on the cache; fails on a difference, on an edit that
 # does not apply, and on a variant whose rule bash does not report beyond the tree's own.
 run_variant() {
-  local name="$1" commit="$2" dir="$3" i="$4" label vdir out rc=0
+  local name="$1" commit="$2" dir="$3" i="$4" label vdir out rc=0 k paths ops args
   label="$name, variant ${variant_names[i]}"
   vdir="$work/variants/$name/${variant_names[i]}"
   if ! { mkdir -p "$(dirname "$vdir")" && cp -a "$dir" "$vdir"; }; then
     echo "Parity check: $label — the tree could not be copied" >&2
     return 1
   fi
-  if ! apply_variant "$vdir" "${variant_paths[i]}" "${variant_ops[i]}" "${variant_args[i]}"; then
-    echo "Parity check: $label — its edit of ${variant_paths[i]} does not apply to this tree" >&2
-    rm -rf "$vdir"
-    return 1
-  fi
+  mapfile -t paths <<< "${variant_paths[i]}"
+  mapfile -t ops <<< "${variant_ops[i]}"
+  mapfile -t args <<< "${variant_args[i]}"
+  for k in "${!paths[@]}"; do
+    if ! apply_variant "$vdir" "${paths[k]}" "${ops[k]}" "${args[k]}"; then
+      echo "Parity check: $label — its edit of ${paths[k]} does not apply to this tree" >&2
+      rm -rf "$vdir"
+      return 1
+    fi
+  done
   out="$work/$name.${variant_names[i]}"
   run_pair "$name at ${commit:0:12}, variant ${variant_names[i]}" "$vdir" "$out" || rc=1
   # A tree as pinned whose bash run ended early gives nothing to measure the variant against, and

@@ -6,15 +6,27 @@
 # itself, "write" with a line, which creates the file the path names and must not find it, its
 # backslash escapes read as printf's %b reads them (\x3a, \n; a backslash of its own is \\), or
 # "chomp" with "-", which takes the newline off the file's last line, or "chmod" with "+x" or "-x",
-# which sets or clears the executable bit of a tracked file in the index, and
+# which sets or clears the executable bit of a tracked file in the index, or "main" of the path
+# "." with "-", which creates the branch main at the copy's HEAD, so that the variant's other
+# edits are a change against the merge base with main, and
 # optionally the corpus trees it is for, by name and separated by commas; a
-# variant without them is for every tree. A variant fails the harness on a tree it is for where
-# its edit changes nothing or bash reports no finding of its rule, and when it names a tree the
-# corpus lacks.
+# variant without them is for every tree. A row named "+" adds its edit to the variant of the row
+# above, made after that one's; its rule is "-" and it names no trees. A variant fails the harness
+# on a tree it is for where an edit of it changes nothing or bash reports no finding of its rule,
+# and when it names a tree the corpus lacks.
 
 # docs/template-release: check 14 of check-docs.sh.
 template-release-deleted	docs/template-release	README.md	sed	/^[[:space:]]*([-*] )?\*\*Template release:\*\*/d
 template-release-latest	docs/template-release	README.md	sed	s/^([[:space:]]*([-*] )?\*\*Template release:\*\*).*/\1 latest/
+# A change that moves the line against the merge base with main while a NUC- ADR is proposed: main
+# at HEAD, the line moved from v0.12.0 to v0.12.1, whose rules check as v0.12.0's, and an ADR
+# proposed. Its edit of a NUC- file makes docs/base-blobs fire beside the rule. The gate scenario
+# release-moved holds the same move with every NUC- ADR accepted, which no variant can. nuc reads
+# the moved tree as v0.12.1: a row of tests/parity/releases.tsv at v0.12.1 for a rule this variant
+# reports would need the move changed.
+template-release-moved-proposed	docs/template-release	.	main	-	nuc-v0-12-0
++	-	README.md	sed	s/^(- \*\*Template release:\*\*) v0\.12\.0 /\1 v0.12.1 /
++	-	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 🟡 proposed/
 
 # docs/links, docs/section-refs: checks 3 and 4 of check-docs.sh.
 links-broken	docs/links	README.md	sed	$s/$/\n\nSee [the missing file](missing-variant.md)./

@@ -128,10 +128,17 @@ golden path and the test pattern an agent copies from are named here.
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
   its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
-  reason there, after a field that names the releases the reason covers, or `-` for all. The row of
-  a check the template dropped before v0.11.0, as those of the three retired rules, reads `gone`:
-  the harness compares nothing for it and fails a template tree of the corpus that still has its
-  function.
+  reason there, after a field that names the releases the reason covers, or `-` for all. The same
+  test holds the unit tests of each rule and sensor to the releases its row says it changed at and
+  no reason covers, the template release just before each, and then v0.11.0; a module without a
+  row, as a rule of `nuc`'s own, to none; `src/hook.rs` to `hook::FIXUPS_SINCE`, the release
+  before it, one before v0.11.0, and one past every release; and `src/sense.rs` to each sensor's
+  first release, the one before it, and one before v0.11.0. It reads a release where a test
+  passes it to a parameter of a function, closure, or method that takes one, or gives it for a
+  field or a binding named `release`, directly or through a variable, and no other version. The
+  row of a check the template dropped before v0.11.0, as those of the three retired rules, reads
+  `gone`: the harness compares nothing for it and fails a template tree of the corpus that still
+  has its function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)), each refusal
@@ -394,8 +401,10 @@ golden path and the test pattern an agent copies from are named here.
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
-  `check-hooks.sh` reads as well. A variant edits, deletes, or writes one path inside a copy of the
-  tree, never under its `.git`
+  `check-hooks.sh` reads as well. A variant edits, deletes, or writes paths inside a copy of the
+  tree, one per row in their order, and edits no path under its `.git`. It may create the branch
+  `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
+  `main`
   ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   and each sensor's script together with the libraries it sources; a change to a helper the
@@ -494,10 +503,18 @@ golden path and the test pattern an agent copies from are named here.
     - a line of a gate that would run a build of the working tree;
     - `nuc` run outside the hooks;
     - a job of `checks.yml` that runs a hook without first installing `nuc` from `release/gate/`;
-    - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`.
-  - `scripts/check-adr-text.sh` fails on a commit that changes a project ADR, accepted at its
-    parent or flipped to accepted, beyond its Status and Date lines, unless the commit message
-    carries an `ADR map:` line. The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
+    - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
+    - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version
+      of no plain form `X.Y.Z`, or locks older than that `minimum`.
+  - `scripts/check-adr-text.sh` fails on each of these, in a commit whose message carries no
+    `ADR map:` line:
+    - a change to a project ADR, accepted at its parent or flipped to accepted, beyond its Status
+      and Date lines;
+    - a line added to a project ADR whose sentence names another ADR as `proposed` or `accepted`,
+      by its identifier, a link, or as "the proposed ADR", a status the text cannot follow once
+      accepted.
+
+    The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
 
   A sensor is this project's own too: `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
@@ -552,7 +569,8 @@ golden path and the test pattern an agent copies from are named here.
   template's ADR this repository's record lacks, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `build`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)).
+  ([OPS-rust-behind-scripts-or-declared](adr/OPS-rust-behind-scripts-or-declared.md)); it reads
+  the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.
 
