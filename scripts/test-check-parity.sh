@@ -234,6 +234,33 @@ check "a change to docs/ and a *.md at the top leaves the comparison out, outsid
 git -C "$d" add -A
 git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m docs
 check "a committed change to docs/ leaves the comparison out" skips 3 "$d"
+# bash 5.2 now and then answers a wait for a process substitution that succeeded with a failure, the
+# likely cause of the red case in CI's run 50523858349: with a wait that always fails, the run still
+# reads the change.
+# shellcheck disable=SC2317,SC2329 # run through check
+skips_without_wait() { (wait() { return 255; }; export -f wait; skips "$@"); }
+check "a wait that fails leaves the comparison out of a change to docs/ all the same" \
+  skips_without_wait 3 "$d"
+# A git that fails to list the change runs the comparison: a stand-in that fails on one command. The
+# change holds a tracked and an untracked path, so that the other command still lists one.
+# shellcheck disable=SC2317,SC2329 # run through check
+compares_with_failing_git() {
+  local failing="$1" real; shift
+  real="$(command -v git)"
+  mkdir -p "$work/git-fails-$failing"
+  # shellcheck disable=SC2016 # the script is the stand-in's
+  printf '%s\n' '#!/usr/bin/env bash' "[[ \"\$1\" == $failing ]] && exit 1" \
+    "exec $(printf %q "$real") \"\$@\"" > "$work/git-fails-$failing/git"
+  chmod +x "$work/git-fails-$failing/git"
+  WITH="PATH=$work/git-fails-$failing:$PATH" compares "$@"
+}
+half="$(local_repo half)"
+echo changed >> "$half/docs/a.md"; echo n > "$half/docs/new.md"
+check "a tracked and an untracked change to docs/ leave the comparison out" skips 2 "$half"
+for failing in diff ls-files; do
+  check "a 'git $failing' that fails runs the comparison on a change to docs/ alone" \
+    compares_with_failing_git "$failing" "$half"
+done
 WITH=CI=true check "under CI, a change to docs/ alone runs the comparison" compares "$d"
 WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison on a change to docs/ alone" compares "$d"
 check "an option, as CI's --shard, runs the comparison on a change to docs/ alone" compares "$d" --no-hooks

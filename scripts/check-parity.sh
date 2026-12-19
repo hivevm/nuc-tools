@@ -550,12 +550,15 @@ docs_only() {
     && "$base" == "$(git rev-parse -q --verify HEAD)" ]]; then
     return 1
   fi
-  # NUL-separated, as a path with a special character is quoted on lines. A git that fails ends
-  # the process substitution so, and wait returns its status.
-  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --)
-  wait "$!" || return 1
-  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard)
-  wait "$!" || return 1
+  # NUL-separated, as a path with a special character is quoted on lines. Each git's exit status is
+  # the last record read: bash 5.2 now and then answers a wait for a process substitution that
+  # succeeded with a failure, which ran the comparison on a change to documentation alone.
+  mapfile -d '' -t paths < <(git diff -z --name-only --no-renames "$base" --; printf '%s\0' "$?")
+  ((${#paths[@]})) && [[ "${paths[-1]}" == 0 ]] || return 1
+  unset 'paths[-1]'
+  mapfile -d '' -t -O "${#paths[@]}" paths < <(git ls-files -z --others --exclude-standard; printf '%s\0' "$?")
+  ((${#paths[@]})) && [[ "${paths[-1]}" == 0 ]] || return 1
+  unset 'paths[-1]'
   ((${#paths[@]})) || return 1
   for path in "${paths[@]}"; do
     case "$path" in
