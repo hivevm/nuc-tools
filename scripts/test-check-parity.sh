@@ -77,15 +77,16 @@
 # whose tag cannot be read, and one without a template tree, and exit 2 on a malformed or missing
 # list of pins. The shard cases cut the comparisons, tree by tree in the order of the corpus, into
 # contiguous slices of about equal cost by the costs of the corpus, a tree without one taking the
-# largest, the last slice ending with the cost of the whole-corpus parts; they report in the shards
+# largest, the last slice ending with the cost of the whole-corpus parts and the first beginning
+# with the cost of what its job runs before; they report in the shards
 # together each comparison and each finding of a tree as pinned once, as one run does, measure a
 # variant against its tree as pinned in a shard that does not report that tree, fail a shard on its
 # own comparisons alone, keep a tree that cannot be fetched in the deal, report an unfit variant in
 # its own shard alone, read a decimal cost, fail a variant whose tree as pinned gave no whole bash
 # output, run the pins, the releases, and the hook scenarios in the last shard alone, and exit 2 on
 # a shard that is not <k>/<n> with 1 <= k <= n, on a cost that is no number of seconds above 0, on
-# two costs in one entry, on a cost of the whole-corpus parts that is none, and on a deal that does
-# not come out whole. No network and no build.
+# two costs in one entry, on a cost of the whole-corpus parts or before the first shard that is
+# none, and on a deal that does not come out whole. No network and no build.
 #
 # The hook cases run the scenarios alone, through '--hooks', on a tree of the template whose bash
 # pre-commit refuses a commit on main, with the reference shim and a stand-in nuc: an agreeing nuc
@@ -1584,6 +1585,18 @@ check "with a cost of 2 for the whole-corpus parts the last slice holds 2" \
 check "with the default cost the last shard compares none of three cheap trees" \
   lists "$work/whole-default-2-2"
 check "with the default cost the first shard compares all of them" lines_are "$work/whole-default-1-2" 6
+# The first slice begins with the seconds its job spends before its comparisons: at 2, the six
+# comparisons of cost 1 cut 2 to 4 instead of 3 to 3.
+for sh in 1/2 2/2; do
+  PARITY_FIRST_COST=2 PARITY_WHOLE_COST=0 slice "$work/first-2-${sh/\//-}" "$sh" "$uniform"
+done
+check "with a cost of 2 before the first shard's comparisons the first slice holds 2" \
+  lists "$work/first-2-1-2" agree 'agree, variant deleted'
+check "with a cost of 2 before the first shard's comparisons the last slice holds the other 4" \
+  lines_are "$work/first-2-2-2" 4
+check "a cost before the first shard's comparisons that is none exits 2, as a malformed input does" \
+  exits_two env PARITY_FIRST_COST=x PARITY_TABLE="$work/one-rule.tsv" bash "$HARNESS" --no-hooks \
+    --shard 1/2 --corpus "$uniform" --cache "$work/cache" --nuc "$(reactive_nuc)" --variants "$DEFAULT"
 # A tree the harness cannot fetch stays in the deal, so that it shifts no slice: on agree, gone,
 # agree-too of cost 1, one variant each, three shards take a tree each, 2/3 gone and nothing else;
 # every shard reports the failed fetch.
@@ -2494,6 +2507,34 @@ for row in "${PARTS[@]}"; do
     fi
   done
 done
+# Each tree a shard compares has a line of the seconds of its jobs: agree and agree-too, two
+# comparisons each, in one run, and in a shard that holds the first alone no line of the second.
+run_shard 1/1 "$pair" "$(reactive_nuc)" > "$work/jobs-of-all.out" 2>&1
+PARITY_WHOLE_COST=0 run_shard 1/2 "$pair" "$(reactive_nuc)" > "$work/jobs-of-first.out" 2>&1
+# jobs_of <file> — the trees and the numbers of comparisons the output's lines of jobs name.
+jobs_of() {
+  sed -nE 's/^Parity check: the jobs of ([a-z-]+) — ([0-9]+) comparison\(s\), .* \([0-9]+ s\)\.$/\1 \2/p' "$1"
+}
+check "a run names the seconds of the jobs of each tree" \
+  lists <(jobs_of "$work/jobs-of-all.out") 'agree 2' 'agree-too 2'
+check "a shard names the seconds of the jobs of the trees it compares alone" \
+  lists <(jobs_of "$work/jobs-of-first.out") 'agree 2'
+# The seconds are each job's own, added up: with a nuc that sleeps 1 s and one job at a time, the
+# two comparisons of a tree take 2 s or more, and all the jobs together no longer than the run.
+# The moments they end at, added up, would be longer than the run.
+printf '%s\n' '#!/usr/bin/env bash' 'sleep 1' "exec $(printf %q "$(reactive_nuc)") \"\$@\"" > "$work/nuc-sleeps"
+chmod +x "$work/nuc-sleeps"
+PARITY_JOBS=1 run_shard 1/1 "$pair" "$work/nuc-sleeps" > "$work/jobs-slept.out" 2>&1
+# slept_seconds — whether each of the two trees names 2 s or more, and their sum is no longer than
+# the seconds the line that passes the run names.
+# shellcheck disable=SC2317,SC2329 # run through check
+slept_seconds() {
+  local of=() whole
+  mapfile -t of < <(sed -nE 's/^Parity check: the jobs of .* \(([0-9]+) s\)\.$/\1/p' "$work/jobs-slept.out")
+  whole="$(sed -nE 's/^Parity check passed \(.*; ([0-9]+) s\)\.$/\1/p' "$work/jobs-slept.out")"
+  [[ -n "$whole" ]] && ((${#of[@]} == 2 && of[0] >= 2 && of[1] >= 2 && of[0] + of[1] <= whole))
+}
+check "the seconds of a tree's jobs are the seconds each job took, added up" slept_seconds
 # The preparation, as each part, names its seconds only where it passed: a tree that cannot be
 # fetched leaves its line out.
 run "$work/gone.toml" "$(reactive_nuc)" > "$work/seconds-gone.out" 2>&1

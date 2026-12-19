@@ -28,7 +28,8 @@
 # copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the branch
 # scenarios, the gate scenarios, the hook scenarios, and the replay of the take-ups, which run in
 # the last shard alone,
-# n/n, is appended at the end of the sequence.
+# n/n, is appended at the end of the sequence. PARITY_FIRST_COST, the seconds the job of the first
+# shard spends before its comparisons, as CI's on the self-test, stands at its start, 0 by default.
 # The deal reads the corpus and the variants alone, so that every shard deals the same, a tree it
 # refuses or cannot fetch included. A slice that starts inside a tree also compares that tree as
 # pinned, since its variants are measured against it, but reports that comparison only where it is
@@ -125,6 +126,9 @@
 # A shard names those it runs, the comparisons only where it holds one, and the parts that read
 # all the template's trees only in the last shard; the line that passes the run names its seconds.
 # The sensors a comparison runs on its tree or variant are part of that comparison's seconds.
+# After the comparisons, a line for each tree names the seconds of the jobs of its comparisons the
+# run reports, added up, though up to PARITY_JOBS of them ran at once. The header of
+# tests/parity/corpus.toml says how the cost of a tree comes from these lines.
 #
 # The tree of the corpus runs its own bash scripts: the corpus is pinned by commit, and a pull
 # request that moves a pin is reviewed like code. nuc is built from the working tree by
@@ -170,7 +174,8 @@
 # blobs of the scripts nuc gate runs in-process, PARITY_GATE_HOST_BLOBS another list of the blobs
 # of the library of the host loop, PARITY_JOBS the number of comparisons,
 # and of sensor scenarios, that run at once, and PARITY_WHOLE_COST other seconds for the parts the
-# last shard alone runs. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
+# last shard alone runs, PARITY_FIRST_COST the seconds the first shard's job spends before its
+# comparisons. PARITY_ALWAYS runs the comparison on a change that is documentation alone.
 # Exit code 0 when every repository and variant agrees, or when a change that is documentation
 # alone leaves the comparison out, 1 on a difference, a refused tree, a variant that fits no tree
 # or does not fire, a cache that cannot be filled, a pin of a copied table or of a script nuc gate
@@ -179,9 +184,9 @@
 # a tree the corpus has no template tree of, 2 on a missing or malformed list of pins, a malformed
 # corpus, table, variants file, table of the gate scenarios, or table of the take-ups, a cost of a
 # tree that is no number of seconds above 0, a PARITY_JOBS that is no number of jobs, a
-# PARITY_WHOLE_COST that is none, a shard that is not <k>/<n> with 1 <= k <= n, a deal of the
-# comparisons that does not come out whole, a root that does not exist, or an argument it does not
-# read.
+# PARITY_WHOLE_COST or a PARITY_FIRST_COST that is none, a shard that is not <k>/<n> with 1 <= k
+# <= n, a deal of the comparisons that does not come out whole, a root that does not exist, or an
+# argument it does not read.
 
 set -uo pipefail
 
@@ -650,23 +655,17 @@ default_cost="${default_cost:-1}"
 jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 [[ "$jobs_max" =~ ^[1-9][0-9]*$ ]] || die "PARITY_JOBS is '$jobs_max', not a number of jobs"
 # The seconds the parts that read all the template's trees at once take, which the last shard
-# alone runs, appended at the end of the sequence: PARITY_WHOLE_COST, or WHOLE_COST. Measured on a
-# runner of CI with PARITY_JOBS=4, as tests/parity/corpus.toml measures the cost of a tree, the
-# hook scenarios took 129 to 155 s in six runs, the pins of the copied tables and the releases a
-# few more. The sensor scenarios, which ran one at a time then, run PARITY_JOBS at once since; the
-# cost is not measured again on CI. The gate scenarios add 80 s: 23.3 s in two runs on a
-# workstation with PARITY_JOBS=4, scaled by 3.5, the ratio of the hook scenarios' seconds on CI to
-# their 40 s there, as both start processes alone; not measured on CI. The pins of v0.12.1 to
-# v0.13.2 add 260 s: on that workstation with PARITY_JOBS=4, the sensor scenarios went from 21 to
-# 65 s, the branch scenarios from 8 to 21 s, and the gate scenarios from 20 to 37 s, 74 s in all,
-# scaled by 3.5 as well; not measured on CI, and the scale of the trees' costs, 1.50, would give
-# 111 s. The gate scenarios of v0.13.x, 55 runs before and 81 after, add 20 s: on that workstation
-# with PARITY_JOBS=4 they went from 36.8 to 42.3 s, the mean of two runs each, scaled by 3.5; not
-# measured on CI. The scenario release-moved adds 8 runs, one per tree, to the 97 of the gate
-# scenarios before it, 105 in all; its cost is not measured, and the sum stays.
-WHOLE_COST=510
+# alone runs, appended at the end of the sequence: PARITY_WHOLE_COST, or WHOLE_COST. Measured on
+# 2026-12-19 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds: the
+# pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups took 302 s in
+# run 50506776636 and 445 s in run 50508564424, the same work on two runners. The figure is the
+# mean.
+WHOLE_COST=374
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
+# The seconds the job of the first shard spends before its comparisons, on other work of its own.
+first_cost="${PARITY_FIRST_COST:-0}"
+[[ "$first_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_FIRST_COST is '$first_cost', not a number of seconds"
 
 # The table of releases, one 'rule<TAB>script<TAB>function<TAB>releases' entry per row; the fields
 # after them, the releases a reason covers and the reason, are tests/releases.rs's, not the
@@ -1234,12 +1233,18 @@ run_variant() {
 # First the trees as pinned that the shard needs, whose bash output their variants are measured
 # against once it is whole, then the shard's own variants, each a job of its own, writing into
 # files of its own.
-# spawn <unit> <command...> — run the command as a job into the unit's files, once a slot is free.
+# spawn <unit> <command...> — run the command as a job into the unit's files, its seconds among
+# them, once a slot is free.
 spawn() {
   local unit="$1"
   shift
   while (($(jobs -rp | wc -l) >= jobs_max)); do wait -n; done
-  { "$@" > "$work/$unit.log" 2> "$work/$unit.err"; echo "$?" > "$work/$unit.rc"; } &
+  {
+    begun="$SECONDS"
+    "$@" > "$work/$unit.log" 2> "$work/$unit.err"
+    echo "$?" > "$work/$unit.rc"
+    echo "$((SECONDS - begun))" > "$work/$unit.seconds"
+  } &
 }
 # report <unit> — replay the unit's output, and fail the harness where the unit failed.
 report() {
@@ -1252,9 +1257,10 @@ report() {
 # The shards take contiguous slices of this sequence of about equal cost. The cost of the parts
 # that read all the template's trees, which the last shard alone runs, is appended at the end of
 # the sequence, so that it falls in the last slice: a comparison goes to the shard in whose share
-# of the whole cost its middle falls. The deal reads the corpus and the variants alone, never what
-# a fetch did, so that every shard deals the same. A shard keeps its own, '<tree> -' for a tree as
-# pinned and '<tree> <variant index>' for a variant, of the trees that are ready.
+# of the whole cost its middle falls. The seconds the first shard's job spends before them stand at
+# the start of the sequence in the same way. The deal reads the corpus and the variants alone,
+# never what a fetch did, so that every shard deals the same. A shard keeps its own, '<tree> -'
+# for a tree as pinned and '<tree> <variant index>' for a variant, of the trees that are ready.
 sequence=()
 for j in "${!trees[@]}"; do
   read -r name commit dir <<< "${trees[j]}"
@@ -1266,10 +1272,11 @@ for j in "${!trees[@]}"; do
   done
 done
 count="${#sequence[@]}"
-mapfile -t dealt < <(printf '%s\n' "${sequence[@]}" | awk -v n="$shard_n" -v whole="$whole_cost" '
+mapfile -t dealt < <(printf '%s\n' "${sequence[@]}" | awk -v n="$shard_n" -v whole="$whole_cost" -v first="$first_cost" '
   { cost[NR] = $3; total += $3 }
   END {
-    total += whole
+    total += first + whole
+    at = first
     for (u = 1; u <= NR; u++) {
       s = int((at + cost[u] / 2) * n / total) + 1
       print (s > n ? n : s)
@@ -1321,6 +1328,16 @@ for unit in "${units[@]}"; do report "$unit"; done
 # A shard that holds no comparison ran none, and names none.
 if ((${#mine[@]} && !failed)); then
   echo "Parity check: the rules on each tree and its variants — ${#mine[@]} comparison(s), each the same from bash and nuc ($((SECONDS - start)) s)."
+  # The seconds of each tree's jobs, which measure its cost.
+  for tree in "${trees[@]}"; do
+    read -r name _ <<< "$tree"
+    compared=0 spent=0
+    for k in "${!mine[@]}"; do
+      [[ "${mine[k]%% *}" == "$name" ]] || continue
+      compared=$((compared + 1)) spent=$((spent + $(<"$work/${units[k]}.seconds")))
+    done
+    ((compared == 0)) || echo "Parity check: the jobs of $name — $compared comparison(s), their seconds added up ($spent s)."
+  done
 fi
 failed=$((failed | before))
 

@@ -394,6 +394,10 @@ jobs:
         run: bash scripts/check-parity.sh --shard "$SHARD"
         env:
           SHARD: ${{ matrix.shard }}
+          # The seconds of the self-test above, which the job of the first shard runs before its
+          # comparisons: the mean of 166 s in run 50506776636 and 219 s in run 50508564424, both of
+          # 2026-12-19. Every shard deals by it.
+          PARITY_FIRST_COST: 192
       # The benchmark of Q-5 runs in benchmark.yml on a schedule; its self-test, which no timing
       # decides, runs here with the other tests of the hooks' port.
       - name: Self-test the hook latency benchmark
