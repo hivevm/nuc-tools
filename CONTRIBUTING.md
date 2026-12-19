@@ -466,7 +466,8 @@ for the settings of its own host:
   check runs of the **Parity and platforms** workflow: `parity (1/6)`, `parity (2/6)`,
   `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
   `portability (macos-latest)`, and `portability (windows-latest)`, which no check compares with
-  its matrices; requires
+  its matrices
+  ([OPS-parity-and-platforms-run-apart](docs/adr/OPS-parity-and-platforms-run-apart.md)); requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
   proposed in parallel under one identifier, and blocks force pushes and branch deletion;

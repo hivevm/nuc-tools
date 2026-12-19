@@ -380,7 +380,7 @@ run "Parity harness self-test" scripts/test-check-parity.sh
 # Not a gate: .github/workflows/parity-and-platforms.yml
 run "Parity" scripts/check-parity.sh
 # The benchmark of Q-5, tests/bench/hook-latency.sh, runs in benchmark.yml on a schedule, where
-# the timing of a runner gates no push (OPS-rust-behind-scripts-or-declared); its self-test, which
+# the timing of a runner gates no push (OPS-rust-through-the-runner); its self-test, which
 # no timing decides, runs here.
 # Not a gate: .github/workflows/benchmark.yml
 run "Hook latency benchmark self-test" scripts/test-bench-hook-latency.sh

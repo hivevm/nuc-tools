@@ -4,7 +4,7 @@
 # Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-while-git-only
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-reads-closed-runner-forms
+# Verifies: API-gate-reads-closed-runner-forms OPS-parity-and-platforms-run-apart
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
