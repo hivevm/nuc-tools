@@ -60,7 +60,8 @@ Only a normalization renumbers them
    release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
    which refuses or passes exactly as the bash hook of that release does, and as that of v0.11.0
-   on a tree of an earlier release.
+   on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
+   `nuc.toml` lists it, as its ADR decides.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -73,8 +74,8 @@ Only a normalization renumbers them
 7. **G-7** — When a check runs with `--format json` or `--format sarif`, it reports the same
    findings as its text output.
 8. **G-8** — When a maintainer hands off a change, `nuc measure` prints the tokens the harness's
-   sessions on that branch read and wrote, as the Measures line of the pull request template
-   counts them, or stops with exit 2 where it cannot read them.
+   sessions on that branch read and wrote, each request counted toward the branch its message
+   names, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
    git, it prints the report the bash sensor of the release the project carries prints on the
    same tree, byte for byte, from v0.11.0 on, or stops with exit 2 where it cannot decide or the
@@ -127,11 +128,11 @@ from the threats below.
   interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks
   of the remote that `nuc branch claim` pushes to, which run as they run for the script's push
   (API-branch-commands-keep-remote-hooks). `nuc gate` executes only the scripts of the runner's
-  list it does not run in-process and the checks `nuc.toml` declares, each spawned directly and
-  never through a shell. A fixture leaves the canary uncreated and shows a non-zero exit where a
-  declared check names its program by a path, or as a `.bat` or `.cmd` on Windows, or carries an
-  argument a shell would read. Where an empty or relative entry of the `PATH` holds a program of
-  the declared name that would write it, the canary stays uncreated.
+  list and of its host loop that it does not run in-process, and the checks `nuc.toml` declares,
+  each spawned directly and never through a shell. A fixture leaves the canary uncreated and shows
+  a non-zero exit where a declared check names its program by a path, or as a `.bat` or `.cmd` on
+  Windows, or carries an argument a shell would read. Where an empty or relative entry of the
+  `PATH` holds a program of the declared name that would write it, the canary stays uncreated.
 - **Q-8** — Writes stay inside: across the test suite, no file outside the repository and its
   git directory is created or changed, but for the refs and objects the push of
   `nuc branch claim` hands the remote it names. `nuc gate` writes only its lock, inside the git
@@ -155,8 +156,8 @@ from the threats below.
   follows the path and reads nothing. Git's own configuration, attribute, and exclude files are
   git's to read. Outside the repository, `nuc` reads only what API-reads-outside-without-repo-links
   names: `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows
-  exit 2 as in the tree, and `nuc sense review-binding` the one hand-off file its caller names with
-  `--hand-off`.
+  exit 2 as in the tree, and, on a tree before template release v0.13.1, `nuc sense review-binding`
+  the one hand-off file its caller names with `--hand-off`.
 
 ## Non-Goals
 

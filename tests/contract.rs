@@ -5128,7 +5128,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_
 
 /// From v0.13.1, `--hand-off <file>` is an argument the sensor does not read, and `nuc sense`
 /// exits 2 before it tests the file, as the bash of v0.13.1 does; on v0.13.0 it reads the file.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-ported-while-git-only, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file_from_v0_13_1() {
     let fixture = review_project("sense-review-commit-file", "v0.13.1", None);
