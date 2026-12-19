@@ -388,7 +388,8 @@ fn step_script(line: &[u8], hosts: bool) -> Option<&[u8]> {
 /// The script of a host's subdirectory at the start of `s`,
 /// `scripts/host/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.sh`, as long as it can be.
 fn host_script_at(s: &[u8]) -> Option<&[u8]> {
-    let rest = s.strip_prefix(b"scripts/host/")?;
+    let dir = crate::host::DIR.as_bytes();
+    let rest = s.strip_prefix(dir)?.strip_prefix(b"/")?;
     let host = rest.iter().take_while(|&&b| is_script_byte(b)).count();
     if host == 0 || rest.get(host) != Some(&b'/') {
         return None;
@@ -398,7 +399,7 @@ fn host_script_at(s: &[u8]) -> Option<&[u8]> {
     (4..=run)
         .rev()
         .find(|&end| name[..end].ends_with(b".sh"))
-        .map(|end| &s[..b"scripts/host/".len() + host + 1 + end])
+        .map(|end| &s[..dir.len() + 1 + host + 1 + end])
 }
 
 /// Whether the byte is in `[A-Za-z0-9._-]`.

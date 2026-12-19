@@ -38,9 +38,7 @@ fn is_read(path: &str, adapter: bool) -> bool {
     } else {
         &["scripts/", ".githooks/", ".github/", ".agents/"]
     };
-    let host_fixture = path
-        .strip_prefix("scripts/host/")
-        .is_some_and(|rest| rest.contains("/fixtures/"));
+    let host_fixture = crate::host::below(path).is_some_and(|rest| rest.contains("/fixtures/"));
     !path.starts_with("scripts/fixtures/")
         && !(adapter && host_fixture)
         && dirs.iter().any(|dir| path.starts_with(dir))

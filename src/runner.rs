@@ -416,9 +416,7 @@ pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
         list.extend(lines.by_ref().take(hosts.at - taken));
         taken = hosts.at;
         for script in found {
-            let host = script.strip_prefix("scripts/host/").unwrap_or(script);
-            let dir = host.split('/').next().unwrap_or(host);
-            let name = script.rsplit('/').next().unwrap_or(script);
+            let (dir, name) = crate::host::host_and_name(script);
             list.push(Line {
                 number: hosts.number,
                 label: format!("{dir}: {name}"),

@@ -1674,6 +1674,50 @@ fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13
     }
 }
 
+/// From v0.13.1 on, `docs/check-tables` holds the checks of each host's directory `find` reaches,
+/// one whose name starts with a `.` too, and not those of a host's directory that is a symbolic
+/// link, which `find` does not follow, where the glob of the host loop lists the one but not the
+/// other; nor those of any host where `scripts/` is a link.
+/// Verifies: API-releases-decided-new-hooks-off
+#[cfg(unix)]
+#[test]
+fn from_v0_13_1_check_tables_finds_the_hosts_directories_as_find_does() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
+    let key = "echo \"[x/rule:why]\"\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.13.1\n";
+    let fixture = Fixture::project("check-tables-host-dirs", config, readme);
+    fixture
+        .write("scripts/check-all.sh", key)
+        .write("scripts/host/.h/check-h.sh", key)
+        .write("other/check-l.sh", key);
+    std::os::unix::fs::symlink(
+        fixture.root().join("other"),
+        fixture.root().join("scripts/host/l"),
+    )
+    .expect("a link");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output)
+            .lines()
+            .map(|line| line.split_once(':').expect("a finding").0)
+            .collect::<Vec<_>>(),
+        ["scripts/host/.h/check-h.sh"],
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+    // Where `scripts/` is itself a link, find reaches no host's directory below it.
+    let linked = Fixture::project("check-tables-scripts-linked", config, readme);
+    linked
+        .write("real/check-all.sh", key)
+        .write("real/host/h/check-h.sh", key);
+    std::os::unix::fs::symlink(linked.root().join("real"), linked.root().join("scripts"))
+        .expect("a link");
+    let output = linked.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0));
+}
+
 /// From v0.12.2 on, `docs/check-lists` names the one-line step in its message of a script no list
 /// runs, as the bash does; before, it does not.
 /// Verifies: API-releases-decided-new-hooks-off

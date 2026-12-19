@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::catalogue::{BLOBS, TEMPLATE};
+use crate::host::file_name;
 use crate::rules::{HOOK_PINS, RELEASES};
 use crate::runner::read_list;
 
@@ -1742,20 +1743,9 @@ fn a_tag_nuc_cannot_place_runs_every_check_as_bash() {
     assert!(planned(&sensor, None, Placed::Unplaceable(String::new())).is_ok());
 }
 
-// The kind of a script is told by the name of its file, wherever it lies.
+// A host's sensor is planned as a sensor, told by the name of its file as `src/host.rs` tells it.
 #[test]
-fn a_script_s_kind_is_told_by_the_name_of_its_file() {
-    assert!(is_self_test("scripts/host/github/test-check-github.sh"));
-    assert!(!is_self_test("scripts/host/test/check-x.sh"));
-    assert_eq!(
-        tested("scripts/host/github/test-check-github.sh").as_deref(),
-        Some("scripts/host/github/check-github.sh")
-    );
-    assert_eq!(
-        tested("scripts/test-check-docs.sh").as_deref(),
-        Some("scripts/check-docs.sh")
-    );
-    assert_eq!(tested("scripts/check-docs.sh"), None);
+fn a_host_s_sensor_is_planned_as_a_sensor() {
     let mut host = read_list(b"run \"S\" scripts/sensor-x.sh\n").expect("readable");
     host[0].script = "scripts/host/github/sensor-action-refs.sh".to_owned();
     let plan = super::plan(&TEMPLATE, &host, None, &Placed::At(newest()), &Blobs::new());

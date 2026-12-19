@@ -106,9 +106,9 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         .iter()
         .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
     // Changed mode skips only a self-test run as bash: where none is, it reads no change.
-    let self_test_as_bash = plan
-        .iter()
-        .any(|check| matches!(&check.how, How::Bash { script, .. } if gate::is_self_test(script)));
+    let self_test_as_bash = plan.iter().any(
+        |check| matches!(&check.how, How::Bash { script, .. } if crate::host::is_self_test(script)),
+    );
     let changed = if changed_mode && self_test_as_bash {
         changed(&root)?
     } else {

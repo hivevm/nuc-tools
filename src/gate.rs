@@ -12,6 +12,7 @@ use crate::bash;
 use crate::catalogue::{self, Blobs, Catalogue, newest};
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
+use crate::host::{is_self_test, tested};
 use crate::placement::{self, Checked, Placed};
 use crate::rules::checks_declared;
 use crate::rules::{self, EARLIEST};
@@ -292,20 +293,6 @@ fn ported(script: &str) -> Option<Port> {
         .map(|(_, port)| *port)
 }
 
-/// The name of the file of `script`, past its last `/`, as the runner's `${script##*/}` takes it.
-fn file_name(script: &str) -> &str {
-    script.rsplit('/').next().unwrap_or(script)
-}
-
-/// The script a self-test `<dir>/test-<name>.sh` tests, `<dir>/<name>.sh` in the same directory
-/// (API-gate-reads-closed-runner-forms §6).
-fn tested(script: &str) -> Option<String> {
-    is_self_test(script).then_some(())?;
-    let dir = &script[..script.len() - file_name(script).len()];
-    let name = file_name(script).strip_prefix("test-")?;
-    Some(format!("{dir}{name}"))
-}
-
 /// The rules of `table` named for a script of `release`, each by the release it reports from: those
 /// from that release or an earlier one, in the table's order. An ID no rule of `nuc` has stays
 /// named, so that `nuc.toml`, which turns no such rule on, sends the script to bash with the ID in
@@ -490,8 +477,7 @@ pub fn plan(
             Check {
                 label: line.label.clone(),
                 how,
-                sensor: file_name(script).starts_with("sensor-")
-                    && script.ends_with(".sh")
+                sensor: crate::host::is_sensor(script)
                     && !line.args.iter().any(|arg| arg == "--require"),
             }
         })
@@ -614,13 +600,6 @@ pub fn unchanged(placed: &Placed) -> &'static str {
     } else {
         UNCHANGED
     }
-}
-
-/// Whether `script` is a self-test, as the runner's `${script##*/}` matches `test-*.sh`, wherever
-/// the file lies (API-gate-reads-closed-runner-forms §6): the one kind of script changed mode may
-/// skip.
-pub fn is_self_test(script: &str) -> bool {
-    file_name(script).starts_with("test-") && script.ends_with(".sh")
 }
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test

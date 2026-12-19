@@ -105,7 +105,12 @@ golden path and the test pattern an agent copies from are named here.
   scripts of a host's subdirectory of `scripts/` the runner finds, by their names and a sensor's
   header, in `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
   `traceability/sensor-tests` and `shell/mode` share there its `held_script`, which scripts of
-  `scripts/` and of a host's subdirectory the template's rules hold alike.
+  `scripts/` and of a host's subdirectory the template's rules hold alike. `src/host.rs` owns the
+  directory `scripts/host/`, the host and the name of a path in it, and the kind of a script by the
+  name of its file, self-test, check, or sensor; the rules, the gate, and the shell ask it. The
+  `Tree` lists the hosts' subdirectories in two functions, since the bash lists them two ways:
+  `host_dirs_globbed` by the glob of `host_scripts`, links followed, and `host_dirs_found` as
+  `find` reaches them for `docs/check-tables`, no link followed.
   `hooks/toml` takes `nuc.toml` as `src/config.rs` read it for the run, not as the bash's subset:
   no `nuc.toml`, a file `nuc` cannot read, one without a minimum, a minimum above the running
   `nuc`, or an unknown rule ID ends the run before it.
