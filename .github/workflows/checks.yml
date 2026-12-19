@@ -367,7 +367,7 @@ jobs:
   # The parity harness (TEST-parity-corpus-from-v0-11, Q-2): the bash checks of each repository of
   # the corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds
   # nuc with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the
-  # processor, and their time on one runner is not measured since the corpus starts at v0.11.0. Each
+  # processor; the header of tests/parity/corpus.toml says how their time is measured. Each
   # entry of the matrix makes one shard of them, one required check run per entry, a contiguous
   # slice of the comparisons of about equal cost by the costs of the corpus; together they report
   # every comparison once. The last shard also runs the parts that read all the template's trees,
@@ -395,9 +395,9 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           # The seconds of the self-test above, which the job of the first shard runs before its
-          # comparisons: the mean of 166 s in run 50506776636 and 219 s in run 50508564424, both of
-          # 2026-12-19. Every shard deals by it.
-          PARITY_FIRST_COST: 192
+          # comparisons: the mean of 166, 219, 177, 180, and 238 s, in the runs WHOLE_COST of the
+          # harness names. Every shard deals by it.
+          PARITY_FIRST_COST: 196
       # The benchmark of Q-5 runs in benchmark.yml on a schedule; its self-test, which no timing
       # decides, runs here with the other tests of the hooks' port.
       - name: Self-test the hook latency benchmark

@@ -27,9 +27,9 @@
 # WHOLE_COST, the seconds of the parts that read all the template's trees at once, the pins of the
 # copied fixture tables, the releases a rule's check changed at, the sensor scenarios, the branch
 # scenarios, the gate scenarios, the hook scenarios, and the replay of the take-ups, which run in
-# the last shard alone,
-# n/n, is appended at the end of the sequence. PARITY_FIRST_COST, the seconds the job of the first
-# shard spends before its comparisons, as CI's on the self-test, stands at its start, 0 by default.
+# the last shard alone, n/n, is appended at the end of the sequence. PARITY_FIRST_COST, the
+# seconds the job of the first shard spends before its comparisons, as CI's on the self-test,
+# stands at its start, 0 by default.
 # The deal reads the corpus and the variants alone, so that every shard deals the same, a tree it
 # refuses or cannot fetch included. A slice that starts inside a tree also compares that tree as
 # pinned, since its variants are measured against it, but reports that comparison only where it is
@@ -656,11 +656,11 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 [[ "$jobs_max" =~ ^[1-9][0-9]*$ ]] || die "PARITY_JOBS is '$jobs_max', not a number of jobs"
 # The seconds the parts that read all the template's trees at once take, which the last shard
 # alone runs, appended at the end of the sequence: PARITY_WHOLE_COST, or WHOLE_COST. Measured on
-# 2026-12-19 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds: the
-# pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups took 302 s in
-# run 50506776636 and 445 s in run 50508564424, the same work on two runners. The figure is the
-# mean.
-WHOLE_COST=374
+# 2026-12-19 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds, the
+# pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups: 302, 445,
+# 286, 408, and 510 s in the runs 50506776636, 50508564424, 50514948513, 50516711735, and
+# 50516728292. The figure is the mean.
+WHOLE_COST=390
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 # The seconds the job of the first shard spends before its comparisons, on other work of its own.
