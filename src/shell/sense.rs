@@ -9,8 +9,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::catalogue;
 use crate::config;
-use crate::gate;
 use crate::sense::{
     self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
     release_notes, review_binding, revision_due, rule_load, tests_kept, work_measures,
@@ -1922,13 +1922,15 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
     let script = rule_load::BINDING_SCRIPT;
     // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
-    let names: Vec<String> = gate::template_files(release, script)
+    let names: Vec<String> = catalogue::TEMPLATE
+        .files(release, script)
         .unwrap_or_default()
         .into_iter()
         .map(|(file, _)| file)
         .collect();
-    let blobs = super::gate::hashed(tree, &names);
-    gate::the_template_s(gate::BLOBS, release, script, &blobs)
+    let blobs = tree.blobs_of(&names);
+    catalogue::TEMPLATE
+        .the_template_s(release, script, &blobs)
         .map_err(|why| rule_load::blob_refused(&why))?;
     let refused = |message: String| Refusal {
         sensor: rule_load::SENSOR.name,

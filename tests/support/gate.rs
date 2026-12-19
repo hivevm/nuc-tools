@@ -60,7 +60,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             "README.md",
             &format!(
                 "# Fixture\n\n## Template\n\n- **Template release:** v{}\n",
-                nuc::gate::newest()
+                nuc::catalogue::newest()
             ),
         )
         .write(
@@ -98,7 +98,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             ),
         )
         ;
-    template_script(&fixture, "scripts/check-docs.sh", nuc::gate::newest());
+    template_script(&fixture, "scripts/check-docs.sh", nuc::catalogue::newest());
     stub(&fixture, "test-check-docs");
     // The table `docs/check-tables` asks of a check with rule keys, named by its self-test.
     let test = fixture.root().join("scripts/test-check-docs.sh");
@@ -119,7 +119,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
 /// so that no rule reads it as a file of the tree: it cites the template's ADRs and sections,
 /// which the fixture lacks, while `nuc gate` hashes it all the same.
 pub fn template_script(fixture: &Fixture, script: &str, release: nuc::config::Version) -> bool {
-    let Some(files) = nuc::gate::template_files(release, script) else {
+    let Some(files) = nuc::catalogue::TEMPLATE.files(release, script) else {
         return false;
     };
     for (file, blob) in files {
@@ -322,7 +322,7 @@ pub fn runner_tree(name: &str, failing: &str) -> Fixture {
         fixture.write(path, &runner_copy(copy));
     }
     let runner = runner_copy("check-all.v0-13-2");
-    let list = nuc::gate::read_list(runner.as_bytes()).expect("the template's runner is read");
+    let list = nuc::runner::read_list(runner.as_bytes()).expect("the template's runner is read");
     for line in &list {
         arg_stub(&fixture, &line.script, "", u8::from(line.script == failing));
     }

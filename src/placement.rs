@@ -30,10 +30,10 @@ pub enum Placed {
 }
 
 /// The newest release `nuc` knows, the newest of the blob list `src/gate.blobs`, as
-/// `gate::newest` reads it: where a command places a tree of `unreleased`, and one whose README
-/// names no release it can place.
+/// `catalogue::newest` reads it: where a command places a tree of `unreleased`, and one whose
+/// README names no release it can place.
 pub fn newest() -> Version {
-    crate::gate::newest()
+    crate::catalogue::newest()
 }
 
 /// The form of a README, by its text; none where there is no README.

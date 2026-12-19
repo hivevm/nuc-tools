@@ -5,6 +5,7 @@ pub mod adr;
 pub mod bash;
 pub mod branch;
 pub mod budget;
+pub mod catalogue;
 pub mod check_lists;
 pub mod config;
 pub mod devcontainer;
@@ -21,6 +22,7 @@ pub mod measure;
 pub mod pin;
 pub mod placement;
 pub mod rules;
+pub mod runner;
 pub mod sense;
 pub mod shell;
 #[cfg(test)]

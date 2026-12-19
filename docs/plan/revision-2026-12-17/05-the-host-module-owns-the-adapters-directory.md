@@ -6,8 +6,8 @@
 rules share. The directory of the hosts' adapters and the kind of a script are still read in other
 places:
 
-- the literal `scripts/host/` and its parsing stand outside `src/host.rs` in `gate::with_hosts`
-  (`src/gate.rs`), `host_script_at` of `src/rules/github_check_lists.rs`, `is_read` of
+- the literal `scripts/host/` and its parsing stand outside `src/host.rs` in `runner::with_hosts`
+  (`src/runner.rs`), `host_script_at` of `src/rules/github_check_lists.rs`, `is_read` of
   `src/rules/docs_opens_no_issue.rs`, and two walks of `Tree` in `src/shell/tree.rs`, one for the
   gate's host scripts and one for the check tables;
 - the kind of a script by the name of its file, self-test or sensor, stands in `host::named` and
@@ -31,8 +31,9 @@ Evidence, from the reviews and hand-offs of `nuc-v0-13`:
 ## Acceptance criteria
 
 - [ ] Given the source after the change, when a reader searches the code of `src/` outside the
-  tests for the literal `scripts/host/`, then it stands only in `src/host.rs` and in the table of
-  the gate's ported scripts.
+  tests for the literal `scripts/host/`, then it stands only in `src/host.rs`, in the table of
+  the gate's ported scripts, and in the template's line of the host loop that `src/runner.rs`
+  matches byte for byte (`LOOP`).
 - [ ] Given `gate::is_self_test` and `gate::tested`, when the change lands, then they ask
   `src/host.rs`, or they are gone.
 - [ ] Given `src/shell/tree.rs`, when it lists the hosts' subdirectories, then one function does
@@ -43,7 +44,7 @@ Evidence, from the reviews and hand-offs of `nuc-v0-13`:
 
 ## Read first
 
-- Touches: `src/host.rs`, `src/gate.rs`, `src/shell/tree.rs`, `src/shell/gate.rs`,
+- Touches: `src/host.rs`, `src/runner.rs`, `src/gate.rs`, `src/shell/tree.rs`, `src/shell/gate.rs`,
   `src/rules/github_check_lists.rs`, `src/rules/docs_opens_no_issue.rs`, `src/branch/ready.rs`,
   `docs/ARCHITECTURE.md` (*Rules*, *Gate*), `tests/functional_core.guarded` where a walk moves
 - API-gate-reads-closed-runner-forms, ARCH-rules-hooks-plans-with-findings,

@@ -9,9 +9,9 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config::{self, Version};
-use crate::gate;
 use crate::hook::{self, Answer, HookRule};
 use crate::placement::{self, Placed};
+use crate::runner;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -94,7 +94,7 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
 /// repository (Q-12): none where the runner is no file, as `-f` finds it; why where it cannot be
 /// read, one that resolves outside the repository included.
 fn runner(root: &Path) -> Result<Option<Vec<u8>>, String> {
-    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(gate::RUNNER));
+    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(runner::RUNNER));
     if !tree.is_file_inside(&path)? {
         return Ok(None);
     }

@@ -275,8 +275,8 @@ golden path and the test pattern an agent copies from are named here.
   reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
-  sensor or a library of it is not the template's by the blobs `gate::template_files` reads from
-  `src/gate.blobs`
+  sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, the list
+  `src/gate.blobs`, which it asks as `nuc gate` does and through no function of the gate
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)). The template's
   sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)).
@@ -326,8 +326,16 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)): its list, the
-  `run` lines of `scripts/check-all.sh` read by `gate::read_runner` through
+  ([API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)): its plan and
+  its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
+  with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
+  `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
+  `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the list
+  `src/gate.blobs`, a `catalogue::Catalogue` value that a test builds from a list of its own, and
+  `catalogue::host_blobs` of `src/gate.host.blobs`. `gate::plan` takes the catalogue it compares
+  with, and the rule-load sensor compares with `catalogue::TEMPLATE`, each file hashed by
+  `Tree::blobs_of`. The list, the `run` lines of `scripts/check-all.sh` read by
+  `runner::read_runner` through
   `check_lists::run_line`, the reading of the rules `docs/check-lists` and `github/check-lists`,
   as a closed set of forms, a line the bash would run otherwise than so read refused as not decided.
   The three words of the range arrays pass no argument, where the runner holds the template's lines
@@ -339,7 +347,7 @@ golden path and the test pattern an agent copies from are named here.
   `shopt`, `GLOBIGNORE`, or `GLOBSORT`, and the loop is not decided where the environment sets
   `BASHOPTS` or `GLOBSORT`. `shell::gate`
   finds the host scripts in the working tree through the `Tree`, as `host_scripts` does, a link
-  outside the repository refused, and `gate::with_hosts` puts them at the loop's place. Which of
+  outside the repository refused, and `runner::with_hosts` puts them at the loop's place. Which of
   them the loop finds, by its name and a sensor's header, is `src/host.rs`, the readings of
   `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table

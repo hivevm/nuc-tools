@@ -7283,7 +7283,7 @@ fn gate_release(release: &str) -> nuc::config::Version {
     release
         .strip_prefix('v')
         .and_then(nuc::config::Version::parse)
-        .unwrap_or_else(nuc::gate::newest)
+        .unwrap_or_else(nuc::catalogue::newest)
 }
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
@@ -7315,7 +7315,7 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
         assert_eq!(copy_name(&script), name);
         assert_eq!(
             Some(stdout(&output).trim()),
-            nuc::gate::template_blob(release, &script),
+            nuc::catalogue::TEMPLATE.blob(release, &script),
             "tests/gate/{file} is not the blob nuc carries for {script} of v{release}"
         );
     }
@@ -7753,7 +7753,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
-        if !ports_at(*port, nuc::gate::newest()) || script.starts_with("scripts/host/") {
+        if !ports_at(*port, nuc::catalogue::newest()) || script.starts_with("scripts/host/") {
             continue;
         }
         let name = script
@@ -7791,7 +7791,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let newest = format!("v{}", nuc::gate::newest());
+    let newest = format!("v{}", nuc::catalogue::newest());
     let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
@@ -8105,7 +8105,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         }
         std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
         // Without a README, the tree's scripts compare with the newest release's.
-        template_script(&fixture, script, nuc::gate::newest());
+        template_script(&fixture, script, nuc::catalogue::newest());
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         if line.contains("check-traceability") {
@@ -8120,7 +8120,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
                     &format!(
                         "{script} of template release v{}, which the tree carries, is no sensor \
                          nuc ports: the template moved it after v0.13.0",
-                        nuc::gate::newest()
+                        nuc::catalogue::newest()
                     )
                 )),
                 "{line}: {err}"
@@ -9984,7 +9984,7 @@ fn newer_hint(release: &str) -> String {
     format!(
         "README.md names template release {release}, newer than v{}, the newest this nuc knows; a \
          newer nuc may read its runner: {}",
-        nuc::gate::newest(),
+        nuc::catalogue::newest(),
         nuc::config::INSTALL
     )
 }
@@ -10033,7 +10033,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
-    let newest = format!("v{}", nuc::gate::newest());
+    let newest = format!("v{}", nuc::catalogue::newest());
     for release in [newest.as_str(), "unreleased", "README.md a directory"] {
         let fixture = gate_tree(
             &format!("gate-known-release-{}", release.replace(' ', "-")),
@@ -10067,7 +10067,7 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
 fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
-    let newest = format!("v{}", nuc::gate::newest());
+    let newest = format!("v{}", nuc::catalogue::newest());
     let fixture = gate_tree(
         "gate-readme-unreadable",
         &newest,
@@ -10462,7 +10462,7 @@ fn forms_tree(name: &str, runner: &str) -> Fixture {
     let fixture = Fixture::new(name);
     fixture.write("scripts/check-all.sh", runner);
     support::gate::host_library(&fixture);
-    if let Ok(list) = nuc::gate::read_list(runner.as_bytes()) {
+    if let Ok(list) = nuc::runner::read_list(runner.as_bytes()) {
         for line in list {
             support::gate::arg_stub(&fixture, &line.script, "", 0);
         }
@@ -10566,7 +10566,7 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
         Some("1 --require")
     );
     let runner = support::gate::runner_copy("check-all.v0-13-2");
-    let list = nuc::gate::read_list(runner.as_bytes()).expect("read");
+    let list = nuc::runner::read_list(runner.as_bytes()).expect("read");
     let left = [
         "scripts/test-check-all.sh",
         "scripts/test-ready-for-main.sh",
@@ -11448,5 +11448,5 @@ fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
         );
     }
     let host = support::gate::RUNNER_FILES[3].2;
-    assert!(nuc::gate::host_blobs().any(|(_, blob)| blob == host));
+    assert!(nuc::catalogue::host_blobs().any(|(_, blob)| blob == host));
 }

@@ -9,6 +9,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use super::git;
 use crate::adr;
 use crate::bash;
+use crate::catalogue::Blobs;
 use crate::glob;
 use crate::markdown;
 use crate::rules;
@@ -632,6 +633,25 @@ impl Tree {
             Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
         }
         hashed
+    }
+
+    /// The blob of each of `files`, by its path from the root, as git would store the file, or why
+    /// it has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash
+    /// through it.
+    pub(super) fn blobs_of(&self, files: &[String]) -> Blobs {
+        let (present, absent): (Vec<&str>, Vec<&str>) = files
+            .iter()
+            .map(String::as_str)
+            .partition(|file| self.path(file).is_file());
+        let mut blobs: Blobs = absent
+            .into_iter()
+            .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
+            .collect();
+        for (file, blob) in present.iter().zip(self.hash_files(&present)) {
+            let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
+            blobs.insert((*file).to_owned(), blob);
+        }
+        blobs
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as

@@ -22,10 +22,12 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::catalogue::{self, Blobs};
 use crate::config;
 use crate::format::Format;
 use crate::gate::{self, How, Ran, Verdict};
 use crate::placement::{self, Placed};
+use crate::runner::{self, Line, Runner};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
@@ -49,14 +51,16 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&here)?;
     let tree = Tree::new(root.clone())?;
-    let runner = tree.read_bytes(&root.join(gate::RUNNER))?.ok_or_else(|| {
-        format!(
-            "{}: not found — nuc gate has no list of checks to run — not decided",
-            gate::RUNNER
-        )
-    })?;
+    let runner = tree
+        .read_bytes(&root.join(runner::RUNNER))?
+        .ok_or_else(|| {
+            format!(
+                "{}: not found — nuc gate has no list of checks to run — not decided",
+                runner::RUNNER
+            )
+        })?;
     let runner =
-        gate::read_runner(&runner).map_err(|why| gate::unread_list(why, &placed(&tree)))?;
+        runner::read_runner(&runner).map_err(|why| gate::unread_list(why, &placed(&tree)))?;
     let list = with_hosts(&tree, runner)?;
     let Toml {
         turned_on,
@@ -76,6 +80,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     }
     let placed = placed(&tree);
     let mut plan = gate::plan(
+        &catalogue::TEMPLATE,
         &list,
         turned_on.as_deref(),
         &placed,
@@ -432,33 +437,33 @@ fn placed(tree: &Tree) -> Placed {
 }
 
 /// The list of the runner with the host scripts at the place of each host loop, where the runner
-/// has one: only where the environment sets none of `gate::GLOB_ENVIRONMENT` and the loop's
+/// has one: only where the environment sets none of `runner::GLOB_ENVIRONMENT` and the loop's
 /// library is the template's (API-gate-reads-closed-runner-forms §3).
-fn with_hosts(tree: &Tree, runner: gate::Runner) -> Result<Vec<gate::Line>, String> {
+fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
     if runner.hosts.is_empty() {
         return Ok(runner.lines);
     }
-    let set: Vec<&str> = gate::GLOB_ENVIRONMENT
+    let set: Vec<&str> = runner::GLOB_ENVIRONMENT
         .into_iter()
         .filter(|name| env::var_os(name).is_some())
         .collect();
-    gate::glob_environment(&set)?;
+    runner::glob_environment(&set)?;
     host_library(tree)?;
-    Ok(gate::with_hosts(runner, &host_scripts(tree)?))
+    Ok(runner::with_hosts(runner, &host_scripts(tree)?))
 }
 
 /// Whether the tree's library of the host loop is the template's, by its blob, as
-/// `gate::host_library` decides (API-gate-reads-closed-runner-forms §3).
+/// `runner::host_library` decides (API-gate-reads-closed-runner-forms §3).
 fn host_library(tree: &Tree) -> Result<(), String> {
-    let blob = if tree.path(gate::HOST_LIBRARY).is_file() {
-        tree.hash_files(&[gate::HOST_LIBRARY])
+    let blob = if tree.path(runner::HOST_LIBRARY).is_file() {
+        tree.hash_files(&[runner::HOST_LIBRARY])
             .pop()
             .unwrap_or_else(|| Err("git did not hash it".to_owned()))
             .and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()))
     } else {
         Err("it is no file".to_owned())
     };
-    gate::host_library(blob.as_deref().map_err(String::as_str))
+    runner::host_library(blob.as_deref().map_err(String::as_str))
 }
 
 /// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
@@ -478,26 +483,8 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 /// ports and the libraries the template's script of the release the tree is placed at sources,
 /// as git would store the file, or why it has none (API-gate-reads-closed-runner-forms §4). One
 /// `git check-attr` and one `git hash-object` hash them all.
-fn blobs(tree: &Tree, list: &[gate::Line], placed: &Placed) -> gate::Blobs {
-    hashed(tree, &gate::to_hash(list, placed))
-}
-
-/// The blob of each of `files`, by its path from the root, as git would store the file, or why it
-/// has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash through it.
-pub(super) fn hashed(tree: &Tree, files: &[String]) -> gate::Blobs {
-    let (present, absent): (Vec<&str>, Vec<&str>) = files
-        .iter()
-        .map(String::as_str)
-        .partition(|file| tree.path(file).is_file());
-    let mut blobs: gate::Blobs = absent
-        .into_iter()
-        .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
-        .collect();
-    for (file, blob) in present.iter().zip(tree.hash_files(&present)) {
-        let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
-        blobs.insert((*file).to_owned(), blob);
-    }
-    blobs
+fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
+    tree.blobs_of(&gate::to_hash(list, placed))
 }
 
 /// The paths the branch changed, for `--changed`, as the runner reads them: against the merge base

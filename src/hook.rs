@@ -9,7 +9,7 @@
 use crate::branch::ready::is_fixup;
 use crate::config::Version;
 use crate::finding::Finding;
-use crate::gate;
+use crate::runner;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -213,7 +213,7 @@ pub const DOCS_LABEL: &str = "Documentation consistency";
 pub fn lists_docs(runner: Result<Option<&[u8]>, &str>) -> bool {
     match runner {
         Ok(None) => false,
-        Ok(Some(text)) => gate::read_list(text).map_or(true, |list| {
+        Ok(Some(text)) => runner::read_list(text).map_or(true, |list| {
             list.iter().any(|line| line.label == DOCS_LABEL)
         }),
         Err(_) => true,
@@ -818,7 +818,7 @@ mod tests {
             "run \"Documentation consistency\" scripts/check-docs.sh",
             "echo none\n",
         ] {
-            assert!(gate::read_list(text.as_bytes()).is_err(), "{text}");
+            assert!(runner::read_list(text.as_bytes()).is_err(), "{text}");
             assert!(listed(text), "a list nuc gate cannot read: {text}");
         }
         assert!(
