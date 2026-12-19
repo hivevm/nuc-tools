@@ -2,10 +2,10 @@
 //!
 //! `.devcontainer/devcontainer.json` names the template's Debian base image and the Rust Feature,
 //! and neither Compose nor a Feature that brings a container engine (clauses 1 and 4). Each
-//! `cargo install` it runs carries `--locked` and installs each tool at the version the deps job of
-//! `.github/workflows/checks.yml` installs (clause 2). The file allows comments, so full-line `//`
-//! comments are dropped and it is read as text, the way `scripts/check-devcontainer.sh` reads it;
-//! the pin and the lock of every Feature, and the host socket, are that check's
+//! `cargo install` it runs carries `--locked` and installs each tool at the version the job checks
+//! of `.github/workflows/checks.yml` installs (clause 2). The file allows comments, so full-line
+//! `//` comments are dropped and it is read as text, the way `scripts/check-devcontainer.sh` reads
+//! it; the pin and the lock of every Feature, and the host socket, are that check's
 //! (NUC-container-hides-host-daemon).
 
 mod support;
@@ -93,11 +93,11 @@ fn definition_code(definition: &str) -> String {
         .join("\n")
 }
 
-/// The deps job of the workflow, from its `  deps:` line to the next job, without `#` comments.
-fn deps_job(workflow: &str) -> String {
+/// The job checks of the workflow, from its `  checks:` line to the next job, without `#` comments.
+fn checks_job(workflow: &str) -> String {
     let mut lines = workflow
         .lines()
-        .skip_while(|line| without_comment(line, "#", &['"', '\'']).trim_end() != "  deps:");
+        .skip_while(|line| without_comment(line, "#", &['"', '\'']).trim_end() != "  checks:");
     let head = lines.next().into_iter();
     let body = lines.take_while(|line| {
         !(line.starts_with("  ") && !line.starts_with("   ") && line.trim_end().ends_with(':'))
@@ -204,29 +204,28 @@ fn cargo_side<'a>(side: &str, text: &'a str, found: &mut Vec<String>) -> Vec<&'a
 }
 
 /// What breaks clause 2 for the cargo tools, one message each; empty when the container and the
-/// deps job install the same tools, each with `--locked` at one exact version.
+/// job checks install the same tools, each with `--locked` at one exact version.
 fn cargo_violations(definition: &str, workflow: &str) -> Vec<String> {
-    let (code, deps) = (definition_code(definition), deps_job(workflow));
+    let (code, job) = (definition_code(definition), checks_job(workflow));
     let mut found = Vec::new();
-    if deps.is_empty() {
-        found.push("the workflow has no deps job".to_owned());
+    if job.is_empty() {
+        found.push("the workflow has no job checks".to_owned());
     }
     let container = cargo_side("the container", &code, &mut found);
-    let ci = cargo_side("the deps job", &deps, &mut found);
+    let ci = cargo_side("the job checks", &job, &mut found);
     if container.is_empty() {
         found.push("the container installs no cargo tool".to_owned());
     }
     if container != ci {
         found.push(format!(
-            "the container installs {container:?}, the deps job {ci:?}"
+            "the container installs {container:?}, the job checks {ci:?}"
         ));
     }
     found
 }
 
-/// A workflow whose deps job installs the cargo tools the fixture names.
-const WORKFLOW: &str =
-    "  deps:\n    steps:\n      - run: cargo install --locked cargo-deny@1.0.0 cargo-audit@2.0.0\n";
+/// A workflow whose job checks installs the cargo tools the fixture names.
+const WORKFLOW: &str = "  checks:\n    steps:\n      - run: cargo install --locked cargo-deny@1.0.0 cargo-audit@2.0.0\n";
 
 /// The `postCreateCommand` entry of a fixture that installs the cargo tools as `WORKFLOW` does.
 const CARGO_TOOLS: &str = "  \"postCreateCommand\": { \"cargo-tools\": \"cargo install --locked cargo-deny@1.0.0 cargo-audit@2.0.0\" },";
@@ -352,7 +351,7 @@ fn a_cargo_tool_at_another_version_fails() {
     assert_eq!(
         cargo_violations(&definition, WORKFLOW),
         [
-            "the container installs [\"cargo-audit@2.0.1\", \"cargo-deny@1.0.0\"], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [\"cargo-audit@2.0.1\", \"cargo-deny@1.0.0\"], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
@@ -375,7 +374,7 @@ fn a_cargo_tool_ci_does_not_install_fails() {
     assert_eq!(
         cargo_violations(&definition, WORKFLOW),
         [
-            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\", \"cargo-nextest@0.9.0\"], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\", \"cargo-nextest@0.9.0\"], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
@@ -386,18 +385,18 @@ fn no_cargo_tool_fails() {
         cargo_violations(&fixture(""), WORKFLOW),
         [
             "the container installs no cargo tool",
-            "the container installs [], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
 
 #[test]
-fn the_deps_job_without_locked_fails() {
+fn the_checks_job_without_locked_fails() {
     let workflow = WORKFLOW.replace("--locked ", "");
     assert_eq!(
         cargo_violations(&fixture(CARGO_TOOLS), &workflow),
         [
-            "the deps job: 'cargo install cargo-deny@1.0.0 cargo-audit@2.0.0' does not carry --locked"
+            "the job checks: 'cargo install cargo-deny@1.0.0 cargo-audit@2.0.0' does not carry --locked"
         ]
     );
 }
@@ -410,7 +409,7 @@ fn a_version_range_is_not_pinned() {
         cargo_violations(&definition, &workflow),
         [
             "the container: 'cargo-deny@^1.0' is installed at no pinned version",
-            "the deps job: 'cargo-deny@^1.0' is installed at no pinned version"
+            "the job checks: 'cargo-deny@^1.0' is installed at no pinned version"
         ]
     );
 }
@@ -434,22 +433,22 @@ fn a_cargo_install_in_a_comment_of_the_definition_is_no_install() {
         cargo_violations(&definition, WORKFLOW),
         [
             "the container installs no cargo tool",
-            "the container installs [], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
 
 #[test]
-fn a_cargo_install_in_a_comment_of_the_deps_job_is_no_install() {
-    let workflow = "  deps:\n    steps:\n      - uses: example/install@v1 # was: cargo install --locked cargo-deny@1.0.0 cargo-audit@2.0.0\n";
+fn a_cargo_install_in_a_comment_of_the_checks_job_is_no_install() {
+    let workflow = "  checks:\n    steps:\n      - uses: example/install@v1 # was: cargo install --locked cargo-deny@1.0.0 cargo-audit@2.0.0\n";
     assert_eq!(
         cargo_violations(&fixture(CARGO_TOOLS), workflow),
-        ["the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the deps job []"]
+        ["the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the job checks []"]
     );
 }
 
 #[test]
-fn a_cargo_install_of_another_job_is_not_the_deps_job() {
+fn a_cargo_install_of_another_job_is_not_the_job_checks() {
     let workflow = format!(
         "  build:\n    steps:\n      - run: cargo install --locked cargo-audit@2.0.0\n{}  later:\n    steps:\n      - run: cargo install other@1.0.0\n",
         WORKFLOW.replace(" cargo-audit@2.0.0", "")
@@ -457,7 +456,7 @@ fn a_cargo_install_of_another_job_is_not_the_deps_job() {
     assert_eq!(
         cargo_violations(&fixture(CARGO_TOOLS), &workflow),
         [
-            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the deps job [\"cargo-deny@1.0.0\"]"
+            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the job checks [\"cargo-deny@1.0.0\"]"
         ]
     );
 }
@@ -481,7 +480,7 @@ fn an_option_without_a_value_hides_no_crate() {
     assert_eq!(
         cargo_violations(&definition, &workflow),
         [
-            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@9.9.9\"], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@9.9.9\"], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
@@ -495,26 +494,26 @@ fn a_comment_right_after_a_string_is_no_install() {
         cargo_violations(&definition, WORKFLOW),
         [
             "the container installs no cargo tool",
-            "the container installs [], the deps job [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
+            "the container installs [], the job checks [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"]"
         ]
     );
 }
 
 #[test]
-fn a_workflow_without_a_deps_job_fails() {
-    let workflow = WORKFLOW.replace("  deps:", "  audit:");
+fn a_workflow_without_a_checks_job_fails() {
+    let workflow = WORKFLOW.replace("  checks:", "  audit:");
     assert_eq!(
         cargo_violations(&fixture(CARGO_TOOLS), &workflow),
         [
-            "the workflow has no deps job",
-            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the deps job []"
+            "the workflow has no job checks",
+            "the container installs [\"cargo-audit@2.0.0\", \"cargo-deny@1.0.0\"], the job checks []"
         ]
     );
 }
 
 #[test]
-fn a_deps_job_with_a_comment_on_its_line_is_read() {
-    let workflow = WORKFLOW.replace("  deps:", "  deps: # the audit");
+fn a_checks_job_with_a_comment_on_its_line_is_read() {
+    let workflow = WORKFLOW.replace("  checks:", "  checks: # the audit");
     assert_eq!(
         cargo_violations(&fixture(CARGO_TOOLS), &workflow),
         Vec::<String>::new()

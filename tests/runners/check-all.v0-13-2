@@ -3,7 +3,7 @@
 # Runs every consistency check this repository enforces, in one command.
 #
 # AGENTS.md §5 requires these checks to pass before pushing. The host's CI runs this script, once,
-# in one job, with --ci (@host-adapter-adr@ §4); the rule docs/check-lists of check-docs.sh
+# in one job, with --ci (NUC-host-is-an-adapter §4); the rule docs/check-lists of check-docs.sh
 # holds that every script under scripts/ runs here, and the check of the host's adapter holds that
 # each gate job calls it and runs no script itself, and that the required status checks name that
 # job. A script that runs on a human's instruction only is named on an '# On instruction:' line
@@ -11,7 +11,7 @@
 # line.
 # The scripts of a host's adapter are not listed: the runner finds them in each subdirectory of
 # scripts/host/ by their names, and one there that runs on instruction says so in its header
-# (@host-adapter-adr@ §3, scripts/lib/host.sh). The runner names no host.
+# (NUC-host-is-an-adapter §3, scripts/lib/host.sh). The runner names no host.
 #
 # Every check runs even after an earlier one fails, so a single run reports everything that is
 # wrong instead of the first thing. The exit code is what a pre-push decision is made on.
@@ -307,7 +307,7 @@ run "Hooks pin self-test" scripts/test-check-hooks.sh
 run "Hooks pin" scripts/check-hooks.sh
 run "Shell lint self-test" scripts/test-check-shell.sh
 run "Shell lint" scripts/check-shell.sh
-# The adapter of each host (@host-adapter-adr@ §3): every self-test, check, and sensor of a
+# The adapter of each host (NUC-host-is-an-adapter §3): every self-test, check, and sensor of a
 # subdirectory of scripts/host/, found by its name, but a sensor whose header says it runs on
 # instruction. Deleting a host's subdirectory deletes its checks.
 while IFS= read -r script; do

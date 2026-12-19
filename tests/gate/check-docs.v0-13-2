@@ -98,12 +98,12 @@
 #      Check-list agreement (NUC-checks-are-bash §5): check-all.sh runs every script under
 #      scripts/. A script under scripts/ that check-all.sh does not run fails, unless check-all.sh
 #      names it on an '# On instruction:' line. The runner's list holds the scripts it finds in a
-#      subdirectory of scripts/host/ (@host-adapter-adr@ §3); a script there that the runner
+#      subdirectory of scripts/host/ (NUC-host-is-an-adapter §3); a script there that the runner
 #      does not find is exempt where its header says '# On instruction: <why>'. A runner with no
 #      'run' line fails, since then nothing is compared. The host's CI and the required checks are
 #      the adapter's files, and the check of the adapter holds them to the runner, as the rule
 #      github/check-lists of scripts/host/github/check-github.sh does for GitHub
-#      (@host-adapter-adr@ §2).
+#      (NUC-host-is-an-adapter §2).
 #   docs/check-tables
 #      Check cases in a table: every check <dir>/check-<name>.sh but check-all.sh whose text holds
 #      a rule key, '[<area>/<rule>:<reason>]', has a table <dir>/fixtures/check-<name>.txt or
@@ -1084,7 +1084,7 @@ check_check_lists() {  # docs/check-lists
   fi
 
   # The local runner: every 'run <label> <script>' line, and every script of a host's
-  # subdirectory that it finds there by convention (@host-adapter-adr@ §3).
+  # subdirectory that it finds there by convention (NUC-host-is-an-adapter §3).
   local all_scripts=()
   while IFS= read -r line; do
     [[ "$line" =~ ^[[:space:]]*run[[:space:]]+\"[^\"]*\"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh) ]] \

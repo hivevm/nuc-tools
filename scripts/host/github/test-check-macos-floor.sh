@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 #
-# Self-test of scripts/check-macos-floor.sh.
+# Self-test of scripts/host/github/check-macos-floor.sh.
 #
 # Each case builds a fixture under a temporary directory — the floor, the self-test library, a
 # script without a library and one behind the floor, and a workflow with a macOS job that runs the
 # first and a Linux job that runs the second — runs the check against it, and asserts the exit code
 # and, for a failing case, the key and the data of the finding. The cases stand in
-# scripts/fixtures/check-macos-floor.txt, which says its format, so that a port of the check is
-# held to them. The table is read twice, the second time against a copy of the check that rewords
-# its messages.
+# scripts/host/github/fixtures/check-macos-floor.txt, which says its format, so that a port of the
+# check is held to them. The table is read twice, the second time against a copy of the
+# check that rewords its messages.
 #
-# Inputs: scripts/check-macos-floor.sh scripts/lib/ scripts/fixtures/check-macos-floor.txt .github/workflows/ scripts/check-build.sh scripts/test-release.sh
+# Inputs: scripts/host/github/check-macos-floor.sh scripts/lib/ scripts/host/github/fixtures/check-macos-floor.txt .github/workflows/ scripts/check-build.sh scripts/test-release.sh
 #
 # Usage:
-#     scripts/test-check-macos-floor.sh
+#     scripts/host/github/test-check-macos-floor.sh
 # Exit code 0 when every case passes, 1 otherwise.
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
-CHECK="$ROOT/scripts/check-macos-floor.sh"
-TABLE="$ROOT/scripts/fixtures/check-macos-floor.txt"
+# shellcheck source-path=SCRIPTDIR source=../../lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/selftest.sh"
+CHECK="$ROOT/scripts/host/github/check-macos-floor.sh"
+TABLE="$ROOT/scripts/host/github/fixtures/check-macos-floor.txt"
 
 # repo <name> — a fixture that passes the check, printed as its path.
 repo() {
@@ -74,16 +74,16 @@ table_cases table
 
 # --- the key decides, not the wording ------------------------------------------------------
 
-copy="$work/reworded/scripts"
+copy="$work/reworded/scripts/host/github"
 mkdir -p "$copy"
-cp -R "$ROOT/scripts/lib" "$copy/"
+cp -R "$ROOT/scripts/lib" "$work/reworded/scripts/"
 sed -E '/\[macos\//s/ (a|is|no|not|the|of|on) / reworded /g' "$CHECK" > "$copy/check-macos-floor.sh"
 keyed="$(grep -c '\[macos/' "$CHECK")"
 check "a copy of the check rewords each message with a key" \
   test "$keyed" -gt 0 -a "$keyed" -eq "$(grep -c ' reworded .*\[macos/' "$copy/check-macos-floor.sh")"
 CHECK="$copy/check-macos-floor.sh"
 table_cases reworded
-CHECK="$ROOT/scripts/check-macos-floor.sh"
+CHECK="$ROOT/scripts/host/github/check-macos-floor.sh"
 
 # --- arguments -----------------------------------------------------------------------------
 

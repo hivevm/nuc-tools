@@ -2,7 +2,3 @@
 # One entry per line, a path and an identifier separated by a tab: the file may cite that ADR. The
 # entries are grouped by why the identifier stands. An entry that names no citation fails the
 # test, and so does one whose ADR is in force again.
-
-# The pre-commit shim of the released nuc v0.2.2, copied unchanged for tests/hooks.rs, which holds
-# it to its blob: another repository's file, which keeps its references as that release wrote them.
-tests/shims/pre-commit.v0-2-2	API-hook-contract-keyed-shims

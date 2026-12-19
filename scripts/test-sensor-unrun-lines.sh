@@ -221,15 +221,15 @@ check "its run is the failed one" output_has "instrumented test run failed"
 # The line of the first step that runs or installs <needle> in the workflow.
 step_line() { grep -nF -- "$1" "$WORKFLOW" | head -n 1 | cut -d: -f1; }
 installs_before_sensor() {
-  local install verify sensor
+  local install verify runner
   # shellcheck disable=SC2016 # the variable is the workflow's, not the shell's
   install="$(step_line 'install-cargo-llvm-cov.sh "$RUNNER_TEMP')"
   verify="$(step_line 'install-cargo-llvm-cov.sh --verify')"
-  sensor="$(step_line 'scripts/sensor-unrun-lines.sh')"
-  [[ -n "$install" && -n "$verify" && -n "$sensor" ]] \
-    && ((install < verify && verify < sensor))
+  runner="$(step_line 'run: bash scripts/check-all.sh')"
+  [[ -n "$install" && -n "$verify" && -n "$runner" ]] \
+    && ((install < verify && verify < runner))
 }
-check "the sensors job installs and verifies cargo-llvm-cov before the sensor" \
+check "the job installs and verifies cargo-llvm-cov before the runner" \
   installs_before_sensor
 
 summary "Unrun lines sensor self-test"

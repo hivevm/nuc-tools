@@ -2,9 +2,9 @@
 //! Verifies: OPS-rust-behind-scripts-or-declared
 //!
 //! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. Its step in
-//! `.github/workflows/checks.yml` stands in the job `build`, which runs
-//! `bash scripts/check-build.sh`, and runs from the root of the checkout on the pinned toolchain:
-//! neither the step, nor its job, nor the workflow names a `working-directory:` or a
+//! `.github/workflows/checks.yml` stands in the job `checks`, which runs `scripts/check-all.sh` and
+//! through it `scripts/check-build.sh`, and runs from the root of the checkout on the pinned
+//! toolchain: neither the step, nor its job, nor the workflow names a `working-directory:` or a
 //! `RUSTUP_TOOLCHAIN:`. So cargo reads the toolchain `rust-toolchain.toml` pins there. That the
 //! step exists at all is the rule `checks/declared`'s.
 //!
@@ -20,8 +20,8 @@ use std::fs;
 use nuc::config::{self, Version};
 use nuc::rules::checks_declared::{self, Job, Key, Step, Workflow};
 
-const BUILD: &str = "bash scripts/check-build.sh";
-const BUILD_JOB: &str = "build";
+const RUNNER: &str = "bash scripts/check-all.sh ";
+const BUILD_JOB: &str = "checks";
 
 /// Whether one of the keys, or a line below one, moves a step off the root or off the pinned
 /// toolchain.
@@ -51,8 +51,11 @@ fn a_declared_cargo_check_runs_beside_the_build_on_the_pinned_toolchain() {
         .find(|job| job.name == BUILD_JOB)
         .unwrap_or_else(|| panic!("checks.yml has no job '{BUILD_JOB}'"));
     assert!(
-        build.steps.iter().any(|step| step.run() == Some(BUILD)),
-        "the job '{BUILD_JOB}' of checks.yml does not run '{BUILD}'"
+        build
+            .steps
+            .iter()
+            .any(|step| step.run().is_some_and(|run| run.starts_with(RUNNER))),
+        "the job '{BUILD_JOB}' of checks.yml does not run '{RUNNER}'"
     );
     for check in config
         .checks
@@ -95,62 +98,62 @@ fn a_declared_cargo_check_runs_beside_the_build_on_the_pinned_toolchain() {
     }
 }
 
-/// Each case holds the step `run: cargo fmt` of the job `build`, and whether a key of the step,
+/// Each case holds the step `run: cargo fmt` of the job `checks`, and whether a key of the step,
 /// of the job, or of the workflow, or a line below one, moves it.
 #[test]
 fn a_working_directory_or_a_toolchain_on_the_step_its_job_or_the_workflow_moves_it() {
     let step = "    steps:\n      - run: cargo fmt\n";
     for (case, moves) in [
-        (format!("jobs:\n  build:\n{step}"), false),
-        // On another job, a key moves none of the steps of build.
+        (format!("jobs:\n  checks:\n{step}"), false),
+        // On another job, a key moves none of the steps of checks.
         (
             format!(
-                "jobs:\n  build:\n{step}  other:\n    defaults:\n      run:\n        \
+                "jobs:\n  checks:\n{step}  other:\n    defaults:\n      run:\n        \
                  working-directory: x\n    env:\n      RUSTUP_TOOLCHAIN: nightly\n{step}"
             ),
             false,
         ),
         // On the step.
         (
-            format!("jobs:\n  build:\n{step}        working-directory: crates/x\n"),
+            format!("jobs:\n  checks:\n{step}        working-directory: crates/x\n"),
             true,
         ),
         (
-            format!("jobs:\n  build:\n{step}        env:\n          RUSTUP_TOOLCHAIN: nightly\n"),
+            format!("jobs:\n  checks:\n{step}        env:\n          RUSTUP_TOOLCHAIN: nightly\n"),
             true,
         ),
         // On the job: `defaults:` before `steps:`, after it, and after a block list such as
         // `needs:`, whose items are no steps; and `env:`.
         (
             format!(
-                "jobs:\n  build:\n    defaults:\n      run:\n        working-directory: x\n{step}"
+                "jobs:\n  checks:\n    defaults:\n      run:\n        working-directory: x\n{step}"
             ),
             true,
         ),
         (
             format!(
-                "jobs:\n  build:\n{step}    defaults:\n      run:\n        working-directory: x\n"
+                "jobs:\n  checks:\n{step}    defaults:\n      run:\n        working-directory: x\n"
             ),
             true,
         ),
         (
             format!(
-                "jobs:\n  build:\n    needs:\n      - docs\n    defaults:\n      run:\n        \
+                "jobs:\n  checks:\n    needs:\n      - docs\n    defaults:\n      run:\n        \
                  working-directory: x\n{step}"
             ),
             true,
         ),
         (
-            format!("jobs:\n  build:\n    env:\n      RUSTUP_TOOLCHAIN: nightly\n{step}"),
+            format!("jobs:\n  checks:\n    env:\n      RUSTUP_TOOLCHAIN: nightly\n{step}"),
             true,
         ),
         // On the workflow.
         (
-            format!("defaults:\n  run:\n    working-directory: x\njobs:\n  build:\n{step}"),
+            format!("defaults:\n  run:\n    working-directory: x\njobs:\n  checks:\n{step}"),
             true,
         ),
         (
-            format!("env:\n  RUSTUP_TOOLCHAIN: nightly\njobs:\n  build:\n{step}"),
+            format!("env:\n  RUSTUP_TOOLCHAIN: nightly\njobs:\n  checks:\n{step}"),
             true,
         ),
     ] {
@@ -159,9 +162,9 @@ fn a_working_directory_or_a_toolchain_on_the_step_its_job_or_the_workflow_moves_
             .jobs
             .iter()
             .find(|job| job.name == BUILD_JOB)
-            .expect("the case has a job build");
+            .expect("the case has a job checks");
         let [fmt] = &build.steps[..] else {
-            panic!("the job build has one step in: {case}");
+            panic!("the job checks has one step in: {case}");
         };
         assert_eq!(fmt.run(), Some("cargo fmt"), "{case}");
         assert_eq!(moved(&workflow, build, fmt), moves, "{case}");

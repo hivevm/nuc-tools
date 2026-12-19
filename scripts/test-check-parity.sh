@@ -77,16 +77,15 @@
 # whose tag cannot be read, and one without a template tree, and exit 2 on a malformed or missing
 # list of pins. The shard cases cut the comparisons, tree by tree in the order of the corpus, into
 # contiguous slices of about equal cost by the costs of the corpus, a tree without one taking the
-# largest, the last slice ending with the cost of the whole-corpus parts and the first beginning
-# with the cost of what its job runs before; they report in the shards
+# largest, the last slice ending with the cost of the whole-corpus parts; they report in the shards
 # together each comparison and each finding of a tree as pinned once, as one run does, measure a
 # variant against its tree as pinned in a shard that does not report that tree, fail a shard on its
 # own comparisons alone, keep a tree that cannot be fetched in the deal, report an unfit variant in
 # its own shard alone, read a decimal cost, fail a variant whose tree as pinned gave no whole bash
 # output, run the pins, the releases, and the hook scenarios in the last shard alone, and exit 2 on
 # a shard that is not <k>/<n> with 1 <= k <= n, on a cost that is no number of seconds above 0, on
-# two costs in one entry, on a cost of the whole-corpus parts or before the first shard that is
-# none, and on a deal that does not come out whole. No network and no build.
+# two costs in one entry, on a cost of the whole-corpus parts that is none, and on a deal that
+# does not come out whole. No network and no build.
 #
 # The hook cases run the scenarios alone, through '--hooks', on a tree of the template whose bash
 # pre-commit refuses a commit on main, with the reference shim and a stand-in nuc: an agreeing nuc
@@ -261,7 +260,11 @@ for failing in diff ls-files; do
   check "a 'git $failing' that fails runs the comparison on a change to docs/ alone" \
     compares_with_failing_git "$failing" "$half"
 done
-WITH=CI=true check "under CI, a change to docs/ alone runs the comparison" compares "$d"
+# shellcheck disable=SC2317,SC2329 # run through check
+leaves_to_shards() { [[ "$(local_run "$@" 2>&1)" == "Parity: skipped — CI compares the corpus in shards"* ]]; }
+WITH=CI=true check "under CI, the run without options leaves the comparison to the shards" leaves_to_shards "$d"
+WITH="CI=true PARITY_ALWAYS=1" check "under CI, PARITY_ALWAYS runs the comparison" compares "$d"
+WITH=CI=true check "under CI, an option runs the comparison" compares "$d" --no-hooks
 WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison on a change to docs/ alone" compares "$d"
 check "an option, as CI's --shard, runs the comparison on a change to docs/ alone" compares "$d" --no-hooks
 git -C "$d" switch -q main
@@ -854,13 +857,14 @@ cp -R "$ROOT/scripts/lib" "$gt/scripts/lib"
   sed '/^run "/,$d' "$ROOT/scripts/check-all.sh"
   printf '%s\n' 'run "Docs self-test" scripts/test-check-docs.sh' 'run "Docs" scripts/check-docs.sh' \
     'run "Lint" scripts/check-shell.sh'
-  sed -n '/^wait$/,$p' "$ROOT/scripts/check-all.sh"
+  sed -n '/^# The rest, in the order of the list/,$p' "$ROOT/scripts/check-all.sh"
 } > "$gt/scripts/check-all.sh"
 for s in test-check-docs check-docs check-shell; do
   printf '#!/usr/bin/env bash\n#\n# %s of the fixture.\n# Inputs: scripts/%s.sh\n\necho "it ran"\nexit 1\n' \
     "$s" "${s#test-}" > "$gt/scripts/$s.sh"
 done
-printf '# Tree\n\n- **Template release:** v0.12.0\n' > "$gt/README.md"
+# The release this repository's runner is of, whose words for a skipped check are read.
+{ echo '# Tree'; echo; grep -E '^- \*\*Template release:\*\*' "$ROOT/README.md"; } > "$gt/README.md"
 git -C "$gt" init -q -b main
 git -C "$gt" add -A
 git -C "$gt" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tree
@@ -1288,6 +1292,8 @@ printf '%s\n' '#!/usr/bin/env bash' 'bash "$(dirname "${BASH_SOURCE[0]}")/../../
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' 'B="$(dirname "${BASH_SOURCE[0]}")/sourcing.sh"' \
   'x="$(env -i LC_ALL=C bash "$B")"' > "$src/scripts/runner-env.sh"
+mkdir -p "$src/scripts/host/gh/fixtures"
+echo 'a host table' > "$src/scripts/host/gh/fixtures/h.txt"
 # Lines that run bash in forms the harness cannot read, each in a script of its own.
 n=0
 # shellcheck disable=SC2016
@@ -1316,6 +1322,13 @@ expect fail "a pin the template's tag does not bear out" "t.txt is not the blob 
 expect fail "a pin whose tag cannot be read" "the tag v9.9.8 cannot be read" pinned "$work/blobs-no-tag" "$tables"
 expect fail "a pin without a tree of the template in the corpus" "no tree of the template in the corpus" \
   pinned "$work/blobs-good" "$c"
+# A host adapter's table is pinned by its path under scripts/, in this list alone.
+printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/fixtures/h.txt)" > "$work/blobs-host"
+printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/blobs-host-other"
+printf 'v9.9.9 %s host/gh/check-run.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/check-run.sh)" > "$work/blobs-host-outside"
+expect pass "a pin of a host's table the template's tag bears out" "" pinned "$work/blobs-host" "$tables"
+expect fail "a pin of a host's table the template's tag does not bear out" \
+  "h.txt is not the blob v9.9.9 holds at scripts/host/gh/fixtures/h.txt" pinned "$work/blobs-host-other" "$tables"
 # The pins of the tables of the scripts nuc gate passes (API-gate-reads-closed-runner-forms), read
 # from the same tag at scripts/fixtures/.
 # passed <blobs> <corpus> — the harness on the corpus, the pins of those tables those of the file.
@@ -1490,6 +1503,8 @@ expect fail "a number of jobs that is none is refused" "PARITY_JOBS is 'many'" \
 # exits_two <command...> — whether the command exits 2, as a malformed input does.
 # shellcheck disable=SC2317,SC2329 # run through check
 exits_two() { "$@" > /dev/null 2>&1; (($? == 2)); }
+check "a pin of a host's file outside its fixtures/ exits 2" exits_two pinned "$work/blobs-host-outside" "$tables"
+check "a host's table in another list of pins exits 2" exits_two passed "$work/blobs-host" "$tables"
 
 # A shard makes a contiguous slice of the comparisons, each tree as pinned and each variant one,
 # tree by tree in the order of the corpus, the slices of about equal cost by the costs of the
@@ -1612,18 +1627,6 @@ check "with a cost of 2 for the whole-corpus parts the last slice holds 2" \
 check "with the default cost the last shard compares none of three cheap trees" \
   lists "$work/whole-default-2-2"
 check "with the default cost the first shard compares all of them" lines_are "$work/whole-default-1-2" 6
-# The first slice begins with the seconds its job spends before its comparisons: at 2, the six
-# comparisons of cost 1 cut 2 to 4 instead of 3 to 3.
-for sh in 1/2 2/2; do
-  PARITY_FIRST_COST=2 PARITY_WHOLE_COST=0 slice "$work/first-2-${sh/\//-}" "$sh" "$uniform"
-done
-check "with a cost of 2 before the first shard's comparisons the first slice holds 2" \
-  lists "$work/first-2-1-2" agree 'agree, variant deleted'
-check "with a cost of 2 before the first shard's comparisons the last slice holds the other 4" \
-  lines_are "$work/first-2-2-2" 4
-check "a cost before the first shard's comparisons that is none exits 2, as a malformed input does" \
-  exits_two env PARITY_FIRST_COST=x PARITY_TABLE="$work/one-rule.tsv" bash "$HARNESS" --no-hooks \
-    --shard 1/2 --corpus "$uniform" --cache "$work/cache" --nuc "$(reactive_nuc)" --variants "$DEFAULT"
 # A tree the harness cannot fetch stays in the deal, so that it shifts no slice: on agree, gone,
 # agree-too of cost 1, one variant each, three shards take a tree each, 2/3 gone and nothing else;
 # every shard reports the failed fetch.

@@ -21,7 +21,7 @@
 # scripts/check-all.sh runs it, locally and in CI; it reads git only. It reports and never fails.
 # scripts/test-sensor-release-notes.sh runs it on fixture repositories.
 #
-# Bash + coreutils + git + grep + sed + awk; no host CLI (@host-adapter-adr@ §1). Usage:
+# Bash + coreutils + git + grep + sed + awk; no host CLI (NUC-host-is-an-adapter §1). Usage:
 #     scripts/sensor-release-notes.sh [--root <dir>] [--since <tag>]
 # The root defaults to this repository. The merges read are those in <tag>..HEAD; the tag
 # defaults to the tag v* of the highest version reachable from HEAD; without one, it reports

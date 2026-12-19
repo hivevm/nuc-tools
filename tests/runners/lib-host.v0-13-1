@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The scripts of a host's adapter that the check runner finds by convention
-# (@host-adapter-adr@ §3). Sourced by scripts/check-all.sh, which runs them, by
+# (NUC-host-is-an-adapter §3). Sourced by scripts/check-all.sh, which runs them, by
 # scripts/check-docs.sh, whose rule docs/check-lists counts them, by scripts/check-shell.sh and
 # scripts/check-traceability.sh, which hold its scripts as the core's, and by a host's check, as the
 # rule github/check-lists of the GitHub adapter counts them. None of the core names a host.

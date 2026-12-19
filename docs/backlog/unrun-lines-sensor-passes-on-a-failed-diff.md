@@ -10,7 +10,7 @@ exits 0, though the change adds a line. With `--lcov` it says that no added line
 object would read the same way. A write of the list that fails, as on a full volume, is not
 checked either.
 
-`scripts/check-all.sh` and the `sensors` job run this sensor, so the run passes on a change nothing
+`scripts/check-all.sh` runs this sensor, so the run passes on a change nothing
 decided, which Q-1 of `docs/SPECIFICATION.md` forbids.
 
 The fix: end with exit 2 and the cause where the diff, the list of the files git does not track yet,

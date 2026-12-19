@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Boundary check between the core and the host (@host-adapter-adr@ §5).
+# Boundary check between the core and the host (NUC-host-is-an-adapter §5).
 #
 # Reads the core scripts: each scripts/*.sh, each file of scripts/lib/, each file of .githooks/,
 # and each script *.sh under .agents/skills/. It reads no self-test test-*.sh and no fixture
@@ -23,7 +23,7 @@
 #            that publishes in a comment, which is not read.
 #
 # No line is exempt: a line that must call the host or read its files belongs in the host's
-# subdirectory of scripts/host/ (@host-adapter-adr@ §2). The cases stand in
+# subdirectory of scripts/host/ (NUC-host-is-an-adapter §2). The cases stand in
 # scripts/fixtures/check-boundary.txt.
 #
 # Pure bash + coreutils. Usage:
@@ -78,8 +78,8 @@ while IFS= read -r rel; do
     [[ "$code" == *"$adapter/"* ]] && reasons+=(adapter)
     for reason in "${reasons[@]}"; do
       case "$reason" in
-        cli) add_error "$rel:$n: calls gh, the host's CLI — a core script needs no host; the call belongs in the host's subdirectory of scripts/host/ (@host-adapter-adr@ §5) [boundary/core:cli]" ;;
-        adapter) add_error "$rel:$n: names the adapter's directory $adapter/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ (@host-adapter-adr@ §5) [boundary/core:adapter]" ;;
+        cli) add_error "$rel:$n: calls gh, the host's CLI — a core script needs no host; the call belongs in the host's subdirectory of scripts/host/ (NUC-host-is-an-adapter §5) [boundary/core:cli]" ;;
+        adapter) add_error "$rel:$n: names the adapter's directory $adapter/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ (NUC-host-is-an-adapter §5) [boundary/core:adapter]" ;;
       esac
     done
   done < <(grep -nF -e gh -e "$adapter/" "$ROOT/$rel")

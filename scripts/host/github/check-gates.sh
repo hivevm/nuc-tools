@@ -6,9 +6,9 @@
 # run the 'nuc' built from the change they judge. The checks stay the template's bash, and the
 # hooks run a released 'nuc' that CI installs from the checksums committed under release/gate/.
 # This check reads the gates and what they run — scripts/check-all.sh, every hook under .githooks/,
-# .github/workflows/checks.yml, every script under scripts/, and release/install-nuc.sh — and fails
-# on each line that would run a build of the working tree (clause 5) or 'nuc' outside the hooks
-# (clause 2):
+# the workflows whose jobs gate a merge, checks.yml and parity-and-platforms.yml under
+# .github/workflows/, every script under scripts/, and release/install-nuc.sh — and fails on each
+# line that would run a build of the working tree (clause 5) or 'nuc' outside the hooks (clause 2):
 #
 #   1. 'cargo run', or its alias 'cargo r', which builds and runs the working tree.
 #   2. 'cargo install' with '--path', which installs it.
@@ -22,14 +22,15 @@
 #
 # It also fails where CI would run a hook on a 'nuc' it did not install (clause 3):
 #
-#   5. A job of checks.yml that runs scripts/test-git-hooks.sh, scripts/test-ready-for-main.sh, or
-#      scripts/test-normalize-remap.sh, each of which runs a hook, without a step before it that
-#      runs 'release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'.
+#   5. A job of these workflows that runs scripts/check-all.sh, or one of the self-tests it runs
+#      that run a hook, scripts/test-git-hooks.sh, scripts/test-ready-for-main.sh, and
+#      scripts/test-normalize-remap.sh, without a step before it that runs
+#      'release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'.
 #   6. A nuc.toml whose minimum is newer than release/gate/VERSION, or a nuc.toml without that file.
 #
 # And where the Dev Container would install a 'nuc' its shims refuse (clause 4; NUC-hooks-run-nuc
 # §5). The keys of these findings end their messages, and their cases stand in
-# scripts/fixtures/check-gates.txt:
+# scripts/host/github/fixtures/check-gates.txt:
 #
 #   7. A .devcontainer/devcontainer.json that names the Feature ghcr.io/hivevm/features/nuc, on any
 #      tag or by a digest '@sha256:...', while .devcontainer/devcontainer-lock.json has no entry for
@@ -55,30 +56,30 @@
 # command assembled from variables is not seen; that is review.
 #
 # Pure bash + coreutils/grep. Usage:
-#     scripts/check-gates.sh [--root <dir>]
-# The root defaults to this repository; scripts/test-check-gates.sh passes fixtures.
+#     scripts/host/github/check-gates.sh [--root <dir>]
+# The root defaults to this repository; scripts/host/github/test-check-gates.sh passes fixtures.
 # Exit code 0 when the check passes, 1 otherwise, 2 when the root does not exist or on an argument
 # it does not read.
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/bash.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/bash.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/bash.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/bash.sh"
 
-# shellcheck source-path=SCRIPTDIR source=lib/check.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/check.sh"
-# shellcheck source-path=SCRIPTDIR source=lib/pin.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/pin.sh"
-# shellcheck source-path=SCRIPTDIR source=lib/root.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/root.sh"
-usage="scripts/check-gates.sh [--root <dir>]"
+# shellcheck source-path=SCRIPTDIR source=../../lib/check.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/check.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/pin.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/pin.sh"
+# shellcheck source-path=SCRIPTDIR source=../../lib/root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/root.sh"
+usage="scripts/host/github/check-gates.sh [--root <dir>]"
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 rest_args "${BASH_SOURCE[0]}" "$usage" 0 "${ARGS[@]}"
 
-NOT_READ=(scripts/check-build.sh scripts/check-parity.sh scripts/check-gates.sh scripts/test-check-gates.sh)
+NOT_READ=(scripts/check-build.sh scripts/check-parity.sh scripts/host/github/check-gates.sh scripts/host/github/test-check-gates.sh)
 
 INSTALL='release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'
-HOOK_TESTS='scripts/test-(git-hooks|ready-for-main|normalize-remap)\.sh'
+HOOK_TESTS='scripts/(check-all|test-(git-hooks|ready-for-main|normalize-remap))\.sh'
 declare -A pinned=()
 while IFS= read -r f; do pinned["$f"]=1; done < <(pinned_files "$ROOT")
 
@@ -88,7 +89,10 @@ gates=()
 shopt -s nullglob
 for hook in "$ROOT/.githooks"/*; do [[ -f "$hook" ]] && gates+=("$hook"); done
 shopt -u nullglob
-[[ -f "$ROOT/.github/workflows/checks.yml" ]] && gates+=("$ROOT/.github/workflows/checks.yml")
+# The workflows whose jobs gate a merge.
+for workflow in checks.yml parity-and-platforms.yml; do
+  [[ -f "$ROOT/.github/workflows/$workflow" ]] && gates+=("$ROOT/.github/workflows/$workflow")
+done
 if [[ -d "$ROOT/scripts" ]]; then
   while IFS= read -r -d '' script; do
     rel="${script#"$ROOT"/}"
@@ -118,8 +122,9 @@ for gate in "${gates[@]}"; do
 done
 
 # Rule 5: a job that runs a self-test that runs a hook installs the released nuc before it.
-workflow="$ROOT/.github/workflows/checks.yml"
-if [[ -f "$workflow" ]]; then
+for name in checks.yml parity-and-platforms.yml; do
+  workflow="$ROOT/.github/workflows/$name"
+  [[ -f "$workflow" ]] || continue
   job="" installed=0
   while IFS= read -r hit; do
     n="${hit%%:*}" text="${hit#*:}"
@@ -128,10 +133,10 @@ if [[ -f "$workflow" ]]; then
     elif [[ "$text" == *"$INSTALL"* ]]; then
       installed=1
     elif [[ -n "$job" && "$text" =~ $HOOK_TESTS ]] && ((!installed)); then
-      add_error ".github/workflows/checks.yml:$n: the job '$job' runs ${BASH_REMATCH[0]}, which runs a hook, without installing the released nuc before it ($INSTALL)"
+      add_error ".github/workflows/$name:$n: the job '$job' runs ${BASH_REMATCH[0]}, which runs a hook, without installing the released nuc before it ($INSTALL)"
     fi
   done < <(grep -nvE '^[[:space:]]*#' "$workflow")
-fi
+done
 
 # older <a> <b> — whether the version a, X.Y.Z, is older than the version b, part by part as
 # numbers.
