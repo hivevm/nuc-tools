@@ -14,7 +14,8 @@ none. Few entries that hold beat many that are skimmed; which go is
   map says, writes in its commit message a line that reads `ADR map:` alone, the map below it.
   `scripts/check-adr-text.sh` reads that line, and fails any other commit that changes an accepted
   ADR beyond its Status and Date lines; the `normalize` skill asks for the map in the body, not for
-  the line.
+  the line. A commit that accepts an ADR and moves the citations of its predecessor is neither: it
+  writes its map below a line that reads `Map:`, so that the check reads the commit.
 - **A rule changes everywhere it is stated** — a change to a rule, a step, or a name searches
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence
