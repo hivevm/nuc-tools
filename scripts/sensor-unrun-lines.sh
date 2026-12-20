@@ -21,10 +21,10 @@
 # does with each fixture. --lcov reads the given lcov report instead of running the suite, for the
 # self-test. Exit code 0 whatever it names, and 2, with the cause and nothing reported, where
 # cargo-llvm-cov is missing, the instrumented run fails, a missing llvm-tools-preview included,
-# rustup lists no llvm-tools where the change adds no line under src/, the report cannot be read
-# or names no file under src/ of the root, a base does not resolve, or an argument is not read
-# (Q-1). A Rust file the change adds that the report does not name is named
-# apart, its lines undecided.
+# rustup lists no llvm-tools where the change adds no line under src/, the change cannot be read
+# to its end, the report cannot be read or names no file under src/ of the root, a base does not
+# resolve, or an argument is not read (Q-1). A Rust file the change adds that the report does not
+# name is named apart, its lines undecided.
 #
 # Self-test: scripts/test-sensor-unrun-lines.sh
 
@@ -57,22 +57,52 @@ base="$CHANGE_BASE"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# The lines the change adds under src/, as '<path>:<line>': those the diff adds to the files git
-# tracks, and every line of a file git does not track yet, which the diff leaves out.
-{
-  git -c core.quotePath=false diff -U0 --no-color --no-ext-diff --no-textconv "$base" -- src \
-    | awk '
-        /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
-        /^@@/      { match($0, /\+[0-9]+/); line = substr($0, RSTART + 1, RLENGTH - 1) + 0; next }
-        /^\+/      { print file ":" line; line++ }
-      '
+# undecided <what> — end with exit 2, naming the cause the step wrote to $tmp/errors.
+undecided() {
+  echo "$name: $1, so no line is decided:" >&2
+  sed 's/^/    /' "$tmp/errors" >&2
+  exit 2
+}
+
+# added_lines — the lines the change adds under src/, as '<path>:<line>': those the diff adds to
+# the files git tracks, and every line of a file git does not track yet, which the diff leaves out.
+# Fails where any part of it could not be read or written. The prefixes and --text leave nothing to
+# the user's configuration or the repository's attributes. The counts of a hunk's header tell its
+# lines from a file's header, which an added line may look like.
+added_lines() {
+  local file
+  git -c core.quotePath=false diff -U0 --text --no-color --no-ext-diff --no-textconv \
+    --src-prefix=a/ --dst-prefix=b/ "$base" -- src > "$tmp/change.diff" || return 1
+  awk '
+    added > 0 && /^\+/  { print file ":" line; line++; added--; next }
+    removed > 0 && /^-/ { removed--; next }
+    /^\+\+\+ "/ {
+      print substr($0, 5) ": a name git quotes, which no report names so" | "cat >&2"
+      failed = 1
+      exit
+    }
+    /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
+    /^@@/ {
+      removed = split(substr($2, 2), from, ",") > 1 ? from[2] : 1
+      added = split(substr($3, 2), to, ",") > 1 ? to[2] : 1
+      line = to[1]
+    }
+    END { exit failed }
+  ' "$tmp/change.diff" || return 1
   git -c core.quotePath=false ls-files -z --others --exclude-standard -- src \
-    | while IFS= read -r -d '' file; do
-        # The name reaches awk by the environment, read and written nowhere else.
-        # shellcheck disable=SC2094
-        FILE="$file" awk '{ print ENVIRON["FILE"] ":" NR }' < "$file"
-      done
-} | sort -u > "$tmp/added"
+    > "$tmp/untracked" 2> "$tmp/unread" || { cat "$tmp/unread" >&2; return 1; }
+  # git only warns of a directory it cannot read, and lists nothing of it.
+  [[ ! -s "$tmp/unread" ]] || { cat "$tmp/unread" >&2; return 1; }
+  while IFS= read -r -d '' file; do
+    # A repository inside this one, a link to a directory, and a link to nothing have no lines.
+    [[ -f "$file" ]] || { echo "$file is no file" >&2; return 1; }
+    # The name reaches awk by the environment, read and written nowhere else.
+    # shellcheck disable=SC2094
+    FILE="$file" awk '{ print ENVIRON["FILE"] ":" NR }' < "$file" || return 1
+  done < "$tmp/untracked"
+}
+{ added_lines > "$tmp/lines" && sort -u "$tmp/lines" > "$tmp/added"; } 2> "$tmp/errors" \
+  || undecided "the change could not be read"
 short_base="$(git rev-parse --short "$base")"
 
 if [[ -z "$lcov" ]]; then
@@ -103,32 +133,41 @@ fi
 # the files under src/ it names at all. The report names a file by its absolute path, which
 # cargo-llvm-cov resolves through symbolic links, so the root is stripped in both its forms; a
 # relative path is read from the root.
-ROOT="$ROOT" PHYSICAL="$(pwd -P)" UNRUN="$tmp/unrun" awk -F'[:,]' '
-  BEGIN { root = ENVIRON["ROOT"] "/"; physical = ENVIRON["PHYSICAL"] "/"; unrun = ENVIRON["UNRUN"] }
-  /^SF:/ {
-    file = substr($0, 4)
-    if (index(file, root) == 1) file = substr(file, length(root) + 1)
-    else if (index(file, physical) == 1) file = substr(file, length(physical) + 1)
-    if (file ~ /^src\//) print file
-  }
-  /^DA:/ && $3 == 0 { print file ":" $2 > unrun }
-' "$lcov" | sort -u > "$tmp/reported"
-touch "$tmp/unrun"
-sort -u -o "$tmp/unrun" "$tmp/unrun"
+{
+  : > "$tmp/unrun.raw" && ROOT="$ROOT" PHYSICAL="$(pwd -P)" UNRUN="$tmp/unrun.raw" awk -F'[:,]' '
+    BEGIN { root = ENVIRON["ROOT"] "/"; physical = ENVIRON["PHYSICAL"] "/"; unrun = ENVIRON["UNRUN"] }
+    /^SF:/ {
+      file = substr($0, 4)
+      if (index(file, root) == 1) file = substr(file, length(root) + 1)
+      else if (index(file, physical) == 1) file = substr(file, length(physical) + 1)
+      if (file ~ /^src\//) print file
+    }
+    /^DA:/ && $3 == 0 { print file ":" $2 > unrun; wrote = 1 }
+    END { if (wrote && close(unrun) != 0) exit 1 }
+  ' "$lcov" > "$tmp/reported.raw" && sort -u "$tmp/reported.raw" > "$tmp/reported" \
+    && sort -u "$tmp/unrun.raw" > "$tmp/unrun"
+} 2> "$tmp/errors" || undecided "the coverage report could not be read"
 # A report that names no file under src/ of this root decided nothing about the change (Q-1).
 if [[ ! -s "$tmp/reported" ]]; then
   echo "$name: the coverage report names no file under src/ of $ROOT, so no line is decided." >&2
   exit 2
 fi
 
-mapfile -t unrun < <(comm -12 "$tmp/added" "$tmp/unrun" | sort -t: -k1,1 -k2,2n)
 # A Rust file the change adds, new since the base, that the report does not name: no module reaches
 # it, or it holds no code the instrumentation counts. Its lines are not decided, and it is named as
 # such. A file the base has already, such as one of module declarations alone, is left out.
+{
+  comm -12 "$tmp/added" "$tmp/unrun" > "$tmp/both" \
+    && sort -t: -k1,1 -k2,2n "$tmp/both" > "$tmp/named" \
+    && sed -n 's/\.rs:[0-9]*$/.rs/p' "$tmp/added" > "$tmp/rust.raw" \
+    && sort -u "$tmp/rust.raw" > "$tmp/rust" \
+    && comm -23 "$tmp/rust" "$tmp/reported" > "$tmp/apart"
+} 2> "$tmp/errors" || undecided "the change could not be set against the report"
+mapfile -t unrun < "$tmp/named"
 unreported=()
 while IFS= read -r file; do
   git cat-file -e "$base:$file" 2>/dev/null || unreported+=("$file")
-done < <(sed 's/:[0-9]*$//' "$tmp/added" | grep '\.rs$' | sort -u | comm -23 - "$tmp/reported")
+done < "$tmp/apart"
 if ((${#unrun[@]} + ${#unreported[@]} == 0)); then
   echo "$name ($short_base..working tree): no line the change adds under src/ is unrun."
   exit 0
