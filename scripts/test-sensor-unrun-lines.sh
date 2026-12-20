@@ -135,6 +135,105 @@ printf 'SF:%s/src/other.rs\nDA:1,1\nend_of_record\n' "$dir" > "$work/modules.lco
 sense "$dir" --lcov "$work/modules.lcov"
 check "a file of the base the report does not name is not named" output_lacks "src/lib.rs"
 
+# A change git cannot read is not decided: a diff that fails, a list of the untracked files that
+# fails or is cut short, and an untracked file that cannot be read. Each change adds an unrun line.
+undecided() {
+  check "$1 exits 2" status_is 2
+  check "$1 says the change could not be read" output_has "the change could not be read"
+  check "$1 does not pass for a change without a line" output_lacks "no line the change adds"
+}
+dir="$(repo failed-diff)"
+change "$dir"
+git -C "${dir:?}" config diff.renames no-such-value
+sense "$dir" --lcov "$(lcov "$dir")"
+undecided "a diff that fails"
+# Settings of the user that write the diff otherwise change nothing.
+dir="$(repo settings)"
+change "$dir"
+git -C "${dir:?}" config diff.noprefix true
+printf '*.rs binary\n' > "$dir/.git/info/attributes"
+sense "$dir" --lcov "$(lcov "$dir")"
+check "a diff without prefixes, or of a file marked binary, names the unrun line" \
+  output_has "  - src/lib.rs:6"
+mkdir -p "$work/failed-list"
+cat > "$work/failed-list/git" <<EOF
+#!/bin/sh
+case " \$* " in *" ls-files "*) echo "fatal: no list" >&2; exit 128 ;; esac
+exec "$(command -v git)" "\$@"
+EOF
+chmod +x "$work/failed-list/git"
+dir="$(repo failed-list)"
+change "$dir"
+fixture "$dir"
+output="$(PATH="$work/failed-list:$PATH" bash "$SENSOR" --root "$dir" --lcov "$(lcov "$dir")" 2>&1)"
+status=$?
+undecided "a list of the untracked files that fails"
+dir="$(repo unreadable)"
+change "$dir"
+printf 'fn c() {}\n' > "$dir/src/new.rs"
+mkdir "$dir/src/closed"
+printf 'fn d() {}\n' > "$dir/src/closed/d.rs"
+chmod 000 "$dir/src/new.rs"
+# Where the user reads it all the same, as root does, the two cases decide nothing.
+if ! cat "$dir/src/new.rs" >/dev/null 2>&1; then
+  sense "$dir" --lcov "$(lcov "$dir")"
+  undecided "an untracked file that cannot be read"
+  rm -f "$dir/src/new.rs"
+  chmod 000 "$dir/src/closed"
+  sense "$dir" --lcov "$(lcov "$dir")"
+  undecided "a directory git cannot list"
+  chmod 755 "$dir/src/closed"
+fi
+
+# limited <KiB> <lcov> — run the sensor where no file may grow past that size. With XFSZ ignored,
+# a write past it fails as it does on a full volume, and kills nothing.
+limited() {
+  fixture "$dir"
+  output="$(trap '' XFSZ; ulimit -f "$1"; bash "$SENSOR" --root "$dir" --lcov "$2" 2>&1)"
+  status=$?
+}
+dir="$(repo failed-write)"
+change "$dir"
+limited 0 "$(lcov "$dir")"
+undecided "a diff that cannot be written"
+dir="$(repo failed-write-of-lines)"
+printf 'fn c() {}\n%.0s' {1..200} > "$dir/src/new.rs"
+limited 1 "$(lcov "$dir")"
+undecided "a list of the added lines that cannot be written"
+# The report's only unrun line the change adds comes last, past what can be written.
+dir="$(repo failed-write-of-report)"
+change "$dir"
+{
+  printf 'SF:%s/src/other.rs\n' "$dir"
+  for ((i = 1; i <= 300; i++)); do echo "DA:$i,0"; done
+  printf 'end_of_record\nSF:%s/src/lib.rs\nDA:6,0\nend_of_record\n' "$dir"
+} > "$work/long.lcov"
+limited 1 "$work/long.lcov"
+check "a list of the unrun lines that cannot be written exits 2" status_is 2
+check "it says the report could not be read" output_has "the coverage report could not be read"
+sense "$dir" --lcov "$work/long.lcov"
+check "the same report names the line where it can be written" output_has "  - src/lib.rs:6"
+
+# An added line that reads like a file's header is a line of its file.
+dir="$(repo header-like)"
+printf '++ b/src/other.rs\nunrun();\n' >> "$dir/src/lib.rs"
+printf 'SF:%s/src/lib.rs\nDA:5,0\nend_of_record\n' "$dir" > "$work/header.lcov"
+sense "$dir" --lcov "$work/header.lcov"
+check "the line after one that reads like a file's header is named" output_has "  - src/lib.rs:5"
+dir="$(repo link-to-directory)"
+change "$dir"
+ln -s ../tests "$dir/src/linked"
+sense "$dir" --lcov "$(lcov "$dir")"
+undecided "an untracked link to a directory"
+check "it names the link" output_has "src/linked is no file"
+# Windows takes no quote in a file's name.
+dir="$(repo quoted)"
+if printf 'fn q() {\n    q();\n}\n' 2>/dev/null > "$dir/src/q\"t.rs"; then
+  git -C "${dir:?}" add -A
+  sense "$dir" --lcov "$(lcov "$dir")"
+  undecided "a tracked file whose name git quotes"
+fi
+
 # Lines named in their numeric order, and a file whose name holds a space.
 dir="$(repo ordered)"
 printf 'fn b() {\n' >> "$dir/src/lib.rs"
