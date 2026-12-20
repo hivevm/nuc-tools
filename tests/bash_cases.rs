@@ -8,7 +8,7 @@
 //! included" of `docs/CONVENTIONS.md` asks. `tests/bash_cases.tsv`, the list kept beside this test,
 //! names each case of such a self-test at the release that brings it, as its `expect` line writes
 //! it, with the rule whose part of the bash it tries, or `-` and the reason no rule of `nuc`
-//! decides it. At v0.14.0, the release of the copies, no self-test of a check `nuc` ports keeps its
+//! decides it. At v0.14.2, the release of the copies, no self-test of a check `nuc` ports keeps its
 //! cases inline: the cases of `scripts/test-check-hooks.sh` of v0.12.0 gave way to its table
 //! `check-hooks.txt` of v0.13.0, so the list and [`SCRIPTS`] are empty. A unit test under `src/`
 //! that copies a case says so in a comment `// bash: <name>`. The test fails on an `expect` line

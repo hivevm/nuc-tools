@@ -18,7 +18,8 @@ pub const RULE: Rule = Rule {
               its lines as 'Lnn' or 'Lnn-Lmm' in any file. Links in fenced code are \
               illustrations, a target with the template's '<CAT>' is a placeholder, and \
               superseded and rejected ADRs describe a tree that no longer exists. From template \
-              release v0.14.0 on, the line after the last one of a file is none.",
+              release v0.14.0 on, the line after the last one of a file is none. From v0.14.2 on, \
+              fenced code is read as Markdown reads it, and a heading inside it has no anchor.",
     reads: &[
         Input::Adr,
         Input::TextFiles,

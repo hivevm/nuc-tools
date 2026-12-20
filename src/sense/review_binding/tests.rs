@@ -486,7 +486,7 @@ fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
     assert!(!listed(&mut corrected(), CORRECTION));
     assert!(listed(&mut corrected(), Version(0, 14, 0)));
     type Change = fn(&mut Fake);
-    let broken: [(&str, Change); 7] = [
+    let broken: [(&str, Change); 8] = [
         ("a project's tree", |f| f.objects.clear()),
         ("a path beside the budget", |f| {
             f.outside
@@ -513,6 +513,15 @@ fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
                 .get_mut(&format!("{MID} scripts/budget.txt"))
                 .expect("the patch");
             patch.push_str("+3 AGENTS.md\n");
+        }),
+        ("an ADR whose name the bash reads as a pattern", |f| {
+            let odd = "docs/adr/NUC-a+b.md";
+            for patch in f.patches.values_mut() {
+                *patch = patch.replace(ADR, odd);
+            }
+            for rev in [format!("{MID}~1"), MID.to_owned()] {
+                f.files.insert((rev, odd.to_owned()), ACCEPTED.to_owned());
+            }
         }),
         ("a line without a count", |f| {
             let patch = f

@@ -139,10 +139,9 @@ golden path and the test pattern an agent copies from are named here.
   stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
-  `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
-  other rules of the record and of `traceability/`, and the shell for their inputs, read the record
-  named by category alone; `docs/prose-width` reads the inactive ADRs by the numbered names, and
-  `docs/adr-identifiers` reads those names only to refuse a numbered file.
+  `src/adr.rs` reads the record named by category, for the rules of the record and of
+  `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
+  the numbered names only to refuse a numbered file.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although

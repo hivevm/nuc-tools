@@ -23,7 +23,8 @@ pub const RULE: Rule = Rule {
               criteria of the specification no test cites yet are listed in the summary as \
               pending work, never as a finding. The ADRs are those named by category, each cited \
               by its name. From template release v0.13.0 on, a marker joins its identifiers by \
-              spaces, commas, or 'and'.",
+              spaces, commas, or 'and'. From v0.14.2 on, the exemption counts in the section \
+              Enforcement alone; before, anywhere after its heading.",
     reads: &[
         Input::Markers,
         Input::Adr,

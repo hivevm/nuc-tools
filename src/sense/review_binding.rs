@@ -721,7 +721,7 @@ fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result
     for path in texts {
         let Some(name) = std::str::from_utf8(path)
             .ok()
-            .filter(|path| path.starts_with("docs/adr/NUC-"))
+            .filter(|path| is_plain_nuc_adr(path))
         else {
             return Ok(false);
         };
@@ -746,6 +746,17 @@ fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result
         }
     }
     Ok(true)
+}
+
+/// Whether the path is a `NUC-` ADR whose name holds letters, digits, `_`, and `-` alone. The bash
+/// puts the name into a pattern, which another byte may keep from matching itself.
+fn is_plain_nuc_adr(path: &str) -> bool {
+    path.strip_prefix("docs/adr/NUC-")
+        .and_then(|rest| rest.strip_suffix(".md"))
+        .is_some_and(|slug| {
+            slug.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        })
 }
 
 /// The path a line of the budget's patch names, `^[-+][0-9]+ <path>$`.

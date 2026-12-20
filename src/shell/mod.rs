@@ -430,8 +430,9 @@ fn placed(root: &Path) -> Result<Placed, String> {
 /// a section sign wherever they stand in the message, since a later release may cite a renamed
 /// ADR. The message is the newest release's. Any other change of wording makes two findings: so
 /// `docs/check-lists`, which words `inline`, `extra`, and `orphan` anew from v0.12.2 on and its
-/// `orphan` again from v0.13.1 on, reports none of them here. The rules `hooks/pin`, `hooks/toml`,
-/// and `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
+/// `orphan` again from v0.13.1 on, reports none of them here, and `traceability/sensor-tests` does
+/// not report its `absent`, worded anew from v0.14.2 on. The rules `hooks/pin`, `hooks/toml`, and
+/// `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()

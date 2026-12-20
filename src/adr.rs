@@ -30,12 +30,6 @@ const NAMED_FIELDS: &[&str] = &[
 /// `template.md`, by name, with their bytes; empty when the directory does not exist.
 pub type Dir = BTreeMap<String, Vec<u8>>;
 
-/// The patterns of an ADR file's name in the numbered record, before template release v0.9.0, as
-/// `find -name` matches them: numbered, and the drafts. No pattern
-/// starts with a wildcard, so the rule of `src/glob.rs` for a leading `.`, bash's, and `find`'s
-/// agree on them.
-pub const NUMBERED_PATTERNS: &[&str] = &["[0-9][0-9][0-9][0-9]-*.md", "draft-*.md"];
-
 /// The pattern of an ADR file's name from template release v0.9.0 on: a letter of ASCII first,
 /// and a hyphen before the `.md` it ends in.
 pub const CATEGORY_PATTERNS: &[&str] = &["[A-Za-z]*-*.md"];
@@ -45,20 +39,6 @@ fn matches_any(patterns: &[&str], name: &str) -> bool {
     patterns
         .iter()
         .any(|pattern| crate::glob::matches(pattern, name) == Some(true))
-}
-
-/// Whether the name is that of an ADR file, as `find -name` matches [`NUMBERED_PATTERNS`], the
-/// `*` empty as well.
-pub fn is_adr_name(name: &str) -> bool {
-    matches_any(NUMBERED_PATTERNS, name)
-}
-
-/// The ADR files of the directory, the numbered ones in order, then the drafts.
-pub fn adr_names(dir: &Dir) -> Vec<&str> {
-    dir.keys()
-        .map(String::as_str)
-        .filter(|name| is_adr_name(name))
-        .collect()
 }
 
 /// Whether the name is that of an ADR file from template release v0.9.0 on, as `find -name`
@@ -400,15 +380,6 @@ fn continues(line: &[u8]) -> bool {
 /// The bytes as text for a message, a byte that is no UTF-8 shown as U+FFFD.
 pub fn show(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
-}
-
-/// The headers of every ADR of the directory, by name, read with the template's needle.
-pub fn headers(dir: &Dir) -> BTreeMap<&str, Header> {
-    let needle = dir.get("template.md").and_then(|t| instruction_needle(t));
-    adr_names(dir)
-        .into_iter()
-        .map(|name| (name, header(&dir[name], needle.as_deref())))
-        .collect()
 }
 
 /// The ADRs of a record named by category, from template release v0.9.0 on, with their headers.
@@ -823,7 +794,6 @@ mod tests {
     }
     #[test]
     fn the_patterns_of_a_name_are_find_s_and_the_listing_s_are_the_sensors() {
-        assert!(is_adr_name("0001-.md") && is_adr_name("draft-.md") && !is_adr_name("001-a.md"));
         assert!(is_category_name("A1-x.md") && !is_category_name("1A-x.md"));
         assert!(!is_category_name("Ab.md") && !is_category_name("Ab-x.mdx"));
         assert!(is_listed_adr(b"docs/adr/Ab-c-d.md"));
@@ -856,33 +826,6 @@ mod tests {
         assert_eq!(after_applies_label(line), b" \t `a`");
         assert_eq!(applies_value(line), b"`a`");
         assert_eq!(applies_value(b"`b`"), b"`b`");
-    }
-
-    #[test]
-    fn adr_names_are_the_numbered_files_then_the_drafts_the_star_empty_too() {
-        let dir: Dir = [
-            "0002-b.md",
-            "0001-a.md",
-            "draft-x.md",
-            "README.md",
-            "template.md",
-            "0003.md",
-            "0004-.md",
-            "draft-.md",
-        ]
-        .into_iter()
-        .map(|n| (n.to_owned(), Vec::new()))
-        .collect();
-        assert_eq!(
-            adr_names(&dir),
-            [
-                "0001-a.md",
-                "0002-b.md",
-                "0004-.md",
-                "draft-.md",
-                "draft-x.md"
-            ]
-        );
     }
 
     #[test]
