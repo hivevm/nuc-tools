@@ -737,7 +737,7 @@ fn the_breakdown_names_the_skills_the_carried_outputs_and_the_first_contexts() {
             r#"{{"type":"user","gitBranch":"b","message":{{"content":[{{"type":"tool_result","tool_use_id":"t-{id}","content":"{CANARY}"}}]}}}}"#
         )
     };
-    let opening = "Base directory for this skill: /CANARY-DIR/review";
+    let opening = "Base directory for this skill: /CANARY-DIR/.claude/skills/review";
     transcripts
         .write(
             "s1.jsonl",

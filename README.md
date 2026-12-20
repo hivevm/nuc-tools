@@ -265,7 +265,10 @@ read. `nuc gate` holds each declared check to it whatever
     reads, since a harness may drop an output without a trace;
   - for each skill, its invocations, the bytes of its files loaded, and the tokens of the requests
     from an invocation to the next one in the same transcript, or to its end; and the tokens
-    before any skill, a subagent's counted in its own transcript.
+    before any skill, a subagent's counted in its own transcript. The bytes are those of the text
+    the harness loads and of files read with its `Read` tool. A file a shell command prints is not
+    among them, so they can be far too low. A skill with `invoked 0` and tokens was invoked
+    outside the selection.
 
   `--finding` prints before it a draft of a template finding in
   the fields of the template's issue form: the README's Template release, the tokens and their four

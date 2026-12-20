@@ -120,6 +120,9 @@ pub enum SkillStep {
 pub struct SkillUse {
     /// The name as `skill_name` gives it.
     pub skill: String,
+    /// The harness's identifier of what it stands in, which a copy of the line in another
+    /// transcript shares; none where it has none.
+    pub id: Option<String>,
     pub step: SkillStep,
     /// The transcript and line it stands at, `<name>:<line>`, for a refusal.
     pub at: String,
@@ -404,8 +407,13 @@ pub fn measure(lines: &Lines, selection: &Selection) -> Result<Option<Measures>,
         let cost = measures.by_skill.entry(skill).or_default();
         cost.usage = cost.usage.add(usage).ok_or_else(overflow)?;
     }
+    let mut counted = BTreeSet::new();
     for used in &lines.skills {
         if selection.takes(&used.branch, used.time.as_deref(), &used.at)? {
+            let invokes = used.step == SkillStep::Invoked;
+            if used.id.is_some() && !counted.insert((&used.id, invokes)) {
+                continue;
+            }
             let cost = measures
                 .by_skill
                 .entry(Some(used.skill.clone()))
@@ -474,7 +482,7 @@ const NAMED: usize = 3;
 /// The breakdown of the measures: each session's own tokens and each subagent's, in the four parts
 /// the harness reports; the context each began with; each tool's calls, output bytes, and bytes
 /// carried; each skill's invocations, file bytes, and tokens, and the tokens before any skill; the
-/// costliest subagents; and the tool outputs that are the largest and those that cost most to carry.
+/// costliest subagents; and the largest tool outputs and those that cost most to carry.
 /// Subagents are named by type and description, as `subagents` gives them by source, skills by
 /// `skill_name`, and nothing else of a transcript is named.
 #[must_use]
@@ -892,6 +900,7 @@ mod tests {
         };
         let skill = |line: u64, name: &str, step: SkillStep| SkillUse {
             skill: name.to_owned(),
+            id: Some(format!("t{line}")),
             step,
             at: format!("t.jsonl:{line}"),
             branch: "b".to_owned(),
@@ -959,6 +968,30 @@ mod tests {
     }
 
     #[test]
+    fn a_skill_whose_lines_stand_in_two_transcripts_counts_once() {
+        let mut lines = worked();
+        // One call invokes a skill and loads it.
+        lines.skills[2].id = Some("t3".to_owned());
+        for mut copy in lines.skills.clone() {
+            copy.source = source("copy", None);
+            lines.skills.push(copy);
+        }
+        let cost = |lines: &Lines| {
+            let measures = measure(lines, &on(&["b"]))
+                .expect("placed")
+                .expect("counted");
+            let a = measures.by_skill[&Some("a".to_owned())];
+            (a.invocations, a.bytes)
+        };
+        assert_eq!(cost(&lines), (1, 7));
+        // Without an identifier no line is known to be a copy.
+        for used in &mut lines.skills {
+            used.id = None;
+        }
+        assert_eq!(cost(&lines), (2, 14));
+    }
+
+    #[test]
     fn an_output_is_carried_by_each_selected_request_up_to_the_next_compaction() {
         let measures = measure(&worked(), &on(&["b"]))
             .expect("placed")
@@ -992,7 +1025,7 @@ mod tests {
     #[test]
     fn the_context_of_a_source_is_what_its_first_request_read() {
         let mut lines = worked();
-        // The first line of the source is on a branch that is not selected, and grows as it streams.
+        // The first line of the source is on a branch not selected, and grows as it streams.
         lines.requests[1].branch = "c".to_owned();
         lines.requests[1].usage.cache_read = 5000;
         let mut later = lines.requests[1].clone();

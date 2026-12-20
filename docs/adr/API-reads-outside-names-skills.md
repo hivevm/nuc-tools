@@ -132,11 +132,12 @@ what it cannot read, and prints numbers and names only.
   - The bytes carried of a tool output: its bytes times the selected requests that follow it up to
     the next compaction. It is an estimate.
   - The tokens by skill: those of the selected requests after an invocation, up to the next one or
-    the transcript's end. A request before any skill counts as that. A subagent's transcript
-    starts without a skill, whatever started it.
+    the transcript's end. A request before any invocation counts under no skill. A subagent's
+    transcript starts without a skill, whatever started it.
 - **The skill's name.** The adapter reads it from three places and keeps the name alone:
   - the input of the call that invokes a skill;
-  - the directory the harness names before the skill's text;
+  - the directory the harness names before the skill's text, where it lies under one whose name
+    ends in `skills`;
   - the path of a file read under `.agents/skills/` or `.claude/skills/`.
 
   A name is 1 to 64 lower-case ASCII letters, digits, `-`, `_`, or `:`. Any other text becomes
@@ -251,7 +252,8 @@ None.
   of the tool `Skill` with the skill in its input's `skill`, and 64 lines with `isMeta` and
   `sourceToolUseID` that carry a skill's text after `Base directory for this skill: `. A line of
   type `system` and subtype `compact_boundary` stands at each compaction. No session there invoked a
-  skill by hand, so how such a line looks is taken from the same form without `sourceToolUseID`.
+  skill by hand. Three such lines in other projects of the maintainer have the same form without
+  `sourceToolUseID`.
 
 - The transcripts of Claude Code in this repository's sessions, read on 2026-11-16. Each line is a
   JSON object; an assistant line carries `requestId`, `gitBranch`, `timestamp`, `sessionId`, and
@@ -282,7 +284,11 @@ None.
   - A skill of a private plugin is named in the breakdown. The human sees it before pasting it, and
     the draft of a finding carries none.
   - The bytes carried are no tokens and no bill. They rank the outputs.
-  - A skill read by a shell command instead of the harness's own tools counts under no skill.
+  - A skill's file read by a shell command counts in no skill's bytes. Agents often read so, and
+    the bytes can be far too low.
+  - What a compaction keeps or loads again is not counted, so the bytes carried are too low there.
+  - A request two transcripts hold counts in the one read first, under the skill invoked there.
+  - A plugin's skill is named without the plugin where the human invoked it.
   - `nuc` reads outside the repository. The structural test holds those reads to three functions
     and two commands.
   - The caller of `nuc sense review-binding` decides which file outside it reads. Its report
