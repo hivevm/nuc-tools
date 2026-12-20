@@ -1,5 +1,5 @@
 //! The counting of `nuc measure`: the tokens a harness's sessions read and wrote, as the Measures
-//! line of a hand-off counts them, and where they went (API-reads-outside-without-repo-links).
+//! line of a hand-off counts them, and where they went (API-reads-outside-names-skills).
 //! Pure: the shell reads the transcripts and hands their bytes over, an adapter per harness turns
 //! them into requests and tool outputs, and the counting knows no harness.
 
@@ -31,6 +31,14 @@ impl Usage {
             .saturating_add(self.cache_read)
             .saturating_add(self.cache_written)
             .saturating_add(self.output)
+    }
+
+    /// What the request read: its context, from the cache or not.
+    #[must_use]
+    pub fn read(self) -> u64 {
+        self.input
+            .saturating_add(self.cache_read)
+            .saturating_add(self.cache_written)
     }
 
     /// Each count the larger of the two: the lines of one request may report it as it streams,
@@ -79,6 +87,8 @@ pub struct Request {
     pub branch: String,
     pub time: Option<String>,
     pub source: Source,
+    /// The number of its line in the transcript, which orders what one source wrote.
+    pub line: u64,
     pub usage: Usage,
 }
 
@@ -92,6 +102,35 @@ pub struct ToolOutput {
     pub branch: String,
     pub time: Option<String>,
     pub source: Source,
+    /// The number of its line in the transcript.
+    pub line: u64,
+}
+
+/// What a line says of a skill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkillStep {
+    /// The skill was invoked: the requests from here on are its.
+    Invoked,
+    /// Bytes of its files came into the context.
+    Loaded(u64),
+}
+
+/// A line that invokes a skill or loads a file of it, by the skill's name, never by its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkillUse {
+    /// The name as `skill_name` gives it.
+    pub skill: String,
+    /// The harness's identifier of what it stands in, which a copy of the line in another
+    /// transcript shares; none where it has none.
+    pub id: Option<String>,
+    pub step: SkillStep,
+    /// The transcript and line it stands at, `<name>:<line>`, for a refusal.
+    pub at: String,
+    pub branch: String,
+    pub time: Option<String>,
+    pub source: Source,
+    /// The number of its line in the transcript.
+    pub line: u64,
 }
 
 /// What an adapter reads out of a transcript.
@@ -99,6 +138,34 @@ pub struct ToolOutput {
 pub struct Lines {
     pub requests: Vec<Request>,
     pub tool_outputs: Vec<ToolOutput>,
+    pub skills: Vec<SkillUse>,
+    /// Where a context was compacted: what stood in it before is read no more as it stood.
+    pub compactions: Vec<(Source, u64)>,
+}
+
+impl Lines {
+    /// What another transcript reports, added.
+    pub fn extend(&mut self, other: Self) {
+        self.requests.extend(other.requests);
+        self.tool_outputs.extend(other.tool_outputs);
+        self.skills.extend(other.skills);
+        self.compactions.extend(other.compactions);
+    }
+}
+
+/// The name of a skill that has none of the form `skill_name` takes.
+pub const UNNAMED: &str = "unknown";
+
+/// The name of a skill as a measure may print it: 1 to 64 lower-case ASCII letters, digits, `-`,
+/// `_`, and `:`, which parts a plugin from its skill. Any other text is `unknown`, since it comes
+/// from a tool's input and might be anything.
+#[must_use]
+pub fn skill_name(text: &str) -> &str {
+    let fits = (1..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_:".contains(&b));
+    if fits { text } else { UNNAMED }
 }
 
 /// A subagent as its harness names it: its type and the description it was started with.
@@ -232,6 +299,40 @@ impl Selection {
     }
 }
 
+/// What the calls of one tool returned, and what their outputs cost while they stayed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ToolCost {
+    pub calls: u64,
+    pub bytes: u64,
+    /// The bytes of each output times the requests that carried it.
+    pub carried: u64,
+}
+
+/// A tool output with the selected requests of its source that follow it up to the next
+/// compaction: each read it again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Carried {
+    pub output: ToolOutput,
+    pub requests: u64,
+}
+
+impl Carried {
+    /// The bytes read again: an estimate, since a harness may drop an output without a trace.
+    #[must_use]
+    pub fn bytes(&self) -> u64 {
+        self.output.size.saturating_mul(self.requests)
+    }
+}
+
+/// What a skill cost: its invocations, the bytes of its files loaded, and the tokens of the
+/// requests from an invocation to the next one in the same transcript, or to its end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SkillCost {
+    pub invocations: u64,
+    pub bytes: u64,
+    pub usage: Usage,
+}
+
 /// What the selected requests and tool outputs read, wrote, and returned.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Measures {
@@ -239,10 +340,14 @@ pub struct Measures {
     pub total: Usage,
     /// The tokens by where they were written: a session's own, and each of its subagents'.
     pub by_source: BTreeMap<Source, Usage>,
-    /// By tool name, its calls and the bytes of their outputs.
-    pub by_tool: BTreeMap<String, (u64, u64)>,
+    /// The tokens the first request of each source read: its context before any work.
+    pub first_context: BTreeMap<Source, u64>,
+    /// By tool name, its calls, the bytes of their outputs, and what carrying them cost.
+    pub by_tool: BTreeMap<String, ToolCost>,
+    /// By skill, what it cost; under none, the requests before any skill.
+    pub by_skill: BTreeMap<Option<String>, SkillCost>,
     /// Each tool output, the largest first.
-    pub outputs: Vec<ToolOutput>,
+    pub outputs: Vec<Carried>,
     /// The branches of the selection that selected a request.
     pub branches: BTreeSet<String>,
 }
@@ -256,16 +361,28 @@ pub struct Measures {
 /// A line the selection cannot place in its time range.
 pub fn measure(lines: &Lines, selection: &Selection) -> Result<Option<Measures>, String> {
     let mut requests: BTreeMap<&str, (&Request, Usage)> = BTreeMap::new();
+    let mut firsts: BTreeMap<&Source, &Request> = BTreeMap::new();
     for request in &lines.requests {
         let entry = requests
             .entry(&request.id)
             .or_insert((request, Usage::default()));
         entry.1 = entry.1.largest(request.usage);
+        let first = firsts.entry(&request.source).or_insert(request);
+        if request.line < first.line {
+            *first = request;
+        }
     }
+    let contexts: BTreeMap<&Source, u64> = firsts
+        .into_iter()
+        .map(|(source, first)| (source, requests[first.id.as_str()].1.read()))
+        .collect();
+    let invoked = by_line(lines.skills.iter().filter_map(|used| {
+        (used.step == SkillStep::Invoked).then_some((&used.source, used.line, &used.skill))
+    }));
     let mut selected = Vec::new();
     for (first, usage) in requests.into_values() {
         if selection.takes(&first.branch, first.time.as_deref(), &first.at)? {
-            selected.push((&first.source, &first.branch, usage));
+            selected.push((first, usage));
         }
     }
     if selected.is_empty() {
@@ -274,33 +391,100 @@ pub fn measure(lines: &Lines, selection: &Selection) -> Result<Option<Measures>,
     let overflow =
         || "the counts of the selection sum past what nuc can count — not decided".to_owned();
     let mut measures = Measures::default();
-    for (source, branch, usage) in selected {
-        measures.branches.insert(branch.clone());
+    for &(first, usage) in &selected {
+        let source = &first.source;
+        measures.branches.insert(first.branch.clone());
         measures.total = measures.total.add(usage).ok_or_else(overflow)?;
         let entry = measures.by_source.entry(source.clone()).or_default();
         *entry = entry.add(usage).ok_or_else(overflow)?;
+        measures
+            .first_context
+            .insert(source.clone(), contexts[source]);
+        let skill = invoked.get(source).and_then(|steps| {
+            let before = steps.partition_point(|&(line, _)| line < first.line);
+            before.checked_sub(1).map(|at| steps[at].1.clone())
+        });
+        let cost = measures.by_skill.entry(skill).or_default();
+        cost.usage = cost.usage.add(usage).ok_or_else(overflow)?;
     }
-    for output in &lines.tool_outputs {
-        if selection.takes(&output.branch, output.time.as_deref(), &output.at)? {
-            let (calls, bytes) = measures.by_tool.entry(output.tool.clone()).or_default();
-            *calls += 1;
-            *bytes = bytes.saturating_add(output.size);
-            measures.outputs.push(output.clone());
+    let mut counted = BTreeSet::new();
+    for used in &lines.skills {
+        if selection.takes(&used.branch, used.time.as_deref(), &used.at)? {
+            let invokes = used.step == SkillStep::Invoked;
+            if used.id.is_some() && !counted.insert((&used.id, invokes)) {
+                continue;
+            }
+            let cost = measures
+                .by_skill
+                .entry(Some(used.skill.clone()))
+                .or_default();
+            match used.step {
+                SkillStep::Invoked => cost.invocations += 1,
+                SkillStep::Loaded(bytes) => cost.bytes = cost.bytes.saturating_add(bytes),
+            }
         }
     }
-    measures
-        .outputs
-        .sort_by(|a, b| b.size.cmp(&a.size).then(a.source.cmp(&b.source)));
+    let turns = by_line(
+        selected
+            .iter()
+            .map(|(first, _)| (&first.source, first.line, ())),
+    );
+    let compacted = by_line(
+        lines
+            .compactions
+            .iter()
+            .map(|(source, line)| (source, *line, ())),
+    );
+    for output in &lines.tool_outputs {
+        if selection.takes(&output.branch, output.time.as_deref(), &output.at)? {
+            let end = compacted
+                .get(&output.source)
+                .and_then(|at| at.get(at.partition_point(|&(line, ())| line <= output.line)))
+                .map_or(u64::MAX, |&(line, ())| line);
+            let requests = turns.get(&output.source).map_or(0, |at| {
+                at.partition_point(|&(line, ())| line < end)
+                    .saturating_sub(at.partition_point(|&(line, ())| line <= output.line))
+            });
+            let carried = Carried {
+                output: output.clone(),
+                requests: u64::try_from(requests).unwrap_or(u64::MAX),
+            };
+            let cost = measures.by_tool.entry(output.tool.clone()).or_default();
+            cost.calls += 1;
+            cost.bytes = cost.bytes.saturating_add(output.size);
+            cost.carried = cost.carried.saturating_add(carried.bytes());
+            measures.outputs.push(carried);
+        }
+    }
+    measures.outputs.sort_by(|a, b| {
+        (b.output.size.cmp(&a.output.size)).then(a.output.source.cmp(&b.output.source))
+    });
     Ok(Some(measures))
 }
 
-/// How many of the costliest subagents and the largest tool outputs the breakdown names.
+/// The values by their source, each with its line, in the order of the lines.
+fn by_line<'a, T>(
+    items: impl Iterator<Item = (&'a Source, u64, T)>,
+) -> BTreeMap<&'a Source, Vec<(u64, T)>> {
+    let mut sorted: BTreeMap<&Source, Vec<(u64, T)>> = BTreeMap::new();
+    for (source, line, value) in items {
+        sorted.entry(source).or_default().push((line, value));
+    }
+    for values in sorted.values_mut() {
+        values.sort_by_key(|&(line, _)| line);
+    }
+    sorted
+}
+
+/// How many of the costliest subagents and of the tool outputs the breakdown names.
 const NAMED: usize = 3;
 
 /// The breakdown of the measures: each session's own tokens and each subagent's, in the four parts
-/// the harness reports; each tool's calls and output bytes; the costliest subagents and the
-/// largest tool outputs. Subagents are named by type and description, as `subagents` gives them
-/// by source, and nothing else of a transcript is named.
+/// the harness reports; the context each began with; each tool's calls, output bytes, and bytes
+/// carried; each skill's invocations, file bytes, and tokens, and the tokens before any skill; the
+/// costliest subagents; and the largest tool outputs and those that cost most to carry.
+/// Subagents are named by type and description, as `subagents` gives them by source, skills by
+/// `skill_name`, and nothing else of a transcript is named.
 #[must_use]
 pub fn breakdown(measures: &Measures, subagents: &BTreeMap<Source, Subagent>) -> String {
     let mut text = String::new();
@@ -327,12 +511,32 @@ pub fn breakdown(measures: &Measures, subagents: &BTreeMap<Source, Subagent>) ->
             usage.output
         );
     }
-    for (tool, (calls, bytes)) in &measures.by_tool {
+    let _ = writeln!(text, "context at the first request:");
+    for (source, tokens) in &measures.first_context {
+        let _ = writeln!(text, "  {}: {tokens} tokens", name(source).trim_start());
+    }
+    for (tool, cost) in &measures.by_tool {
         let _ = writeln!(
             text,
-            "tool {}: calls {calls} output {bytes} bytes",
-            printable(tool)
+            "tool {}: calls {} output {} bytes carried {} bytes",
+            printable(tool),
+            cost.calls,
+            cost.bytes,
+            cost.carried
         );
+    }
+    for (skill, cost) in &measures.by_skill {
+        let tokens = cost.usage.total();
+        let _ = match skill {
+            Some(skill) => writeln!(
+                text,
+                "skill {}: invoked {} files {} bytes tokens {tokens}",
+                printable(skill),
+                cost.invocations,
+                cost.bytes
+            ),
+            None => writeln!(text, "before any skill: tokens {tokens}"),
+        };
     }
     let mut costliest: Vec<(&Source, &Usage)> = measures
         .by_source
@@ -345,13 +549,27 @@ pub fn breakdown(measures: &Measures, subagents: &BTreeMap<Source, Subagent>) ->
         let _ = writeln!(text, "{}: {}", name(source), usage.total());
     }
     let _ = writeln!(text, "largest tool outputs:");
-    for output in measures.outputs.iter().take(NAMED) {
+    for Carried { output, .. } in measures.outputs.iter().take(NAMED) {
         let _ = writeln!(
             text,
             "  {} in session {}: {} bytes",
             printable(&output.tool),
             printable(&output.source.session),
             output.size
+        );
+    }
+    let mut carried: Vec<&Carried> = measures.outputs.iter().collect();
+    carried.sort_by_key(|carried| std::cmp::Reverse(carried.bytes()));
+    let _ = writeln!(text, "costliest tool outputs to carry:");
+    for carried in carried.into_iter().take(NAMED) {
+        let _ = writeln!(
+            text,
+            "  {} in session {}: {} bytes over {} requests, {} bytes",
+            printable(&carried.output.tool),
+            printable(&carried.output.source.session),
+            carried.output.size,
+            carried.requests,
+            carried.bytes()
         );
     }
     text
@@ -369,7 +587,9 @@ pub fn finding(measures: &Measures, release: Option<&str>) -> String {
         .outputs
         .iter()
         .take(NAMED)
-        .map(|output| format!("{} {} bytes", public_tool(&output.tool), output.size))
+        .map(|Carried { output, .. }| {
+            format!("{} {} bytes", public_tool(&output.tool), output.size)
+        })
         .collect();
     let largest = if largest.is_empty() {
         "none".to_owned()
@@ -448,6 +668,7 @@ mod tests {
             branch: branch.to_owned(),
             time: Some(time.to_owned()),
             source: at,
+            line: 1,
             usage: Usage {
                 input: 1,
                 cache_read: 10,
@@ -482,7 +703,7 @@ mod tests {
         ];
         let lines = Lines {
             requests,
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         assert_eq!(total(&lines, &on(&["b"])), Some(1 + 10 + 100 + 935));
     }
@@ -497,7 +718,7 @@ mod tests {
         ];
         let lines = Lines {
             requests,
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         assert_eq!(total(&lines, &on(&["a", "c"])), Some(111 * 2 + 1 + 3));
         assert_eq!(total(&lines, &on(&["d"])), None);
@@ -522,7 +743,7 @@ mod tests {
         ];
         let lines = Lines {
             requests,
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         let day = Selection {
             until: instant("2026-11-17"),
@@ -545,7 +766,7 @@ mod tests {
         ];
         let lines = Lines {
             requests,
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         let measures = measure(&lines, &on(&["main", "feat/x"]))
             .expect("placed")
@@ -561,7 +782,7 @@ mod tests {
         r.time = None;
         let lines = Lines {
             requests: vec![r],
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         let range = Selection {
             since: instant("2026-01-01"),
@@ -618,10 +839,12 @@ mod tests {
             branch: "b".to_owned(),
             time: Some(T.to_owned()),
             source: own,
+            line: 3,
         }];
         let lines = Lines {
             requests,
             tool_outputs,
+            ..Lines::default()
         };
         let measures = measure(&lines, &on(&["b"]))
             .expect("placed")
@@ -644,7 +867,7 @@ mod tests {
             "  subagent review \"line one\" in session s: input 1 cache read 10 cache written 100 output 1000\n"
         ));
         assert!(
-            text.contains("tool Bash: calls 1 output 42 bytes\n"),
+            text.contains("tool Bash: calls 1 output 42 bytes carried 0 bytes\n"),
             "{text}"
         );
         assert!(
@@ -656,6 +879,193 @@ mod tests {
             text.contains("largest tool outputs:\n  Bash in session s: 42 bytes\n"),
             "{text}"
         );
+    }
+
+    /// A session that invokes `a` on line 3 and `b` on line 8, is compacted on line 6, and moves to
+    /// another branch for its last request.
+    fn worked() -> Lines {
+        let s = source("s", None);
+        let at = |line: u64, branch: &str| Request {
+            line,
+            ..request(&format!("r{line}"), branch, T, s.clone(), 1)
+        };
+        let output = |line: u64, size: u64| ToolOutput {
+            tool: "Bash".to_owned(),
+            at: format!("t.jsonl:{line}"),
+            size,
+            branch: "b".to_owned(),
+            time: Some(T.to_owned()),
+            source: s.clone(),
+            line,
+        };
+        let skill = |line: u64, name: &str, step: SkillStep| SkillUse {
+            skill: name.to_owned(),
+            id: Some(format!("t{line}")),
+            step,
+            at: format!("t.jsonl:{line}"),
+            branch: "b".to_owned(),
+            time: Some(T.to_owned()),
+            source: s.clone(),
+            line,
+        };
+        Lines {
+            // Out of order, as the transcripts of a directory may be read.
+            requests: vec![
+                at(9, "b"),
+                at(1, "b"),
+                at(3, "b"),
+                at(5, "b"),
+                at(7, "b"),
+                at(10, "c"),
+            ],
+            tool_outputs: vec![output(2, 10), output(4, 7), output(8, 100)],
+            skills: vec![
+                skill(8, "b", SkillStep::Invoked),
+                skill(3, "a", SkillStep::Invoked),
+                skill(4, "a", SkillStep::Loaded(7)),
+            ],
+            compactions: vec![(s.clone(), 6), (source("other", None), 4)],
+        }
+    }
+
+    #[test]
+    fn a_request_belongs_to_the_last_skill_invoked_before_it() {
+        let measures = measure(&worked(), &on(&["b"]))
+            .expect("placed")
+            .expect("counted");
+        let by_skill: Vec<(Option<&str>, u64, u64, u64)> = measures
+            .by_skill
+            .iter()
+            .map(|(skill, cost)| {
+                let tokens = cost.usage.total();
+                (skill.as_deref(), cost.invocations, cost.bytes, tokens)
+            })
+            .collect();
+        // The request on line 3 makes the call that invokes `a`, so it is none of `a`'s.
+        assert_eq!(
+            by_skill,
+            [
+                (None, 0, 0, 2 * 112),
+                (Some("a"), 1, 7, 2 * 112),
+                (Some("b"), 1, 0, 112)
+            ]
+        );
+        let sum: u64 = by_skill.iter().map(|row| row.3).sum();
+        assert_eq!(sum, measures.total.total());
+    }
+
+    #[test]
+    fn a_skill_invoked_on_another_branch_is_not_counted_but_its_requests_are_its() {
+        let mut lines = worked();
+        for used in &mut lines.skills {
+            used.branch = "c".to_owned();
+        }
+        let measures = measure(&lines, &on(&["b"]))
+            .expect("placed")
+            .expect("counted");
+        let a = measures.by_skill[&Some("a".to_owned())];
+        assert_eq!((a.invocations, a.bytes, a.usage.total()), (0, 0, 224));
+    }
+
+    #[test]
+    fn a_skill_whose_lines_stand_in_two_transcripts_counts_once() {
+        let mut lines = worked();
+        // One call invokes a skill and loads it.
+        lines.skills[2].id = Some("t3".to_owned());
+        for mut copy in lines.skills.clone() {
+            copy.source = source("copy", None);
+            lines.skills.push(copy);
+        }
+        let cost = |lines: &Lines| {
+            let measures = measure(lines, &on(&["b"]))
+                .expect("placed")
+                .expect("counted");
+            let a = measures.by_skill[&Some("a".to_owned())];
+            (a.invocations, a.bytes)
+        };
+        assert_eq!(cost(&lines), (1, 7));
+        // Without an identifier no line is known to be a copy.
+        for used in &mut lines.skills {
+            used.id = None;
+        }
+        assert_eq!(cost(&lines), (2, 14));
+    }
+
+    #[test]
+    fn an_output_is_carried_by_each_selected_request_up_to_the_next_compaction() {
+        let measures = measure(&worked(), &on(&["b"]))
+            .expect("placed")
+            .expect("counted");
+        let carried: Vec<(u64, u64, u64)> = measures
+            .outputs
+            .iter()
+            .map(|c| (c.output.line, c.requests, c.bytes()))
+            .collect();
+        // Line 2: the requests on 3 and 5; line 4: on 5; line 8: on 9, not on 10, another branch.
+        assert_eq!(carried, [(8, 1, 100), (2, 2, 20), (4, 1, 7)]);
+        assert_eq!(
+            measures.by_tool["Bash"],
+            ToolCost {
+                calls: 3,
+                bytes: 117,
+                carried: 127
+            }
+        );
+        let text = breakdown(&measures, &BTreeMap::new());
+        assert!(
+            text.contains(
+                "costliest tool outputs to carry:\n  \
+                 Bash in session s: 100 bytes over 1 requests, 100 bytes\n  \
+                 Bash in session s: 10 bytes over 2 requests, 20 bytes\n"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_context_of_a_source_is_what_its_first_request_read() {
+        let mut lines = worked();
+        // The first line of the source is on a branch not selected, and grows as it streams.
+        lines.requests[1].branch = "c".to_owned();
+        lines.requests[1].usage.cache_read = 5000;
+        let mut later = lines.requests[1].clone();
+        (later.line, later.usage.cache_read) = (2, 6000);
+        lines.requests.push(later);
+        let measures = measure(&lines, &on(&["b"]))
+            .expect("placed")
+            .expect("counted");
+        assert_eq!(
+            measures.first_context,
+            BTreeMap::from([(source("s", None), 1 + 6000 + 100)])
+        );
+        let text = breakdown(&measures, &BTreeMap::new());
+        assert!(
+            text.contains("context at the first request:\n  session s: 6101 tokens\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "before any skill: tokens 112\nskill a: invoked 1 files 7 bytes tokens 224\n"
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_skill_is_named_only_by_a_name() {
+        let long = "a".repeat(65);
+        for (text, name) in [
+            ("review", "review"),
+            ("plugin:skill_2-b", "plugin:skill_2-b"),
+            (&long[1..], &long[1..]),
+            (&long, "unknown"),
+            ("", "unknown"),
+            ("Review", "unknown"),
+            ("/etc/passwd", "unknown"),
+            ("two words", "unknown"),
+        ] {
+            assert_eq!(skill_name(text), name);
+        }
     }
 
     #[test]
@@ -670,7 +1080,9 @@ mod tests {
                 branch: "b".to_owned(),
                 time: None,
                 source: agent,
+                line: 2,
             }],
+            ..Lines::default()
         };
         let measures = measure(&lines, &on(&["b"]))
             .expect("placed")
@@ -706,7 +1118,7 @@ mod tests {
         big.usage.input = 0;
         let lines = Lines {
             requests: vec![big, request("r2", "b", T, s, 1)],
-            tool_outputs: Vec::new(),
+            ..Lines::default()
         };
         assert!(measure(&lines, &on(&["b"])).is_err());
         assert_eq!(

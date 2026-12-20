@@ -1,7 +1,7 @@
 # API-reads-outside-without-repo-links: `nuc` reads outside the repository in two places alone, read-only: `nuc measure` a harness's transcripts from one directory, through a pure adapter per harness, printing numbers and names only, and `nuc sense review-binding` the one hand-off its caller names, on a way that passes no link the repository carries
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-11
+- **Status:** ⚪ superseded by API-reads-outside-names-skills
+- **Date:** 2026-12-20
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc measure` command and its source, the adapter of each harness it reads, the reading of the hand-off `nuc sense review-binding --hand-off` names, the functions of `src/shell/` that read outside the repository, the structural test that holds them, and the tests of `nuc measure` and of that hand-off
 - **Supersedes:** [API-reads-outside-two-places](API-reads-outside-two-places.md)
