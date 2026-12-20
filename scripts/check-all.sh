@@ -32,8 +32,9 @@
 # tree against the merge base with origin/main, else main, untracked files included. A path in
 # that line is a file, or with a trailing '/' a directory. A self-test without the line or naming
 # a path that does not exist runs, and so does everything on main or without such a merge base.
-# The checks, the sensors, and a project's build, test, and lint always run. The hooks run this
-# mode before a push and on the conclusion of a conflicted merge. CI runs every self-test of a
+# The checks, the sensors, and a project's build, test, and lint always run. Where nuc is
+# installed, the hooks run this list in this mode, by 'nuc gate --changed', before a push and on the
+# conclusion of a conflicted merge (NUC-checks-are-bash §3). CI runs every self-test of a
 # pull request that changes a path under scripts/, .agents/skills/, or .githooks/, and on main, so
 # a change of a script is still decided before it reaches main; any other pull request runs a
 # self-test by its inputs, as this mode does.
@@ -303,6 +304,8 @@ flush() {
   done
 }
 
+# The hooks pre-commit and pre-merge-commit run the documentation check by its label, by 'nuc gate
+# --only "Documentation consistency"', so the label stays as it is.
 run "Documentation self-test" scripts/test-check-docs.sh
 run "Documentation consistency" scripts/check-docs.sh
 run "Comment width self-test" scripts/test-check-comment-width.sh

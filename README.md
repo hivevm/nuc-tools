@@ -34,8 +34,8 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 - Docker / Podman (rootless) available on the host
 - Outside the Dev Container: bash 4.4 or later for the checks
   ([NUC-checks-are-bash §1](docs/adr/NUC-checks-are-bash.md)), which macOS does not ship, and
-  [`nuc`](https://github.com/hivevm/nuc-tools/releases) for the git hooks
-  ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md))
+  [`nuc`](https://github.com/hivevm/nuc-tools/releases) for the git hooks, which without it run
+  no check and only guard `main` ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md))
 
 ## Getting Started
 
@@ -399,8 +399,9 @@ and `nuc gate` then refuses it, naming a newer `nuc` where the README names a ne
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
-its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later: a project
-that takes them up names `"0.3.0"` as the `minimum` of `nuc.toml`. An older `nuc` then refuses with
+its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later. A project
+that takes them up names at least the release they come from as the `minimum` of `nuc.toml`
+([NUC-hooks-run-nuc §3](docs/adr/NUC-hooks-run-nuc.md)). An older `nuc` then refuses with
 `[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
 it does not know, and the shim refuses red. The shims rely on the same git settings as the
 template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
@@ -420,7 +421,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.13.3 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.14.0 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

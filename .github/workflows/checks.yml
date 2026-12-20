@@ -1,8 +1,8 @@
 name: Checks
 
-# Enforces the repository's rules as CI, in one job that calls scripts/check-all.sh, the same
-# runner the git hooks run locally (NUC-host-is-an-adapter §4). The runner holds the one list of
-# checks, sensors, and self-tests; the rule github/check-lists of
+# Enforces the repository's rules as CI, in one job that calls scripts/check-all.sh, the runner
+# whose list the git hooks run locally by 'nuc gate' (NUC-host-is-an-adapter §4). The
+# runner holds the one list of checks, sensors, and self-tests; the rule github/check-lists of
 # scripts/host/github/check-github.sh holds that each job of a workflow calls it and runs no script
 # itself, and that the required checks named in CONTRIBUTING.md name this job. On a pull request
 # that changes a path under scripts/, .agents/skills/, or .githooks/, and on main, the runner

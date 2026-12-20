@@ -26,9 +26,9 @@ Authority runs **specification → accepted ADRs → task**
    of integration ([NUC-main-only-via-pr](docs/adr/NUC-main-only-via-pr.md)). Run
    [`scripts/check-all.sh`](scripts/check-all.sh) locally before pushing
    ([§5](AGENTS.md#5-quality-bar--definition-of-done)). It runs the same checks CI runs on every
-   pull request, and the repository's git hooks run them for you ([Git hooks](#git-hooks)). They
-   need bash 4.4 or later and coreutils, already in the Dev Container, and the hooks need `nuc`
-   ([Git hooks](#git-hooks)). Two checks need more, and the Dev Container installs both. The shell
+   pull request, and where `nuc` is installed, the repository's git hooks run its list for you
+   ([Git hooks](#git-hooks)). They need bash 4.4 or later and coreutils, already in the Dev
+   Container. Two checks need more, and the Dev Container installs both. The shell
    lint needs [ShellCheck](https://www.shellcheck.net); elsewhere it skips itself where that is
    missing, and CI runs it always. The unrun lines sensor needs
    [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the component
@@ -293,16 +293,18 @@ that script's self-test to CI, and runs every other script as bash
 [`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
 self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.
-A hook needs `nuc` on the `PATH`, no older than the `minimum` of [`nuc.toml`](nuc.toml), whose
-`rules` turn on every `hook/` rule; a project removes none of them. The Dev Container installs
+Where `nuc` is installed, a hook needs one no older than the `minimum` of [`nuc.toml`](nuc.toml),
+whose `rules` turn on every `hook/` rule; a project removes none of them. The Dev Container installs
 `nuc` by its Feature. CI installs it by `release/install-nuc.sh` from the `SHA256SUMS` and
 `VERSION` committed under `release/gate/`, not by this repository's Action, whose SHA pin would
 move to a source commit
 ([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md)). Outside the Dev Container,
-install a release from the [releases](https://github.com/hivevm/nuc-tools/releases) before the
-first commit, never a build of this tree. A hook runs the `nuc` that comes first on the `PATH`.
-Without it, or with one too old, every hook refuses in a key, such as `[shim/pre-commit:missing]`
-or `[config/toml:old]`, and falls back to nothing. A newer release
+install a release from the [releases](https://github.com/hivevm/nuc-tools/releases), never a build
+of this tree. A hook runs the `nuc` that comes first on the `PATH`.
+With one too old, every hook that asks it refuses in a key, such as `[config/toml:old]`. Without
+`nuc`, the hooks guard `main`, as in `[shim/pre-commit:absent-main]`. They pass the rest with a
+warning, as in `[shim/pre-commit:absent]`, and leave the checks to CI on the pull request
+([NUC-hooks-run-nuc §7](docs/adr/NUC-hooks-run-nuc.md)). A newer release
 replaces the hooks and the blob list from its `shims/` in one change, and the `minimum` with them,
 together with the Feature's entry in `.devcontainer/devcontainer-lock.json`, as rule 7 of
 `scripts/host/github/check-gates.sh` holds; so a `minimum` rises only once the Feature of that
@@ -319,12 +321,13 @@ brought. The merge driver of the ADR index keeps the rows both sides add and sto
 ([`.githooks/merge-adr-index`](.githooks/merge-adr-index)); without it, every row two branches
 append conflicts.
 
-| Hook | Refuses | Bypassed by |
-|---|---|---|
-| `reference-transaction` | moving the local `main` to a commit `origin/main` lacks: by a commit, merge, cherry-pick, reset, or `git branch -f`. It lets through `git merge --ff-only origin/main`, a reset to it, `git fetch origin main:main`, a write of `main` where it already is, and a deletion. Needs git 2.28 or later. | running git without the hooks (`git -c core.hooksPath=/dev/null`), or moving `origin/main` by hand; not by `--no-verify` |
-| `pre-commit` | a commit on `main`; any other commit while `nuc gate --only "Documentation consistency"` is red on the working tree; the conclusion of a conflicted merge on a `feat/` branch, and elsewhere while `nuc gate --changed` is red | `--no-verify` |
-| `pre-merge-commit` | a merge on `main` or on a `feat/` branch; a merge into any other branch while `nuc gate --only "Documentation consistency"` is red | `--no-verify` |
-| `pre-push` | a push to the remote's `main`, a deletion included; a push of a branch bound for `main`, any but a `feat/` or `ticket/` one, that carries a fixup commit; any other push while `nuc gate --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
+| Hook | Refuses | Without `nuc` | Bypassed by |
+|---|---|---|---|
+| `reference-transaction` | moving the local `main` to a commit `origin/main` lacks: by a commit, merge, cherry-pick, reset, or `git branch -f`. It lets through `git merge --ff-only origin/main`, a reset to it, `git fetch origin main:main`, a write of `main` where it already is, and a deletion. Needs git 2.28 or later. | passes every update, without a warning: git runs it on every update of a ref | running git without the hooks (`git -c core.hooksPath=/dev/null`), or moving `origin/main` by hand; not by `--no-verify` |
+| `pre-commit` | a commit on `main`; any other commit while `nuc gate --only "Documentation consistency"` is red on the working tree; the conclusion of a conflicted merge on a `feat/` branch, and elsewhere while `nuc gate --changed` is red | refuses a commit on `main`; passes every other commit with a warning, and runs no check | `--no-verify` |
+| `pre-merge-commit` | a merge on `main` or on a `feat/` branch; a merge into any other branch while `nuc gate --only "Documentation consistency"` is red | refuses a merge on `main`; passes every other merge with a warning, and runs no check | `--no-verify` |
+| `pre-push` | a push to the remote's `main`, a deletion included; a push of a `fixup!`, `squash!`, or `amend!` commit `origin/main` lacks, to any branch but those under `ticket/` and `feat/`; any other push while `nuc gate --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | refuses a push to the remote's `main`, a deletion included; passes every other push with a warning, and runs no check | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
+| `merge-adr-index` | nothing: it merges the rows of the ADR index from both sides, and stops on a conflict in its prose | merges the index as text, with a warning | a clone without the driver, which merges the index as text |
 
 With `--changed`, the self-tests of what the branch left untouched since `main` are skipped, and
 so is the self-test of each script `nuc gate` runs in-process, which it reports as skipped with CI
@@ -368,6 +371,8 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    `git push --force-with-lease`, and wait for green before the fast-forward. Never merge it by
    `gh pr merge` or the web interface, which write a merge commit or new commits. Never use
    GitHub's "Update branch", which writes a merge; only "Update with rebase" keeps it linear.
+   While it or the `feat/` branch carries a fixup, name it under `ticket/`: the `pre-push` hook
+   takes any other name but `feat/` for a branch bound for `main`, and refuses the push.
 4. Rework it as often as needed: rebase it, regroup its commits, or drop what did not hold,
    with `git rebase -i --autosquash`. `--autosquash` folds in the fixups a review leaves;
    [`after-review.md`](.agents/skills/review/after-review.md) of the `review` skill gives the
