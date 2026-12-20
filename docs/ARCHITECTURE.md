@@ -218,16 +218,15 @@ golden path and the test pattern an agent copies from are named here.
   `tests/functional_core.guarded` names for them. It writes, renames, creates, and removes only in
   the functions `tests/functional_core.writers` names, each inside the repository or its git
   directory (Q-8); `git merge-file` writes ours for the merge driver.
-- **Measure** — `src/measure.rs` counts the tokens of `nuc measure` from the requests an adapter
-  per harness reads out of its transcripts, `src/measure/claude_code.rs` the one for Claude Code,
-  each request once at the largest usage its lines report, selected by branch and time, and
-  breaks them down by session, subagent, and tool, or drafts a template finding that names no
-  session, subagent, branch, path, or MCP server; its counting knows no harness, which `Harness`
-  hands to the adapter, and it reads nothing.
-  `shell::measure` finds the harness's directory and reads its transcripts in the two functions
-  `tests/functional_core.guarded` names for it, outside the repository, following no symbolic
-  link. `shell::sense` reads the one hand-off `nuc sense review-binding` is given outside the
-  repository, in a third function that list names
+- **Measure** — `src/measure.rs` counts the tokens of `nuc measure` from the requests an adapter per
+  harness reads out of its transcripts, `src/measure/claude_code.rs` the one for Claude Code, each
+  request once at the largest usage its lines report, selected by branch and time, and breaks them
+  down by session, subagent, tool, and skill, or drafts a template finding that names no session,
+  subagent, branch, skill, path, or MCP server; its counting knows no harness, which `Harness` hands
+  to the adapter, and it reads nothing. `shell::measure` finds the harness's directory and reads its
+  transcripts in the two functions `tests/functional_core.guarded` names for it, outside the
+  repository, following no symbolic link. `shell::sense` reads the one hand-off `nuc sense
+  review-binding` is given outside the repository, in a third function that list names
   ([API-reads-outside-without-repo-links](adr/API-reads-outside-without-repo-links.md)).
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
@@ -705,13 +704,15 @@ merge.conflictStyle=diff3`, `GIT_CONFIG_GLOBAL`, or `XDG_CONFIG_HOME`.
 `nuc measure` finds the root of the working tree and its current branch through git, takes the
 harness's directory for that tree, or the one `--transcripts` names, and lists it without following
 a symbolic link: each `<session>.jsonl`, and each `agent-<id>.jsonl` with its `agent-<id>.meta.json`
-under `<session>/subagents/`. The adapter of the harness turns each transcript's bytes into requests
-and tool outputs, and the counting selects them by branch and time, counts each request once, and
-builds the line `tokens <n>`, after the breakdown, the draft of a finding, and the split where they
-are asked for; for the draft it reads the README through the `Tree`. The whole output is built
-before it is printed, so that a refusal, exit 2 with its cause on the standard error, leaves the
-standard output empty. A `--branch` that selects no request beside one that does is named on the
-standard error. It writes nothing and keeps no state.
+under `<session>/subagents/`. The adapter of the harness turns each transcript's bytes into
+requests, tool outputs, the uses of skills, and the compactions, each with its line. The counting
+selects them by branch and time, counts each request once, reads from the order of the lines which
+skill a request belongs to and which requests carried an output, and builds the line `tokens <n>`,
+after the breakdown, the draft of a finding, and the split where they are asked for; for the draft
+it reads the README through the `Tree`. The whole output is built before it is printed, so that a
+refusal, exit 2 with its cause on the standard error, leaves the standard output empty. A `--branch`
+that selects no request beside one that does is named on the standard error. It writes nothing and
+keeps no state.
 
 `nuc upgrade <tag>` finds the root of the working tree, reads `nuc.toml` as `nuc check` does where
 the project has one, refuses on `main`, and refuses a tree that is not clean as `nuc hook pre-push`

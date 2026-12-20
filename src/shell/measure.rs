@@ -71,8 +71,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let mut subagents = BTreeMap::new();
     for transcript in read_transcripts(&dir)? {
         let read = harness.lines(&transcript.name, &transcript.bytes, &transcript.source)?;
-        lines.requests.extend(read.requests);
-        lines.tool_outputs.extend(read.tool_outputs);
+        lines.extend(read);
         if let Some(agent) = transcript.meta.and_then(|meta| harness.subagent(&meta)) {
             subagents.insert(transcript.source, agent);
         }

@@ -698,9 +698,9 @@ fn the_breakdown_sums_to_the_tokens_and_names_no_content() {
         "  subagent reviewer \"Review the change\" in session s1: input 101 cache read 2 cache written 3 output 904\n",
         "session s2: input 10 cache read 20 cache written 30 output 40\n",
         "  subagent agent-d in session s2: input 50 cache read 0 cache written 0 output 0\n",
-        "tool Bash: calls 4 output 121 bytes\n",
+        "tool Bash: calls 4 output 121 bytes carried 0 bytes\n",
         "costliest subagents:\n  subagent reviewer \"Review the change\" in session s1: 1010\n  subagent agent-c in session s2: 510\n  subagent agent-d in session s2: 50\nlargest tool outputs:\n",
-        "largest tool outputs:\n  Bash in session s1: 55 bytes\n  Bash in session s2: 33 bytes\n  Bash in session s1: 22 bytes\ntokens ",
+        "largest tool outputs:\n  Bash in session s1: 55 bytes\n  Bash in session s2: 33 bytes\n  Bash in session s1: 22 bytes\ncostliest tool outputs to carry:\n",
     ] {
         assert!(text.contains(expected), "{expected:?} in\n{text}");
     }
@@ -717,6 +717,79 @@ fn the_breakdown_sums_to_the_tokens_and_names_no_content() {
         })
         .sum();
     assert_eq!(sum, tokens);
+    assert_no_canary(&output);
+}
+
+/// The breakdown names each skill by its name alone, what carrying an output cost up to a
+/// compaction, and the context each source began with; its skill lines sum to the tokens.
+/// Verifies: API-reads-outside-names-skills
+#[test]
+fn the_breakdown_names_the_skills_the_carried_outputs_and_the_first_contexts() {
+    let fixture = repo_on("measure-skills", "b");
+    let transcripts = Transcripts::new("measure-skills");
+    let call = |id: &str, tool: &str, input: &str| {
+        format!(
+            r#"{{"type":"assistant","requestId":"{id}","gitBranch":"b","message":{{"content":[{{"type":"tool_use","id":"t-{id}","name":"{tool}","input":{input}}}],"usage":{{"input_tokens":1,"cache_read_input_tokens":2,"cache_creation_input_tokens":3,"output_tokens":4}}}}}}"#
+        )
+    };
+    let result = |id: &str| {
+        format!(
+            r#"{{"type":"user","gitBranch":"b","message":{{"content":[{{"type":"tool_result","tool_use_id":"t-{id}","content":"{CANARY}"}}]}}}}"#
+        )
+    };
+    let opening = "Base directory for this skill: /CANARY-DIR/review";
+    transcripts
+        .write(
+            "s1.jsonl",
+            &[
+                call(
+                    "r1",
+                    "Skill",
+                    &format!(r#"{{"skill":"review","args":"{CANARY}"}}"#),
+                ),
+                format!(
+                    r#"{{"type":"user","isMeta":true,"sourceToolUseID":"t-r1","gitBranch":"b","message":{{"content":[{{"type":"text","text":"{opening}"}}]}}}}"#
+                ),
+                call(
+                    "r2",
+                    "Read",
+                    &format!(r#"{{"file_path":"/{CANARY}/.agents/skills/review/handoff.md"}}"#),
+                ),
+                result("r2"),
+                request("r3", "b", [10, 0, 0, 0]),
+                r#"{"type":"system","subtype":"compact_boundary"}"#.to_owned(),
+                request("r4", "b", [10, 0, 0, 0]),
+                call("r5", "Skill", &format!(r#"{{"skill":"{CANARY} /x"}}"#)),
+                request("r6", "b", [500, 0, 0, 0]),
+            ],
+        )
+        .write(
+            "s1/subagents/agent-a.jsonl",
+            &[request("r7", "b", [700, 20, 3, 9])],
+        );
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--breakdown",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    let size = CANARY.len();
+    let loaded = opening.len() + size;
+    for expected in [
+        "context at the first request:\n  session s1: 6 tokens\n  subagent agent-a in session s1: 723 tokens\n".to_owned(),
+        format!("tool Read: calls 1 output {size} bytes carried {size} bytes\n"),
+        format!(
+            "before any skill: tokens 742\nskill review: invoked 1 files {loaded} bytes tokens 40\nskill unknown: invoked 1 files 0 bytes tokens 500\n"
+        ),
+        format!(
+            "costliest tool outputs to carry:\n  Read in session s1: {size} bytes over 1 requests, {size} bytes\ntokens 1282\n"
+        ),
+    ] {
+        assert!(text.contains(&expected), "{expected:?} in\n{text}");
+    }
+    assert!(!text.contains("CANARY-DIR"), "{text}");
     assert_no_canary(&output);
 }
 

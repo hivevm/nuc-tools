@@ -257,8 +257,17 @@ read. `nuc gate` holds each declared check to it whatever
   branch without sessions, such as `main`, or on a detached HEAD. `--since` and `--until` take a
   date `YYYY-MM-DD` or a UTC time `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first
   and before the second. `--breakdown` prints before that line each session's and subagent's
-  tokens in those four parts, each tool's calls and output bytes, and the three costliest
-  subagents and largest tool outputs. `--finding` prints before it a draft of a template finding in
+  tokens in those four parts, the context its first request read, each tool's calls and output
+  bytes, the three costliest subagents, and the three largest tool outputs. It also prints what
+  fills the context:
+  - for each tool, and for the three outputs that cost most, the bytes carried: the output's bytes
+    times the requests that follow it up to the next compaction. It is an estimate of the cache
+    reads, since a harness may drop an output without a trace;
+  - for each skill, its invocations, the bytes of its files loaded, and the tokens of the requests
+    from an invocation to the next one in the same transcript, or to its end; and the tokens
+    before any skill, a subagent's counted in its own transcript.
+
+  `--finding` prints before it a draft of a template finding in
   the fields of the template's issue form: the README's Template release, the tokens and their four
   parts, and the tools and sizes of the largest outputs, an MCP tool as `mcp`, with no session,
   subagent, branch, or path; the human completes it and decides whether to send it. `--split`
@@ -268,7 +277,8 @@ read. `nuc gate` holds each declared check to it whatever
   names for the working tree's path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set
   `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session started in a subdirectory or in another
   worktree has a directory of its own, which `--transcripts` names. It prints nothing of their text
-  but a subagent's type and description and the names of tools. It exits 0, or 2 where a transcript
+  but a subagent's type and description and the names of tools and skills, a skill's as `unknown`
+  where it is not lower-case letters, digits, `-`, `_`, and `:`. It exits 0, or 2 where a transcript
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
   ([API-reads-outside-without-repo-links](docs/adr/API-reads-outside-without-repo-links.md)).

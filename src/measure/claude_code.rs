@@ -7,6 +7,12 @@
 //!   `tool_use` with its `id` and `name`.
 //! - A line of type `user` returns a call's output, a `tool_result` of `message.content` that names
 //!   the call by `tool_use_id`. Only its size is read.
+//! - A call of the tool `Skill` names the skill in its input's `skill`. The skill's text follows in
+//!   a line of type `user` with `isMeta`, whose `sourceToolUseID` names the call. Without that
+//!   field the human invoked the skill. The text opens with the skill's directory.
+//! - A call of the tool `Read` whose `file_path` lies under `.agents/skills/<skill>/` or
+//!   `.claude/skills/<skill>/` loads a file of that skill.
+//! - A line of type `system` and subtype `compact_boundary` ends a context.
 //! - A subagent's `agent-*.meta.json` names its `agentType` and `description`.
 //!
 //! Every other line and field is ignored. A refusal names the file and the line, never their text.
@@ -15,7 +21,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::{Lines, Request, Source, Subagent, ToolOutput, Usage};
+use super::{Lines, Request, SkillStep, SkillUse, Source, Subagent, ToolOutput, Usage, skill_name};
 
 /// The requests and tool outputs the transcript's lines report, written at `source`.
 ///
@@ -28,7 +34,7 @@ use super::{Lines, Request, Source, Subagent, ToolOutput, Usage};
 /// branch, and a line with tokens but no request identifier.
 pub fn lines(name: &str, bytes: &[u8], source: &Source) -> Result<Lines, String> {
     let mut found = Lines::default();
-    let mut tools: BTreeMap<String, String> = BTreeMap::new();
+    let mut tools: BTreeMap<String, Call> = BTreeMap::new();
     for (index, line) in bytes.split(|&b| b == b'\n').enumerate() {
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
@@ -39,35 +45,73 @@ pub fn lines(name: &str, bytes: &[u8], source: &Source) -> Result<Lines, String>
         if !object.is_object() {
             return Err(format!("{at}: a line that is no JSON object — not decided"));
         }
+        let line = u64::try_from(index + 1).unwrap_or(u64::MAX);
         let text = |key: &str| object.get(key).and_then(Value::as_str).map(str::to_owned);
+        let used = |skill: String, step: SkillStep, branch: &str| SkillUse {
+            skill,
+            step,
+            at: at.clone(),
+            branch: branch.to_owned(),
+            time: text("timestamp"),
+            source: source.clone(),
+            line,
+        };
         match object.get("type").and_then(Value::as_str) {
             Some("assistant") => {
-                for (id, tool) in calls(&object) {
-                    tools.insert(id, tool);
+                let request = request(&object, &at, line, source)?;
+                for (id, call) in calls(&object) {
+                    if let (Use::Invokes(skill), Some(request)) = (&call.skill, &request) {
+                        found
+                            .skills
+                            .push(used(skill.clone(), SkillStep::Invoked, &request.branch));
+                    }
+                    tools.insert(id, call);
                 }
-                if let Some(request) = request(&object, &at, source)? {
-                    found.requests.push(request);
-                }
+                found.requests.extend(request);
+            }
+            Some("system") if text("subtype").as_deref() == Some("compact_boundary") => {
+                found.compactions.push((source.clone(), line));
             }
             Some("user") => {
                 let results = results(&object);
-                if results.is_empty() {
+                let skill = skill_text(&object);
+                if results.is_empty() && skill.is_none() {
                     continue;
                 }
                 let branch = text("gitBranch").ok_or_else(|| {
                     format!("{at}: a tool's output without its gitBranch — not decided")
                 })?;
+                if let Some((skill, size)) = skill {
+                    let call = text("sourceToolUseID").and_then(|id| tools.get(&id));
+                    let called = call.and_then(|call| match &call.skill {
+                        Use::Invokes(skill) => Some(skill.clone()),
+                        _ => None,
+                    });
+                    if called.is_none() {
+                        found
+                            .skills
+                            .push(used(skill.clone(), SkillStep::Invoked, &branch));
+                    }
+                    let skill = called.unwrap_or(skill);
+                    found
+                        .skills
+                        .push(used(skill, SkillStep::Loaded(size), &branch));
+                }
                 for (id, size) in results {
+                    let call = tools.get(&id);
+                    if let Some(Use::Reads(skill)) = call.map(|call| &call.skill) {
+                        found
+                            .skills
+                            .push(used(skill.clone(), SkillStep::Loaded(size), &branch));
+                    }
                     found.tool_outputs.push(ToolOutput {
-                        tool: tools
-                            .get(&id)
-                            .cloned()
-                            .unwrap_or_else(|| "unknown".to_owned()),
+                        tool: call.map_or_else(|| "unknown".to_owned(), |call| call.tool.clone()),
                         at: at.clone(),
                         size,
                         branch: branch.clone(),
                         time: text("timestamp"),
                         source: source.clone(),
+                        line,
                     });
                 }
             }
@@ -78,7 +122,12 @@ pub fn lines(name: &str, bytes: &[u8], source: &Source) -> Result<Lines, String>
 }
 
 /// The request an `assistant` line reports, none for a line of the harness's own.
-fn request(object: &Value, at: &str, source: &Source) -> Result<Option<Request>, String> {
+fn request(
+    object: &Value,
+    at: &str,
+    line: u64,
+    source: &Source,
+) -> Result<Option<Request>, String> {
     let usage = usage(object).ok_or_else(|| {
         format!("{at}: a request without the four counts of its usage — not decided")
     })?;
@@ -99,6 +148,7 @@ fn request(object: &Value, at: &str, source: &Source) -> Result<Option<Request>,
         branch: branch.to_owned(),
         time: text("timestamp").map(str::to_owned),
         source: source.clone(),
+        line,
         usage,
     }))
 }
@@ -126,14 +176,64 @@ fn content<'a>(object: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a Val
         .filter(move |item| item.get("type").and_then(Value::as_str) == Some(kind))
 }
 
-/// The tool calls the line makes, by their identifier and the tool's name.
-fn calls(object: &Value) -> Vec<(String, String)> {
+/// A tool call: the tool's name, and what its input says of a skill.
+struct Call {
+    tool: String,
+    skill: Use,
+}
+
+/// What a call does with a skill, by the name `skill_name` gives it.
+enum Use {
+    Nothing,
+    Invokes(String),
+    Reads(String),
+}
+
+/// The tool calls the line makes, by their identifier.
+fn calls(object: &Value) -> Vec<(String, Call)> {
     content(object, "tool_use")
         .filter_map(|item| {
             let field = |key: &str| item.get(key).and_then(Value::as_str).map(str::to_owned);
-            Some((field("id")?, field("name")?))
+            let input = |key: &str| item.get("input")?.get(key)?.as_str();
+            let (id, tool) = (field("id")?, field("name")?);
+            let skill = match tool.as_str() {
+                "Skill" => Use::Invokes(skill_name(input("skill").unwrap_or_default()).to_owned()),
+                "Read" => input("file_path")
+                    .and_then(skill_of)
+                    .map_or(Use::Nothing, Use::Reads),
+                _ => Use::Nothing,
+            };
+            Some((id, Call { tool, skill }))
         })
         .collect()
+}
+
+/// The skill whose directory under `.agents/skills/` or `.claude/skills/` holds the file, none for
+/// a file elsewhere.
+fn skill_of(path: &str) -> Option<String> {
+    let parts: Vec<&str> = path.split(['/', '\\']).collect();
+    parts.windows(4).find_map(|part| {
+        let held = matches!(part[0], ".agents" | ".claude") && part[1] == "skills";
+        held.then(|| skill_name(part[2]).to_owned())
+    })
+}
+
+/// The words the text of a skill opens with, before its directory.
+const SKILL_TEXT: &str = "Base directory for this skill: ";
+
+/// The skill whose text the harness puts into the context on this line, and the text's bytes; none
+/// for another line.
+fn skill_text(object: &Value) -> Option<(String, u64)> {
+    if object.get("isMeta").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    content(object, "text").find_map(|item| {
+        let text = item.get("text").and_then(Value::as_str)?;
+        let directory = text.strip_prefix(SKILL_TEXT)?.lines().next()?;
+        let name = directory.trim_end().rsplit(['/', '\\']).next()?;
+        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        Some((skill_name(name).to_owned(), size))
+    })
 }
 
 /// The tool outputs the line returns, by the call's identifier and the bytes of their text.
@@ -252,6 +352,7 @@ mod tests {
                 branch: "b".to_owned(),
                 time: Some("2026-11-16T10:00:00.000Z".to_owned()),
                 source: Source::default(),
+                line: 1,
                 usage: Usage {
                     input: 2,
                     cache_read: 30,
@@ -272,6 +373,89 @@ mod tests {
             .map(|o| (o.tool.as_str(), o.size))
             .collect();
         assert_eq!(outputs, [("Bash", 5), ("unknown", 3)]);
+    }
+
+    /// What the lines say of skills: the line, the name, and the bytes loaded, none for an
+    /// invocation.
+    fn skills(text: &str) -> Vec<(u64, String, Option<u64>)> {
+        let found = read(text).expect("reads");
+        found
+            .skills
+            .into_iter()
+            .map(|used| {
+                let size = match used.step {
+                    SkillStep::Invoked => None,
+                    SkillStep::Loaded(size) => Some(size),
+                };
+                (used.line, used.skill, size)
+            })
+            .collect()
+    }
+
+    /// `LINE` with its one call of the tool and the input given.
+    fn calling(tool: &str, input: &str) -> String {
+        LINE.replace(
+            r#""name":"Bash","input":{"command":"CANARY"}"#,
+            &format!(r#""name":"{tool}","input":{input}"#),
+        )
+    }
+
+    #[test]
+    fn a_skill_call_invokes_it_and_its_text_is_loaded() {
+        let call = calling("Skill", r#"{"skill":"review","args":"CANARY"}"#);
+        let text = r#"{"type":"user","isMeta":true,"sourceToolUseID":"t1","gitBranch":"b","message":{"content":[{"type":"text","text":"Base directory for this skill: /r/.claude/skills/review\n\n# R"}]}}"#;
+        let size = "Base directory for this skill: /r/.claude/skills/review\n\n# R".len() as u64;
+        assert_eq!(
+            skills(&format!("{call}\n{text}\n")),
+            [
+                (1, "review".to_owned(), None),
+                (2, "review".to_owned(), Some(size))
+            ]
+        );
+        // Without a call the human invoked it; a text that is not the harness's own is none.
+        let typed = text.replace(r#""sourceToolUseID":"t1","#, "");
+        assert_eq!(
+            skills(&typed),
+            [
+                (1, "review".to_owned(), None),
+                (1, "review".to_owned(), Some(size))
+            ]
+        );
+        assert_eq!(skills(&typed.replace(r#""isMeta":true,"#, "")), []);
+        // A name that is none is not printed.
+        assert_eq!(
+            skills(&calling("Skill", r#"{"skill":"/CANARY text"}"#)),
+            [(1, "unknown".to_owned(), None)]
+        );
+    }
+
+    #[test]
+    fn a_read_of_a_skills_file_loads_it() {
+        let result = r#"{"type":"user","gitBranch":"b","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"12345"}]}}"#;
+        for (path, skill) in [
+            ("/r/.agents/skills/review/handoff.md", Some("review")),
+            (".claude/skills/review/SKILL.md", Some("review")),
+            (r"C:\\r\\.agents\\skills\\review\\a\\b.md", Some("review")),
+            ("/r/.agents/skills/README.md", None),
+            ("/r/skills/review/SKILL.md", None),
+        ] {
+            let call = calling("Read", &format!(r#"{{"file_path":"{path}"}}"#));
+            let expected: Vec<(u64, String, Option<u64>)> = skill
+                .map(|skill| (2, skill.to_owned(), Some(5)))
+                .into_iter()
+                .collect();
+            assert_eq!(skills(&format!("{call}\n{result}\n")), expected, "{path}");
+        }
+        let bash = calling("Bash", r#"{"file_path":"/r/.agents/skills/review/a.md"}"#);
+        assert_eq!(skills(&format!("{bash}\n{result}\n")), []);
+    }
+
+    #[test]
+    fn a_compaction_ends_a_context() {
+        let boundary = r#"{"type":"system","subtype":"compact_boundary"}"#;
+        let other = r#"{"type":"system","subtype":"informational"}"#;
+        let found = read(&format!("{other}\n{boundary}\n")).expect("reads");
+        assert_eq!(found.compactions, [(Source::default(), 2)]);
     }
 
     #[test]
