@@ -401,9 +401,10 @@ golden path and the test pattern an agent copies from are named here.
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
   its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
-  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
-  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks of
-  the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a
+  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list by the bytes
+  of the working tree, which bash would run, in one `git check-attr` and one `git hash-object`, and
+  runs the checks of the plan side by side, as many at once as `gate::jobs` reads from
+  `NUC_GATE_JOBS`: in-process on a
   thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
   sense`, or as bash; the findings and the report follow the order of the list, each check's
   written through `gate::Report` once it and every check before it have ended. While it runs, it
