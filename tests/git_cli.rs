@@ -1015,6 +1015,41 @@ mod stand_in {
         }
     }
 
+    /// review-binding reads the Status of an ADR from the commit of a correction and from the one
+    /// before it: the template's correction of an accepted ADR with its line of the budget is not
+    /// listed, and the same change to an ADR that was only proposed is.
+    /// Verifies: API-sensors-ported-while-git-only
+    #[test]
+    fn review_binding_reads_the_status_of_a_corrected_adr_from_the_commits() {
+        for (status, listed) in [("🟢 accepted", false), ("🟡 proposed", true)] {
+            let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
+            let fixture = Fixture::project("corrected-adr", CONFIG, readme);
+            let adr =
+                |status: &str, text: &str| format!("# T\n\n- **Status:** {status}\n\n{text}\n");
+            fixture
+                .write("TEMPLATE-SETUP.md", "setup\n")
+                .write("docs/adr/NUC-a.md", &adr(status, "We will."))
+                .write("scripts/budget.txt", "2 docs/adr/NUC-a.md\n")
+                .commit("accepted");
+            fixture.git(&["switch", "-q", "-c", "b"]);
+            fixture
+                .write(
+                    "docs/adr/NUC-a.md",
+                    &adr("🟢 accepted", "We will, corrected."),
+                )
+                .write("scripts/budget.txt", "3 docs/adr/NUC-a.md\n")
+                .commit("a correction");
+            let output = fixture.nuc(&["sense", "review-binding"]);
+            assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+            assert_eq!(
+                stdout(&output).contains("mixing ADR text"),
+                listed,
+                "{status}: {}",
+                stdout(&output)
+            );
+        }
+    }
+
     /// review-binding reads `git rev-parse <commit>~1^{tree}` as naming nothing where it exits
     /// other than 0, whatever it wrote: a hand-off commit whose parent's tree git writes and then
     /// fails on is read as one that changes files, and binds nothing.

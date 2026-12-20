@@ -121,7 +121,9 @@ fn the_host_library_is_the_template_s_by_its_blob() {
             Version(0, 13, 1),
             Version(0, 13, 2),
             Version(0, 13, 3),
-            Version(0, 14, 0)
+            Version(0, 14, 0),
+            Version(0, 14, 1),
+            Version(0, 14, 2)
         ]
     );
     let (_, blob) = host_blobs().next().expect("a blob");

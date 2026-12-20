@@ -157,15 +157,39 @@ sensor_pair() {
 # The sensors whose port reads the tree's own scripts by their blobs: rule-load holds the tree's
 # binding ADRs sensor to the template's, where its bash runs the one beside it. On a tree that
 # names no release, the newest tree's script would run the newest tree's binding ADRs sensor, not
-# the tree's, so such a sensor is compared with the tree's own script alone, where it has one.
+# the tree's, so such a sensor is compared with the tree's own script alone, where it has one. Where
+# the binding ADRs sensor of such a tree or a library it sources is not the newest tree's, nuc
+# cannot report as the template's, and the comparison is that it refuses, with exit 2 and the key
+# 'blob'.
 SENSOR_OWN_SCRIPTS=(rule-load)
+
+# own_scripts_newest <dir> — whether the binding ADRs sensor of the tree and each library it sources
+# are the newest tree's, byte for byte.
+own_scripts_newest() {
+  local file sensor=scripts/sensor-binding-adrs.sh
+  while IFS= read -r file; do
+    cmp -s "$1/$file" "$SENSOR_NEWEST_TREE/$file" || return 1
+  done < <(echo "$sensor"; sed -nE 's|^# shellcheck .*source=(lib/[a-z]+\.sh)$|scripts/\1|p' "$1/$sensor")
+}
+
+# sensor_refused <nuc> <label> <sensor> <dir> <out prefix> — whether nuc refuses the tree's scripts.
+sensor_refused() {
+  local nuc="$1" rc
+  [[ "$nuc" == */* && "$nuc" != /* ]] && nuc="$PWD/$nuc"
+  (cd "$4" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$3" --repo "$PWD") \
+    > "$5.sn" 2> "$5.sn.err" < /dev/null
+  rc=$?
+  ((rc == 2)) && [[ ! -s "$5.sn" ]] && grep -qF "[sense/$3:blob]" "$5.sn.err" && return 0
+  echo "Parity check: $2, sensor $3 — the tree names no release and its scripts are not the newest tree's, and nuc exits $rc without the refusal [sense/$3:blob]" >&2
+  return 1
+}
 
 # sensor_tree <nuc> <label> <dir> <out prefix> — the rows of state 'tree' on the tree or variant.
 sensor_tree() {
-  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release own rc=0
+  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release own unnamed=0 rc=0
   release="$(release_of "$dir/README.md")" scripts="$dir/scripts"
   if [[ -z "$release" && -n "$SENSOR_NEWEST_TREE" ]]; then
-    scripts="$SENSOR_NEWEST_TREE/scripts"
+    scripts="$SENSOR_NEWEST_TREE/scripts" unnamed=1
     release="$(release_of "$SENSOR_NEWEST_TREE/README.md")"
   fi
   for i in "${!st_sensors[@]}"; do
@@ -174,6 +198,10 @@ sensor_tree() {
     [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts"
     # A tree without the sensor has no row of it; one with several fails.
     script="$(sensor_script "$own" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
+    if ((unnamed)) && [[ "$own" != "$scripts" ]] && ! own_scripts_newest "$dir"; then
+      sensor_refused "$nuc" "$label" "${st_sensors[i]}" "$dir" "$out.sensor-$i" || rc=1
+      continue
+    fi
     sensor_pair "$nuc" "$label" "$script" "${st_sensors[i]}" "${st_args[i]}" "$release" "$dir" \
       "$out.sensor-$i" || rc=1
   done

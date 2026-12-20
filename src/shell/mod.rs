@@ -22,6 +22,7 @@ use std::process::ExitCode;
 use crate::config::{self, Version};
 use crate::finding::Finding;
 use crate::format::{self, Format};
+use crate::markdown::Fences;
 use crate::placement::{self, Placed};
 use crate::rules::{self, Carried, Input, Inputs, Outcome};
 
@@ -236,7 +237,13 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         read_record(&tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
-        unspelled = read_text(&tree, &mut inputs, needs(Input::LinkTargets), release)?;
+        unspelled = read_text(
+            &tree,
+            &mut inputs,
+            needs(Input::LinkTargets),
+            release,
+            unplaced,
+        )?;
     }
     if needs(Input::Agents) {
         let agents = tree.root.join("AGENTS.md");
@@ -359,7 +366,9 @@ fn generated(
 ) -> std::collections::BTreeSet<String> {
     let mut paths = Vec::new();
     for (file, text) in text_files {
-        if every || (file.ends_with(".md") && !rules::docs_prose_width::wide_lines(text).is_empty())
+        if every
+            || (file.ends_with(".md")
+                && !rules::docs_prose_width::wide_lines(text, Fences::Toggled).is_empty())
         {
             paths.extend_from_slice(file.as_bytes());
             paths.push(b'\n');
@@ -421,8 +430,9 @@ fn placed(root: &Path) -> Result<Placed, String> {
 /// a section sign wherever they stand in the message, since a later release may cite a renamed
 /// ADR. The message is the newest release's. Any other change of wording makes two findings: so
 /// `docs/check-lists`, which words `inline`, `extra`, and `orphan` anew from v0.12.2 on and its
-/// `orphan` again from v0.13.1 on, reports none of them here. The rules `hooks/pin`, `hooks/toml`,
-/// and `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
+/// `orphan` again from v0.13.1 on, reports none of them here, and `traceability/sensor-tests` does
+/// not report its `absent`, worded anew from v0.14.2 on. The rules `hooks/pin`, `hooks/toml`, and
+/// `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
     let runs: Vec<Outcome> = rules::RELEASES
         .iter()
@@ -488,6 +498,7 @@ fn read_text(
     inputs: &mut Inputs,
     links: bool,
     release: Version,
+    unplaced: bool,
 ) -> Result<std::collections::BTreeSet<String>, String> {
     let pinned = if hooks_pinned(release) {
         tree.read_pinned()?
@@ -497,7 +508,13 @@ fn read_text(
     let text = tree.read_text_files(&pinned)?;
     inputs.text_files = text.files;
     if links {
-        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr)?;
+        // The rules of a tree that is placed at no release are run on each of them.
+        let fences = if unplaced {
+            vec![Fences::Toggled, Fences::Nested]
+        } else {
+            vec![inputs.fences()]
+        };
+        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr, &fences)?;
     }
     Ok(text.unspelled)
 }

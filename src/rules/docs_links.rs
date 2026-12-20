@@ -18,7 +18,8 @@ pub const RULE: Rule = Rule {
               its lines as 'Lnn' or 'Lnn-Lmm' in any file. Links in fenced code are \
               illustrations, a target with the template's '<CAT>' is a placeholder, and \
               superseded and rejected ADRs describe a tree that no longer exists. From template \
-              release v0.14.0 on, the line after the last one of a file is none.",
+              release v0.14.0 on, the line after the last one of a file is none. From v0.14.2 on, \
+              fenced code is read as Markdown reads it, and a heading inside it has no anchor.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
@@ -44,7 +45,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         if !file.ends_with(".md") || inactive.contains(file.as_str()) {
             continue;
         }
-        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
+        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER, inputs.fences())
+        {
             found.extend(target_finding(inputs, file, text, &target));
         }
     }
@@ -78,7 +80,7 @@ fn target_finding(inputs: &Inputs, file: &str, text: &[u8], target: &Target) -> 
     let exact = inputs.carries_at_least(READABLE_JSON);
     let resolves = markdown::line_anchor_resolves(fragment, content, exact).unwrap_or_else(|| {
         !path.ends_with(".md")
-            || markdown::heading_slugs(content)
+            || markdown::heading_slugs(content, inputs.fences())
                 .iter()
                 .any(|slug| slug == fragment)
     });

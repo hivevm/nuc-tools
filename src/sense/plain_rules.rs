@@ -15,6 +15,7 @@ use super::{Refusal, Sensor};
 use crate::adr;
 use crate::bash::{self, awk_lines, find, is_space};
 use crate::config::Version;
+use crate::markdown::Fence;
 
 /// The sensor, which reports alike on every release from v0.11.0 on but at `TOKENS` and
 /// `PROPOSED`.
@@ -363,40 +364,6 @@ fn is_item(line: &[u8]) -> bool {
 fn is_break(line: &[u8]) -> bool {
     let t = after_space(line);
     line.starts_with(b"#") || matches!(t.first(), Some(b'>' | b'|') | None)
-}
-
-/// `ADR_FENCE_AWK`: fenced code as `fenced()` reads it.
-#[derive(Default)]
-struct Fence {
-    open: Option<(u8, usize)>,
-}
-
-impl Fence {
-    /// 2 on the line that opens a fence, 1 inside it and on the line that closes it, 0 elsewhere.
-    fn fenced(&mut self, line: &[u8]) -> u8 {
-        let t = after_space(line);
-        let run = |c: u8| t.iter().take_while(|&&b| b == c).count();
-        match self.open {
-            None => {
-                if !(t.starts_with(b"```") || t.starts_with(b"~~~")) {
-                    return 0;
-                }
-                let n = run(t[0]);
-                if t[0] == b'`' && t[n..].contains(&b'`') {
-                    return 0;
-                }
-                self.open = Some((t[0], n));
-                2
-            }
-            Some((c, len)) => {
-                let n = run(c);
-                if n >= len && t[n..].iter().all(|&b| is_space(b)) {
-                    self.open = None;
-                }
-                1
-            }
-        }
-    }
 }
 
 /// The reader of `rule_stream`: a run of prose held until it ends, so that a code span or an italic

@@ -6,10 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-17, due after 50 changes. The revision that took the count
-> moves the date; the number is this project's to set; a sensor counts the changes outside
-> `docs/` since the commit that set the date, leaves out those a closed spec covers, and says when
-> the next is due
+> **Last design revision:** 2026-12-17, due after 50 changes. The number is this project's to set
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
 
 ## Context
@@ -51,8 +48,9 @@ runs as a hook, or CI. What crosses its boundary:
 
 The host crosses the boundary through its adapter alone: what the host reads and the scripts
 that call it, on GitHub `.github/` and `scripts/host/github/`. The core of the template, its
-scripts and their library, the git hooks, and the scripts of the skills, needs git and bash, and
-`nuc` for its hooks ([NUC-host-is-an-adapter](adr/NUC-host-is-an-adapter.md)).
+scripts and their library, the git hooks, and the scripts of the skills, needs git and bash alone
+([NUC-host-is-an-adapter](adr/NUC-host-is-an-adapter.md)). Its hooks hand their work to `nuc`
+where it is installed ([NUC-hooks-run-nuc](adr/NUC-hooks-run-nuc.md)).
 
 ## Building blocks
 
@@ -68,7 +66,8 @@ golden path and the test pattern an agent copies from are named here.
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)). The
   rules of the decision record share one reading of it in `src/adr.rs` with the sensors
   binding-adrs, plain-rules, and review-binding. The rules of Markdown share one reading of its
-  links in `src/markdown.rs`. Both stand outside `src/rules/`, the way the bash's
+  links and of its fenced code in `src/markdown.rs`, the fences with the sections of an ADR and the
+  plain-rules sensor too. Both stand outside `src/rules/`, the way the bash's
   `scripts/lib/adr.sh` and awk passes read them. The byte-level readings of the bash's tools, lines
   as awk, `read`, and `sed` split them, POSIX space and the bytes without it, the first word
   `read` splits off, awk's numbers, exact up to 2^53, the new side of git's hunk headers, bash's
@@ -140,10 +139,9 @@ golden path and the test pattern an agent copies from are named here.
   stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
-  `src/adr.rs` reads the record in each of its two forms, numbered and named by category. The
-  other rules of the record and of `traceability/`, and the shell for their inputs, read the record
-  named by category alone; `docs/prose-width` reads the inactive ADRs by the numbered names, and
-  `docs/adr-identifiers` reads those names only to refuse a numbered file.
+  `src/adr.rs` reads the record named by category, for the rules of the record and of
+  `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
+  the numbered names only to refuse a numbered file.
   `tests/parity/releases.tsv` names the releases at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although

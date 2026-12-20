@@ -186,6 +186,7 @@ review-binding	rb_commits	tip h-ticket
 review-binding	rb_commits	base h-feat
 review-binding	rb_commits	base h-merged
 review-binding	rb_commits	main h-apart
+review-binding	rb_correction	correct HEAD
 work-measures	tree	-
 work-measures	wm_merges	-
 work-measures	wm_merges	extra

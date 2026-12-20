@@ -12,10 +12,11 @@
 //! shared with `docs/check-lists` in `src/check_lists.rs`; the rule decides from them what its
 //! bash decides, as it counts the runner's calls.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule, read_lines};
+use super::{ANY_JOB_NAME, HOST_ADAPTERS, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, compared, finding_of, not_gate, required_checks, run_line_script, walk,
+    CHECK_ALL, CHECKS, Reading, Walk, compared, finding_of, not_gate, required_checks,
+    run_line_script, walk,
 };
 use crate::finding::Finding;
 
@@ -46,7 +47,8 @@ pub const RULE: Rule = Rule {
               check runs. A workflow the runner names on a '# Not a gate:' line publishes rather \
               than checks and may run its own commands, while each script it runs must be one the \
               runner runs. From template release v0.13.1 on; before, docs/check-lists held the \
-              workflows.",
+              workflows. From v0.14.1 on, a job is seen by any name of letters, digits, '-', and \
+              '_', and the jobs end at the next key of the top level.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
     since: HOST_ADAPTERS,
     check: |inputs| check(inputs).into(),
@@ -67,12 +69,17 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     };
     let mut found = Vec::new();
     let not_gate = not_gate(RULE_ID, all, lists, &mut found);
+    let reading = if inputs.carries_at_least(ANY_JOB_NAME) {
+        Reading::AnyName
+    } else {
+        Reading::Adapter
+    };
     let mut workflows = Workflows::default();
     for (rel, text) in &lists.workflows {
         let is_checks = rel == CHECKS;
         let text = if is_checks { checks } else { text };
         let is_gate = !not_gate.iter().any(|name| name == rel);
-        workflows.read_one(rel, text, is_checks, is_gate, &mut found);
+        workflows.read_one(rel, walk(text, reading), is_checks, is_gate, &mut found);
     }
     if workflows.jobs.is_empty() {
         found.push(finding(
@@ -116,6 +123,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         text.as_bytes(),
         &workflows.jobs,
         &workflows.matrix_jobs,
+        reading,
         &mut found,
     );
     found
@@ -136,12 +144,11 @@ impl Workflows {
     fn read_one(
         &mut self,
         rel: &str,
-        text: &[u8],
+        walk: Walk,
         is_checks: bool,
         is_gate: bool,
         found: &mut Vec<Finding>,
     ) {
-        let walk = walk(text, true);
         // A step before the first job runs its script in none, named as the empty job.
         for &script in &walk.lead {
             self.step(rel, b"", script, is_gate, found);

@@ -7,6 +7,7 @@ use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash::{awk_lines, is_space};
 use crate::finding::Finding;
+use crate::markdown::{self, Fences};
 
 pub const RULE_ID: &str = "docs/prose-width";
 
@@ -19,7 +20,12 @@ pub const RULE: Rule = Rule {
               of its own. Superseded and rejected ADRs are not read, nor is a file \
               .gitattributes marks 'linguist-generated', such as a changelog a tool writes. \
               Indented code blocks are read as prose.",
-    reads: &[Input::Adr, Input::TextFiles, Input::Generated],
+    reads: &[
+        Input::Adr,
+        Input::TextFiles,
+        Input::Generated,
+        Input::Release,
+    ],
     since: EARLIEST,
     check: outcome,
 };
@@ -28,8 +34,22 @@ pub const RULE: Rule = Rule {
 const WIDTH: usize = 100;
 
 /// The lines longer than 100 bytes outside the front matter and a fence, with their numbers, as
-/// the bash's awk pass in the C locale finds them.
-pub fn wide_lines(text: &[u8]) -> Vec<(usize, &[u8])> {
+/// the bash's awk pass in the C locale finds them. Where the fences nest, a fence is the one of
+/// `scan_markdown`, the front matter read for it too.
+pub fn wide_lines(text: &[u8], fences: Fences) -> Vec<(usize, &[u8])> {
+    if fences == Fences::Nested {
+        let mut front = false;
+        return markdown::scanned_lines(text, fences)
+            .into_iter()
+            .filter(|&(n, line, read)| {
+                let opens = n == 1 && line == b"---";
+                let within = front || opens;
+                front = opens || front && line != b"---";
+                !within && read && line.len() > WIDTH
+            })
+            .map(|(n, line, _)| (n, line))
+            .collect();
+    }
     let mut wide = Vec::new();
     let mut front = false;
     let mut fence: Option<&[u8]> = None;
@@ -93,8 +113,8 @@ fn undecided(line: &[u8]) -> bool {
 }
 
 /// The wide lines a file the rule reads holds that [`undecided`] refuses, by number.
-fn undecided_lines(text: &[u8]) -> Vec<usize> {
-    wide_lines(text)
+fn undecided_lines(text: &[u8], fences: Fences) -> Vec<usize> {
+    wide_lines(text, fences)
         .into_iter()
         .filter(|(_, line)| undecided(line))
         .map(|(n, _)| n)
@@ -148,12 +168,12 @@ fn header_field(line: &[u8]) -> bool {
 
 /// The findings of the rule, or its refusal of a wide line it cannot count as the bash does (Q-1).
 fn outcome(inputs: &Inputs) -> Outcome {
-    let inactive = adr::inactive_paths(&inputs.adr);
+    let inactive = adr::named_inactive_paths(&inputs.adr);
     for (file, text) in &inputs.text_files {
         if !file.ends_with(".md") || inactive.contains(file) || inputs.generated.contains(file) {
             continue;
         }
-        if let Some(n) = undecided_lines(text).first() {
+        if let Some(n) = undecided_lines(text, inputs.fences()).first() {
             return Outcome {
                 refusal: Some(format!(
                     "{file}:{n}: a line over 100 bytes holds a byte of no valid UTF-8 or the byte 0x1F, which the bash counts otherwise — not decided"
@@ -166,14 +186,14 @@ fn outcome(inputs: &Inputs) -> Outcome {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    let inactive = adr::inactive_paths(&inputs.adr);
+    let inactive = adr::named_inactive_paths(&inputs.adr);
     let mut found = Vec::new();
     for (file, text) in &inputs.text_files {
         if !file.ends_with(".md") || inactive.contains(file) || inputs.generated.contains(file) {
             continue;
         }
         let in_adr = file.starts_with("docs/adr/");
-        for (n, line) in wide_lines(text) {
+        for (n, line) in wide_lines(text, inputs.fences()) {
             let width = columns(line);
             if width <= WIDTH || by_syntax(line) || (in_adr && header_field(line)) {
                 continue;
@@ -197,7 +217,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::adr_id;
+    use crate::testing::cat_id;
 
     fn found(path: &str, text: &str) -> Vec<String> {
         let mut inputs = Inputs::default();
@@ -238,6 +258,21 @@ mod tests {
         let header = format!("- **Applies to:** {long}\n");
         assert_eq!(found("docs/adr/0001-a.md", &header), Vec::<String>::new());
         assert_eq!(found("docs/x.md", &header).len(), 1);
+    }
+
+    /// Both readings of the fences leave out the whole front matter, the lines of a fence, and a
+    /// line of exactly 100 bytes, and count on from there.
+    #[test]
+    fn the_wide_lines_are_those_outside_front_matter_and_fences_however_the_fences_are_read() {
+        let (long, full) = (prose(120), prose(100));
+        let text = format!("---\na: b\n{long}\n---\n{full}\n```\n{long}\n```\n{long}\n");
+        for fences in [Fences::Toggled, Fences::Nested] {
+            assert_eq!(
+                wide_lines(text.as_bytes(), fences),
+                [(9, long.as_bytes())],
+                "{fences:?}"
+            );
+        }
     }
 
     #[test]
@@ -292,18 +327,23 @@ mod tests {
     fn inactive_adrs_and_generated_files_are_not_read() {
         let long = prose(120);
         let mut inputs = Inputs::default();
-        let superseded = format!("- **Status:** ⚪ superseded by {}\n\n{long}\n", adr_id(2));
+        let superseded = format!(
+            "- **Status:** ⚪ superseded by {}\n\n{long}\n",
+            cat_id("SEC", "c-d")
+        );
+        let path = format!("docs/adr/{}.md", cat_id("SEC", "a-b"));
         for (path, text) in [
-            ("docs/adr/0001-a.md", superseded.as_str()),
+            (path.as_str(), superseded.as_str()),
             ("CHANGELOG.md", long.as_str()),
         ] {
             inputs
                 .text_files
                 .insert(path.to_owned(), text.as_bytes().to_vec());
         }
-        inputs
-            .adr
-            .insert("0001-a.md".to_owned(), superseded.as_bytes().to_vec());
+        inputs.adr.insert(
+            format!("{}.md", cat_id("SEC", "a-b")),
+            superseded.as_bytes().to_vec(),
+        );
         inputs.generated.insert("CHANGELOG.md".to_owned());
         assert_eq!(check(&inputs), []);
     }

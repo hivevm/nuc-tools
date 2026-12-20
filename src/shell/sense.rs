@@ -1575,6 +1575,13 @@ impl review_binding::Repo for SensorGit<'_> {
             .map(|out| output_lines(&out))
     }
 
+    fn file(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        if !self.succeeds(&["cat-file", "-e", &format!("{rev}:{path}")])? {
+            return Ok(None);
+        }
+        git::blob_at(&self.tree.root, rev, path).map_err(self.refusal())
+    }
+
     fn hand_off(&mut self) -> Result<Vec<u8>, Refusal> {
         let path = self
             .hand_off

@@ -135,6 +135,7 @@ pub fn required_checks(
     text: &[u8],
     jobs: &[Vec<u8>],
     matrix_jobs: &[Vec<u8>],
+    reading: Reading,
     found: &mut Vec<Finding>,
 ) {
     let mut in_block = false;
@@ -149,7 +150,7 @@ pub fn required_checks(
             continue;
         }
         if in_block {
-            names.extend(check_names(line));
+            names.extend(check_names(line, reading));
         }
     }
     if names.is_empty() {
@@ -205,13 +206,39 @@ pub fn required_checks(
     }
 }
 
-/// The names `grep -oE` finds on the line: `` `[a-z][a-z0-9-]*` ``, with an optional
-/// ` (<values>)` before the closing backquote.
-pub fn check_names(line: &[u8]) -> Vec<Vec<u8>> {
+/// How a release reads a workflow's steps and the names of its jobs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reading {
+    /// The core's check before v0.13.1: a step runs a script of `scripts/` alone.
+    Core,
+    /// The GitHub adapter's check from v0.13.1 on: a step may run a host's script too.
+    Adapter,
+    /// The adapter's from v0.14.1 on: a job has any name GitHub allows, a comment may follow its
+    /// colon, and the jobs end at the next key of the top level.
+    AnyName,
+}
+
+impl Reading {
+    /// The length of the job name the bytes open with: `[a-z][a-z0-9-]*`, and from v0.14.1 on
+    /// `[A-Za-z_][A-Za-z0-9_-]*`; none where they open with none.
+    fn job_name(self, s: &[u8]) -> Option<usize> {
+        let any = self == Self::AnyName;
+        let opens = |b: u8| b.is_ascii_lowercase() || any && (b.is_ascii_uppercase() || b == b'_');
+        opens(*s.first()?).then(|| {
+            s.iter()
+                .take_while(|&&b| opens(b) || b.is_ascii_digit() || b == b'-')
+                .count()
+        })
+    }
+}
+
+/// The names `grep -oE` finds on the line: a job name of the reading in backquotes, with an
+/// optional ` (<values>)` before the closing one.
+pub fn check_names(line: &[u8], reading: Reading) -> Vec<Vec<u8>> {
     let mut names = Vec::new();
     let mut i = 0;
     while i < line.len() {
-        match check_name_at(&line[i..]) {
+        match check_name_at(&line[i..], reading) {
             Some(length) => {
                 names.push(line[i + 1..i + length - 1].to_vec());
                 i += length;
@@ -223,14 +250,8 @@ pub fn check_names(line: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// The length of a backquoted check name at the start of `s`, the backquotes included.
-pub fn check_name_at(s: &[u8]) -> Option<usize> {
-    if s.first() != Some(&b'`') || !s.get(1).is_some_and(u8::is_ascii_lowercase) {
-        return None;
-    }
-    let name = 2 + s[2..]
-        .iter()
-        .take_while(|&&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        .count();
+fn check_name_at(s: &[u8], reading: Reading) -> Option<usize> {
+    let name = 1 + reading.job_name(s.strip_prefix(b"`")?)?;
     if s[name..].starts_with(b" (") {
         let values = s[name + 2..]
             .iter()
@@ -244,21 +265,15 @@ pub fn check_name_at(s: &[u8]) -> Option<usize> {
     (s.get(name) == Some(&b'`')).then_some(name + 1)
 }
 
-/// A job line, `^  ([a-z][a-z0-9-]*):[[:space:]]*$`: its name.
-fn job_line(line: &[u8]) -> Option<&[u8]> {
+/// A job line, `^  <name>:[[:space:]]*$`: its name. From v0.14.1 on, a comment may follow the
+/// colon after a space, `[[:space:]]+#.*`.
+fn job_line(line: &[u8], reading: Reading) -> Option<&[u8]> {
     let rest = line.strip_prefix(b"  ")?;
-    if !rest.first()?.is_ascii_lowercase() {
-        return None;
-    }
-    let length = rest
-        .iter()
-        .take_while(|&&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        .count();
+    let length = reading.job_name(rest)?;
     let after = rest[length..].strip_prefix(b":")?;
-    after
-        .iter()
-        .all(|&b| is_space(b))
-        .then_some(&rest[..length])
+    let spaces = after.iter().take_while(|&&b| is_space(b)).count();
+    let comment = reading == Reading::AnyName && spaces > 0 && after.get(spaces) == Some(&b'#');
+    (spaces == after.len() || comment).then_some(&rest[..length])
 }
 
 /// A key of the job, `^ {4}([a-z][a-z-]*):`: its name.
@@ -323,8 +338,9 @@ pub struct Job<'a> {
 
 /// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
 /// job line opens a job and forgets the key the job before it stood under, and a step's script is
-/// [`step_script`]'s, a host's among them where `hosts` says so, as from v0.13.1 on.
-pub fn walk(text: &[u8], hosts: bool) -> Walk<'_> {
+/// [`step_script`]'s, a host's among them but in the core's reading. From v0.14.1 on, another key
+/// of the top level, `^[^[:space:]#]`, ends the jobs, as `on:` may stand below them.
+pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
     let mut walk = Walk {
         lead: Vec::new(),
         jobs: Vec::new(),
@@ -336,10 +352,13 @@ pub fn walk(text: &[u8], hosts: bool) -> Walk<'_> {
             in_jobs = true;
             continue;
         }
+        if reading == Reading::AnyName && line.first().is_some_and(|&b| !is_space(b) && b != b'#') {
+            in_jobs = false;
+        }
         if !in_jobs {
             continue;
         }
-        if let Some(name) = job_line(line) {
+        if let Some(name) = job_line(line, reading) {
             walk.jobs.push(Job {
                 name,
                 matrix: false,
@@ -356,7 +375,7 @@ pub fn walk(text: &[u8], hosts: bool) -> Walk<'_> {
         {
             job.matrix = true;
         }
-        if let Some(script) = step_script(line, hosts) {
+        if let Some(script) = step_script(line, reading != Reading::Core) {
             match walk.jobs.last_mut() {
                 Some(job) => job.scripts.push(script),
                 None => walk.lead.push(script),
@@ -489,7 +508,7 @@ mod tests {
     fn the_walk_reads_the_jobs_as_the_bash_s_awk_pass_reads_them() {
         let text = b"on:\n  push:\njobs:\n      - run: bash scripts/a.sh\n  docs:\n    strategy:\n  build:\n      matrix:\n  test:\n    strategy:\n      matrix:\n        os: [a]\n      - run: bash scripts/b.sh\n";
         assert_eq!(
-            walk(text, false),
+            walk(text, Reading::Core),
             Walk {
                 lead: vec![&b"scripts/a.sh"[..]],
                 jobs: vec![
@@ -503,14 +522,57 @@ mod tests {
             lead: Vec::new(),
             jobs: Vec::new(),
         };
-        assert_eq!(walk(b"on: [push]\n", false), none);
+        assert_eq!(walk(b"on: [push]\n", Reading::Core), none);
     }
 
     /// A job line is a name at two spaces and nothing but space after its colon.
     #[test]
     fn a_job_line_is_a_name_at_two_spaces() {
-        assert_eq!(job_line(b"  build-1:\r"), Some(&b"build-1"[..]));
-        assert_eq!(job_line(b"   build:"), None);
+        for reading in [Reading::Core, Reading::Adapter, Reading::AnyName] {
+            assert_eq!(job_line(b"  build-1:\r", reading), Some(&b"build-1"[..]));
+            for line in [
+                "   build:",
+                "  1build:",
+                "  -build:",
+                "  \"build\":",
+                "  build :",
+            ] {
+                assert_eq!(job_line(line.as_bytes(), reading), None, "{line}");
+            }
+            assert_eq!(job_line(b"  build: {}", reading), None);
+            assert_eq!(job_line(b"  build:# c", reading), None);
+        }
+    }
+
+    /// From v0.14.1 on, a job's name may hold a capital or an underscore and a comment may follow
+    /// its colon, and the next key of the top level ends the jobs, a comment there not.
+    #[test]
+    fn a_job_of_any_name_is_seen_up_to_the_next_key_of_the_top_level() {
+        for line in ["  Build_it:", "  _a:", "  build: # why", "  build:\t#"] {
+            let name = line.trim_start().split(':').next().expect("a name");
+            assert_eq!(job_line(line.as_bytes(), Reading::Adapter), None, "{line}");
+            assert_eq!(
+                job_line(line.as_bytes(), Reading::AnyName),
+                Some(name.as_bytes()),
+                "{line}"
+            );
+        }
+        let text = b"jobs:\n  a:\n# c\n\n  b:\non:\n  push:\njobs:\n  c:\n";
+        let names = |reading| -> Vec<&[u8]> {
+            walk(text, reading)
+                .jobs
+                .iter()
+                .map(|job| job.name)
+                .collect()
+        };
+        assert_eq!(names(Reading::Adapter), [&b"a"[..], b"b", b"push", b"c"]);
+        assert_eq!(names(Reading::AnyName), [&b"a"[..], b"b", b"c"]);
+        let line = b"`docs` `Build` `_a (x)` `1a`";
+        assert_eq!(check_names(line, Reading::Adapter), [&b"docs"[..]]);
+        assert_eq!(
+            check_names(line, Reading::AnyName),
+            [&b"docs"[..], b"Build", b"_a (x)"]
+        );
     }
 
     /// A step's script follows `run:`, spaces, `bash`, and spaces; a host's script, from v0.13.1

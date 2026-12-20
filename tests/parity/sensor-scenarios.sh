@@ -1045,6 +1045,50 @@ rb_commits() {
   sp_git "$d" switch -q h-fixes
 }
 
+# rb_correction <dir> — from the base 'correct', a commit for each way a correction of accepted
+# NUC- ADRs with their lines of the budget is the template's own, or is not: as the rule wants it;
+# another item's line beside theirs; a path beside the budget; an ADR of the project; an ADR the
+# commit adds; one it proposes again; and, TEMPLATE-SETUP.md gone, the first again.
+rb_correction() {
+  local d="$1" own=NUC a b new
+  a="$own-parity-one.md" b="$own-parity-two.md" new="$own-parity-new.md"
+  rb_main "$d"
+  mkdir -p "$d/scripts"
+  rb_adr "$d" "$a" "🟢 accepted" 2026-01-01 "We will."
+  rb_adr "$d" "$b" "🟢 accepted" 2026-01-01 "We will."
+  rb_adr "$d" FIX-own.md "🟢 accepted" 2026-01-01 "We will."
+  echo setup > "$d/TEMPLATE-SETUP.md"
+  printf '%s\n' '9 AGENTS.md' "2 docs/adr/$a" "2 docs/adr/$b" > "$d/scripts/budget.txt"
+  rb_commit "$d" accepted
+  sp_git "$d" branch -f correct
+  rb_adr "$d" "$a" "🟢 accepted" 2026-01-01 "We will, corrected."
+  rb_adr "$d" "$b" "🟢 accepted" 2026-01-01 "We will, corrected."
+  sed -i.bak 's/^2 /3 /' "$d/scripts/budget.txt"
+  rm "$d/scripts/budget.txt.bak"
+  rb_commit "$d" "a correction"
+  rb_adr "$d" "$a" "🟢 accepted" 2026-01-01 "We will, again."
+  printf '%s\n' '10 AGENTS.md' "4 docs/adr/$a" "3 docs/adr/$b" > "$d/scripts/budget.txt"
+  rb_commit "$d" "another item"
+  rb_adr "$d" "$a" "🟢 accepted" 2026-01-01 "We will, with a path."
+  printf '%s\n' '10 AGENTS.md' "5 docs/adr/$a" "3 docs/adr/$b" > "$d/scripts/budget.txt"
+  echo x > "$d/beside.txt"
+  rb_commit "$d" "a path beside"
+  rb_adr "$d" FIX-own.md "🟢 accepted" 2026-01-01 "We will, our own."
+  printf '%s\n' '10 AGENTS.md' "6 docs/adr/$a" "3 docs/adr/$b" > "$d/scripts/budget.txt"
+  rb_commit "$d" "an ADR of the project"
+  rb_adr "$d" "$new" "🟢 accepted" 2026-01-01 "We will, new."
+  echo "2 docs/adr/$new" >> "$d/scripts/budget.txt"
+  rb_commit "$d" "a new ADR"
+  rb_adr "$d" "$b" "🟡 proposed" 2026-01-01 "We will, proposed."
+  printf '%s\n' '10 AGENTS.md' "6 docs/adr/$a" "4 docs/adr/$b" > "$d/scripts/budget.txt"
+  rb_commit "$d" "proposed again"
+  rm "$d/TEMPLATE-SETUP.md"
+  rb_commit "$d" "setup done"
+  rb_adr "$d" "$a" "🟢 accepted" 2026-01-01 "We will, as a project."
+  printf '%s\n' '10 AGENTS.md' "7 docs/adr/$a" "4 docs/adr/$b" > "$d/scripts/budget.txt"
+  rb_commit "$d" "no template"
+}
+
 # The branch at main, with a hand-off.
 rb_none() { rb_main "$1"; rb_note "$1" h.md "Reviewed at: work"; }
 

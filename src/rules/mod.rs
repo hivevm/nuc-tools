@@ -128,6 +128,11 @@ impl Inputs {
     pub fn carries_at_least(&self, release: Version) -> bool {
         self.release.is_none_or(|carried| carried >= release)
     }
+
+    /// How the bash of the tree's release reads the fenced code of a Markdown file.
+    pub fn fences(&self) -> crate::markdown::Fences {
+        crate::markdown::Fences::nested(self.carries_at_least(NESTED_FENCES))
+    }
 }
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
@@ -143,6 +148,8 @@ pub const RELEASES: &[Version] = &[
     CORE_NEEDS_NO_HOST,
     LOCKED_NUC,
     READABLE_JSON,
+    ANY_JOB_NAME,
+    NESTED_FENCES,
 ];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
@@ -191,6 +198,17 @@ pub const LOCKED_NUC: Version = Version(0, 13, 3);
 /// line of a file is a finding (`docs/links`); an identifier fails at most once a line
 /// (`docs/adr-refs`); and the words of the rule text are counted by bytes (`budget/size`).
 pub const READABLE_JSON: Version = Version(0, 14, 0);
+
+/// The release from which `github/check-lists` sees a job by any name GitHub allows, with a comment
+/// after its colon or without, and ends the jobs at the next key of the top level.
+pub const ANY_JOB_NAME: Version = Version(0, 14, 1);
+
+/// The release from which fenced code is read as Markdown reads it, one opened in a block quote
+/// after the marks of the quote and no further than it (`docs/links`, `docs/section-refs`,
+/// `docs/adr-link-targets`, and `docs/prose-width`), a heading inside a fence has no anchor, and an
+/// exemption counts in the section Enforcement alone (`traceability/coverage`); and a sensor has
+/// its self-test, no longer run before it (`traceability/sensor-tests`).
+pub const NESTED_FENCES: Version = Version(0, 14, 2);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
