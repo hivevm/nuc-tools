@@ -260,6 +260,21 @@ mod tests {
         assert_eq!(found("docs/x.md", &header).len(), 1);
     }
 
+    /// Both readings of the fences leave out the whole front matter, the lines of a fence, and a
+    /// line of exactly 100 bytes, and count on from there.
+    #[test]
+    fn the_wide_lines_are_those_outside_front_matter_and_fences_however_the_fences_are_read() {
+        let (long, full) = (prose(120), prose(100));
+        let text = format!("---\na: b\n{long}\n---\n{full}\n```\n{long}\n```\n{long}\n");
+        for fences in [Fences::Toggled, Fences::Nested] {
+            assert_eq!(
+                wide_lines(text.as_bytes(), fences),
+                [(9, long.as_bytes())],
+                "{fences:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_line_that_cannot_break_is_exempt_and_link_text_is_one_word() {
         let url = format!("https://example.invalid/{}", "a".repeat(100));
