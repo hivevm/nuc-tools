@@ -240,7 +240,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -344,7 +344,7 @@ fn every_rule_keeps_its_id_and_is_explained() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-hook-contract-runs-gate):
+/// The keys the shims under `shims/` write (API-hook-contract-without-nuc):
 /// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
 /// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
@@ -384,7 +384,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-with-branch, API-hook-contract-runs-gate, G-6
+/// Verifies: API-command-line-with-branch, API-hook-contract-without-nuc, G-6
 /// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
 /// Verifies: API-upgrade-by-blob-toml-optional
 #[test]
@@ -10265,7 +10265,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10328,7 +10328,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// label, given twice, or as `--only=<label>`, with the usage, and a label whose list holds a line
 /// `nuc gate` cannot read, as a full run reads the list whole, and a `nuc.toml` that cannot be
 /// read, which hides the labels it declares.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     let fixture = bash_tree(
@@ -10523,7 +10523,7 @@ fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
 /// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
 /// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
     let fixture = gate_fixture("gate-only-docs", "");

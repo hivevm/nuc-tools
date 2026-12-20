@@ -529,7 +529,7 @@ pub fn declared(
 /// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a line of the
 /// runner's list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-hook-contract-runs-gate).
+/// declares are unknown (API-hook-contract-without-nuc).
 pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Result<(), String> {
     let checks = checks.map_err(|why| {
         format!(

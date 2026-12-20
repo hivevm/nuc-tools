@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-with-branch API-hook-contract-runs-gate
+//! Verifies: API-command-line-with-branch API-hook-contract-without-nuc
 //! Verifies: API-releases-decided-new-hooks-off
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -1429,7 +1429,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-hook-contract-runs-gate
+/// Verifies: API-hook-contract-without-nuc
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");
@@ -3236,7 +3236,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
 /// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
 /// shims that run no check never.
-/// Verifies: API-hook-contract-runs-gate
+/// Verifies: API-hook-contract-without-nuc
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
     let docs = "gate|--only|Documentation consistency|--verbose|";
@@ -3283,7 +3283,7 @@ fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
 /// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
 /// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
 /// `nuc` before, as `every_shim_stops_with_a_nuc_too_old` shows.
-/// Verifies: API-hook-contract-runs-gate, G-5, Q-1
+/// Verifies: API-hook-contract-without-nuc, G-5, Q-1
 #[test]
 fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
     for (hook, answer, key) in [
@@ -3346,7 +3346,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
 /// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
 /// 0, as for any list it reads.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -3379,7 +3379,7 @@ fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
 /// cannot read, or whose list `nuc gate` cannot read, answers the check, and the shim then refuses
 /// red, as `nuc gate` refuses the same runner; so does one that leads outside the repository,
 /// which `nuc hook` does not read (Q-12).
-/// Verifies: API-hook-contract-runs-gate, G-2, Q-1, Q-12
+/// Verifies: API-hook-contract-without-nuc, G-2, Q-1, Q-12
 #[test]
 fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_carries_it() {
     let listed = "run \"Documentation consistency\" scripts/check-docs.sh\n";
@@ -3461,7 +3461,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, G-11, Q-4
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3540,7 +3540,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// `git commit <path>` hands `pre-commit` a temporary index in `GIT_INDEX_FILE`, and `git commit
 /// -a` the index being written; the shim unsets git's variables, so the check, run by `nuc gate`,
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
-/// Verifies: API-hook-contract-runs-gate, SEC-gate-runs-declared-commands
+/// Verifies: API-hook-contract-without-nuc, SEC-gate-runs-declared-commands
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

@@ -183,7 +183,7 @@ golden path and the test pattern an agent copies from are named here.
   decides in sh, with git alone: it refuses what would change `main`, passes the rest with a
   warning, and runs no check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-runs-gate](adr/API-hook-contract-runs-gate.md)). The rules of `hook::ALL`
+  ([API-hook-contract-without-nuc](adr/API-hook-contract-without-nuc.md)). The rules of `hook::ALL`
   that port a bash hook decide every release from `rules::EARLIEST` on alike, and a tree of an
   earlier release is decided as that one. `hook/push-fixups`, added later, refuses only on a tree
   `placement::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the

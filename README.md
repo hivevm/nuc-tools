@@ -207,8 +207,8 @@ read. `nuc gate` holds each declared check to it whatever
   the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
   run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
   under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
-  does ([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md)). The shims run the
-  documentation check so. The findings stand on the
+  does ([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md)). The shims run
+  the documentation check so. The findings stand on the
   standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
   stand on the standard error, a sensor by its first line; with `--verbose`, all each check printed,
   byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml`
@@ -371,7 +371,7 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs from release v0.12.0 on
-([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md),
+([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due

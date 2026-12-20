@@ -8,7 +8,8 @@
 //! identifier is `<CAT>-<slug>`, the form of the record's file names; an old number such as a
 //! message of `nuc` copies from the bash names an ADR of another record and is not read
 //! (TEST-copies-keep-old-identifiers). An entry of the list that names no citation fails too, so
-//! the list shrinks when a citation goes. A tracked symbolic link is not followed.
+//! the list shrinks when a citation goes. A tracked symbolic link is not followed, and a hook the
+//! blob list of `.githooks/` pins is not read.
 
 mod support;
 
@@ -139,6 +140,28 @@ fn dead(root: &Path) -> BTreeMap<String, String> {
     dead
 }
 
+/// The files without the hooks the blob list pins: each is another repository's file, held by its
+/// blob, and cites the ADR that was in force at its release, as `scripts/check-docs.sh` reads none
+/// either. Only a line of one blob and one name pins a hook, the comments and the rules none.
+fn unpinned(mut files: Vec<(String, String)>) -> Vec<(String, String)> {
+    let blob = |word: &str| {
+        matches!(word.len(), 40 | 64)
+            && word
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    let pinned: BTreeSet<String> = files
+        .iter()
+        .filter(|(path, _)| path == ".githooks/nuc.blobs")
+        .flat_map(|(_, text)| text.lines())
+        .filter_map(|line| line.split_once(' '))
+        .filter(|(first, hook)| blob(first) && !hook.contains(' '))
+        .map(|(_, hook)| format!(".githooks/{hook}"))
+        .collect();
+    files.retain(|(path, _)| !pinned.contains(path));
+    files
+}
+
 /// The tracked regular files of the repository with their text, as git lists them, a file of no
 /// UTF-8 read lossily.
 fn tracked(root: &Path) -> Vec<(String, String)> {
@@ -169,8 +192,36 @@ fn tracked(root: &Path) -> Vec<(String, String)> {
 #[test]
 fn no_file_outside_the_record_cites_a_dead_adr_but_where_the_list_names_it() {
     let root = support::sources::root();
-    let found = left_behind(&tracked(root), &dead(root), &exempt(TEMPLATE));
+    let found = left_behind(&unpinned(tracked(root)), &dead(root), &exempt(TEMPLATE));
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn only_a_hook_the_blob_list_pins_is_left_out() {
+    let blob = "0123456789".repeat(4);
+    let file = |path: &str, text: &str| (path.to_owned(), text.to_owned());
+    let left: Vec<String> = unpinned(vec![
+        file(
+            ".githooks/nuc.blobs",
+            &format!("# a list\nrelease v1\n{blob} pinned\nrule own\n{blob} two words\n"),
+        ),
+        file(".githooks/pinned", ""),
+        file(".githooks/own", ""),
+        file(".githooks/two", ""),
+        file("shims/pinned", ""),
+    ])
+    .into_iter()
+    .map(|(path, _)| path)
+    .collect();
+    assert_eq!(
+        left,
+        [
+            ".githooks/nuc.blobs",
+            ".githooks/own",
+            ".githooks/two",
+            "shims/pinned"
+        ]
+    );
 }
 
 #[test]
