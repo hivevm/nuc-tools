@@ -33,11 +33,11 @@ macro_rules! regex {
 }
 
 /// The sensor, which reports alike on every release from v0.11.0 on but at `FOLD` and
-/// `HAND_OFF_COMMIT`.
+/// `HAND_OFF_COMMIT` and `CORRECTION`.
 pub const SENSOR: Sensor = Sensor {
     name: "review-binding",
     since: crate::rules::EARLIEST,
-    changes: &[FOLD, HAND_OFF_COMMIT],
+    changes: &[FOLD, HAND_OFF_COMMIT, CORRECTION],
     reasons: &["ref", "git", "file", super::ENVIRONMENT, super::RELEASE],
 };
 
@@ -49,6 +49,10 @@ pub const FOLD: Version = Version(0, 13, 0);
 /// The release from which the hand-off is a commit, which `change::find_handoff` finds by its
 /// trailers `Reviewed-tree:` and `Reviewed-base:`, and the sensor takes no `--hand-off`.
 pub const HAND_OFF_COMMIT: Version = Version(0, 13, 1);
+
+/// The release from which the template repository's correction of its own accepted ADRs with their
+/// lines of the budget is no commit that mixes ADR text with other paths.
+pub const CORRECTION: Version = Version(0, 14, 1);
 
 /// Whether the sensor of the release takes `--hand-off <file>`, which the bash refuses from
 /// [`HAND_OFF_COMMIT`] on as an argument it does not read.
@@ -120,6 +124,9 @@ pub trait Repo: Merges {
     /// The lines of `git diff-tree -r --root --no-commit-id --name-only <commit> -- . <exclude>`,
     /// the paths outside `docs/adr/`.
     fn outside_record(&mut self, commit: &str) -> Result<Vec<Vec<u8>>, Refusal>;
+    /// The bytes `git show <rev>:<path>` gives for a file, none where the revision or the file is
+    /// none.
+    fn file(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal>;
     /// The bytes of the hand-off, read only where the bash reads it.
     fn hand_off(&mut self) -> Result<Vec<u8>, Refusal>;
     /// The bytes of [`TEMPLATE`] in the tree where `-f` finds it, none where it is no file.
@@ -699,9 +706,63 @@ fn mixed_entry(subject: &[u8], texts: &[Vec<u8>], others: &[Vec<u8>]) -> Vec<u8>
     out
 }
 
+/// The list of the budget, whose lines a correction of the template's ADRs may change.
+const BUDGET: &str = "scripts/budget.txt";
+
+/// Whether the commit is the template repository's correction of the ADRs `texts`, as
+/// `is_correction` of the bash decides it from [`CORRECTION`] on: its tree holds
+/// `TEMPLATE-SETUP.md`, each ADR is a `NUC-` ADR accepted before the commit and after it, and the
+/// lines of the budget it changes are theirs.
+fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result<bool, Refusal> {
+    if !repo.exists(&format!("{commit}:TEMPLATE-SETUP.md"))? {
+        return Ok(false);
+    }
+    let mut theirs: Vec<&[u8]> = Vec::new();
+    for path in texts {
+        let Some(name) = std::str::from_utf8(path)
+            .ok()
+            .filter(|path| path.starts_with("docs/adr/NUC-"))
+        else {
+            return Ok(false);
+        };
+        for rev in [format!("{commit}~1"), commit.to_owned()] {
+            let text = repo.file(&rev, name)?.unwrap_or_default();
+            let status = bash::sed_lines(&text)
+                .into_iter()
+                .find(|line| line.starts_with(b"- **Status:**"));
+            if !status.is_some_and(|line| bash::contains(line, "🟢".as_bytes())) {
+                return Ok(false);
+            }
+        }
+        theirs.push(path);
+    }
+    let patch = repo.patch(commit, &[BUDGET])?;
+    let mut hunk = false;
+    for line in bash::awk_lines(&patch) {
+        if line.starts_with(b"@@ ") {
+            hunk = true;
+        } else if hunk && !budget_line(line).is_some_and(|path| theirs.contains(&path)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The path a line of the budget's patch names, `^[-+][0-9]+ <path>$`.
+fn budget_line(line: &[u8]) -> Option<&[u8]> {
+    let rest = line
+        .strip_prefix(b"-")
+        .or_else(|| line.strip_prefix(b"+"))?;
+    let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+    (digits > 0)
+        .then(|| rest[digits..].strip_prefix(b" "))
+        .flatten()
+}
+
 /// The commits between the base and the head, merges left out, that change the text of an ADR
-/// together with a path outside the record, each as its entry.
-fn mixed(repo: &mut dyn Repo, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+/// together with a path outside the record, each as its entry; from [`CORRECTION`] on, a correction
+/// of the template's own ADRs left out.
+fn mixed(repo: &mut dyn Repo, release: Version, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
     let mut entries = Vec::new();
     let pathspecs = adr_pathspecs();
     let pathspecs: Vec<&str> = pathspecs.iter().map(String::as_str).collect();
@@ -713,6 +774,12 @@ fn mixed(repo: &mut dyn Repo, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
         }
         let others = repo.outside_record(&commit)?;
         if others.is_empty() {
+            continue;
+        }
+        if release >= CORRECTION
+            && others == [BUDGET.as_bytes()]
+            && is_correction(repo, &commit, &texts)?
+        {
             continue;
         }
         entries.push(mixed_entry(&repo.subject(&commit)?, &texts, &others));
@@ -953,7 +1020,7 @@ pub fn report(
     hand_off: bool,
 ) -> Result<Vec<u8>, Refusal> {
     let range = format!("{base}..{head}");
-    let mixed = mixed(repo, &range)?;
+    let mixed = mixed(repo, release, &range)?;
     let merges = repo.rev_list(&["--merges", "--reverse"], &range)?;
     let n = repo.count(&["--no-merges"], &range)?;
     let commits = format!(

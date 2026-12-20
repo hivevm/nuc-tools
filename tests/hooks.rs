@@ -2735,7 +2735,7 @@ fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
             );
         }
     }
-    assert_eq!(run, 13, "the cases of a pull request into main");
+    assert_eq!(run, 14, "the cases of a pull request into main");
 }
 
 /// `nuc hook reference-transaction prepared` in the fixture, with the updates given.

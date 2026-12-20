@@ -17,7 +17,7 @@ use crate::adr::show;
 use crate::bash;
 use crate::check_lists::CheckLists;
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, comment_value, compared, finding_of, not_gate, required_checks,
+    CHECK_ALL, CHECKS, Reading, comment_value, compared, finding_of, not_gate, required_checks,
     run_line_script, script_at, walk,
 };
 use crate::finding::Finding;
@@ -153,6 +153,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         text.as_bytes(),
         &workflows.jobs,
         &workflows.matrix_jobs,
+        Reading::Core,
         &mut found,
     );
     found
@@ -249,7 +250,7 @@ impl Workflows {
         one_line: bool,
         found: &mut Vec<Finding>,
     ) {
-        let walk = walk(text, false);
+        let walk = walk(text, Reading::Core);
         self.scripts
             .extend(walk.lead.iter().map(|script| script.to_vec()));
         for job in walk.jobs {
@@ -585,7 +586,7 @@ mod tests {
             Some(&b"scripts/.sh"[..])
         );
         assert_eq!(
-            check_names(b"`docs` `Build` ` x` `a (b)` `c ()` `d (e`"),
+            check_names(b"`docs` `Build` ` x` `a (b)` `c ()` `d (e`", Reading::Core),
             [b"docs".to_vec(), b"a (b)".to_vec()]
         );
     }

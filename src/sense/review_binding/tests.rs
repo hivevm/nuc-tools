@@ -24,6 +24,7 @@ struct Fake {
     merge_bases: BTreeMap<(String, String), String>,
     objects: BTreeSet<String>,
     named: BTreeMap<String, String>,
+    files: BTreeMap<(String, String), String>,
     logs: BTreeMap<(String, String), String>,
     asked: Vec<String>,
 }
@@ -94,9 +95,13 @@ impl Repo for Fake {
     }
     fn patch(&mut self, commit: &str, pathspecs: &[&str]) -> Result<Vec<u8>, Refusal> {
         assert!(!pathspecs.is_empty());
+        let key = match pathspecs {
+            [BUDGET] => format!("{commit} {BUDGET}"),
+            _ => commit.to_owned(),
+        };
         Ok(self
             .patches
-            .get(commit)
+            .get(&key)
             .cloned()
             .unwrap_or_default()
             .into_bytes())
@@ -105,6 +110,10 @@ impl Repo for Fake {
         Ok(lines(
             self.outside.get(commit).map_or(&[][..], Vec::as_slice),
         ))
+    }
+    fn file(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        let file = self.files.get(&(rev.to_owned(), path.to_owned()));
+        Ok(file.map(|text| text.clone().into_bytes()))
     }
     fn hand_off(&mut self) -> Result<Vec<u8>, Refusal> {
         self.asked.push("hand-off".to_owned());
@@ -436,6 +445,88 @@ fn a_commit_mixing_adr_text_with_other_paths_is_listed_under_its_own_headline() 
         ),
         "{text}"
     );
+}
+
+/// From v0.14.1 on, the template's correction of its own accepted ADRs with their lines of the
+/// budget mixes nothing; each condition that fails leaves the commit listed, as before that
+/// release.
+#[test]
+fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
+    const ADR: &str = "docs/adr/NUC-a.md";
+    const ACCEPTED: &str = "# T\n\n- **Status:** 🟢 accepted\n";
+    let budget = |lines: &str| {
+        format!(
+            "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n{lines}\n@@ -9 +9 @@\n{lines}\n"
+        )
+    };
+    let own = budget("-1 docs/adr/NUC-a.md\n+22 docs/adr/NUC-a.md");
+    let corrected = || {
+        let mut fake = branch(None);
+        fake.patches.insert(
+            MID.to_owned(),
+            format!("diff --git a/{ADR} b/{ADR}\n@@ -9 +9 @@\n-old\n+new\n"),
+        );
+        fake.patches
+            .insert(format!("{MID} scripts/budget.txt"), own.clone());
+        fake.outside
+            .insert(MID.to_owned(), vec!["scripts/budget.txt".to_owned()]);
+        fake.objects.insert(format!("{MID}:TEMPLATE-SETUP.md"));
+        for rev in [format!("{MID}~1"), MID.to_owned()] {
+            fake.files
+                .insert((rev, ADR.to_owned()), ACCEPTED.to_owned());
+        }
+        fake
+    };
+    let listed = |fake: &mut Fake, release| {
+        let out = report(fake, release, BASE, "HEAD", false).expect("a report");
+        String::from_utf8(out)
+            .expect("a report is text")
+            .contains("mixing ADR text")
+    };
+    assert!(!listed(&mut corrected(), CORRECTION));
+    assert!(listed(&mut corrected(), Version(0, 14, 0)));
+    type Change = fn(&mut Fake);
+    let broken: [(&str, Change); 7] = [
+        ("a project's tree", |f| f.objects.clear()),
+        ("a path beside the budget", |f| {
+            f.outside
+                .get_mut(MID)
+                .expect("the commit")
+                .push("x.sh".to_owned());
+        }),
+        ("a new ADR", |f| {
+            f.files.remove(&(format!("{MID}~1"), ADR.to_owned()));
+        }),
+        ("an ADR proposed after it", |f| {
+            f.files.insert(
+                (MID.to_owned(), ADR.to_owned()),
+                "- **Status:** 🟡 proposed\n- **Status:** 🟢\n".to_owned(),
+            );
+        }),
+        ("an ADR of the project", |f| {
+            let patch = f.patches.get_mut(MID).expect("the patch");
+            *patch = patch.replace("NUC-", "SEC-");
+        }),
+        ("the line of another item", |f| {
+            let patch = f
+                .patches
+                .get_mut(&format!("{MID} scripts/budget.txt"))
+                .expect("the patch");
+            patch.push_str("+3 AGENTS.md\n");
+        }),
+        ("a line without a count", |f| {
+            let patch = f
+                .patches
+                .get_mut(&format!("{MID} scripts/budget.txt"))
+                .expect("the patch");
+            patch.push_str("+docs/adr/NUC-a.md\n");
+        }),
+    ];
+    for (what, change) in broken {
+        let mut fake = corrected();
+        change(&mut fake);
+        assert!(listed(&mut fake, CORRECTION), "{what}");
+    }
 }
 
 #[test]

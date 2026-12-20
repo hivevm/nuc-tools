@@ -143,6 +143,7 @@ pub const RELEASES: &[Version] = &[
     CORE_NEEDS_NO_HOST,
     LOCKED_NUC,
     READABLE_JSON,
+    ANY_JOB_NAME,
 ];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
@@ -191,6 +192,10 @@ pub const LOCKED_NUC: Version = Version(0, 13, 3);
 /// line of a file is a finding (`docs/links`); an identifier fails at most once a line
 /// (`docs/adr-refs`); and the words of the rule text are counted by bytes (`budget/size`).
 pub const READABLE_JSON: Version = Version(0, 14, 0);
+
+/// The release from which `github/check-lists` sees a job by any name GitHub allows, with a comment
+/// after its colon or without, and ends the jobs at the next key of the top level.
+pub const ANY_JOB_NAME: Version = Version(0, 14, 1);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
