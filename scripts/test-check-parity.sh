@@ -2437,6 +2437,18 @@ expect fail "a row of the table of take-ups without its four fields is refused" 
   env PARITY_TAKE_UPS="$work/take-ups-bad.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-up-none.tsv" \
   bash "$HARNESS" --cache "$work/tu-cache" --nuc "$(tu_nuc agrees "$TU_AGREES")" --take-ups
 
+# No fetch of a replay starts a maintenance, which would run on in the background beside the next
+# fetch. The trace of git shows the fetches first, so that an empty trace does not pass.
+tu_trace="$work/take-up.trace"
+expect pass "a replay whose calls of git are traced passes" "" \
+  env GIT_TRACE="$tu_trace" PARITY_TAKE_UPS="$work/take-ups.tsv" \
+  PARITY_TAKE_UP_DIFFERENCES="$work/take-up-none.tsv" \
+  bash "$HARNESS" --cache "$work/tu-cache-trace" --nuc "$(tu_nuc agrees "$TU_AGREES")" --take-ups
+check "the trace of a replay shows its fetches" grep -q "built-in: git fetch" "$tu_trace"
+# shellcheck disable=SC2317,SC2329 # run through check
+unmaintained() { ! grep -E "git (maintenance|gc) " "$tu_trace" >&2; }
+check "no fetch of a replay starts a maintenance" unmaintained
+
 # What the replay cannot reach or set up fails, and names it, rather than skipping the take-up.
 expect fail "a take-up whose commits cannot be fetched fails" "its commits cannot be fetched from" \
   env PARITY_TAKE_UPS="$work/take-ups-gone.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-up-none.tsv" \

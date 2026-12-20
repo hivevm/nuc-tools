@@ -713,7 +713,10 @@ stop_jobs() {
 }
 # A run stopped stops its comparisons and what they started.
 trap 'stop_jobs; rm -rf "$work"' EXIT
-cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$@"; }
+# cgit <dir> <argument>... — git on a repository of the harness's own. No maintenance starts after a
+# fetch: it runs on in the background and can rewrite the shallow file, which can fail the next
+# fetch.
+cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c maintenance.auto=false -C "$@"; }
 
 # --take-ups: the replay of the take-ups alone (API-upgrade-by-blob-toml-optional).
 if ((take_ups_only)); then
