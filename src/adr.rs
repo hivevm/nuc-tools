@@ -519,31 +519,11 @@ pub fn code_spans_out(line: &[u8]) -> Vec<u8> {
 /// neither read inside a fence, as `adr_section` prints them with the fences of `ADR_FENCE_AWK`.
 pub fn section<'a>(text: &'a [u8], name: &str) -> Vec<&'a [u8]> {
     let heading = format!("## {name}");
-    let mut fence: Option<(u8, usize)> = None;
+    let mut fence = crate::markdown::Fence::default();
     let mut inside = false;
     let mut found = Vec::new();
     for line in awk_lines(text) {
-        let trimmed = &line[line.iter().take_while(|&&b| is_space(b)).count()..];
-        let run = |c: u8| trimmed.iter().take_while(|&&b| b == c).count();
-        let fenced = match fence {
-            None => {
-                let c = trimmed.first().copied().unwrap_or(0);
-                let n = if c == b'`' || c == b'~' { run(c) } else { 0 };
-                if n >= 3 && !(c == b'`' && trimmed[n..].contains(&b'`')) {
-                    fence = Some((c, n));
-                    true
-                } else {
-                    false
-                }
-            }
-            Some((c, n)) => {
-                let m = run(c);
-                if m >= n && trimmed[m..].iter().all(|&b| is_space(b)) {
-                    fence = None;
-                }
-                true
-            }
-        };
+        let fenced = fence.fenced(line) != 0;
         if !fenced && line == heading.as_bytes() {
             inside = true;
             found.push(line);

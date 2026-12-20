@@ -734,6 +734,7 @@ impl Tree {
         &self,
         text_files: &BTreeMap<String, Vec<u8>>,
         adr: &adr::Dir,
+        fences: &[markdown::Fences],
     ) -> Result<BTreeMap<String, rules::docs_links::Resolved>, String> {
         let inactive = adr::named_inactive_paths(adr);
         let read = text_files
@@ -741,7 +742,10 @@ impl Tree {
             .filter(|(file, _)| file.ends_with(".md") && !inactive.contains(file.as_str()));
         let mut resolved: BTreeMap<String, rules::docs_links::Resolved> = BTreeMap::new();
         for (file, text) in read {
-            for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
+            let targets = fences
+                .iter()
+                .flat_map(|&f| markdown::relative_targets(file, text, markdown::PLACEHOLDER, f));
+            for target in targets {
                 let Some(path) = target.path else { continue };
                 let named = target.target.split(|&b| b == b'#').next().unwrap_or(&[]);
                 if std::str::from_utf8(named).is_err() {

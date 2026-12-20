@@ -44,7 +44,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         if !file.ends_with(".md") || inactive.contains(file.as_str()) {
             continue;
         }
-        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
+        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER, inputs.fences())
+        {
             found.extend(target_finding(inputs, file, text, &target));
         }
     }
@@ -78,7 +79,7 @@ fn target_finding(inputs: &Inputs, file: &str, text: &[u8], target: &Target) -> 
     let exact = inputs.carries_at_least(READABLE_JSON);
     let resolves = markdown::line_anchor_resolves(fragment, content, exact).unwrap_or_else(|| {
         !path.ends_with(".md")
-            || markdown::heading_slugs(content)
+            || markdown::heading_slugs(content, inputs.fences())
                 .iter()
                 .any(|slug| slug == fragment)
     });

@@ -1830,7 +1830,8 @@ fn the_blob_of_the_host_library_stands_once() {
             Version(0, 13, 2),
             Version(0, 13, 3),
             Version(0, 14, 0),
-            Version(0, 14, 1)
+            Version(0, 14, 1),
+            Version(0, 14, 2)
         ]
     );
     for (release, blob) in hosts {

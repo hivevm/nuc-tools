@@ -3210,10 +3210,12 @@ fn the_criteria_rule_is_explained() {
 #[test]
 fn a_sensor_without_its_self_test_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
-    let expected = "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
-                    scripts/test-sensor-a.sh — each sensor runs after one that cites \
-                    NUC-checks-are-bash [traceability/sensor-tests:absent]\n";
-    for release in ["v0.11.0", "unreleased"] {
+    for (release, one) in [("v0.11.0", "runs after one"), ("unreleased", "has one")] {
+        let expected = format!(
+            "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
+             scripts/test-sensor-a.sh — each sensor {one} that cites NUC-checks-are-bash \
+             [traceability/sensor-tests:absent]\n"
+        );
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sensor-tests-{release}"), config, &readme);
         fixture.write(

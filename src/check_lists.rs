@@ -338,8 +338,8 @@ pub struct Job<'a> {
 
 /// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
 /// job line opens a job and forgets the key the job before it stood under, and a step's script is
-/// [`step_script`]'s, a host's among them but in the core's reading. From v0.14.1 on, another key of
-/// the top level, `^[^[:space:]#]`, ends the jobs, as `on:` may stand below them.
+/// [`step_script`]'s, a host's among them but in the core's reading. From v0.14.1 on, another key
+/// of the top level, `^[^[:space:]#]`, ends the jobs, as `on:` may stand below them.
 pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
     let mut walk = Walk {
         lead: Vec::new(),

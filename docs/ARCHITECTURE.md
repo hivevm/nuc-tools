@@ -68,7 +68,8 @@ golden path and the test pattern an agent copies from are named here.
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)). The
   rules of the decision record share one reading of it in `src/adr.rs` with the sensors
   binding-adrs, plain-rules, and review-binding. The rules of Markdown share one reading of its
-  links in `src/markdown.rs`. Both stand outside `src/rules/`, the way the bash's
+  links and of its fenced code in `src/markdown.rs`, the fences with the sections of an ADR and the
+  plain-rules sensor too. Both stand outside `src/rules/`, the way the bash's
   `scripts/lib/adr.sh` and awk passes read them. The byte-level readings of the bash's tools, lines
   as awk, `read`, and `sed` split them, POSIX space and the bytes without it, the first word
   `read` splits off, awk's numbers, exact up to 2^53, the new side of git's hunk headers, bash's

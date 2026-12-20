@@ -2,9 +2,11 @@
 //! its self-test `scripts/test-sensor-<name>.sh`, and that self-test carries a marker citing the
 //! ADR that decides the checks (NUC-checks-are-bash §4). From template release v0.13.0 on, `and`
 //! joins the identifiers of a marker; from v0.13.1 on, a sensor of a host's subdirectory,
-//! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory.
+//! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory;
+//! from v0.14.2 on, the finding of a missing self-test asks for one, and no longer that the sensor
+//! runs after it.
 
-use super::{CHECK_TABLES, EARLIEST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, HOST_ADAPTERS, Input, Inputs, NESTED_FENCES, Outcome, Rule};
 use crate::finding::Finding;
 use crate::host::self_test;
 use crate::traceability;
@@ -89,6 +91,11 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         )];
     }
     let citations = traceability::citations(&inputs.markers, inputs.carries_at_least(CHECK_TABLES));
+    let one = if inputs.carries_at_least(NESTED_FENCES) {
+        "has one"
+    } else {
+        "runs after one"
+    };
     let mut found = Vec::new();
     for (path, tested) in &inputs.sensors.sensors {
         if !is_sensor(path, host) {
@@ -99,9 +106,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             found.push(finding(
                 "absent",
                 path.clone(),
-                format!(
-                    "has no self-test {test} — each sensor runs after one that cites {CHECKS_ADR}"
-                ),
+                format!("has no self-test {test} — each sensor {one} that cites {CHECKS_ADR}"),
             ));
         } else if !citations
             .iter()
@@ -174,8 +179,8 @@ mod tests {
             messages,
             [
                 format!(
-                    "has no self-test scripts/test-sensor-a.sh — each sensor runs after one that \
-                     cites {CHECKS_ADR}"
+                    "has no self-test scripts/test-sensor-a.sh — each sensor has one that cites \
+                     {CHECKS_ADR}"
                 ),
                 format!(
                     "does not cite {CHECKS_ADR} — the self-test of a sensor cites the ADR that \
@@ -251,6 +256,15 @@ mod tests {
                 "{release:?}"
             );
         }
+        assert_eq!(
+            check(&found)[0].message,
+            format!(
+                "has no self-test scripts/host/h/test-sensor-a.sh — each sensor has one that \
+                 cites {CHECKS_ADR}"
+            )
+        );
+        // Before v0.14.2, the sensor runs after it.
+        found.release = Some(Version(0, 14, 1));
         assert_eq!(
             check(&found)[0].message,
             format!(

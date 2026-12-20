@@ -16,7 +16,7 @@ pub const RULE: Rule = Rule {
               identifier and the file it links name the same decision. Both halves resolve on \
               their own, so a renumbering, a copied line, or a consolidated decision set can leave \
               them naming different ADRs. Only links into ADR files are compared.",
-    reads: &[Input::Adr, Input::TextFiles],
+    reads: &[Input::Adr, Input::TextFiles, Input::Release],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -66,7 +66,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         {
             continue;
         }
-        for (line, link) in markdown::links(text) {
+        for (line, link) in markdown::links(text, inputs.fences()) {
             let Some(id) = adr::named_references(markdown::link_text(link), &categories)
                 .first()
                 .map(|id| show(id))

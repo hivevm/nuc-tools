@@ -105,6 +105,13 @@ name = "nuc-v0-14-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "8ca6096a01f404d001bfc7bdedf9d9caec81a1a1"
 
+# The template at the commit of its release v0.14.2, whose checks read fenced code as Markdown does
+# and an exemption in the section Enforcement alone. It has no cost until the next measuring on CI.
+[[repository]]
+name = "nuc-v0-14-2"
+url = "https://github.com/hivevm/nuc.git"
+commit = "fe3382f0793388ff677a93ffa378ce9a3ecb13fb"
+
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
 [[repository]]

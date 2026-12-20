@@ -560,6 +560,11 @@ printf '#!/usr/bin/env bash\necho new\n' > "$work/st-own-newest/scripts/sensor-r
 printf '#!/usr/bin/env bash\necho old\n' > "$work/st-own-old/scripts/sensor-rule-load.sh"
 printf '# T\n\n- **Template release:** v0.13.2\n' > "$work/st-own-newest/README.md"
 printf '# T\n' > "$work/st-own-old/README.md"
+for tree in st-own-newest st-own-old; do
+  mkdir -p "$work/$tree/scripts/lib"
+  echo '# shellcheck source-path=SCRIPTDIR source=lib/adr.sh' > "$work/$tree/scripts/sensor-binding-adrs.sh"
+  echo same > "$work/$tree/scripts/lib/adr.sh"
+done
 # shellcheck disable=SC2317,SC2329 # run through expect
 own_rows() { PARITY_ST_TABLE="$work/st-own.tsv" tree_rows "$@"; }
 mkdir -p "$work/st-own-none" && printf '# T\n' > "$work/st-own-none/README.md"
@@ -567,6 +572,28 @@ expect fail "a tree that names no release and lacks rule-load does not compare i
   own_rows "$work/st-own-newest" "$work/st-own-none"
 expect fail "a tree that names no release compares rule-load with its own script" \
   "the standard output differs" own_rows "$work/st-own-newest" "$work/st-own-old"
+# Where a library the binding ADRs sensor sources is not the newest tree's, nuc is to refuse.
+cp -R "$work/st-own-old" "$work/st-own-changed"
+echo other > "$work/st-own-changed/scripts/lib/adr.sh"
+refusing() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$work/$1" && chmod +x "$work/$1"; }
+refusing st-nuc-refuses 'echo "nuc: x [sense/rule-load:blob]" >&2; exit 2'
+refusing st-nuc-other 'echo "nuc: x [sense/rule-load:file]" >&2; exit 2'
+refusing st-nuc-one 'echo "nuc: x [sense/rule-load:blob]" >&2; exit 1'
+refusing st-nuc-reports 'echo new; echo "nuc: x [sense/rule-load:blob]" >&2; exit 2'
+# shellcheck disable=SC2317,SC2329 # run through expect
+own_refusal() {
+  tree_rows_out="$(own_rows "$work/st-own-newest" "$1" "$2" 2>&1)"
+  printf '%s\n' "$tree_rows_out"
+  [[ "$tree_rows_out" == "no sensor ran" ]]
+}
+expect pass "a tree without a release and with another library is one nuc refuses" "" \
+  own_refusal "$work/st-own-changed" "$work/st-nuc-refuses"
+for nuc in st-nuc st-nuc-other st-nuc-one st-nuc-reports; do
+  expect fail "any other answer of nuc there is a difference: $nuc" "without the refusal" \
+    own_refusal "$work/st-own-changed" "$work/$nuc"
+done
+expect fail "a refusal on a tree whose scripts are the newest's is a difference" "the standard output differs" \
+  own_refusal "$work/st-own-old" "$work/st-nuc-refuses"
 # A tree whose host adapter holds the sensor, as scripts/host/github/ holds the action references
 # sensor from v0.13.1 on, is compared with it there.
 mkdir -p "$work/st-host/scripts/host/github"

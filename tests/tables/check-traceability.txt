@@ -99,3 +99,14 @@ pass | - | a marker with prose after its comma, followed by a comment line of an
 
 # The criteria, read off the specification: a list item of any bullet or number, and no other line.
 pass | - | goals listed by '*', '+', and a number, beside a line of prose | text docs/SPECIFICATION.md ## Goals / Success Criteria ⏎  ⏎ It is - as said - a list. ⏎  ⏎ * **G-1** — one. ⏎ + **G-2** — two. ⏎ 10. **G-10** — ten.; mark tests/t.txt G-1, G-2, G-10
+fail | traceability/criteria:absent @ docs/SPECIFICATION.md | a tree without a specification | file tests/t.txt
+fail | traceability/criteria:unnamed @ undecided | a goal without an identifier | spec undecided
+fail | traceability/criteria:twice @ G-1 | an identifier given to two goals | text docs/SPECIFICATION.md ## Goals / Success Criteria ⏎  ⏎ - **G-1** — one. ⏎ - **G-1** — another.
+fail | traceability/criteria:section @ G-2 | a G-n under Quality Goals | text docs/SPECIFICATION.md ## Quality Goals ⏎  ⏎ - **G-2** — a goal.
+fail | traceability/criteria:section @ Q-2 | a Q-n under Goals | text docs/SPECIFICATION.md ## Goals / Success Criteria ⏎  ⏎ - **Q-2** — a quality.
+fail | traceability/citations:criterion @ tests/t.txt:1 @ G-9 | a marker citing a criterion that does not exist | spec **G-1** — it works.; mark tests/t.txt G-1 G-9
+
+# The exemption stands in the section Enforcement of an accepted ADR, with its reason, and nowhere else.
+fail | traceability/coverage:unreasoned @ SEC:host-socket-closed | an exemption without a reason | spec **G-1** — it works.; text docs/adr/SEC:host-socket-closed.md # SEC:host-socket-closed: decision ⏎  ⏎ - **Status:** 🟢 accepted ⏎  ⏎ ## Enforcement ⏎  ⏎ **Not mechanically decidable:**
+fail | traceability/coverage:uncited @ SEC:host-socket-closed | an exemption in a section after Enforcement exempts nothing | spec **G-1** — it works.; text docs/adr/SEC:host-socket-closed.md # SEC:host-socket-closed: decision ⏎  ⏎ - **Status:** 🟢 accepted ⏎  ⏎ ## Enforcement ⏎  ⏎ Review only. ⏎  ⏎ ## Notes ⏎  ⏎ **Not mechanically decidable:** a quoted reason.
+pass | - | an exemption after a '## ' line in a fence of Enforcement | spec **G-1** — it works.; text docs/adr/SEC:host-socket-closed.md # SEC:host-socket-closed: decision ⏎  ⏎ - **Status:** 🟢 accepted ⏎  ⏎ ## Enforcement ⏎  ⏎ ```sh ⏎ ## a comment ⏎ ``` ⏎  ⏎ **Not mechanically decidable:** a human decides it.

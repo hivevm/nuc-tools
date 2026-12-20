@@ -261,6 +261,12 @@ docs/links | pass | - | a link to a host or a mail address is not resolved | tex
 docs/links | pass | - | a target that holds the placeholder of template.md is not resolved | text README.md See [it](docs/adr/<CAT>-<slug>.md).
 docs/links | pass | - | blanks around a target are no part of it | text README.md See [it]( AGENTS.md ).
 docs/links | fail | docs/links:broken @ README.md @ gone.md | a fence mark inside a line opens no fence | text README.md A mark ``` in a line.\nSee [it](gone.md).
+docs/links | pass | - | a link in a fence inside a longer fence is not resolved | text README.md ````\n```sh\n[an example](no/such/file.md)\n```\n````
+docs/links | fail | docs/links:broken @ README.md @ gone.md | a link after a fence that holds one mark of the other kind | text README.md ```text\n~~~\n```\n\nSee [it](gone.md).
+docs/links | fail | docs/links:broken @ README.md @ gone.md | a link after a line that opens and closes its code with three backticks | text README.md ``` a ``` is code on one line.\nSee [it](gone.md).
+docs/links | fail | docs/links:anchor @ docs/n.md#a-comment | a '#' line in a fence makes no heading | write docs/n.md # N\n\n```sh\n# a comment\n```\n; text README.md See [it](docs/n.md#a-comment).
+docs/links | pass | - | a quoted fence mark in a fence does not close it | text README.md ```\n> ```\n[an example](no/such/file.md)\n```
+docs/links | fail | docs/links:broken @ README.md @ gone.md | a link after a quote that ends without closing its fence | text README.md > ```\n> code\n\nSee [it](gone.md).
 docs/section-refs | fail | docs/section-refs:unmatched | a section reference that names no section | text README.md Cited in [`AGENTS.md` §9](AGENTS.md#9-nowhere).
 docs/section-refs | pass | - | a reference in words to a section that exists | text scripts/lib/run.sh # Required by AGENTS.md, section 2.
 docs/section-refs | fail | docs/section-refs:unmatched @ .githooks/pre-commit:1 | a section reference in a git hook | text .githooks/pre-commit # See AGENTS.md §9.
@@ -284,6 +290,8 @@ docs/section-refs | fail | docs/section-refs:unmatched @ README.md:6 @ §10 | a 
 docs/section-refs | fail | docs/section-refs:unmatched @ README.md:6 @ §10 | a section of two digits AGENTS.md lacks, in a link | text README.md See [§10](AGENTS.md#1-principles).
 docs/section-refs | pass | - | a list of clauses of two digits after one identifier | adr SEC:x-rule proposed; text scripts/lib/run.sh # SEC:x-rule §10, §20.
 docs/section-refs | pass | - | a tenth section, linked by its anchor | write AGENTS.md # Agent Guide\n\n## 1. Principles\n\n## 2. Rules\n\n## 3. C\n\n## 4. D\n\n## 5. E\n\n## 6. F\n\n## 7. G\n\n## 8. H\n\n## 9. I\n\n## 10. Last\n; text README.md See [§10](AGENTS.md#10-last).
+docs/section-refs | pass | - | a section named in a fence inside a longer fence is no reference | text README.md ````\n```\nAGENTS.md §9\n```\n````
+docs/section-refs | fail | docs/section-refs:unmatched @ README.md @ §9 | a section AGENTS.md lacks, after a fence that holds one mark of the other kind | text README.md ```\n~~~\n```\n\nSee AGENTS.md §9.
 docs/adr-header | fail | docs/adr-header:field @ SEC:decision-1.md:3 | a header field that is no list item | adr SEC:decision-1 proposed; edit docs/adr/SEC:decision-1.md - **Status:** => **Status:** 🟡 proposed
 docs/adr-header | pass | - | a header field quoted in the body of an ADR | adr SEC:decision-1 proposed; text docs/adr/SEC:decision-1.md A later ADR names this one in its `**Supersedes:**` field.
 docs/adr-header | fail | docs/adr-header:emojis @ SEC:decision-1.md @ 2 | a status that keeps two alternatives | adr SEC:decision-1 proposed; edit docs/adr/SEC:decision-1.md - **Status:** => - **Status:** 🟡 proposed | 🟢 accepted
@@ -416,6 +424,9 @@ docs/prose-width | fail | docs/prose-width:wide @ docs/adr/SEC:decision-1.md | a
 docs/prose-width | pass | - | a rejected ADR is not read | adr SEC:decision-1 rejected; text docs/adr/SEC:decision-1.md <prose 110>
 docs/prose-width | fail | docs/prose-width:wide @ README.md:6 | a '|' inside a line makes no table row | text README.md <prose 60> | <prose 60>
 docs/prose-width | pass | - | a code block fenced by tildes is exempt | text README.md ~~~\n<prose 120>\n~~~
+docs/prose-width | pass | - | a code block inside a quote is exempt | text README.md > ```\n> <prose 120>\n> ```
+docs/prose-width | pass | - | a long line after a quoted fence mark in a fence is exempt | text README.md ```\n> ```\n<prose 120>\n```
+docs/prose-width | fail | docs/prose-width:wide @ README.md:9 | a long line after a quote that ends without closing its fence | text README.md > ```\n> code\n\n<prose 120>
 docs/opens-no-issue | fail | docs/opens-no-issue:cli @ scripts/lib/send.sh:1 | a script of the template that creates an issue with gh | setup; text scripts/lib/send.sh gh issue create --repo o/r --title x
 docs/opens-no-issue | fail | docs/opens-no-issue:cli @ .githooks/post-commit:2 | a hook that creates an issue by the alias new | setup; layout .githooks/; text .githooks/post-commit #!/usr/bin/env bash\ngh issue new --title x
 docs/opens-no-issue | fail | docs/opens-no-issue:api @ .agents/skills/review/SKILL.md:7 | a skill that posts to the issues endpoint with --method | setup; text .agents/skills/review/SKILL.md gh api --method POST /repos/o/r/issues --input body.json

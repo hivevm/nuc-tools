@@ -3,7 +3,7 @@
 //! marker cites are pending work, named in the summary and never a finding (ADR-0002). From
 //! template release v0.13.0 on, `and` joins the identifiers of a marker.
 
-use super::{CHECK_TABLES, EARLIEST, Input, Inputs, Outcome, Rule};
+use super::{CHECK_TABLES, EARLIEST, Input, Inputs, NESTED_FENCES, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -75,7 +75,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             continue;
         }
         let id = name.strip_suffix(".md").unwrap_or(name).to_owned();
-        match exemption(&inputs.adr[name]) {
+        match exemption(&inputs.adr[name], inputs.carries_at_least(NESTED_FENCES)) {
             Exemption::None => {}
             Exemption::Reasoned => {
                 exempt.insert(id.clone());
@@ -140,14 +140,18 @@ enum Exemption {
 /// The exemption the ADR declares, read as the bash reads it: the lines from the first one that
 /// starts with `## Enforcement` to the end, as `sed -n '/^## Enforcement/,$p'` prints them; a
 /// line that starts with the label declares it, and one with a byte that is no space after the
-/// label gives the reason.
-fn exemption(text: &[u8]) -> Exemption {
-    let lines = bash::awk_lines(text);
-    let Some(start) = lines.iter().position(|l| l.starts_with(b"## Enforcement")) else {
-        return Exemption::None;
+/// label gives the reason. Where `section` says so, as from v0.14.2 on, the lines are those of the
+/// section Enforcement alone, as `adr_section` prints them.
+fn exemption(text: &[u8], section: bool) -> Exemption {
+    let lines = if section {
+        adr::section(text, "Enforcement")
+    } else {
+        let mut lines = bash::awk_lines(text);
+        let start = lines.iter().position(|l| l.starts_with(b"## Enforcement"));
+        lines.split_off(start.unwrap_or(lines.len()))
     };
     let mut declared = Exemption::None;
-    for line in &lines[start..] {
+    for line in lines {
         if let Some(rest) = line.strip_prefix(EXEMPTION) {
             if rest.iter().any(|&b| !bash::is_space(b)) {
                 return Exemption::Reasoned;
@@ -293,29 +297,49 @@ mod tests {
         assert_eq!(pending(&inputs), ["Q-1"]);
     }
 
+    /// From v0.14.2 on, the exemption counts in the section Enforcement alone, which a heading
+    /// inside a fence does not end.
+    #[test]
+    fn an_exemption_after_the_section_enforcement_counts_no_longer() {
+        let after = b"## Enforcement\n\nx\n\n## Notes\n\n**Not mechanically decidable:** why\n";
+        assert_eq!(exemption(after, false), Exemption::Reasoned);
+        assert_eq!(exemption(after, true), Exemption::None);
+        let fenced = b"## Enforcement\n```\n## Notes\n```\n**Not mechanically decidable:** why\n";
+        assert_eq!(exemption(fenced, true), Exemption::Reasoned);
+        let other = b"## Enforcement of it\n**Not mechanically decidable:** why\n";
+        assert_eq!(exemption(other, true), Exemption::None);
+    }
+
     #[test]
     fn the_exemption_is_read_from_the_first_enforcement_heading_to_the_end() {
         assert_eq!(
-            exemption(b"**Not mechanically decidable:** early\n"),
+            exemption(b"**Not mechanically decidable:** early\n", false),
             Exemption::None
         );
         assert_eq!(
-            exemption(b"## Enforcement of the rule\n**Not mechanically decidable:** \t\r\n"),
+            exemption(
+                b"## Enforcement of the rule\n**Not mechanically decidable:** \t\r\n",
+                false
+            ),
             Exemption::Unreasoned
         );
         assert_eq!(
             exemption(
                 b"## Enforcement\n**Not mechanically decidable:**\n## Later\n\
-                  **Not mechanically decidable:** a reason\n"
+                  **Not mechanically decidable:** a reason\n",
+                false
             ),
             Exemption::Reasoned
         );
         assert_eq!(
-            exemption(b"## Enforcement\n **Not mechanically decidable:** indented\n"),
+            exemption(
+                b"## Enforcement\n **Not mechanically decidable:** indented\n",
+                false
+            ),
             Exemption::None
         );
         assert_eq!(
-            exemption(b"## Enforcement\n**Not mechanically decidable:**x"),
+            exemption(b"## Enforcement\n**Not mechanically decidable:**x", false),
             Exemption::Reasoned
         );
     }

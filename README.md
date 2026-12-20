@@ -217,7 +217,7 @@ read. `nuc gate` holds each declared check to it whatever
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
   or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
-  a tree whose README names a template release newer than any this `nuc` knows, after v0.14.1,
+  a tree whose README names a template release newer than any this `nuc` knows, after v0.14.2,
   names that release and where to update `nuc`.
   Where `nuc.toml` cannot be read otherwise, one check under the label
   `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
@@ -352,8 +352,8 @@ read. `nuc gate` holds each declared check to it whatever
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.11.0 to v0.14.1, the newest it knows, and checks a tree
-that names a later one, or `unreleased`, as v0.14.1
+`nuc` decides the template releases v0.11.0 to v0.14.2, the newest it knows, and checks a tree
+that names a later one, or `unreleased`, as v0.14.2
 ([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16, each as the release a tree
 carries checks it, v0.11.0 or later: `docs/adr-index`, `docs/adr-numbering`, `docs/links`,
@@ -380,6 +380,9 @@ From v0.13.3 on, `devcontainer/nuc` also holds the version the lock pins for `nu
 of `nuc.toml`, and from v0.14.0 on, a file of the Dev Container that is no JSON is a finding.
 From v0.14.1 on, `github/check-lists` sees a job by any name GitHub allows, with a capital or an
 underscore too, and ends the jobs of a workflow at its next key of the top level.
+From v0.14.2 on, `docs/links`, `docs/adr-link-targets`, `docs/section-refs`, and `docs/prose-width`
+read fenced code as Markdown does, and `traceability/coverage` reads an exemption in the section
+*Enforcement* alone.
 A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares

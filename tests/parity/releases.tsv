@@ -33,22 +33,22 @@ docs/opens-no-issue	scripts/check-docs.sh	check_opens_no_issue	v0.13.1
 docs/adr-header	scripts/check-docs.sh	check_adr_headers	-
 docs/adr-supersessions	scripts/check-docs.sh	check_adr_supersessions	-
 docs/base-blobs	scripts/check-docs.sh	check_base_blobs	-
-docs/links	scripts/check-docs.sh	check_relative_links,anchor_resolves	v0.14.0
-docs/section-refs	scripts/check-docs.sh	check_section_refs	-
+docs/links	scripts/check-docs.sh	check_relative_links,anchor_resolves,scan_markdown,extract_heading_slugs	v0.14.0,v0.14.2
+docs/section-refs	scripts/check-docs.sh	check_section_refs,scan_markdown	v0.14.2
 docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.13.0,v0.14.0
-docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets	-
+docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets,scan_markdown	v0.14.2
 docs/check-lists	scripts/check-docs.sh	check_check_lists	v0.12.2,v0.13.1
 docs/check-tables	scripts/check-docs.sh	check_check_tables	v0.13.0,v0.13.1
 docs/project-layout	scripts/check-docs.sh	check_project_layout	-
 docs/skill-pointers	scripts/check-docs.sh	check_skill_pointers	-
 docs/inherited-adrs	scripts/check-docs.sh	check_inherited_adrs	gone
 docs/template-identity	scripts/check-docs.sh	check_template_identity	v0.13.1
-docs/prose-width	scripts/check-docs.sh	check_prose_width	v0.13.0	-	v0.13.0 moves the question to git of which files are generated into the helper generated_files, which docs/adr-refs shares, and asks it for every text file where the function asked for its wide Markdown files alone: a wide Markdown file is a text file, so the files it leaves out are the same
+docs/prose-width	scripts/check-docs.sh	check_prose_width,scan_markdown	v0.13.0,v0.14.2	v0.13.0	v0.13.0 moves the question to git of which files are generated into the helper generated_files, which docs/adr-refs shares, and asks it for every text file where the function asked for its wide Markdown files alone: a wide Markdown file is a text file, so the files it leaves out are the same
 docs/template-release	scripts/check-docs.sh	check_template_release	-
-traceability/criteria	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	-	the row compares the whole script, and its part 1, the criteria of the specification, checks alike at v0.13.0 and v0.13.1, whose changes are to the markers and the sensors
-traceability/citations	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
-traceability/coverage	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
-traceability/sensor-tests	scripts/check-traceability.sh	-	v0.13.0,v0.13.1
+traceability/criteria	scripts/check-traceability.sh	-	v0.13.0,v0.13.1,v0.14.2	-	the row compares the whole script, and its part 1, the criteria of the specification, checks alike at v0.13.0 and v0.13.1, whose changes are to the markers and the sensors; v0.14.2 gives its findings their keys, which nuc gives on every release, and changes the exemption of traceability/coverage
+traceability/citations	scripts/check-traceability.sh	-	v0.13.0,v0.13.1,v0.14.2	v0.13.1,v0.14.2	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read; v0.14.2 gives its findings their keys, which nuc gives on every release, and changes the exemption of traceability/coverage
+traceability/coverage	scripts/check-traceability.sh	-	v0.13.0,v0.13.1,v0.14.2	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
+traceability/sensor-tests	scripts/check-traceability.sh	-	v0.13.0,v0.13.1,v0.14.2
 shell/mode	scripts/check-shell.sh	-	v0.12.0,v0.13.1,v0.13.2	v0.12.0,v0.13.2	the row compares the whole script: v0.12.0 leaves the blob list .githooks/*.blobs out of the files ShellCheck lints, and v0.13.2 runs ShellCheck in batches, neither of which the rule reads
 hooks/pin	scripts/check-hooks.sh	-	v0.12.0,v0.13.3	v0.13.3	v0.13.3 moves the reading of the minimum and the comparison of two versions into scripts/lib/pin.sh, word for word, which leaves the verdicts as they were
 hooks/toml	scripts/check-hooks.sh	-	v0.12.0,v0.13.3	v0.13.3	v0.13.3 moves the reading of the minimum and the comparison of two versions into scripts/lib/pin.sh, word for word, which leaves the verdicts as they were
