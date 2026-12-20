@@ -4,30 +4,26 @@
 - **Date:** 2026-12-20
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc measure` command and its source, the adapter of each harness it reads, the reading of the hand-off `nuc sense review-binding --hand-off` names, the functions of `src/shell/` that read outside the repository, the structural test that holds them, and the tests of `nuc measure` and of that hand-off
-- **Supersedes:** [API-reads-outside-without-repo-links](API-reads-outside-without-repo-links.md)
 
 ## Context
 
-[API-reads-outside-without-repo-links](API-reads-outside-without-repo-links.md) decided every clause
-below but two. `nuc measure` read of a tool call only its name and the size of its output. It
+Before this decision, `nuc measure` read of a tool call only its name and the size of its output. It
 printed no name of a skill.
 
 Issue #148 asks what fills the context. On one branch of the template, cache reads were 22.6 of 24.6
 million tokens, and the breakdown could not say which rule or habit caused them. It asks for three
 figures: the tokens by skill, what a tool output costs while it stays in the context, and the
 context each session begins with. The last two need only sizes and counts. The first needs the name
-of a skill, which stands in the input of a tool call. The decision in force forbids printing that.
+of a skill, which stands in the input of a tool call. The decision until then forbade printing that.
 The maintainer chose on 2026-12-18 to add all three to `--breakdown`.
 
 The name is text the model wrote, so it might be anything. The path of a file a skill holds names
 the skill too, and might name the user or a project besides.
 
-The rest of the context is that of the earlier decisions.
-
-From template release v0.10.0 each hand-off states what the work cost in the line
-`Measures: tokens <n> | checks <n> s | review rounds <n>`. The design revision reads it, and so
-does a template finding (NUC-design-is-revised, NUC-template-learns-from-projects). Only the
-harness knows the tokens, so every hand-off of this repository writes `tokens -`. Issue #81 asks
+From template release v0.10.0 each hand-off states what the work cost in the line `Measures: tokens
+<n> | checks <n> s | review rounds <n>`. The design revision reads it, and so does a template
+finding (NUC-design-is-revised, NUC-template-learns-from-projects). Only the harness knows the
+tokens, so every hand-off of this repository wrote `tokens -` before `nuc measure`. Issue #81 asked
 `nuc` to read them.
 
 The forces:
@@ -48,23 +44,24 @@ The forces:
   - Q-1 asks a run that cannot decide to fail closed, not to pass.
   - Q-7 forbids running what `nuc` reads, and Q-8 writing outside the repository.
   - Q-10 forbids disclosing a token, and Q-11 the network in checks and hooks.
-  - ARCH-rules-outcome-hooks-answer keeps the decisions pure and the effects in one shell.
+  - ARCH-rules-hooks-plans-with-findings keeps the decisions pure and the effects in one shell.
   - OPS-crates-pass-deny-and-audit allows a crate that widens what `nuc` reads.
 - **One harness today.** The template names no harness. A project on another harness gets nothing
   from a reader of Claude Code alone, but a second adapter has no user yet.
 
-The maintainer gave the decisions of the spec `nuc-measure` on 2026-11-16, and those of the ADR
-this one supersedes in the same session.
+The maintainer gave the decisions of the spec `nuc-measure` on 2026-11-16, and those on its
+transcripts in the same session.
 
-A second read outside the repository met that ADR's rule that only `nuc measure` reads there
-(`docs/backlog/review-binding-hand-off-outside-the-repository.md`):
+A second read outside the repository met the rule that only `nuc measure` reads there:
 
-- **The template's workflow names a hand-off outside.** `.github/workflows/review-binding.yml`
-  writes the pull request's description to `$RUNNER_TEMP/hand-off.md` and passes that path to
-  `scripts/sensor-review-binding.sh --hand-off`. The bash reads the file wherever it lies.
+- **The template's workflow named a hand-off outside.** Before v0.13.1,
+  `.github/workflows/review-binding.yml` wrote the pull request's description to
+  `$RUNNER_TEMP/hand-off.md` and passed that path to `scripts/sensor-review-binding.sh --hand-off`.
+  The bash read the file wherever it lay.
 - **`nuc sense` takes the bash's arguments with their meaning.**
-  [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md) decides it. `nuc` refused the
-  hand-off with `[sense/review-binding:file]`, so the call as the template makes it exits 2.
+  [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) decides it. `nuc`
+  refused the hand-off with `[sense/review-binding:file]`, so the call as the template made it
+  exited 2.
 - **Q-12 guards against the tree.** Its reads stay inside so that a link or a path the repository
   carries cannot steer `nuc` to a file outside. A path the caller passes is no content of the tree:
   the caller can read the file anyway.
@@ -72,13 +69,13 @@ A second read outside the repository met that ADR's rule that only `nuc measure`
 The maintainer chose on 2026-12-11 to let `nuc sense review-binding` read that one file, over a
 change of the workflow and over reading the hand-off from the standard input.
 
-That ADR read a path through the tree where its directory resolves inside the repository. Four
-rounds of review of the pull request that implemented it found the rule too narrow and its
-first repairs wrong:
+The first form of that decision read a path through the tree where its directory resolves inside the
+repository. Four rounds of review of the pull request that implemented it found the rule too narrow
+and its first repairs wrong:
 
-- **A directory link escapes it.** `linkdir/h.md`, with `linkdir` a link the repository carries
-  to a directory outside, has a directory that resolves outside. By that rule it is read where it
-  lies, which the ADR's own rejected alternative and Q-12 forbid.
+- **A directory link escapes it.** `linkdir/h.md`, with `linkdir` a link the repository carries to a
+  directory outside, has a directory that resolves outside. By that rule it is read where it lies,
+  which a rejected alternative of that decision and Q-12 forbid.
 - **The directories above, taken by name, refuse too much.** `../h.md` from the root has the
   root among its directories by name, but leaves the repository; the bash reads it.
 - **A link resolved at once hides a link inside.** A link outside that leads to a link the
@@ -160,7 +157,9 @@ what it cannot read, and prints numbers and names only.
   any finding (NUC-template-learns-from-projects §4).
 
 - **The hand-off.** `nuc sense review-binding --hand-off <path>` reads the file the path names from
-  the directory `nuc` runs in, as the bash's `-f` and `cat` read it.
+  the directory `nuc` runs in, as the bash's `-f` and `cat` read it. This holds on a tree before
+  template release v0.13.1, as Q-12 says. From that release on, the hand-off is a commit, and `nuc`
+  refuses the option.
   - The way to the file is taken step by step as the platform takes it. Each symbolic link on it
     is followed one level at a time. `..` goes back from where the step before led on Unix, and
     by name before any link on Windows.
@@ -223,19 +222,18 @@ None.
   hand-off, and the `feat/` pull request sums the lines, as its template asks.
 
 - **The template's workflow writes the hand-off inside the working tree.** `nuc` would read nothing
-  outside. But the call as every derived project makes it today fails until the template changes,
+  outside. But the call as every derived project made it then would fail until the template changed,
   and in a linked worktree or a submodule `.git` is a file, so no place under it is sure.
 - **The hand-off from the standard input, `--hand-off -`.** Nothing is read outside. But the bash
   knows no such argument, so the workflow must change all the same, and the parity with the bash's
   arguments breaks.
-- **Keep the refusal.** Q-12 stays as it reads. But the template's own call stays not decided
-  under `nuc`, against API-sensor-cores-ask-the-shell.
+- **Keep the refusal.** Q-12 stays as it reads. But the template's own call stays not decided under
+  `nuc`, against API-sensors-ported-while-git-only.
 - **Every hand-off read where it lies, a link in the tree that leads outside included.** One rule
   for every path. But a link the repository carries would steer the read outside, which Q-12
   guards against.
-- **Through the tree where the hand-off's directory resolves inside.** The rule this ADR
-  supersedes. But a directory link the repository carries resolves outside, and steers the read
-  there.
+- **Through the tree where the hand-off's directory resolves inside.** The rule this record decided
+  first. But a directory link the repository carries resolves outside, and steers the read there.
 - **Through the tree where any directory above it resolves inside, by name.** It closes the
   directory link. But it refuses `../h.md` and every path that leaves the repository by `..`,
   which the bash reads.

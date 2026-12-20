@@ -70,10 +70,9 @@ a full run of the checks or more. This one costs less on a small change and more
 the clause as written keeps it in the gate on a small change. This ADR extends the clause by a
 fourth kind, narrowed to this one sensor.
 
-[OPS-rust-behind-scripts-or-declared](OPS-rust-behind-scripts-or-declared.md), the toolchain ADR,
-leaves mutation testing out of its scope, for a design revision to add when the mistakes call for
-it. This ADR is that addition. The `review` skill already hands the reviewer the output of the
-sensors the toolchain ADR names under *Sensors, by kind*.
+[OPS-rust-through-the-runner](OPS-rust-through-the-runner.md), the toolchain ADR, leaves mutation
+testing to this ADR. A design revision called for it. The `review` skill already hands the reviewer
+the output of the sensors the toolchain ADR names under *Sensors, by kind*.
 
 [OPS-dev-container-carries-and-reaches §2](OPS-dev-container-carries-and-reaches.md) pins a tool
 the checks run the same in the container and in CI. No job of CI runs this sensor, so that clause
@@ -174,11 +173,10 @@ None.
 - **The installer in CI as well, as for cargo-llvm-cov** — the maintainer's first answer. But no
   job runs the sensor, so CI would download a tool on each run that nothing uses. The self-test
   decides the installer without it.
-- **The sensor named through the toolchain ADR** — the `review` skill already hands the reviewer
-  the sensors that [OPS-rust-behind-scripts-or-declared](OPS-rust-behind-scripts-or-declared.md)
-  names, so the skill shipped by the template would stay unedited. But that ADR's sensors run in
-  `scripts/check-all.sh`, and naming this one there takes a supersession of the toolchain ADR for
-  one line. The maintainer chose a step of the `review` skill.
+- **The sensor named through the toolchain ADR** — the `review` skill already hands the reviewer the
+  sensors that [OPS-rust-through-the-runner](OPS-rust-through-the-runner.md) names, so the skill
+  shipped by the template would stay unedited. But that ADR's sensors run in `scripts/check-all.sh`,
+  and this one does not. The maintainer chose a step of the `review` skill.
 
 ## Sources / Prior art
 
@@ -211,14 +209,10 @@ None.
   carries the step over into. The toolchain ADR does not name this sensor among its sensors by
   kind. An equivalent mutant survives every time, and the hand-off names it. A
   survivor in a line the change only moved is reported as the change's.
-- Follow-ups: the sensor, its self-test, the installer and its self-test, and the step of the
-  `review` skill, as a ticket after this ADR is accepted; whether a later release of cargo-mutants
-  ships an archive for Linux on aarch64; naming the sensor among the sensors by kind when the
-  toolchain ADR is next superseded.
+- Follow-ups: whether a later release of cargo-mutants ships an archive for Linux on aarch64; naming
+  the sensor among the sensors by kind of the toolchain ADR.
 
 ## Enforcement
-
-The implementation writes these tests.
 
 `scripts/test-sensor-surviving-mutants.sh` cites this ADR's identifier and NUC-checks-are-bash.
 It runs the sensor with a stand-in of `cargo` on `PATH` that reports one caught mutant and one

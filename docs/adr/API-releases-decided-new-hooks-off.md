@@ -4,15 +4,13 @@
 - **Date:** 2026-12-17
 - **Deciders:** Markus Brigl
 - **Applies to:** the format of `nuc.toml`, how `nuc` loads it and the README's `Template release` line, every rule's default state, every rule whose bash check differs between template releases, the earliest release `nuc check`, `nuc sense`, `nuc branch`, and `nuc hook` decide, the trees `tests/parity/corpus.toml` pins for each such release, and how `nuc hook` reads both
-- **Supersedes:** [API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md)
 
 ## Context
 
-[API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md) couples each project to
-`nuc` by the `nuc.toml` its template release ships, and decides the floor of v0.11.0. Its clause
-11 has `nuc hook` run without `nuc.toml` on defaults: every `hook/` rule is on there. The
-maintainer decided that so the template's hook self-test and every fixture without `nuc.toml`
-keep working as the bash hooks did.
+This record couples each project to `nuc` by the `nuc.toml` its template release ships, and decides
+the floor of v0.11.0. `nuc hook` runs without `nuc.toml` on defaults. At first, every `hook/` rule
+was on there. The maintainer decided that so the template's hook self-test and every fixture without
+`nuc.toml` keep working as the bash hooks did.
 
 [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md) adds a `hook/` rule that
 no bash hook has, `hook/push-fixups`. On defaults it would be on wherever `nuc.toml` is missing.
@@ -21,16 +19,14 @@ A repository that runs the shims without `nuc.toml` would then refuse a push aft
 template release turns it on. The maintainer decided on 2026-12-16 that the rule ships off and
 refuses only where `nuc.toml` lists it.
 
-An ADR in force changes only through a successor
-([NUC-decisions-are-proposed-then-accepted §6](NUC-decisions-are-proposed-then-accepted.md)). So
-this ADR restates every clause of API-releases-decided-from-v0-11 and changes one point of clause
-11: the defaults without `nuc.toml` turn on the `hook/` rules that port a bash hook, and no
-`hook/` rule added later.
+So clause 11 departs from the first decision in one point: the defaults without `nuc.toml` turn on
+the `hook/` rules that port a bash hook, and no `hook/` rule added later.
 
-The rest of the predecessor's reasons stand: the template keeps the rules (*Non-Goals*), a
-missing or too old binary fails closed (G-5), nothing passes when it could not decide (Q-1), a
-rule ID stays stable (G-6), and a derived project gets the findings of the bash checks of its
-release (G-1). Projects run `nuc` from template release v0.12.0 on, and the floor stays v0.11.0.
+The other reasons stand as before: the template keeps the rules (*Non-Goals*), a binary that is too
+old fails closed, and without one a shim guards `main` alone (G-5), nothing passes when it could not
+decide (Q-1), a rule ID stays stable (G-6), and a derived project gets the findings of the bash
+checks of its release (G-1). Projects run `nuc` from template release v0.12.0 on, and the floor
+stays v0.11.0.
 
 ## Decision
 
@@ -50,7 +46,7 @@ v0.11.0 on. `nuc` refuses a tree whose release it cannot place. `nuc hook` alone
    - its minimum version is above the running one;
    - it lists a rule ID this `nuc` does not know.
 
-   The shim that hands the hook over reports a missing binary.
+   The shim decides a missing binary, as clause 11 says.
 4. **Template release.** `nuc` reads the first `Template release` line of `README.md`, as the
    template's check `docs/template-release` reads it. `nuc.toml` does not repeat it. The value is a
    `vX.Y.Z` tag at its start, or `unreleased`.
@@ -93,15 +89,15 @@ v0.11.0 on. `nuc` refuses a tree whose release it cannot place. `nuc hook` alone
     - A hook decides a release before v0.11.0 as v0.11.0. Apart from the README it cannot read, a
       hook refuses nothing for the release. The rule `docs/template-release` gates the line.
     - The release a hook decides as is the release each clause of the hook contract names.
-    - The reference shims of [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)
-      report the missing binary.
+    - The reference shims of [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)
+      report the missing binary, or pass without a word, as that ADR says.
 
 **Out of scope:**
 
 - the field names and the rest of the format of `nuc.toml`, which
-  [API-command-line-with-sense](API-command-line-with-sense.md) decides;
+  [API-command-line-with-branch](API-command-line-with-branch.md) decides;
 - options a rule may take;
-- the shims themselves, which API-hook-contract-keyed-shims decides;
+- the shims themselves, which API-hook-contract-without-nuc decides;
 - how `nuc upgrade` moves a project between releases, and the earliest release it takes up from,
   which [API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md) decides (G-4).
 
@@ -111,24 +107,27 @@ None.
 
 ## Alternatives considered
 
-- **Every `hook/` rule on without `nuc.toml`** — what API-releases-decided-from-v0-11 decided on
-  2026-12-13, with every other clause of this one. A `hook/` rule that no bash hook has would turn
-  on with an update of `nuc` alone, against Q-6.
+- **Every `hook/` rule on without `nuc.toml`** — what this record decided on 2026-12-13, with every
+  other clause of this one. A `hook/` rule that no bash hook has would turn on with an update of
+  `nuc` alone, against Q-6.
 - **Turn the new rule on without `nuc.toml` only from a template release that lists it** — the
   release line would stand in for `nuc.toml`, but a tree without `nuc.toml` carries no list to
   read, and `nuc` would keep a table from release to rules, which the non-goals exclude.
-- **Keep the floor at v0.5.0** — what API-version-coupling-hook-defaults decided on 2026-11-06. A
-  project on any release from v0.5.0 on gets the findings of its own release. But no such project
-  runs `nuc`, and every rule, sensor, and hook carries branches, tests, and corpus trees for
-  releases nobody checks with it.
+- **Keep the floor at v0.5.0** — what this record decided on 2026-11-06. A project on any release
+  from v0.5.0 on gets the findings of its own release. But no such project runs `nuc`, and every
+  rule, sensor, and hook carries branches, tests, and corpus trees for releases nobody checks with
+  it.
+- **Only the newest release** — the floor would move with each template release. A project on an
+  earlier release would get the findings of a release it does not carry until it takes up the
+  newest, against G-1.
 - **The floor at v0.12.0, the first release whose projects run `nuc`** — one behaviour fewer for
   the rules that changed at v0.12.0. But the derived repositories of the corpus are on v0.11.x.
   A project on v0.11.x runs `nuc upgrade` to take up v0.12.0, and `nuc check` on its tree shows
   where it stands. The last bash hooks, those of v0.11.x, would have no tree to compare.
-- **The floor for the rules that read the release alone** — what API-version-coupling-hook-defaults
-  decided: `nuc check` refused an early tree only when a rule turned on read the release. But a tree
-  `nuc` does not decide would then pass under a configuration of rules that ignore the release, and
-  the maintainer chose one refusal for every tree.
+- **The floor for the rules that read the release alone** — what this record decided with the floor
+  at v0.5.0: `nuc check` refused an early tree only when a rule turned on read the release. But a
+  tree `nuc` does not decide would then pass under a configuration of rules that ignore the release,
+  and the maintainer chose one refusal for every tree.
 - **The floor for `nuc check` alone** — no word on the other commands. But the sensors and the
   branch commands would keep their branches for v0.5.0 to v0.10.0, and their scenarios would keep
   needing trees of those releases.
@@ -153,9 +152,6 @@ None.
 
 ## Sources / Prior art
 
-- [API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md), the decision this ADR
-  restates, and its predecessor
-  [API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md).
 - [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md), the first `hook/` rule
   added after the port of the bash hooks.
 - [NUC-releases-are-semver-tags](NUC-releases-are-semver-tags.md): the `Template release` line.
@@ -175,10 +171,9 @@ None.
   case in which `nuc` cannot know what to check stops it (G-5, Q-1). The release is stated once.
   One `nuc` checks every project of the corpus by the release it carries, and a rule keeps its ID
   across releases.
-- Positive: each rule, sensor, and hook keeps one behaviour below v0.12.0. The branches, unit
-  tests, and corpus trees of v0.5.0 to v0.10.0 can go. A table of the rules per release, as
-  `nuc gate` needs one, starts at v0.11.0, with a row for each later release at which a ported
-  check changed.
+- Positive: each rule, sensor, and hook keeps one behaviour below v0.12.0. The branches, unit tests,
+  and corpus trees of v0.5.0 to v0.10.0 are gone. A table of the rules per release, as `nuc gate`
+  needs one, starts at v0.11.0, with a row for each later release at which a ported check changed.
 - Negative / trade-offs: three rules, `docs/adr-numbering`, `docs/inherited-adrs`, and
   `docs/no-draft-on-main`, report nothing on any release `nuc` decides. The bash of v0.9.0 dropped
   their checks with the numbered record. The `nuc.toml` of v0.12.0 still lists them, so their IDs
@@ -187,9 +182,6 @@ None.
   or `nuc branch` gets exit 2 where it got findings. Its hooks decide as v0.11.0, not as its bash
   hooks do: `pre-commit` asks for the documentation check off `main`, which the bash hooks before
   v0.9.0 never ran.
-- Negative / trade-offs: the hook contract in force says that `pre-commit` answers 0 there on a tree
-  before v0.9.0. Under clause 11 no hook decides such a release any more. A successor of the hook
-  contract drops that answer and its test.
 - Negative / trade-offs: the hooks and the checks read `nuc.toml` differently, and a hook runs on a
   tree `nuc check` refuses. `nuc` parses one line of a Markdown file. A project can edit its own
   `nuc.toml` and turn a rule off, as it can edit its bash today. A rule that changed carries both
@@ -200,8 +192,7 @@ None.
   its `nuc.toml`, as every other new rule does (Q-6).
 - Negative / trade-offs: without `nuc.toml` the hooks run two kinds of `hook/` rule, those on by
   default and those off. The kind is fixed per rule and named in its ADR.
-- Follow-ups: when no derived project carries v0.11.x any more, the floor can move again; the
-  successor of the hook contract without the answer before v0.9.0.
+- Follow-ups: when no derived project carries v0.11.x any more, the floor can move again.
 
 ## Enforcement
 

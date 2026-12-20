@@ -4,7 +4,6 @@
 - **Date:** 2026-12-14
 - **Deciders:** Markus Brigl
 - **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the processes `src/shell/` spawns, `unsafe` and foreign functions in `src/`, and the cases `tests/tables.cases` lists as not ported
-- **Supersedes:** [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md)
 
 ## Context
 
@@ -29,18 +28,16 @@ text gives that in every case. A script may source the floor through another fil
 in a function of its own. A reader of `nuc`'s rule list who finds `shell/mode` and not its two
 siblings would take the gap for unfinished work.
 
-[ARCH-rules-need-only-git](ARCH-rules-need-only-git.md) decided this before `nuc gate`. Its
-decision still holds, since a script that `nuc gate` runs whole as bash ports no rule. Three of its
-statements no longer do:
+The choice to leave these rules to the bash was made before `nuc gate`. It still holds, since a
+script that `nuc gate` runs whole as bash ports no rule. Three statements of this record's first
+form no longer do:
 
-- its *Context* says that `nuc` spawns no process but git;
-- its *Enforcement* says that the one place `src/` starts a process is the spawn of git;
-- its rejected alternative of running the scripts from `nuc` weighs against Q-7 and Q-4 as they
+- its *Context* said that `nuc` spawns no process but git;
+- its *Enforcement* said that the one place `src/` starts a process is the spawn of git;
+- its rejected alternative of running the scripts from `nuc` weighed against Q-7 and Q-4 as they
   stood before G-11.
 
-An accepted ADR changes only by a successor
-([NUC-decisions-are-proposed-then-accepted §6](NUC-decisions-are-proposed-then-accepted.md)). This
-ADR restates its decision unchanged and adds the one exception that `nuc gate` makes.
+So this ADR keeps the decision unchanged and adds the one exception that `nuc gate` makes.
 
 ## Decision
 
@@ -52,12 +49,12 @@ to the bash.
    that needs such a process joins them.
 2. **Unknown to `nuc`.** A rule left to the bash has no rule ID in `nuc`.
    - `nuc` must refuse a `nuc.toml` that lists one as naming an unknown rule
-     ([API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md)).
+     ([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)).
    - The template keeps such rules in its bash, beside the checks it switches to `nuc`.
 3. **No approximation.** `nuc` must not read a script's text in place of running it, under the bash
    rule's name or another. Such a reading can decide otherwise than the bash (Q-2).
 4. **The tables.** Each case of a rule left to the bash must stand in `tests/tables.cases` as not
-   ported. Its reason names this ADR ([TEST-template-table-cases](TEST-template-table-cases.md)).
+   ported. Its reason names this ADR ([TEST-template-tables-alone](TEST-template-tables-alone.md)).
 5. **Git alone for every port.** Where `nuc` decides a rule it ports, it decides it in-process.
    The shell then starts no process but git, and only `src/shell/git.rs` starts git.
 6. **The one exception.** The shell module of `nuc gate`, `src/shell/gate.rs`, is the one other
@@ -103,11 +100,7 @@ None.
   check, not as a port.
 - **Leaving the gap unrecorded** — nothing to write, but a later session would port the rules,
   taking the gap for unfinished work.
-- **A note in the text of SEC-gate-runs-declared-commands, this decision's old record left as it
-  stands** — no new record. But the old record would keep its false *Context* and *Enforcement*,
-  and nothing in it would point to the exception. The record has no way to narrow an accepted
-  project ADR.
-- **SEC-gate-runs-declared-commands superseding the old record itself** — one record less. But that
+- **The exception and this decision in SEC-gate-runs-declared-commands** — one record less. But that
   ADR decides what `nuc gate` executes and how. Which rules `nuc` ports is a decision of its own.
 
 ## Sources / Prior art
@@ -115,7 +108,6 @@ None.
 - The template's `scripts/check-shell.sh` at v0.10.0 and v0.11.0, and its
   `scripts/fixtures/check-shell.txt`, whose header says which cases run a script.
 - The specification: *Strategy*, *Constraints*, G-11, Q-2, Q-4, and Q-7.
-- [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md), whose decision this ADR restates.
 
 ## Consequences
 
@@ -138,15 +130,13 @@ None.
   - only `src/shell/git.rs` and `src/shell/gate.rs` name `std::process::Command`;
   - `src/shell/git.rs` starts git alone;
   - `src/shell/gate.rs` starts only a name its function binds once to what `resolve` returned.
-- The structural test `tests/functional_core.rs` refuses the word `unsafe` and the word `extern`
-  in the code of every file of `src/` (clause 7). It cites this ADR before its acceptance, since
-  no other ADR states the clause.
+- The structural test `tests/functional_core.rs` refuses the word `unsafe` and the word `extern` in
+  the code of every file of `src/` (clause 7). It cites this ADR.
 - `Cargo.toml` sets the lint `unsafe_code` to `forbid`, so the compiler refuses `unsafe` as well
   (clause 7).
 - `tests/tables.rs` checks that each case of `shell/bash-floor` and `shell/root` stands in
   `tests/tables.cases` as not ported (clause 4).
-- `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker from
-  its acceptance on. Until then, they cite [ARCH-rules-need-only-git](ARCH-rules-need-only-git.md).
+- `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker.
 - `tests/tables.rs` carries the `Verifies:` marker of
-  [TEST-template-tables-alone](TEST-template-tables-alone.md). It cites the record of this
-  decision in prose alone, as the reasons in `tests/tables.cases` do.
+  [TEST-template-tables-alone](TEST-template-tables-alone.md). It cites this ADR in prose alone, as
+  the reasons in `tests/tables.cases` do.

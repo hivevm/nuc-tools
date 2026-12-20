@@ -4,27 +4,26 @@
 - **Date:** 2026-11-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, its `upgrade/` rules and keys, and its refusals
-- **Supersedes:** [API-upgrade-takes-up-by-blob](API-upgrade-takes-up-by-blob.md)
 
 ## Context
 
 G-4 asks that a project taking up a template release run `nuc upgrade`, which applies the
 mechanical migrations and lists what needs judgment.
 
-[API-upgrade-takes-up-by-blob](API-upgrade-takes-up-by-blob.md) decided the command on the belief
-that every release from v0.9.0 on ships a `nuc.toml`. Only v0.12.0 and later do. A project on v0.9.0
-to v0.11.1 has no `nuc.toml`, and its decision refused such a project, as `nuc check` refuses a
-missing one. So it refused the take-up of v0.12.0 from those releases, the one that puts the
-project's hooks on `nuc`. A replay of this repository's own take-ups of v0.11.1 and v0.12.0 showed
-it. This ADR keeps that decision and judges a `nuc.toml` only where there is one.
+The command was first decided on the belief that every release from v0.9.0 on ships a `nuc.toml`.
+Only v0.12.0 and later do. A project on v0.9.0 to v0.11.1 has no `nuc.toml`, and that decision
+refused such a project, as `nuc check` refuses a missing one. So it refused the take-up of v0.12.0
+from those releases, the one that puts the project's hooks on `nuc`. A replay of this repository's
+own take-ups of v0.11.1 and v0.12.0 showed it. This ADR keeps that decision and judges a `nuc.toml`
+only where there is one.
 
-Today a maintainer takes up a release by hand, in the steps of
+Without `nuc upgrade`, a maintainer takes up a release by hand, in the steps of
 [NUC-releases-are-semver-tags §6](NUC-releases-are-semver-tags.md) and section 7 of the normalize
 skill. The maintainer fetches the tag into `refs/template/<tag>`. The base is replaced: the `NUC-`
-files, `AGENTS.md`, and the blob list ([NUC-base-is-fixed §2](NUC-base-is-fixed.md)). Then come
-"the other files the release notes name", the release line, and the citations a re-cut moves. The
-notes name the other files in prose, written by the maintainer of the template for each release. A
-project that skips releases reads the notes of each. The map of a re-cut stands in prose too
+files, `AGENTS.md`, and the blob list ([NUC-base-is-fixed §2](NUC-base-is-fixed.md)). Then come "the
+other files the release notes name", the release line, and the citations a re-cut moves. The notes
+name the other files in prose, written by the maintainer of the template for each release. A project
+that skips releases reads the notes of each. The map of a re-cut stands in prose too
 ([NUC-releases-are-semver-tags §7](NUC-releases-are-semver-tags.md)).
 
 Most of a take-up needs no prose. A project never edits its base
@@ -37,19 +36,19 @@ skipped release need a human.
 
 Forces from the record:
 
-- [API-command-line-with-sense](API-command-line-with-sense.md) holds every command of `nuc` to one
-  output and to the exit codes 0, 1, and 2. A judgment is a finding: a file, often a line, and a
+- [API-command-line-with-branch](API-command-line-with-branch.md) holds every command of `nuc` to
+  one output and to the exit codes 0, 1, and 2. A judgment is a finding: a file, often a line, and a
   reason. It fits that contract as it stands, unlike the report of `nuc measure` or `nuc sense`.
-- [ARCH-rules-outcome-hooks-answer](ARCH-rules-outcome-hooks-answer.md) keeps every decision in a
-  pure function and every effect in `src/shell/`.
-- [API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md) reads the release a
-  project carries from its `Template release` line. It leaves open how `nuc upgrade` moves it.
-  Its *Fail closed* stops `nuc` where `nuc.toml` is missing, `nuc hook` excepted, and
-  `nuc measure` reads no `nuc.toml` at all. The *Out of scope* of API-version-coupling-hook-defaults
-  leaves how `nuc upgrade` moves a project between releases to G-4. So this ADR decides how
-  `nuc upgrade` judges a `nuc.toml`, and that ADR stands.
-- [SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md) and
-  [SEC-repository-commands-neutralized-or-refused](SEC-repository-commands-neutralized-or-refused.md)
+- [ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md) keeps every
+  decision in a pure function and every effect in `src/shell/`.
+- [API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md) reads the release a
+  project carries from its `Template release` line. It leaves open how `nuc upgrade` moves it. Its
+  *Fail closed* stops `nuc` where `nuc.toml` is missing, `nuc hook` excepted, and `nuc measure`
+  reads no `nuc.toml` at all. Its *Out of scope* leaves how `nuc upgrade` moves a project between
+  releases to G-4. So this ADR decides how `nuc upgrade` judges a `nuc.toml`, and that ADR decides
+  every other command.
+- [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) and
+  [SEC-repository-commands-neutralized-in-submodules](SEC-repository-commands-neutralized-in-submodules.md)
   bind every git `nuc` spawns. `nuc` runs no command the repository configures (Q-7).
 - `nuc` reaches no network in checks and hooks (Q-11). It writes only inside the repository (Q-8)
   and reads nothing outside it (Q-12). It acts on no other repository (Q-9).
@@ -133,7 +132,7 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - `nuc upgrade` writes no index, no ref, and no commit.
 - **Output:**
   - Each judgment is a finding line of
-    [API-command-line-with-sense](API-command-line-with-sense.md) under one of three rules.
+    [API-command-line-with-branch](API-command-line-with-branch.md) under one of three rules.
     `upgrade/citation` has the reason `removed`, and `upgrade/notes` the reason `skipped`.
   - `upgrade/file` has six reasons. `both`: both sides changed the path. `deleted`: the project
     lacks a path the template changed. `added`: the working tree keeps a file or a directory at a
@@ -173,8 +172,8 @@ None.
 
 ## Alternatives considered
 
-- **A `nuc.toml` required, as the predecessor decided** — a project before v0.12.0 could not take
-  up any release with `nuc upgrade`, the take-up of v0.12.0 among them.
+- **A `nuc.toml` required** — what this record decided first. But a project before v0.12.0 could not
+  take up any release with `nuc upgrade`, the take-up of v0.12.0 among them.
 - **The earliest release raised to v0.12.0** — the same refusal, stated outright. Only the take-ups
   from v0.12.0 on would use the command.
 - **A manifest in each template release** — a file that lists the paths to take up and the map of
@@ -197,7 +196,7 @@ None.
   maintainer merge with any tool.
 - **Checking out the files with git** — `git checkout refs/template/<tag> -- <path>` as the skill
   does. It runs the repository's filters (Q-7). `nuc` writes the blob's bytes itself.
-- **A successor of API-command-line-with-sense with a clause for `nuc upgrade`** — as measure and
+- **A successor of API-command-line-with-branch with a clause for `nuc upgrade`** — as measure and
   sense got. A judgment is a finding, so the contract holds as it stands, and its citations need not
   move.
 

@@ -4,19 +4,19 @@
 - **Date:** 2026-12-12
 - **Deciders:** Markus Brigl
 - **Applies to:** every spawn of git in `src/shell/`, the environment and arguments it passes, the list of neutralized configuration keys kept beside its test, the git versions that block the lazy fetch, every read of an object a partial clone may lack, and the transport of the fetch and the push of `nuc branch`
-- **Supersedes:** [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md)
 
 ## Context
 
-The constraints make the git CLI the only runtime dependency. `nuc` spawns it rather than link
-libgit2, so that it behaves exactly as git does (*Constraints*). When git runs a hook, it sets
-variables such as `GIT_DIR` and `GIT_CONFIG_PARAMETERS`. They point at a repository and a
-configuration. Inherited into `nuc` and the git it spawns, they can make it act on another
-repository. The leak of `GIT_DIR` from a git hook into the template's self-tests did that
-(*Problem*, *Threats*). The environments `nuc` runs in, CI's among them, carry tokens (*Threats*).
-The threats ask that `nuc` act only on the repository it was pointed at (Q-9), disclose no token
-(Q-10), and execute no repository content (Q-7). The shape keeps every effect, every spawn of git
-among them, in `src/shell/` ([ARCH-rules-outcome-hooks-answer](ARCH-rules-outcome-hooks-answer.md)).
+The constraints name the git CLI as the runtime dependency of `nuc`, and except `nuc gate` alone.
+`nuc` spawns git rather than link libgit2, so that `nuc` behaves exactly as git does
+(*Constraints*). When git runs a hook, it sets variables such as `GIT_DIR` and
+`GIT_CONFIG_PARAMETERS`. They point at a repository and a configuration. Inherited into `nuc` and
+the git it spawns, they can make it act on another repository. The leak of `GIT_DIR` from a git hook
+into the template's self-tests did that (*Problem*, *Threats*). The environments `nuc` runs in, CI's
+among them, carry tokens (*Threats*). The threats ask that `nuc` act only on the repository it was
+pointed at (Q-9), disclose no token (Q-10), and execute no repository content (Q-7). The shape keeps
+every effect, every spawn of git among them, in `src/shell/`
+([ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md)).
 
 Q-9 asks more of the hooks than of the checks. A hook that would decide on the git state does not
 decide where git hands it a git directory other than the one it finds. A reference transaction that
@@ -38,15 +38,14 @@ repository's configuration overrides it, transport by transport. git 2.45.0 brin
 lacks fails to read, and a read that takes the failure for an absent file decides on wrong input
 (Q-1).
 
-[API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md) ports the
+[API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) ports the
 template's git workflow scripts. `nuc branch ready` and `drop` fetch `origin`, and `nuc branch
 claim` with a remote pushes. A fetch and a push need a transport, which `protocol.allow=never`
-forbids on every call. They need the credentials the user's configuration names. A credential
-helper and `core.sshCommand` are keys that run a command, and the list would neutralize them. An
-SSH agent is reached through `SSH_AUTH_SOCK`, which the allowlist does not pass. Without a clause
-for them, the commands reach no private remote. A repository's own configuration may still name
-such a command, and a transport such as `ext::` runs one, so the clause has to keep those out
-(Q-7).
+forbids on every call. They need the credentials the user's configuration names. A credential helper
+and `core.sshCommand` are keys that run a command, and the list would neutralize them. An SSH agent
+is reached through `SSH_AUTH_SOCK`, which the allowlist does not pass. Without a clause for them,
+the commands reach no private remote. A repository's own configuration may still name such a
+command, and a transport such as `ext::` runs one, so the clause has to keep those out (Q-7).
 
 A transport can also be led elsewhere without a command. The user's credential helper gives the
 credentials for the host of the URL. Keys of the repository's own configuration decide where the
@@ -110,9 +109,9 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
 **Out of scope:**
 
 - which git commands `nuc` runs, and which of them fetch or push, which
-  [API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md)
-  decides;
-- processes other than git, which `nuc` does not spawn;
+  [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;
+- processes other than git, which `nuc gate` alone spawns
+  ([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md));
 - the hooks and the configuration of a repository that a push over `file` reaches, which are the
   remote's, as
   [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;
@@ -127,9 +126,9 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
   parity (Q-2).
 - **Only the `GIT_*` variables removed, the rest inherited** — tokens such as `GITHUB_TOKEN` would
   reach git and whatever it starts, against Q-10.
-- **No clause for the lazy fetch** — what the record decided before it, accepted on 2026-10-31
-  with every other clause of this one. It left the fetch of a partial clone to run what the
-  repository's configuration names, and this ADR replaced that clause.
+- **No clause for the lazy fetch** — what the record decided before it, accepted on 2026-10-31 with
+  every other clause of this one. It left the fetch of a partial clone to run what the repository's
+  configuration names, so the clause on it was added.
 - **git 2.45.0 or later on every run** — one rule and no probe, but long-term distributions ship
   an older git, and on such a host every command of `nuc` would refuse, the hooks a project runs on
   each commit and push among them, although only a partial clone fetches lazily.
@@ -153,8 +152,8 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
   every such variable out so that a hook's environment cannot redirect git.
 - **Only the keys of route and trust the review met refused** — a clone with a local
   `http.postBuffer` would keep its steps. But git adds keys under `http.` from release to release,
-  `http.<url>.*` repeats each per URL, and every one missed would take another superseding ADR, the
-  same endless list the protocols gave.
+  `http.<url>.*` repeats each per URL, and every one missed would take another change of this
+  record, the same endless list the protocols gave.
 - **The keys of route and trust emptied with `-c`** — no refusal. But `http.<url>.proxy` for a
   longer URL wins over an emptied `http.proxy`, and an empty `http.sslCAInfo` is no trust of the
   user's own: the call would have to know each key's default.
@@ -232,10 +231,6 @@ is not decided, and runs nothing, where the repository's configuration names `co
 elsewhere than the fetch. Nor is it where the repository's configuration names a proxy or a key
 under `http.`. In each case no branch reaches the remote. No subcommand of `nuc branch` starts a
 maintenance, where a task the configuration enables would show that one ran.
-
-Until this ADR is accepted, the tests cite
-[SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md), which it supersedes; the
-acceptance moves each citation here.
 
 A partial clone's configuration names a command for the ssh transport and turns that transport
 back on with `protocol.ssh.allow=always`. On it, the test checks that `nuc sense backlog` runs no

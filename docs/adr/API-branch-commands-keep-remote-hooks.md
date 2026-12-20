@@ -4,7 +4,6 @@
 - **Date:** 2026-12-12
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc branch` command and its subcommands `ready`, `drop`, and `claim`, their source in the shell and in the core, the git calls through which they fetch, rebase, switch, merge, create, delete, or push a branch, their exit codes against the bash's, and their comparison in the parity harness
-- **Supersedes:** [API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md)
 
 ## Context
 
@@ -26,30 +25,30 @@ harness ADR grant the claim as a standing instruction.
 [NUC-main-only-via-pr §5](NUC-main-only-via-pr.md) decide what `ready` and `drop` do to `main`
 and to a `feat/` branch.
 
-Every command of `nuc` so far only reads. Four forces bear on one that writes:
+Before these commands, every command of `nuc` only read the working tree and the refs, but for `nuc
+upgrade`. Four forces bear on one that writes:
 
 - **Hooks.** A rebase, a switch, and a merge run the repository's hooks. Q-7 forbids `nuc` to run
-  repository content, and SEC-git-cleared-without-lazy-fetch points `core.hooksPath` at the null
+  repository content, and SEC-git-transport-on-users-route points `core.hooksPath` at the null
   device on every call. The bash runs the hooks. The claim's push skips the pre-push hook already.
 - **Filters.** A switch and a rebase write the working tree through the filters the configuration
   makes active. SEC-repository-commands-neutralized-in-submodules neutralizes them on a read. On a
   write that would put other bytes into the working tree than git would, such as a pointer of a
   large-file filter in place of the file.
 - **Transport.** A fetch and a push reach the remote through a credential helper or an SSH command
-  of the user's configuration. SEC-git-cleared-without-lazy-fetch says that a key which makes a git
-  command of `nuc` run another command joins its list of neutralized keys. A neutralized helper
-  leaves a push to a private remote without credentials.
+  of the user's configuration. A key which makes a git command of `nuc` run another command joins
+  the list of neutralized keys. A neutralized helper leaves a push to a private remote without
+  credentials. So SEC-git-transport-on-users-route has a clause of its own for the transport.
 - **Network.** Q-11 forbids network access in checks, hooks, and take-ups. These commands are none
   of them, and the bash needs the remote for each.
 
 The claim's push to a remote on the same machine starts `git receive-pack` in the repository it
-reaches. It runs without the keys of `nuc`'s call, so that repository's hooks and configuration
-run, as they do for the bash's push and as a server's do. The record this one supersedes,
-[API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md), says
-that a hook the bash's git runs does not run. It does not tell the hooks of the repository `nuc`
-runs in from those of the remote. Each attempt to neutralize the remote's repository from outside
-left another hook or command of it running. Writing into it directly gave up the push that the
-record names.
+reaches. It runs without the keys of `nuc`'s call, so that repository's hooks and configuration run,
+as they do for the bash's push and as a server's do. The first form of this decision said that a
+hook the bash's git runs does not run. It did not tell the hooks of the repository `nuc` runs in
+from those of the remote. Each attempt to neutralize the remote's repository from outside left
+another hook or command of it running. Writing into it directly gave up the push that the decision
+names.
 
 ## Decision
 
@@ -82,9 +81,8 @@ the repository as the bash does. They run no hook of the repository `nuc` runs i
   does. A release without the script is not decided, exit 2, key `[branch/<name>:release]`.
 
 **Out of scope:** which configuration keys a fetch and a push leave in effect for the transport,
-which [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md)
-decides. Also out of scope: `remap.sh` of the normalize skill, and when the template drops the
-scripts.
+which [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides. Also out of
+scope: `remap.sh` of the normalize skill, and when the template drops the scripts.
 
 ## Latitude
 
@@ -131,14 +129,14 @@ None.
 
 - Positive: a project runs the integration steps and the claim without bash, and the parity
   harness proves each against the bash as it does the checks (Q-2, Q-4).
-- Positive: Q-7 holds for every command, the writing ones included.
+- Positive: Q-7 holds for every command, the writing ones included, but for the hooks of the remote
+  that the claim pushes to, which Q-7 excepts.
 - Negative: a hook of the project's own that runs on a rebase, a switch, or a merge does not run
   under `nuc`. A repository with an active filter keeps the bash for these steps.
 - Negative: `nuc` writes to the repository and, for the claim, to a remote. A defect now costs a
   state, not a report. The parity harness compares the state, so each case runs on a fixture
   repository with a local bare remote, never on the network.
-- Follow-ups: a criterion of the specification for these commands, which the human lands. The
-  parity harness's comparison of a repository's state.
+- Follow-ups: none.
 
 ## Enforcement
 

@@ -8,22 +8,22 @@
 ## Context
 
 `nuc` reaches git only through its CLI, so that it behaves as git does
-([SEC-git-cleared-environment](SEC-git-cleared-environment.md)); a test that mocks git would test
-the mock. The template's self-tests showed what an inherited environment does to fixtures: a
-`GIT_DIR` leaked from a hook into them, and they acted on the wrong repository. The tests of this
-project run from the pre-push hook as well ([NUC-checks-are-bash §6](NUC-checks-are-bash.md)), so
-they meet the same environment. Q-8 and Q-9 are decided by tests that observe what `nuc` writes and
-which repository it acts on, which needs repositories a test owns entirely, and Q-4 asks the same
-suite to pass on four platforms.
+([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)); a test that mocks git
+would test the mock. The template's self-tests showed what an inherited environment does to
+fixtures: a `GIT_DIR` leaked from a hook into them, and they acted on the wrong repository. The
+tests of this project run from the pre-push hook as well
+([NUC-checks-are-bash §6](NUC-checks-are-bash.md)), so they meet the same environment. Q-8 and Q-9
+are decided by tests that observe what `nuc` writes and which repository it acts on, which needs
+repositories a test owns entirely, and Q-4 asks the same suite to pass on four platforms.
 
 A cleared environment that passes the parent's `HOME` still hands every git a test runs, and every
 git `nuc` runs under it, the global configuration of whoever runs the suite. A developer's global
 `merge.conflictStyle` decides whether a merge writes a base section, a global `core.fsmonitor`
 starts a monitor in a fixture, and a global `core.attributesFile` with an `eol` attribute changes
 the bytes a fixture checks out. A key set in the repository's own configuration closes that key
-only, and the next key a test depends on meets the same gap. SEC-git-cleared-environment keeps the
-system and the global configuration in effect for the git `nuc` runs, so that git behaves as it does
-for the user; that governs `nuc`, not the environment a test gives it.
+only, and the next key a test depends on meets the same gap. SEC-git-transport-on-users-route keeps
+the system and the global configuration in effect for the git `nuc` runs, so that git behaves as it
+does for the user; that governs `nuc`, not the environment a test gives it.
 
 ## Decision
 
@@ -50,8 +50,8 @@ temporary directory of its own, with the test's processes under a cleared enviro
 
 **Out of scope:** the parity harness and its corpus, a decision of its own; the test framework and
 crates; the configuration the git `nuc` runs reads outside the tests, which
-SEC-git-cleared-environment governs; a test that reads this project's own repository rather than a
-fixture, whose git runs as the developer's does, `safe.directory` included.
+SEC-git-transport-on-users-route governs; a test that reads this project's own repository rather
+than a fixture, whose git runs as the developer's does, `safe.directory` included.
 
 ## Alternatives considered
 
@@ -96,7 +96,8 @@ fixture, whose git runs as the developer's does, `safe.directory` included.
 - Negative / trade-offs: every repository test spawns git, which is slower than a mock, most on
   Windows. In the tests, the git `nuc` runs reads no global configuration, so a behaviour of `nuc`
   that depends on a user's global configuration, `safe.directory` in a container among it, is
-  decided by no test; SEC-git-cleared-environment keeps that configuration in effect outside them.
+  decided by no test; SEC-git-transport-on-users-route keeps that configuration in effect outside
+  them.
 - Follow-ups: none.
 
 ## Enforcement

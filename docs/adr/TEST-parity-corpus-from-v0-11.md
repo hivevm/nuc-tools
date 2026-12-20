@@ -3,8 +3,7 @@
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
-- **Applies to:** `tests/parity/`, its manifest `tests/parity/corpus.toml`, the variants kept beside it, `scripts/check-parity.sh`, its job in `.github/workflows/checks.yml`, and the map from bash messages to rule IDs
-- **Supersedes:** [TEST-parity-harness](TEST-parity-harness.md)
+- **Applies to:** `tests/parity/`, its manifest `tests/parity/corpus.toml`, the variants kept beside it, `scripts/check-parity.sh`, its job in `.github/workflows/parity-and-platforms.yml`, and the map from bash messages to rule IDs
 
 ## Context
 
@@ -20,13 +19,12 @@ required checks one list.
 The trees of the corpus as pinned pass every check, so agreement there shows only that both pass a
 clean tree: a ported rule that never fires would agree as well. Each rule is therefore compared
 where it fires. Not every variant fits every tree of the corpus. Some checks are silent on some
-trees by design: checks 12 and 13 of `check-docs.sh` report nothing while `TEMPLATE-SETUP.md`
-exists, and the template's own trees carry it. No edit makes such a check fire there, so with
-every variant on every tree those checks could bring no variant at all.
+trees by design: some checks of `check-docs.sh` report nothing while `TEMPLATE-SETUP.md` exists, and
+the template's own trees carry it. No edit makes such a check fire there, so with every variant on
+every tree those checks could bring no variant at all.
 
-[TEST-parity-harness](TEST-parity-harness.md) decided all of this with a corpus of template
-releases v0.5.0 and later. This ADR restates that decision in full and changes one point: the
-corpus starts at template release v0.11.0. The maintainer decided the new floor on 2026-12-13:
+All of this was first decided with a corpus of template releases v0.5.0 and later. Now the corpus
+starts at template release v0.11.0. The maintainer decided the new floor on 2026-12-13:
 
 - Projects run the checks, sensors, and hooks of `nuc` only from template release v0.12.0 on, the
   first whose hooks are the shims of `nuc`. A project on an earlier release runs the template's own
@@ -34,12 +32,13 @@ corpus starts at template release v0.11.0. The maintainer decided the new floor 
   v0.11.1 ([API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md)). So no
   project that runs the checks of `nuc` loses a comparison it relies on, and Q-6 holds.
 - Every derived repository of the corpus is on v0.11.0 or later on its `main`: hivevm/nectar and
-  hivevm/ocelli on v0.11.0, mbrigl/opamp-fleet on v0.11.1. Their pins still stand at commits of
+  hivevm/ocelli on v0.11.0, mbrigl/opamp-fleet on v0.11.1. Their pins moved there from commits of
   v0.6.1.
-- The parity job is the slowest check, about 800 to 1000 seconds a push. The template trees from
-  v0.5.0 to v0.10.0 and this repository on v0.7.0 are eleven of the nineteen pinned trees. The
-  scenarios of the sensors, the hooks, and the branch commands run on each template tree.
-- The rules of `nuc` carry a branch for each release at which a bash check changed since v0.5.0,
+- Before this decision, the parity job was the slowest check, about 800 to 1000 seconds a push. The
+  template trees from v0.5.0 to v0.10.0 and this repository on v0.7.0 were eleven of the nineteen
+  pinned trees. The scenarios of the sensors, the hooks, and the branch commands ran on each
+  template tree.
+- The rules of `nuc` carried a branch for each release at which a bash check changed since v0.5.0,
   with tests and variants for each. A rule checks v0.11.0 as v0.10.0, so the floor keeps one
   behaviour per rule below v0.12.0.
 
@@ -48,8 +47,8 @@ corpus starts at template release v0.11.0. The maintainer decided the new floor 
 We will decide parity by a harness that runs the bash scripts and `nuc` on two kinds of input. One
 is the pinned trees of a corpus of template releases v0.11.0 and later. The other is variants
 derived from those trees by committed edits. It compares their normalized findings and exit status
-and fails on any difference. `scripts/check-parity.sh`
-runs it as a required job on Linux and from `scripts/check-all.sh`.
+and fails on any difference. `scripts/check-parity.sh` runs it as a required job on Linux, and from
+`scripts/check-all.sh` outside CI.
 
 1. **Corpus.**
    - `tests/parity/corpus.toml` lists each repository by URL and commit SHA.
@@ -59,8 +58,9 @@ runs it as a required job on Linux and from `scripts/check-all.sh`.
    - Each pinned tree must carry template release v0.11.0 or later.
    - The harness must refuse an entry whose tree names an earlier release or none, and must never
      compare it.
-2. **Variants.** Beside the harness, each ported rule brings one or more edits that make it fire,
-   such as a deleted line or a broken link.
+2. **Variants.** Beside the harness, each ported rule brings one or more variants that make it fire,
+   such as a deleted line or a broken link. A variant is one edit, or several in their order. An
+   edit below means the edits of one variant together.
    - An edit names the trees of the corpus it is for, or none, which is every tree.
    - The harness applies an edit to each tree it names and compares on the result as on the tree
      itself.
@@ -70,8 +70,9 @@ runs it as a required job on Linux and from `scripts/check-all.sh`.
      - an edit that does not apply to a tree it is for;
      - a ported rule without an edit;
      - an edit on which the bash reports no finding of its rule beyond the tree's own.
-   - An edit stays inside the copy it is applied to. It names a path within the tree, runs no
-     command, and writes no other file.
+   - An edit stays inside the copy it is applied to. It names a path within the tree and writes no
+     other file. It runs no command but one: a row `main` of a variant runs `git branch main HEAD`,
+     which creates the branch `main` in the copy's own `.git`, never in the cache.
 3. **Cache.** The harness fetches the corpus into an ignored cache under `.scratch/`. It fails when
    it cannot fill the cache (Q-1). It derives the variants in a directory of its own and never
    writes to the cached trees.
@@ -81,7 +82,7 @@ runs it as a required job on Linux and from `scripts/check-all.sh`.
    - The harness compares findings as sets, and the exit status, per check, hook, and script
      ported. Any difference fails.
    - Both sides run in the environment of a pull request into `main` marked ready.
-   - So a check that reads that environment, as check 16 of `check-docs.sh` reads it, is compared
+   - So a check that reads that environment, as a check of `check-docs.sh` may read it, is compared
      in that environment only.
 
 **Out of scope:**
@@ -90,7 +91,7 @@ runs it as a required job on Linux and from `scripts/check-all.sh`.
 - which derived repositories of v0.11.0 or later form the corpus, moved by pull requests;
 - when the harness is retired, once the bash leaves the template;
 - the release before which `nuc` itself refuses a tree, which
-  [API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md) decides.
+  [API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md) decides.
 
 ## Latitude
 
@@ -98,9 +99,9 @@ None.
 
 ## Alternatives considered
 
-- **Keep the floor at v0.5.0** — what TEST-parity-harness decided, accepted on 2026-10-31. Every
-  release a project ever carried stays compared. But no project runs `nuc` on those releases, and
-  their trees, variants, and scenarios make up most of the slowest check.
+- **Keep the floor at v0.5.0** — what this record decided first, on 2026-10-31. Every release a
+  project ever carried stays compared. But no project runs `nuc` on those releases, and their trees,
+  variants, and scenarios make up most of the slowest check.
 - **The floor at v0.12.0, the first release whose projects run `nuc`** — the fewest trees. But the
   derived repositories of the corpus are on v0.11.x and would leave it. The trees of v0.11.0 and
   v0.11.1 are the last whose hooks are bash, and the hook scenarios would have no tree left.
@@ -115,8 +116,9 @@ None.
   edit, and the harness would fail every such rule.
 - **An edit that skips a tree it does not apply to** — the simplest, but a moved pin could then
   drop a comparison without anyone noticing, which is what this harness guards against.
-- **Several edits in one variant, one making the check speak** — the setup file exists only on
-  the template's trees, so the edit that deletes it would not apply to the derived ones.
+- **Several edits in one variant, one making a check speak on trees where it is silent by design** —
+  the setup file exists only on the template's trees, so the edit that deletes it would not apply to
+  the derived ones.
 - **No variants, the pinned trees only** — the cheapest, but a rule that never fires agrees with
   the bash on a clean tree.
 - **Committed failing repositories in the corpus** — real trees, but each needs a repository kept
@@ -134,13 +136,12 @@ None.
 
 ## Sources / Prior art
 
-- [TEST-parity-harness](TEST-parity-harness.md), the decision this ADR restates.
 - The template's checks, sensors, and hooks at its release tags, the oracle.
 - `scripts/check-parity.sh` and its tables beside the corpus: `tests/parity/corpus.toml`, the
   variants of `tests/parity/variants.tsv`, and the map of `tests/parity/normalize.tsv`.
 - The `cost` of each entry of `tests/parity/corpus.toml`, the seconds one comparison of a tree
-  takes: about 0.4 to 1.1 for the template trees up to v0.9.1, and about 6 to 9 for those from
-  v0.10.0 on and for this repository on v0.11.0 and v0.12.0.
+  takes. At the decision: about 0.4 to 1.1 for the template trees up to v0.9.1, and about 6 to 9 for
+  those from v0.10.0 on and for this repository on v0.11.0 and v0.12.0.
 - The releases the README of each derived repository's `main` names, checked by the maintainer on
   2026-12-13: hivevm/nectar v0.11.0, hivevm/ocelli v0.11.0, mbrigl/opamp-fleet v0.11.1.
 - Mutation testing, which changes code to show a test fails on it; the variants change the input
@@ -190,6 +191,8 @@ It must check that each of the following fails:
 - a ported rule without a variant;
 - a variant that reaches outside its copy.
 
-In [`scripts/check-docs.sh`](../../scripts/check-docs.sh), the rule `docs/check-lists` holds the
-`parity` job, its check runs per shard, its `run` line in `scripts/check-all.sh`, and the required
-checks of `CONTRIBUTING.md` together.
+The rule `github/check-lists` of
+[`scripts/host/github/check-github.sh`](../../scripts/host/github/check-github.sh) holds that
+`scripts/check-all.sh` runs each script of the second workflow
+([OPS-parity-and-platforms-run-apart](OPS-parity-and-platforms-run-apart.md)). The review holds the
+required checks of its shards.

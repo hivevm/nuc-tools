@@ -4,12 +4,11 @@
 - **Date:** 2026-12-20
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc hook` command and its source, the reference shims under `shims/`, the `hook/` rule IDs, the files `nuc hook` writes in the git directory, and the merge driver of the ADR index, the keys and wording of the shims' own refusals and warnings, what a shim does without `nuc`, the command each shim runs as its check, and the `--only` option of `nuc gate`
-- **Supersedes:** [API-hook-contract-runs-gate](API-hook-contract-runs-gate.md)
 
 ## Context
 
-[API-hook-contract-runs-gate](API-hook-contract-runs-gate.md) decided every clause below but what a
-shim does without `nuc`. There every shim refused, with the key `[shim/<hook>:missing]`.
+Before this decision, every shim refused without `nuc`, with the key `[shim/<hook>:missing]`. The
+contract of the hooks had every other clause below.
 
 A clone is also worked on where nobody can install `nuc`: a web editor, a locked-down machine, the
 sandbox of a hosted agent, or a contributor who fixes one typo. A shim that refuses there leaves
@@ -347,7 +346,8 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
     while another `nuc gate` runs in any worktree of the repository, a full run for minutes. The
     bash documentation check took no lock. The lock keeps the check from running beside one that
     writes the tree. A run that inherits `NUC_GATE_LOCK_HOLDER` takes no lock.
-- Follow-ups: the template's take-up of these shims, and then this repository's.
+- Follow-ups: the template's take-up of these shims, and then this repository's, whose hooks are
+  still the shims of v0.3.0.
 
 ## Enforcement
 

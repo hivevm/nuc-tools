@@ -3,20 +3,18 @@
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
-- **Applies to:** `scripts/check-all.sh`, the hooks under `.githooks/`, the jobs of `.github/workflows/checks.yml`, the checksums and the version under `release/gate/`, `release/install-nuc.sh` as a gate runs it, the `minimum` of `nuc.toml`, the checks `nuc gate` runs in-process in the hooks, and every place they name the tool that runs a check
-- **Supersedes:** [SEC-gates-run-released-nuc](SEC-gates-run-released-nuc.md)
+- **Applies to:** `scripts/check-all.sh`, the hooks under `.githooks/`, the jobs of `.github/workflows/checks.yml` and `.github/workflows/parity-and-platforms.yml`, the checksums and the version under `release/gate/`, `release/install-nuc.sh` as a gate runs it, `.devcontainer/devcontainer.json` and `.devcontainer/devcontainer-lock.json` where they install `nuc`, the `minimum` of `nuc.toml`, the checks `nuc gate` runs in-process in the hooks, and every place they name the tool that runs a check
 
 ## Context
 
-[SEC-gates-run-released-nuc](SEC-gates-run-released-nuc.md) decided every clause below but the
-first. Its first clause held the narrowing of
-[NUC-checks-are-bash §1](NUC-checks-are-bash.md) back until a released `nuc` reaches parity for
-every check the gates run. [API-gate-runs-check-all-list](API-gate-runs-check-all-list.md) takes
-the ported checks over one by one, in the hooks, through `nuc gate`. The specification now says the
-same: the hooks switch check by check, through `nuc gate`, and the bash scripts stay in the
-template until `nuc` reaches parity with them (*Constraints*, G-11). A check whose port waits for
-every other one keeps a contributor on bash for no reason of its own. This ADR restates the old
-decision with the first clause per check.
+The decision before this one had every clause below but the first. Its first clause held the
+narrowing of [NUC-checks-are-bash §1](NUC-checks-are-bash.md) back until a released `nuc` reaches
+parity for every check the gates run.
+[API-gate-reads-closed-runner-forms](API-gate-reads-closed-runner-forms.md) takes the ported checks
+over one by one, in the hooks, through `nuc gate`. The specification now says the same: the hooks
+switch check by check, through `nuc gate`, and the bash scripts stay in the template until `nuc`
+reaches parity with them (*Constraints*, G-11). A check whose port waits for every other one keeps a
+contributor on bash for no reason of its own. So the first clause now decides per check.
 
 This repository builds the tool that derived projects run as their gates, and it has gates of its
 own. They stay off the `nuc` built from the change under review, as this repository decided from
@@ -27,10 +25,11 @@ NUC-checks-are-bash §1 once `nuc` reaches parity for every check.
 
 Template release v0.12.0 moves part of that later forward, for the hooks only.
 [NUC-hooks-run-nuc](NUC-hooks-run-nuc.md) makes the five git hooks the shims of a `nuc-tools`
-release, pinned by their blobs. Each hands its decision to `nuc hook`, and a hook without `nuc`
-refuses. The checks the hooks run stay bash scripts under NUC-checks-are-bash §1. A take-up of
-v0.12.0 here therefore has hooks that run `nuc`. The check of that earlier decision fails on
-each of them, and on the self-test of the hooks, which asks `nuc` for its version.
+release, pinned by their blobs. Each hands its decision to `nuc hook`, and a hook of a release of
+`nuc-tools` before v0.5.0 refuses without `nuc`. The checks the hooks run stay bash scripts under
+NUC-checks-are-bash §1. A take-up of v0.12.0 here therefore has hooks that run `nuc`. The check of
+that earlier decision fails on each of them, and on the self-test of the hooks, which asks `nuc` for
+its version.
 
 A rehearsed take-up showed the second force. NUC-hooks-run-nuc §4 asks each job of CI that runs a
 hook to install `nuc` from a release, verified against its checksums. The template's workflow does
@@ -58,14 +57,14 @@ We will run this repository's hooks on a released `nuc`, installed in CI from ch
 under `release/gate/`, and never run a gate on the `nuc` being built.
 
 1. **Checks.** The checks are the template's bash scripts, as NUC-checks-are-bash §1 decides, but
-   where API-gate-runs-check-all-list narrows that clause.
+   where API-gate-reads-closed-runner-forms narrows that clause.
    - In the hooks, `nuc gate` runs a check in-process once a released `nuc` reaches parity for
      that check. The parity harness holds that parity.
-   - Two things flip a check, as clause 2 of API-gate-runs-check-all-list decides. The released
-     `nuc` maps the check in its table for the carried release. `nuc.toml` turns on every rule the
-     table names for it. A sensor flips with the table alone, without `nuc.toml`.
+   - Two things flip a check, as clause 4 of API-gate-reads-closed-runner-forms decides. The
+     released `nuc` maps the check in its table for the carried release. `nuc.toml` turns on every
+     rule the table names for it. A sensor flips with the table alone, without `nuc.toml`.
    - Every other check stays a bash script, in the hooks as in CI.
-   - CI runs each check as its bash script, a step of its own.
+   - CI runs each check as its bash script, through `scripts/check-all.sh`.
 2. **Hooks.** The hooks are the pinned shims of NUC-hooks-run-nuc, which run the `nuc` on the
    `PATH`, `nuc gate` among its commands. They and the one version query of
    `scripts/test-git-hooks.sh` are the only lines of a gate that run `nuc`.
@@ -85,24 +84,22 @@ under `release/gate/`, and never run a gate on the `nuc` being built.
 
 **Out of scope:**
 
-- which release of `nuc` the hooks of this repository pin when they first run `nuc gate`;
 - the gates of derived projects;
 - how a contributor outside the Dev Container installs a release.
 
 ## Alternatives considered
 
-- **Wait for parity on every check, as SEC-gates-run-released-nuc decided.** One switch and no
-  mix, but the shell lint and this repository's own checks have no port in sight. Every ported
-  check would wait on them, and the hooks would keep needing bash for checks `nuc` already holds.
+- **Wait for parity on every check** — what this record decided before. One switch and no mix, but
+  the shell lint and this repository's own checks have no port in sight. Every ported check would
+  wait on them, and the hooks would keep needing bash for checks `nuc` already holds.
 - **Switch CI along with the hooks.** One judge for both, but CI would run `nuc` on a change's
   checks, and a check in CI is the gate a change cannot pass with a build of itself (clause 6).
 
-- **No `nuc` in any gate until it reaches parity for every check, and stay on template v0.11.1**
-  — what this repository decided first, accepted on 2026-10-31, with clauses 3, 4, and 5 of
-  this one, and with the first clause of SEC-gates-run-released-nuc for a later switch of the
-  checks. The gates stay bash, and this repository never takes
-  up the hooks it ships to every project. Its own gate would no longer be the one derived projects
-  run.
+- **No `nuc` in any gate until it reaches parity for every check, and stay on template v0.11.1** —
+  what this repository decided first, accepted on 2026-10-31, with clauses 3, 4, and 5 of this one,
+  and with a later switch of every check at once. The gates stay bash, and this repository never
+  takes up the hooks it ships to every project. Its own gate would no longer be the one derived
+  projects run.
 - **The gates run the binary being built** — the change judges itself. A broken build passes, and
   a malicious one waves itself through.
 - **The switch of the checks fixed at v0.1 now** — simpler, but it narrows NUC-checks-are-bash §1
@@ -135,8 +132,6 @@ under `release/gate/`, and never run a gate on the `nuc` being built.
   by check.
 - [NUC-checks-are-bash](NUC-checks-are-bash.md): the checks, the hooks, the local gate, and the
   binary in place of the scripts.
-- The decision before this one, accepted on 2026-10-31, which kept every gate off `nuc` until it
-  reached parity and which this one restates for the hooks.
 - [NUC-hooks-run-nuc](NUC-hooks-run-nuc.md): the hooks as pinned shims, clause 4, and its latitude
   for a project that pins actions by SHA.
 - A rehearsed take-up of template v0.12.0: `scripts/check-gates.sh` failed on each hook and on the
@@ -169,18 +164,22 @@ under `release/gate/`, and never run a gate on the `nuc` being built.
 
 ## Enforcement
 
-- `scripts/check-gates.sh` runs in `scripts/check-all.sh` and in the `gates` job of `checks.yml`. It
-  reads `scripts/check-all.sh`, the hooks under `.githooks/`, `.github/workflows/checks.yml`, every
-  script under `scripts/`, and `release/install-nuc.sh`. It does not read `scripts/check-build.sh`
-  and `scripts/check-parity.sh`, which run the build's own tests. Nor does it read itself and its
+- `scripts/host/github/check-gates.sh` runs in `scripts/check-all.sh`, locally and in the job
+  `checks`. It reads `scripts/check-all.sh`, the hooks under `.githooks/`,
+  `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, every script under
+  `scripts/`, and `release/install-nuc.sh`. It does not read `scripts/check-build.sh` and
+  `scripts/check-parity.sh`, which run the build's own tests. Nor does it read itself and its
   self-test. It fails on `cargo run`, on `cargo install --path`, on a path under `target/`, and on
   `nuc` run as a command (clauses 2 and 5). It skips the hooks `.githooks/nuc.blobs` pins, through
   `scripts/lib/pin.sh`, and the one line of `scripts/test-git-hooks.sh` that runs `nuc --version`
-  (clause 2). It fails on a job of `checks.yml` that runs a self-test that runs a hook without a
-  step before it that installs `nuc` from `release/gate/` (clause 3). Those self-tests are
-  `scripts/test-git-hooks.sh`, `scripts/test-ready-for-main.sh`, and
+  (clause 2). It fails on a job of either workflow that runs `scripts/check-all.sh`, or a self-test
+  that runs a hook, without a step before it that installs `nuc` from `release/gate/` (clause 3).
+  Those self-tests are `scripts/test-git-hooks.sh`, `scripts/test-ready-for-main.sh`, and
   `scripts/test-normalize-remap.sh`. It fails where `release/gate/VERSION` is older than the
-  `minimum` of `nuc.toml` (clause 3). Its self-test `scripts/test-check-gates.sh` cites this ADR.
+  `minimum` of `nuc.toml` (clause 3). Where `.devcontainer/devcontainer.json` names the Feature
+  `ghcr.io/hivevm/features/nuc`, it fails unless `.devcontainer/devcontainer-lock.json` locks it at
+  a plain version no older than that `minimum` (clause 4). Its self-test
+  `scripts/host/github/test-check-gates.sh` cites this ADR.
 
 **Not mechanically decidable:** the review holds these judgements:
 

@@ -17,12 +17,13 @@ each pattern becomes a matcher of its own, and a mistake in one goes unseen wher
 template's tables reaches it.
 
 The supply chain is a threat the specification names.
-[OPS-rust-stable-behind-scripts](OPS-rust-stable-behind-scripts.md) audits the dependencies through
+[OPS-rust-through-the-runner](OPS-rust-through-the-runner.md) audits the dependencies through
 `scripts/check-deps.sh`, on every pull request. It runs `cargo deny` against `deny.toml`, with its
-licenses, sources, and bans, and `cargo audit` against `Cargo.lock`. `deny.toml` allows the MIT
-license alone and crates.io as the one registry, and bans `git2` and `gix`, since git is reached
-only through its CLI ([SEC-git-cleared-environment](SEC-git-cleared-environment.md)). The maintainer
-allowed the `regex` crate for the patterns of v0.10.0 in the session that ported it.
+licenses, sources, and bans, and `cargo audit` against `Cargo.lock`. Before this decision,
+`deny.toml` allowed the MIT license alone. It allows crates.io as the one registry, and bans `git2`
+and `gix`, since git is reached only through its CLI
+([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)). The maintainer allowed
+the `regex` crate for the patterns of v0.10.0 in the session that ported it.
 
 ## Decision
 
@@ -38,10 +39,9 @@ otherwise, where `cargo deny` and `cargo audit` pass.
    Unlicense, CC0-1.0, BSL-1.0, and Unicode-3.0. A crate that offers MIT among its licenses is
    taken under MIT. A copyleft license, GPL, LGPL, MPL, or EPL among them, is not allowed.
 3. **The first crate:** `regex`, with the feature `std` alone. It brings `regex-automata` and
-   `regex-syntax`, and its byte API reads the bash's patterns with the ASCII classes.
-   `Cargo.lock` also holds `aho-corasick` and `memchr`, which only its other features build, and
-   which `cargo deny` and `cargo audit` check as well. A feature that makes it faster may follow
-   where it pays.
+   `regex-syntax`, and its byte API reads the bash's patterns with the ASCII classes. `Cargo.lock`
+   also holds `aho-corasick`, which only its other features build, and which `cargo deny` and `cargo
+   audit` check as well. A feature that makes it faster may follow where it pays.
 
 **Out of scope:** the tools of this repository, such as `cargo deny` and `cargo audit` themselves,
 and the crates of the release tooling under `release/`.
@@ -73,8 +73,7 @@ and the crates of the release tooling under `release/`.
   ported rules stay short. A crate that makes `nuc` faster or reads more can be taken without a
   decision of its own. Every crate passes the same audit as before, on every pull request.
 - Negative / trade-offs: the build fetches crates from crates.io, and an advisory against one of
-  them fails `scripts/check-deps.sh` until it is updated. The Context of the ADRs that say `nuc`
-  depends on no crate is out of date.
+  them fails `scripts/check-deps.sh` until it is updated.
 - Follow-ups: none.
 
 ## Enforcement

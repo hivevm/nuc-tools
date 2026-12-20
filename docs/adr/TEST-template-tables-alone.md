@@ -3,8 +3,7 @@
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-13
 - **Deciders:** Markus Brigl
-- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the check of the blobs in `scripts/check-parity.sh`, and the lists of copied self-test cases `tests/bash_cases.tsv` and `tests/bash_cases/`
-- **Supersedes:** [TEST-template-table-cases](TEST-template-table-cases.md)
+- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the check of the blobs in `scripts/check-parity.sh`, and the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`
 
 ## Context
 
@@ -16,11 +15,11 @@ goes undecided.
 From release v0.9.1 on, the template keeps the cases of its checks in fixture tables under
 `scripts/fixtures/`. Each case builds a tree from steps on a base fixture its table's header spells
 out, and expects an exit and the key and subjects of each finding, never wording. Every finding of
-`nuc` names the same key ([API-command-line-with-sense](API-command-line-with-sense.md)), so `nuc`
+`nuc` names the same key ([API-command-line-with-branch](API-command-line-with-branch.md)), so `nuc`
 can run the template's own cases. A table changes with each release, and the cases of one release
-describe that release's checks. Today `tests/tables/` holds five tables of v0.12.0: those of
-`check-docs.sh`, `check-traceability.sh`, `check-shell.sh`, and `check-devcontainer.sh`, and that
-of the plain-rules sensor.
+describe that release's checks. Today `tests/tables/` holds nine tables of v0.13.2, the release
+`tests/tables.blobs` names: those of eight checks, the GitHub adapter's among them, and that of the
+plain-rules sensor.
 
 The tests build their repositories through the real git CLI under a cleared environment
 ([TEST-fixtures-with-own-home](TEST-fixtures-with-own-home.md)). Q-11 keeps the checks off the
@@ -34,21 +33,22 @@ Some cases of the tables cannot agree, and no ticket ports them. A case of a tre
 expects a finding where `nuc` refuses such a tree. Cases on a tree whose README names v0.1.0,
 v0.2.0, or v0.8.1 expect the checks of the table's release. `nuc` refuses those trees, since they
 name a release before the earliest it decides
-([API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md)). None of them is a gap a
-ticket closes, nor a rule `nuc` leaves to the bash.
+([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)). None of them is a gap
+a ticket closes, nor a rule `nuc` leaves to the bash. `tests/tables.cases` lists them, and every
+other case that does not agree, with its ADR or its reason.
 
-[TEST-template-table-cases](TEST-template-table-cases.md) decided all of this, and kept the cases
-of the bash self-tests of v0.8.1 for the releases before the tables. The rules copied those cases
-into their unit tests, and `tests/bash_cases.rs` held the unit tests to their list. This ADR
-restates that decision in full and changes two points:
+All of this was first decided with the cases of the bash self-tests of v0.8.1 kept for the releases
+before the tables. The rules copied those cases into their unit tests, and `tests/bash_cases.rs`
+held the unit tests to their list. This ADR keeps that decision and changes two points:
 
 - **No copy of a self-test of a release before v0.11.0 stays.** The maintainer raised the earliest
   release `nuc` decides to v0.11.0 on 2026-12-13, so no rule checks a tree of v0.8.1 any more.
-- **The scope follows the copies `tests/tables.blobs` already pins.** The predecessor left the
+- **The scope follows the copies `tests/tables.blobs` already pins.** The first decision left the
   table of `check-devcontainer.sh`, the table of the plain-rules sensor, and the inline cases of a
   self-test out of scope. Since then the port of the Dev Container check and of the sensor added
-  both tables, and the runner runs the sensor for its table. The hooks pin check of v0.12.0 keeps
-  its cases inline, and `tests/bash_cases.rs` holds them. Clauses 1, 3, and 5 name these, so the
+  both tables, and the runner runs the sensor for its table. The hooks pin check of v0.12.0 kept its
+  cases inline, and `tests/bash_cases.rs` held them. At the release of the copies, that check has a
+  table as well, and the list of inline cases is empty. Clauses 1, 3, and 5 name these, so the
   record says what the tests already do.
 
 ## Decision
@@ -116,9 +116,9 @@ None.
 
 ## Alternatives considered
 
-- **Keep the copies of the self-tests of v0.8.1** — what TEST-template-table-cases decided,
-  accepted on 2026-11-15. A rule stays held to the cases of the releases before the tables. But
-  `nuc` decides no release before v0.11.0 any more, so those cases test behaviour no tree reaches.
+- **Keep the copies of the self-tests of v0.8.1** — what this record decided first, on 2026-11-15. A
+  rule stays held to the cases of the releases before the tables. But `nuc` decides no release
+  before v0.11.0 any more, so those cases test behaviour no tree reaches.
 - **The cases pending on a ticket for good** — what the first ADR on the tables allowed, accepted on
   2026-11-15, which knew only `pending` and `not ported`. No new status, but a pending case says a
   port will make it agree, and the runner would fail once the ticket's file is gone.
@@ -150,12 +150,10 @@ None.
 
 ## Sources / Prior art
 
-- [TEST-template-table-cases](TEST-template-table-cases.md), the decision this ADR restates.
-- The template's fixture tables under `scripts/fixtures/` at v0.12.0, whose headers give the form
-  of a case and the base fixture, and `tests/tables.blobs`, which pins the copies.
-- `tests/bash_cases.rs`, `tests/bash_cases.tsv`, and the lists under `tests/bash_cases/`: the
-  self-tests of `check-docs.sh`, `check-traceability.sh`, and `check-devcontainer.sh` frozen at
-  v0.8.1, and that of `check-hooks.sh` at v0.12.0, which keeps its cases inline.
+- The template's fixture tables under `scripts/fixtures/` at v0.13.2, whose headers give the form of
+  a case and the base fixture, and `tests/tables.blobs`, which pins the copies.
+- `tests/bash_cases.rs` and `tests/bash_cases.tsv`: the list of inline cases, empty at the release
+  of the copies.
 - The tag message of the template's v0.9.1: the fixture tables expect keys and data, never wording.
 - `tests/tables.cases`, whose decided cases name the ADR that decides them.
 - `git hash-object`, which computes the blob of a file as git stores it.
@@ -173,8 +171,7 @@ None.
   repository, replaced with each release. The pin's tie to the template is checked only where the
   parity harness runs. An older release's cases that a later release changed are held only by its
   tree in the corpus.
-- Follow-ups: the list of the inline cases of the hooks pin check goes once the template keeps
-  them in a table.
+- Follow-ups: whether the empty list of inline cases and its test go.
 
 ## Enforcement
 

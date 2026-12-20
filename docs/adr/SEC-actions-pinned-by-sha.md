@@ -3,7 +3,7 @@
 - **Status:** 🟢 accepted
 - **Date:** 2026-10-31
 - **Deciders:** Markus Brigl
-- **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, and the run of `scripts/sensor-action-refs.sh` in `scripts/check-all.sh` and the `sensors` job
+- **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, and the run of `scripts/host/github/sensor-action-refs.sh` by `scripts/host/github/check-action-refs.sh`, which `scripts/check-all.sh` runs
 
 ## Context
 
@@ -23,17 +23,17 @@ out.
 ## Decision
 
 We will reference every action the workflows run by its full commit SHA with the version as a
-comment, kept current by Dependabot, and gate the form with `scripts/sensor-action-refs.sh
---require sha`.
+comment, kept current by Dependabot, and gate the form with
+`scripts/host/github/sensor-action-refs.sh --require sha`.
 
 - **Form:** `owner/action@<40-hex SHA> # vX.Y.Z`; a `docker://` image carries an explicit tag;
   local actions (`./…`) are exempt.
 - **Updates:** `.github/dependabot.yml` keeps the `github-actions` ecosystem, which updates a pin
-  with its comment. It adds the `cargo` ecosystem, so that the crates arrive as pull requests
-  `scripts/check-deps.sh` audits
-  ([OPS-rust-stable-behind-scripts](OPS-rust-stable-behind-scripts.md)).
-- **Gate:** `scripts/sensor-action-refs.sh --require sha` runs in `scripts/check-all.sh` and in
-  the `sensors` job.
+  with its comment. It adds the `devcontainers` ecosystem for the Features and the `cargo`
+  ecosystem, so that the crates arrive as pull requests `scripts/check-deps.sh` audits
+  ([OPS-rust-through-the-runner](OPS-rust-through-the-runner.md)).
+- **Gate:** `scripts/host/github/check-action-refs.sh` runs `sensor-action-refs.sh --require sha`.
+  `scripts/check-all.sh` runs it, locally and in the job `checks`.
 
 **Out of scope:** how derived projects reference the Action of this repository and the Feature of
 `nuc`, which [OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md) decides; workflow
@@ -65,6 +65,7 @@ audits beyond the form of the reference, such as zizmor's.
 
 ## Enforcement
 
-`scripts/sensor-action-refs.sh --require sha` runs in `scripts/check-all.sh` and in the `sensors`
-job of `checks.yml`. It fails on every reference in another form. The comment beside its `run` line
-in both cites this ADR with `Verifies: SEC-actions-pinned-by-sha`.
+`scripts/check-all.sh` runs `scripts/host/github/check-action-refs.sh`, which runs
+`sensor-action-refs.sh --require sha` beside it, locally and in the job `checks` of `checks.yml`. It
+fails on every reference in another form. It cites this ADR with `Verifies:
+SEC-actions-pinned-by-sha`.
