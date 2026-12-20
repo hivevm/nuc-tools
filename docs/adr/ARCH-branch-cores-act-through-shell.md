@@ -7,21 +7,21 @@
 
 ## Context
 
-[API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md) ports
-the template's three git workflow scripts as `nuc branch ready`, `drop`, and `claim`. Each script
+[API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) ports the
+template's three git workflow scripts as `nuc branch ready`, `drop`, and `claim`. Each script
 alternates between reading the git state and changing it. The drop script reads the branch, the
 working tree, and the remote, fetches, reads again whether `origin/main` contains the branch,
 switches to `main`, merges by a fast-forward, deletes the branch, and reads once more whether the
 remote still has it. Each read after a write depends on that write. Each message it prints on the
 standard output stands between two steps.
 
-[ARCH-rules-hooks-and-command-plans](ARCH-rules-hooks-and-command-plans.md) decides three kinds
+[ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md) decides three kinds
 of pure decision in the library: rules, hooks, and commands that return a plan of files. Its shell
 gathers every input before the decision and carries out what the decision returns. It leaves the
-cores of `nuc sense` to [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md), whose
-cores may ask the shell through a trait where a value returned first cannot tell the shell what to
-read. A subcommand of `nuc branch` meets that condition and one more: it writes between its reads.
-No ADR decides where the decision of such a command stands.
+cores of `nuc sense` to [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md),
+whose cores may ask the shell through a trait where a value returned first cannot tell the shell
+what to read. A subcommand of `nuc branch` meets that condition and one more: it writes between its
+reads. No ADR decides where the decision of such a command stands.
 
 The forces are those of the functional core. The decisions must be tested without git, on values
 or fakes. That must be cheap enough to cover every case of the scripts' self-tests (Q-2). Every
@@ -45,23 +45,23 @@ trait, which the shell alone implements.
   returns the lines of the standard output and, where it refuses or a step fails, the refusal. It
   reads no file, spawns no process, and prints nothing. It never takes a step after a refusal.
 - **Before the step it guards:** some refusals come before a write, as
-  [API-branch-commands-change-the-repository](API-branch-commands-change-the-repository.md)
-  decides; the filter and the release are among them. Each is a question the core asks before the
-  step that would write what it guards. The release is asked before every step. A filter is asked
-  before the first step for the paths the index tracks. It is asked again before the first step
-  that writes the working tree. Then it covers every path those steps write, by the attributes of
-  each tree they check out, which a fetch may have brought. A write here is a
-  write of a path of the working tree; a fetch writes none. A refusal after a fetch leaves the
-  remote-tracking refs the fetch moved, as the script's own refusals after its fetch do.
+  [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides; the
+  filter and the release are among them. Each is a question the core asks before the step that would
+  write what it guards. The release is asked before every step. A filter is asked before the first
+  step for the paths the index tracks. It is asked again before the first step that writes the
+  working tree. Then it covers every path those steps write, by the attributes of each tree they
+  check out, which a fetch may have brought. A write here is a write of a path of the working tree;
+  a fetch writes none. A refusal after a fetch leaves the remote-tracking refs the fetch moved, as
+  the script's own refusals after its fetch do.
 - **Shell:** the shell implements the trait through `shell::git`, under the guards of
-  [SEC-git-cleared-branch-transport](SEC-git-cleared-branch-transport.md). It decides nothing of
-  the order or the outcome. It prints the lines the core returns, then the refusal, and exits with
-  the code the core decides.
+  [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md). It decides nothing of the
+  order or the outcome. It prints the lines the core returns, then the refusal, and exits with the
+  code the core decides.
 - **Fakes:** outside `src/shell/`, the trait is implemented only in the core's test code, a
   `tests.rs` or a `#[cfg(test)]` module. There a fake answers the questions and records the steps.
 
-**Out of scope:** which git commands answer a question or take a step; the shell chooses them
-under SEC-git-cleared-branch-transport. Also the module layout inside the core beyond one module per
+**Out of scope:** which git commands answer a question or take a step; the shell chooses them under
+SEC-git-transport-on-users-route. Also the module layout inside the core beyond one module per
 subcommand.
 
 ## Latitude
@@ -81,7 +81,7 @@ None.
   a switch before it takes them, so this collapses into the phases above.
 - **The decisions in the shell** — the shape the design revision of 2026-11-22 removed from
   `nuc upgrade`: branches tested only through the binary, which the reviews found untested.
-- **A superseding ADR of ARCH-rules-hooks-and-command-plans with a fourth kind** — one record of
+- **A superseding ADR of ARCH-rules-hooks-plans-with-findings with a fourth kind** — one record of
   every kind. That ADR already leaves the sensors' cores, which ask the shell, to an ADR of their
   own, and this decision stands beside them in the same way.
 
@@ -89,7 +89,7 @@ None.
 
 - The catalogue entry
   [*Functional core, imperative shell*](../../.agents/skills/propose-adr/concepts/functional-core.md).
-- [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md), whose trait
+- [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md), whose trait
   `review_binding::Repo` this copies, and its enforcement in `tests/functional_core.rs`.
 - Gary Bernhardt, *Boundaries* — <https://www.destroyallsoftware.com/talks/boundaries>.
 - The scripts `scripts/drop-merged-branch.sh` and `scripts/ready-for-main.sh`, and the claim script

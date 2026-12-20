@@ -4,20 +4,19 @@
 - **Date:** 2026-12-17
 - **Deciders:** Markus Brigl
 - **Applies to:** which sensors of the template `nuc` ports and from which release, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the comparison of the sensors in the parity harness, and the traits and callbacks through which a sensor's core asks the shell
-- **Supersedes:** [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md)
 
 ## Context
 
-[API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md) ports the template's eight
-sensors that need only git as `nuc sense <name>`. It names four sensors as not ported, and
-`nuc sense` refuses each as an unknown sensor:
+`nuc sense <name>` first ported the template's eight sensors that need only git. It named four
+sensors as not ported, and refused each as an unknown sensor:
 
 - `sensor-red-commits.sh` runs `scripts/check-all.sh` of each commit it reads;
 - `sensor-repo-settings.sh`, `sensor-work-measures.sh`, and `sensor-release-notes.sh` called `gh`
   and `jq`.
 
-Its rule for a later sensor is that it joins the ported or the not ported by whether it needs only
-git. Its *Names* and *Not ported* clauses, though, list the sensors by name.
+The rule for a later sensor was that it joins the ported or the not ported by whether it needs only
+git. The *Names* and *Not ported* clauses of that first decision, though, listed the sensors by
+name.
 
 The template changed three of them:
 
@@ -34,12 +33,9 @@ The template changed three of them:
 still runs the checks of every commit.
 
 The maintainer decided on 2026-12-16 to port work-measures, release-notes, and rule-load before
-`nuc` 0.4.0, and to leave repo-settings to the bash. The *Not ported* clause of
-API-sensor-cores-ask-the-shell refuses two of them by name, and its enforcement tests that
-refusal. An ADR in force changes only through a successor
-([NUC-decisions-are-proposed-then-accepted §6](NUC-decisions-are-proposed-then-accepted.md)). So
-this ADR restates every clause that still holds and changes which sensors `nuc` ports, and from
-which release.
+`nuc` 0.4.0, and to leave repo-settings to the bash. The *Not ported* clause refused two of them by
+name until then. So this ADR keeps every clause that still holds and changes which sensors `nuc`
+ports, and from which release.
 
 Before v0.13.1, the two sensors need `gh`. `nuc` must not ask the host there, for the constraint
 on runtime dependencies and Q-11. The sensor of such a release is one `nuc` cannot report as.
@@ -128,7 +124,7 @@ only git.
     binding-adrs takes as values the diffs of the paths `binding_adrs::checked_paths` names and
     the files of the ADRs `binding_adrs::superseded` names, which the shell reads first.
 - **Release:** `nuc sense` must report as the sensor of the release the tree carries, as the rules
-  do ([API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md)). Where the README
+  do ([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)). Where the README
   names no release, it must report as the newest release `nuc` knows.
   - A tree whose release has no such sensor is not decided. `nuc sense` must exit 2 there, with
     the key `[sense/<name>:release]`.
@@ -138,8 +134,8 @@ only git.
 - **Configuration:** `nuc sense` must read `nuc.toml` as `nuc check` does and refuse where
   `nuc check` refuses, so that G-5 holds for it. It must not read the `rules` key for a choice of
   its own.
-- **Exit codes and keys:** [API-command-line-declares-checks](API-command-line-declares-checks.md)
-  decides them for `nuc sense`, and this ADR repeats none of them.
+- **Exit codes and keys:** [API-command-line-with-branch](API-command-line-with-branch.md) decides
+  them for `nuc sense`, and this ADR repeats none of them.
 - **Parity:** the parity harness must run each ported sensor and `nuc sense` on every tree and
   variant of the corpus where `nuc sense` decides the sensor.
   - A table beside the harness must name the arguments and the git state of each run.
@@ -164,9 +160,9 @@ one question, a trait for several.
 
 ## Alternatives considered
 
-- **The four sensors left to the bash** — what API-sensor-cores-ask-the-shell decided on
-  2026-11-21, with every other clause of this one. Since v0.13.1 two of them read git alone, and
-  `check-all.sh` runs them on every run. Leaving them to the bash keeps bash in every local gate.
+- **The four sensors left to the bash** — what this record decided on 2026-11-21, with every other
+  clause of this one. Since v0.13.1 two of them read git alone, and `check-all.sh` runs them on
+  every run. Leaving them to the bash keeps bash in every local gate.
 - **Port work-measures and release-notes at every release, asking `gh` before v0.13.1** — one
   rule for all releases, but a second process beside git breaks the constraint on runtime
   dependencies, and the network breaks Q-11.
@@ -188,15 +184,52 @@ one question, a trait for several.
 - **The rule-load sensor left to the bash** — no approximation at all, but the local gate keeps
   bash for a sensor whose every input is a file or git. `nuc gate` runs it in-process only where
   the tree's binding ADRs sensor is the template's, so the gate's report stays the runner's.
-- **The sensors as rules of `nuc check`, the `--require` modes as rules, `red-commits` with a run of
-  `check-all.sh`, exit codes as the bash's, `--root` as the bash names it** — each rejected by
-  API-sensor-cores-ask-the-shell, for the reasons it gives.
-- **Gather, then decide; gather every input up front; a value that tells the shell what to read
-  for review-binding too; let every sensor ask the shell** — each rejected by
-  API-sensor-cores-ask-the-shell, for the reasons it gives about the shape of a core.
-- **Parity of the counts only, or on the template's self-test fixtures only** — rejected by
-  API-sensor-cores-ask-the-shell: a session reads the report as the bash wrote it, and the corpus
-  shows differences the fixtures miss.
+- **The sensors as rules of `nuc check`** — one command, but a report is not a finding with a rule
+  ID and a line, and `nuc.toml` would have to turn on what a session runs by hand.
+- **Only the two `--require` modes as rules, the reports under `nuc sense`** — the checks in the
+  finding format, but one sensor then has two outputs to keep at parity, and two places decide the
+  same text.
+- **Also the sensors that call `gh`** — the whole set, but a second process beside git breaks the
+  constraint on runtime dependencies, and the network breaks Q-11 for a command a gate runs.
+- **`red-commits` with a run of `check-all.sh`** — the bash's behaviour, but `nuc` would execute
+  repository content, against Q-7, as
+  [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) rejects for the rules.
+- **Exit codes as the bash's** — strict parity, but `nuc sense` would answer 1 for "cannot decide"
+  where every other command answers 2, and a gate could no longer tell a failed `--require` from an
+  unreadable tree.
+- **`--root` as the bash names it** — a call copied from the bash runs unchanged, but `nuc` would
+  name the repository two ways, and `--repo` is what every command of `nuc` takes.
+- **A decision of its own for the shape of the core** — a third kind of decision, a report, beside
+  the outcome and the answer of ARCH-rules-hooks-plans-with-findings. That ADR leaves the sensors'
+  cores open, and `nuc measure` already returns a kind of its own under it. Its structural test
+  holds the sensors to no effect outside the shell as it stands.
+- **Gather, then decide** — the shell drives the bash's order of questions and hands the core only
+  the answers, and every core stays a function of values. But the logic of which question comes
+  next, the sensor's own, moves into the shell, and the unit tests of the order of the questions are
+  lost. Only the parity harness would still hold it.
+- **Gather every input the bash may read, up front** — what this record decided first. The cores
+  stay functions of values without logic in the shell. But `nuc` reads more than the bash. It makes
+  git calls the bash does not make, and refuses where the bash reads nothing, as for a blob a
+  partial clone lacks or a path under a diff driver (G-9, Q-2).
+- **A value the core returns first, which tells the shell what to read, for review-binding too** —
+  binding-adrs does so with `reads_adrs`, `reads_index`, and `checked_paths`, and its core takes
+  values. It fits where one answer decides the reads. review-binding asks a chain, each question
+  decided by the answer before: the shell would call the core once per answer, the trait in another
+  form.
+- **binding-adrs keeps its callback `diffed`** — no change of code, but its reads are known before
+  any diff, so a value names them, and the condition of this ADR would not hold for it.
+- **Let every sensor ask the shell** — one rule for all, but the form of values becomes the
+  exception, and a review can no longer tell whether a trait was needed.
+- **Review alone, no test** — no test to keep, but a reviewer would have to search the core for
+  every sensor that asks, where the test names each by its implementation in `src/shell/`.
+- **The bash sensor's report on a tree of a release without it** — the newest sensor would report on
+  an old tree, which no bash of that release does, and parity has nothing to compare.
+- **Parity of the counts only, not the wording** — looser to keep, but `check-all.sh` shows the
+  first line, and a session reads the report as the bash wrote it.
+- **Parity on the template's self-test fixtures only** — no corpus run, but the corpus is where the
+  rules showed differences the fixtures missed.
+- **One pilot sensor, the pattern decided per sensor** — less up front, but each later port would
+  reopen the command, the exit codes, and the parity.
 
 ## Sources / Prior art
 
@@ -205,9 +238,21 @@ one question, a trait for several.
   commit through `find_handoff`.
 - `scripts/sensor-rule-load.sh` of v0.13.2 and its self-test.
 - `scripts/host/github/sensor-repo-settings.sh` of v0.13.1, which still asks `gh`.
-- [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md), whose clauses this ADR
-  restates, and its sources.
-- The specification: *Constraints*, G-9, Q-4, Q-7, and Q-11.
+- The template's sensors under `scripts/` and their self-tests `scripts/test-sensor-*.sh`, at the
+  release this repository carries.
+- `scripts/check-all.sh`, which tells a sensor from a check by `--require`.
+- The hand-off and both reviews of ticket 07 of `sensors-under-nuc-sense`, and ticket 01 of the
+  design revision of 2026-11-20.
+- The catalogue of `propose-adr`: *Functional core, imperative shell* and *Ports and adapters*. Gary
+  Bernhardt, *Functional Core, Imperative Shell* and *Boundaries*, on the core of values, which this
+  ADR keeps as the rule and leaves for a question only by an earlier answer.
+- [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md),
+  [API-command-line-with-branch](API-command-line-with-branch.md),
+  [ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md), `src/measure.rs`,
+  and [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md), whose patterns this ADR
+  carries over to the sensors.
+- The specification: *Problem*, *Strategy*, *Constraints*, *Non-Goals*, G-5, G-9, Q-2, Q-4, Q-7, and
+  Q-11.
 
 ## Consequences
 
@@ -226,8 +271,8 @@ one question, a trait for several.
   their bash still runs.
 - Negative: `nuc` copies three more reports, and every change of their wording in a template
   release is a change of `nuc`.
-- Negative: the costs API-sensor-cores-ask-the-shell names stay: the scenarios with arguments and
-  git state, the exit table, and the fakes of a core that asks.
+- Negative: the parity of the sensors needs scenarios with arguments and git state and an exit
+  table, and a core that asks needs fakes in its unit tests.
 - Follow-ups: a port of a host's sensor, should the constraint on runtime dependencies move.
 
 ## Enforcement

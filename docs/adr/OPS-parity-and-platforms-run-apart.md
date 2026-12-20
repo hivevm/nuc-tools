@@ -48,17 +48,6 @@ the parity comparison. The comparison and the platforms run as required jobs of
 5. **The required checks.** The ruleset on `main` requires `checks` and every check run of the
    second workflow. `CONTRIBUTING.md` names `checks` between its `required-checks` markers, and the
    others in the text after them.
-6. **Old names.** An accepted ADR may still name a job of the old `checks.yml`: `docs`,
-   `traceability`, `devcontainer`, `sensors`, `shell`, `gates`, `build`, or `deps`. It means the job
-   `checks`. `parity` and `portability` in `checks.yml` mean the jobs of the second workflow.
-
-   Such an ADR may also name a script that moved from `scripts/` to `scripts/host/github/` under its
-   old path: `check-gates.sh`, `check-workflows.sh`, `check-macos-floor.sh`, their self-tests,
-   `sensor-action-refs.sh`, or `sensor-repo-settings.sh`. It means the script at its new path.
-   `check-action-refs.sh` there runs `sensor-action-refs.sh --require sha`.
-
-   Such an ADR may also have CI run each check as a step of its own. It means the one step that
-   calls `scripts/check-all.sh`.
 
 **Out of scope:**
 
@@ -95,7 +84,6 @@ None.
   longer than each old job did. The words "Not a gate" name a workflow whose jobs do gate. Nothing
   compares the required checks of the second workflow with its jobs: an entry of a matrix that
   changes needs the list and the ruleset changed with it.
-- Follow-ups: the next normalization writes the new names into the ADRs of clause 6.
 
 ## Enforcement
 

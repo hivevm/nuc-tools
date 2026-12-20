@@ -4,14 +4,12 @@
 - **Date:** 2026-12-18
 - **Deciders:** Markus Brigl
 - **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, and the exit codes
-- **Supersedes:** [API-command-line-declares-checks](API-command-line-declares-checks.md)
 
 ## Context
 
-[API-command-line-declares-checks](API-command-line-declares-checks.md) decided every clause below
-but the one for `nuc branch`. It held "every command of `nuc`" to one contract for the standard
-output and the exit codes. It named clauses of their own for `nuc measure` and `nuc sense`, and
-none for `nuc branch`.
+Before `nuc branch`, the contract of the command line had every clause below but the one for it. It
+held "every command of `nuc`" to one contract for the standard output and the exit codes. It named
+clauses of their own for `nuc measure` and `nuc sense`, and none for `nuc branch`.
 
 [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) ports the
 template's three git workflow scripts as `nuc branch ready`, `drop`, and `claim`. It decides their
@@ -32,15 +30,13 @@ output and their exit codes as the bash's, and the code follows it:
 - a usage error, such as `--root`, exits 2 without a `branch/` key wherever it is found. An
   argument given to `drop` or `ready` is found after the refusal of the release.
 
-`nuc branch claim` ends with exit 2 where another session claimed the ticket first
-(`End::Taken`), as its script does. That exit says the claim lost a race, not that `nuc` cannot
-decide. The claim contract of the `work-tickets` skill reads exit 2 of the script that way. The
-reasons of `nuc`'s own refusals are those each subcommand lists in `src/branch/`: `environment`,
-`filter`, `submodule`, `driver`, `identity`, `sign`, `transport`, `git`, and `release`. Two
-accepted ADRs said different things about one command, a question the hand-off of #134 raised.
-This ADR restates the old decision with a clause for `nuc branch` added.
-[API-command-line-with-sense](API-command-line-with-sense.md) cut the clause for `nuc sense` the
-same way when it superseded [API-command-line-with-measure](API-command-line-with-measure.md).
+`nuc branch claim` ends with exit 2 where another session claimed the ticket first (`End::Taken`),
+as its script does. That exit says the claim lost a race, not that `nuc` cannot decide. The claim
+contract of the `work-tickets` skill reads exit 2 of the script that way. The reasons of `nuc`'s own
+refusals are those each subcommand lists in `src/branch/`: `environment`, `filter`, `submodule`,
+`driver`, `identity`, `sign`, `transport`, `git`, and `release`. The contract and the ADR of `nuc
+branch` then said different things about one command, a question the hand-off of #134 raised. So the
+contract has a clause for `nuc branch`, as it has one for `nuc measure` and one for `nuc sense`.
 
 [SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) has a project declare its
 own checks in `nuc.toml`, each a label and an argument vector, which `nuc gate` runs after the
@@ -51,20 +47,20 @@ a header line, then lines of a key and a value.
 
 `nuc` runs in the hooks and the CI of every derived project. Three things it shares with them
 outlive any release. The first is the `nuc.toml` the template release ships
-([API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md), which leaves its
+([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md), which leaves its
 format out of scope). The second is the line a finding is printed as, which editors, scripts, and
 the parity harness read ([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). The
-third is the exit codes the hooks and CI branch on. G-6 asks a finding to name a stable rule ID
-and `file:line`. G-5 and Q-1 ask every run that could not decide to fail closed with a message
-naming how to install `nuc`. Q-6 asks that an update of `nuc` never turn a green project red. Q-3
-counts every dependency against the supply chain; `nuc` adds a crate only as
+third is the exit codes the hooks and CI branch on. G-6 asks a finding to name a stable rule ID and
+`file:line`. G-5 and Q-1 ask every run that could not decide to fail closed with a message naming
+how to install `nuc`. Q-6 asks that an update of `nuc` never turn a green project red. Q-3 counts
+every dependency against the supply chain; `nuc` adds a crate only as
 [OPS-crates-pass-deny-and-audit](OPS-crates-pass-deny-and-audit.md) allows, and reads `nuc.toml`
-without one. A newer template release may add a key that an older
-`nuc` does not know; that `nuc` then says it is too old and does not guess. The JSON and SARIF of
-G-7 stand beside the text ([API-output-formats-carry-reason](API-output-formats-carry-reason.md)). A
-hook whose bash runs the project's checks tells its shim that they run now. The standard output is
-taken by findings, and a hook's refusal guards a ref, not a file
-([API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)).
+without one. A newer template release may add a key that an older `nuc` does not know; that `nuc`
+then says it is too old and does not guess. The JSON and SARIF of G-7 stand beside the text
+([API-output-formats-carry-reason](API-output-formats-carry-reason.md)). A hook whose bash runs the
+project's checks tells its shim that they run now. The standard output is taken by findings, and a
+hook's refusal guards a ref, not a file
+([API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)).
 
 From template release v0.9.1 on, every finding of the bash checks ends in a key,
 `[<rule>:<reason>]`: the rule and one word for the cause, such as `[docs/adr-index:unlisted]`. The
@@ -75,14 +71,13 @@ only by their wording. `nuc` ports the releases that print the key.
 
 From template release v0.10.0 each hand-off states its tokens in a Measures line, which only the
 harness knows. `nuc measure` reads them from the harness's transcripts
-([API-measure-reads-harness-transcripts](API-measure-reads-harness-transcripts.md)). It reports no
-finding: what it writes is a figure to paste, so the standard output, kept for findings alone, has
-no room for it.
+([API-reads-outside-names-skills](API-reads-outside-names-skills.md)). It reports no finding: what
+it writes is a figure to paste, so the standard output, kept for findings alone, has no room for it.
 
-[API-git-only-sensors-under-sense](API-git-only-sensors-under-sense.md) ports the template's sensors
-that need only git as `nuc sense <name>`. A sensor reports no finding either: it prints a report in
-prose, which a session reads and the template's check run shows by its first line. The standard
-output, kept for findings and measures, has no room for it.
+[API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) ports the template's
+sensors that need only git as `nuc sense <name>`. A sensor reports no finding either: it prints a
+report in prose, which a session reads and the template's check run shows by its first line. The
+standard output, kept for findings and measures, has no room for it.
 
 ## Decision
 
@@ -128,10 +123,11 @@ exit codes, as the clauses below decide.
    - `nuc gate` writes the findings of the checks it runs in-process on the standard output.
      Everything else it prints stands on the standard error, as clause 9 of
      [API-gate-reads-closed-runner-forms](API-gate-reads-closed-runner-forms.md) decides.
-4. **`nuc measure`:** it writes its measures on the standard output and nothing else there. The
-   last line is `tokens <n>`, the part of the Measures line to paste. A breakdown or a draft it is
-   asked for stands before that line. Its refusals go to the standard error, as every refusal
-   does.
+4. **`nuc measure`:** it writes its measures on the standard output and nothing else there. The last
+   line is `tokens <n>`, the part of the Measures line to paste. A breakdown, a draft, or the split
+   of the tokens it is asked for stands before that line. The split of `--split` is the line right
+   before it, `tokens <fresh> + <cache reads> cached`. Its refusals go to the standard error, as
+   every refusal does.
 5. **`nuc sense`:** it writes the sensor's report on the standard output and nothing else there.
    The report is byte for byte the bash's, as
    [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) decides. Its
@@ -151,8 +147,9 @@ exit codes, as the clauses below decide.
    decide.
    - Every cause that keeps `nuc` from deciding exits 2, one code for all of them.
    - A panic exits 101, non-zero as well.
-   - `nuc hook` exits 3 and 4 where [API-hook-contract-runs-gate](API-hook-contract-runs-gate.md)
-     says, and no other command does. Its `--record` exits 0 or 2.
+   - `nuc hook` exits 3 and 4 where
+     [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) says, and no other command
+     does. Its `--record` exits 0 or 2.
    - `nuc measure` exits 0 where it printed its measures and 2 where it cannot. It never exits 1,
      since it reports no finding.
    - `nuc sense` exits 0 where it printed the report, 1 where a `--require` fails, and 2 where it
@@ -224,9 +221,9 @@ None.
   exception** — no successor of the contract, but a reader of the contract would not learn the
   codes of `nuc branch` from it. The contract's own clauses on the standard output and the exit
   codes would still have to change.
-- **Two keys and no declared check** — what the contract decided before, accepted on 2026-11-19
-  with every other clause of this one. A project had nowhere to declare a check without a shell,
-  so API-command-line-declares-checks replaced that clause.
+- **Two keys and no declared check** — what the contract decided before, accepted on 2026-11-19 with
+  every other clause of this one. A project had nowhere to declare a check without a shell, so a
+  clause for the declared check replaced that one.
 - **An array of arrays, `checks = [["Build", "cargo", "build"]]`.** No table syntax to read, but
   the label hides as the first string, and a reader tells it from the program by position alone.
 - **A table per label, `[check.Build]`.** One header per check, but a label becomes a bare key
@@ -237,14 +234,13 @@ None.
   split is a rule a reader has to know, and the vector is what the program receives.
 - **No clause for `nuc sense`** — what the contract decided before it, accepted on 2026-11-16 with
   every other clause of this one. Its standard output held findings and measures alone, so a
-  sensor's report had nowhere to write it, and API-command-line-with-sense replaced that clause.
+  sensor's report had nowhere to write it, and a clause of its own was added.
 - **The exit codes of each bash sensor** — strict parity, but some sensors exit 1 where they cannot
   read their input. `nuc sense` would then answer 1 for two causes, and a gate could not tell a
   failed `--require` from an unreadable tree.
-- **No clause for `nuc measure`** — what the contract decided before it, accepted on 2026-11-15
-  with every other clause of this one. Its standard output held findings alone, so a
-  command that reports a figure had nowhere to write it, and API-command-line-with-measure
-  replaced that clause.
+- **No clause for `nuc measure`** — what the contract decided before it, accepted on 2026-11-15 with
+  every other clause of this one. Its standard output held findings alone, so a command that reports
+  a figure had nowhere to write it, and a clause of its own was added.
 - **The figure on the standard error** — the standard output would stay the findings' alone, but a
   figure meant to be pasted or redirected belongs where a shell pipes it.
 - **The line without a key** — what the contract decided before the key, accepted on 2026-11-06

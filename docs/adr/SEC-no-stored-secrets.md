@@ -23,8 +23,8 @@ We will store no secret for this repository and have its workflows authenticate 
 `GITHUB_TOKEN` and OIDC, with `permissions` set per job to what that job needs.
 
 **Out of scope:** the tokens of the environments `nuc` runs in, which Q-10 and
-[SEC-git-cleared-environment](SEC-git-cleared-environment.md) protect; a workflow that needs a
-stored secret, which is a decision of its own.
+[SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) protect; a workflow that
+needs a stored secret, which is a decision of its own.
 
 ## Alternatives considered
 
@@ -48,9 +48,9 @@ stored secret, which is a decision of its own.
 
 ## Enforcement
 
-`scripts/check-workflows.sh` runs in `scripts/check-all.sh` and in the `gates` job of `checks.yml`.
-Its self-test `scripts/test-check-workflows.sh` cites this ADR with
-`Verifies: SEC-no-stored-secrets`. The check reads every workflow under `.github/workflows/`. It
-fails on the word `secrets` other than as `secrets.GITHUB_TOKEN`, on a `secrets:` key, and on a job
-without a `permissions` key of its own. That no secret is stored in the repository's settings is
-outside the tree; the check of the workflows holds the decision where the tree can.
+`scripts/host/github/check-workflows.sh` runs in `scripts/check-all.sh`, locally and in the job
+`checks`. Its self-test `scripts/host/github/test-check-workflows.sh` cites this ADR with `Verifies:
+SEC-no-stored-secrets`. The check reads every workflow under `.github/workflows/`. It fails on the
+word `secrets` other than as `secrets.GITHUB_TOKEN`, on a `secrets:` key, and on a job without a
+`permissions` key of its own. That no secret is stored in the repository's settings is outside the
+tree; the check of the workflows holds the decision where the tree can.

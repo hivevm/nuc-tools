@@ -11,24 +11,25 @@ The work runs in the Dev Container the template ships, under
 [NUC-container-hides-host-daemon](NUC-container-hides-host-daemon.md). That ADR keeps the host's
 socket out of reach and leaves the base image, the Features, and the way to any container to the
 project. The toolchain is Rust, pinned in `rust-toolchain.toml`
-([OPS-rust-stable-behind-scripts](OPS-rust-stable-behind-scripts.md)). The parity harness needs
-bash 4.4 or later and the GNU tools, which the Debian base image carries
-([TEST-parity-harness](TEST-parity-harness.md)). The tests need git and no other container
-([TEST-fixtures-with-own-home](TEST-fixtures-with-own-home.md)).
+([OPS-rust-through-the-runner](OPS-rust-through-the-runner.md)). The parity harness needs bash 4.4
+or later and the GNU tools, which the Debian base image carries
+([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). The tests need git and no other
+container ([TEST-fixtures-with-own-home](TEST-fixtures-with-own-home.md)).
 
 The local gate and CI decide the same way only where they run the same tools (Q-1 of
-[`docs/SPECIFICATION.md`](../SPECIFICATION.md)). Two kinds of tool the checks run come from
-neither the base image nor a Feature:
+[`docs/SPECIFICATION.md`](../SPECIFICATION.md)). Three kinds of tool the checks run come from
+neither the base image nor a Feature. cargo-llvm-cov, the third, is pinned by
+[OPS-coverage-names-unrun-lines](OPS-coverage-names-unrun-lines.md). The other two are:
 
-- **ShellCheck.** `scripts/check-shell.sh` lints with it. The container once took it from the
-  base image's Debian archive and the shell job of CI from the runner image. The two reported one
-  warning under different codes, and the shell job failed on a script that was clean in the
-  container (e81aead). The pre-push hook cannot catch that. Both now install one release, pinned
-  by version and by the SHA-256 of its archives in `.devcontainer/install-shellcheck.sh`. The
-  source is a release binary of the upstream project, not a signed distribution archive.
-- **The cargo tools.** `scripts/check-deps.sh` runs cargo-deny and cargo-audit in the pre-push
-  hook and in the deps job of CI. The container builds both with `cargo install --locked`, at the
-  versions the deps job installs.
+- **ShellCheck.** `scripts/check-shell.sh` lints with it. The container once took it from the base
+  image's Debian archive and CI from the runner image. The two reported one warning under different
+  codes, and CI failed on a script that was clean in the container (e81aead). The pre-push hook
+  cannot catch that. Both now install one release, pinned by version and by the SHA-256 of its
+  archives in `.devcontainer/install-shellcheck.sh`. The source is a release binary of the upstream
+  project, not a signed distribution archive.
+- **The cargo tools.** `scripts/check-deps.sh` runs cargo-deny and cargo-audit in the pre-push hook
+  and in the job `checks` of CI. The container builds both with `cargo install --locked`, at the
+  versions that job installs.
 
 Beside the container, `.devcontainer/compose.yaml` holds a telemetry stack: an OpenTelemetry
 Collector, ClickHouse, and Grafana. A developer starts it on the host, apart from the container
@@ -50,12 +51,11 @@ CI's version, start no container, and reach a tool that needs containers only on
    `rust-toolchain.toml` sets, installed by rustup on the first cargo call.
 2. **Pinned tools.** A tool the checks run that neither the base image nor a Feature brings is
    installed at a pinned version, the same in the container and in CI:
-   - ShellCheck, from a release archive of koalaman/shellcheck. Its version and SHA-256 are
-     written only in `.devcontainer/install-shellcheck.sh`. The container and the shell job both
-     install through that script, and the shell job lints only after verifying the version on
-     its PATH.
+   - ShellCheck, from a release archive of koalaman/shellcheck. Its version and SHA-256 are written
+     only in `.devcontainer/install-shellcheck.sh`. The container and the job `checks` both install
+     through that script, and the job lints only after verifying the version on its PATH.
    - cargo-deny and cargo-audit, built with `cargo install --locked`. Their versions are written
-     twice, in the deps job of `.github/workflows/checks.yml` and in the `postCreateCommand` of
+     twice, in the job `checks` of `.github/workflows/checks.yml` and in the `postCreateCommand` of
      the definition, and a test holds the two equal.
 3. **Updates.** A pinned version moves by hand, when the maintainer decides. One pull request
    changes it in the container and in CI together. No automated update sees these pins.
@@ -95,7 +95,7 @@ CI's version, start no container, and reach a tool that needs containers only on
 - **Each tool at its latest release** — no pin to keep current, but the local gate and CI drift
   apart on every release between two container builds.
 - **A sensor that reports a newer release of a pinned tool** — it would read GitHub and crates.io,
-  so it could run only on an instruction; with two tools pinned, it does not pay for itself yet.
+  so it could run only on an instruction; with so few tools pinned, it does not pay for itself yet.
 - **Compose services of the Dev Container (`dockerComposeFile`)** — the telemetry stack would
   start with every container, and the container would carry Compose services the tests do not
   need; a stack on the host starts only when someone wants to look.
@@ -138,15 +138,14 @@ CI's version, start no container, and reach a tool that needs containers only on
 socket (NUC-container-hides-host-daemon §2, §3). Three tests cite
 `Verifies: OPS-dev-container-carries-and-reaches`:
 
-- The test of the definition in `tests/devcontainer.rs` reads
-  `.devcontainer/devcontainer.json`. It fails unless the definition names the Debian base image
-  and the Rust Feature (clause 1). It fails on a `dockerComposeFile` or a Feature that brings a
-  container engine (clause 4). It fails unless each `cargo install` of the `postCreateCommand`
-  carries `--locked` and the version the deps job of `.github/workflows/checks.yml` installs
-  (clause 2).
-- `scripts/test-install-shellcheck.sh` holds that the container and the shell job install
-  ShellCheck through the one script, that the shell job verifies the version before it lints, and
-  that the script refuses an archive with another checksum (clause 2).
+- The test of the definition in `tests/devcontainer.rs` reads `.devcontainer/devcontainer.json`. It
+  fails unless the definition names the Debian base image and the Rust Feature (clause 1). It fails
+  on a `dockerComposeFile` or a Feature that brings a container engine (clause 4). It fails unless
+  each `cargo install` of the `postCreateCommand` carries `--locked` and the version the job
+  `checks` of `.github/workflows/checks.yml` installs (clause 2).
+- `scripts/test-install-shellcheck.sh` holds that the container and the job `checks` install
+  ShellCheck through the one script, that the job verifies the version before it lints, and that the
+  script refuses an archive with another checksum (clause 2).
 - `scripts/test-check-compose.sh` holds `scripts/check-compose.sh` to its cases. The check reads
   every Compose file under `.devcontainer/`. It fails on a published port without a host address,
   on one whose address can be empty or names every interface, on a form it cannot read, and on

@@ -69,7 +69,7 @@ takes each release from here.
   `hivevm/features`; the Feature `nuc` is published there as `ghcr.io/hivevm/features/nuc`.
 - **In the projects:** the Action and the Feature are referenced by major tag and updated by
   Dependabot; the minimum in `nuc.toml` holds the floor
-  ([API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md)).
+  ([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)).
 
 **Out of scope:** how `hivevm/features` takes a release, verifies it, versions and tests its
 Feature, and publishes, which its own record decides; crates.io, Homebrew, winget, and other

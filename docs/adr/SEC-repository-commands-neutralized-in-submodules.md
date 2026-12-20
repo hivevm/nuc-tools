@@ -4,18 +4,17 @@
 - **Date:** 2026-12-11
 - **Deciders:** Markus Brigl
 - **Applies to:** every git call of `src/shell/` that reads the working tree, a diff, or a submodule, or hashes a file, the drivers and flags it neutralizes, the refusals `:filter` and `:submodule`, the status git asks of a checked-out submodule, the reading of the caller's environment for git configuration, and `nuc hook pre-push`'s test of a clean tree
-- **Supersedes:** [SEC-repository-commands-neutralized-or-refused](SEC-repository-commands-neutralized-or-refused.md)
 
 ## Context
 
-Q-7 asks that `nuc` execute no repository content. G-9 asks that `nuc sense <name>` print the
-report of the bash sensor byte for byte, or stop with exit 2 where it cannot decide. Q-1 asks that
-a check never pass on input it could not read as the bash does.
-[SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md) spawns git with a
-cleared environment and neutralizes a fixed list of keys by `-c`: "a key that makes a git command
-`nuc` uses run another command joins the list". That covers a key with a fixed name. It cannot
-cover the commands git runs for a diff, a status, or a hash, since their keys carry a name the
-repository chooses:
+Q-7 asks that `nuc` execute no repository content. G-9 asks that `nuc sense <name>` print the report
+of the bash sensor byte for byte, or stop with exit 2 where it cannot decide. Q-1 asks that a check
+never pass on input it could not read as the bash does.
+[SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) spawns git with a cleared
+environment and neutralizes a fixed list of keys by `-c`: a key that makes a git command of `nuc`
+run another command joins the list. That covers a key with a fixed name. It cannot cover the
+commands git runs for a diff, a status, or a hash, since their keys carry a name the repository
+chooses:
 
 - a clean or process filter, `filter.<driver>.clean` and `filter.<driver>.process`, which git runs
   for a file whose attributes name the driver, whenever it hashes the file from the working tree;
@@ -43,12 +42,12 @@ The review of the sensor `binding-adrs` (ticket 05) met the class twice more:
 `diff.submodule`, which started an external diff. The diff that finds the commit setting the date
 of `revision-due` ran a textconv driver until `--no-textconv` was added.
 
-Outside `nuc sense`, three calls meet the same class. `nuc check` refuses a hook script under any
-filter, since hashing it would run the driver. The rule `docs/base-blobs` of `nuc check` hashes the
-`NUC-` files of the record and `AGENTS.md` with `git hash-object`, which runs their filter, so that
-the blobs match the bash's. `nuc hook pre-push` asks `git status --porcelain`, which runs every
-active filter on a stat-dirty file and asks each submodule's status. The review of this record
-found the second; the review of ticket 05 found the third.
+Outside `nuc sense`, three calls met the same class before this decision. `nuc check` refused a hook
+script under any filter, since hashing it would run the driver. The rule `docs/base-blobs` of `nuc
+check` hashed the `NUC-` files of the record and `AGENTS.md` with `git hash-object`, which ran their
+filter, so that the blobs matched the bash's. `nuc hook pre-push` asked `git status --porcelain`,
+which ran every active filter on a stat-dirty file and asked each submodule's status. The review of
+this record found the second; the review of ticket 05 found the third.
 
 Neutralizing a driver keeps it from running, and makes git read the raw bytes where the bash's git
 reads what the driver gives. For most paths that changes nothing `nuc` reports: a sensor that never
@@ -63,13 +62,13 @@ reads the path, or reads it from a commit, gets the same bytes. For some it does
 
 There `nuc` cannot know what the bash would have printed.
 
-The ADR this one supersedes kept git out of a checked-out submodule's working tree, and so
+The first form of this decision kept git out of a checked-out submodule's working tree, and so
 `binding-adrs` refused every checked-out submodule where a change ends in the working tree, even a
-clean one. The run with no argument then exits 2 on every repository with a checked-out submodule
-(`docs/backlog/binding-adrs-reads-submodules.md`). Whether the bash's git lists such a submodule
-depends on its status: its commit, its changed files, its untracked files, and those of the
-submodules checked out within it. The effective `ignore` setting decides which of these count. It
-comes from `.gitmodules`, the configuration, and `diff.ignoreSubmodules`, in an order git keeps.
+clean one. The run with no argument then exits 2 on every repository with a checked-out submodule.
+Whether the bash's git lists such a submodule depends on its status: its commit, its changed files,
+its untracked files, and those of the submodules checked out within it. The effective `ignore`
+setting decides which of these count. It comes from `.gitmodules`, the configuration, and
+`diff.ignoreSubmodules`, in an order git keeps.
 
 git hands the keys a call sets with `-c` to the status it runs in a submodule, through
 `GIT_CONFIG_PARAMETERS`, which it keeps for a submodule's environment. With git 2.56.1, a diff of
@@ -120,7 +119,7 @@ decided, exit 2.
   `--no-textconv` and `--no-ext-diff` itself, or prints no patch and searches no content. `log -G`
   searches content through a textconv driver, but runs no external diff.
 - **diff.submodule:** stays on the list of
-  [SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md) as `short`.
+  [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) as `short`.
 - **Submodules:** git is asked into a checked-out submodule's working tree only by the status it
   runs there itself. That call carries the keys that neutralize every active filter of the
   repository and of each submodule checked out below it, nested ones included. Each such
@@ -162,12 +161,13 @@ decided, exit 2.
   A variable set to what `nuc`'s git reads anyway names none.
 
 **Out of scope:** the fixed keys and the cleared environment, which
-[SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md) decides. A merge
-driver, which `nuc` is and does not call. Commands git runs outside a diff, a status, or a hash of
-the working tree, such as a credential helper or a transport. That ADR reaches them by its list and
-by `--no-lazy-fetch`. Configuration in the caller's environment that names no command but changes
-what git reads, such as `core.autocrlf` or an `eol` or `-diff` attribute. `nuc`'s git does not see
-it either, and a later decision may take it up.
+[SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides. A merge driver,
+which [SEC-branch-merges-through-own-driver](SEC-branch-merges-through-own-driver.md) decides.
+Commands git runs outside a diff, a status, or a hash of the working tree, such as a credential
+helper or a transport. That ADR reaches them by its list and by `--no-lazy-fetch`. Configuration in
+the caller's environment that names no command but changes what git reads, such as `core.autocrlf`
+or an `eol` or `-diff` attribute. `nuc`'s git does not see it either, and a later decision may take
+it up.
 
 ## Latitude
 
@@ -181,8 +181,7 @@ None.
 - **Report the raw bytes, and name the difference in G-9** — never exit 2, but where the filter
   decides, `nuc` may pass where the bash fails, against Q-1 and the parity G-9 promises.
 - **Run the repository's drivers** — the bash's answer, but repository content executed, against
-  Q-7. `docs/base-blobs` does this today, trusting the configuration as
-  SEC-git-cleared-without-lazy-fetch trusts the user's.
+  Q-7. `docs/base-blobs` did this before the clause on a file hashed for its blob.
 - **Hash with `--no-filters`** — no driver runs, but the blob differs from the bash's wherever line
   endings are converted, and the check would decide on other input than the bash's.
 - **Read only committed objects** — no filter ever runs, but the bash sensors read a change that
@@ -192,7 +191,7 @@ None.
   changed cleaned, and `nuc hook pre-push` would take the green record where the bash hook runs
   the checks.
 - **No system or global configuration** — rejected in
-  [SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md): it drops
+  [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md): it drops
   `safe.directory`, and the repository's own configuration, which names the drivers, would remain.
 - **A key per driver on the fixed list** — what the current clause asks; the names are the
   repository's, so the list can never be complete.
@@ -204,16 +203,16 @@ None.
   desktops, and most runs would end not decided.
 - **Narrow `nuc check`'s refusal of a hook to active drivers** — the sensors' rule, but reading the
   configuration per driver for a refusal that never passes buys nothing.
-- **Refuse every checked-out submodule** — the superseded ADR's rule, and no git in a submodule at
-  all. But `binding-adrs` with no argument exits 2 on every repository with a submodule checked
+- **Refuse every checked-out submodule** — what this record decided first, and no git in a submodule
+  at all. But `binding-adrs` with no argument exits 2 on every repository with a submodule checked
   out, clean or not.
 - **Read each submodule's status in `nuc`, and its `ignore` setting** — `nuc` would ask git in each
   submodule for its changed and untracked files and weigh them by the effective `ignore` setting.
   But that repeats git's order of `.gitmodules`, the configuration, and `diff.ignoreSubmodules`,
   which git keeps itself under the neutralized keys.
-- **Supersede SEC-git-cleared-without-lazy-fetch with one ADR for both** — one record of what `nuc`
-  passes git, but two decisions with different forces: the environment and the fixed keys concern
-  every call, the drivers only those that read content.
+- **One ADR for this and SEC-git-transport-on-users-route** — one record of what `nuc` passes git,
+  but two decisions with different forces: the environment and the fixed keys concern every call,
+  the drivers only those that read content.
 
 ## Sources / Prior art
 
@@ -261,9 +260,8 @@ None.
   under a filter is stat-dirty or a submodule is checked out: it keeps the wider refusal. A `touch`
   of such a file has the same effect until git refreshes the index. Each call that may hash the
   working tree asks the configuration for its filter drivers first, and the paths under them.
-- Follow-ups: `nuc hook pre-push` reading a checked-out submodule as `binding-adrs` does, where
-  its wider refusal costs runs of the checks; the place in the specification where `nuc sense` may
-  be not decided where the bash reports.
+- Follow-ups: `nuc hook pre-push` reading a checked-out submodule as `binding-adrs` does, where its
+  wider refusal costs runs of the checks.
 
 ## Enforcement
 

@@ -23,25 +23,24 @@ which nobody wrote down.
 
 What a project relies on is what decides the part. A project pins the Action and the Feature by the
 major tag `v0`, and its `nuc.toml` names a `minimum`
-([API-version-coupling-hook-defaults](API-version-coupling-hook-defaults.md)). Every release under
-`v0` therefore reaches every project through the moved tag and Dependabot. A project's CI reads
-the exit code and the findings on the standard output
-([API-command-line-with-measure](API-command-line-with-measure.md)). Each finding ends in its key,
-and a refusal of `nuc.toml` or of a shim ends in its key on the standard error
+([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)). Every release under
+`v0` therefore reaches every project through the moved tag and Dependabot. A project's CI reads the
+exit code and the findings on the standard output
+([API-command-line-with-branch](API-command-line-with-branch.md)). Each finding ends in its key, and
+a refusal of `nuc.toml` or of a shim ends in its key on the standard error
 ([API-config-refusals-keyed](API-config-refusals-keyed.md),
-[API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)). The wording around a key is
-not what a project matches.
+[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)). The wording around a key is not
+what a project matches.
 
 A port that agrees with the bash where it did not is a fix. The bash checks of the template are the
-reference ([TEST-parity-harness](TEST-parity-harness.md)). Such a fix can make a rule report
-where it was silent and turn a project's CI red, but the project's tree was already red under the
-bash.
+reference ([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). Such a fix can make a
+rule report where it was silent and turn a project's CI red, but the project's tree was already red
+under the bash.
 
-A local clone that fetched the template as a remote carries the template's tags `v0.3.0` to
-`v0.12.0` in the same namespace `v*` as the releases of `nuc`. They are not on `origin`. Locally,
-`git tag v0.3.0` fails, and a command that reads the last tag `v*`, as
-`scripts/sensor-release-notes.sh` does, can read a template tag. This decision does not take that
-up.
+A local clone that fetched the template as a remote carries the template's tags from `v0.3.0` on in
+the same namespace `v*` as the releases of `nuc`. They are not on `origin`. Locally, `git tag
+v0.3.0` fails, and a command that reads the last tag `v*`, as `scripts/sensor-release-notes.sh`
+does, can read a template tag. This decision does not take that up.
 
 ## Decision
 

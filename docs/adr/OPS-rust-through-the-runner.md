@@ -4,7 +4,6 @@
 - **Date:** 2026-12-19
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their lines in `scripts/check-all.sh`, the `portability` job of `.github/workflows/parity-and-platforms.yml`, the checks `nuc.toml` declares whose program is `cargo` and their steps in `.github/workflows/checks.yml`, the benchmark workflow, and the Build, Test & Run section of `README.md`
-- **Supersedes:** [OPS-rust-behind-scripts-or-declared](OPS-rust-behind-scripts-or-declared.md)
 - **Role:** toolchain
 
 ## Context
@@ -28,10 +27,10 @@ called for a duplication tool.
 runs them needs the network. The pre-push hook runs every check of `scripts/check-all.sh`, so it
 needs the network too.
 
-[OPS-rust-behind-scripts-or-declared](OPS-rust-behind-scripts-or-declared.md) decided all of this
-with a job of `checks.yml` per script. Template release v0.13.3 runs the checks in one job, and
+The toolchain and the two scripts were first decided with a job of `checks.yml` per script. Template
+release v0.13.3 runs the checks in one job, and
 [OPS-parity-and-platforms-run-apart](OPS-parity-and-platforms-run-apart.md) decides how this
-repository follows. This ADR restates the old decision and changes only where CI runs each part.
+repository follows.
 
 `nuc.toml` declares one check, `cargo fmt --all --check`, which `nuc gate` runs after the runner's
 list ([API-command-line-with-branch](API-command-line-with-branch.md)). The rule `checks/declared`
@@ -96,11 +95,20 @@ a `run` line of `scripts/check-all.sh`, which the job `checks` of `checks.yml` c
 - **Mutation testing as a check of the runner** — a run of the tests per mutant would hold up every
   push. [DEV-review-reads-surviving-mutants](DEV-review-reads-surviving-mutants.md) has the review
   read it instead.
+- **Mutation testing on a schedule** — it runs whatever changed, and its report reaches a session
+  long after the change. The review of a change reads its own mutants instead.
 - **A duplication tool (jscpd)** — none yet; the design revision adds it if duplication shows up.
 - **The Q-5 benchmark in `checks.yml`** — the runners' timing noise would gate every push on a
   number that moves without a change.
-- **A job of `checks.yml` per script** — what OPS-rust-behind-scripts-or-declared decided. The rule
+- **A job of `checks.yml` per script** — what this record decided first. The rule
   `github/check-lists` of template release v0.13.3 fails on a gate job that runs a script itself.
+- **Every cargo call behind the two scripts** — what this record decided first. The step of a
+  declared check runs its own vector, so the example `cargo fmt --all --check` could not stand.
+- **The platform jobs not required, recorded** — a workflow of their own that does not gate the
+  merge. A red platform slips through whenever nobody waits for it; Q-4 would hold only by habit.
+- **The platform jobs not required, reported** — the review binding sensor or the pull request
+  template lists each platform's result for the human who merges. It reminds rather than decides,
+  and a reminder is read or skipped like the result it repeats.
 - **Another example** — a declared check whose program is not `cargo`, such as `git diff --check`.
   It avoids the exception, but drops the example the maintainer chose with the feature spec. On a
   clean checkout in CI, `git diff --check` decides nothing.
@@ -125,8 +133,8 @@ a `run` line of `scripts/check-all.sh`, which the job `checks` of `checks.yml` c
 - `cargo fmt --help` of the toolchain 1.99.1: `--all` formats all packages and their local
   path-based dependencies, and `--check` runs rustfmt in check mode. Read on 2026-12-15.
 - [SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) and
-  [API-command-line-declares-checks](API-command-line-declares-checks.md): the declared checks and
-  their fourth list.
+  [API-command-line-with-branch](API-command-line-with-branch.md): the declared checks and their
+  fourth list.
 
 ## Consequences
 

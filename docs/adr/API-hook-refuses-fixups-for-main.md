@@ -21,10 +21,10 @@ the target of a pull request that is not open yet. The names of the branches tel
 
 - A ticket's branch is `ticket/<spec>/<NN>-<slug>`
   ([NUC-large-work-is-planned §4](NUC-large-work-is-planned.md)). It may integrate on a `feat/`
-  branch ([NUC-main-only-via-pr §5](NUC-main-only-via-pr.md)). The `feat/` branch carries the
-  fixups of its reviews until its rebuild by topic, as section 5 of the `review` skill and steps 4
-  to 7 of *Integration branches* in `CONTRIBUTING.md` say. `scripts/ready-for-main.sh` and
-  `nuc branch ready` refuse a fixup before a `feat/` branch is made ready.
+  branch ([NUC-main-only-via-pr §5](NUC-main-only-via-pr.md)). The `feat/` branch carries the fixups
+  of its reviews until its rebuild by topic, as `after-review.md` of the `review` skill and steps 4
+  to 7 of *Integration branches* in `CONTRIBUTING.md` say. `scripts/ready-for-main.sh` and `nuc
+  branch ready` refuse a fixup before a `feat/` branch is made ready.
 - Every other branch, such as `fix/`, `docs/`, or `chore/`, goes into `main`.
 
 The maintainer decided on 2026-12-16 that the prefixes are fixed, not configured, and that the
@@ -36,18 +36,17 @@ would look like a mistake to a reader without this record.
 file decides. [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md) has `nuc hook` refuse and pass as the
 table of the git hooks in `CONTRIBUTING.md` says. This rule adds a refusal to both.
 
-[API-hook-contract-runs-gate](API-hook-contract-runs-gate.md) decides the hand-over, the answers,
-and the form of a finding. It leaves the names of the `hook/` rules to the port of each hook.
-[API-releases-decided-from-v0-11](API-releases-decided-from-v0-11.md) decides how `nuc hook` reads
-`nuc.toml` and the release. Without `nuc.toml` it turns every `hook/` rule on, which would turn
-this rule on with an update of `nuc` alone, against Q-6. The maintainer decided on 2026-12-16 that
-the rule ships off and refuses only where `nuc.toml` lists it.
-[API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md) restates that ADR with
-this change.
+[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides the hand-over, the
+answers, and the form of a finding. It leaves the names of the `hook/` rules to the port of each
+hook. [API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md) decides how `nuc
+hook` reads `nuc.toml` and the release. It first turned every `hook/` rule on where `nuc.toml` is
+missing. This rule would then turn on with an update of `nuc` alone, against Q-6. The maintainer
+decided on 2026-12-16 that the rule ships off and refuses only where `nuc.toml` lists it, and that
+ADR says so.
 
-G-2 holds each hook to the bash hook of the release a tree carries. The template ships no bash
-hook from v0.12.0 on, and no bash hook of any release refuses a fixup. So this rule departs from
-G-2 as it is written. The maintainer changes G-2 on their own.
+G-2 holds each hook to the bash hook of the release a tree carries. The template ships no bash hook
+from v0.12.0 on, and no bash hook of any release refuses a fixup. This rule ports none. G-2 lets
+such a rule refuse only where `nuc.toml` lists it, as its ADR decides.
 
 ## Decision
 
@@ -89,10 +88,10 @@ fixup commit, under the rule `hook/push-fixups`.
    - Without `nuc.toml`, it is off, as API-releases-decided-new-hooks-off decides for a `hook/`
      rule added after the port of the bash hooks.
    - A template release turns it on by listing it, with a `minimum` that knows it.
-8. **Not decided.** Where git cannot list the commits of a judged ref or read their subjects, as
-   for an object the repository lacks, `nuc hook pre-push` exits 2. The hook contract of
-   [API-hook-contract-runs-gate](API-hook-contract-runs-gate.md) gives 2 for "cannot decide", and
-   the shim refuses on it (Q-1).
+8. **Not decided.** Where git cannot list the commits of a judged ref or read their subjects, as for
+   an object the repository lacks, `nuc hook pre-push` exits 2. The hook contract of
+   [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) gives 2 for "cannot decide",
+   and the shim refuses on it (Q-1).
 
 **Out of scope:**
 
@@ -100,8 +99,7 @@ fixup commit, under the rule `hook/push-fixups`.
 - a branch name a project chooses outside the two prefixes;
 - a `main` of a remote other than `origin` as the bound of the commits;
 - when the template lists the rule in its `nuc.toml`;
-- this repository's table of the git hooks in `CONTRIBUTING.md`, which names the rule once this
-  repository takes up v0.13.0 or later and lists it.
+- this repository's table of the git hooks in `CONTRIBUTING.md`, which names the rule.
 
 ## Latitude
 
@@ -150,11 +148,7 @@ None.
 - Positive: an update of `nuc` alone turns the rule on nowhere, with or without `nuc.toml` (Q-6).
 - Negative: a project gets the refusal only once its `nuc.toml` lists the rule, so a project
   without `nuc.toml` never gets it.
-- Negative: the rule departs from G-2 as it stands, until the maintainer changes it.
-- Negative: this repository carries a release before v0.13.0, so its own hooks refuse nothing
-  until it takes up v0.13.0 or later.
-- Follow-ups: the template's listing of the rule in its `nuc.toml`, with the minimum of the
-  release of `nuc` that brings it.
+- Follow-ups: none.
 
 ## Enforcement
 

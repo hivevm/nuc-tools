@@ -4,7 +4,6 @@
 - **Date:** 2026-12-17
 - **Deciders:** Markus Brigl
 - **Applies to:** the source tree of the crate, `src/main.rs`, `src/shell/`, every rule module, `src/hook.rs`, `src/upgrade.rs`, the type a rule returns, the type a hook returns, the plan a command returns, the lists of rule IDs and how `nuc explain` reads them, and the structural test that holds them
-- **Supersedes:** [ARCH-rules-hooks-and-command-plans](ARCH-rules-hooks-and-command-plans.md)
 
 ## Context
 
@@ -23,10 +22,10 @@ exhaustive tests of the logic. It does not fit logic that is mostly effects in s
 `nuc` is not. It does not fit several technologies behind one behaviour either, which the
 constraints exclude: git is reached only through its CLI.
 
-ARCH-rules-outcome-hooks-answer decided two kinds of decision. A rule returns an outcome: its
+Before `nuc upgrade`, the record held two kinds of decision. A rule returns an outcome: its
 findings, a refusal of its own, and notes for the summary. A hook returns an answer: pass, refuse
-with one finding, or run the check, with its notices. Its *Follow-ups* asked whether the kinds fold
-into one if a later command returned a third.
+with one finding, or run the check, with its notices. Whether the kinds fold into one if a later
+command returned a third stayed open.
 
 A rule that returns findings alone is not enough. Some trees one rule cannot decide as its bash
 check would: a wide line holding a byte the bash counts otherwise, for `docs/prose-width`, or a
@@ -60,10 +59,9 @@ shape undecided: the structural test's rule of one module per rule ID does not r
 and the record named no third kind.
 
 [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md) has `nuc hook pre-push`
-refuse with one finding per fixup a branch bound for `main` carries.
-ARCH-rules-hooks-and-command-plans let a hook refuse with one finding, and its shell print the
-finding of a refusal. This ADR restates it with that one change: a hook refuses with one or more
-findings, and the shell prints the findings of a refusal. Every other clause stands as it was.
+refuse with one finding per fixup a branch bound for `main` carries. Until then, a hook refused with
+one finding, and the shell printed the finding of a refusal. Now a hook refuses with one or more
+findings, and the shell prints the findings of a refusal.
 
 The merge driver also writes a file, the one git names it, and stays a hook: git decides which
 file and runs it, and the driver writes that file alone. The sensors of `nuc sense`, `nuc measure`,
@@ -93,7 +91,7 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
   - Pure functions over the bytes of its sides decide the merge driver. One finds the prose git
     merges. The other decides whether the union stands over the prose merged on its own. The shell
     has git merge and writes the union or git's conflict into ours. It exits 0 or 1 by that
-    decision, as [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md) decides.
+    decision, as [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides.
 - **Commands that write a plan:** such a command decides, from trees it reads, which files of the
   working tree to write and to delete. It has one module of the library outside `src/rules/`, named
   for the command; `nuc upgrade` has `src/upgrade.rs`. The merge driver is no such command.
@@ -127,14 +125,14 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
 
 **Out of scope:**
 - how git is spawned and its environment built, which
-  [SEC-git-cleared-without-lazy-fetch](SEC-git-cleared-without-lazy-fetch.md) decides;
+  [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
 - the module layout inside the core beyond one module per rule, one module for the hooks, and one
   module per command that writes a plan;
 - the sensors of `nuc sense`, whose cores may ask the shell, which
-  [API-sensor-cores-ask-the-shell](API-sensor-cores-ask-the-shell.md) decides, and `nuc measure`,
-  which [API-measure-reads-harness-transcripts](API-measure-reads-harness-transcripts.md) decides;
+  [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) decides, and `nuc
+  measure`, which [API-reads-outside-names-skills](API-reads-outside-names-skills.md) decides;
 - the output formats;
-- what each hook decides, which [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)
+- what each hook decides, which [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)
   decides;
 - what `nuc upgrade` decides, which
   [API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md) decides.
@@ -145,13 +143,13 @@ None.
 
 ## Alternatives considered
 
-- **Keep one finding, and refuse at the first fixup** — no change to the record, but the
+- **Keep one finding, and refuse at the first fixup** — what this record decided first. But the
   contributor learns of each fixup by one push each, against clause 5 of
   API-hook-refuses-fixups-for-main.
 - **One finding that lists every fixup in its message** — one finding per refusal stays, but the
   fixups would stand on one line at one location, and the line contract of
-  [API-command-line-declares-checks](API-command-line-declares-checks.md) gives each finding a line
-  of its own.
+  [API-command-line-with-branch](API-command-line-with-branch.md) gives each finding a line of its
+  own.
 - **A second answer for a refusal with several findings** — the single refusal stays as it was, but
   the shell carries out two refusals alike, and every reader of an answer tells them apart.
 - **Fold the kinds into one list** — one list of every rule ID with its reason and kind, which
@@ -162,6 +160,9 @@ None.
 - **Leave the third kind unrecorded** — nothing to write, but the code departs from the record,
   which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids, and a session would move
   `upgrade/` into `src/rules/` or the plan into the shell.
+- **The hooks' shape left unrecorded** — nothing to write, but the code would depart from the
+  record, which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids, and the next session
+  would "fix" it by one kind of decision for all.
 - **The plan as an outcome** — an outcome widened by the changes to the tree. Every rule would
   carry an empty plan, and `nuc check` would have to refuse a rule that returned one.
 - **The plan's decisions in the shell** — the shape before the design revision of 2026-11-22:
@@ -183,7 +184,7 @@ None.
   carries all, and a rule that forgets to wire its refusal passes on what it cannot decide.
 - **A refusal as a finding of its own kind** — keeps one list, but every reader of findings must
   then tell the two apart, and a refusal printed as a finding breaks the line contract of
-  [API-command-line-with-sense](API-command-line-with-sense.md).
+  [API-command-line-with-branch](API-command-line-with-branch.md).
 - **Library and thin binary, nothing more prescribed** — the effects could spread into the
   decision modules, and the parts the threats aim at would no longer be one module the maintainer
   reviews.
@@ -201,10 +202,11 @@ None.
 - Gary Bernhardt, *Functional Core, Imperative Shell* —
   <https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell>.
 - Gary Bernhardt, *Boundaries* — <https://www.destroyallsoftware.com/talks/boundaries>.
-- ARCH-rules-hooks-and-command-plans, which this restates with a hook's refusal of one or more
-  findings, and API-hook-refuses-fixups-for-main, which asks for one finding per fixup.
-- ARCH-rules-outcome-hooks-answer, which ARCH-rules-hooks-and-command-plans restated for the rules,
-  the hooks, the shell, and the binary, and its *Follow-ups*.
+- [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md), which asks for one
+  finding per fixup.
+- The design revision of 2026-10-31, tickets *Decide where a rule's own refusals live* and *Decide
+  how a rule reports what is not a finding*, and that of 2026-11-06, which found the shape of the
+  hooks.
 - The design revision of 2026-11-22, ticket *Decide where the decisions of nuc upgrade stand*;
   `src/upgrade.rs` and `src/shell/upgrade.rs`; `nuc explain` in `src/shell/mod.rs`.
 

@@ -14,12 +14,12 @@ Its messages copy the bash messages word for word, and those name ADRs as the re
 whose ADR files carry the numbers of their own release. These identifiers name ADRs of another
 record: the template at a given release, or a repository of the corpus.
 
-This repository took up template release v0.9.0 and each release after it, up to v0.11.0. The
-inherited ADRs, once numbered 0001 to 0006, became the fixed base of `NUC-` ADRs, and every ADR of
-this record carries an identifier of a category and a slug. The copies did not move with them. A
-message of `nuc` still names "(ADR-0005)" where the bash of its release does, and the trees and
-variants under `tests/parity/` keep the numbers and identifiers of their own releases. A test
-writes such an identifier through `src/testing.rs` or `tests/support/`.
+This repository took up template release v0.9.0 and later releases. The inherited ADRs, once
+numbered 0001 to 0006, became the fixed base of `NUC-` ADRs, and every ADR of this record carries an
+identifier of a category and a slug. The copies did not move with them. Messages of `nuc` named such
+numbers while it decided releases that used them, and the trees and variants under `tests/parity/`
+keep the numbers and identifiers of their own releases. A test writes such an identifier through
+`src/testing.rs` or `tests/support/`.
 
 The base has no clause for a foreign identifier. Its clause on citations,
 [NUC-adrs-are-named-by-category §6](NUC-adrs-are-named-by-category.md), requires every citation
@@ -46,9 +46,9 @@ We will keep an ADR identifier inside a copy of another record as the copied rec
 5. A test must write a foreign identifier through `src/testing.rs` or `tests/support/`, out of the
    reach of the map.
 
-**Out of scope:** which messages `nuc` copies, which TEST-parity-harness and
-TEST-hook-scenario-parity decide; the form of a citation of this record, which the template's base
-decides.
+**Out of scope:** which messages `nuc` copies, which TEST-parity-corpus-from-v0-11 and
+TEST-hook-scenarios-on-bash-hooks decide; the form of a citation of this record, which the
+template's base decides.
 
 ## Alternatives considered
 
