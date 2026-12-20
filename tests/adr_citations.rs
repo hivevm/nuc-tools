@@ -142,7 +142,8 @@ fn dead(root: &Path) -> BTreeMap<String, String> {
 
 /// The files without the hooks the blob list pins: each is another repository's file, held by its
 /// blob, and cites the ADR that was in force at its release, as `scripts/check-docs.sh` reads none
-/// either. Only a line of one blob and one name pins a hook, the comments and the rules none.
+/// either. Only a line of one blob and one name pins a hook, the comments and the rules none;
+/// `scripts/check-hooks.sh` refuses a name that is none of the five hooks.
 fn unpinned(mut files: Vec<(String, String)>) -> Vec<(String, String)> {
     let blob = |word: &str| {
         matches!(word.len(), 40 | 64)

@@ -27,17 +27,21 @@ The texts:
     draft it is asked for" stands before the last line `tokens <n>`, and does not name the split
     of `--split`, which ticket 20 added before that line. The hand-off of ticket 20 left it to the
     maintainer;
-  - accepted ADRs name, in their *Decision* or *Consequences*, an ADR superseded on 2026-12-17
-    as the one that decides:
+  - accepted ADRs name, in their *Decision* or *Consequences*, an ADR superseded since
+    2026-12-17 as the one that decides:
     - API-gate-runs-check-all-list gave way to API-gate-reads-closed-runner-forms;
     - API-sensor-cores-ask-the-shell gave way to API-sensors-ported-while-git-only;
-    - API-releases-decided-from-v0-11 gave way to API-releases-decided-new-hooks-off.
+    - API-releases-decided-from-v0-11 gave way to API-releases-decided-new-hooks-off;
+    - API-hook-contract-runs-gate gave way to API-hook-contract-without-nuc (#161).
 
     The lines of their accepted text, which no change moves:
     - ARCH-rules-hooks-plans-with-findings, line 134 (*Decision*);
     - SEC-gates-switch-per-check, lines 61 and 64 (*Decision*);
     - TEST-parity-corpus-from-v0-11, line 93 (*Decision*);
-    - API-sensors-ported-while-git-only, line 131 (*Decision*).
+    - API-sensors-ported-while-git-only, line 131 (*Decision*);
+    - API-command-line-with-branch, line 154 (*Decision*);
+    - API-gate-reads-closed-runner-forms, lines 215, 263, and 276 (*Decision*);
+    - API-hook-refuses-fixups-for-main, line 94 (*Decision*).
 
     A citation in a *Context* or among the *Alternatives* tells the history and stays as text.
 - From the revision of 2026-12-12: API-branch-commands-keep-remote-hooks, line 134
@@ -92,7 +96,9 @@ are the ones a reader checks after it, not the whole of its work.
   `docs/adr/API-command-line-with-branch.md`, `docs/adr/API-releases-decided-new-hooks-off.md`,
   `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
   `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
-  `docs/adr/TEST-hook-scenarios-on-bash-hooks.md`, and what the normalization renames
+  `docs/adr/TEST-hook-scenarios-on-bash-hooks.md`,
+  `docs/adr/API-gate-reads-closed-runner-forms.md`,
+  `docs/adr/API-hook-refuses-fixups-for-main.md`, and what the normalization renames
 - The skill `normalize`; NUC-decisions-are-proposed-then-accepted §6 and §8
 - `docs/CONVENTIONS.md`: *A commit that restates accepted ADRs carries its map*
 

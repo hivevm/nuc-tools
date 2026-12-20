@@ -1094,6 +1094,16 @@ fn a_push_line_without_a_newline_is_read_without_nuc() {
         .expect("the line is written");
         let output = child.wait_with_output().expect("sh ends");
         assert_eq!(output.status.success(), passes, "{}", both(&output));
+        if passes {
+            says(&output, "pre-push", "warning", "[shim/pre-push:absent]");
+        } else {
+            says(
+                &output,
+                "pre-push",
+                "refused",
+                "[shim/pre-push:absent-main]",
+            );
+        }
     }
 }
 
