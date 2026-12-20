@@ -21,8 +21,7 @@ The texts:
     argument vector without a shell (<https://pre-commit.com/#creating-new-hooks>, `hook_cmd` in
     `pre_commit/lang_base.py`), and that lefthook runs a command's `run` through `sh`
     (<https://lefthook.dev/configuration/run/>), prior art for the alternative the ADR rejects;
-    the decision rests on Q-7 and stands;
-  - API-hook-contract-runs-gate cites pre-commit and lefthook from memory as well, unverified.
+    the decision rests on Q-7 and stands.
 - From `nuc-v0-13`:
   - API-command-line-with-branch, its clause on `nuc measure`: it says that "a breakdown or a
     draft it is asked for" stands before the last line `tokens <n>`, and does not name the split
@@ -35,7 +34,6 @@ The texts:
     - API-releases-decided-from-v0-11 gave way to API-releases-decided-new-hooks-off.
 
     The lines of their accepted text, which no change moves:
-    - API-hook-contract-runs-gate, lines 179 and 204 (*Decision*) and 285 (*Consequences*);
     - ARCH-rules-hooks-plans-with-findings, line 134 (*Decision*);
     - SEC-gates-switch-per-check, lines 61 and 64 (*Decision*);
     - TEST-parity-corpus-from-v0-11, line 93 (*Decision*);
@@ -67,6 +65,11 @@ The texts:
   branch `main` of the copy. Line 118 (*Alternatives*) rejects "Several edits in one variant, one
   making the check speak"; its reason, the setup file only on the template's trees, narrows it to
   several edits so that one fires on trees where the others do not apply.
+- From issue #161, since G-5 decides a missing `nuc` apart from one too old, and a shim without
+  `nuc` guards `main` alone:
+  - API-releases-decided-new-hooks-off says that "a missing or too old binary fails closed (G-5)";
+  - SEC-gates-switch-per-check says that "a hook without `nuc` refuses", which holds only for the
+    hooks of a release before 0.5.0.
 
 The normalization restates each clause as the system and the record now stand. The map of its
 commit moves every citation of a superseded ADR, as the `normalize` skill says, so the lines above
@@ -76,9 +79,8 @@ are the ones a reader checks after it, not the whole of its work.
 
 - [ ] Given the normalization the human orders, when it restates the ADRs above, then each text of
   this ticket reads as the system and the record stand, and the hand-off names each.
-- [ ] Given the restated SEC-gate-runs-declared-commands and API-hook-contract-runs-gate, when a
-  reader reads their *Sources*, then each cited project is linked, and no line says it was
-  consulted from memory.
+- [ ] Given the restated SEC-gate-runs-declared-commands, when a reader reads its *Sources*,
+  then each cited project is linked, and no line says it was consulted from memory.
 - [ ] Given the restated API-command-line-with-branch, when a reader reads its clause on `nuc
   measure`, then it names the split of the tokens and where it stands.
 - [ ] Given the normalization's commit, when `scripts/check-adr-text.sh` runs, then it passes by
@@ -87,7 +89,7 @@ are the ones a reader checks after it, not the whole of its work.
 ## Read first
 
 - Touches: `docs/adr/SEC-gate-runs-declared-commands.md`,
-  `docs/adr/API-hook-contract-runs-gate.md`, `docs/adr/API-command-line-with-branch.md`,
+  `docs/adr/API-command-line-with-branch.md`, `docs/adr/API-releases-decided-new-hooks-off.md`,
   `docs/adr/ARCH-rules-hooks-plans-with-findings.md`, `docs/adr/SEC-gates-switch-per-check.md`,
   `docs/adr/TEST-parity-corpus-from-v0-11.md`, `docs/adr/API-sensors-ported-while-git-only.md`,
   `docs/adr/TEST-hook-scenarios-on-bash-hooks.md`, and what the normalization renames

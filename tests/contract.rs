@@ -345,8 +345,8 @@ fn every_rule_keeps_its_id_and_is_explained() {
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
 /// The keys the shims under `shims/` write (API-hook-contract-runs-gate):
-/// `[shim/<hook>:<reason>]` for a refusal of a shim's own, its hook the shim's own name, and
-/// `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
+/// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
+/// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
     let dir = support::sources::root().join("shims");
     let mut keys = Vec::new();
@@ -388,7 +388,7 @@ fn shim_keys() -> Vec<(String, String)> {
 /// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
 /// Verifies: API-upgrade-by-blob-toml-optional
 #[test]
-fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
+fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     let listed: Vec<&str> = RULE_KEYS
         .lines()
         .map(str::trim)
@@ -435,8 +435,11 @@ fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
         )
         .map(|(id, reason)| {
             assert!(
-                !reason.is_empty() && reason.bytes().all(|b| b.is_ascii_lowercase()),
-                "{id}: the reason '{reason}' is not one word of lower-case letters"
+                reason.split('-').all(|word| {
+                    !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase())
+                }) && (id.starts_with("shim/") || !reason.contains('-')),
+                "{id}: the reason '{reason}' is not one word of lower-case letters, or such words \
+                 joined by hyphens under shim/"
             );
             format!("{id}:{reason}")
         })
@@ -474,14 +477,14 @@ fn entries(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether `text` names `key`: the key whole, with no letter, digit, hyphen, or slash before it
-/// and no lower-case letter after it, so that `a/b:mode` is not named by `a/b:modes` or
-/// `xa/b:mode`.
+/// and no lower-case letter or hyphen after it, so that `a/b:mode` is not named by `a/b:modes`,
+/// `a/b:mode-of`, or `xa/b:mode`.
 fn names_key(text: &str, key: &str) -> bool {
     text.match_indices(key).any(|(at, _)| {
         let before = text[..at].chars().next_back();
         let after = text[at + key.len()..].chars().next();
         !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '/')
-            && !after.is_some_and(|c| c.is_ascii_lowercase())
+            && !after.is_some_and(|c| c.is_ascii_lowercase() || c == '-')
     })
 }
 
@@ -699,7 +702,7 @@ fn a_key_named_only_in_a_comment_is_not_shown() {
 #[test]
 fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     let keys = ["a/b:shown", "a/b:gone"];
-    let texts = ["\"[a/b:shown]\" \"[a/b:goner]\" \"xa/b:gone\"".to_owned()];
+    let texts = ["\"[a/b:shown]\" \"[a/b:goner]\" \"xa/b:gone\" \"a/b:gone-by\"".to_owned()];
     assert_eq!(
         unshown_findings(
             &keys,

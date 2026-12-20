@@ -388,9 +388,21 @@ A red check, or one that cannot run, refuses with the key of the hook's rule, su
 its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later: a project
 that takes them up names `"0.3.0"` as the `minimum` of `nuc.toml`. An older `nuc` then refuses with
 `[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
-it does not know, and the shim refuses red. Without `nuc` on the `PATH` every shim refuses and
-names where to install it, ending in the key `[shim/<hook>:missing]`. They rely on the same git
-settings as the template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
+it does not know, and the shim refuses red. The shims rely on the same git settings as the
+template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
+
+Without `nuc` on the `PATH` the shims keep git usable and refuse a commit, a merge commit, and a
+push on `main`. They run no check, which CI then runs on the pull request, and each refusal and each
+warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset then moves the local
+`main` without a word; the push to the remote's `main` is refused:
+
+| Shim | Without `nuc` | Key |
+|---|---|---|
+| `pre-commit` | refuses a commit on `main`; passes every other one with a warning | `[shim/pre-commit:absent-main]`, `[shim/pre-commit:absent]` |
+| `pre-merge-commit` | refuses a merge commit on `main`; passes every other one with a warning | `[shim/pre-merge-commit:absent-main]`, `[shim/pre-merge-commit:absent]` |
+| `pre-push` | refuses a push to the remote's `main`, a deletion included; passes every other one with a warning | `[shim/pre-push:absent-main]`, `[shim/pre-push:absent]` |
+| `reference-transaction` | passes every update, without a warning | none |
+| `merge-adr-index` | merges the ADR index as text, with a warning | `[shim/merge-adr-index:absent]` |
 
 ## Template
 
