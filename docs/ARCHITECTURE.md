@@ -530,8 +530,9 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-all.sh` runs, and the hooks under `.githooks/`. The hooks are the reference shims
   of the release that `.githooks/nuc.blobs` pins, and the template's `scripts/check-hooks.sh`
   fails on a hook that differs from its blob. The hooks run a released `nuc`, never the one being
-  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)). They run `nuc gate`,
-  which runs a script of the list in-process where `nuc.toml` turns on every rule its table names
+  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)), and without one they
+  only guard `main`. They run `nuc gate`, which runs a script of the list in-process where
+  `nuc.toml` turns on every rule its table names
   and the script and the libraries it sources are the template's of the release the tree carries,
   by their blobs. It runs every other script as bash. Here `scripts/check-devcontainer.sh` runs as
   bash although its rules are on: it adds the project's own `devcontainer/git-settings:split`, so
