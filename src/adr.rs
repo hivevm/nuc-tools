@@ -397,19 +397,6 @@ fn continues(line: &[u8]) -> bool {
     spaces > 0 && spaces < line.len()
 }
 
-/// The paths of the ADRs whose status line carries ⚪ or 🔴, which the bash's reference checks
-/// pass over.
-pub fn inactive_paths(dir: &Dir) -> BTreeSet<String> {
-    headers(dir)
-        .into_iter()
-        .filter(|(_, header)| {
-            let status = header.field("Status").unwrap_or(b"");
-            contains(status, "⚪".as_bytes()) || contains(status, "🔴".as_bytes())
-        })
-        .map(|(name, _)| format!("docs/adr/{name}"))
-        .collect()
-}
-
 /// The bytes as text for a message, a byte that is no UTF-8 shown as U+FFFD.
 pub fn show(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()

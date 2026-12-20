@@ -148,7 +148,7 @@ fn header_field(line: &[u8]) -> bool {
 
 /// The findings of the rule, or its refusal of a wide line it cannot count as the bash does (Q-1).
 fn outcome(inputs: &Inputs) -> Outcome {
-    let inactive = adr::inactive_paths(&inputs.adr);
+    let inactive = adr::named_inactive_paths(&inputs.adr);
     for (file, text) in &inputs.text_files {
         if !file.ends_with(".md") || inactive.contains(file) || inputs.generated.contains(file) {
             continue;
@@ -166,7 +166,7 @@ fn outcome(inputs: &Inputs) -> Outcome {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    let inactive = adr::inactive_paths(&inputs.adr);
+    let inactive = adr::named_inactive_paths(&inputs.adr);
     let mut found = Vec::new();
     for (file, text) in &inputs.text_files {
         if !file.ends_with(".md") || inactive.contains(file) || inputs.generated.contains(file) {
@@ -197,7 +197,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::adr_id;
+    use crate::testing::cat_id;
 
     fn found(path: &str, text: &str) -> Vec<String> {
         let mut inputs = Inputs::default();
@@ -292,18 +292,23 @@ mod tests {
     fn inactive_adrs_and_generated_files_are_not_read() {
         let long = prose(120);
         let mut inputs = Inputs::default();
-        let superseded = format!("- **Status:** ⚪ superseded by {}\n\n{long}\n", adr_id(2));
+        let superseded = format!(
+            "- **Status:** ⚪ superseded by {}\n\n{long}\n",
+            cat_id("SEC", "c-d")
+        );
+        let path = format!("docs/adr/{}.md", cat_id("SEC", "a-b"));
         for (path, text) in [
-            ("docs/adr/0001-a.md", superseded.as_str()),
+            (path.as_str(), superseded.as_str()),
             ("CHANGELOG.md", long.as_str()),
         ] {
             inputs
                 .text_files
                 .insert(path.to_owned(), text.as_bytes().to_vec());
         }
-        inputs
-            .adr
-            .insert("0001-a.md".to_owned(), superseded.as_bytes().to_vec());
+        inputs.adr.insert(
+            format!("{}.md", cat_id("SEC", "a-b")),
+            superseded.as_bytes().to_vec(),
+        );
         inputs.generated.insert("CHANGELOG.md".to_owned());
         assert_eq!(check(&inputs), []);
     }
