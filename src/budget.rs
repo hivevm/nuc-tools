@@ -1,11 +1,12 @@
 //! The reading of the template's `scripts/check-budget.sh` from v0.13.1 on, which the rules
 //! `budget/list` and `budget/size` share here, beside them, so that no rule module calls another:
 //! the items of the rule text, the lines of `scripts/budget.txt`, and the words of an item as the
-//! bash hands them to `wc -w`.
+//! bash counts them: by `wc -w`, and from v0.14.0 on by bytes itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::bash::{awk_lines, is_space, wc_words};
+use crate::bash::{awk_lines, byte_words, is_space, wc_words};
+use crate::rules::{Inputs, READABLE_JSON};
 
 /// The list of the counts, under the root.
 pub const LIST: &str = "scripts/budget.txt";
@@ -92,19 +93,24 @@ pub fn item<'a>(budget: &'a Budget, name: &[u8]) -> Option<(&'a str, Option<&'a 
         .map(|(name, text)| (name.as_str(), text.as_deref()))
 }
 
-/// The words of the item as `words` of the bash counts them, by [`wc_words`]: the Decision and the
-/// Enforcement of an ADR without their headings, every other item whole; or why `nuc` does not
-/// decide them.
-pub fn words(name: &str, text: Option<&[u8]>) -> Result<u64, String> {
+/// The words of the item as `words` of the bash counts them, by [`wc_words`], and
+/// from v0.14.0 on by [`byte_words`]: the Decision and the Enforcement of an ADR without their
+/// headings, every other item whole; or why `nuc` does not decide them.
+pub fn words(inputs: &Inputs, name: &str, text: Option<&[u8]>) -> Result<u64, String> {
     let Some(text) = text else {
         return Err(format!(
             "{name}: the shell did not read the item the budget check counts — not decided"
         ));
     };
-    Ok(if name.ends_with('/') || !name.starts_with("docs/adr/") {
-        wc_words(text)
+    let count = if inputs.carries_at_least(READABLE_JSON) {
+        byte_words
     } else {
-        wc_words(&crate::adr::rule_text(text))
+        wc_words
+    };
+    Ok(if name.ends_with('/') || !name.starts_with("docs/adr/") {
+        count(text)
+    } else {
+        count(&crate::adr::rule_text(text))
     })
 }
 

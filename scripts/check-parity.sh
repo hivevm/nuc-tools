@@ -72,7 +72,8 @@
 # tell the change of a release between two trees from that of another. A function no tree has
 # fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
 # the first a tree has being its script there, and the move is a change. With fewer than two trees
-# of the template there is nothing to compare. A helper the function calls is not compared.
+# of the template there is nothing to compare. A helper the function calls is compared only where
+# the row names it too, the functions separated by commas.
 #
 # Before the comparisons, each blob of tests/tables.blobs, the pins of the copies of the
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
@@ -680,10 +681,10 @@ while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
   IFS=$'\t' read -r r_rule r_script r_function r_changed _ <<< "$row"
   [[ "$r_rule" =~ ^[a-z]+/[a-z0-9-]+$ && "$r_script" =~ ^scripts/[^,[:space:]]+\.sh(,scripts/[^,[:space:]]+\.sh)*$ \
-    && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*)$ && "$r_changed" =~ ^(-|gone|v[0-9.]+(,v[0-9.]+)*)$ ]] \
-    || die "$RELEASES: a row needs a rule ID, a script under scripts/ or its paths separated by commas, a function or '-', and releases, '-', or 'gone': '$row'"
-  [[ "$r_changed" != gone || "$r_function" != - ]] \
-    || die "$RELEASES: a row whose check is gone names its function, not '-': '$row'"
+    && "$r_function" =~ ^(-|[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*)$ && "$r_changed" =~ ^(-|gone|v[0-9.]+(,v[0-9.]+)*)$ ]] \
+    || die "$RELEASES: a row needs a rule ID, a script under scripts/ or its paths separated by commas, functions separated by commas or '-', and releases, '-', or 'gone': '$row'"
+  [[ "$r_changed" != gone || "$r_function" != @(-|*,*) ]] \
+    || die "$RELEASES: a row whose check is gone names its function, not '-' and not several: '$row'"
   release_rows+=("$r_rule $r_script $r_function $r_changed")
 done < "$RELEASES" || die "$RELEASES: unreadable"
 
@@ -1368,7 +1369,12 @@ if ((whole && ${#template_trees[@]} >= 2)); then
       done
       # A release whose script has no such function has no such check yet, or no longer: its body
       # is empty, so that the release it comes or goes at is a change.
-      if body="$(check_body "$t_dir/$t_script" "$r_function")"; then present=1; else body=""; fi
+      body="" whole_check=1
+      IFS=, read -r -a r_functions <<< "$r_function"
+      for name in "${r_functions[@]}"; do
+        if part="$(check_body "$t_dir/$t_script" "$name")"; then body+="$part"$'\n'; else whole_check=0; fi
+      done
+      ((whole_check)) && present=1
       # Keyed by the path the tree has, so that a script that moved, its body left as it was, is a
       # change at the release it moved at.
       current["$t_script"]="$body"

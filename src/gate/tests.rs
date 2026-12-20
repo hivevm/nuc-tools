@@ -513,7 +513,7 @@ fn copied_since(
 
 /// The copy of a pass's table is no older than the newest release whose script the gate
 /// accepts: the pin of v0.13.2 holds over the lines of v0.13.0 to v0.13.2, and fails over a
-/// line of v0.13.3; a table without a pin fails.
+/// line of v0.13.3; the pin `nuc` carries holds over its own list; a table without a pin fails.
 #[test]
 fn the_copy_of_a_pass_s_table_is_no_older_than_the_script_the_gate_accepts() {
     let pins = "# a comment\n\nv0.13.2 b3d588942203995ca8ca2e780c0375239b1cb797 check-fixups.txt\n";
@@ -522,7 +522,10 @@ fn the_copy_of_a_pass_s_table_is_no_older_than_the_script_the_gate_accepts() {
         copied_since(pins, table, FIXUPS_CARRIED, FIXUPS_SCRIPT),
         Ok(())
     );
-    assert_eq!(copied_since(pins, table, BLOBS, FIXUPS_SCRIPT), Ok(()));
+    assert_eq!(
+        copied_since(PASS_BLOBS, table, BLOBS, FIXUPS_SCRIPT),
+        Ok(())
+    );
     let later: &'static str = Box::leak(
         format!(
             "{FIXUPS_CARRIED}v0.13.3 b95e306fc4e494f37eee84e7e0391d2ed66aa7f9 check-fixups.sh\n"
@@ -1591,8 +1594,8 @@ fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
 }
 
 /// A self-test skipped in changed mode is worded as the runner of the tree's release words it:
-/// the `echo` of the runners up to v0.13.1 adds that CI runs it, the `skipped_note` of v0.13.2
-/// without `--ci` does not; a tree placed at no release as one of v0.13.2, the newest, and one
+/// the `echo` of the runners up to v0.13.1 adds that CI runs it, the `skipped_note` from v0.13.2 on
+/// without `--ci` does not; a tree placed at no release as one of the newest, and one
 /// before v0.11.0 as the earliest runners.
 /// Verifies: API-gate-reads-closed-runner-forms
 #[test]
@@ -1822,7 +1825,12 @@ fn the_blob_of_the_host_library_stands_once() {
             .iter()
             .map(|(release, _)| *release)
             .collect::<Vec<_>>(),
-        [Version(0, 13, 1), Version(0, 13, 2)]
+        [
+            Version(0, 13, 1),
+            Version(0, 13, 2),
+            Version(0, 13, 3),
+            Version(0, 14, 0)
+        ]
     );
     for (release, blob) in hosts {
         assert_eq!(TEMPLATE.blob(release, library), Some(blob), "v{release}");

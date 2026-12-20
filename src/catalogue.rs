@@ -33,8 +33,8 @@ pub const TEMPLATE: Catalogue<'static> = Catalogue::new(concat!(
 /// each by its path from the root.
 pub type BlobLine<'a> = (Version, &'a str, String, Vec<String>);
 
-/// The blob git would store for each file a plan compares, by its path, as the shell hashed it,
-/// or why it has none: no file, or one git cannot hash without running a command.
+/// The blob of the bytes of each file a plan compares, by its path, as the shell hashed it, or why
+/// it has none: no file, or one git cannot hash without running a command.
 pub type Blobs = BTreeMap<String, Result<String, String>>;
 
 /// A catalogue of the template's blobs, read from a blob list in the form of [`BLOBS`]: the one

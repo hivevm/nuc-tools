@@ -29,8 +29,8 @@ These properties shape the security posture of the coding agents working here:
   [NUC-main-only-via-pr §2](docs/adr/NUC-main-only-via-pr.md). It is documentation: no file in the
   repository can stop an agent from running `git push`, and a tool's own configuration enforces
   none. Authentication uses the web flow of `gh` with no stored tokens. What the repository's own
-  git hooks guarantee for every agent and every human, and what bypasses each, is under
-  [Git hooks](CONTRIBUTING.md#git-hooks) in the contributing guide.
+  git hooks guarantee for every agent and every human, with `nuc` installed and without it, and
+  what bypasses each, is under [Git hooks](CONTRIBUTING.md#git-hooks) in the contributing guide.
 - **The specification and the decision record change only by human decision**
   ([NUC-decisions-are-proposed-then-accepted §5](docs/adr/NUC-decisions-are-proposed-then-accepted.md)
   and [NUC-documents-are-fixed §2](docs/adr/NUC-documents-are-fixed.md)). The gate is

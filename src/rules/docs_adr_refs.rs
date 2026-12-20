@@ -3,9 +3,10 @@
 //! script an ADR in force names is one its header lists. The template and the superseded and
 //! rejected ADRs are not read. From v0.13.0 on, a citation of a superseded or rejected ADR outside
 //! `docs/adr/` names on its line, outside a code span, the successor its status names; a file
-//! `.gitattributes` marks `linguist-generated` is exempt.
+//! `.gitattributes` marks `linguist-generated` is exempt. From v0.14.0 on, an identifier no file
+//! matches fails at most once a line too.
 
-use super::{CHECK_TABLES, EARLIEST, Input, Inputs, Rule};
+use super::{CHECK_TABLES, EARLIEST, Input, Inputs, READABLE_JSON, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -26,7 +27,8 @@ pub const RULE: Rule = Rule {
               a superseded or rejected ADR outside docs/adr/ names on its line, outside a code \
               span, the successor its status names; a rejected ADR has none, so its citation \
               fails. docs/SPECIFICATION.md is no exception, and only a human lands its change. A \
-              file .gitattributes marks 'linguist-generated' is exempt.",
+              file .gitattributes marks 'linguist-generated' is exempt. From v0.14.0 on, each \
+              identifier fails at most once a line.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
@@ -102,6 +104,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let inactive = adr::named_inactive_paths(&inputs.adr);
     let headers = adr::named_headers(&inputs.adr);
     let successors = inputs.carries_at_least(CHECK_TABLES);
+    let once = inputs.carries_at_least(READABLE_JSON);
     let mut found = Vec::new();
     for (path, text) in &inputs.text_files {
         if path == "docs/adr/template.md" || inactive.contains(path.as_str()) {
@@ -118,11 +121,15 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             } else {
                 raw.to_vec()
             };
-            // Each inactive ADR fails once a line.
+            // Each inactive ADR fails once a line, and from v0.14.0 on each unmatched one.
             let mut seen: Vec<String> = Vec::new();
             for reference in adr::named_references(&line, &categories) {
                 let reference = show(reference);
                 if !known.contains(reference.as_str()) {
+                    if once && seen.contains(&reference) {
+                        continue;
+                    }
+                    seen.push(reference.clone());
                     found.push(Finding {
                         rule: RULE_ID,
                         reason: "unmatched",
@@ -223,6 +230,27 @@ mod tests {
                 format!("reference '{gone}' matches no ADR file in docs/adr/")
             )]
         );
+    }
+
+    #[test]
+    fn an_identifier_no_file_matches_fails_once_a_line_from_v0_14_0_on() {
+        use crate::testing::cat_id;
+        let (a, b) = (cat_id("SEC", "gone-rule"), cat_id("SEC", "other-rule"));
+        let mut inputs = Inputs::default();
+        let text = format!("See [{a}]({a}.md) and {b}.\nSee {a}.\n");
+        inputs
+            .text_files
+            .insert("README.md".to_owned(), text.into_bytes());
+        let lines = |release| {
+            let inputs = Inputs {
+                release: Some(release),
+                ..inputs.clone()
+            };
+            let lines: Vec<Option<usize>> = check(&inputs).into_iter().map(|f| f.line).collect();
+            lines
+        };
+        assert_eq!(lines(CHECK_TABLES), [Some(1), Some(1), Some(1), Some(2)]);
+        assert_eq!(lines(READABLE_JSON), [Some(1), Some(1), Some(2)]);
     }
 
     #[test]

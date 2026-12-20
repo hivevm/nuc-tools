@@ -309,6 +309,14 @@ pub fn wc_words(text: &[u8]) -> u64 {
     words
 }
 
+/// The words of the bytes as `scripts/check-budget.sh` counts them from v0.14.0 on, by bytes
+/// itself: each run of bytes between the bytes of the space class of POSIX.
+pub fn byte_words(text: &[u8]) -> u64 {
+    text.split(|&b| is_space(b))
+        .filter(|word| !word.is_empty())
+        .count() as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,6 +335,15 @@ mod tests {
         // The byte 0xA0 parts words, inside a character of UTF-8 too: U+00A0, `à`, and `Р`.
         assert_eq!(wc_words(b"a\xc2\xa0b"), 2);
         assert_eq!(wc_words(b"voil\xc3\xa0x \xd0\xa0"), 3);
+    }
+
+    #[test]
+    fn words_by_bytes_are_the_runs_between_posix_space() {
+        assert_eq!(byte_words(b""), 0);
+        assert_eq!(byte_words(b" \t\n\x0b\x0c\r"), 0);
+        assert_eq!(byte_words(b"a b\tc\nd\x0be\x0cf\rg"), 7);
+        // The byte 0xA0, a NUL byte, and a byte that is no UTF-8 are part of a word.
+        assert_eq!(byte_words(b"a\xc2\xa0b \xa0 \x00 \xff"), 4);
     }
 
     #[test]

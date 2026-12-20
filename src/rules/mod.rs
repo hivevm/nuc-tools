@@ -141,6 +141,8 @@ pub const RELEASES: &[Version] = &[
     CHECK_TABLES,
     HOST_ADAPTERS,
     CORE_NEEDS_NO_HOST,
+    LOCKED_NUC,
+    READABLE_JSON,
 ];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
@@ -179,6 +181,16 @@ pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
 /// The release from which the finding `cli` of `boundary/core` says that a core script needs no
 /// host, where v0.13.1 says that it needs git and bash only.
 pub const CORE_NEEDS_NO_HOST: Version = Version(0, 13, 2);
+
+/// The release from which `devcontainer/nuc` holds the version the lock pins for the Feature of
+/// `nuc` against the minimum of `nuc.toml`.
+pub const LOCKED_NUC: Version = Version(0, 13, 3);
+
+/// The release from which a file of the Dev Container that is no object of JSON is a finding of
+/// its own, and the rules that read it say nothing (`devcontainer/*`); an anchor past the last
+/// line of a file is a finding (`docs/links`); an identifier fails at most once a line
+/// (`docs/adr-refs`); and the words of the rule text are counted by bytes (`budget/size`).
+pub const READABLE_JSON: Version = Version(0, 14, 0);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh` from v0.13.1 on: each item
 //! of the rule text that a line of `scripts/budget.txt` names has the count of words the line
-//! records, as `wc -w` counts them, the count read as bash's arithmetic reads it. A tree of an
-//! earlier release has no such check.
+//! records, as `wc -w` counts them before v0.14.0 and by bytes from it on, the count read as bash's
+//! arithmetic reads it. A tree of an earlier release has no such check.
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, LIST, Line, item, lines, words};
@@ -15,8 +15,9 @@ pub const RULE: Rule = Rule {
     explain: "Each item of the template's rule text that a line of scripts/budget.txt names has \
               the count of words the line records: AGENTS.md, each skill under .agents/skills/ \
               with all its Markdown files together, and the Decision and Enforcement of each NUC- \
-              ADR without their headings. A word is what wc -w of GNU coreutils 9.5 or later \
-              counts under LC_ALL=C, the byte 0xA0 a delimiter as a no-break space. A rise \
+              ADR without their headings. A word is a run of bytes between ASCII white \
+              space; before v0.14.0 it is what wc -w of GNU coreutils 9.5 or later counts under \
+              LC_ALL=C, the byte 0xA0 a delimiter as a no-break space. A rise \
               waits for the human to accept it, and a cut lowers its line in the change that \
               makes it, so the rule text grows only on purpose. From template release v0.13.1 on.",
     reads: &[Input::Budget, Input::Release],
@@ -54,7 +55,7 @@ fn check(inputs: &Inputs) -> Outcome {
         let Some((name, text)) = item(budget, name) else {
             continue;
         };
-        let got = match words(name, text) {
+        let got = match words(inputs, name, text) {
             Ok(got) => got,
             Err(refusal) => {
                 return Outcome {
@@ -173,17 +174,20 @@ mod tests {
     }
 
     #[test]
-    fn a_no_break_space_parts_words_as_the_harness_s_wc_parts_them() {
+    fn a_no_break_space_parts_words_up_to_v0_13_3_and_is_part_of_one_from_v0_14_0() {
         assert_eq!(
             keys(&inputs(
                 "1 AGENTS.md\n",
                 &[("AGENTS.md", "a\u{a0}b voilàx")],
-                None
+                Some(Version(0, 13, 1))
             )),
             [format!(
                 "AGENTS.md over 4 words over its line of 1 — a rise is the human's to accept: \
                  raise the line in scripts/budget.txt and name it in the hand-off ({ADR})"
             )]
         );
+        let items = [("AGENTS.md", "a\u{a0}b voilàx")];
+        let newest = inputs("2 AGENTS.md\n", &items, Some(Version(0, 14, 0)));
+        assert!(keys(&newest).is_empty());
     }
 }

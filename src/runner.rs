@@ -75,7 +75,7 @@ const HOST_NAMES: [&str; 6] = [
     "GLOBSORT",
 ];
 
-/// Each line of code of the template's runners of v0.13.1 and v0.13.2 that names a closed name,
+/// Each line of code of the template's runners from v0.13.1 on that names a closed name,
 /// byte for byte, its indentation included, but their `run` lines: the lines a runner may hold
 /// that name one (API-gate-reads-closed-runner-forms §2, §3).
 const TEMPLATE_LINES: &[&str] = &[

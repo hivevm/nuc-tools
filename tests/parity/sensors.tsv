@@ -18,6 +18,8 @@ revision-due	revision_unreadable	-
 revision-due	revision_closed_spec	-
 revision-due	revision_closed_specs	-
 revision-due	revision_closing_gathers	-
+revision-due	revision_fixups	-
+revision-due	revision_fixup	-
 tests-kept	tree	-
 tests-kept	tests_kept_branch	-
 tests-kept	tests_kept_named	base HEAD

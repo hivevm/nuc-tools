@@ -244,7 +244,9 @@ fn line_numbers(fragment: &[u8]) -> Option<(&[u8], &[u8])> {
 
 /// Whether a fragment `Lnn` or `Lnn-Lmm` names lines of the file, a last line without a newline
 /// counted, compared as bash's `((…))` compares them; none when the fragment is no line anchor.
-pub fn line_anchor_resolves(fragment: &[u8], text: &[u8]) -> Option<bool> {
+/// Where `exact` does not say so, the line after the last newline counts even where the file ends
+/// in one, as the bash before v0.14.0 counts it.
+pub fn line_anchor_resolves(fragment: &[u8], text: &[u8], exact: bool) -> Option<bool> {
     let (start, end) = line_numbers(fragment)?;
     let (Some(start), Some(end)) = (
         crate::bash::bash_number(start),
@@ -253,7 +255,10 @@ pub fn line_anchor_resolves(fragment: &[u8], text: &[u8]) -> Option<bool> {
         return Some(false);
     };
     let lines = text.iter().filter(|&&b| b == b'\n').count() as i64;
-    Some(start >= 1 && end >= start && end <= lines.wrapping_add(1))
+    // `$(tail -c 1 "$file")` is empty for a newline and for a NUL byte, which bash drops.
+    let unterminated = text.last().is_some_and(|&b| b != b'\n' && b != 0);
+    let last = lines.wrapping_add(i64::from(!exact || unterminated));
+    Some(start >= 1 && end >= start && end <= last)
 }
 
 #[cfg(test)]
@@ -301,23 +306,33 @@ mod tests {
 
     #[test]
     fn a_line_anchor_names_lines_a_last_one_without_newline_counted() {
-        assert_eq!(line_anchor_resolves(b"L2", b"a\nb\nc"), Some(true));
-        assert_eq!(line_anchor_resolves(b"L1-L3", b"a\nb\nc"), Some(true));
-        assert_eq!(line_anchor_resolves(b"L4", b"a\nb\nc"), Some(false));
-        assert_eq!(line_anchor_resolves(b"L3-L2", b"a\nb\nc\n"), Some(false));
-        assert_eq!(line_anchor_resolves(b"L0", b"a\n"), Some(false));
-        assert_eq!(line_anchor_resolves(b"top", b"a\n"), None);
-        let eight = b"1\n2\n3\n4\n5\n6\n7\n8\n";
-        assert_eq!(line_anchor_resolves(b"L010", eight), Some(true));
-        assert_eq!(line_anchor_resolves(b"L012", eight), Some(false));
-        assert_eq!(line_anchor_resolves(b"L09", eight), Some(false));
-        assert_eq!(line_anchor_resolves(b"L5-L09", eight), Some(false));
+        assert_eq!(line_anchor_resolves(b"L2", b"a\nb\nc", true), Some(true));
+        assert_eq!(line_anchor_resolves(b"L1-L3", b"a\nb\nc", true), Some(true));
+        assert_eq!(line_anchor_resolves(b"L4", b"a\nb\nc", true), Some(false));
         assert_eq!(
-            line_anchor_resolves(b"L99999999999999999999", eight),
+            line_anchor_resolves(b"L3-L2", b"a\nb\nc\n", true),
+            Some(false)
+        );
+        // The line after a last newline is none, but for the bash before v0.14.0. A NUL byte at the
+        // end is none to bash, which drops it.
+        for text in [&b"a\nb\nc\n"[..], b"a\nb\nc\n\0"] {
+            assert_eq!(line_anchor_resolves(b"L4", text, true), Some(false));
+            assert_eq!(line_anchor_resolves(b"L4", text, false), Some(true));
+            assert_eq!(line_anchor_resolves(b"L5", text, false), Some(false));
+        }
+        assert_eq!(line_anchor_resolves(b"L0", b"a\n", true), Some(false));
+        assert_eq!(line_anchor_resolves(b"top", b"a\n", true), None);
+        let eight = b"1\n2\n3\n4\n5\n6\n7\n8\n";
+        assert_eq!(line_anchor_resolves(b"L010", eight, true), Some(true));
+        assert_eq!(line_anchor_resolves(b"L012", eight, true), Some(false));
+        assert_eq!(line_anchor_resolves(b"L09", eight, true), Some(false));
+        assert_eq!(line_anchor_resolves(b"L5-L09", eight, true), Some(false));
+        assert_eq!(
+            line_anchor_resolves(b"L99999999999999999999", eight, true),
             Some(false)
         );
         assert_eq!(
-            line_anchor_resolves(b"L18446744073709551617", eight),
+            line_anchor_resolves(b"L18446744073709551617", eight, true),
             Some(true)
         );
     }

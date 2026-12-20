@@ -714,7 +714,7 @@ printf '%s\n' 'run "A self-test" scripts/test-a.sh' 'run "A" scripts/a.sh' \
 GR="$work/gc-runner.sh" SUM="Slowest: A, 1 s; the run took 2 s."
 PASSES="$(gate_says passes 'ok: A self-test (1 s) — passed' 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
 TO_CI="$(gate_says to-ci 'ok: A self-test — skipped — nuc gate runs scripts/a.sh in-process; CI runs it' 'ok: A (0 s) — nuc check passed' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
-# The skip of changed mode as the runner of v0.13.2 words it, the newest, which the harness reads
+# The skip of changed mode as the runner of v0.13.2 and later words it, which the harness reads
 # for a runner whose tree names no release, as these runners' trees do.
 UNCHANGED_SKIP='ok: A self-test — skipped — neither it nor its inputs changed against main'
 SKIPS="$(gate_says skips "$UNCHANGED_SKIP" 'ok: A (1 s) — fine' 'sensor: S (0 s) — head' '' "$SUM" 'All checks passed.')"
@@ -802,7 +802,7 @@ expect fail "a sensor whose header says it runs on instruction is no check of th
   "nuc gate shows a check the list lacks: sensor: h: sensor-h.sh (0 s)" gate_pair "$GHR" "$GH_PASSES" 0 \
   "$(gate_says gh-sensor 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' 'sensor: h: sensor-h.sh (0 s) — head' '' 'All checks passed.')" 0
 # The skip of changed mode is read only in the words of the runner of the tree's release, by the
-# README at the root above the runner: those of v0.13.2 where it names none, or names v0.13.2;
+# README at the root above the runner: those from v0.13.2 on where it names none, or such a one;
 # those of v0.13.1 and before, with '; CI runs it', where it names such a release.
 GH_SKIP_NOTE="$(gate_says gh-skips-v13-2 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')"
 GH_SKIP_ECHO="$(gate_says gh-skips 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main; CI runs it' '' 'All checks passed.')"
@@ -2035,6 +2035,27 @@ expect fail "a function no tree of the template has fails, as a mistyped one wou
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_nowhere\tv9.0.0\n' > "$work/r-ahead.tsv"
 expect pass "a function no tree has, whose check comes at a release ahead of the corpus, passes" "" \
   run_releases "$changed" "$work/r-ahead.tsv"
+printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_template_release,check_nowhere\t-\n' > "$work/r-nowhere-second.tsv"
+expect fail "so does one of several functions a row names" \
+  "no tree of the template in the corpus has check_template_release,check_nowhere" run_releases "$changed" "$work/r-nowhere-second.tsv"
+printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_helper,check_template_release\t-\n' > "$work/r-second.tsv"
+template_repo tpl-helped-old v0.11.0 ': one'
+template_repo tpl-helped-new v0.12.0 ': two'
+for tree in tpl-helped-old tpl-helped-new; do
+  printf '%s\n' 'check_helper() {' '  : same' '}' >> "$work/src-$tree/scripts/check-docs.sh"
+  git -C "$work/src-$tree" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam helped
+  git -C "$work/src-$tree" rev-parse HEAD > "$work/src-$tree.commit"
+done
+expect fail "a change of the second function a row names counts" "changed at v0.12.0 across" \
+  run_releases "$(corpus "$work/tpl-helped.toml" tpl-helped-old tpl-helped-new)" "$work/r-second.tsv"
+for row in $'check_one,\t-' $'check_one,-\t-'; do
+  printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\t%s\n' "$row" > "$work/r-list.tsv"
+  expect fail "a list of functions with an entry that names none is refused: ${row%%$'\t'*}" "a row needs a rule ID" \
+    run_releases "$changed" "$work/r-list.tsv"
+done
+printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_one,check_two\tgone\n' > "$work/r-gone-list.tsv"
+expect fail "a check marked gone that names several functions is refused" "not '-' and not several" \
+  run_releases "$changed" "$work/r-gone-list.tsv"
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_nowhere\tgone\n' > "$work/r-gone.tsv"
 out="$(run_releases "$changed" "$work/r-gone.tsv" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"docs/template-release — its check is gone before the earliest tree of the corpus, and nothing of it is compared"* ]]; then

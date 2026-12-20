@@ -930,12 +930,18 @@ impl Devcontainer {
     }
 }
 
-/// devcontainer-lock.json resolving each id, as the header writes it.
+/// devcontainer-lock.json resolving each id, as the header writes it: at version 1.0.0, at the
+/// version after an `=` in `<id>=<version>`, and with no version field after an `=` alone.
 fn devcontainer_lock(fixture: &Fixture, ids: &[&str]) {
     let mut text = String::from("{\n  \"features\": {\n");
-    for id in ids {
+    for spec in ids {
+        let (id, version) = spec.split_once('=').unwrap_or((spec, "1.0.0"));
+        let version = match version {
+            "" => String::new(),
+            version => format!("      \"version\": \"{version}\",\n"),
+        };
         text.push_str(&format!(
-            "    \"{id}\": {{\n      \"version\": \"1.0.0\",\n      \"resolved\": \
+            "    \"{id}\": {{\n{version}      \"resolved\": \
              \"example@sha256:0000\",\n      \"integrity\": \"sha256:0000\"\n    }},\n"
         ));
     }
@@ -1183,10 +1189,11 @@ const HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// The release and the `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the
-/// copies, v0.13.2, whose `nuc.toml` names that minimum and those rules.
+/// The `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the copies, v0.14.0,
+/// and a stand-in for the release the list names: one older than the running `nuc`, so that a
+/// case's newer minimum is not above it, which `nuc` refuses.
 const HOOKS_RELEASE: &str = "0.2.2";
-const HOOK_RULES: [&str; 10] = [
+const HOOK_RULES: [&str; 11] = [
     "hook/commit-docs",
     "hook/commit-on-main",
     "hook/concluded-merge-on-feat",
@@ -1196,6 +1203,7 @@ const HOOK_RULES: [&str; 10] = [
     "hook/merge-on-feat",
     "hook/merge-on-main",
     "hook/push-checks",
+    "hook/push-fixups",
     "hook/push-to-main",
 ];
 
@@ -1359,6 +1367,32 @@ fn n_words(n: &str) -> String {
     format!("{}\n", "w ".repeat(n))
 }
 
+/// The bytes `printf '%b'` writes for the text: the escapes of the budget table, `\xHH` and the
+/// white space of C.
+fn escaped_bytes(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut rest = text.bytes();
+    while let Some(b) = rest.next() {
+        out.push(match b {
+            b'\\' => match rest.next().expect("an escape") {
+                b'n' => b'\n',
+                b't' => b'\t',
+                b'r' => b'\r',
+                b'v' => 0x0b,
+                b'f' => 0x0c,
+                b'x' => {
+                    let hex = [rest.next().expect("a digit"), rest.next().expect("a digit")];
+                    let hex = std::str::from_utf8(&hex).expect("two digits");
+                    u8::from_str_radix(hex, 16).expect("two hexadecimal digits")
+                }
+                other => panic!("fixture table: unknown escape '{}'", char::from(other)),
+            },
+            b => b,
+        });
+    }
+    out
+}
+
 /// One step of the budget table, as `step` of the template's self-test, the words split as
 /// `read -r op arg` and `read -r path n` split them.
 fn budget_step(fixture: &Fixture, step: &str) {
@@ -1375,6 +1409,10 @@ fn budget_step(fixture: &Fixture, step: &str) {
         }
         "file" => {
             fixture.write(path, &n_words(n));
+        }
+        "text" => {
+            fixture.write(path, "");
+            fs::write(fixture.root().join(path), escaped_bytes(n)).expect("written");
         }
         "adr" => {
             let name = path.rsplit('/').next().expect("a name");
@@ -1487,7 +1525,7 @@ fn rules_of(case: &Case) -> Vec<String> {
 const STAND_IN_README: &str = "# Fixture\n\n- **Template release:** unreleased\n";
 
 /// The rule keys of the header of the template's `scripts/check-docs.sh` at the release of the
-/// copies, v0.13.2, which the bash reads from its own script and `docs/adr-refs` reads from the
+/// copies, v0.14.0, which the bash reads from its own script and `docs/adr-refs` reads from the
 /// tree's: the record table's tree holds them as a stand-in script.
 const STAND_IN_HEADER: &str = "#!/usr/bin/env bash\n\
 #   docs/adr-index\n#   docs/adr-identifiers (was: docs/adr-numbering)\n#   docs/links\n\
@@ -1548,9 +1586,15 @@ fn run(case: &Case, n: usize) -> Run {
         }
     }
     let rules: Vec<String> = rules_of(case).iter().map(|r| format!("\"{r}\"")).collect();
+    // A minimum the case writes is what its rule reads; the rules stay those of the case.
+    let written = fs::read_to_string(fixture.root().join("nuc.toml")).unwrap_or_default();
+    let minimum = written
+        .lines()
+        .find_map(|line| line.strip_prefix("minimum = \"")?.split('"').next())
+        .unwrap_or("0.0.0");
     fixture.write(
         "nuc.toml",
-        &format!("minimum = \"0.0.0\"\nrules = [{}]\n", rules.join(", ")),
+        &format!("minimum = \"{minimum}\"\nrules = [{}]\n", rules.join(", ")),
     );
     let exclude = fixture.root().join(".git/info/exclude");
     let kept = fs::read_to_string(&exclude).unwrap_or_default();

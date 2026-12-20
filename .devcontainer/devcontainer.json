@@ -70,8 +70,8 @@
     // the first cargo call (OPS-dev-container-carries-and-reaches).
     "ghcr.io/devcontainers/features/rust:1": {},
     // nuc, released and checksum-verified, the binary the git hooks under .githooks/ hand their
-    // work to (NUC-hooks-run-nuc §4, §5). The lock pins the release; no gate runs a build of this
-    // tree (SEC-gates-switch-per-check).
+    // work to; without it they run no check and only guard main (NUC-hooks-run-nuc §4, §7). The
+    // lock pins the release; no gate runs a build of this tree (SEC-gates-switch-per-check).
     "ghcr.io/hivevm/features/nuc:0": {}
   },
 

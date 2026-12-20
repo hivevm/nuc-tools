@@ -29,12 +29,12 @@ macro_rules! regex {
     }};
 }
 
-/// The sensor, which reports alike on every release from v0.11.0 on but at `CLOSED_SPECS` and
-/// `OWN_CHANGES`.
+/// The sensor, which reports alike on every release from v0.11.0 on but at `CLOSED_SPECS`,
+/// `OWN_CHANGES`, and `FIXUPS`.
 pub const SENSOR: Sensor = Sensor {
     name: "revision-due",
     since: crate::rules::EARLIEST,
-    changes: &[CLOSED_SPECS, OWN_CHANGES],
+    changes: &[CLOSED_SPECS, OWN_CHANGES, FIXUPS],
     reasons: &[
         "overview",
         "file",
@@ -55,6 +55,10 @@ pub const CLOSED_SPECS: Version = Version(0, 13, 0);
 /// The release from which a closing merge gives its spec only those of its commits that no other
 /// reading of the clause gives to another spec.
 pub const OWN_CHANGES: Version = Version(0, 13, 1);
+
+/// The release from which a fixup is no change: a commit whose subject starts with `fixup! `,
+/// `squash! `, or `amend! `, which the rebuild of its branch folds into the commit it names.
+pub const FIXUPS: Version = Version(0, 13, 3);
 
 /// The file that holds the line.
 pub const OVERVIEW: &str = "docs/ARCHITECTURE.md";
@@ -260,11 +264,13 @@ pub trait History {
 }
 
 /// The changes of the count a closed spec covers, each kept by the first spec that took it, and the
-/// specs that left one out, each once, in the order the bash names them.
+/// specs that left one out, each once, in the order the bash names them; and the fixups among the
+/// changes, which no spec takes.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct LeftOut {
     pub changes: BTreeSet<String>,
     pub specs: Vec<Vec<u8>>,
+    pub fixups: BTreeSet<String>,
 }
 
 /// The changes the count leaves out from [`CLOSED_SPECS`] on, of the `changes` git lists for the
@@ -279,6 +285,10 @@ pub fn left_out(
     let mut out = LeftOut::default();
     if release < CLOSED_SPECS || changes.is_empty() {
         return Ok(out);
+    }
+    if release >= FIXUPS {
+        let log = history.log(&["--no-merges", "--format=%H %s"], range, &OUTSIDE_DOCS)?;
+        out.fixups = fixups(&log);
     }
     let first_parent = history.rev_list(&["--first-parent"], "HEAD", &[])?;
     let all_specs = if release >= OWN_CHANGES {
@@ -347,7 +357,10 @@ pub fn left_out(
         let mut n = 0;
         for commit in history.rev_list(&["--no-merges"], &span, &OUTSIDE_DOCS)? {
             // The first spec that takes a change keeps it.
-            if of_spec.contains(&commit) && out.changes.insert(commit) {
+            if of_spec.contains(&commit)
+                && !out.fixups.contains(&commit)
+                && out.changes.insert(commit)
+            {
                 n += 1;
             }
         }
@@ -356,6 +369,23 @@ pub fn left_out(
         }
     }
     Ok(out)
+}
+
+/// The commits of the lines `<commit> <subject>` whose subject is a fixup's, as the bash matches
+/// `^(fixup|squash|amend)!\ ` in what follows the first space.
+fn fixups(log: &[u8]) -> BTreeSet<String> {
+    let marks = [&b"fixup! "[..], b"squash! ", b"amend! "];
+    bash::read_lines(log)
+        .into_iter()
+        .filter_map(|line| {
+            let blank = line.iter().position(|&b| b == b' ')?;
+            let subject = &line[blank + 1..];
+            marks
+                .iter()
+                .any(|mark| subject.starts_with(mark))
+                .then(|| String::from_utf8_lossy(&line[..blank]).into_owned())
+        })
+        .collect()
 }
 
 /// The commits of the closing merge its spec takes: the innermost merge up to the bound whose range
@@ -404,11 +434,12 @@ fn closing_commits(
         .collect())
 }
 
-/// The changes the count keeps: those of `changes` no closed spec covers, in their order.
+/// The changes the count keeps: those of `changes` that no closed spec covers and that are no
+/// fixup, in their order.
 pub fn counted<'a>(changes: &'a [String], left: &LeftOut) -> Vec<&'a str> {
     changes
         .iter()
-        .filter(|commit| !left.changes.contains(*commit))
+        .filter(|commit| !left.changes.contains(*commit) && !left.fixups.contains(*commit))
         .map(String::as_str)
         .collect()
 }
@@ -775,9 +806,9 @@ pub fn scope_path(entry: &[u8]) -> &[u8] {
     entry.strip_suffix(b"/").unwrap_or(entry)
 }
 
-/// The report: the count against the number, the line on the changes a closed spec covers where
-/// it left any out, and where the revision is due, the entries that still exist with the number of
-/// changes each, as `scopes` gives them.
+/// The report: the count against the number, the line on the changes a closed spec covers and the
+/// one on the fixups, each where any was left out, and where the revision is due, the entries that
+/// still exist with the number of changes each, as `scopes` gives them.
 pub fn report(line: &Line, count: u64, left: &LeftOut, scopes: &[(Vec<u8>, Vec<u8>)]) -> Vec<u8> {
     let from = match &line.date {
         Some(date) => String::from_utf8_lossy(date).into_owned(),
@@ -796,6 +827,7 @@ pub fn report(line: &Line, count: u64, left: &LeftOut, scopes: &[(Vec<u8>, Vec<u
     }
     .into_bytes();
     out.extend(left_line(left));
+    out.extend(fixups_line(left.fixups.len()).into_bytes());
     if !due {
         return out;
     }
@@ -811,6 +843,20 @@ pub fn report(line: &Line, count: u64, left: &LeftOut, scopes: &[(Vec<u8>, Vec<u
         });
     }
     out
+}
+
+/// The line on the fixups left out, none where there is none.
+fn fixups_line(n: usize) -> String {
+    match n {
+        0 => String::new(),
+        1 => "  1 fixup is left out: the rebuild of its branch folds it into the commit it names \
+              (NUC-design-is-revised §4).\n"
+            .to_owned(),
+        _ => format!(
+            "  {n} fixups are left out: the rebuild of their branch folds each into the commit it \
+             names (NUC-design-is-revised §4).\n"
+        ),
+    }
 }
 
 /// The line on the changes a closed spec covers, none where none was left out: their number, and
@@ -1026,6 +1072,7 @@ mod tests {
         let left = |n: usize, specs: &[&str]| LeftOut {
             changes: (0..n).map(|i| i.to_string()).collect(),
             specs: specs.iter().map(|s| s.as_bytes().to_vec()).collect(),
+            fixups: BTreeSet::new(),
         };
         let line = |left: LeftOut| String::from_utf8(left_line(&left)).unwrap();
         assert_eq!(line(left(0, &[])), "");
@@ -1042,6 +1089,52 @@ mod tests {
             line(left(5, &["s4", "a,b", "s2", "s1"])),
             "  5 changes of the closed specs s4, a, b, s2 and 1 more are left out: each spec's revision surveyed them (NUC-design-is-revised §4).\n"
         );
+    }
+
+    #[test]
+    fn a_fixup_is_named_by_the_mark_that_opens_its_subject() {
+        let log = b"a1 fixup! x\nb2 squash! x\nc3 amend! x\nd4 fixup!x\ne5 fix: a fixup! x\nf6\na7  fixup! x\n";
+        let found: Vec<String> = fixups(log).into_iter().collect();
+        assert_eq!(found, ["a1", "b2", "c3"]);
+    }
+
+    #[test]
+    fn the_fixups_stand_on_a_line_of_their_own_after_the_specs() {
+        let left = |n: usize| LeftOut {
+            changes: ["s".to_owned()].into(),
+            specs: vec![b"s1".to_vec()],
+            fixups: (0..n).map(|i| i.to_string()).collect(),
+        };
+        let line = Line {
+            date: None,
+            due_after: 5,
+            number: b"5".to_vec(),
+        };
+        let lines = |n| {
+            let report = String::from_utf8(report(&line, 2, &left(n), &[])).expect("UTF-8");
+            report
+                .lines()
+                .skip(2)
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        assert!(lines(0).is_empty());
+        assert_eq!(
+            lines(1),
+            [
+                "  1 fixup is left out: the rebuild of its branch folds it into the commit it \
+              names (NUC-design-is-revised §4)."
+            ]
+        );
+        assert_eq!(
+            lines(2),
+            [
+                "  2 fixups are left out: the rebuild of their branch folds each into the commit \
+              it names (NUC-design-is-revised §4)."
+            ]
+        );
+        let changes = ["s", "0", "k"].map(str::to_owned);
+        assert_eq!(counted(&changes, &left(1)), ["k"]);
     }
 
     #[test]

@@ -34,8 +34,8 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 - Docker / Podman (rootless) available on the host
 - Outside the Dev Container: bash 4.4 or later for the checks
   ([NUC-checks-are-bash §1](docs/adr/NUC-checks-are-bash.md)), which macOS does not ship, and
-  [`nuc`](https://github.com/hivevm/nuc-tools/releases) for the git hooks
-  ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md))
+  [`nuc`](https://github.com/hivevm/nuc-tools/releases) for the git hooks, which without it run
+  no check and only guard `main` ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md))
 
 ## Getting Started
 
@@ -217,7 +217,7 @@ read. `nuc gate` holds each declared check to it whatever
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
   or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
-  a tree whose README names a template release newer than any this `nuc` knows, after v0.13.2,
+  a tree whose README names a template release newer than any this `nuc` knows, after v0.14.0,
   names that release and where to update `nuc`.
   Where `nuc.toml` cannot be read otherwise, one check under the label
   `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
@@ -352,8 +352,8 @@ read. `nuc gate` holds each declared check to it whatever
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.11.0 to v0.13.2, the newest it knows, and checks a tree
-that names a later one, or `unreleased`, as v0.13.2
+`nuc` decides the template releases v0.11.0 to v0.14.0, the newest it knows, and checks a tree
+that names a later one, or `unreleased`, as v0.14.0
 ([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16, each as the release a tree
 carries checks it, v0.11.0 or later: `docs/adr-index`, `docs/adr-numbering`, `docs/links`,
@@ -376,6 +376,8 @@ checks it: `devcontainer/definition`, `devcontainer/socket`, `devcontainer/lock`
 on `devcontainer/nuc`. From v0.13.1 on, `budget/list` and `budget/size` port `check-budget.sh`,
 `boundary/core` ports `check-boundary.sh`, and `github/check-lists`, `github/template-identity`,
 and `github/opens-no-issue` port the GitHub adapter's `scripts/host/github/check-github.sh`.
+From v0.13.3 on, `devcontainer/nuc` also holds the version the lock pins for `nuc` to the `minimum`
+of `nuc.toml`, and from v0.14.0 on, a file of the Dev Container that is no JSON is a finding.
 A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
@@ -399,8 +401,9 @@ and `nuc gate` then refuses it, naming a newer `nuc` where the README names a ne
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
-its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later: a project
-that takes them up names `"0.3.0"` as the `minimum` of `nuc.toml`. An older `nuc` then refuses with
+its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later. A project
+that takes them up names at least the release they come from as the `minimum` of `nuc.toml`
+([NUC-hooks-run-nuc §3](docs/adr/NUC-hooks-run-nuc.md)). An older `nuc` then refuses with
 `[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
 it does not know, and the shim refuses red. The shims rely on the same git settings as the
 template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
@@ -420,7 +423,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.13.3 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.14.0 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

@@ -532,6 +532,12 @@ impl Tree {
     /// tell. One `git check-attr` and one `git hash-object` serve every file. The caller has found
     /// each file.
     pub(super) fn hash_files(&self, relatives: &[&str]) -> Vec<Result<Option<String>, String>> {
+        self.hash_by(&["hash-object", "--"], relatives)
+    }
+
+    /// The blob of each file of `relatives`, as [`Tree::hash_files`] gives it, by the `git
+    /// hash-object` of `command`, which the paths follow.
+    fn hash_by(&self, command: &[&str], relatives: &[&str]) -> Vec<Result<Option<String>, String>> {
         let mut hashed: Vec<Result<Option<String>, String>> = relatives
             .iter()
             .map(|relative| {
@@ -608,7 +614,7 @@ impl Tree {
             return hashed;
         }
         let hash = |paths: &[&str]| -> Result<Option<Vec<String>>, String> {
-            let mut args = vec!["hash-object", "--"];
+            let mut args = command.to_vec();
             args.extend(paths);
             let (code, out) = git::status_and_output(&self.root, &args)?;
             let blobs: Vec<String> = String::from_utf8_lossy(&out)
@@ -635,9 +641,11 @@ impl Tree {
         hashed
     }
 
-    /// The blob of each of `files`, by its path from the root, as git would store the file, or why
-    /// it has none: no file, or one git cannot hash. `nuc gate` and `nuc sense rule-load` hash
-    /// through it.
+    /// The blob of each of `files`, by its path from the root, of the bytes the working tree holds,
+    /// or why it has none: no file, or one git cannot hash. Bash runs those bytes, so git must not
+    /// convert them: under `core.autocrlf` a script with CRLF line ends would hash as the
+    /// template's, though bash fails on it (Q-1). `nuc gate` and `nuc sense rule-load` hash through
+    /// it.
     pub(super) fn blobs_of(&self, files: &[String]) -> Blobs {
         let (present, absent): (Vec<&str>, Vec<&str>) = files
             .iter()
@@ -647,7 +655,8 @@ impl Tree {
             .into_iter()
             .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
             .collect();
-        for (file, blob) in present.iter().zip(self.hash_files(&present)) {
+        let command = ["hash-object", "--no-filters", "--"];
+        for (file, blob) in present.iter().zip(self.hash_by(&command, &present)) {
             let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
             blobs.insert((*file).to_owned(), blob);
         }

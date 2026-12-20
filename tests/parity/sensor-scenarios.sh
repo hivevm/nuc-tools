@@ -62,6 +62,33 @@ revision_due_ordinal() {
   changes_since "$1"
 }
 
+# The fixups among the changes are none of them, one in a ticket branch of a closed spec; a mark
+# without a blank after it, and one inside a subject, make no fixup.
+revision_fixups() {
+  overview "$1" '**Last design revision:** 2026-01-01, due after 2 changes.'
+  mkdir -p "$1/docs/plan/s1"
+  echo spec > "$1/docs/plan/s1/spec.md"
+  change "$1" README.md start
+  sp_git "$1" switch -q -c ticket/s1/01-a
+  change "$1" src/a.rs one
+  change "$1" src/a.rs "fixup! one"
+  sp_git "$1" switch -q main
+  sp_git "$1" merge -q --no-ff -m "Merge branch 'ticket/s1/01-a'" ticket/s1/01-a
+  rm "$1/docs/plan/s1/spec.md"
+  change "$1" lib/b.rs close
+  change "$1" lib/c.rs "squash! close"
+  change "$1" docs/more.md "amend! close"
+  change "$1" tools/t "fixup!x"
+  change "$1" tools/u "fix: a fixup! inside"
+}
+
+# One fixup alone, and the revision not due.
+revision_fixup() {
+  overview "$1" '**Last design revision:** 2026-01-01, due after 9 changes.'
+  change "$1" README.md start
+  change "$1" src/a.rs "amend! start"
+}
+
 revision_none_yet() {
   overview "$1" '**Last design revision:** none yet, due after 4 changes.'
   change "$1" README.md start
@@ -1068,7 +1095,8 @@ wm_merge() {
 # one whose hand-off names another base; another subject; a subject echo reads as its option; a
 # first commit authored after the merge; rounds in octal and two repeats fields; a branch with a
 # merge and two hand-offs, the newest read; a merge of a branch main holds; and a line verbatim,
-# with a tab and a carriage return.
+# with a tab and a carriage return. The tokens stand once, as a figure, as '-', before a carriage
+# return, and twice.
 wm_merges() {
   local d="$1" side
   wm_main "$d"
@@ -1078,14 +1106,14 @@ wm_merges() {
     "Merge pull request #2 from owner/fix/m2" "- Measures: review rounds 1"
   wm_merge "$d" ticket/spec/01-one 2026-11-02T08:00:00+05:00 2026-11-02T20:00:00-08:00 \
     2026-11-03T10:00:00Z "Merge pull request #3 from owner/ticket/spec/01-one" \
-    '## Proof\n\n- Measures: tokens 1200 | checks 24 s | review rounds 2 | repeats 1\n\n## Review'
+    '## Proof\n\n- Measures: tokens 1200 + 34000 cached | checks 24 s | review rounds 2 | repeats 1\n\n## Review'
   wm_merge "$d" fix/four 2026-11-04T08:00:00-03:30 2026-11-04T08:00:00Z 2026-11-04T12:00:00+01:00 \
     "Merge pull request #4 from owner/fix/four"
   wm_merge "$d" ticket/spec/05-five 2026-11-05T08:00:00Z 2026-11-05T08:00:00Z \
     2026-11-05T09:30:00Z "Merge pull request #5 from owner/ticket/spec/05-five" \
     '- Measures: checks 20 s | review rounds 5' "$(sp_git "$d" rev-parse HEAD~1)"
   wm_merge "$d" feature 2026-11-06T08:00:00Z 2026-11-06T08:00:00Z 2026-11-06T11:00:00Z \
-    "Merge branch 'feature' into 'main'" '- Measures: checks 20 s | review rounds 1'
+    "Merge branch 'feature' into 'main'" '- Measures: checks 20 s | review rounds 1 | tokens -'
   wm_merge "$d" fix/seven 2026-11-07T08:00:00Z 2026-11-07T08:00:00Z 2026-11-07T18:59:59Z "-n" \
     '- Measures: review rounds 08'
   wm_merge "$d" fix/late 2026-12-01T08:00:00Z 2026-11-08T07:00:00Z 2026-11-08T08:00:00Z \
@@ -1108,9 +1136,9 @@ wm_merges() {
   sp_git "$d" update-ref refs/heads/main "$(wm_at 2026-11-10T08:00:00Z 2026-11-10T08:00:00Z "$d" \
     commit-tree 'HEAD^{tree}' -p HEAD -p "$side" -m "Merge pull request #10 from owner/feat/held")"
   wm_merge "$d" fix/eleven 2026-11-11T08:00:00Z 2026-11-11T08:00:00Z 2026-11-11T09:00:00Z \
-    "Merge pull request #11 from owner/fix/eleven" '- Measures: review rounds 3 \t| repeats 1\r'
+    "Merge pull request #11 from owner/fix/eleven" '- Measures: review rounds 3 \t| repeats 1 | tokens 7 + 8 cached\r'
   wm_merge "$d" fix/twelve 2026-11-12T08:00:00Z 2026-11-12T08:00:00Z 2026-11-12T09:00:00Z \
-    "Merge pull request #12 from owner/fix/twelve" '- Measures: review rounds 6 | repeats 2 (ticket 03)'
+    "Merge pull request #12 from owner/fix/twelve" '- Measures: review rounds 6 | repeats 2 (ticket 03) |\ttokens 007 + 0 cached | tokens 1 + 2 cached'
 }
 
 # wm_origin <dir> — origin/main stands at the fourth merge of wm_merges: it is the one read.
@@ -1123,7 +1151,7 @@ wm_origin() {
 wm_one() {
   wm_main "$1"
   wm_merge "$1" fix/one 2026-11-01T09:00:00Z 2026-11-01T09:00:00Z 2026-11-03T09:00:00Z \
-    "Merge pull request #1 from owner/fix/one" '- Measures: checks 3 s | review rounds 2 | repeats 0'
+    "Merge pull request #1 from owner/fix/one" '- Measures: checks 3 s | review rounds 2 | repeats 0 | tokens 5 + 6 cached '
 }
 
 # A history without a merge on main.

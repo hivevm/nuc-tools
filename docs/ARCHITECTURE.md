@@ -72,8 +72,8 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/adr.sh` and awk passes read them. The byte-level readings of the bash's tools, lines
   as awk, `read`, and `sed` split them, POSIX space and the bytes without it, the first word
   `read` splits off, awk's numbers, exact up to 2^53, the new side of git's hunk headers, bash's
-  arithmetic on digits, and the words `wc -w` counts, are in `src/bash.rs`, and the structural test
-  holds that the names it lists stand nowhere else. The
+  arithmetic on digits, and the words `wc -w` and the budget check count, are in `src/bash.rs`, and
+  the structural test holds that the names it lists stand nowhere else. The
   rules of the area `traceability` share one reading of the criteria of the specification and of the
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
@@ -128,8 +128,9 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `scripts/check-devcontainer.sh`, one per rule ID of its keys under `devcontainer/`,
   share one reading of the Dev Container's files in `src/devcontainer.rs`: text without its
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
-  key up to the next one, as the bash's awk reads them, never as JSON. A file of the Dev Container
-  with a NUL byte is not decided.
+  key up to the next one, as the bash's awk reads them, never as JSON. From v0.14.0, a
+  file that is no object of JSON, by its strings and brackets alone, is a finding of its own, and no
+  rule reads it. A file of the Dev Container with a NUL byte is not decided.
   `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
   has no row in `tests/parity/releases.tsv`: it holds each check `nuc.toml` declares to the `run`
   key of a step of `checks.yml`, one line of the same words, read by the columns of the lines: a
@@ -290,9 +291,11 @@ golden path and the test pattern an agent copies from are named here.
   binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
   *Applies to* by its words from v0.13.1
   ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)).
-  work-measures and
+  Nor does revision-due, which leaves out the changes of a closed spec from v0.13.0 and the fixups
+  from v0.13.3. work-measures and
   release-notes report from v0.13.1 on, before which their bash asks the host, and work-measures
-  reads the repeats from v0.13.2. rule-load reports from v0.13.2, the release that brings it:
+  reads the repeats from v0.13.2 and the tokens from v0.13.3. rule-load reports from v0.13.2, the
+  release that brings it:
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
@@ -401,9 +404,10 @@ golden path and the test pattern an agent copies from are named here.
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
   its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
-  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list as `git
-  hash-object` stores it, in one `git check-attr` and one `git hash-object`, and runs the checks of
-  the plan side by side, as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a
+  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list by the bytes
+  of the working tree, which bash would run, in one `git check-attr` and one `git hash-object`, and
+  runs the checks of the plan side by side, as many at once as `gate::jobs` reads from
+  `NUC_GATE_JOBS`: in-process on a
   thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
   sense`, or as bash; the findings and the report follow the order of the list, each check's
   written through `gate::Report` once it and every check before it have ended. While it runs, it
@@ -449,8 +453,8 @@ golden path and the test pattern an agent copies from are named here.
   `main`
   ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
-  and each sensor's script together with the libraries it sources; a change to a helper the
-  function calls shows in no row. Then
+  or each of several its row names, and each sensor's script together with the libraries it sources;
+  a change to a helper no row names shows in no row. Then
   `scripts/lib/hook-parity.sh` runs the scenarios of `tests/parity/hook-scenarios.sh` through git,
   with the bash hook of each of the template's trees and with the shim and `nuc`, maps the hooks'
   lines by `tests/parity/hooks.tsv`, and holds the template's hook self-test to the scenarios and
@@ -529,8 +533,9 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-all.sh` runs, and the hooks under `.githooks/`. The hooks are the reference shims
   of the release that `.githooks/nuc.blobs` pins, and the template's `scripts/check-hooks.sh`
   fails on a hook that differs from its blob. The hooks run a released `nuc`, never the one being
-  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)). They run `nuc gate`,
-  which runs a script of the list in-process where `nuc.toml` turns on every rule its table names
+  built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)), and without one they
+  only guard `main`. They run `nuc gate`, which runs a script of the list in-process where
+  `nuc.toml` turns on every rule its table names
   and the script and the libraries it sources are the template's of the release the tree carries,
   by their blobs. It runs every other script as bash. Here `scripts/check-devcontainer.sh` runs as
   bash although its rules are on: it adds the project's own `devcontainer/git-settings:split`, so
@@ -588,7 +593,8 @@ golden path and the test pattern an agent copies from are named here.
      type in the rule's module unless several rules read it, and the shell's reading of it;
   3. its rows in the normalization table of the parity harness, one per bash message;
   4. a variant in `tests/parity/variants.tsv` that makes it fire;
-  5. its row in `tests/parity/releases.tsv`, the function it ports and the releases it changed at.
+  5. its row in `tests/parity/releases.tsv`, the function it ports, or several,
+     and the releases it changed at.
 - **The test pattern** — `tests/check.rs`: a fixture repository built through git by
   `tests/support/`, whose `Fixture::new` turns `core.autocrlf`, background maintenance, and the
   file-system monitor off in the repository's own configuration, `nuc` run on it as a process under

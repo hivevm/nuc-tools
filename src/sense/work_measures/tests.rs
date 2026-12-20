@@ -483,3 +483,65 @@ fn a_time_of_no_digits_is_not_decided() {
         );
     }
 }
+
+/// The tokens field of v0.13.3 stands once, as `tokens <fresh> + <cache reads> cached` between its
+/// bars, and nothing else leaves a figure.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn the_tokens_are_the_one_field_of_the_form() {
+    for (line, want) in [
+        (
+            "- Measures: checks 1 s | tokens 12 + 034 cached | review rounds 1",
+            Some("tokens 12 + 034 cached"),
+        ),
+        (
+            "- Measures:\ttokens 1 + 2 cached\t",
+            Some("tokens 1 + 2 cached"),
+        ),
+        ("- Measures: tokens -", None),
+        ("- Measures: tokens 12", None),
+        ("- Measures: tokens 1 + 2", None),
+        ("- Measures: tokens 1 + 2 cached (a)", None),
+        ("- Measures: tokens + 2 cached", None),
+        ("- Measures: tokens 1 + 2 + 3 cached", None),
+        ("- Measures: tokens  1 + 2 cached", None),
+        (
+            "- Measures: tokens 1 + 2 cached | tokens 1 + 2 cached",
+            None,
+        ),
+        ("- Measures: tokens - | tokens 1 + 2 cached", None),
+        ("- Measures: checks 1 s", None),
+        ("", None),
+    ] {
+        let found = tokens(line.as_bytes()).map(|t| String::from_utf8(t).unwrap());
+        assert_eq!(found.as_deref(), want, "{line}");
+    }
+}
+
+/// From v0.13.3 on, the headline counts the merges read whose tokens are unknown, and leaves the
+/// count out where each has them.
+/// Verifies: API-sensors-ported-while-git-only
+#[test]
+fn the_headline_counts_the_merges_without_tokens() {
+    let of = |lines: &[&'static str]| {
+        let mut fake = Fake::default();
+        for (n, line) in lines.iter().enumerate() {
+            fake.merge("main", n + 1, "one", "7200", "1", Some(line));
+        }
+        let got = String::from_utf8(report(&mut fake, TOKENS).unwrap()).unwrap();
+        got.lines().next().unwrap().to_owned()
+    };
+    let (with, without) = ("- Measures: tokens 1 + 2 cached", "- Measures: tokens -");
+    assert_eq!(
+        of(&[with]),
+        "Work measures sensor: 1 merge on main, the newest 1 read."
+    );
+    assert_eq!(
+        of(&[with, without]),
+        "Work measures sensor: 2 merges on main, the newest 2 read; 1 of them carries no tokens."
+    );
+    assert_eq!(
+        of(&[without, without]),
+        "Work measures sensor: 2 merges on main, the newest 2 read; 2 of them carry no tokens."
+    );
+}

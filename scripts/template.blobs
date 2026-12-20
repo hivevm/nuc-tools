@@ -1,15 +1,15 @@
-# Template release v0.13.3
+# Template release v0.14.0
 # The code files of the template at that release, by blob. scripts/check-comment-width.sh leaves
 # out a file while it is unchanged, and its header says how a take-up writes this list anew.
 303761d4f13ba761e7d99a3f86b4e110ce584544 .agents/skills/normalize/remap.sh
 80265856886d776aa4d199ba87d2fbc76a0cf531 .agents/skills/work-tickets/claim.sh
 eee14f7b19e3ba2fc70fac686d5c611ea6ff7bed .github/dependabot.yml
-38a658ee517c3038d9464c5f4191e4e66ea5731f .github/workflows/checks.yml
-399b077004a53ded19a5925820fde3ad1e67efea scripts/check-all.sh
+b0a98b00be435e976d4179cc5e4578a8a911853a .github/workflows/checks.yml
+1f3d8c5c871db7850ec26ebee72be114c87ae54d scripts/check-all.sh
 3e44693e774e439b821caf97feb7baf43e5deda5 scripts/check-boundary.sh
-2bdc5a1b03b609001425287bb27870047b42b421 scripts/check-budget.sh
-72ed4a4b985a6ccd1803591c26be22d0ae1f106b scripts/check-devcontainer.sh
-394c60e7fdc8b83241df721b75d6857e9c80e235 scripts/check-docs.sh
+151cc0cd7d16244fedb6f242673552936b8c4ddb scripts/check-budget.sh
+5c0fd97ada94766599bee4e35151de9d0c858188 scripts/check-devcontainer.sh
+2a587dfbc01862ba72a246e1f5ee7ca96a2ab44e scripts/check-docs.sh
 6734466eadf973ce9e24d39abb90552fe0b53959 scripts/check-fixups.sh
 f9639efd345da5fa4eb24036624539e27efaeb2f scripts/check-hooks.sh
 4fc06e16b5167ebdcbb742ebf331192905e12d1f scripts/check-shell.sh
@@ -46,15 +46,15 @@ c324cca4bfd9caf3ae71e7b4353cb63d26769a6a scripts/sensor-review-binding.sh
 848ec860d8a8f55178775267298fc9f9506bed78 scripts/sensor-work-measures.sh
 466410809b26f6f655747be5a1f89c7b9a64b81b scripts/test-check-all.sh
 de49d121d251d18d41b62ac2dfa0912b6a5d76db scripts/test-check-boundary.sh
-0c6e7a787e998346d6319a624a8c26903fbb66a1 scripts/test-check-budget.sh
-a3f7967a313c147cd6b038b52ab8deb5ab642b28 scripts/test-check-devcontainer.sh
-41c9e4310e44b5b542f820145d2caf39cbb17afc scripts/test-check-docs.sh
+09e20a36e471d2bf6fc933fb2b921ce365b2b8de scripts/test-check-budget.sh
+602d9f8ac7a62b7a279181cebf3b86b4dc0cabb2 scripts/test-check-devcontainer.sh
+40c96cc24598629c1326d935a4f4e887feb3da98 scripts/test-check-docs.sh
 f80331221ae6c693883b791b5d3ee0ee044bb1e6 scripts/test-check-fixups.sh
 12dcdaef4f9ea81fbbe34fa23d6fa418643ed115 scripts/test-check-hooks.sh
 c92f004ff65eac9d679a8e986d561ea7353574be scripts/test-check-shell.sh
 bbf87a025138f706f186e70045c3444a8050ea34 scripts/test-check-traceability.sh
 4a1e2fc941945be3d7f3ed0ed02949f774ee1d55 scripts/test-drop-merged-branch.sh
-2b72495be19e0ad68caa44b0d189d6bdc9cbedbd scripts/test-git-hooks.sh
+8f2e2296658976dbaa01a43ad8fcc43960402a05 scripts/test-git-hooks.sh
 601a9728ecccb072d06b89abe102d51154822dc6 scripts/test-normalize-remap.sh
 780597f49392ad36b6483e02cb16cb7e27800a85 scripts/test-ready-for-main.sh
 bfc53f2b2180b23471980105cbae4ce57871b456 scripts/test-sensor-backlog.sh
