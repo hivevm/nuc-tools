@@ -15,6 +15,18 @@ bp_git() {
     -c core.hooksPath=/dev/null "$@"
 }
 
+# bp_init <dir> [--bare] — an empty repository on main that starts no maintenance, neither after a
+# commit nor after a push into it: it runs on in the background, and the lock it takes away fails a
+# copy of the fixture. The setting stands in the repository, since git hands a remote no '-c'.
+bp_init() {
+  git init -q "${@:2}" -b main "$1" && git -C "$1" config maintenance.auto false
+}
+
+# bp_clone <origin> <dir> — a clone that starts no maintenance either.
+bp_clone() {
+  git clone -q -c maintenance.auto=false "$1" "$2"
+}
+
 # bp_commit <dir> <path> <message> — one commit that writes the path.
 bp_commit() {
   echo "$3" >> "$1/$2"
@@ -27,8 +39,8 @@ bp_commit() {
 # is 'unmerged'. The checkout stays on feat/work, its local main behind origin's.
 drop_repo() {
   local repo="$1/repo" other="$1/other"
-  git init -q --bare -b main "$1/origin.git"
-  git init -q -b main "$repo"
+  bp_init "$1/origin.git" --bare
+  bp_init "$repo"
   printf '# Fixture\n\n- **Template release:** %s\n' "${BRANCH_RELEASE:-unreleased}" > "$repo/README.md"
   printf 'minimum = "0.0.0"\nrules = []\n' > "$repo/nuc.toml"
   printf 'nuc.toml\n' >> "$repo/.git/info/exclude"
@@ -39,7 +51,7 @@ drop_repo() {
   bp_commit "$repo" work.md work
   bp_git "$repo" push -q -u origin feat/work
   if [[ "${2:-}" != unmerged ]]; then
-    git clone -q "$1/origin.git" "$other"
+    bp_clone "$1/origin.git" "$other"
     bp_git "$other" merge -q --no-ff -m "Merge pull request" origin/feat/work
     bp_git "$other" push -q origin main
   fi
@@ -110,7 +122,7 @@ drop_merging() {
 # An origin that has no main: an empty one, and no origin/main left from an earlier fetch.
 drop_no_main() {
   drop_repo "$1"
-  git init -q --bare -b main "$1/empty.git"
+  bp_init "$1/empty.git" --bare
   bp_git "$1/repo" remote set-url origin "$1/empty.git"
   bp_git "$1/repo" update-ref -d refs/remotes/origin/main
 }
@@ -145,8 +157,8 @@ ready_adr() {
 ready_repo() {
   local repo="$1/repo" first work second
   first="$(ready_id first)" work="$(ready_id work)" second="$(ready_id second)"
-  git init -q --bare -b main "$1/origin.git"
-  git init -q -b main "$repo"
+  bp_init "$1/origin.git" --bare
+  bp_init "$repo"
   git -C "$repo" config user.name t
   git -C "$repo" config user.email t@example.invalid
   git -C "$repo" config commit.gpgsign false
@@ -263,7 +275,7 @@ ready_detached() {
 # An origin that has no main: an empty one, and no origin/main left from an earlier fetch.
 ready_no_main() {
   ready_repo "$1"
-  git init -q --bare -b main "$1/empty.git"
+  bp_init "$1/empty.git" --bare
   bp_git "$1/repo" remote set-url origin "$1/empty.git"
   bp_git "$1/repo" update-ref -d refs/remotes/origin/main
 }
@@ -284,8 +296,8 @@ ready_fetch_fails() {
 # the commit a claim on the remote writes.
 claim_repo() {
   local repo="$1/repo"
-  git init -q --bare -b main "$1/origin.git"
-  git init -q -b main "$repo"
+  bp_init "$1/origin.git" --bare
+  bp_init "$repo"
   git -C "$repo" config user.name t
   git -C "$repo" config user.email t@example.invalid
   git -C "$repo" config commit.gpgsign false
@@ -321,7 +333,7 @@ claim_held() {
 # A second clone claimed the ticket on the remote first.
 claim_taken() {
   claim_repo "$1"
-  git clone -q "$1/origin.git" "$1/other"
+  bp_clone "$1/origin.git" "$1/other"
   bp_git "$1/other" push -q origin main:refs/heads/ticket/s/01-first
 }
 

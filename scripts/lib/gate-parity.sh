@@ -370,6 +370,8 @@ gate_fixture() {
   config="$(tree_config "$repo")" || return 1
   printf '%s\n' "$config" > "$repo/nuc.toml"
   git init -q -b main "$repo" || return 1
+  # A maintenance runs on in the background, and the lock it takes away fails a scenario's copy.
+  git -C "$repo" config maintenance.auto false || return 1
   git -C "$tree" ls-files --error-unmatch nuc.toml > /dev/null 2>&1 || echo '/nuc.toml' >> "$repo/.git/info/exclude"
   gp_git "$repo" add -A && gp_git "$repo" commit -q -m "The fixture of the gate scenarios"
 }
