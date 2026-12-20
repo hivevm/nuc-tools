@@ -9,15 +9,16 @@
 //! names each case of such a self-test at the release that brings it, as its `expect` line writes
 //! it, with the rule whose part of the bash it tries, or `-` and the reason no rule of `nuc`
 //! decides it. At v0.14.2, the release of the copies, no self-test of a check `nuc` ports keeps its
-//! cases inline: the cases of `scripts/test-check-hooks.sh` of v0.12.0 gave way to its table
-//! `check-hooks.txt` of v0.13.0, so the list and [`SCRIPTS`] are empty. A unit test under `src/`
-//! that copies a case says so in a comment `// bash: <name>`. The test fails on an `expect` line
-//! whose name it cannot read, on a case the list leaves out or a row whose case the scripts lack,
-//! on a case of a rule no such comment in that rule's module names, and on a comment that names no
-//! case of the list. A name the script assembles, as the one of a case inside a loop, is listed and
-//! named as the script writes it. It fails as well on a list under `tests/bash_cases/` frozen at a
-//! release before v0.11.0, the earliest `nuc` decides, whose cases describe behaviour no tree
-//! reaches.
+//! cases inline without a table beside them, and the few `scripts/test-check-docs.sh` keeps, since
+//! no row can hold them, are not listed here: the cases of `scripts/test-check-hooks.sh` of v0.12.0
+//! gave way to its table `check-hooks.txt` of v0.13.0, so the list and [`SCRIPTS`] are empty. A
+//! unit test under `src/` that copies a case says so in a comment `// bash: <name>`. The test fails
+//! on an `expect` line whose name it cannot read, on a case the list leaves out or a row whose case
+//! the scripts lack, on a case of a rule no such comment in that rule's module names, and on a
+//! comment that names no case of the list. A name the script assembles, as the one of a case inside
+//! a loop, is listed and named as the script writes it. It fails as well on a list under
+//! `tests/bash_cases/` frozen at a release before v0.11.0, the earliest `nuc` decides, whose cases
+//! describe behaviour no tree reaches.
 
 mod support;
 

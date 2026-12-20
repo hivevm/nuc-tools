@@ -748,8 +748,10 @@ fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result
     Ok(true)
 }
 
-/// Whether the path is a `NUC-` ADR whose name holds letters, digits, `_`, and `-` alone. The bash
-/// puts the name into a pattern, which another byte may keep from matching itself.
+/// Whether the path is a `NUC-` ADR whose name holds letters, digits, `_`, and `-` alone, as every
+/// valid identifier does. The bash puts the name into a pattern, which a byte such as `+` keeps
+/// from matching itself; a name with another byte, such as `.`, is listed here though the bash
+/// passes it.
 fn is_plain_nuc_adr(path: &str) -> bool {
     path.strip_prefix("docs/adr/NUC-")
         .and_then(|rest| rest.strip_suffix(".md"))
