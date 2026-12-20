@@ -8836,6 +8836,54 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
     }
 }
 
+/// A ported script whose working copy ends its lines in CRLF is not the template's, though git
+/// under `core.autocrlf` stores it as the template's blob: bash fails on its carriage returns, so
+/// `nuc gate` runs it as bash instead of passing in-process. So it is where a library it sources is
+/// the one that ends its lines so.
+/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+#[test]
+fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
+    for script in [
+        "scripts/check-traceability.sh",
+        "scripts/sensor-tests-kept.sh",
+    ] {
+        let rules = match script {
+            "scripts/check-traceability.sh" => table_rules(script),
+            _ => vec![],
+        };
+        let line = format!("run \"Script\" {script}");
+        for changed in [script, "scripts/lib/root.sh"] {
+            let fixture = gate_tree("gate-crlf", "v0.12.3", &rules, &[&line]);
+            fixture.git(&["config", "core.autocrlf", "true"]);
+            let err = stderr(&gate(&fixture, false, &[]));
+            assert!(!err.contains("runs as bash"), "{script}: {err}");
+            let stored = stdout(&fixture.git(&["hash-object", "--", changed]));
+            let template = std::fs::read_to_string(fixture.root().join(changed)).expect("read");
+            fixture.write(changed, &template.replace('\n', "\r\n"));
+            assert_eq!(
+                stdout(&fixture.git(&["hash-object", "--", changed])),
+                stored,
+                "{changed}: git stores the CRLF copy as the template's blob"
+            );
+            let output = gate(&fixture, false, &[]);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(1), "{script}, {changed}: {err}");
+            let why = if changed == script {
+                format!("{script} is not the template's script of release v0.12.3, by its blob")
+            } else {
+                format!(
+                    "{changed}, which {script} sources or runs, is not the template's library of \
+                     release v0.12.3, by its blob"
+                )
+            };
+            assert!(
+                err.contains(&without_bash(script, &why)),
+                "{script}, {changed}: {err}"
+            );
+        }
+    }
+}
+
 /// Where the caller's environment gives a ported script an attribute for a driver with a command,
 /// git tells that path alone, and each file hashed after it is refused as not checked, with that
 /// path named, never as if refused for its attribute. The self-test on the first line runs as bash
