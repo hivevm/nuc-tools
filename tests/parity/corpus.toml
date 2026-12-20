@@ -98,19 +98,24 @@ commit = "59d9182a1090247d712c0e4651ce9e8a4f7ff70a"
 cost = 8.50
 
 # The template at the commit of its release v0.14.1, whose GitHub check sees a job by any name, and
-# whose review binding sensor passes over a correction of the template's own ADRs. It has no cost
-# until the next measuring on CI.
+# whose review binding sensor passes over a correction of the template's own ADRs. Its cost comes
+# from one shard of run 50675379446, divided by how much slower than its cost the tree of v0.14.0
+# ran in that shard.
 [[repository]]
 name = "nuc-v0-14-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "8ca6096a01f404d001bfc7bdedf9d9caec81a1a1"
+cost = 8.00
 
 # The template at the commit of its release v0.14.2, whose checks read fenced code as Markdown does
-# and an exemption in the section Enforcement alone. It has no cost until the next measuring on CI.
+# and an exemption in the section Enforcement alone. Its cost is the mean of 7.79 and 9.51, from
+# two shards of run 50675379446: in one it ran 0.975 times as long as the tree of v0.14.1, in the
+# other as much slower than their costs as the other trees of the shard ran.
 [[repository]]
 name = "nuc-v0-14-2"
 url = "https://github.com/hivevm/nuc.git"
 commit = "fe3382f0793388ff677a93ffa378ce9a3ecb13fb"
+cost = 8.65
 
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
