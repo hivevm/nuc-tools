@@ -2,7 +2,7 @@
 //! `run` lines of `scripts/check-all.sh`, read as the rule `docs/check-lists` reads them, its range
 //! arrays as no argument, and its host loop at its place, each a closed form; and the host scripts
 //! the shell finds under `scripts/host/` put at the loop's place. `nuc gate` plans from the list,
-//! and `nuc hook` reads the labels of its lines (API-hook-contract-runs-gate).
+//! and `nuc hook` reads the labels of its lines (API-hook-contract-without-nuc).
 
 use crate::bash;
 use crate::catalogue::{HOST_LIBRARY, host_blobs};
@@ -169,7 +169,7 @@ pub struct Hosts {
 }
 
 /// The `run` lines of the runner's text, as [`read_runner`] reads them, without the host scripts:
-/// the lines whose labels the hooks read (API-hook-contract-runs-gate).
+/// the lines whose labels the hooks read (API-hook-contract-without-nuc).
 pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
     read_runner(text).map(|runner| runner.lines)
 }

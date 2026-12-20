@@ -1,23 +1,23 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-with-branch API-hook-contract-runs-gate
+//! Verifies: API-command-line-with-branch API-hook-contract-without-nuc
 //! Verifies: API-releases-decided-new-hooks-off
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
 //! `nuc` on the `PATH` of the git command, the one cargo built or a stand-in that answers as told,
 //! and runs a real `git commit` or `git merge`. The shim refuses every answer it does not name, a
-//! missing `nuc` included, has `nuc gate` run the hook's check only on 3 and the documentation
-//! check of `pre-commit` only on 4, by its label, and refuses a red or unrunnable check; `nuc
-//! hook` refuses a commit and a merge on `main` and on a `feat/` branch at its ref, answers 4 on
-//! a commit that concludes no merge, and runs no script itself, on a tree of a release before
-//! v0.11.0 as on v0.11.0. Every shim stops without `nuc`, with a `nuc` older than `nuc.toml`
-//! requires, on a panic, and where git names no work tree, and decides with no bash on the `PATH`
-//! (G-5, Q-4). Without `nuc.toml` every `hook/` rule that ports a bash hook is on, and
-//! `hook/push-fixups` is off; with one, its list governs and it is read fail closed. Where it
-//! lists `hook/push-fixups` on a tree of v0.13.0 or later, `nuc hook pre-push` refuses each fixup
-//! a branch bound for `main` carries, as the template's cases of `check-fixups.txt` hold. A canary
-//! token in the environment and the git configuration shows in no output and no file, and on
-//! Linux the network blocked changes nothing.
+//! one too old included, has `nuc gate` run the hook's check only on 3 and the documentation check
+//! of `pre-commit` only on 4, by its label, and refuses a red or unrunnable check; `nuc hook`
+//! refuses a commit and a merge on `main` and on a `feat/` branch at its ref, answers 4 on a commit
+//! that concludes no merge, and runs no script itself, on a tree of a release before v0.11.0 as on
+//! v0.11.0. Every shim stops with a `nuc` older than `nuc.toml` requires, on a panic, and where git
+//! names no work tree, and decides with no bash on the `PATH`. Without `nuc` it refuses only what
+//! would change `main`, and warns of the rest (G-5, Q-4). Without `nuc.toml` every `hook/` rule
+//! that ports a bash hook is on, and `hook/push-fixups` is off; with one, its list governs and it
+//! is read fail closed. Where it lists `hook/push-fixups` on a tree of v0.13.0 or later, `nuc hook
+//! pre-push` refuses each fixup a branch bound for `main` carries, as the template's cases of
+//! `check-fixups.txt` hold. A canary token in the environment and the git configuration shows in no
+//! output and no file, and on Linux the network blocked changes nothing.
 
 mod support;
 
@@ -939,30 +939,273 @@ fn every_shim() -> Vec<String> {
     names
 }
 
-/// Verifies: API-hook-contract-runs-gate, API-config-refusals-keyed
-#[test]
-fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
-    let mut keys = Vec::new();
-    for hook in every_shim() {
-        let fixture = shimmed_only(&format!("hooks-absent-{hook}"), &hook);
-        let args = trigger(&fixture, &hook);
-        let output = git_hooked(&fixture, None, &[], args);
-        assert!(!output.status.success(), "{hook} passed without nuc");
-        // A driver merges where a hook decides, and says so.
-        let decides = if hook == "merge-adr-index" {
-            "so no driver merges the ADR index"
-        } else {
-            "so no hook decides"
-        };
-        assert!(
-            both(&output).contains(&format!(
-                "{hook}: refused — nuc is not on the PATH, {decides}. Install it from https://github.com/hivevm/nuc-tools/releases [shim/{hook}:missing]"
-            )),
-            "{hook}: {}",
-            both(&output)
-        );
-        keys.push(format!("[shim/{hook}:missing]"));
+/// The lines of the output a shim wrote, each of which opens with the hook's name.
+fn shim_lines(output: &Output, hook: &str) -> Vec<String> {
+    both(output)
+        .lines()
+        .map(|line| line.strip_prefix("remote: ").unwrap_or(line))
+        .filter(|line| line.starts_with(&format!("{hook}: ")))
+        .map(str::to_owned)
+        .collect()
+}
 
+/// Asserts that the shim wrote one line, of the kind given, that ends in the key and names where to
+/// install `nuc`, and a warning that CI runs the checks.
+fn says(output: &Output, hook: &str, kind: &str, key: &str) {
+    let lines = shim_lines(output, hook);
+    assert_eq!(lines.len(), 1, "{hook}: {}", both(output));
+    let line = &lines[0];
+    assert!(
+        line.starts_with(&format!("{hook}: {kind} — "))
+            && line.contains("nuc is not on the PATH")
+            && line.contains("Install nuc from https://github.com/hivevm/nuc-tools/releases [")
+            && line.ends_with(&format!(" {key}")),
+        "{hook}: {line}"
+    );
+    assert_eq!(
+        line.contains("CI runs the checks on the pull request"),
+        kind == "warning",
+        "{hook}: {line}"
+    );
+}
+
+/// Without `nuc` each hook passes what leaves `main` alone and runs no check: with one warning in
+/// its key, and `reference-transaction` without a word.
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[test]
+fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
+    for (hook, key) in [
+        ("pre-commit", Some("[shim/pre-commit:absent]")),
+        ("pre-merge-commit", Some("[shim/pre-merge-commit:absent]")),
+        ("pre-push", Some("[shim/pre-push:absent]")),
+        ("reference-transaction", None),
+    ] {
+        let fixture = shimmed_only(&format!("hooks-absent-{hook}"), hook);
+        let canary = fixture.root().join("canary-ran");
+        let script = format!(
+            "#!/bin/sh\necho ran >> \"{}\"\n",
+            canary.display().to_string().replace('\\', "/")
+        );
+        fixture
+            .write("scripts/check-all.sh", &script)
+            .write("scripts/check-docs.sh", &script);
+        let args = trigger(&fixture, hook);
+        let output = git_hooked(&fixture, None, &[], args);
+        assert!(output.status.success(), "{hook}: {}", both(&output));
+        match key {
+            Some(key) => says(&output, hook, "warning", key),
+            None => assert_eq!(both(&output), "", "{hook} says nothing"),
+        }
+        assert!(!canary.exists(), "{hook} ran a check without nuc");
+    }
+}
+
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[test]
+fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_passes() {
+    let fixture = shimmed_only("hooks-absent-main-commit", "pre-commit");
+    let head = || stdout(&fixture.git(&["rev-parse", "HEAD"]));
+    let before = head();
+    let output = commit(&fixture, None);
+    assert!(!output.status.success(), "a commit on main passed");
+    says(
+        &output,
+        "pre-commit",
+        "refused",
+        "[shim/pre-commit:absent-main]",
+    );
+    assert_eq!(head(), before, "main moved");
+    fixture.git(&["switch", "-q", "--detach"]);
+    let output = commit(&fixture, None);
+    assert!(output.status.success(), "{}", both(&output));
+    says(&output, "pre-commit", "warning", "[shim/pre-commit:absent]");
+
+    let fixture = shimmed_only("hooks-absent-main-merge", "pre-merge-commit");
+    merging(&fixture);
+    fixture.git(&["switch", "-q", "main"]);
+    let output = git_hooked(&fixture, None, &[], MERGE);
+    assert!(!output.status.success(), "a merge on main passed");
+    says(
+        &output,
+        "pre-merge-commit",
+        "refused",
+        "[shim/pre-merge-commit:absent-main]",
+    );
+    fixture.git(&["merge", "--abort"]);
+    fixture.git(&["switch", "-q", "--detach"]);
+    let output = git_hooked(&fixture, None, &[], MERGE);
+    assert!(output.status.success(), "{}", both(&output));
+    says(
+        &output,
+        "pre-merge-commit",
+        "warning",
+        "[shim/pre-merge-commit:absent]",
+    );
+}
+
+/// Without `nuc` the local `main` moves to a commit `origin/main` lacks, without a word. The same
+/// move with `nuc` is refused first, which shows that git runs the shim.
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[test]
+fn every_update_of_a_ref_passes_without_nuc() {
+    let fixture = shimmed_only("hooks-absent-main-moves", "reference-transaction");
+    remote(&fixture);
+    fixture.git(&["push", "-q", "origin", "main"]);
+    fixture.git(&["fetch", "-q", "origin"]);
+    merging(&fixture);
+    fixture.git(&["switch", "-q", "main"]);
+    let at = |name: &str| stdout(&fixture.git(&["rev-parse", name]));
+    let forward = &["merge", "-q", "--ff-only", "feature"];
+    let output = git_hooked(&fixture, Some(&built()), &[], forward);
+    assert!(!output.status.success(), "the shim did not run");
+    assert_ne!(at("main"), at("feature"));
+    // git may have written the work tree before the refused update of the ref.
+    fixture.git(&["reset", "-q", "--hard"]);
+    fixture.git(&["clean", "-fdq"]);
+    let output = git_hooked(&fixture, None, &[], forward);
+    assert!(output.status.success(), "{}", both(&output));
+    assert_eq!(both(&output), "", "the shim says nothing");
+    assert_eq!(at("main"), at("feature"), "main did not move");
+}
+
+/// A last line without a newline, as another caller than git may hand the shim, counts too.
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[cfg(unix)]
+#[test]
+fn a_push_line_without_a_newline_is_read_without_nuc() {
+    use std::io::Write as _;
+    let fixture = shimmed("hooks-absent-push-unterminated");
+    let zero = "0".repeat(40);
+    for (remote_ref, passes) in [("refs/heads/main", false), ("refs/heads/a", true)] {
+        let mut child = cleared(&mut Command::new("sh"))
+            .arg(shims().join("pre-push"))
+            .args(["origin", "url"])
+            .env("PATH", path_with(None))
+            .current_dir(fixture.root())
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("sh runs");
+        write!(
+            child.stdin.take().expect("a standard input"),
+            "refs/heads/a {zero} {remote_ref} {zero}"
+        )
+        .expect("the line is written");
+        let output = child.wait_with_output().expect("sh ends");
+        assert_eq!(output.status.success(), passes, "{}", both(&output));
+        if passes {
+            says(&output, "pre-push", "warning", "[shim/pre-push:absent]");
+        } else {
+            says(
+                &output,
+                "pre-push",
+                "refused",
+                "[shim/pre-push:absent-main]",
+            );
+        }
+    }
+}
+
+/// Without `nuc` a push is refused by its remote ref alone: where the line of `main` is not the
+/// last, where its local ref holds blanks, and where it deletes; a local `main` pushed to another
+/// branch, and a branch whose name only starts with `main`, pass.
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[test]
+fn a_push_to_the_remotes_main_is_refused_without_nuc() {
+    let pushed = |name: &str, refspecs: &[&str]| {
+        let fixture = shimmed_only(&format!("hooks-absent-push-{name}"), "pre-push");
+        remote(&fixture);
+        // A main on the remote to move or delete, though its HEAD names that branch.
+        fixture.git(&[
+            "--git-dir",
+            &fixture.beside("remote").display().to_string(),
+            "config",
+            "receive.denyDeleteCurrent",
+            "ignore",
+        ]);
+        fixture.git(&["push", "-q", "--no-verify", "origin", "main"]);
+        fixture.git(&["switch", "-q", "-c", "feature"]);
+        fixture.git(&[
+            "commit",
+            "-q",
+            "--no-verify",
+            "--allow-empty",
+            "-m",
+            "two words",
+        ]);
+        let mut args = vec!["push", "-q", "origin"];
+        args.extend(refspecs);
+        git_hooked(&fixture, None, &[], &args)
+    };
+    for (name, refspecs) in [
+        ("update", &["feature:main"][..]),
+        ("delete", &[":main"]),
+        ("first", &["feature:main", "feature:zz"]),
+        ("last", &["feature:aa", "feature:main"]),
+        ("blanks", &["HEAD^{/two words}:refs/heads/main"]),
+    ] {
+        let output = pushed(name, refspecs);
+        assert!(!output.status.success(), "{name} passed");
+        says(
+            &output,
+            "pre-push",
+            "refused",
+            "[shim/pre-push:absent-main]",
+        );
+    }
+    for (name, refspecs) in [
+        ("local", &["main:other"][..]),
+        ("longer", &["feature:main-2", "feature:x/main"]),
+    ] {
+        let output = pushed(name, refspecs);
+        assert!(output.status.success(), "{name}: {}", both(&output));
+        says(&output, "pre-push", "warning", "[shim/pre-push:absent]");
+    }
+}
+
+/// Without `nuc` the driver merges the index as git merges any text: edits apart merge, and rows
+/// both sides add conflict, with the labels git hands the driver.
+/// Verifies: API-hook-contract-without-nuc, G-5
+#[test]
+fn the_index_merges_as_text_without_nuc() {
+    let index = "docs/adr/README.md";
+    let key = "[shim/merge-adr-index:absent]";
+    let fixture = shimmed_only("hooks-absent-index", "merge-adr-index");
+    indexed(&fixture, "one", "one");
+    let output = git_hooked(&fixture, None, &[], MERGE);
+    assert!(!output.status.success(), "two rows merged as text");
+    says(&output, "merge-adr-index", "warning", key);
+    let text = std::fs::read_to_string(fixture.root().join(index)).expect("the index reads");
+    assert!(
+        text.contains("<<<<<<< HEAD\n| [draft-c](draft-c.md) |\n")
+            && text.contains("=======\n| [0002](0002-b.md) |\n>>>>>>> feature\n"),
+        "{text}"
+    );
+
+    // A row on one side and the prose on the other.
+    let fixture = shimmed_only("hooks-absent-index-clean", "merge-adr-index");
+    indexed(&fixture, "one", "one");
+    fixture.git(&["switch", "-q", "-C", "feat/x", "feature~1"]);
+    let text = std::fs::read_to_string(fixture.root().join(index))
+        .expect("the index reads")
+        .replace("Rule: one.", "Rule: changed.");
+    fixture.write(index, &text);
+    fixture.commit("rule");
+    let output = git_hooked(&fixture, None, &[], MERGE);
+    assert!(output.status.success(), "{}", both(&output));
+    says(&output, "merge-adr-index", "warning", key);
+    let text = std::fs::read_to_string(fixture.root().join(index)).expect("the index reads");
+    assert!(
+        text.contains("Rule: changed.") && text.contains("| [0002](0002-b.md) |"),
+        "{text}"
+    );
+}
+
+/// Verifies: API-hook-contract-without-nuc, API-config-refusals-keyed, G-5
+#[test]
+fn every_shim_stops_with_a_nuc_too_old() {
+    for hook in every_shim() {
         let fixture = shimmed_only(&format!("hooks-old-{hook}"), &hook);
         let canary = fixture.root().join("canary-ran");
         let script = format!(
@@ -994,16 +1237,6 @@ fn every_shim_stops_without_nuc_and_with_a_nuc_too_old() {
         );
         assert!(!canary.exists(), "{hook} ran a check before it stopped");
     }
-    assert_eq!(
-        keys,
-        [
-            "[shim/merge-adr-index:missing]",
-            "[shim/pre-commit:missing]",
-            "[shim/pre-merge-commit:missing]",
-            "[shim/pre-push:missing]",
-            "[shim/reference-transaction:missing]",
-        ]
-    );
 }
 
 /// git with `args` in the fixture, its hooks run, with a `PATH` of `first` and git alone.
@@ -1206,7 +1439,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-hook-contract-runs-gate
+/// Verifies: API-hook-contract-without-nuc
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");
@@ -3013,7 +3246,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
 /// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
 /// shims that run no check never.
-/// Verifies: API-hook-contract-runs-gate
+/// Verifies: API-hook-contract-without-nuc
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
     let docs = "gate|--only|Documentation consistency|--verbose|";
@@ -3059,8 +3292,8 @@ fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
 /// A `nuc` older than the one that brings `nuc gate` answers 3 or 4 and refuses `gate` as a command
 /// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
 /// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
-/// `nuc` before, as `every_shim_stops_without_nuc_and_with_a_nuc_too_old` shows.
-/// Verifies: API-hook-contract-runs-gate, G-5, Q-1
+/// `nuc` before, as `every_shim_stops_with_a_nuc_too_old` shows.
+/// Verifies: API-hook-contract-without-nuc, G-5, Q-1
 #[test]
 fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
     for (hook, answer, key) in [
@@ -3123,7 +3356,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
 /// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
 /// 0, as for any list it reads.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -3156,7 +3389,7 @@ fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
 /// cannot read, or whose list `nuc gate` cannot read, answers the check, and the shim then refuses
 /// red, as `nuc gate` refuses the same runner; so does one that leads outside the repository,
 /// which `nuc hook` does not read (Q-12).
-/// Verifies: API-hook-contract-runs-gate, G-2, Q-1, Q-12
+/// Verifies: API-hook-contract-without-nuc, G-2, Q-1, Q-12
 #[test]
 fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_carries_it() {
     let listed = "run \"Documentation consistency\" scripts/check-docs.sh\n";
@@ -3238,7 +3471,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, G-11, Q-4
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3317,7 +3550,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// `git commit <path>` hands `pre-commit` a temporary index in `GIT_INDEX_FILE`, and `git commit
 /// -a` the index being written; the shim unsets git's variables, so the check, run by `nuc gate`,
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
-/// Verifies: API-hook-contract-runs-gate, SEC-gate-runs-declared-commands
+/// Verifies: API-hook-contract-without-nuc, SEC-gate-runs-declared-commands
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

@@ -101,7 +101,7 @@ Cargo.lock            # the resolved dependencies, built with --locked
 rust-toolchain.toml   # the pinned Rust toolchain
 deny.toml             # what cargo deny allows: advisories, bans, licenses, sources
 src/                  # the library's functional core, its shell in src/shell/, and the binary
-shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-hook-contract-runs-gate)
+shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-hook-contract-without-nuc)
 action.yml            # the GitHub Action: installs the nuc of its release and runs it
 release/              # the release tooling: build, checksums, the installer, and the release commit;
                       # gate/ holds the checksums and version of the nuc the gates install
@@ -285,7 +285,7 @@ The hooks are the reference shims of `nuc`, the binary of
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). Each hands its decision to
 `nuc hook <name>`, and where `nuc` answers that the checks run, `nuc gate` runs them: the list of
 [`scripts/check-all.sh`](scripts/check-all.sh), and after it the checks `nuc.toml` declares
-([API-hook-contract-runs-gate](docs/adr/API-hook-contract-runs-gate.md)). `nuc gate` runs a
+([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md)). `nuc gate` runs a
 script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the script and the
 libraries it sources are the template's of the release the tree carries, by their blobs. It leaves
 that script's self-test to CI, and runs every other script as bash

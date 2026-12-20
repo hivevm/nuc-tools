@@ -240,7 +240,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -344,9 +344,9 @@ fn every_rule_keeps_its_id_and_is_explained() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-hook-contract-runs-gate):
-/// `[shim/<hook>:<reason>]` for a refusal of a shim's own, its hook the shim's own name, and
-/// `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
+/// The keys the shims under `shims/` write (API-hook-contract-without-nuc):
+/// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
+/// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
     let dir = support::sources::root().join("shims");
     let mut keys = Vec::new();
@@ -384,11 +384,11 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-with-branch, API-hook-contract-runs-gate, G-6
+/// Verifies: API-command-line-with-branch, API-hook-contract-without-nuc, G-6
 /// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
 /// Verifies: API-upgrade-by-blob-toml-optional
 #[test]
-fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
+fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     let listed: Vec<&str> = RULE_KEYS
         .lines()
         .map(str::trim)
@@ -435,8 +435,11 @@ fn every_key_stays_once_listed_and_each_reason_is_one_lower_case_word() {
         )
         .map(|(id, reason)| {
             assert!(
-                !reason.is_empty() && reason.bytes().all(|b| b.is_ascii_lowercase()),
-                "{id}: the reason '{reason}' is not one word of lower-case letters"
+                reason.split('-').all(|word| {
+                    !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase())
+                }) && (id.starts_with("shim/") || !reason.contains('-')),
+                "{id}: the reason '{reason}' is not one word of lower-case letters, or such words \
+                 joined by hyphens under shim/"
             );
             format!("{id}:{reason}")
         })
@@ -474,14 +477,14 @@ fn entries(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether `text` names `key`: the key whole, with no letter, digit, hyphen, or slash before it
-/// and no lower-case letter after it, so that `a/b:mode` is not named by `a/b:modes` or
-/// `xa/b:mode`.
+/// and no lower-case letter or hyphen after it, so that `a/b:mode` is not named by `a/b:modes`,
+/// `a/b:mode-of`, or `xa/b:mode`.
 fn names_key(text: &str, key: &str) -> bool {
     text.match_indices(key).any(|(at, _)| {
         let before = text[..at].chars().next_back();
         let after = text[at + key.len()..].chars().next();
         !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '/')
-            && !after.is_some_and(|c| c.is_ascii_lowercase())
+            && !after.is_some_and(|c| c.is_ascii_lowercase() || c == '-')
     })
 }
 
@@ -699,7 +702,7 @@ fn a_key_named_only_in_a_comment_is_not_shown() {
 #[test]
 fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     let keys = ["a/b:shown", "a/b:gone"];
-    let texts = ["\"[a/b:shown]\" \"[a/b:goner]\" \"xa/b:gone\"".to_owned()];
+    let texts = ["\"[a/b:shown]\" \"[a/b:goner]\" \"xa/b:gone\" \"a/b:gone-by\"".to_owned()];
     assert_eq!(
         unshown_findings(
             &keys,
@@ -10262,7 +10265,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10325,7 +10328,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// label, given twice, or as `--only=<label>`, with the usage, and a label whose list holds a line
 /// `nuc gate` cannot read, as a full run reads the list whole, and a `nuc.toml` that cannot be
 /// read, which hides the labels it declares.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     let fixture = bash_tree(
@@ -10520,7 +10523,7 @@ fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
 /// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
 /// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.
-/// Verifies: API-hook-contract-runs-gate, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
 #[test]
 fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
     let fixture = gate_fixture("gate-only-docs", "");

@@ -67,8 +67,11 @@ Only a normalization renumbers them
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
    tree every migration the two releases and the project's tree decide, lists each judgment as a
    finding, and exits 0 without one and 1 with one.
-5. **G-5** — When the `nuc` binary is missing or older than the project's `nuc.toml` requires,
-   every hook and check fails closed with a message naming how to install it.
+5. **G-5** — When the `nuc` binary is older than the project's `nuc.toml` requires, every hook and
+   check fails closed with a message naming how to install it. When it is missing, the hooks refuse
+   a commit or a merge on `main` and a push to the remote's `main`, and pass everything else
+   without running a check. Each refusal, and each pass but that of a ref update, names how to
+   install it.
 6. **G-6** — When a check fails, its output names a stable rule ID and `file:line`, and
    `nuc explain <id>` gives the reason.
 7. **G-7** — When a check runs with `--format json` or `--format sarif`, it reports the same
@@ -97,11 +100,11 @@ against them. Each has a measure concrete enough to settle a disagreement and st
 `Q-n`, cited like a goal. Security goals, what the system must never do, belong here, derived
 from the threats below.
 
-- **Q-1** — Integrity of the gates: a check or hook never passes when it could not decide. For
-  each class of failure — git missing or failing, an unreadable or malformed input, an unknown
-  rule, an internal error or panic — a fixture shows a non-zero exit and a message naming the
-  cause; on every tree of the parity corpus and every variant, `nuc` exits 0 only where the bash
-  reports no finding of a ported rule.
+- **Q-1** — Integrity of the gates: a check or hook never passes when it could not decide, but for
+  a hook without `nuc`, which G-5 decides. For each class of failure — git missing or failing, an
+  unreadable or malformed input, an unknown rule, an internal error or panic — a fixture shows a
+  non-zero exit and a message naming the cause; on every tree of the parity corpus and every
+  variant, `nuc` exits 0 only where the bash reports no finding of a ported rule.
 - **Q-2** — Parity with the bash checks during the migration: the parity harness reports zero
   differences in findings and exit status between `nuc` and the bash scripts of the template
   release each repository carries, on the template and on every repository of the corpus, for

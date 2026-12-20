@@ -1,7 +1,7 @@
 # API-hook-contract-runs-gate: A POSIX sh shim hands each hook to `nuc hook <name>`, which decides from the git state and answers 0, 1, 2, 3, or 4, the shim runs the hook's check through `nuc gate` on 3 and the documentation check through `nuc gate --only` on 4, and every refusal of a shim ends in its key
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-13
+- **Status:** ⚪ superseded by API-hook-contract-without-nuc
+- **Date:** 2026-12-20
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc hook` command and its source, the reference shims under `shims/`, the `hook/` rule IDs, the files `nuc hook` writes in the git directory, and the merge driver of the ADR index, the keys and wording of the shims' own refusals, the command each shim runs as its check, and the `--only` option of `nuc gate`
 - **Supersedes:** [API-hook-contract-keyed-shims](API-hook-contract-keyed-shims.md)
