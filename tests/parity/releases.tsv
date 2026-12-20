@@ -17,8 +17,9 @@
 # whose check changed at a release no reason covers and that does not read the release the tree
 # carries (API-releases-decided-new-hooks-off), and on a unit test of a rule or a sensor that sets a
 # release its row does not name as a change no reason covers, the release just before such a change,
-# or v0.11.0. Only the named function is compared: a change to a helper it calls or a global it
-# reads, as placeholder or add_error, shows in no row, and is found by reading the release's diff. A
+# or v0.11.0. Only the named function is compared, or each of several separated by commas: a change
+# to a helper no row names or a global the function reads, as placeholder or add_error, shows in no
+# row, and is found by reading the release's diff. A
 # row 'sense/<name>' is a sensor's, its check the whole script of the sensor and each library under
 # scripts/lib/ the script sources, and its reason covers the releases that leave the report on the
 # standard output as it was; tests/releases.rs holds the other releases to those the sensor reports
@@ -32,9 +33,9 @@ docs/opens-no-issue	scripts/check-docs.sh	check_opens_no_issue	v0.13.1
 docs/adr-header	scripts/check-docs.sh	check_adr_headers	-
 docs/adr-supersessions	scripts/check-docs.sh	check_adr_supersessions	-
 docs/base-blobs	scripts/check-docs.sh	check_base_blobs	-
-docs/links	scripts/check-docs.sh	check_relative_links	-
+docs/links	scripts/check-docs.sh	check_relative_links,anchor_resolves	v0.14.0
 docs/section-refs	scripts/check-docs.sh	check_section_refs	-
-docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.13.0
+docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.13.0,v0.14.0
 docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets	-
 docs/check-lists	scripts/check-docs.sh	check_check_lists	v0.12.2,v0.13.1
 docs/check-tables	scripts/check-docs.sh	check_check_tables	v0.13.0,v0.13.1
@@ -49,22 +50,22 @@ traceability/citations	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	t
 traceability/coverage	scripts/check-traceability.sh	-	v0.13.0,v0.13.1	v0.13.1	the row compares the whole script, and v0.13.1 changes its part 4 alone, the self-tests of the sensors, which the rule does not read
 traceability/sensor-tests	scripts/check-traceability.sh	-	v0.13.0,v0.13.1
 shell/mode	scripts/check-shell.sh	-	v0.12.0,v0.13.1,v0.13.2	v0.12.0,v0.13.2	the row compares the whole script: v0.12.0 leaves the blob list .githooks/*.blobs out of the files ShellCheck lints, and v0.13.2 runs ShellCheck in batches, neither of which the rule reads
-hooks/pin	scripts/check-hooks.sh	-	v0.12.0
-hooks/toml	scripts/check-hooks.sh	-	v0.12.0
-devcontainer/definition	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-devcontainer/socket	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-devcontainer/lock	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-devcontainer/settings	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-devcontainer/mount-path	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-devcontainer/nuc	scripts/check-devcontainer.sh	-	v0.12.0
-devcontainer/git-settings	scripts/check-devcontainer.sh	-	v0.12.0	v0.12.0	its part of the script checks alike at v0.12.0, whose change is to the script's other rules: it adds devcontainer/nuc
-budget/list	scripts/check-budget.sh	-	v0.13.1
-budget/size	scripts/check-budget.sh	-	v0.13.1
+hooks/pin	scripts/check-hooks.sh	-	v0.12.0,v0.13.3	v0.13.3	v0.13.3 moves the reading of the minimum and the comparison of two versions into scripts/lib/pin.sh, word for word, which leaves the verdicts as they were
+hooks/toml	scripts/check-hooks.sh	-	v0.12.0,v0.13.3	v0.13.3	v0.13.3 moves the reading of the minimum and the comparison of two versions into scripts/lib/pin.sh, word for word, which leaves the verdicts as they were
+devcontainer/definition	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+devcontainer/socket	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+devcontainer/lock	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+devcontainer/settings	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+devcontainer/mount-path	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+devcontainer/nuc	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0
+devcontainer/git-settings	scripts/check-devcontainer.sh	-	v0.12.0,v0.13.3,v0.14.0	v0.12.0,v0.13.3	its part of the script checks alike at v0.12.0 and v0.13.3, whose changes are to another rule of the script: v0.12.0 adds devcontainer/nuc, and v0.13.3 holds the locked version there
+budget/list	scripts/check-budget.sh	-	v0.13.1,v0.14.0
+budget/size	scripts/check-budget.sh	-	v0.13.1,v0.14.0
 boundary/core	scripts/check-boundary.sh	-	v0.13.1,v0.13.2
 github/check-lists	scripts/host/github/check-github.sh	check_check_lists	v0.13.1
 github/template-identity	scripts/host/github/check-github.sh	check_template_identity	v0.13.1
 github/opens-no-issue	scripts/host/github/check-github.sh	check_opens_no_issue	v0.13.1
-sense/revision-due	scripts/sensor-revision-due.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
+sense/revision-due	scripts/sensor-revision-due.sh	-	v0.12.1,v0.13.0,v0.13.1,v0.13.3	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
 sense/tests-kept	scripts/sensor-tests-kept.sh	-	v0.12.1,v0.13.1	v0.12.1,v0.13.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root, and adds to scripts/lib/git.sh find_handoff and merge_name, which the sensor does not call; neither leaves the report other than it was
 sense/backlog	scripts/sensor-backlog.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root; neither leaves the report other than it was
 sense/plan-frontier	scripts/sensor-plan-frontier.sh	-	v0.12.1,v0.13.1	-	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root; neither leaves the report other than it was
@@ -72,6 +73,6 @@ sense/action-refs	scripts/sensor-action-refs.sh,scripts/host/github/sensor-actio
 sense/plain-rules	scripts/sensor-plain-rules.sh	-	v0.11.1,v0.12.1,v0.13.0,v0.13.1	v0.12.1,v0.13.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment; v0.13.1 has enter_root of scripts/lib/root.sh find the default root from the library's directory, the same repository for a script under scripts/, while the harness and nuc name the root, and adds to scripts/lib/git.sh find_handoff and merge_name, which the sensor does not call; neither leaves the report other than it was
 sense/binding-adrs	scripts/sensor-binding-adrs.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
 sense/review-binding	scripts/sensor-review-binding.sh	-	v0.12.1,v0.13.0,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, as nuc clears git's environment, which leaves the report as it was
-sense/work-measures	scripts/sensor-work-measures.sh	-	v0.12.1,v0.13.1,v0.13.2	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, at a release whose sensor asks the host and which nuc does not decide, which leaves the report as it was
+sense/work-measures	scripts/sensor-work-measures.sh	-	v0.12.1,v0.13.1,v0.13.2,v0.13.3	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, at a release whose sensor asks the host and which nuc does not decide, which leaves the report as it was
 sense/release-notes	scripts/sensor-release-notes.sh	-	v0.12.1,v0.13.1	v0.12.1	v0.12.1 unsets in scripts/lib/bash.sh the variables of git that bind it to a repository, at a release whose sensor asks the host and which nuc does not decide, which leaves the report as it was
 sense/rule-load	scripts/sensor-rule-load.sh	-	v0.13.2

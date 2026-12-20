@@ -1,4 +1,4 @@
-# The ported budget and boundary checks decide as GNU tools under the C locale, the template's CI otherwise
+# The ported boundary check, and the budget check up to v0.13.3, decide as GNU tools under the C locale, the template's CI otherwise
 
 Observed: on 2026-12-17, in the work on tickets 14 and 15 of `nuc-v0-13`. `nuc` decides
 `budget/size` and `boundary/core` as their bash checks do with GNU tools under `LC_ALL=C`, as the
@@ -22,15 +22,12 @@ the bash decides otherwise:
     `x<U+2003>x` as 2 and `voilàx` as 1.
 
 After ticket 21 of `nuc-v0-13`, `nuc gate` and the template's CI can disagree on a change that adds
-such a byte. A template finding for the budget check is drafted and not yet sent.
+such a byte. Template release v0.14.0 counts the rule text by bytes, without `wc`, and `nuc` counts
+a tree of it alike, so the budget check differs on a tree of v0.13.1 to v0.13.3 alone.
 
-The fix: decide with the human, for each check:
+The fix: decide with the human for the boundary check: the template's check sets `LC_ALL=C`, which a
+template finding asks, or `nuc` refuses a line where the locales decide otherwise.
 
-- the boundary check: the template's checks set `LC_ALL=C`, which a template finding asks, or
-  `nuc` refuses a line where the locales decide otherwise;
-- the budget check: `LC_ALL=C` does not close it, since uutils counts otherwise under `C` as well.
-  The template defines a count without `wc`, or `nuc` refuses an item with such bytes.
-
-Where: `src/rules/boundary_core.rs`, `src/bash.rs` (`wc_words`), `src/budget.rs`.
+Where: `src/rules/boundary_core.rs`.
 
 Drafted: 2026-12-17

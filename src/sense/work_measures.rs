@@ -1,10 +1,10 @@
 //! `nuc sense work-measures`: for each of the ten newest merges on the first-parent line of main,
 //! the branch, the whole hours from its first commit to its merge, and the rounds of review of the
-//! Measures line of its hand-off commit, as the template's `scripts/sensor-work-measures.sh` of the
-//! tree's release reports them. Before v0.13.1 the bash reads the rounds through the host's CLI,
-//! and `nuc` does not decide the tree (API-sensors-ported-while-git-only). The core asks git
-//! through [`History`], since the hand-off commit of each merge is found commit by commit
-//! ([`change::merged_handoff`]).
+//! Measures line of its hand-off commit, and from v0.13.3 on its tokens, as the template's
+//! `scripts/sensor-work-measures.sh` of the tree's release reports them. Before v0.13.1 the bash
+//! reads the rounds through the host's CLI, and `nuc` does not decide the tree
+//! (API-sensors-ported-while-git-only). The core asks git through [`History`], since the hand-off
+//! commit of each merge is found commit by commit ([`change::merged_handoff`]).
 
 use super::change::{self, Merges};
 use super::{Refusal, Sensor};
@@ -18,11 +18,15 @@ const GIT_ONLY: Version = Version(0, 13, 1);
 /// the rounds.
 pub const REPEATS: Version = Version(0, 13, 2);
 
+/// The release from which the bash reads the tokens of the Measures line, and its headline counts
+/// the merges read whose tokens are unknown.
+pub const TOKENS: Version = Version(0, 13, 3);
+
 /// The sensor, which reports from v0.13.1 on.
 pub const SENSOR: Sensor = Sensor {
     name: "work-measures",
     since: GIT_ONLY,
-    changes: &[GIT_ONLY, REPEATS],
+    changes: &[GIT_ONLY, REPEATS, TOKENS],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE],
 };
 
@@ -59,12 +63,8 @@ pub fn report(repo: &mut dyn History, release: Version) -> Result<Vec<u8>, Refus
         return Ok(format!("{LABEL}: no merge on main — nothing to report.\n").into_bytes());
     }
     let read = merges.len().min(LAST);
-    let mut out = format!(
-        "{LABEL}: {} merge{} on main, the newest {read} read.\n",
-        merges.len(),
-        if merges.len() == 1 { "" } else { "s" }
-    )
-    .into_bytes();
+    let mut out = Vec::new();
+    let mut untokened = 0;
     for line in &merges[..read] {
         let (merge, subject) = change::merge_entry(SENSOR.name, line)?;
         let merged_at = repo.log(&merge, "%ct")?;
@@ -86,10 +86,29 @@ pub fn report(repo: &mut dyn History, release: Version) -> Result<Vec<u8>, Refus
         out.extend_from_slice(
             format!(": {hours} h from its first commit to its merge, ").as_bytes(),
         );
-        out.extend_from_slice(&reviews(measures_line(&body).as_deref(), release));
+        let measures = measures_line(&body);
+        out.extend_from_slice(&reviews(measures.as_deref(), release));
+        if release >= TOKENS {
+            let tokens = tokens(measures.as_deref().unwrap_or_default());
+            untokened += usize::from(tokens.is_none());
+            out.extend_from_slice(b", ");
+            out.extend_from_slice(tokens.as_deref().unwrap_or(b"tokens unknown"));
+        }
         out.push(b'\n');
     }
-    Ok(out)
+    let missing = match untokened {
+        0 => String::new(),
+        1 => "; 1 of them carries no tokens".to_owned(),
+        n => format!("; {n} of them carry no tokens"),
+    };
+    let mut report = format!(
+        "{LABEL}: {} merge{} on main, the newest {read} read{missing}.\n",
+        merges.len(),
+        if merges.len() == 1 { "" } else { "s" }
+    )
+    .into_bytes();
+    report.extend(out);
+    Ok(report)
 }
 
 /// A time git writes with `%at` or `%ct`, as bash's arithmetic reads it. Git writes digits alone;
@@ -231,6 +250,23 @@ fn by_fields(line: &[u8]) -> (Option<Vec<u8>>, Repeats) {
         _ => Repeats::Unknown,
     };
     (rounds, repeats)
+}
+
+/// The tokens field of the line, from v0.13.3: the one field that starts with `tokens`, where it is
+/// `tokens <fresh> + <cache reads> cached` and nothing else; none where no field, several, or any
+/// other one does.
+fn tokens(line: &[u8]) -> Option<Vec<u8>> {
+    let rest = line.strip_prefix(b"- Measures:").unwrap_or_default();
+    let mut fields = rest
+        .split(|&b| b == b'|')
+        .map(read_trimmed)
+        .filter(|field| field.starts_with(b"tokens"));
+    let field = fields.next()?;
+    let figures = field.strip_prefix(b"tokens ")?.strip_suffix(b" cached")?;
+    let plus = crate::bash::find(figures, b" + ")?;
+    let digits = |text: &[u8]| !text.is_empty() && text.iter().all(u8::is_ascii_digit);
+    (fields.next().is_none() && digits(&figures[..plus]) && digits(&figures[plus + 3..]))
+        .then(|| field.to_vec())
 }
 
 /// The field as `read -r field <<< "$field"` gives it: without the spaces, tabs, and newlines of

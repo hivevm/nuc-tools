@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               where the file sets them, are '/workspaces/${localWorkspaceFolderBasename}', the \
               default of Dev Containers: a path every project shares gives every project one agent \
               memory.",
-    reads: &[Input::Devcontainer],
+    reads: &[Input::Devcontainer, Input::Release],
     since: EARLIEST,
     check,
 };
@@ -50,7 +50,7 @@ fn mount_own(mount: &[u8]) -> bool {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    let Some(config) = inputs.devcontainer.config.as_deref() else {
+    let Some(config) = devcontainer::config(inputs) else {
         return Outcome::default();
     };
     let cited = devcontainer::cite(5);

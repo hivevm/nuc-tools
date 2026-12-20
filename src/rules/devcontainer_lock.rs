@@ -12,13 +12,14 @@ pub const RULE_ID: &str = "devcontainer/lock";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
-    reasons: &["tag", "absent", "missing", "stale"],
+    reasons: &["tag", "absent", "unreadable", "missing", "stale"],
     explain: "Every Feature of .devcontainer/devcontainer.json is referenced by its major version \
               tag alone ('<ref>:N'), never untagged, ':latest', a full version, or a digest; and \
               .devcontainer/devcontainer-lock.json is committed and names exactly those Features, \
               so that the same commit yields the same Features. Regenerate the lock by \
-              rebuilding the container.",
-    reads: &[Input::Devcontainer, Input::DevcontainerLock],
+              rebuilding the container. From template release v0.14.0 on, the lock is an object of \
+              JSON, every string and bracket closed by its own kind.",
+    reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Release],
     since: EARLIEST,
     check,
 };
@@ -40,7 +41,7 @@ fn major_tag(id: &[u8]) -> bool {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    let Some(config) = inputs.devcontainer.config.as_deref() else {
+    let Some(config) = devcontainer::config(inputs) else {
         return Outcome::default();
     };
     let cited = devcontainer::cite(3);
@@ -58,13 +59,24 @@ fn check(inputs: &Inputs) -> Outcome {
             ),
         ));
     }
-    let Some(lock) = inputs.devcontainer.lock.as_deref() else {
+    if inputs.devcontainer.lock.is_none() {
         findings.push(finding(
             "absent",
             LOCK,
             format!(
                 "not found — the lock is committed so that the same commit yields the same \
                  Features {cited}"
+            ),
+        ));
+        return findings.into();
+    }
+    let Some(lock) = devcontainer::lock(inputs) else {
+        findings.push(finding(
+            "unreadable",
+            LOCK,
+            format!(
+                "{} regenerate the lock (rebuild the container) {cited}",
+                devcontainer::NO_JSON
             ),
         ));
         return findings.into();
@@ -192,6 +204,26 @@ mod tests {
         tree.lock(&[FEATURE, node, NUC]);
         assert_eq!(keys(&tree).len(), 1);
         assert!(keys(&tree)[0].ends_with("[stale]"));
+    }
+
+    #[test]
+    fn a_lock_that_is_no_json_is_unreadable_from_v0_14_0_on() {
+        let mut tree = Tree::base();
+        tree.files.lock = Some(b"{ \"features\": {".to_vec());
+        assert_eq!(
+            keys(&tree),
+            [
+                ".devcontainer/devcontainer-lock.json: is no JSON — an object at its root, every \
+              string and bracket closed by its own kind; regenerate the lock (rebuild the \
+              container) (NUC-container-hides-host-daemon \u{a7}3) [unreadable]"
+            ]
+        );
+        tree.release = Some(crate::config::Version(0, 13, 3));
+        assert_eq!(keys(&tree).len(), 2, "each Feature is missing");
+        // A definition cut off says nothing of the lock.
+        tree.release = None;
+        tree.files.config = Some(b"{".to_vec());
+        assert!(keys(&tree).is_empty());
     }
 
     #[test]

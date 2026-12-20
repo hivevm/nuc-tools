@@ -14,12 +14,13 @@ pub const RULE_ID: &str = "devcontainer/settings";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
-    reasons: &["absent", "unpinned"],
+    reasons: &["absent", "unreadable", "unpinned"],
     explain: "In a tree with .devcontainer/ and .vscode/, .vscode/settings.json pins the container-management \
               extension to the host side: '\"ms-azuretools.vscode-containers\": [\"ui\"]' inside \
               the 'remote.extensionKind' object. Without it the extension runs in the container \
-              and asks for the host's socket.",
-    reads: &[Input::Devcontainer, Input::VscodeSettings],
+              and asks for the host's socket. From template release v0.14.0 on, the file is an \
+              object of JSON with comments, every string and bracket closed by its own kind.",
+    reads: &[Input::Devcontainer, Input::VscodeSettings, Input::Release],
     since: EARLIEST,
     check,
 };
@@ -52,11 +53,22 @@ fn check(inputs: &Inputs) -> Outcome {
         return Outcome::default();
     }
     let cited = devcontainer::cite(4);
-    let Some(settings) = inputs.devcontainer.settings.as_deref() else {
+    if inputs.devcontainer.settings.is_none() {
         return vec![finding(
             "absent",
             format!(
                 "not found — it pins the container-management extension to the host side {cited}"
+            ),
+        )]
+        .into();
+    }
+    let Some(settings) = devcontainer::settings(inputs) else {
+        return vec![finding(
+            "unreadable",
+            format!(
+                "{} repair it, so that the pin of the container-management extension can be read \
+                 {cited}",
+                devcontainer::NO_JSON
             ),
         )]
         .into();
@@ -144,6 +156,23 @@ mod tests {
         // binds nothing
         tree.files.vscode = false;
         assert!(keys(&tree).is_empty());
+    }
+
+    #[test]
+    fn settings_that_are_no_json_are_unreadable_from_v0_14_0_on() {
+        let mut tree = Tree::base();
+        tree.files.settings = Some(b"{ \"remote.extensionKind\": {".to_vec());
+        assert_eq!(
+            keys(&tree),
+            [
+                ".vscode/settings.json: is no JSON — an object at its root, every string and \
+              bracket closed by its own kind; repair it, so that the pin of the \
+              container-management extension can be read (NUC-container-hides-host-daemon \
+              \u{a7}4) [unreadable]"
+            ]
+        );
+        tree.release = Some(crate::config::Version(0, 13, 3));
+        assert_eq!(keys(&tree), [UNPINNED]);
     }
 
     #[test]

@@ -166,6 +166,9 @@
 # check-devcontainer.sh, which every release from v0.11.0 on has: the Dev Container
 # (NUC-container-hides-host-daemon; NUC-hooks-run-nuc §4).
 ^\.devcontainer/devcontainer\.json: not found — 	devcontainer/definition	-
+^\.devcontainer/devcontainer\.json: is no JSON — 	devcontainer/definition	-
+^\.devcontainer/devcontainer-lock\.json: is no JSON — 	devcontainer/lock	-
+^\.vscode/settings\.json: is no JSON — 	devcontainer/settings	-
 ^\.devcontainer/devcontainer\.json: mounts the host Docker socket — 	devcontainer/socket	-
 ^\.devcontainer/devcontainer\.json: Feature '.*' would mount the host Docker socket — 	devcontainer/socket	-
 ^\.devcontainer/devcontainer\.json: Feature '.*' is not pinned by its major version tag alone 	devcontainer/lock	-
@@ -177,6 +180,8 @@
 ^\.devcontainer/devcontainer\.json: workspaceFolder is not 	devcontainer/mount-path	-
 ^\.devcontainer/devcontainer\.json: workspaceMount does not target 	devcontainer/mount-path	-
 ^\.devcontainer/devcontainer\.json: adds no Feature 'ghcr\.io/hivevm/features/nuc' — 	devcontainer/nuc	-
+^\.devcontainer/devcontainer-lock\.json: pins the nuc Feature at .*, older than the minimum 	devcontainer/nuc	-
+^\.devcontainer/devcontainer-lock\.json: its entry for '.*' names no version X\.Y\.Z — 	devcontainer/nuc	-
 ^\.devcontainer/devcontainer\.json: postStartCommand does not run 'git config 	devcontainer/git-settings	-
 
 # check-budget.sh, from v0.13.1 on: the list of the counts of the rule text, and each count. The

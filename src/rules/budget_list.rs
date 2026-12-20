@@ -87,7 +87,7 @@ fn check(inputs: &Inputs) -> Outcome {
             if seen.contains(name.as_bytes()) {
                 continue;
             }
-            let count = match words(name, text.as_deref()) {
+            let count = match words(inputs, name, text.as_deref()) {
                 Ok(count) => count,
                 Err(refusal) => {
                     return Outcome {
@@ -190,14 +190,16 @@ mod tests {
     }
 
     #[test]
-    fn an_item_counts_a_no_break_space_as_a_delimiter_and_one_not_read_is_not_decided() {
+    fn an_item_is_counted_as_the_release_counts_it_and_one_not_read_is_not_decided() {
         let mut tree = budget(Some(""), &[("AGENTS.md", "a\u{a0}b")]);
-        assert_eq!(
-            keys(&inputs(tree.clone(), true, None)),
-            [
-                "AGENTS.md missing no line in scripts/budget.txt — add '2 AGENTS.md', and name it in the hand-off"
-            ]
-        );
+        for (release, count) in [(Version(0, 13, 1), 2), (Version(0, 14, 0), 1)] {
+            assert_eq!(
+                keys(&inputs(tree.clone(), true, Some(release))),
+                [format!(
+                    "AGENTS.md missing no line in scripts/budget.txt — add '{count} AGENTS.md', and name it in the hand-off"
+                )]
+            );
+        }
         tree.items.insert("AGENTS.md".to_owned(), None);
         let outcome = check(&inputs(tree, true, None));
         assert!(outcome.refusal.is_some_and(|r| r.contains("did not read")));

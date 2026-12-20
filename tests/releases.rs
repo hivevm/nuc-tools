@@ -1739,13 +1739,13 @@ fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() 
     // Every change of the row a reason covers: no release is read, v0.11.0 neither.
     assert_eq!(
         unread(
-            "src/rules/devcontainer_lock.rs",
-            &setting(&["Version(0, 11, 0)", "Version(0, 12, 0)"])
+            "src/rules/docs_prose_width.rs",
+            &setting(&["Version(0, 11, 0)", "Version(0, 13, 0)"])
         ),
         [
-            "src/rules/devcontainer_lock.rs:5: sets v0.11.0, which the row devcontainer/lock does \
+            "src/rules/docs_prose_width.rs:5: sets v0.11.0, which the row docs/prose-width does \
              not allow; it allows no release",
-            "src/rules/devcontainer_lock.rs:6: sets v0.12.0, which the row devcontainer/lock does \
+            "src/rules/docs_prose_width.rs:6: sets v0.13.0, which the row docs/prose-width does \
              not allow; it allows no release",
         ]
     );

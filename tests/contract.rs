@@ -1077,12 +1077,12 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
     let fixture = rule_load_fixture("rule-load-unlisted");
     fixture.write(
         "README.md",
-        "# Fixture\n\n- **Template release:** v0.13.3\n",
+        "# Fixture\n\n- **Template release:** v99.0.0\n",
     );
     let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
-            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v0.13.3"
+            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v99.0.0"
         ),
         "{shown}"
     );
@@ -1351,7 +1351,8 @@ fn merged(
 /// repeats, twice or as many as the rounds among them, and the field `A derived project acts on`,
 /// as does one merge message.
 /// A twin of it built in bash, run with the template's sensors of v0.13.1 and v0.13.2 under
-/// `LC_ALL=C`, gave the reports these tests expect.
+/// `LC_ALL=C`, gave the reports these tests expect; the sensor scenarios of the parity harness hold
+/// the report of v0.13.3.
 fn merges_fixture(name: &str, release: &str) -> Fixture {
     let fixture = Fixture::project(
         name,
@@ -1370,7 +1371,7 @@ fn merges_fixture(name: &str, release: &str) -> Fixture {
         "Merge pull request #1 from owner/ticket/a",
         None,
         Some(
-            "- Measures: checks 24 s | review rounds 2 | repeats 1\n\n## Doubts\n\n- A derived \
+            "- Measures: checks 24 s | review rounds 2 | repeats 1 | tokens 120 + 3400 cached\n\n## Doubts\n\n- A derived \
              project acts on: none",
         ),
     );
@@ -1396,7 +1397,7 @@ fn merges_fixture(name: &str, release: &str) -> Fixture {
         ),
         "Merge pull request #3 from owner/c",
         Some("- A derived project acts on: ignored"),
-        Some("- Measures: review rounds 2 | repeats 1 | repeats 1"),
+        Some("- Measures: tokens - | review rounds 2 | repeats 1 | repeats 1"),
     );
     merged(
         &fixture,
@@ -1478,19 +1479,26 @@ const MEASURES_V0_13_2: &str = "Work measures sensor: 6 merges on main, the newe
 ";
 
 /// `nuc sense work-measures` on a history of merges whose branches carry hand-off commits reports
-/// as the bash of v0.13.1 and of v0.13.2, the repeats from v0.13.2 on, and as v0.13.2 where the
-/// README says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the
-/// same under two time zones, since git gives the times in seconds since the epoch.
+/// as the bash of v0.13.1, of v0.13.2, and of v0.13.3, the repeats from v0.13.2 on and the tokens
+/// from v0.13.3 on, and as v0.13.3 where the README says `unreleased`; twice or as many repeats as
+/// rounds read as unknown. The hours are the same under two time zones, since git gives the times
+/// in seconds since the epoch.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn work_measures_reports_the_merges_as_the_bash_of_each_release() {
     let v0_13_1 = MEASURES_V0_13_2
         .replace(", repeats unknown", "")
         .replace(", 1 of them repeats", "");
+    // From v0.13.3 on, each line ends in its tokens, and the headline counts those without any.
+    let v0_13_3 = MEASURES_V0_13_2
+        .replace("6 read.\n", "6 read; 5 of them carry no tokens.\n")
+        .replace("unknown\n", "unknown, tokens unknown\n")
+        .replace("them repeats\n", "them repeats, tokens 120 + 3400 cached\n");
     for (release, want) in [
         ("v0.13.1", v0_13_1.as_str()),
         ("v0.13.2", MEASURES_V0_13_2),
-        ("unreleased", MEASURES_V0_13_2),
+        ("v0.13.3", v0_13_3.as_str()),
+        ("unreleased", v0_13_3.as_str()),
     ] {
         let fixture = merges_fixture(&format!("sense-measures-{release}"), release);
         for tz in ["UTC", "Asia/Kathmandu"] {
@@ -10464,7 +10472,7 @@ fn newer_hint(release: &str) -> String {
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     let fixture = gate_tree(
         "gate-newer-release",
-        "v0.13.3",
+        "v99.0.0",
         &["hook/commit-docs"],
         &[
             "run \"Documentation consistency\" scripts/check-docs.sh",
@@ -10478,7 +10486,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
         "nuc: scripts/check-all.sh:3: cannot read '{V013_LINE}' as 'run \"<label>\" <script> \
          [<argument>...]' with plain words or a range array alone, as the bash would run it — not \
          decided; {}\n",
-        newer_hint("v0.13.3")
+        newer_hint("v99.0.0")
     );
     for args in [
         &["--only", "Documentation consistency", "--verbose"][..],

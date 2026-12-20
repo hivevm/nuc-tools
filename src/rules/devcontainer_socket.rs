@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               'docker-outside-of-docker', the one that mounts the socket. An engine inside the \
               container, such as Docker-in-Docker, is the project's choice. Manage host \
               containers from the host-side extension instead.",
-    reads: &[Input::Devcontainer],
+    reads: &[Input::Devcontainer, Input::Release],
     since: EARLIEST,
     check,
 };
@@ -34,7 +34,7 @@ fn finding(reason: &'static str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    let Some(config) = inputs.devcontainer.config.as_deref() else {
+    let Some(config) = devcontainer::config(inputs) else {
         return Outcome::default();
     };
     if !devcontainer::binds(inputs) {

@@ -3,10 +3,11 @@
 //! their full-line `//` comments dropped, the keys of a `features` object found by the depth of
 //! its braces, the value of a top-level key read to the next one, and `.vscode/settings.json`
 //! flattened. The rules `devcontainer/*`, one per rule ID of the bash, share the reading here, so
-//! that no rule module calls another. The bash's readings are the same from release v0.11.0, the
-//! earliest `nuc` decides, to v0.12.0, which adds the rule `devcontainer/nuc`.
+//! that no rule module calls another. The bash reads them alike from release v0.11.0, the earliest
+//! `nuc` decides. From v0.14.0 on, a file that is no object of JSON is a finding of its own, and no
+//! rule reads it.
 
-use crate::rules::Inputs;
+use crate::rules::{Inputs, READABLE_JSON};
 
 /// The definition of the Dev Container, from the root of the repository.
 pub const CONFIG: &str = ".devcontainer/devcontainer.json";
@@ -43,6 +44,119 @@ pub fn settings_bind(inputs: &Inputs) -> bool {
 /// The citation that ends a message of clause `section` of the decision.
 pub fn cite(section: u8) -> String {
     format!("(NUC-container-hides-host-daemon \u{a7}{section})")
+}
+
+/// The definition as the rules read it: none where it is no file, and, from v0.14.0 on, where it is
+/// no object of JSON, which `devcontainer/definition` reports.
+pub fn config(inputs: &Inputs) -> Option<&[u8]> {
+    read(inputs, inputs.devcontainer.config.as_deref())
+}
+
+/// The lock as the rules read it, as [`config`] reads the definition; `devcontainer/lock` reports
+/// one that is no object of JSON.
+pub fn lock(inputs: &Inputs) -> Option<&[u8]> {
+    read(inputs, inputs.devcontainer.lock.as_deref())
+}
+
+/// The settings as the rule `devcontainer/settings` reads them, which reports a file that is no
+/// object of JSON.
+pub fn settings(inputs: &Inputs) -> Option<&[u8]> {
+    read(inputs, inputs.devcontainer.settings.as_deref())
+}
+
+fn read<'a>(inputs: &Inputs, text: Option<&'a [u8]>) -> Option<&'a [u8]> {
+    text.filter(|text| !inputs.carries_at_least(READABLE_JSON) || readable(text))
+}
+
+/// How the message of a file that is no object of JSON opens.
+pub const NO_JSON: &str = "is no JSON — an object at its root, every string and bracket closed by \
+                           its own kind;";
+
+/// Whether the text is one object of JSON with comments, as `readable` of the bash finds it from
+/// v0.14.0 on: an object at its root, every string and bracket closed by its own kind, and nothing
+/// after it but blanks and comments. A string is skipped with its escapes, and a comment, `//` to
+/// the end of its line or `/* */`, outside one. The commas, colons, and values between the brackets
+/// are not read. A byte-order mark that starts the text is skipped.
+pub fn readable(text: &[u8]) -> bool {
+    let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
+    let mut open: Vec<u8> = Vec::new();
+    let (mut in_string, mut closed) = (false, false);
+    let mut i = 0;
+    while i < text.len() {
+        let c = text[i];
+        if in_string {
+            match c {
+                b'\\' => i += 1,
+                b'"' => in_string = false,
+                _ => {}
+            }
+        } else if c == b'/' && text.get(i + 1) == Some(&b'/') {
+            while i < text.len() && text[i] != b'\n' {
+                i += 1;
+            }
+        } else if c == b'/' && text.get(i + 1) == Some(&b'*') {
+            let Some(end) = crate::bash::find(&text[i + 2..], b"*/") else {
+                return false;
+            };
+            i += end + 3;
+        } else if !crate::bash::is_space(c) {
+            if closed || (open.is_empty() && c != b'{') {
+                return false;
+            }
+            match c {
+                b'"' => in_string = true,
+                b'{' | b'[' => open.push(c),
+                b'}' | b']' => {
+                    if open.pop() != Some(if c == b'}' { b'{' } else { b'[' }) {
+                        return false;
+                    }
+                    closed = open.is_empty();
+                }
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    closed
+}
+
+/// The version the lock names for the Feature, as `locked_entry` of the bash finds its entry and
+/// `sed` the version in it, from v0.13.3 on: the entry is the text inside the braces after the
+/// first quoted id that a colon and an opening brace follow, the lines of the file joined by
+/// spaces; the version is the string after its last `"version"` and a colon. Empty where the lock
+/// has no such entry, or the entry no such string.
+pub fn locked_version(lock: &[u8], id: &[u8]) -> Vec<u8> {
+    let mut joined = Vec::with_capacity(lock.len());
+    for line in uncommented(lock) {
+        joined.extend_from_slice(line);
+        joined.push(b' ');
+    }
+    let key = [b"\"", id, b"\""].concat();
+    let mut rest = &joined[..];
+    while let Some(at) = crate::bash::find(rest, &key) {
+        rest = &rest[at + key.len()..];
+        let Some(entry) = skip_space(rest)
+            .strip_prefix(b":")
+            .and_then(|after| skip_space(after).strip_prefix(b"{"))
+        else {
+            continue;
+        };
+        let Some(end) = entry.iter().position(|&b| b == b'}') else {
+            return Vec::new();
+        };
+        return last_version(&entry[..end]).unwrap_or_default().to_vec();
+    }
+    Vec::new()
+}
+
+/// The string after the last `"version"` and a colon in the entry.
+fn last_version(entry: &[u8]) -> Option<&[u8]> {
+    const KEY: &[u8] = b"\"version\"";
+    (0..entry.len()).rev().find_map(|at| {
+        let after = skip_space(entry[at..].strip_prefix(KEY)?).strip_prefix(b":")?;
+        let text = skip_space(after).strip_prefix(b"\"")?;
+        text.iter().position(|&b| b == b'"').map(|end| &text[..end])
+    })
 }
 
 /// The lines of the text without its full-line `//` comments, as `grep -vE '^[[:space:]]*//'`
@@ -357,6 +471,53 @@ mod tests {
             .iter()
             .map(|id| spelled(id))
             .collect()
+    }
+
+    #[test]
+    fn one_object_of_json_with_comments_is_readable() {
+        for text in [
+            CONFIG_TEXT,
+            "\u{feff}{}",
+            "// a { comment\n{ \"a\": \"}\\\"{\", /* [ */ \"b\": [1, 2,], } // }\n/* } */ ",
+            "{ \"a\": \"/* // \" }",
+            "{ a / b }",
+            "{} // a",
+        ] {
+            assert!(readable(text.as_bytes()), "{text}");
+        }
+        for text in [
+            "",
+            " \n",
+            "[]",
+            "\"a\"",
+            "{",
+            "{ \"a }",
+            "{ \"a\\\" }",
+            "{ [ } ]",
+            "{} {}",
+            "{} x",
+            "{} /* a",
+            "{ /*/ }",
+            "}",
+            " \u{feff}{}",
+        ] {
+            assert!(!readable(text.as_bytes()), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_locked_version_is_the_one_of_the_entry_of_the_feature() {
+        let lock = br#"{ "features": {
+  // "n:0": { "version": "9.9.9" },
+  "a:1": { "version": "1.0.0", "dependsOn": ["n:0"] },
+  "n:0"
+    : { "resolved": "x",
+        "version" : "0.6.0" }, "b:1": { "version": "2.0.0" } } }"#;
+        assert_eq!(locked_version(lock, b"n:0"), b"0.6.0");
+        assert_eq!(locked_version(lock, b"a:1"), b"1.0.0");
+        assert!(locked_version(lock, b"c:1").is_empty());
+        assert!(locked_version(br#""n:0": { "version": "0.6.0""#, b"n:0").is_empty());
+        assert!(locked_version(br#""n:0": { "resolved": "x" }"#, b"n:0").is_empty());
     }
 
     #[test]

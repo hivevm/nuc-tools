@@ -39,7 +39,7 @@
 # list, read from the summary each side prints, the standard output and error as one: a label
 # in the list after the last 'FAILED:' line failed; one whose 'ok:' or 'sensor:' line shows its
 # seconds passed; one whose line shows none was skipped, or skipped in changed mode, in the words
-# of the runner of the release the tree's README names, those of v0.13.2 where it names none. The
+# of the runner of the release the tree's README names, those of the newest where it names none. The
 # words of the other runners are a difference. On the gate side any other skip is left to CI. It
 # agrees where the line's script is a self-test, a test-*.sh under scripts/, a host's included, as
 # nuc gate reads one, and the runner's run of it passed or the runner skipped it in changed mode;

@@ -80,6 +80,21 @@ url = "https://github.com/hivevm/nuc.git"
 commit = "794fc0ac7dd8a5d382f6cff030f189203903af5c"
 cost = 7.76
 
+# The template at the commit of its release v0.13.3, whose Dev Container check holds the version the
+# lock pins for nuc, and whose sensors read the tokens and leave the fixups out. It has no cost
+# until the next measuring on CI.
+[[repository]]
+name = "nuc-v0-13-3"
+url = "https://github.com/hivevm/nuc.git"
+commit = "26d5d72600f278e0275673e0545e1e5bc116866b"
+
+# The template at the commit of its release v0.14.0, whose checks name a file of the Dev Container
+# that is no JSON and count the rule text by bytes. It has no cost until the next measuring on CI.
+[[repository]]
+name = "nuc-v0-14-0"
+url = "https://github.com/hivevm/nuc.git"
+commit = "59d9182a1090247d712c0e4651ce9e8a4f7ff70a"
+
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
 [[repository]]
