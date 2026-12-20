@@ -662,11 +662,11 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 [[ "$jobs_max" =~ ^[1-9][0-9]*$ ]] || die "PARITY_JOBS is '$jobs_max', not a number of jobs"
 # The seconds the parts that read all the template's trees at once take, which the last shard
 # alone runs, appended at the end of the sequence: PARITY_WHOLE_COST, or WHOLE_COST. Measured on
-# 2026-12-19 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds, the
-# pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups: 302, 445,
-# 286, 408, and 510 s in the runs 50506776636, 50508564424, 50514948513, 50516711735, and
-# 50516728292. The figure is the mean.
-WHOLE_COST=390
+# 2026-12-20 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds, the
+# pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups: 661 s in the
+# run 50632180769, the first with the trees of v0.13.3 and v0.14.0, whose shard ran its
+# comparisons a tenth slower than their costs. The figure is that without the tenth.
+WHOLE_COST=600
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 

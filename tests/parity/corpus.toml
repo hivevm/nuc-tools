@@ -12,7 +12,7 @@
 # of checks.yml, at one commit. In each run, the seconds the harness names for the jobs of a tree,
 # added up over the shards, are divided by the tree's comparisons and by four; the cost is the
 # mean of the three. One run does not do: each shard has a runner of its own, and their speeds
-# differ by half and more. The tree whose entry says so is measured otherwise.
+# differ by half and more. A tree whose entry says so is measured otherwise.
 
 # The template at the commit of its release v0.11.0, whose checks differ from those of v0.10.0
 # only in their comments and the root they read: every rule checks it as v0.11.0.
@@ -81,19 +81,21 @@ commit = "794fc0ac7dd8a5d382f6cff030f189203903af5c"
 cost = 7.76
 
 # The template at the commit of its release v0.13.3, whose Dev Container check holds the version the
-# lock pins for nuc, and whose sensors read the tokens and leave the fixups out. It has no cost
-# until the next measuring on CI.
+# lock pins for nuc, and whose sensors read the tokens and leave the fixups out. Its cost comes from
+# one run, 50632180769, divided by how much slower than its costs the other trees of the shard ran.
 [[repository]]
 name = "nuc-v0-13-3"
 url = "https://github.com/hivevm/nuc.git"
 commit = "26d5d72600f278e0275673e0545e1e5bc116866b"
+cost = 8.30
 
 # The template at the commit of its release v0.14.0, whose checks name a file of the Dev Container
-# that is no JSON and count the rule text by bytes. It has no cost until the next measuring on CI.
+# that is no JSON and count the rule text by bytes. Its cost is measured as that of v0.13.3.
 [[repository]]
 name = "nuc-v0-14-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "59d9182a1090247d712c0e4651ce9e8a4f7ff70a"
+cost = 8.50
 
 # This repository at the commit of its main that merged the first part of the port, on template
 # release v0.11.0: a derived tree of that release.
