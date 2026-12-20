@@ -281,7 +281,8 @@ read. `nuc gate` holds each declared check to it whatever
   `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session started in a subdirectory or in another
   worktree has a directory of its own, which `--transcripts` names. It prints nothing of their text
   but a subagent's type and description and the names of tools and skills, a skill's as `unknown`
-  where it is not lower-case letters, digits, `-`, `_`, and `:`. It exits 0, or 2 where a transcript
+  where it is not lower-case letters, digits, `-`, `_`, and `:`, or where the human invoked it from
+  a directory that lies under none whose name ends in `skills`. It exits 0, or 2 where a transcript
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
   ([API-reads-outside-without-repo-links](docs/adr/API-reads-outside-without-repo-links.md)).

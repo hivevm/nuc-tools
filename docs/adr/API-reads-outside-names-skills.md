@@ -135,7 +135,7 @@ what it cannot read, and prints numbers and names only.
     the transcript's end. A request before any invocation counts under no skill. A subagent's
     transcript starts without a skill, whatever started it.
 - **The skill's name.** The adapter reads it from three places and keeps the name alone:
-  - the input of the call that invokes a skill;
+  - the input of the call that invokes a skill, without a leading `/`;
   - the directory the harness names before the skill's text, where it lies under one whose name
     ends in `skills`;
   - the path of a file read under `.agents/skills/` or `.claude/skills/`.
@@ -288,6 +288,7 @@ None.
     the bytes can be far too low.
   - What a compaction keeps or loads again is not counted, so the bytes carried are too low there.
   - A request two transcripts hold counts in the one read first, under the skill invoked there.
+  - A skill the human invoked counts twice where a copy of its line has another `uuid`.
   - A plugin's skill is named without the plugin where the human invoked it.
   - `nuc` reads outside the repository. The structural test holds those reads to three functions
     and two commands.
