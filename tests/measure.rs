@@ -1,5 +1,5 @@
 //! `nuc measure` end to end, on fixture transcripts in a directory of the test's own beside a
-//! fixture repository. Verifies: API-reads-outside-names-skills G-8
+//! fixture repository. Verifies: API-reads-outside-measure-alone G-8
 //!
 //! The transcripts are synthetic lines in the shape Claude Code writes them: a request spans
 //! several lines as it streams, a subagent's transcript lies under its session's directory, and
@@ -722,7 +722,7 @@ fn the_breakdown_sums_to_the_tokens_and_names_no_content() {
 
 /// The breakdown names each skill by its name alone, what carrying an output cost up to a
 /// compaction, and the context each source began with; its skill lines sum to the tokens.
-/// Verifies: API-reads-outside-names-skills
+/// Verifies: API-reads-outside-measure-alone
 #[test]
 fn the_breakdown_names_the_skills_the_carried_outputs_and_the_first_contexts() {
     let fixture = repo_on("measure-skills", "b");

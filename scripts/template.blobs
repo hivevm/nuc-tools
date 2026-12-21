@@ -1,4 +1,4 @@
-# Template release v0.14.2
+# Template release v0.14.3
 # The code files of the template at that release, by blob. scripts/check-comment-width.sh leaves
 # out a file while it is unchanged, and its header says how a take-up writes this list anew.
 303761d4f13ba761e7d99a3f86b4e110ce584544 .agents/skills/normalize/remap.sh

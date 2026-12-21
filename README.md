@@ -282,7 +282,7 @@ read. `nuc gate` holds each declared check to it whatever
   a directory that lies under none whose name ends in `skills`. It exits 0, or 2 where a transcript
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
-  ([API-reads-outside-names-skills](docs/adr/API-reads-outside-names-skills.md)).
+  ([API-reads-outside-measure-alone](docs/adr/API-reads-outside-measure-alone.md)).
 - `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
   <path>]` port the template's git workflow scripts of the tree's release and change the
   repository as they do
@@ -424,7 +424,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.14.2 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.14.3 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

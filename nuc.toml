@@ -6,7 +6,7 @@
 # template's by its blob. scripts/check-devcontainer.sh is not, since it adds the project's own
 # reason devcontainer/git-settings:split, so nuc gate runs it as bash. checks/declared holds each
 # declared check to its step in .github/workflows/checks.yml (SEC-gate-runs-declared-commands §8).
-minimum = "0.6.0"
+minimum = "0.9.0"
 rules = [
   "hook/commit-docs",
   "hook/commit-on-main",
