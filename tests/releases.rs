@@ -1306,12 +1306,13 @@ fn set_releases(
 }
 
 /// The blob list of the scripts `nuc gate` runs in-process, one line per template release and
-/// script, from v0.14.2 to the newest release `nuc` knows.
+/// script, at v0.14.2 and at each later release it names. It may leave out a release that changes
+/// no ported script and no library of one (API-gate-blobs-of-latest-known §4).
 const GATE_BLOBS: &str = include_str!("../src/gate.blobs");
 
 /// The template's releases from the earliest `nuc` decides on: those `src/gate.blobs` names, the
-/// crate's one list of every release. The corpus of the parity harness pins a tree of each, and
-/// `rules::RELEASES` names only those a rule changed at;
+/// crate's one list of the releases it tells apart. The corpus of the parity harness pins a tree
+/// of each, and `rules::RELEASES` names only those a rule changed at;
 /// `the_template_releases_hold_every_release_the_crate_names` holds the list to both, to the
 /// table, and to the sensors.
 fn template() -> Vec<Version> {

@@ -1044,7 +1044,8 @@ fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     assert!(
         shown.contains(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
-             template's library of release v0.14.2"
+             template's library of release v0.14.2, the one nuc compares a tree of v99.0.0 at, by \
+             its blob"
         ),
         "{shown}"
     );
@@ -7811,14 +7812,15 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
                 "scripts/lib/root.sh".to_owned(),
                 format!(
                     "scripts/lib/root.sh, which {script} sources or runs, is not the template's \
-                     library of release v{}, by its blob",
+                     library of release v{}, the one nuc compares a tree of v99.0.0 at, by its blob",
                     nuc::catalogue::newest()
                 ),
             ),
             (
                 script.clone(),
                 format!(
-                    "{script} is not the template's script of release v{}, by its blob",
+                    "{script} is not the template's script of release v{}, the one nuc compares a tree \
+                     of v99.0.0 at, by its blob",
                     nuc::catalogue::newest()
                 ),
             ),

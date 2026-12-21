@@ -474,9 +474,10 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 }
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
-/// ports and the libraries the template's script of the release the tree is placed at sources,
-/// of the bytes the working tree holds, or why it has none (API-gate-blobs-of-latest-known §4).
-/// One `git check-attr` and one `git hash-object` hash them all.
+/// ports and the libraries the template's script of the release `Catalogue::compared` names for
+/// the tree sources, of the bytes the working tree holds, or why it has none
+/// (API-gate-blobs-of-latest-known §4). One `git check-attr` and one `git hash-object` hash them
+/// all.
 fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
     tree.blobs_of(&gate::to_hash(list, placed))
 }

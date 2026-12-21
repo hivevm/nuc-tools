@@ -1,5 +1,5 @@
 # The blob of each script nuc gate runs in-process, and of each library under scripts/lib/ such a
-# script sources, at each template release from v0.14.2 to the newest nuc knows, read by
+# script sources, at v0.14.2 and at each later template release this list names, read by
 # src/catalogue.rs (API-gate-blobs-of-latest-known §4):
 # nuc gate runs a script in-process only where the
 # tree's file and each library it sources are these blobs of the latest release named here at or

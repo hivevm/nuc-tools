@@ -242,8 +242,7 @@ read. `nuc gate` holds each declared check to it whatever
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
   ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). It
-  exits 2
-  where it cannot decide, and on a tree before v0.14.2, each refusal ending in
+  exits 2 where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
@@ -354,8 +353,9 @@ read. `nuc gate` holds each declared check to it whatever
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
 ([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). `nuc gate` and `nuc sense
 rule-load` compare the scripts of a later release with those of v0.14.2 as well
-([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). A project before
-v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
+([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md),
+[API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). A project
+before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,

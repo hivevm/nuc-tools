@@ -1239,15 +1239,19 @@ fn a_script_is_compared_at_the_latest_release_the_list_names_at_or_before_the_tr
     assert_eq!(
         catalogue.the_template_s(Version(1, 3, 0), DROPPED, &y),
         Err(
-            "nuc carries no blob of scripts/check-y.sh of template release v1.2.0, the one it \
-             compares a tree of v1.3.0 at"
+            "nuc carries no blob of scripts/check-y.sh to compare a tree of template release v1.3.0 \
+             with"
                 .to_owned()
         )
     );
     assert_eq!(catalogue.files(Version(0, 9, 0), CHECK), None);
     assert_eq!(
         catalogue.the_template_s(Version(0, 9, 0), CHECK, &blobs(&old)),
-        Err("nuc carries no blob of a template release at or before v0.9.0".to_owned())
+        Err(
+            "nuc carries no blob of scripts/check-x.sh to compare a tree of template release v0.9.0 \
+             with"
+                .to_owned()
+        )
     );
 }
 

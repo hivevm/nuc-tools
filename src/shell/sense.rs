@@ -1695,11 +1695,11 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
-/// template's of the release by the blobs `nuc` carries: `AGENTS.md` where it is a file,
-/// as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor, given the bash's
-/// arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name that starts with
-/// no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where the port refuses,
-/// the sensor exits 2 with its own key; it runs no script of the tree
+/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names: `AGENTS.md`
+/// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
+/// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
+/// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
+/// the port refuses, the sensor exits 2 with its own key; it runs no script of the tree
 /// (API-sensors-at-latest-known-release). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.

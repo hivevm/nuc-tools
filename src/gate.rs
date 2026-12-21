@@ -316,8 +316,8 @@ fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
 /// that release has no rule `nuc` ports, no pass, or no sensor at its path, a check's or a pass's
 /// line has arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a
-/// sensor's arguments, or the tree's script is not the template's of that release, by its blob in
-/// `catalogue`.
+/// sensor's arguments, or the tree's script is not the template's, by its blob in `catalogue`, of
+/// the release [`Catalogue::compared`] names.
 fn in_process(
     catalogue: &Catalogue<'_>,
     line: &Line,
@@ -399,9 +399,10 @@ fn in_process(
 
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
 /// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
-/// names for that release, and the script's blob, of `blobs`, is the template's of that release;
-/// passed, for a pass of the table, where its line has no argument and its script is the
-/// template's of the release the README names; skipped as the self-test of a script a line of the
+/// names for that release, and the script's blob, of `blobs`, is the template's of the release
+/// [`Catalogue::compared`] names for it; passed, for a pass of the table, where its line has no
+/// argument and its script is the template's of the release compared for the one the README names;
+/// skipped as the self-test of a script a line of the
 /// list runs in-process, or of one another command of `nuc` ports; and as bash otherwise, with
 /// why. `turned_on` is none where `nuc.toml` cannot be read. The template's blobs are those of
 /// `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.

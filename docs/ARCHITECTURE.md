@@ -244,8 +244,7 @@ golden path and the test pattern an agent copies from are named here.
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
   [API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md) allows that
-  where
-  gathering up front would read more than the bash and no value of the core can tell the shell
+  where gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
   `resolve_change`: `src/sense/change.rs` reads the base and the head they
@@ -286,8 +285,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
   ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)). The
-  template's
-  sensors that need a process other than git or the network are none of them
+  template's sensors that need a process other than git or the network are none of them
   ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
@@ -380,9 +378,9 @@ golden path and the test pattern an agent copies from are named here.
   README without a release line places only a check whose rules include `docs/template-release`;
   one whose tag `nuc check` cannot
   place, as one past the range of a version, places no check. Either runs in-process only where the
-  tree's script, each library under `scripts/lib/` the template's script of that release sources,
-  and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
-  template's blob at the release `Catalogue::compared` names, of `catalogue::TEMPLATE`. A README
+  tree's script, each library under `scripts/lib/` the template's script sources, and each script
+  it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the template's blob in
+  `catalogue::TEMPLATE`, all at the release `Catalogue::compared` names. A README
   the gate cannot read is placed at the newest release, so that a check and a sensor run in-process
   read it again and fail on it. `src/gate.blobs` names the libraries of each script itself, and
   `scripts/check-parity.sh` holds both lists to the template's tags.
