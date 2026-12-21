@@ -1,153 +1,63 @@
 # The corpus of the parity harness (TEST-parity-corpus-v0-14-2), read by
-# scripts/check-parity.sh: each repository by URL and commit, on template release v0.11.0 or
+# scripts/check-parity.sh: each repository by URL and commit, on template release v0.14.2 or
 # later, run with the bash checks it carries and with nuc. A pull request moves a pin. The format
 # is one '[[repository]]' table per entry with the three keys below, each a string on a line of
 # its own, and the key 'cost', a number on a line of its own: the seconds one comparison of the
 # tree takes a shard of CI, the tree as pinned and each variant for it. The shards of the harness
 # cut the comparisons into slices of about equal cost by it; a tree without it is dealt at the
-# largest cost of the corpus.
+# largest cost of the corpus. One entry alone may carry the key 'hooks = true' in place of the
+# cost: the template at v0.11.1, whose bash hooks the hook scenarios run on, compared in no other
+# way.
 #
 # The costs were measured on 2026-12-19 on ubuntu-latest, the runner of CI, whose four processors
 # run four comparisons at once. They come from the runs 50514948513, 50516711735, and 50516728292
 # of checks.yml, at one commit. In each run, the seconds the harness names for the jobs of a tree,
 # added up over the shards, are divided by the tree's comparisons and by four; the cost is the
 # mean of the three. One run does not do: each shard has a runner of its own, and their speeds
-# differ by half and more. A tree whose entry says so is measured otherwise.
+# differ by half and more. A tree whose entry says so is measured otherwise. The derived trees were
+# measured at their earlier pins and keep those costs until a run measures them again.
 
-# The template at the commit of its release v0.11.0, whose checks differ from those of v0.10.0
-# only in their comments and the root they read: every rule checks it as v0.11.0.
-[[repository]]
-name = "nuc-v0-11-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "d48b23f90d61c4230a85e2a3c78d5421764f8b56"
-cost = 6.79
-
-# The template at the commit of its release v0.11.1, whose checks differ from those of v0.11.0
-# only in their comments: every rule checks it as v0.11.0.
+# The template at the commit of its release v0.11.1, the newest whose hooks are bash: the hook
+# scenarios run on it alone (API-hook-fixups-v0-14-2).
 [[repository]]
 name = "nuc-v0-11-1"
 url = "https://github.com/hivevm/nuc.git"
 commit = "dfb7774826f02ad6e0b32a277971879f8304c75d"
-cost = 6.72
+hooks = true
 
-# The template at the commit of its release v0.12.0, whose hooks are the shims of nuc that
-# .githooks/nuc.blobs pins, which check-docs.sh reads as no text file of the tree and
-# check-shell.sh lints as no script: the rules that check by the release check it as v0.12.0. Its
-# hooks are nuc's own, so the hook scenarios leave the tree out.
-[[repository]]
-name = "nuc-v0-12-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "aa7847a8c548395c42746c833220f2e18c7bf80a"
-cost = 7.08
-
-# The template at the commit of its release v0.12.1, whose sensors unset in scripts/lib/bash.sh
-# the variables of git that bind it to a repository.
-[[repository]]
-name = "nuc-v0-12-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "612d2c52245bdeea3486d35db3c696133359b360"
-cost = 7.42
-
-# The template at the commit of its release v0.12.2, whose docs/check-lists names the one-line
-# 'run: bash' step in its messages.
-[[repository]]
-name = "nuc-v0-12-2"
-url = "https://github.com/hivevm/nuc.git"
-commit = "a7d6042da7d804b4a08a5beb74a51f06ae6a98e1"
-cost = 6.64
-
-# The template at the commit of its release v0.13.0, which the rules and sensors that read the
-# release check as v0.13.0.
-[[repository]]
-name = "nuc-v0-13-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "38797bf67915a27811ab673395bf34eb72bbe17c"
-cost = 6.80
-
-# The template at the commit of its release v0.13.1, which moves the action references sensor to
-# scripts/host/github/ and binds a review by the hand-off commit.
-[[repository]]
-name = "nuc-v0-13-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "ebbd5386c93d1ef8127a2474ad96a69d9b0d5fda"
-cost = 7.43
-
-# The template at the commit of its release v0.13.2, whose runner nuc gate reads with the rule
-# load sensor.
-[[repository]]
-name = "nuc-v0-13-2"
-url = "https://github.com/hivevm/nuc.git"
-commit = "794fc0ac7dd8a5d382f6cff030f189203903af5c"
-cost = 7.76
-
-# The template at the commit of its release v0.13.3, whose Dev Container check holds the version the
-# lock pins for nuc, and whose sensors read the tokens and leave the fixups out. Its cost comes from
-# one run, 50632180769, divided by how much slower than its costs the other trees of the shard ran.
-[[repository]]
-name = "nuc-v0-13-3"
-url = "https://github.com/hivevm/nuc.git"
-commit = "26d5d72600f278e0275673e0545e1e5bc116866b"
-cost = 8.30
-
-# The template at the commit of its release v0.14.0, whose checks name a file of the Dev Container
-# that is no JSON and count the rule text by bytes. Its cost is measured as that of v0.13.3.
-[[repository]]
-name = "nuc-v0-14-0"
-url = "https://github.com/hivevm/nuc.git"
-commit = "59d9182a1090247d712c0e4651ce9e8a4f7ff70a"
-cost = 8.50
-
-# The template at the commit of its release v0.14.1, whose GitHub check sees a job by any name, and
-# whose review binding sensor passes over a correction of the template's own ADRs. Its cost comes
-# from one shard of run 50675379446, divided by how much slower than its cost the tree of v0.14.0
-# ran in that shard.
-[[repository]]
-name = "nuc-v0-14-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "8ca6096a01f404d001bfc7bdedf9d9caec81a1a1"
-cost = 8.00
-
-# The template at the commit of its release v0.14.2, whose checks read fenced code as Markdown does
-# and an exemption in the section Enforcement alone. Its cost is the mean of 7.79 and 9.51, from
-# two shards of run 50675379446: in one it ran 0.975 times as long as the tree of v0.14.1, in the
-# other as much slower than their costs as the other trees of the shard ran.
+# The template at the commit of its release v0.14.2, the floor, whose checks read fenced code as
+# Markdown does and an exemption in the section Enforcement alone. Its cost is the mean of 7.79 and
+# 9.51, from two shards of run 50675379446: in one it ran 0.975 times as long as the tree of
+# v0.14.1, in the other as much slower than their costs as the other trees of the shard ran.
 [[repository]]
 name = "nuc-v0-14-2"
 url = "https://github.com/hivevm/nuc.git"
 commit = "fe3382f0793388ff677a93ffa378ce9a3ecb13fb"
 cost = 8.65
 
-# This repository at the commit of its main that merged the first part of the port, on template
-# release v0.11.0: a derived tree of that release.
+# This repository at the commit of its main that merged the floor proposal, on template release
+# v0.14.2: a derived tree whose hooks the blob list pins.
 [[repository]]
-name = "nuc-tools-v0-11-0"
+name = "nuc-tools"
 url = "https://github.com/hivevm/nuc-tools.git"
-commit = "ec2a93a610523dd2afa895c660f8ba96735d46e2"
-cost = 7.65
-
-# This repository at the commit of its main after the record was restated, on template release
-# v0.12.0: a derived tree of that release, whose hooks the blob list pins.
-[[repository]]
-name = "nuc-tools-v0-12-0"
-url = "https://github.com/hivevm/nuc-tools.git"
-commit = "c86f4fad4887618d06a34956bfed4883d13d39a7"
+commit = "fdcb8437ceec893db3b5a3f0f4a00429434c93ef"
 cost = 9.90
 
-# A derived repository on template release v0.11.0, at a fixed commit of its main.
+# A derived repository on template release v0.14.2, at a fixed commit of its main.
 [[repository]]
 name = "nectar"
 url = "https://github.com/hivevm/nectar.git"
-commit = "d0f21529f51fa12e02260c8f4098f4289f8a13d1"
+commit = "8961d74c00874f62f48dadaa0918153db5d2d286"
 cost = 8.10
 
-# A derived repository on template release v0.11.0, at a fixed commit of its main.
+# A derived repository on template release v0.14.2, at a fixed commit of its main.
 [[repository]]
 name = "ocelli"
 url = "https://github.com/hivevm/ocelli.git"
-commit = "c21c8a894e7f397bd9a186c80ef6c7526a3f9505"
+commit = "1432839f77241192a75b94f37e3d00bc6266b695"
 cost = 10.30
 
-# A derived repository on template release v0.11.1, at a fixed commit of its main. No variant
+# A derived repository on template release v0.14.2, at a fixed commit of its main. No variant
 # names it: it is compared as pinned and on the variants for every tree. Its few comparisons are
 # long, and the processors stand idle while the variants wait for the tree as pinned and at the
 # end, which the seconds of its jobs leave out. So its cost is the seconds of the comparisons of
@@ -156,5 +66,5 @@ cost = 10.30
 [[repository]]
 name = "opamp-fleet"
 url = "https://github.com/mbrigl/opamp-fleet.git"
-commit = "d5d89a6fa23052bff9e3f98c2f9aecef23f31772"
+commit = "1fc9f0813181ed0dafb8f69f9aa7236ab513dc64"
 cost = 32.38
