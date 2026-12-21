@@ -4,6 +4,7 @@
 use super::*;
 use crate::catalogue::TEMPLATE;
 use crate::gate::{self, ported};
+use crate::hook::{Answer, Commit, HookRule, Push, pre_commit, pre_merge_commit, pre_push};
 use crate::host::{file_name, is_self_test};
 use crate::placement::newest;
 use crate::rules;
@@ -445,4 +446,76 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
                 .to_owned()
         )
     );
+}
+
+/// On a tree that names a release without a runner, here one with a fixture list, each hook
+/// answers its check: `pre-commit` 4, or 3 on the end of a conflicted merge, and the others 3.
+/// A release `nuc` knows to ship a runner passes each, before the list's release, after it, and
+/// between; any other README answers it, and no refusal is ever changed.
+/// Verifies: API-hook-checks-without-runner, Q-1
+#[test]
+fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
+    let all = |_: &HookRule| true;
+    let lists = [List {
+        release: RELEASE,
+        entries: &[],
+    }];
+    let bare = |merging| {
+        Commit {
+            branch: Some("topic".to_owned()),
+            merging,
+            ..Commit::default()
+        }
+        .with_every_check()
+    };
+    let push = Push {
+        check_script: true,
+        ..Push::default()
+    };
+    let answers = [
+        pre_commit(&bare(false), &all),
+        pre_commit(&bare(true), &all),
+        pre_merge_commit(&bare(true), &all),
+        pre_push(&push, &all).answer,
+    ];
+    assert_eq!(
+        answers,
+        [
+            Answer::RunDocs,
+            Answer::RunCheck,
+            Answer::RunCheck,
+            Answer::RunCheck
+        ]
+    );
+    let (past, between) = (after(RELEASE), after(newest()));
+    for (placed, lists, checks) in [
+        (Placed::At(RELEASE), &lists[..], true),
+        (Placed::At(past), &lists[..], true),
+        (Placed::At(between), &lists[..], false),
+        (Placed::At(newest()), &lists[..], false),
+        (Placed::Before(Version(0, 13, 2)), &lists[..], false),
+        (Placed::At(newest()), &[], false),
+        (Placed::Before(Version(0, 13, 2)), &[], false),
+        (Placed::At(between), &[], true),
+        (Placed::Unreleased, &[], true),
+        (Placed::NoLine, &[], true),
+        (Placed::NoReadme, &[], true),
+        (Placed::Unplaceable("v9x".to_owned()), &[], true),
+    ] {
+        for answer in &answers {
+            let want = if checks { answer.clone() } else { Answer::Pass };
+            let given = answer.clone().without_runner(&TEMPLATE, lists, &placed);
+            assert_eq!(given, want, "{placed:?}");
+        }
+        let on_main = Commit {
+            branch: Some("main".to_owned()),
+            ..Commit::default()
+        };
+        let refused = pre_commit(&on_main, &all);
+        assert!(matches!(refused, Answer::Refuse(_)));
+        assert_eq!(
+            refused.clone().without_runner(&TEMPLATE, lists, &placed),
+            refused
+        );
+    }
 }

@@ -3,9 +3,14 @@
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
 //! is decided as v0.14.2 (API-releases-from-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
+//! Only without a runner does the release the README names decide whether a check runs
+//! ([`Answer::without_runner`], API-hook-checks-without-runner).
 
 use crate::branch::ready::is_fixup;
+use crate::catalogue::Catalogue;
 use crate::finding::Finding;
+use crate::gate::lists::{self, List};
+use crate::placement::Placed;
 use crate::runner;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
@@ -172,6 +177,28 @@ pub enum Answer {
 }
 
 impl Answer {
+    /// Whether the shim runs a check on it.
+    pub fn runs_a_check(&self) -> bool {
+        matches!(self, Answer::RunCheck | Answer::RunDocs)
+    }
+
+    /// The answer of a hook on a tree without a runner, given as if each check were there, for the
+    /// README as `placed`: a check passes where the README names a release `nuc` knows to ship a
+    /// runner, by its blobs in `catalogue` and its `lists`, as the bash hook passes without its
+    /// script. Everywhere else it stands, and `nuc gate` runs its own list or refuses
+    /// (API-hook-checks-without-runner, Q-1).
+    pub fn without_runner(
+        self,
+        catalogue: &Catalogue<'_>,
+        lists: &[List<'_>],
+        placed: &Placed,
+    ) -> Self {
+        if self.runs_a_check() && lists::ships_runner(catalogue, lists, placed) {
+            return Answer::Pass;
+        }
+        self
+    }
+
     /// The refusal with one finding.
     fn refuse(finding: Finding) -> Self {
         Answer::Refuse(vec![finding])
@@ -195,6 +222,20 @@ pub struct Commit {
     /// Whether the runner's list carries the documentation check's label, [`DOCS_LABEL`], on a
     /// line, as [`lists_docs`] reads it: the shim runs that check by its label.
     pub docs_listed: bool,
+}
+
+impl Commit {
+    /// The state of a tree without a runner that has a `nuc.toml`: `nuc gate` may run each check
+    /// from a list of its own, whatever scripts lie there. [`Answer::without_runner`] then decides
+    /// by the README.
+    pub fn with_every_check(self) -> Self {
+        Self {
+            check_script: true,
+            docs_script: true,
+            docs_listed: true,
+            ..self
+        }
+    }
 }
 
 /// The label the shims run the documentation check by, `nuc gate --only "Documentation
@@ -336,7 +377,8 @@ pub struct Push {
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
     pub recorded: bool,
-    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it.
+    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it, or one
+    /// with a `nuc.toml` and no runner, where `nuc gate` may run a list of its own.
     pub check_script: bool,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.

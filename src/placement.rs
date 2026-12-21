@@ -1,8 +1,8 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, and `nuc gate`
-//! each ask it and decide no release of their own. It reads no file: the shell reads the
-//! README and hands its text over.
+//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
+//! without a runner each ask it and decide no release of their own. It reads no file: the shell
+//! reads the README and hands its text over.
 
 use crate::config::Version;
 use crate::rules::{Carried, EARLIEST, docs_template_release};

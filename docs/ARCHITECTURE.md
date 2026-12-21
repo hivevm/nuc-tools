@@ -89,7 +89,8 @@ golden path and the test pattern an agent copies from are named here.
   as `docs_template_release::carried` reads it: at a release, before the earliest, `unreleased`,
   no line, a tag past the range of a version, no README, or one that cannot be read.
   `placement::checked_as` places it for `nuc check`, or says why nowhere; `placement::acted_as`
-  for a sensor and a subcommand of `nuc branch`. A hook places no tree. `nuc gate` asks the same
+  for a sensor and a subcommand of `nuc branch`. A hook places a tree only without a runner, where
+  `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
   functions and restates none.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
@@ -176,14 +177,19 @@ golden path and the test pattern an agent copies from are named here.
   `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and have `nuc gate` run the hook's
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4; `nuc hook`
-  answers that the documentation check runs only where `hook::lists_docs` finds the label on a
-  line of the runner's list, which `shell::hook` reads through the `Tree`. Without `nuc` a shim
-  decides in sh, with git alone: it refuses what would change `main`, passes the rest with a
-  warning, and runs no check. Each refusal and each warning of a shim's own ends in its key,
+  answers that the documentation check runs only where `hook::lists_docs` finds the label on a line
+  of the runner's list, which `shell::hook` reads through the `Tree`. Without a runner, on a tree
+  with a `nuc.toml`, a hook answers its check but where `gate::lists::ships_runner` finds that the
+  README names a release `nuc` knows to ship one
+  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)); `shell::hook` reads the
+  README for that alone, and only where the check would run. Without `nuc` a shim decides in sh,
+  with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
+  check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
   ([API-hook-contract-without-nuc](adr/API-hook-contract-without-nuc.md)). The rules of `hook::ALL`
-  decide every release alike and read none, a tree of a release before `rules::EARLIEST`
-  included. `hook/push-fixups` refuses on every tree where it is on, and reads no README;
+  decide every release alike and read none, a tree of a release before `rules::EARLIEST` included,
+  but for that case without a runner. `hook/push-fixups` refuses on every tree where it is on, and
+  reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
   `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
@@ -681,14 +687,17 @@ finds from there, it does not decide. It asks git for the branch and `MERGE_HEAD
 `scripts/check-all.sh` and `scripts/check-docs.sh` exist, and exits 1 with a finding at
 `refs/heads/main` on `main`; 1 as well on the commit that concludes a merge on a `feat/` branch; 3
 on the commit that concludes any other merge where the check runs; 4 on any other commit where
-`scripts/check-docs.sh` exists; and 0 otherwise. The shim runs the check on 3 and the documentation
-check on 4, with git's local variables unset, and refuses on red.
+`scripts/check-docs.sh` exists; and 0 otherwise. Without `scripts/check-all.sh`, on a tree with a
+`nuc.toml`, this hook and the two below answer their check whatever scripts lie there, but where the
+README names a release `nuc` knows to ship that runner; a README they cannot read is then not
+decided. The shim runs the check on 3 and the documentation check on 4, with git's local variables
+unset, and refuses on red.
 `nuc hook pre-merge-commit` refuses a merge on `main`, and one on a `feat/` branch as well,
 and answers 3 on any other merge whose work tree has `scripts/check-docs.sh`, where its rule is on;
 its shim runs that check.
 `nuc hook pre-push` reads git's refs from the standard input, refuses a push to the remote's `main`,
 and, where `hook/push-fixups` is on, refuses each fixup a ref bound for `main` sends, whatever the
-record holds and whatever release the README names; it reads no README. It reads
+record holds and whatever release the README names; for that rule it reads no README. It reads
 the commits with one `git log` a ref, bounded by `origin/main`, else `main`, and does not decide
 where the sent object or the bound names no commit the repository has, or git cannot list them. It
 passes a push that only deletes, and passes a clean tree that `checks-green-trees` of the common git

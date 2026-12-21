@@ -50,6 +50,49 @@ pub enum Source<'a, R> {
     Own(List<'a>),
 }
 
+/// The releases `nuc` knows: each it carries blobs for, which ships a runner, and each it carries a
+/// list for, which ships none (API-gate-runs-without-runner §13).
+fn known(catalogue: &Catalogue<'_>, lists: &[List<'_>]) -> impl Iterator<Item = Version> {
+    let carried = catalogue.lines().map(|(release, _, _, _)| release);
+    carried.chain(lists.iter().map(|list| list.release))
+}
+
+/// The release a tree of `release` is read as: the latest `nuc` knows at or before it, none before
+/// the first.
+fn read_as(catalogue: &Catalogue<'_>, lists: &[List<'_>], release: Version) -> Option<Version> {
+    known(catalogue, lists)
+        .filter(|known| *known <= release)
+        .max()
+}
+
+/// The list of the release a tree of `release` is read as; none where that release ships a
+/// runner, as each before the first does.
+fn list_at<'a>(
+    catalogue: &Catalogue<'_>,
+    lists: &[List<'a>],
+    release: Version,
+) -> Option<List<'a>> {
+    let at = read_as(catalogue, lists, release)?;
+    lists.iter().find(|list| list.release == at).copied()
+}
+
+/// Whether the README names a release `nuc` knows to ship a runner: one no newer than the newest
+/// it knows, read as a release without a list. A hook without a runner passes its check there, and
+/// answers it on any other tree (API-hook-checks-without-runner).
+pub fn ships_runner(catalogue: &Catalogue<'_>, lists: &[List<'_>], placed: &Placed) -> bool {
+    match placed {
+        Placed::At(release) | Placed::Before(release) => {
+            known(catalogue, lists).any(|known| known >= *release)
+                && list_at(catalogue, lists, *release).is_none()
+        }
+        Placed::Unreleased
+        | Placed::NoLine
+        | Placed::Unplaceable(_)
+        | Placed::NoReadme
+        | Placed::Unreadable => false,
+    }
+}
+
 /// Where a run takes its list from, for the tree as `placed` with the `runner` that lies in it.
 ///
 /// The README's release decides, read as the latest release `nuc` knows at or before it: one of
@@ -65,10 +108,7 @@ pub fn source<'a, R>(
     placed: &Placed,
     runner: Option<R>,
 ) -> Result<Source<'a, R>, String> {
-    let known = || {
-        let carried = catalogue.lines().map(|(release, _, _, _)| release);
-        carried.chain(lists.iter().map(|list| list.release))
-    };
+    let known = || known(catalogue, lists);
     let named = match placed {
         Placed::At(release) | Placed::Before(release) => {
             format!("names template release v{release}")
@@ -80,9 +120,7 @@ pub fn source<'a, R>(
         Placed::Unreadable => "cannot be read".to_owned(),
     };
     let at = match (placed, &runner) {
-        (Placed::At(release) | Placed::Before(release), _) => {
-            known().filter(|known| known <= release).max()
-        }
+        (Placed::At(release) | Placed::Before(release), _) => read_as(catalogue, lists, *release),
         (Placed::Unreleased, None) => known().max(),
         (_, Some(_)) => None,
         (_, None) => {

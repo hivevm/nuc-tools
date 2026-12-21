@@ -432,9 +432,14 @@ the shim has `nuc gate` run it from the root of the work tree, with git's local 
 `nuc gate --changed`, the list of `scripts/check-all.sh`, on the commit that concludes a conflicted
 merge and before a push, and `nuc gate --only "Documentation consistency" --verbose`, the
 documentation check with all it prints, as the bash hooks showed it, on every other commit off
-`main` and on a merge. `nuc hook` answers that the documentation check runs only where the
-runner's list carries that label on a `run` line; a runner it cannot read counts as carrying it,
-and `nuc gate` then refuses it, naming a newer `nuc` where the README names a newer release.
+`main` and on a merge. `nuc hook` answers that the documentation check runs only where the runner's
+list carries that label on a `run` line; a runner it cannot read counts as carrying it, and `nuc
+gate` then refuses it, naming a newer `nuc` where the README names a newer release. Without
+`scripts/check-all.sh`, on a tree with a `nuc.toml`, each hook has its check run as well, by the
+list `nuc gate` carries for the release the README names; where `nuc` has none, the hook refuses
+red. Without that script it passes without a check where there is no `nuc.toml`, or where the README
+names a release `nuc` knows to ship it; where the check would run, a README it cannot read is not
+decided ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds

@@ -3416,6 +3416,178 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
     }
 }
 
+/// A `nuc.toml` that turns on the rules of the checks a commit, a merge, and a push run.
+const CHECKS_ON: &str = "minimum = \"0.0.0\"\nrules = [\"hook/commit-docs\", \
+                         \"hook/merge-checks\", \"hook/merge-docs\", \"hook/push-checks\"]\n";
+
+/// A fixture without a runner on `feature`, one commit ahead of `main`, with a remote, and with the
+/// README and the `nuc.toml` given committed on `main`.
+fn runnerless(name: &str, readme: Option<&str>, toml: Option<&str>) -> Fixture {
+    let fixture = shimmed(name);
+    remote(&fixture);
+    if let Some(text) = readme {
+        fixture.write("README.md", text);
+    }
+    if let Some(text) = toml {
+        fixture.write("nuc.toml", text);
+    }
+    fixture.write("base", "base\n");
+    fixture.commit("base");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.write("f", "feature\n");
+    fixture.commit("feature");
+    fixture
+}
+
+/// A commit on `feature`, a merge of it into another branch, and a push of it, each through its
+/// shim with the built `nuc`, in the order the keys of their checks are given.
+fn through_the_shims(fixture: &Fixture) -> [Output; 3] {
+    let nuc = built();
+    let commit = commit(fixture, Some(&nuc));
+    let push = git_hooked(fixture, Some(&nuc), &[], PUSH);
+    fixture.git(&["switch", "-q", "-c", "topic", "main"]);
+    let merge = git_hooked(fixture, Some(&nuc), &[], MERGE);
+    [commit, merge, push]
+}
+
+/// Without a runner, on a tree with a `nuc.toml` that turns the rules on, a commit, a merge, and a
+/// push run their checks where the README names no release `nuc` knows to ship a runner. `nuc gate`
+/// has no list there, so the shims refuse red. Where it names the newest release `nuc` knows or an
+/// earlier one, where `nuc.toml` is missing, and where it turns the rules off, each passes.
+/// Verifies: API-hook-checks-without-runner, G-2, Q-1
+#[test]
+fn without_a_runner_a_hook_checks_where_no_known_release_ships_one() {
+    let newest = format!("v{}", nuc::placement::newest());
+    let named = |release: &str| Some(carrying(release));
+    for (case, readme) in [
+        ("newer", named("v99.0.0")),
+        ("unreleased", named("unreleased")),
+        ("no-line", Some("# X\n".to_owned())),
+        ("no-tag", named("none")),
+        ("no-readme", None),
+    ] {
+        let name = format!("hooks-runnerless-{case}");
+        let fixture = runnerless(&name, readme.as_deref(), Some(CHECKS_ON));
+        assert_eq!(docs_answers(&fixture), (Some(4), Some(3)), "{case}");
+        let fixture = runnerless(&format!("{name}-shims"), readme.as_deref(), Some(CHECKS_ON));
+        for (output, key) in through_the_shims(&fixture).iter().zip([
+            "[hook/commit-docs:red]",
+            "[hook/merge-docs:red]",
+            "[hook/push-checks:red]",
+        ]) {
+            let said = both(output);
+            assert!(!output.status.success(), "{case}: {key}: {said}");
+            assert!(said.contains(key), "{case}: {key}: {said}");
+            assert!(
+                said.contains("scripts/check-all.sh: not found"),
+                "{case}: {key}: {said}"
+            );
+        }
+    }
+    let rules_off = "minimum = \"0.0.0\"\nrules = [\"hook/commit-on-main\"]\n";
+    for (case, readme, toml) in [
+        ("newest", named(&newest), Some(CHECKS_ON)),
+        ("before", named("v0.13.2"), Some(CHECKS_ON)),
+        ("no-toml", named("v99.0.0"), None),
+        ("rules-off", named("v99.0.0"), Some(rules_off)),
+    ] {
+        let name = format!("hooks-runnerless-{case}");
+        let fixture = runnerless(&name, readme.as_deref(), toml);
+        assert_eq!(docs_answers(&fixture), (Some(0), Some(0)), "{case}");
+        let output = decide_push(&fixture, &push_line(&fixture), &[]);
+        assert_eq!(output.status.code(), Some(0), "{case}: {}", both(&output));
+        let fixture = runnerless(&format!("{name}-shims"), readme.as_deref(), toml);
+        for output in through_the_shims(&fixture) {
+            assert!(output.status.success(), "{case}: {}", both(&output));
+        }
+    }
+}
+
+/// A runner that leads outside the repository to a directory is no file, and yet no missing
+/// runner: the hooks answer their checks as before, whatever the README names, and the shim
+/// refuses red.
+/// Verifies: API-hook-checks-without-runner, Q-1, Q-12
+#[cfg(unix)]
+#[test]
+fn a_runner_that_leads_outside_to_a_directory_still_has_the_check_answered() {
+    let readme = carrying("v0.14.2");
+    let fixture = runnerless("hooks-runnerless-outside", Some(&readme), Some(CHECKS_ON));
+    fixture.write(
+        "scripts/check-docs.sh",
+        "#!/usr/bin/env bash\necho \"docs output for the test\"\n",
+    );
+    let outside = fixture.beside("runner-dir");
+    std::fs::create_dir_all(&outside).expect("a directory outside");
+    std::os::unix::fs::symlink(&outside, fixture.root().join("scripts/check-all.sh"))
+        .expect("a link");
+    let output = commit(&fixture, Some(&built()));
+    assert!(!output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains("[hook/commit-docs:red]"),
+        "{}",
+        both(&output)
+    );
+    assert_eq!(docs_answers(&fixture), (Some(4), Some(3)));
+    let _ = std::fs::remove_dir_all(&outside);
+}
+
+/// The commit that concludes a conflicted merge answers 3 without a runner, and a commit on `main`
+/// is refused at its ref before any check.
+/// Verifies: API-hook-checks-without-runner
+#[test]
+fn without_a_runner_a_concluded_merge_answers_its_check_and_main_is_refused_first() {
+    let fixture = shimmed("hooks-runnerless-concluded");
+    fixture.write("nuc.toml", CHECKS_ON);
+    conflicted(&fixture);
+    assert_eq!(decide(&fixture).status.code(), Some(3));
+
+    let fixture = shimmed("hooks-runnerless-main");
+    fixture.write("README.md", "a\0b\n").write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"hook/commit-on-main\", \"hook/commit-docs\"]\n",
+    );
+    let output = decide(&fixture);
+    assert_eq!(output.status.code(), Some(1), "{}", both(&output));
+}
+
+/// The README is read only without a runner and where the check would run: one with a NUL byte is
+/// not decided there, and changes nothing with the rule off or with a runner.
+/// Verifies: API-hook-checks-without-runner, Q-1
+#[test]
+fn a_readme_no_hook_can_read_refuses_only_where_its_check_needs_it() {
+    let unreadable = "a\0b\n";
+    let off = "minimum = \"0.0.0\"\nrules = [\"hook/commit-on-main\"]\n";
+    let on = runnerless("hooks-runnerless-nul", Some(unreadable), Some(CHECKS_ON));
+    let output = decide(&on);
+    assert_eq!(output.status.code(), Some(2), "{}", both(&output));
+    assert!(both(&output).contains("README.md"), "{}", both(&output));
+    assert!(!commit(&on, Some(&built())).status.success());
+    let output = decide_push(&on, &push_line(&on), &[]);
+    assert_eq!(output.status.code(), Some(2), "{}", both(&output));
+
+    let off = runnerless("hooks-runnerless-nul-off", Some(unreadable), Some(off));
+    assert_eq!(decide(&off).status.code(), Some(0));
+    docs(&on, 0);
+    assert_eq!(decide(&on).status.code(), Some(4), "a runner lies there");
+}
+
+/// A tree the record holds passes a push without a runner, whatever the README is.
+/// Verifies: API-hook-checks-without-runner
+#[test]
+fn a_recorded_tree_is_pushed_without_a_runner() {
+    for readme in [carrying("v99.0.0"), "a\0b\n".to_owned()] {
+        let fixture = runnerless("hooks-runnerless-recorded", Some(&readme), Some(CHECKS_ON));
+        std::fs::write(
+            fixture.root().join(".git/checks-green-trees"),
+            format!("{}\n", head_tree(&fixture)),
+        )
+        .expect("the record is written");
+        let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+        assert!(output.status.success(), "{}", both(&output));
+        assert!(both(&output).contains("passed on this tree before"));
+    }
+}
+
 /// With no bash on the `PATH` and a runner whose list holds the documentation check and its
 /// self-test, both ported, the shims pass a commit and a push on a green tree and refuse each on a
 /// red one, with the check's findings and the key of the hook rule: the commit runs the check
