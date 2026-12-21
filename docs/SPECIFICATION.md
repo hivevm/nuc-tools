@@ -55,11 +55,11 @@ Only a normalization renumbers them
 ([NUC-decisions-cite-tests §1](adr/NUC-decisions-cite-tests.md)).
 
 1. **G-1** — When a derived project runs `nuc check`, it reports the same findings as the bash
-   checks of the template release the project carries report on the same tree, from v0.11.0 on,
+   checks of the template release the project carries report on the same tree, from v0.14.2 on,
    or refuses a tree the bash would read otherwise than by its bytes, or a tree of an earlier
    release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
-   which refuses or passes exactly as the bash hook of that release does, and as that of v0.11.0
+   which refuses or passes exactly as the bash hook of that release does, and as that of v0.14.2
    on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
    `nuc.toml` lists it, as its ADR decides.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
@@ -81,7 +81,7 @@ Only a normalization renumbers them
    names, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
    git, it prints the report the bash sensor of the release the project carries prints on the
-   same tree, byte for byte, from v0.11.0 on, or stops with exit 2 where it cannot decide or the
+   same tree, byte for byte, from v0.14.2 on, or stops with exit 2 where it cannot decide or the
    release is earlier, configuration of the caller's environment that names no command aside.
 10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
     `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
@@ -159,8 +159,7 @@ from the threats below.
   follows the path and reads nothing. Git's own configuration, attribute, and exclude files are
   git's to read. Outside the repository, `nuc` reads only what API-reads-outside-names-skills
   names: `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows
-  exit 2 as in the tree, and, on a tree before template release v0.13.1, `nuc sense review-binding`
-  the one hand-off file its caller names with `--hand-off`.
+  exit 2 as in the tree.
 
 ## Non-Goals
 
@@ -247,11 +246,11 @@ maintained.
 - The bash scripts of each template release stay runnable as the parity oracle, on Linux with
   bash 4.4 or later and the GNU tools, for as long as parity is measured.
 - The repositories of the parity corpus stay readable to the harness, each on template release
-  v0.11.0 or later.
-- Projects run the checks, sensors, and hooks of `nuc` from template release v0.12.0 on. A
-  project on an earlier release runs the template's own bash scripts; its one use of `nuc` is
-  `nuc upgrade`, which takes up v0.12.0 from v0.9.0 to v0.11.1. `nuc check`, `nuc sense`, and
-  `nuc branch` decide a tree of v0.11.0 or later and refuse an earlier one (Q-1).
+  v0.14.2 or later, and the template at v0.11.1 for the hook scenarios alone.
+- Projects run the checks, sensors, and hooks of `nuc` from template release v0.14.2 on. A
+  project on an earlier release takes up v0.14.2 with `nuc` 0.8 first, or pins `nuc` 0.8 until
+  it does; `nuc upgrade` takes up a project from v0.14.2 on. `nuc check`, `nuc sense`, and
+  `nuc branch` decide a tree of v0.14.2 or later and refuse an earlier one (Q-1).
 - A git CLI is present wherever `nuc` runs, and its output is stable across the versions in use;
   a git before 2.45.0 does not decide a partial clone (SEC-git-transport-on-users-route).
 - `nuc` reads the template release a project carries from the `Template release` line of its
