@@ -360,6 +360,7 @@ mod tests {
             ["G-1", "Q-2", "G-3", "G-4"]
         );
         assert_eq!(ids(format!("{v}G-1,,G-2")), ["G-1", "G-2"]);
+        assert_eq!(ids(format!("{v} G-1 andG-2")), ["G-1"]);
         assert_eq!(ids(format!("{v} none; {v} Q-1 {v} G-2")), ["Q-1", "G-2"]);
         assert!(ids(format!("{v} g-1 verifies: G-1")).is_empty());
         assert_eq!(ids(format!("{v}\r\x0bG-1\r")), ["G-1"]);

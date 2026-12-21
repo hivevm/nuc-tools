@@ -5872,6 +5872,17 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
         "claim: ticket/s/01-first exists here — another session was first\n"
     );
 
+    // Without a ticket, claim refuses the empty path with exit 1, as its script, and no other
+    // subcommand runs.
+    let output = checkout.nuc(&["branch", "claim"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("is no ticket path"),
+        "{}",
+        stderr(&output)
+    );
+
     let output = checkout.nuc(&["branch", "claim", "--bogus"]);
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
     assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
