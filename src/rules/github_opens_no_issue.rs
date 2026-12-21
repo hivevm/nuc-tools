@@ -107,7 +107,7 @@ mod tests {
     /// v0.13.1 on, at the lines and with the keys the template's bash of v0.13.1 names; a file
     /// outside `.github/` is `docs/opens-no-issue`'s, and a tree done with its setup or of v0.13.0
     /// reports nothing.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn an_opener_under_github_fails_while_the_setup_runs_from_v0_13_1() {
         let want = [

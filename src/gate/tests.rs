@@ -26,7 +26,7 @@ fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 /// A check of the plan that never ended fails at the end of the run, shown in its place in
 /// the list with the checks after it that ended, and named under the failed ones, so that a
 /// run whose other checks all passed does not pass.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_check_that_never_ended_fails_the_run() {
     let passed = |label: &str| Ran {
@@ -64,7 +64,7 @@ fn a_check_that_never_ended_fails_the_run() {
 /// Each check's findings and line are due once it and every check before it in the list have
 /// ended, in the order of the list, whatever order the checks end in; what is due, put
 /// together, and the end are byte for byte the report of a run that printed it at the end.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
     let check = |label: &str, seconds: u64, verdict: Verdict| Ran {
@@ -354,7 +354,7 @@ fn the_report_words_each_check_as_the_runner_does() {
 /// rule that table places in a script of the table, and every sensor, stands in it; and the
 /// shell lint is none of them. The release a rule or a sensor reports from is its own, which
 /// `tests/releases.rs` holds to its row.
-/// Verifies: API-gate-reads-closed-runner-forms, ARCH-rules-git-gate-runs-bash
+/// Verifies: API-gate-forms-v0-14-2, ARCH-rules-git-gate-runs-bash
 #[test]
 fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
     let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
@@ -571,7 +571,7 @@ fn passes_without_a_pull_request(table: &str) -> Result<usize, String> {
 /// The table of the fixups check holds it to a pass: its one case without arguments passes by
 /// the key `history/check:none`, as do its cases into another branch. A copy whose case
 /// without arguments fails, or that has none, does not.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_pass_is_held_to_the_cases_of_its_table_without_a_pull_request() {
     let (_, text) = PASS_TABLES[0];
@@ -651,7 +651,7 @@ fn the_table_without_a_rule_it_named_fails() {
 /// the rule names itself: the GitHub adapter's rules, of v0.13.1, for none of v0.13.0 and for
 /// each of v0.13.1. An ID no rule has stays named at every release, and a plan whose
 /// `nuc.toml` turns on every rule of `nuc` runs the script as bash, naming that ID.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_rule_is_named_from_the_release_the_rule_reports_from() {
     let (v0_13_0, v0_13_1) = (Version(0, 13, 0), Version(0, 13, 1));
@@ -768,7 +768,7 @@ fn a_sensor_runs_in_process_with_the_arguments_nuc_sense_takes() {
 /// bash, for that reason, even with a blob of the script given. In the GitHub adapter, the
 /// action references sensor runs in-process from v0.13.1 on, and before as bash, since no
 /// release before has the script, and `nuc` carries no blob of it.
-/// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
+/// Verifies: API-gate-forms-v0-14-2, API-sensors-ported-while-git-only
 #[test]
 fn a_sensor_runs_in_process_only_within_the_releases_of_its_entry() {
     let v0_12_3 = Version(0, 12, 3);
@@ -874,8 +874,8 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
 /// `RELEASES` again, since the list of releases ahead of the blob list is gone with their
 /// lines; and a script of [`RUN_BY_BASH`] stands among the libraries of the file that runs it,
 /// since the rule-load sensor runs the binding ADRs sensor by bash
-/// (API-gate-reads-closed-runner-forms §4).
-/// Verifies: API-gate-reads-closed-runner-forms
+/// (API-gate-forms-v0-14-2 §4).
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_blob_list_names_each_ported_script_at_each_release_nuc_decides() {
     let lines: Vec<&str> = [BLOBS, HOST_BLOBS]
@@ -1097,7 +1097,7 @@ fn fixups_blobs(release: Version, changed: Option<&str>) -> Blobs {
 /// on, and its self-test is skipped with CI named. A changed script or library, a line with an
 /// argument, a tree of v0.12.3, and a tree the README places at no release run it as bash with
 /// its self-test. The blob list `nuc` carries passes it on a tree of v0.13.x alike.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     let list = read_list(
@@ -1194,7 +1194,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
 /// The check of one entry holds the fixups entry to its first release, v0.13.0: a list with a
 /// line at each of v0.13.0 to v0.13.2 and none before passes; one without the line of v0.13.1
 /// fails, and so does one with a line of v0.12.3.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_check_of_one_entry_asks_the_fixups_blob_exactly_from_v0_13_0_on() {
     let port = ported(FIXUPS_SCRIPT).expect("in the table");
@@ -1232,7 +1232,7 @@ fn the_check_of_one_entry_asks_the_fixups_blob_exactly_from_v0_13_0_on() {
 /// action references sensor; a list with a work-measures line of v0.12.3, before its first
 /// release, fails, and so does one with an action-refs line at `scripts/sensor-action-refs.sh` of
 /// v0.13.1, the release that moved it, and one without the line of v0.13.2 of either.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_check_of_one_entry_holds_a_sensor_from_its_first_release_to_the_one_that_moved_it() {
     let releases: Vec<Version> = {
@@ -1310,7 +1310,7 @@ fn the_check_of_one_entry_holds_a_sensor_from_its_first_release_to_the_one_that_
 /// an entry whose script the blob list carries only after the release the sensor reports from
 /// fails, so does an entry that ends before the release the next one's script comes at, and so
 /// does a sensor without an entry.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_entries_of_a_sensor_follow_each_other_from_its_first_release() {
     let since = |name| sense::find(name).expect("a sensor").since;
@@ -1393,7 +1393,7 @@ fn behind_the_rules(newest: Version, releases: &[Version]) -> Option<String> {
 /// The blob list lags the rules where its newest release is older than the last release of
 /// `RELEASES`, and only there: the list without the lines of v0.13.2 lags the rules this `nuc`
 /// knows.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_blob_list_older_than_the_rules_fails() {
     let releases = [Version(0, 11, 0), Version(0, 12, 0), Version(0, 13, 0)];
@@ -1559,7 +1559,7 @@ fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
 /// self-test, a file it names, or lies under a directory it names with a trailing `/`, not
 /// under a name it merely starts. The first `# Inputs:` line counts, its words split at spaces,
 /// tabs, and nothing else.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
     let test = "scripts/test-x.sh";
@@ -1597,7 +1597,7 @@ fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
 /// the `echo` of the runners up to v0.13.1 adds that CI runs it, the `skipped_note` from v0.13.2 on
 /// without `--ci` does not; a tree placed at no release as one of the newest, and one
 /// before v0.11.0 as the earliest runners.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_skip_of_changed_mode_is_worded_as_the_runner_of_the_tree_s_release() {
     let up_to = "skipped — neither it nor its inputs changed against main; CI runs it\n";
@@ -1658,7 +1658,7 @@ fn a_readme_without_a_release_line_places_only_the_documentation_check() {
 /// runs its sensors in-process as the newest release the rules know, at which `nuc sense`
 /// reports for it, where its scripts are the template's of that release; one whose script is
 /// of v0.12.3 runs as bash: a sensor of v0.13.x never runs in-process on a script of v0.12.x.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
     let list = read_list(
@@ -1752,7 +1752,7 @@ fn a_host_s_sensor_is_planned_as_a_sensor() {
 /// table, as the fixups check's first release beside `hook::FIXUPS_SINCE`, and as the last
 /// release of the action references sensor at `scripts/`, the release before
 /// `rules::HOST_ADAPTERS`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_table_names_no_release_by_a_literal() {
     let source = include_str!("../gate.rs");
@@ -1774,7 +1774,7 @@ fn the_table_names_no_release_by_a_literal() {
 /// On a tree of the release the fixups check came at, `nuc gate` passes the fixups line and `nuc
 /// hook pre-push` judges `hook/push-fixups`, and on a tree of the release before, neither does:
 /// both read `hook::FIXUPS_SINCE`.
-/// Verifies: API-gate-reads-closed-runner-forms, API-hook-refuses-fixups-for-main
+/// Verifies: API-gate-forms-v0-14-2, API-hook-fixups-v0-14-2
 #[test]
 fn the_fixups_pass_and_the_fixups_hook_read_one_release() {
     let list = read_list(b"run \"Fixups check\" scripts/check-fixups.sh\n").expect("readable");
@@ -1809,7 +1809,7 @@ fn the_fixups_pass_and_the_fixups_hook_read_one_release() {
 ///
 /// The change of ticket 12 of the revision of 2026-12-17: the blob stood in both lists, read by
 /// two parsers.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn the_blob_of_the_host_library_stands_once() {
     let library = "scripts/lib/host.sh";

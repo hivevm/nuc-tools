@@ -74,7 +74,7 @@ pub(super) struct Sensed {
 
 /// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
 /// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
-/// through it (API-gate-reads-closed-runner-forms §4).
+/// through it (API-gate-forms-v0-14-2 §4).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree

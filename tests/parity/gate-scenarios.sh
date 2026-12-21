@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The edits the gate scenarios make (API-gate-reads-closed-runner-forms §11), sourced by
+# The edits the gate scenarios make (API-gate-forms-v0-14-2 §11), sourced by
 # scripts/lib/gate-parity.sh, one function per row of tests/parity/gates.tsv. Each gets the
 # checkout of a fixture of a template tree: the tree's files, its scripts stubbed but those nuc
 # gate runs in-process and the libraries, committed on main at a fixed date. GATE_TREE names the
@@ -133,7 +133,7 @@ gp_self_tests_fail() {
   done
 }
 
-# The scenarios of the host loop, from v0.13.1 on (API-gate-reads-closed-runner-forms §3): its
+# The scenarios of the host loop, from v0.13.1 on (API-gate-forms-v0-14-2 §3): its
 # scripts are those of the GitHub adapter, scripts/host/github/, each stubbed but those nuc gate
 # runs in-process, and labelled '<host>: <name>.sh'.
 

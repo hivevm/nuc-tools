@@ -5,7 +5,7 @@
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-while-git-only),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-by-blob-toml-optional).
+# (API-upgrade-from-v0-14-2).
 
 boundary/core:adapter
 boundary/core:cli

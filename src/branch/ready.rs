@@ -105,7 +105,7 @@ pub fn run(repo: &mut impl Repo, release: Version) -> Outcome {
 
 /// Whether a line `<hash> <subject>` names a commit the rework has not folded in: its subject
 /// starts with `fixup! `, `squash! `, or `amend! `, as `scripts/ready-for-main.sh` reads it, and
-/// as `hook/push-fixups` reads it as well (API-hook-refuses-fixups-for-main §4).
+/// as `hook/push-fixups` reads it as well (API-hook-fixups-v0-14-2 §4).
 pub fn is_fixup(line: &str) -> bool {
     let subject = line.split_once(' ').map_or("", |(_, subject)| subject);
     ["fixup! ", "squash! ", "amend! "]

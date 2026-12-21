@@ -1,6 +1,6 @@
 # The paths nuc upgrade writes otherwise than the human who committed a take-up of
 # tests/parity/take-ups.tsv did, each with its reason, read by scripts/lib/take-up-parity.sh
-# (API-upgrade-by-blob-toml-optional). One row per path, three fields separated by tabs: the release
+# (API-upgrade-from-v0-14-2). One row per path, three fields separated by tabs: the release
 # taken up, the path, and the reason. A row no replay meets fails, so that a stale reason does not
 # stand.
 

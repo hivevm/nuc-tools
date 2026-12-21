@@ -651,7 +651,7 @@ mod tests {
 
     /// From v0.13.1 on, the code owners and the issue template of findings are the GitHub
     /// adapter's: the rule reads neither, and the other placeholders still fail.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn from_v0_13_1_the_adapter_s_files_are_not_read() {
         let files = [

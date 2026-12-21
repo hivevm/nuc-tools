@@ -1,6 +1,6 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-decided-new-hooks-off). `nuc check`, `nuc sense`, `nuc hook`, `nuc branch`, and
+//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc hook`, `nuc branch`, and
 //! `nuc gate` each ask it and decide no release of their own. It reads no file: the shell reads the
 //! README and hands its text over.
 
@@ -76,7 +76,7 @@ impl Checked {
 
 /// Where `nuc check` places a tree, `reported` where `docs/template-release` is among the rules
 /// it runs, or why nowhere, whatever rules are turned on: no README, a release before
-/// [`EARLIEST`] (API-releases-decided-new-hooks-off §5), a tag it cannot place, and a line that
+/// [`EARLIEST`] (API-releases-from-v0-14-2 §5), a tag it cannot place, and a line that
 /// names no release unless the rule `reported` fails the run on it (§9). A README that cannot be
 /// read is at the newest release, as `nuc gate` places it.
 pub fn checked_as(placed: &Placed, reported: bool) -> Result<Checked, String> {
@@ -117,7 +117,7 @@ pub fn acted_as(placed: &Placed, since: Version) -> Result<Version, Version> {
     }
 }
 
-/// The release a hook decides a tree as (API-releases-decided-new-hooks-off §11), and the one
+/// The release a hook decides a tree as (API-releases-from-v0-14-2 §11), and the one
 /// whose runner words what `nuc gate` prints: the one the README names, [`EARLIEST`] for one
 /// before it, and the newest for any other form.
 pub fn decided_as(placed: &Placed) -> Version {
@@ -191,7 +191,7 @@ mod tests {
     /// check` at a release, at `unreleased`, on every release, or nowhere; `nuc sense` and `nuc
     /// branch` at the release named or the newest, refused before the first; a hook at the
     /// release named, lifted to the earliest, or the newest.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn each_command_places_each_form() {
         let past = Version(newest().0 + 1, 0, 0);

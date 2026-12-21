@@ -1,5 +1,5 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-releases-decided-new-hooks-off
+//! Verifies: API-releases-from-v0-14-2
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
@@ -15,7 +15,7 @@
 //! The unit tests of a rule, a sensor, and the hooks set only a release their code reads: one at
 //! which the row says the check changed and no reason covers it, the template release just before
 //! it, which `release >= X` tells apart, and then v0.11.0, which checks as the bash before the
-//! first change (API-releases-decided-new-hooks-off §6). A module without a row sets none;
+//! first change (API-releases-from-v0-14-2 §6). A module without a row sets none;
 //! `src/hook.rs`, `src/sense.rs`, and `src/placement.rs` set those the hook core, the sensors'
 //! refusal, and the placement of a tree read.
 
@@ -258,7 +258,7 @@ fn a_rule_the_gate_names_for_no_script_reports_from_the_earliest_release() {
 }
 
 /// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
-/// change from v0.11.0 on (API-releases-decided-new-hooks-off §5, §6).
+/// change from v0.11.0 on (API-releases-from-v0-14-2 §5, §6).
 #[test]
 fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
     assert_eq!(rules::RELEASES.first(), Some(&Version(0, 11, 0)));
@@ -318,7 +318,7 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
         }
         for release in sensor.changes {
             // A change at or before the earliest release `nuc` decides shows on no tree it decides,
-            // and the sensor knows no behaviour before it (API-releases-decided-new-hooks-off §5).
+            // and the sensor knows no behaviour before it (API-releases-from-v0-14-2 §5).
             if *release <= rules::RELEASES[0] {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at or before v{}, the earliest release \

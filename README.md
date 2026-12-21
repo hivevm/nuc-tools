@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)):
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -121,7 +121,7 @@ all ten: `hook/commit-on-main`, `hook/merge-checks`, `hook/merge-on-main`, `hook
 is on only where the list names it: on a tree of v0.13.0 or later, the pre-push hook refuses a
 branch bound for `main` that carries a commit whose subject starts with `fixup! `, `squash! `, or
 `amend! `
-([API-hook-refuses-fixups-for-main](docs/adr/API-hook-refuses-fixups-for-main.md)).
+([API-hook-fixups-v0-14-2](docs/adr/API-hook-fixups-v0-14-2.md)).
 `nuc explain <rule ID>` gives each one's reason. A `nuc` built from source carries the version of
 its `Cargo.toml`, which the minimum holds like a release's.
 
@@ -171,7 +171,7 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)).
+  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)).
   It runs the
   documentation, traceability, Dev Container, and hooks pin checks, and from v0.13.1 the budget,
   boundary, and GitHub adapter checks, in-process as their rules of `nuc check`, where `nuc.toml`
@@ -179,7 +179,7 @@ read. `nuc gate` holds each declared check to it whatever
   `nuc sense` with the line's arguments, each from the release `nuc sense` reports it from; it
   passes the fixups check of v0.13.0 on, whose line has no arguments, as its bash passes without a
   pull request to judge
-  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)). It skips
+  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
@@ -337,7 +337,7 @@ read. `nuc gate` holds each declared check to it whatever
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch
+  ([API-upgrade-from-v0-14-2](docs/adr/API-upgrade-from-v0-14-2.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -354,7 +354,7 @@ read. `nuc gate` holds each declared check to it whatever
 
 `nuc` decides the template releases v0.11.0 to v0.14.2, the newest it knows, and checks a tree
 that names a later one, or `unreleased`, as v0.14.2
-([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)).
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16, each as the release a tree
 carries checks it, v0.11.0 or later: `docs/adr-index`, `docs/adr-numbering`, `docs/links`,
 `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`, `docs/adr-header`,

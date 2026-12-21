@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The comparison of nuc gate with the runner, scripts/check-all.sh
-# (API-gate-reads-closed-runner-forms §11), sourced by
+# (API-gate-forms-v0-14-2 §11), sourced by
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/gates.tsv names a scenario, the template trees of the corpus it runs on,
@@ -192,7 +192,7 @@ gate_said() {
   esac
 }
 
-# The host loop of the runners of v0.13.1 on (API-gate-reads-closed-runner-forms §3), its four
+# The host loop of the runners of v0.13.1 on (API-gate-forms-v0-14-2 §3), its four
 # lines exactly so, one after the other.
 # shellcheck disable=SC2016 # the lines are the runner's, read as text
 GATE_LOOP=('while IFS= read -r script; do' '  host="${script#scripts/host/}"'

@@ -1,4 +1,4 @@
-//! The decisions of `nuc gate` (API-gate-reads-closed-runner-forms): its plan, how each check of
+//! The decisions of `nuc gate` (API-gate-forms-v0-14-2): its plan, how each check of
 //! the list `runner` reads from `scripts/check-all.sh` runs, the scripts it runs in-process held
 //! to the template's blobs of `catalogue`; and the report of a run, from what each check returned.
 //! The shell reads the runner and `nuc.toml`, finds the host scripts, runs the plan, and prints the
@@ -20,7 +20,7 @@ use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
 use crate::sense;
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-reads-closed-runner-forms §8).
+/// The usage of `nuc gate`, with the variables it reads (API-gate-forms-v0-14-2 §8).
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
                          the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
                          runs at most n checks at once, 1 one after another, by default as many \
@@ -68,12 +68,12 @@ pub enum Port {
     },
     /// As its pass, printing this line, from this template release on: its bash judges nothing
     /// without arguments and passes, so its line passes only where it carries none
-    /// (API-gate-reads-closed-runner-forms §4). `nuc.toml` turns nothing on for it.
+    /// (API-gate-forms-v0-14-2 §4). `nuc.toml` turns nothing on for it.
     Pass(Version, &'static str),
 }
 
 /// The table of the scripts `nuc gate` runs in-process
-/// (API-gate-reads-closed-runner-forms §4), from
+/// (API-gate-forms-v0-14-2 §4), from
 /// template release v0.11.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. The rules a script of an earlier
 /// release dropped, such as `docs/inherited-adrs`, are none of them. A pass has its own first
@@ -207,7 +207,7 @@ pub fn to_hash(list: &[Line], placed: &Placed) -> Vec<String> {
 }
 
 /// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
-/// leaves to CI whatever the tree (API-gate-reads-closed-runner-forms §6).
+/// leaves to CI whatever the tree (API-gate-forms-v0-14-2 §6).
 const PORTED_ELSEWHERE: &[(&str, &str)] = &[
     ("scripts/check-all.sh", "nuc gate"),
     ("scripts/ready-for-main.sh", "nuc branch ready"),
@@ -224,14 +224,14 @@ pub enum How {
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
     Skipped(String),
     /// As bash, `bash` with the script and the line's arguments, for why it does not run
-    /// in-process (API-gate-reads-closed-runner-forms §5).
+    /// in-process (API-gate-forms-v0-14-2 §5).
     Bash {
         script: String,
         args: Vec<String>,
         why: String,
     },
     /// Passed in-process, printing this line, as the script's bash passes without arguments
-    /// (API-gate-reads-closed-runner-forms §4).
+    /// (API-gate-forms-v0-14-2 §4).
     Pass(&'static str),
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
     /// (SEC-gate-runs-declared-commands §2).
@@ -275,7 +275,7 @@ pub struct Ran {
 
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
-/// (API-releases-decided-new-hooks-off §7), the refusal names that release and how to get a `nuc`
+/// (API-releases-from-v0-14-2 §7), the refusal names that release and how to get a `nuc`
 /// that may read its runner (API-command-line-with-branch). It stays not decided either way.
 pub fn unread_list(why: String, placed: &Placed) -> String {
     match placed {
@@ -653,7 +653,7 @@ pub fn skipped(why: &str) -> String {
 }
 
 /// The report of a run on the standard error, written as its checks end
-/// (API-gate-reads-closed-runner-forms §9):
+/// (API-gate-forms-v0-14-2 §9):
 /// each check's line once it and every check before it in the
 /// list have ended, with its findings for the standard output, and the slowest check and the
 /// summary once all have. The bytes of each stream are those of a report written at the end; only

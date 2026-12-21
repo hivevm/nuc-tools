@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-with-branch API-hook-contract-without-nuc
-//! Verifies: API-releases-decided-new-hooks-off
+//! Verifies: API-releases-from-v0-14-2
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -470,7 +470,7 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off
+// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-from-v0-14-2
 // §11): `nuc hook pre-commit` answers 4 on it as on v0.11.0, though the bash hooks of v0.8.1 and
 // earlier ran no documentation check on a commit.
 #[test]
@@ -1955,7 +1955,7 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-/// A release before v0.11.0 is decided as v0.11.0 (API-releases-decided-new-hooks-off §11): not
+/// A release before v0.11.0 is decided as v0.11.0 (API-releases-from-v0-14-2 §11): not
 /// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]
@@ -1980,7 +1980,7 @@ fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
 
 /// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
 /// of v0.11.0, the floor, of the newest release, and of none, passes with green checks and says
-/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-decided-new-hooks-off
+/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-from-v0-14-2
 /// §11). The harness compared it as the hook scenario push-drafts on the trees of v0.11.x.
 #[test]
 fn a_push_of_drafts_gives_no_notice_on_any_release() {
@@ -2074,7 +2074,7 @@ fn passes(output: &Output, case: &str) {
     assert_eq!(stdout(output), "", "{case}");
 }
 
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
     let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.13.0")), Some(FIXUPS_ON));
@@ -2122,7 +2122,7 @@ fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
 
 /// The record of green trees does not spare a fixup: the rule refuses before any check.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
     let fixture = fixup_tree(
@@ -2155,7 +2155,7 @@ fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
 
 /// Through the shim: a real `git push` of the branch is refused, with the key at the end.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
     let fixture = fixup_tree(
@@ -2199,7 +2199,7 @@ fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
 
 /// A push to a remote other than `origin` is bounded by `origin/main` all the same.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
     let fixture = fixup_tree(
@@ -2221,7 +2221,7 @@ fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
 /// A push from a bare repository judges no fixup: without a work tree there is no `nuc.toml`
 /// to turn `hook/push-fixups` on, and no README to place, so the fixup passes as the rule's
 /// default leaves it.
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_push_from_a_bare_repository_judges_no_fixup() {
     let fixture = fixup_tree(
@@ -2248,7 +2248,7 @@ fn a_push_from_a_bare_repository_judges_no_fixup() {
     passes(&output, "a bare repository");
 }
 
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
     let fixture = fixup_tree(
@@ -2297,7 +2297,7 @@ fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
     }
 }
 
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_count() {
     let fixture = fixup_tree(
@@ -2344,7 +2344,7 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
 /// The release alone decides whether the rule refuses: not on v0.12.3, and on a tree whose
 /// README names none as on the newest release.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2
 #[test]
 fn the_rule_refuses_from_v0_13_0_on_and_where_the_readme_names_no_release() {
     let readmes = [
@@ -2397,7 +2397,7 @@ fn readme_not_decided(fixture: &Fixture, case: &str) {
 /// byte here; one whose link leads outside the repository and one it may not read in the Unix
 /// cases.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off, Q-12
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2, Q-12
 #[test]
 fn a_readme_the_hook_cannot_read_is_not_decided_where_the_rule_judges() {
     let fixture = fixup_tree(
@@ -2408,7 +2408,7 @@ fn a_readme_the_hook_cannot_read_is_not_decided_where_the_rule_judges() {
     readme_not_decided(&fixture, "a NUL byte");
 }
 
-/// Verifies: API-releases-decided-new-hooks-off, Q-12
+/// Verifies: API-releases-from-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
@@ -2440,7 +2440,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
 /// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on. Off, it reads
 /// nothing for itself: a README it could not read passes as before.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main, API-releases-decided-new-hooks-off
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2
 #[test]
 fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     for (case, toml) in [
@@ -2471,7 +2471,7 @@ fn the_rule_refuses_only_where_nuc_toml_lists_it() {
 
 /// git's subject joins the lines of the first paragraph by a blank.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_first_paragraph_of_fixup_and_rework_on_two_lines_is_a_fixup() {
     let fixture = fixup_tree(
@@ -2504,7 +2504,7 @@ fn not_decided(output: &Output, case: &str, message: &str) {
 /// `check-fixups.sh` refuses a ref that names no commit. Where the rule judges nothing, nothing is
 /// read and the push passes as before; a push of `main` beside it is refused by its own rule.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main, Q-1
+/// Verifies: API-hook-fixups-v0-14-2, Q-1
 #[test]
 fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
     let line = |object: &str, branch: &str| {
@@ -2594,7 +2594,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
 /// nowhere: git hands it over as UTF-8 as its encoding leads it to, and a byte that would still be
 /// no UTF-8 stands replaced.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
     let fixture = fixup_tree(
@@ -2625,7 +2625,7 @@ fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
 /// encoding, as UTF-16, which would hide every prefix. Linux only, where git's iconv is known to
 /// write UTF-16.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main, Q-1
+/// Verifies: API-hook-fixups-v0-14-2, Q-1
 #[cfg(target_os = "linux")]
 #[test]
 fn the_subjects_are_read_as_utf8_whatever_encoding_the_repository_asks_for() {
@@ -2648,7 +2648,7 @@ fn the_subjects_are_read_as_utf8_whatever_encoding_the_repository_asks_for() {
 /// same blob, that judge a pull request into `main`, run as pushes: each history replayed,
 /// `origin/main` at the pull request's base, and its head pushed to the branch checked out.
 ///
-/// Verifies: API-hook-refuses-fixups-for-main
+/// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
     // A case the hook decides otherwise, with the reason the ADR gives (§1): a feat/ branch may
@@ -3356,7 +3356,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
 /// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
 /// 0, as for any list it reads.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
 #[test]
 fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -3471,7 +3471,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, G-11, Q-4
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

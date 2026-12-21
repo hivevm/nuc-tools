@@ -1,6 +1,6 @@
 # TEST-parity-corpus-v0-14-2: A parity harness compares `nuc` with the bash scripts on the pinned trees of a corpus of releases v0.14.2 and later, with the template at v0.11.1 kept for the hook scenarios alone, and on variants derived from those trees, each on the trees it is for, as a required check that fails on any difference
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** `tests/parity/`, its manifest `tests/parity/corpus.toml`, the variants kept beside it, `scripts/check-parity.sh`, its job in `.github/workflows/parity-and-platforms.yml`, and the map from bash messages to rule IDs

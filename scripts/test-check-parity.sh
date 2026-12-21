@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-corpus-v0-14-2 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-while-git-only
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-reads-closed-runner-forms OPS-parity-and-platforms-run-apart
+# Verifies: API-gate-forms-v0-14-2 OPS-parity-and-platforms-run-apart
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -111,11 +111,11 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
-# of the replay name their own (API-upgrade-by-blob-toml-optional).
+# of the replay name their own (API-upgrade-from-v0-14-2).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
-# cases of the gate scenarios name their own (API-gate-reads-closed-runner-forms).
+# cases of the gate scenarios name their own (API-gate-forms-v0-14-2).
 echo '# None.' > "$work/gates-empty.tsv"
 export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
@@ -754,7 +754,7 @@ expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
 
 # --- cases: the gate scenarios ------------------------------------------------------------
 
-# nuc gate against the runner (API-gate-reads-closed-runner-forms §11):
+# nuc gate against the runner (API-gate-forms-v0-14-2 §11):
 # the results of one run of each
 # compared through '--gate-compare', by the labels of the runner's list.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -810,7 +810,7 @@ expect pass "a sensor that fails on both sides agrees, its exit not compared" ""
 expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
   gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
 
-# The host loop of the runners of v0.13.1 on (API-gate-reads-closed-runner-forms §3): in its
+# The host loop of the runners of v0.13.1 on (API-gate-forms-v0-14-2 §3): in its
 # place, a check for each script host_scripts of the library beside the runner lists under the
 # root above it, labelled '<host>: <name>.sh'. The library is a stand-in that lists the template's
 # way: each test-, check-, and sensor-*.sh of a host's directory, but a sensor whose header says
@@ -1297,7 +1297,7 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
     "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
   "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-tables-alone): a tree of the template,
+# The pins of the copied fixture tables (TEST-template-tables-v0-14-2): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
@@ -1387,7 +1387,7 @@ printf 'v9.9.9 %s host/gh/check-run.sh\n' "$(git -C "$src" rev-parse v9.9.9:scri
 expect pass "a pin of a host's table the template's tag bears out" "" pinned "$work/blobs-host" "$tables"
 expect fail "a pin of a host's table the template's tag does not bear out" \
   "h.txt is not the blob v9.9.9 holds at scripts/host/gh/fixtures/h.txt" pinned "$work/blobs-host-other" "$tables"
-# The pins of the tables of the scripts nuc gate passes (API-gate-reads-closed-runner-forms), read
+# The pins of the tables of the scripts nuc gate passes (API-gate-forms-v0-14-2), read
 # from the same tag at scripts/fixtures/.
 # passed <blobs> <corpus> — the harness on the corpus, the pins of those tables those of the file.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -1396,7 +1396,7 @@ expect pass "a pin of a table of a script nuc gate passes that the template's ta
   passed "$work/blobs-good" "$tables"
 expect fail "a pin of a table of a script nuc gate passes that the template's tag does not bear out" \
   "t.txt is not the blob v9.9.9 holds at scripts/fixtures/t.txt" passed "$work/blobs-other" "$tables"
-# The pins of the scripts nuc gate runs in-process (API-gate-reads-closed-runner-forms),
+# The pins of the scripts nuc gate runs in-process (API-gate-forms-v0-14-2),
 # read from the
 # same tag at scripts/.
 printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
@@ -1446,7 +1446,7 @@ pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
 # A script that runs another by bash counts it beside the libraries it sources
-# (API-gate-reads-closed-runner-forms §4).
+# (API-gate-forms-v0-14-2 §4).
 { pin_of runner.sh lib/a.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
   > "$work/gate-runs"
 expect pass "a script whose line names the library it sources and the script it runs by bash" "" \
@@ -1481,7 +1481,7 @@ for i in $(seq 1 13); do
     "runner-odd-$i.sh of v9.9.9 has a line that runs bash the harness cannot read" \
     gated "$work/gate-runs-odd-$i" "$tables"
 done
-# The pins of the library of the host loop nuc gate reads (API-gate-reads-closed-runner-forms),
+# The pins of the library of the host loop nuc gate reads (API-gate-forms-v0-14-2),
 # read from the same tag at scripts/.
 # shellcheck disable=SC2317,SC2329 # run through expect
 host_pinned() { PARITY_GATE_HOST_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
@@ -1577,7 +1577,7 @@ run_shard() {
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
-# ones that run no scenario included (API-gate-reads-closed-runner-forms).
+# ones that run no scenario included (API-gate-forms-v0-14-2).
 printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
@@ -2134,7 +2134,7 @@ expect pass "a change at a release ahead of the corpus is not compared" "" \
   run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.12.0,v9.0.0)"
 # A release the table names between two trees of the template, of which the corpus pins none,
 # fails and is named: the later tree cannot tell its change from one of its own
-# (API-releases-decided-new-hooks-off §10).
+# (API-releases-from-v0-14-2 §10).
 expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
   "r-between.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-between.tsv" v0.11.5)"
@@ -2433,7 +2433,7 @@ expect fail "a row of the hook table that names no hook/ rule is refused" "is no
 
 # A template with the tags v0.9.0 and v0.10.0, and a project whose take-up of v0.10.0 is the commit
 # after the one it starts from; the stand-ins of nuc write as each case needs, in the directory the
-# replay runs them in (API-upgrade-by-blob-toml-optional).
+# replay runs them in (API-upgrade-from-v0-14-2).
 tu_git() { git -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@x.invalid -C "$@"; }
 tu_template="$work/tu-template" tu_project="$work/tu-project"
 mkdir -p "$tu_template" "$tu_project"

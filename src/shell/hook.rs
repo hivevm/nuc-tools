@@ -260,7 +260,7 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
 
 /// The release the hook decides the tree as and the commits of each ref of the push bound for
 /// `main`, where [`hook::reads_fixups`] says so; nothing is read otherwise, the README included
-/// (API-hook-refuses-fixups-for-main). The commits are read only where `hook/push-fixups` judges
+/// (API-hook-fixups-v0-14-2). The commits are read only where `hook/push-fixups` judges
 /// the push on that release: those the sent object reaches and `origin/main` does not, else
 /// `main`, else all. Not decided where the README cannot be read, where the sent object or the
 /// bound names no commit the repository has, which `nuc` never fetches
@@ -346,7 +346,7 @@ fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String>
 
 /// The form of the README of the work tree at `root`, read through the tree. Not decided where the
 /// README cannot be read, as one whose link leads outside the repository, one with a NUL byte, or
-/// an I/O error (API-releases-decided-new-hooks-off §11, Q-12).
+/// an I/O error (API-releases-from-v0-14-2 §11, Q-12).
 fn placed_of(root: &Path) -> Result<Placed, String> {
     super::placed(root).map_err(|e| {
         format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
@@ -529,7 +529,7 @@ fn work_tree(dir: &Path) -> Result<Option<PathBuf>, String> {
 
 /// The hook rules turned on: without `nuc.toml`, every one that ports a bash hook; with it, those
 /// its list names, after it is read as `nuc check` reads it, fail closed
-/// (API-releases-decided-new-hooks-off §11).
+/// (API-releases-from-v0-14-2 §11).
 fn turned_on(root: Option<&Path>) -> Result<Vec<&'static HookRule>, String> {
     let defaults = || hook::ALL.iter().filter(|rule| rule.ports_bash).collect();
     let Some(root) = root else {
@@ -557,7 +557,7 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let labels = labels.unwrap_or_default();
     let dir = here()?;
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
-    // here as in every hook (API-releases-decided-new-hooks-off).
+    // here as in every hook (API-releases-from-v0-14-2).
     turned_on(Some(&dir))?;
     let scratch = scratch_dir(&dir)?;
     let merged = merge_sides(&dir, &scratch, [base, ours, theirs]);

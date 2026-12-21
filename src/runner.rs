@@ -1,4 +1,4 @@
-//! The reading of the runner by `nuc gate` (API-gate-reads-closed-runner-forms §1 to §3): the
+//! The reading of the runner by `nuc gate` (API-gate-forms-v0-14-2 §1 to §3): the
 //! `run` lines of `scripts/check-all.sh`, read as the rule `docs/check-lists` reads them, its range
 //! arrays as no argument, and its host loop at its place, each a closed form; and the host scripts
 //! the shell finds under `scripts/host/` put at the loop's place. `nuc gate` plans from the list,
@@ -28,7 +28,7 @@ fn is_word_byte(b: u8) -> bool {
 
 /// The words of a `run` line that pass a range array, each read as no argument, since the runner
 /// fills the arrays only with its `--ci`, which `nuc gate` does not take
-/// (API-gate-reads-closed-runner-forms §2).
+/// (API-gate-forms-v0-14-2 §2).
 const RANGE_WORDS: [&str; 3] = [
     r#""${range_base[@]}""#,
     r#""${range_review[@]}""#,
@@ -36,7 +36,7 @@ const RANGE_WORDS: [&str; 3] = [
 ];
 
 /// The template's four lines of the range arrays, one after the other, as its runners of v0.13.1
-/// and v0.13.2 hold them (API-gate-reads-closed-runner-forms §2).
+/// and v0.13.2 hold them (API-gate-forms-v0-14-2 §2).
 const ARRAYS: [&str; 4] = [
     "range_base=() range_review=() range_fixups=()",
     r#"if [[ -n "${ci[0]:-}" ]]; then"#,
@@ -49,7 +49,7 @@ const ARRAYS: [&str; 4] = [
 const CI_EMPTIED: &str = "ci=()";
 
 /// The template's host loop, its four lines one after the other, as its runners of v0.13.1 and
-/// v0.13.2 hold it (API-gate-reads-closed-runner-forms §3).
+/// v0.13.2 hold it (API-gate-forms-v0-14-2 §3).
 const LOOP: [&str; 4] = [
     "while IFS= read -r script; do",
     r#"  host="${script#scripts/host/}""#,
@@ -77,7 +77,7 @@ const HOST_NAMES: [&str; 6] = [
 
 /// Each line of code of the template's runners from v0.13.1 on that names a closed name,
 /// byte for byte, its indentation included, but their `run` lines: the lines a runner may hold
-/// that name one (API-gate-reads-closed-runner-forms §2, §3).
+/// that name one (API-gate-forms-v0-14-2 §2, §3).
 const TEMPLATE_LINES: &[&str] = &[
     HOST_SOURCE,
     CI_EMPTIED,
@@ -93,7 +93,7 @@ const TEMPLATE_LINES: &[&str] = &[
 
 /// The variables of the environment through which bash sets the options of `shopt`, or the order
 /// of the glob, of a runner it starts: `BASHOPTS` and `GLOBSORT`
-/// (API-gate-reads-closed-runner-forms §3). No line of the runner names them.
+/// (API-gate-forms-v0-14-2 §3). No line of the runner names them.
 pub const GLOB_ENVIRONMENT: [&str; 2] = ["BASHOPTS", "GLOBSORT"];
 
 /// Whether the host loop is decided with the variables of [`GLOB_ENVIRONMENT`] that `set` names as
@@ -174,7 +174,7 @@ pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
     read_runner(text).map(|runner| runner.lines)
 }
 
-/// The runner's text read as a closed set of forms (API-gate-reads-closed-runner-forms §1 to §3):
+/// The runner's text read as a closed set of forms (API-gate-forms-v0-14-2 §1 to §3):
 /// the `run` lines, in their order, as `docs/check-lists` reads them, each line whose first word
 /// is `run`, its label in double quotes, its script under `scripts/`, and plain words or the words
 /// of [`RANGE_WORDS`] as its arguments; and each host loop, by its four lines of [`LOOP`]. A line
@@ -347,7 +347,7 @@ fn names(line: &[u8], name: &str) -> bool {
 /// No line of code of the runner names a closed name but a line of [`TEMPLATE_LINES`] or a `run`
 /// line `read` marks as read: the names of the range arrays, and with `hosts` those of the host
 /// loop as well. The first other line that names one is not decided, whatever it does with it
-/// (API-gate-reads-closed-runner-forms §2, §3).
+/// (API-gate-forms-v0-14-2 §2, §3).
 fn closed_names(all: &[&[u8]], read: &[bool], hosts: bool) -> Result<(), String> {
     let closed: Vec<&str> = RANGE_NAMES
         .iter()
@@ -403,7 +403,7 @@ fn emptied(all: &[&[u8]], number: usize) -> Result<(), String> {
 
 /// The list of the runner with the scripts `found` under `scripts/host/` at the place of each host
 /// loop, as the loop runs them: each labelled `<host>: <name>.sh`, without arguments
-/// (API-gate-reads-closed-runner-forms §3). Each takes the number and text of the loop's `run`
+/// (API-gate-forms-v0-14-2 §3). Each takes the number and text of the loop's `run`
 /// line.
 pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
     let mut list = Vec::new();

@@ -138,7 +138,7 @@ impl Inputs {
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.11.0, which checks as v0.10.0 did
-/// (API-releases-decided-new-hooks-off).
+/// (API-releases-from-v0-14-2).
 pub const RELEASES: &[Version] = &[
     Version(0, 11, 0),
     HOOK_PINS,
@@ -153,7 +153,7 @@ pub const RELEASES: &[Version] = &[
 ];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
-/// the gate decide no tree before it (API-releases-decided-new-hooks-off §5).
+/// the gate decide no tree before it (API-releases-from-v0-14-2 §5).
 pub const EARLIEST: Version = RELEASES[0];
 
 /// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
@@ -297,7 +297,7 @@ pub struct Rule {
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-reads-closed-runner-forms §4).
+    /// names it for a script of that release on (API-gate-forms-v0-14-2 §4).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }

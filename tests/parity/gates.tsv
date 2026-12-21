@@ -1,4 +1,4 @@
-# The gate scenarios (API-gate-reads-closed-runner-forms §11),
+# The gate scenarios (API-gate-forms-v0-14-2 §11),
 # read by scripts/lib/gate-parity.sh. One
 # row per scenario, six fields separated by tabs: its name; the template trees of the corpus it
 # runs on, by name, separated by commas, or '-' for every one; the option both the runner and nuc

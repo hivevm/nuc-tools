@@ -593,7 +593,7 @@ mod tests {
 
     /// Before v0.13.1 the pattern of a step takes no host's script: a job whose only step runs
     /// one runs no script, and no list holds it.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn before_v0_13_1_a_host_s_script_is_no_script_a_step_runs() {
         let mut tree = Tree::new();
@@ -672,7 +672,7 @@ mod tests {
 
     /// From v0.12.2 on, the messages `inline`, `extra`, and `orphan` name the one-line step the
     /// bash reads; before, they do not. The other messages stay.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn from_v0_12_2_three_messages_name_the_one_line_step() {
         let mut tree = Tree::new();
@@ -720,7 +720,7 @@ mod tests {
     /// From v0.13.1 on, the workflows and the required checks are the adapter's: a script only a
     /// workflow runs, one only the runner runs, a job of no script, and a guide without the
     /// required checks pass, while a script the runner does not run still fails, worded anew.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn from_v0_13_1_only_the_runner_is_held_to_the_scripts() {
         let mut tree = Tree::new();
@@ -774,7 +774,7 @@ mod tests {
 
     /// From v0.13.1 on, the host loop finds a host's script by its name, and one it does not find
     /// fails unless its header says it runs on instruction; before, no host's script counts.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn a_host_s_script_the_loop_does_not_find_fails_unless_its_header_says_on_instruction() {
         let mut tree = Tree::new();

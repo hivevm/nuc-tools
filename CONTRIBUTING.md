@@ -135,7 +135,7 @@ script `scripts/*.sh` or `.agents/skills/<name>/*.sh` whose mode in the index is
 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)).
 
 The parity harness replays this repository's take-ups of template releases with `nuc upgrade`
-([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). After a
+([API-upgrade-from-v0-14-2](docs/adr/API-upgrade-from-v0-14-2.md)). After a
 take-up lands, add a row to `tests/parity/take-ups.tsv`: the repository's URL, the commit before
 the take-up and the commit that ends it, each by its 40-hex name, and the template's URL,
 separated by tabs. Run `scripts/check-parity.sh --take-ups`. A path `nuc upgrade` writes otherwise
@@ -290,7 +290,7 @@ The hooks are the reference shims of `nuc`, the binary of
 script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the script and the
 libraries it sources are the template's of the release the tree carries, by their blobs. It leaves
 that script's self-test to CI, and runs every other script as bash
-([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)). Here
+([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)). Here
 [`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
 self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.

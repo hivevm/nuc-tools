@@ -81,10 +81,10 @@ golden path and the test pattern an agent copies from are named here.
   constant beside `rules::RELEASES`, named for what changed there, and the row of each rule in
   `tests/parity/releases.tsv` names the releases at which its check changed. A rule a release
   brings reports nothing on a tree before it. Every other rule checks every release `nuc` decides
-  alike and reads no release (API-releases-decided-new-hooks-off). The three rules the numbered
+  alike and reads no release (API-releases-from-v0-14-2). The three rules the numbered
   record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read
   nothing and report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
-  (API-releases-decided-new-hooks-off). The releases the rules check by stand in `src/rules/mod.rs`,
+  (API-releases-from-v0-14-2). The releases the rules check by stand in `src/rules/mod.rs`,
   `rules::RELEASES`. Of the hooks, only `hook/push-fixups` reads the release.
   Where a command places a tree is decided once, in `src/placement.rs`, from the form of its README
   as `docs_template_release::carried` reads it: at a release, before the earliest, `unreleased`,
@@ -160,7 +160,7 @@ golden path and the test pattern an agent copies from are named here.
   has its function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
-  ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)), each refusal
+  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)), each refusal
   ending in its key `[config/toml:<reason>]`
   ([API-config-refusals-keyed](adr/API-config-refusals-keyed.md)). It holds the
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
@@ -188,7 +188,7 @@ golden path and the test pattern an agent copies from are named here.
   `placement::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the
   README names none; `hook::pre_push` decides the release and the refs it judges from the values the
   shell reads, and the rule shares `branch::ready::is_fixup` with `nuc branch ready`
-  ([API-hook-refuses-fixups-for-main](adr/API-hook-refuses-fixups-for-main.md)). A hook's
+  ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
   function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
   `pre-commit`, `pre-merge-commit`, `pre-push`, `reference-transaction`, and the merge driver of the
@@ -288,7 +288,7 @@ golden path and the test pattern an agent copies from are named here.
   one token from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
   binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
   *Applies to* by its words from v0.13.1
-  ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)).
+  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)).
   Nor does revision-due, which leaves out the changes of a closed spec from v0.13.0 and the fixups
   from v0.13.3. work-measures and
   release-notes report from v0.13.1 on, before which their bash asks the host, and work-measures
@@ -302,7 +302,7 @@ golden path and the test pattern an agent copies from are named here.
   sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-by-blob-toml-optional](adr/API-upgrade-by-blob-toml-optional.md)): from the README
+  ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -347,7 +347,7 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)): its plan and
+  ([API-gate-forms-v0-14-2](adr/API-gate-forms-v0-14-2.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
   with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
@@ -449,7 +449,7 @@ golden path and the test pattern an agent copies from are named here.
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)). Across the
+  ([TEST-parity-corpus-v0-14-2](adr/TEST-parity-corpus-v0-14-2.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then
@@ -489,7 +489,7 @@ golden path and the test pattern an agent copies from are named here.
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed`, where the runner skips nothing
-  ([API-gate-reads-closed-runner-forms](adr/API-gate-reads-closed-runner-forms.md)).
+  ([API-gate-forms-v0-14-2](adr/API-gate-forms-v0-14-2.md)).
   The harness holds,
   before the comparisons, each pin of `tests/tables.blobs`, `src/gate.blobs`, and
   `src/gate.host.blobs` to the template's tag of its release.
@@ -518,7 +518,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor's table, and compares the exit and the keys and subjects each case expects; a case that
   does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-template-tables-alone](adr/TEST-template-tables-alone.md)).
+  ([TEST-template-tables-v0-14-2](adr/TEST-template-tables-v0-14-2.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a

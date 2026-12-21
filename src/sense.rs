@@ -24,7 +24,7 @@ use crate::placement::{self, Placed};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
-/// (API-releases-decided-new-hooks-off §5), or a later one where the bash before it needs more than
+/// (API-releases-from-v0-14-2 §5), or a later one where the bash before it needs more than
 /// git (API-sensors-ported-while-git-only); the releases after v0.11.0 from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
 /// template's trees, a later first release among them; and the reasons of its refusals, each the
@@ -82,7 +82,7 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 }
 
 /// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
-/// the sensor's first release, the earliest `nuc` decides (API-releases-decided-new-hooks-off §5)
+/// the sensor's first release, the earliest `nuc` decides (API-releases-from-v0-14-2 §5)
 /// or the one from which its bash needs only git (API-sensors-ported-while-git-only).
 pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
     let since = sensor.since;
@@ -113,7 +113,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
 /// `rule-load` among them.
-/// `nuc gate` runs a sensor in-process only where it does (API-gate-reads-closed-runner-forms §4);
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-forms-v0-14-2 §4);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {

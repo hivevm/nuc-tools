@@ -207,7 +207,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // Where the README places the tree, read once, for every use of it: nowhere without a
     // README, before the earliest release, for a tag nuc cannot place, or for a line that names no
     // release unless the Template release rule fails the run on it, whatever rules are turned on
-    // (API-releases-decided-new-hooks-off §5, §9).
+    // (API-releases-from-v0-14-2 §5, §9).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let reported = selected
         .iter()

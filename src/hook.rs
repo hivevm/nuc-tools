@@ -4,7 +4,7 @@
 //! runs. The rules that port a bash hook decide every release from v0.11.0 on alike, and a tree of
 //! an earlier release is decided as v0.11.0. Only `hook/push-fixups` reads the release the hook
 //! decides as, which `placement::decided_as` places: the newest `nuc` knows where the README names
-//! none (API-releases-decided-new-hooks-off §11).
+//! none (API-releases-from-v0-14-2 §11).
 
 use crate::branch::ready::is_fixup;
 use crate::config::Version;
@@ -19,7 +19,7 @@ pub struct HookRule {
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
-    /// one added later ships off (API-releases-decided-new-hooks-off §11).
+    /// one added later ships off (API-releases-from-v0-14-2 §11).
     pub ports_bash: bool,
 }
 
@@ -127,7 +127,7 @@ pub const MAIN_MOVES: HookRule = HookRule {
 };
 
 /// The refusal of a fixup commit on a branch bound for `main`
-/// (API-hook-refuses-fixups-for-main).
+/// (API-hook-fixups-v0-14-2).
 pub const PUSH_FIXUPS: HookRule = HookRule {
     id: "hook/push-fixups",
     reasons: &["fixup"],
@@ -141,7 +141,7 @@ pub const PUSH_FIXUPS: HookRule = HookRule {
 };
 
 /// Every hook rule this `nuc` knows; those that port a bash hook are on where the repository has
-/// no `nuc.toml` (API-releases-decided-new-hooks-off §11).
+/// no `nuc.toml` (API-releases-from-v0-14-2 §11).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,
@@ -363,7 +363,7 @@ pub struct Judged {
 }
 
 /// The refs that bound the commits of a judged ref, as the hint names each, in the order they
-/// are tried (API-hook-refuses-fixups-for-main §3).
+/// are tried (API-hook-fixups-v0-14-2 §3).
 pub const BOUNDS: [(&str, &str); 2] = [
     ("refs/remotes/origin/main", "origin/main"),
     ("refs/heads/main", "main"),
@@ -371,7 +371,7 @@ pub const BOUNDS: [(&str, &str); 2] = [
 
 /// The first template release whose checks fail a fixup bound for `main`: `hook/push-fixups`
 /// refuses on a tree the hook decides as this release or a later one
-/// (API-hook-refuses-fixups-for-main §6). It brought `scripts/check-fixups.sh`, whose pass
+/// (API-hook-fixups-v0-14-2 §6). It brought `scripts/check-fixups.sh`, whose pass
 /// `gate::PORTED` names from this release on.
 pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
 
@@ -383,7 +383,7 @@ pub fn judges_fixups(release: Version, on: &dyn Fn(&HookRule) -> bool) -> bool {
 
 /// Whether a ref of the push is bound for `main`: it sends an object to `refs/heads/<name>`, and
 /// `<name>` is not `main` and starts with neither `ticket/` nor `feat/`, which carry fixups until
-/// their rebuild (API-hook-refuses-fixups-for-main §1, §2).
+/// their rebuild (API-hook-fixups-v0-14-2 §1, §2).
 pub fn bound_for_main(pushed: &PushedRef) -> bool {
     pushed.local_object.is_some()
         && pushed
@@ -1127,7 +1127,7 @@ mod tests {
     /// `judges_fixups` compares with the constant, which `gate::PORTED` names too, and the code
     /// before its unit tests sets no other release. The source is read, since a copy of the same
     /// value behaves alike.
-    /// Verifies: API-hook-refuses-fixups-for-main
+    /// Verifies: API-hook-fixups-v0-14-2
     #[test]
     fn the_hook_names_the_fixups_release_once_by_its_constant() {
         let source = include_str!("hook.rs");
@@ -1152,7 +1152,7 @@ mod tests {
 
     /// The explanation of `hook/push-fixups` is a text fixed at compile time, which cannot take
     /// [`FIXUPS_SINCE`]; it names the release as the constant has it.
-    /// Verifies: API-hook-refuses-fixups-for-main
+    /// Verifies: API-hook-fixups-v0-14-2
     #[test]
     fn the_explanation_of_push_fixups_names_its_release_as_the_constant() {
         let since = format!("template release v{FIXUPS_SINCE} or later");

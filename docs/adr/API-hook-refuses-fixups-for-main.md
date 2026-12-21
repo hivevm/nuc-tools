@@ -1,7 +1,7 @@
 # API-hook-refuses-fixups-for-main: `nuc hook pre-push` refuses the push of a branch bound for `main` that carries a commit whose subject starts with `fixup! `, `squash! `, or `amend! `, telling such a branch by its name: every branch but those under `ticket/` and `feat/`
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-17
+- **Status:** ⚪ superseded by API-hook-fixups-v0-14-2
+- **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `hook/push-fixups` rule of `nuc hook pre-push`, its source in the core and the git state the shell reads for it, the branch prefixes it relies on, its key and its location, and its default state without `nuc.toml`
 - **Extends:** [NUC-main-only-via-pr §6](NUC-main-only-via-pr.md), [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md)

@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-by-blob-toml-optional). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-from-v0-14-2). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -29,7 +29,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
     // A project on a release before v0.12.0 has no nuc.toml, and no minimum to judge
-    // (API-upgrade-by-blob-toml-optional).
+    // (API-upgrade-from-v0-14-2).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
