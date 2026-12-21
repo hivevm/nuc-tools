@@ -43,7 +43,9 @@ it on 2026-12-20:
 The hooks are the one exception. The template's bash hooks end at v0.11.1; from v0.12.0 on its
 hooks are the shims of `nuc`. The hook scenarios compare `nuc hook` with the bash hooks
 ([TEST-hook-scenarios-on-bash-hooks](TEST-hook-scenarios-on-bash-hooks.md)), so without the tree of
-v0.11.1 they would have no oracle. The maintainer decided to keep it for them alone.
+v0.11.1 they would have no oracle. The maintainer decided to keep it for them alone. `nuc hook`
+decides that tree as v0.14.2. The comparison still holds, since each `hook/` rule that ports a
+bash hook decides every release alike; `hook/push-fixups` has no bash hook to compare.
 
 ## Decision
 
@@ -60,11 +62,13 @@ outside CI.
      commits of their `main`.
    - A pull request moves a pin.
    - Each pinned tree must carry template release v0.14.2 or later, but for one entry: the
-     template at v0.11.1, which names itself as the hooks' alone.
+     template at v0.11.1, whose table in `tests/parity/corpus.toml` carries the key
+     `hooks = true`.
    - The harness must refuse every other entry whose tree names an earlier release or none, and must
      never compare it.
    - The harness runs only the hook scenarios on the hooks' entry. It compares no check, sensor,
-     variant, or branch command on it, and fails on an entry of the hooks' at another release.
+     variant, gate scenario, take-up, or branch command on it. It fails on an entry with that key
+     at another release, and on a second entry with that key.
 2. **Variants.** Beside the harness, each ported rule brings one or more variants that make it fire,
    such as a deleted line or a broken link. A variant is one edit, or several in their order. An
    edit below means the edits of one variant together.
@@ -161,10 +165,12 @@ None.
 - Positive: parity is a fact a check decides, on trees where each rule fires as well as where it
   passes (Q-2); the pins and the committed edits make a red run reproducible.
 - Positive: the trees of v0.11.0 to v0.14.1 leave the corpus, but for the hooks' tree, and with
-  them their variants and the runs of the sensor and branch scenarios. The rules lose the
+  them their variants and the runs of the sensor, gate, and branch scenarios, and of the hook
+  scenarios on v0.11.0. The rules lose the
   behaviours of releases before v0.14.2, together with their tests.
 - Negative / trade-offs: the derived repositories move from v0.11.x to v0.14.2, whose bash checks
-  may run longer on a tree. Only a measured run tells the whole gain.
+  run longer on a tree: the template tree costs about 8.7 at v0.14.2 against about 6.8 at v0.11.x.
+  Only a measured run tells the whole gain.
 - Negative / trade-offs: the corpus keeps one tree under the floor, which the harness treats apart.
   A reader must not take it for a pin left behind.
 - Negative / trade-offs: a project on a release before v0.14.2 that runs `nuc` anyway is refused,
@@ -192,7 +198,8 @@ marker. It must check each of the following:
 - A pair that agrees passes.
 - A corpus entry whose tree names a release before v0.14.2 fails, unless it is the hooks' entry.
 - A corpus entry whose tree names v0.14.2 is compared.
-- The hooks' entry at v0.11.1 runs the hook scenarios alone; at another release it fails.
+- The hooks' entry at v0.11.1 runs the hook scenarios alone; at another release it fails, and so
+  does a second entry with the key `hooks = true`.
 - A variant that applies is compared, and so is one that names only the trees it applies to.
 
 It must check that each of the following fails:

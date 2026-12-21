@@ -183,7 +183,7 @@ None.
   the replays of the take-ups from those releases stay in the parity harness for no project.
 - **The earliest old release at v0.12.0, the first that ships a `nuc.toml`** — the take-ups that
   put a project on `nuc` would stay. But no project needs them any more, and the replays would keep
-  trees the corpus drops.
+  take-ups from releases no project carries.
 - **A `nuc.toml` required** — what this record decided first. But a project before v0.12.0 could not
   take up any release with `nuc upgrade`, the take-up of v0.12.0 among them.
 - **The earliest release raised to v0.12.0 to keep a `nuc.toml` required** — the same refusal,
@@ -249,7 +249,7 @@ None.
 - Negative: the shell gains a writer of many paths, which the structural test and the security
   tests have to hold to Q-7 and Q-8.
 - Negative / trade-offs: a project on a release before v0.14.2 needs `nuc` 0.8.0 for its take-up
-  of v0.14.2. The replays of the take-ups of the corpus keep none from an earlier release, so until
+  of v0.14.2. The replays of this repository's take-ups keep none from an earlier release, so until
   the template's next release after v0.14.2 no replay holds `nuc upgrade` to a human's take-up.
 - Follow-ups: a machine-readable map of a re-cut in the template, which would let `nuc` move
   citations; the template's normalize skill calling `nuc upgrade` in section 7; raising
@@ -285,5 +285,6 @@ must cite this ADR and hold the core to no effect. It lists the shell function t
 - Each path the guards refuse ends the run before any write (Q-8). Among them are a symlinked
   ancestor in the working tree and a tree entry with a `.git` alias, a `..`, or a backslash.
 
-The replay of the take-ups of the corpus must cite this ADR. Each path `nuc upgrade` writes or
-deletes there matches the take-up a human committed.
+The replay of this repository's take-ups must cite this ADR. Each path `nuc upgrade` writes or
+deletes there matches the take-up a human committed. A list of take-ups without a row passes, as it
+stands until the template's next release after v0.14.2.

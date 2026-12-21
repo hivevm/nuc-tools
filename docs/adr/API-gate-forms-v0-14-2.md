@@ -64,7 +64,11 @@ API-gate-reads-closed-runner-forms but for the floor. From 2026-12-20 on, `nuc` 
 releases from v0.14.2 on ([API-releases-from-v0-14-2](API-releases-from-v0-14-2.md)). Clause 4 named
 v0.11.0 twice: as the release before which `nuc check` cannot place a tree, and as the first release
 whose blobs `nuc` carries. Both move to v0.14.2. A tree of an earlier release runs each script as
-bash, as a tree before v0.11.0 did.
+bash, as a tree before v0.11.0 did. Clause 3 keeps the blob of `scripts/lib/host.sh` for each
+release whose runner has the host loop, from v0.13.1 on, so that `nuc gate` still reads the runner
+of such a tree and runs its scripts as bash. Clause 11 compares the gate on the template's trees
+from v0.14.2 on; the corpus keeps its tree of v0.11.1 for the hook scenarios alone
+([TEST-parity-corpus-v0-14-2](TEST-parity-corpus-v0-14-2.md)).
 
 ## Decision
 
@@ -270,7 +274,7 @@ a closed set of forms.
     API-hook-contract-without-nuc. `nuc gate` is no gate of CI, and what CI runs stays out of this
     ADR.
 11. **Parity.** The parity harness must compare `nuc gate` with `scripts/check-all.sh` of each
-    template release of the corpus, on fixture repositories.
+    template release of the corpus from v0.14.2 on, on fixture repositories.
     - The exit code and the result of each check must agree.
     - A self-test `nuc gate` leaves to CI agrees where the runner's run of it passes, or where the
       runner skips it in changed mode.
@@ -511,9 +515,9 @@ None.
   - a ported script whose library differs;
   - every script with rules but the documentation check, where the README has no release line;
   - every script of a tree `nuc check` cannot place.
-- The parity harness compares `nuc gate` with `scripts/check-all.sh` of each template release of
-  the corpus on fixture repositories (clause 11). It compares the exit code and the result of each
-  check, and cites this ADR.
+- The parity harness compares `nuc gate` with `scripts/check-all.sh` of each template release of the
+  corpus from v0.14.2 on, on fixture repositories (clause 11). It compares the exit code and the
+  result of each check, and cites this ADR.
 - The test of the table holds each rule it names to a rule `nuc` knows, and each sensor to a name
   `nuc sense` knows (clause 4).
 - `scripts/check-parity.sh` holds each blob `nuc` carries to the template's tag of its release,

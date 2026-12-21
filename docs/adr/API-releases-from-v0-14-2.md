@@ -32,12 +32,14 @@ All of this was decided with the floor at v0.11.0, and this ADR keeps that decis
 floor. Its follow-up said the floor can move when no derived project carries v0.11.x any more. On
 2026-12-20 each project that runs `nuc` carried v0.14.2 on its `main`: nectar, ocelli, forager,
 comb, brood, opamp-fleet, imedge, and this repository. The maintainer decided that day to move the
-floor to v0.14.2. Clauses 5, 6, 10, and 11 and the Enforcement name it; nothing else changes.
+floor to v0.14.2. Clauses 5, 6, 10, and 11 and the Enforcement name it; nothing else here
+changes. A hook now decides a tree of v0.12.x as v0.14.2, so `hook/push-fixups` judges such a tree
+too, which [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md) records.
 
 The floor costs. Each rule, sensor, and hook that changed between v0.11.0 and v0.14.2 carries a
 branch for each behaviour, with unit tests and a tree in the parity corpus. Sixteen of the corpus's
 seventeen trees carry a release before v0.14.2, the derived projects pinned at commits of v0.11.x
-and v0.12.0 among them, and the parity harness takes most of the time of each gate.
+and v0.12.0 among them. The parity job is the longest of the checks the gate runs side by side.
 
 ## Decision
 
@@ -171,8 +173,8 @@ None.
   reasons a rule checks some of them alike.
 - The `Template release` line of the README on `main` of each derived project, read on 2026-12-20.
 - The `nuc.toml` of template release v0.12.0, which lists `docs/adr-numbering`,
-  `docs/inherited-adrs`, and `docs/no-draft-on-main`, as the cached tree of the parity corpus holds
-  it.
+  `docs/inherited-adrs`, and `docs/no-draft-on-main`, as its tag holds it. The `nuc.toml` of
+  v0.13.0 and later lists none of them.
 - ESLint and Clippy, from memory and not checked here: both keep a rule's ID stable and gate
   changed behaviour behind configuration. Here the carried release plays that part.
 
@@ -188,12 +190,13 @@ None.
   for each later release at which a ported check changed.
 - Negative / trade-offs: three rules, `docs/adr-numbering`, `docs/inherited-adrs`, and
   `docs/no-draft-on-main`, report nothing on any release `nuc` decides. The bash of v0.9.0 dropped
-  their checks with the numbered record. The `nuc.toml` of v0.12.0 listed them, so their IDs stay
-  known, and a reader must not take them for dead code to delete.
+  their checks with the numbered record. The `nuc.toml` of v0.12.0 listed them, and none from
+  v0.13.0 on does. Their IDs stay known only so that a rule ID stays stable (G-6). Whether they go
+  is the maintainer's to decide, not this ADR's.
 - Negative / trade-offs: a project on a release before v0.14.2 that runs `nuc check`, `nuc sense`,
-  or `nuc branch` gets exit 2 where it got findings. Its hooks decide as v0.14.2, not as its bash
-  hooks do. It takes up v0.14.2 with `nuc` 0.8.0, the last that decides its release, and pins the
-  Feature to 0.8 until then.
+  or `nuc branch` gets exit 2 where it got findings. Its hooks decide as v0.14.2, not as the
+  hooks of its own release do. It takes up v0.14.2 with `nuc` 0.8.0, the last that takes up from its
+  release, and pins the Feature to 0.8 until then.
 - Negative / trade-offs: the hooks and the checks read `nuc.toml` differently, and a hook runs on a
   tree `nuc check` refuses. `nuc` parses one line of a Markdown file. A project can edit its own
   `nuc.toml` and turn a rule off, as it can edit its bash today. A rule that changed carries both
