@@ -10177,6 +10177,77 @@ fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
     assert_eq!(recorded, "b\n");
 }
 
+/// One step `nuc gate --ci` of `checks.yml` runs every declared check: `nuc check` reports none of
+/// the two, and `nuc gate` runs both. With an `if:` on the step, or as `nuc gate` alone, it counts
+/// for neither, and none runs.
+/// Verifies: SEC-gate-may-judge-in-ci, API-gate-runs-without-runner
+#[cfg(unix)]
+#[test]
+fn one_step_of_nuc_gate_ci_counts_for_every_declared_check() {
+    let tables = format!(
+        "{}{}",
+        table("First", &["record", "a"]),
+        table("Second", &["record", "b"])
+    );
+    let fixture = declared_tree("gate-ci-step", &tables);
+    fixture.write("README.md", README);
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("record"),
+        "#!/bin/sh\necho \"$1\" >> canary-record\n",
+    );
+    let ci = "nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"";
+    let record = fixture.root().join("canary-record");
+    for (run, counts) in [
+        (
+            format!("nuc gate\n      - run: {ci}\n        if: always()"),
+            false,
+        ),
+        (ci.to_owned(), true),
+    ] {
+        fixture.write(
+            ".github/workflows/checks.yml",
+            &format!("jobs:\n  gate:\n    steps:\n      - run: {run}\n"),
+        );
+        fixture.write("nuc.toml", &declaring("\"checks/declared\"", &tables));
+        let findings = if counts { 0 } else { 2 };
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            code(&output),
+            Some(i32::from(!counts)),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(
+            stdout(&output).lines().count(),
+            findings,
+            "{}",
+            stdout(&output)
+        );
+        let output = gate_with_programs(&fixture, std::slice::from_ref(&bin), &[]);
+        assert_eq!(
+            code(&output),
+            Some(i32::from(!counts)),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(
+            stdout(&output).lines().count(),
+            findings,
+            "{}",
+            stdout(&output)
+        );
+        assert_eq!(record.exists(), counts, "{run}");
+    }
+    let mut recorded: Vec<String> = std::fs::read_to_string(&record)
+        .expect("ran")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    recorded.sort();
+    assert_eq!(recorded, ["a", "b"]);
+}
+
 /// The template's lines of the option `--ci` and of the range arrays, as its runner of v0.13.2
 /// holds them: `ci=()`, the arm of `--ci`, and the four lines of the arrays.
 const RANGE_LINES: &str = r#"ci=()

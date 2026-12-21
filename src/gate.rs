@@ -512,8 +512,9 @@ pub fn plan(
 
 /// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
 /// the file, none of them a sensor (API-command-line-with-branch). A check no step of the
-/// workflow `checks.yml`, none where it is absent, runs as one line of its words fails with the
-/// finding of the rule `checks/declared`, and does not run (SEC-gate-runs-declared-commands §8).
+/// workflow `checks.yml`, none where it is absent, runs, as [`checks_declared::unmatched`] decides,
+/// fails with the finding of the rule `checks/declared`, and does not run
+/// (SEC-gate-runs-declared-commands §8).
 /// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
 /// be read, for why, one check under [`UNREAD`] fails in their place.
 pub fn declared(

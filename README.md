@@ -151,8 +151,18 @@ root without a shell between. So a step that sets its own `shell:` or `working-d
 names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
 a block list), which is not read and holds the job's steps as Windows does; nor any step of a
 workflow with `defaults:`. A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not
-read. `nuc gate` holds each declared check to it whatever
-`rules` turns on: one without its step fails with that finding and does not run.
+read. One step stands for every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one
+line, which runs them all. Its three words are variables in double quotes, named in capital letters,
+digits, and `_`, no digit first, and `--verbose` may stand before `--ci` or at the end. What keeps a
+step from matching a check keeps this one from counting too, and so does an `if:` or a
+`continue-on-error:` on the step or its job, a `needs:` on its job, which is skipped with a job it
+needs, or a key of the step, its job, or the workflow that is no plain lower-case name, such as
+`"if":`; only `on` may be quoted. The job needs a POSIX shell: leave Windows out of a `runs-on:`
+that an expression decides, since the rule does not see it there. Any other `run` of `nuc gate`, and
+a step that runs it through the Action, counts for none
+([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)). `nuc gate` holds each declared
+check to it whatever `rules` turns on: one without its step fails with that finding and does not
+run.
 
 ### Commands
 

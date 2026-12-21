@@ -136,7 +136,10 @@ golden path and the test pattern an agent copies from are named here.
   job's `steps:`, the items at the column of its first, and their own keys, every deeper line
   skipped; a step whose shell or directory a key of its own, a job's `defaults:` or Windows
   `runs-on:`, or the workflow's `defaults:` may set matches nothing, and a `runs-on:` whose value
-  stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
+  stands on deeper lines, which is not read, counts as Windows. One step `nuc gate --ci` with three
+  quoted variables counts for every declared check, but where it or its job has an `if:` or a
+  `continue-on-error:`, or its job a `needs:`
+  ([SEC-gate-may-judge-in-ci](adr/SEC-gate-may-judge-in-ci.md)). `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
   ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of

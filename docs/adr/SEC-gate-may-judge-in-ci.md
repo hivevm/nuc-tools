@@ -128,6 +128,8 @@ a user, a shim, or a CI job.
      counting as `nuc gate --ci` as well.
    - A step `nuc gate --ci` with an `if:` or a `continue-on-error:` counts for none, and so does one
      in a job with either.
+   - A step `nuc gate --ci` in a job with a `needs:` counts for none. A job is skipped with a job it
+     needs, and then no declared check runs.
    - A step that runs `nuc gate --ci` through the Action counts for none. The Action may install
      `nuc` for a later `run`.
    - A `run` matches a declared check where it is one line whose words, split at spaces, equal the
@@ -214,6 +216,7 @@ None.
   print a token, and `nuc` cannot hold it to Q-8, Q-10, or Q-11. The specification names that limit.
 - Positive: where CI runs `nuc gate --ci`, a declared check stands in `nuc.toml` alone.
 - Negative: the job that runs `nuc gate --ci` needs the program of every declared check.
+- Negative: that job waits for no other job, so it cannot follow a cheaper one.
 - Negative: where CI runs each declared check as a step, the check and its step are two places for
   one command, held together by a rule.
 - Negative: a change under review can edit `nuc.toml` and turn a rule off for its own run, as it was
@@ -248,6 +251,7 @@ None.
   - a line that goes on after the words, such as with `|| true`;
   - a step with its own `shell:` or `working-directory:`;
   - a step or a job with an `if:` or a `continue-on-error:`;
+  - a step in a job with a `needs:`;
   - a `uses:` step of the Action.
 
 **Not mechanically decidable:** the review holds these judgements:
