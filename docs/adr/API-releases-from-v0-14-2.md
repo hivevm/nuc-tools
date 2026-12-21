@@ -229,9 +229,10 @@ Others, in `tests/hooks.rs`, must run `nuc hook` and check each of the following
   refuses;
 - with a `nuc.toml` listing no `hook/` rule, it exits 0;
 - with an unreadable `nuc.toml`, a higher minimum, and an unknown rule ID, it exits 2;
-- with a release before v0.14.2, it decides as v0.14.2;
-- with `hook/push-fixups` on, it exits 2 on a README it cannot read, and with the rule off, the same
-  README changes nothing.
+- with a release before v0.14.2, it decides as on v0.14.2: `hook/push-fixups` refuses a fixup on a
+  tree of v0.12.3 as on one of v0.14.2;
+- with `hook/push-fixups` on, a README it cannot read changes nothing, since no `hook/` rule reads
+  the README ([API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md)).
 
 The tests of the rules that read the release, and those of `tests/check.rs` and
 `tests/releases.rs`, must cite this ADR with a `Verifies:` marker. They check the following:
