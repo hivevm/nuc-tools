@@ -157,7 +157,7 @@ from the threats below.
   that resolves outside the repository; a fixture whose link, symbolic link, or listed path leads
   a read outside shows exit 2 and a message naming it. A test of existence, as the bash's `-e`,
   follows the path and reads nothing. Git's own configuration, attribute, and exclude files are
-  git's to read. Outside the repository, `nuc` reads only what API-reads-outside-names-skills
+  git's to read. Outside the repository, `nuc` reads only what API-reads-outside-measure-alone
   names: `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows
   exit 2 as in the tree.
 
@@ -226,7 +226,7 @@ exist for an agent. One a test can decide is restated as a `Q-n`, so that it is 
   - *Harness transcripts:* the lines a harness writes, read by `nuc measure`, are untrusted and
     private. The boundary is the adapter of each harness, which reads numbers and names and lets no
     other text out: a subagent's type and description, the names of tools and skills, and session
-    identifiers, as API-reads-outside-names-skills allows.
+    identifiers, as API-reads-outside-measure-alone allows.
 - The system shall never execute repository content, but as Q-7 allows for `nuc gate` and for the
   hooks of the remote that `nuc branch claim` pushes to (Q-7).
 - The system shall never write outside the repository and its git directory, but as Q-8 allows

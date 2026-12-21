@@ -1,5 +1,5 @@
 //! The adapter of Claude Code: its transcripts are JSON Lines, one object a line
-//! (API-reads-outside-names-skills).
+//! (API-reads-outside-measure-alone).
 //!
 //! - A line of type `assistant` reports a request of the model with its `requestId`, its
 //!   `gitBranch`, its `timestamp`, and the usage in `message.usage`. One request spans several

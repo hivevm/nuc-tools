@@ -1,6 +1,6 @@
 # API-reads-outside-measure-alone: `nuc` reads outside the repository in one place alone, read-only: `nuc measure` a harness's transcripts from one directory, through a pure adapter per harness, printing numbers and names only, those of skills among them
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc measure` command and its source, the adapter of each harness it reads, the functions of `src/shell/` that read outside the repository for it, the structural test that holds them, and the tests of `nuc measure`
