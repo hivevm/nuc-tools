@@ -14,7 +14,7 @@ pub const STATUS_EMOJI: [&str; 4] = ["🟢", "🟡", "🔴", "⚪"];
 /// The header fields of `docs/adr/template.md`.
 const FIELDS: &[&str] = &["Status", "Date", "Deciders", "Applies to", "Supersedes"];
 
-/// The header fields of `docs/adr/template.md` from template release v0.9.0 on, `ADR_FIELDS`.
+/// The header fields of `docs/adr/template.md`, `ADR_FIELDS`.
 const NAMED_FIELDS: &[&str] = &[
     "Status",
     "Date",
@@ -30,7 +30,7 @@ const NAMED_FIELDS: &[&str] = &[
 /// `template.md`, by name, with their bytes; empty when the directory does not exist.
 pub type Dir = BTreeMap<String, Vec<u8>>;
 
-/// The pattern of an ADR file's name from template release v0.9.0 on: a letter of ASCII first,
+/// The pattern of an ADR file's name: a letter of ASCII first,
 /// and a hyphen before the `.md` it ends in.
 pub const CATEGORY_PATTERNS: &[&str] = &["[A-Za-z]*-*.md"];
 
@@ -41,7 +41,7 @@ fn matches_any(patterns: &[&str], name: &str) -> bool {
         .any(|pattern| crate::glob::matches(pattern, name) == Some(true))
 }
 
-/// Whether the name is that of an ADR file from template release v0.9.0 on, as `find -name`
+/// Whether the name is that of an ADR file, as `find -name`
 /// matches [`CATEGORY_PATTERNS`].
 pub fn is_category_name(name: &str) -> bool {
     matches_any(CATEGORY_PATTERNS, name)
@@ -62,7 +62,7 @@ pub fn is_listed_adr(line: &[u8]) -> bool {
 }
 
 /// Whether the name is that of a numbered file as `find -name` matches `[0-9]*-*.md`, which the
-/// record from template release v0.9.0 on refuses.
+/// record refuses.
 pub fn is_numbered_name(name: &str) -> bool {
     name.as_bytes().first().is_some_and(u8::is_ascii_digit)
         && name
@@ -70,7 +70,7 @@ pub fn is_numbered_name(name: &str) -> bool {
             .is_some_and(|stem| stem.contains('-'))
 }
 
-/// The ADR files of the directory from template release v0.9.0 on, in byte order, as
+/// The ADR files of the directory, in byte order, as
 /// `adr_files` lists them.
 pub fn category_names(dir: &Dir) -> Vec<&str> {
     dir.keys()
@@ -79,7 +79,7 @@ pub fn category_names(dir: &Dir) -> Vec<&str> {
         .collect()
 }
 
-/// The categories every record has, from template release v0.9.0 on.
+/// The categories every record has.
 pub const FIXED_CATEGORIES: [&str; 4] = ["NUC", "SEC", "OPS", "API"];
 
 /// The categories of the record, as `adr_categories` reads them: the fixed ones, then the key of
@@ -125,8 +125,7 @@ pub fn is_identifier(id: &str) -> bool {
         })
 }
 
-/// The first line of the file that starts with `# `, as the bash's awk pass takes the heading
-/// from template release v0.9.0 on.
+/// The first line of the file that starts with `# `, as the bash's awk pass takes the heading.
 pub fn title(text: &[u8]) -> Option<&[u8]> {
     awk_lines(text)
         .into_iter()
@@ -169,7 +168,7 @@ pub struct Header {
     /// The Deciders field with its continuation lines, each ended by a newline, as the bash
     /// collects it.
     pub deciders: Vec<u8>,
-    /// The Extends field of a record from template release v0.9.0 on, with its continuation
+    /// The Extends field of a record, with its continuation
     /// lines, each ended by a newline, as the bash collects it.
     pub extends: Vec<u8>,
     /// The Narrows field, likewise.
@@ -211,8 +210,8 @@ pub fn header(text: &[u8], needle: Option<&[u8]>) -> Header {
     header_of(text, needle, FIELDS, b"# ADR-")
 }
 
-/// The header as the awk pass of a record named by category reads it, from template release
-/// v0.9.0 on: a field in another form is any of `ADR_FIELDS`, Extends, Narrows, and Role included,
+/// The header as the awk pass of a record named by category reads it: a
+/// field in another form is any of `ADR_FIELDS`, Extends, Narrows, and Role included,
 /// and the heading is the first line that starts with `# `.
 pub fn named_header(text: &[u8], needle: Option<&[u8]>) -> Header {
     header_of(text, needle, NAMED_FIELDS, b"# ")
@@ -382,7 +381,7 @@ pub fn show(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// The ADRs of a record named by category, from template release v0.9.0 on, with their headers.
+/// The ADRs of a record named by category, with their headers.
 pub fn named_headers(dir: &Dir) -> BTreeMap<&str, Header> {
     let needle = dir.get("template.md").and_then(|t| instruction_needle(t));
     category_names(dir)
@@ -446,8 +445,8 @@ fn reference_length(text: &[u8], categories: &[String], bounded: bool) -> Option
     best
 }
 
-/// The references `<CAT>-<slug>` of the line, as the bash's loop over `ADR_REF_WORD_RE` finds them
-/// from template release v0.9.0 on, and `adr_refs` from v0.13.0 on: each with none of the word
+/// The references `<CAT>-<slug>` of the line, as the bash's loop over `ADR_REF_WORD_RE` finds them,
+/// and `adr_refs`: each with none of the word
 /// characters `A-Za-z0-9_-` before or after it, the leftmost and longest first, the search going
 /// on after it.
 pub fn named_references<'a>(line: &'a [u8], categories: &[String]) -> Vec<&'a [u8]> {
@@ -511,7 +510,7 @@ pub fn section<'a>(text: &'a [u8], name: &str) -> Vec<&'a [u8]> {
 }
 
 /// The Decision and the Enforcement of an ADR without their headings, as the template's
-/// `scripts/check-budget.sh` hands them to `wc -w` from v0.13.1 on: [`section`] of each, one after
+/// `scripts/check-budget.sh` hands them to `wc -w`: [`section`] of each, one after
 /// the other, each line ended by a newline as awk prints it, and every line `## Decision` or
 /// `## Enforcement` left out, as `grep -vE` leaves it out, one inside a fence too.
 pub fn rule_text(text: &[u8]) -> Vec<u8> {
@@ -528,7 +527,7 @@ pub fn rule_text(text: &[u8]) -> Vec<u8> {
 }
 
 /// The first line of the header field `name` and the continuation lines below it, as
-/// `adr_field_block` prints them from template release v0.13.0 on: the header ends at the first
+/// `adr_field_block` prints them: the header ends at the first
 /// line that starts `## `, and a continuation line starts with POSIX space and holds a byte that is
 /// none.
 pub fn field_block<'a>(lines: &[&'a [u8]], name: &str) -> Vec<&'a [u8]> {
@@ -708,7 +707,7 @@ fn clause_citation_length(text: &[u8], categories: &[String]) -> Option<usize> {
 }
 
 /// The line with each clause citation of an ADR, as `<CAT>-<slug> §4, §5` or `§2–§5`, taken out,
-/// as `clauses_out` takes them out from template release v0.9.0 on.
+/// as `clauses_out` takes them out.
 pub fn clauses_out(line: &[u8], categories: &[String]) -> Vec<u8> {
     let mut out = line.to_vec();
     'again: loop {
@@ -723,7 +722,7 @@ pub fn clauses_out(line: &[u8], categories: &[String]) -> Vec<u8> {
 }
 
 /// The paths an *Applies to* names, each with the rule keys it names of that path, as the bash's
-/// `adr_rule_paths` reads them from template release v0.10.0 on: each code span, alone or after
+/// `adr_rule_paths` reads them: each code span, alone or after
 /// "the rule" and one key in code, or "the rules" and keys joined by ", ", ", and", or " and",
 /// then " of ", as `grep -oE` takes them leftmost; a path with a space is left out, and a trailing
 /// `/` is cut.
