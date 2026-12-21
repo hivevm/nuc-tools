@@ -53,8 +53,10 @@ All of this was decided as API-hook-refuses-fixups-for-main, and this ADR keeps 
 6. That record judged a fixup only where the hook decides the tree as v0.13.0 or later. From
 2026-12-20 on, a hook decides every tree before v0.14.2 as v0.14.2
 ([API-releases-from-v0-14-2 §11](API-releases-from-v0-14-2.md)), so no tree a hook decides lies
-before v0.13.0 any more. The bound would name a case that cannot occur, and its test would hold a
-tree of v0.12.3 to a pass the hook no longer gives.
+before v0.13.0 any more, the first release whose checks fail a fixup bound for `main`. The bound
+would name a case that cannot occur, and its test would hold a tree of v0.12.3 to a pass the hook
+no longer gives. Without the bound the rule needs no release, so the hook reads no README for it,
+and no `hook/` rule needs the release any more.
 
 ## Decision
 
@@ -88,9 +90,8 @@ fixup commit, under the rule `hook/push-fixups`.
    - It writes one finding per fixup, at the remote ref, with the key `[hook/push-fixups:fixup]`.
    - The message names the commit by its short hash and its subject.
    - It refuses whatever the record of green trees holds, and before any check runs.
-6. **The release.** The rule judges every tree the hook decides, whatever release its README
-   names. A hook decides each tree as v0.14.2 or later, as API-releases-from-v0-14-2 decides the
-   release of a hook. v0.13.0 is the first release whose checks fail a fixup bound for `main`.
+6. **The release.** The rule judges every tree alike. It needs no release, so `nuc hook pre-push`
+   reads no README for it.
 7. **`nuc.toml`.** The rule ships off.
    - It refuses only where `nuc.toml` lists it.
    - Without `nuc.toml`, it is off, as API-releases-from-v0-14-2 decides for a `hook/`
@@ -158,9 +159,11 @@ None.
   without `nuc.toml` never gets it.
 - Negative / trade-offs: where `nuc.toml` lists the rule, a tree of v0.12.x is refused as well,
   since its hook decides it as v0.14.2. No project carries such a release.
-- Negative / trade-offs: the hook scenarios compare the tree of v0.11.1 with its bash hooks, and
-  `nuc` runs there once with every `hook/` rule listed. No scenario pushes a fixup, so the rule's
-  refusal stands in no comparison; a scenario that pushed one would differ.
+- Neutral: the hook scenarios write a `nuc.toml` that lists the `hook/` rules of
+  `tests/parity/hooks.tsv`, which do not include `hook/push-fixups`, so the rule stays off on the
+  tree of v0.11.1 and stands in no comparison.
+- Neutral: no `hook/` rule reads the README any more. The clauses of API-releases-from-v0-14-2 §11
+  on a README a hook cannot read cover no rule until one needs the release again.
 - Follow-ups: none.
 
 ## Enforcement
@@ -177,9 +180,8 @@ Tests in `tests/hooks.rs`, cited with `Verifies: API-hook-fixups-v0-14-2`, check
   without the blank pass;
 - that without `origin/main` the local `main` bounds the commits, and without either every
   commit counts;
-- that a tree of v0.12.3 whose `nuc.toml` lists the rule refuses, decided as v0.14.2;
-- that a tree without a release line whose `nuc.toml` lists the rule refuses, decided as the
-  newest release;
+- that a tree of v0.12.3 and one of v0.14.2 refuse alike where `nuc.toml` lists the rule;
+- that a tree without a release line refuses there too, and so does one with an unreadable README;
 - that a message whose first paragraph spans two lines, `fixup!` and `rework`, is a fixup;
 - that a `nuc.toml` that does not list the rule passes, and so does a tree without `nuc.toml`;
 - that a ref whose commits git cannot list exits 2.

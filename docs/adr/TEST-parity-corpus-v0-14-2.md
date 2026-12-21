@@ -169,7 +169,8 @@ None.
   scenarios on v0.11.0. The rules lose the
   behaviours of releases before v0.14.2, together with their tests.
 - Negative / trade-offs: the derived repositories move from v0.11.x to v0.14.2, whose bash checks
-  run longer on a tree: the template tree costs about 8.7 at v0.14.2 against about 6.8 at v0.11.x.
+  run longer on a tree: the template tree's `cost` in `tests/parity/corpus.toml` is 8.65 at v0.14.2
+  against 6.72 to 6.79 at v0.11.x.
   Only a measured run tells the whole gain.
 - Negative / trade-offs: the corpus keeps one tree under the floor, which the harness treats apart.
   A reader must not take it for a pin left behind.

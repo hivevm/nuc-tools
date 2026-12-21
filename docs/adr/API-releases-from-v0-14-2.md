@@ -13,7 +13,7 @@ the floor of v0.14.2. `nuc hook` runs without `nuc.toml` on defaults. At first, 
 was on there. The maintainer decided that so the template's hook self-test and every fixture without
 `nuc.toml` keep working as the bash hooks did.
 
-[API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md) adds a `hook/` rule that
+[API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md) adds a `hook/` rule that
 no bash hook has, `hook/push-fixups`. On defaults it would be on wherever `nuc.toml` is missing.
 A repository that runs the shims without `nuc.toml` would then refuse a push after an update of
 `nuc` alone, under an unchanged configuration. That breaks Q-6: a new check ships off, and only a
@@ -33,8 +33,8 @@ floor. Its follow-up said the floor can move when no derived project carries v0.
 2026-12-20 each project that runs `nuc` carried v0.14.2 on its `main`: nectar, ocelli, forager,
 comb, brood, opamp-fleet, imedge, and this repository. The maintainer decided that day to move the
 floor to v0.14.2. Clauses 5, 6, 10, and 11 and the Enforcement name it; nothing else here
-changes. A hook now decides a tree of v0.12.x as v0.14.2, so `hook/push-fixups` judges such a tree
-too, which [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md) records.
+changes. A hook now decides a tree before v0.14.2 as v0.14.2, so `hook/push-fixups` also judges a
+tree of v0.12.x, which API-hook-fixups-v0-14-2 records.
 
 The floor costs. Each rule, sensor, and hook that changed between v0.11.0 and v0.14.2 carries a
 branch for each behaviour, with unit tests and a tree in the parity corpus. Sixteen of the corpus's
@@ -164,7 +164,7 @@ None.
 
 ## Sources / Prior art
 
-- [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md), the first `hook/` rule
+- [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md), the first `hook/` rule
   added after the port of the bash hooks.
 - [NUC-releases-are-semver-tags](NUC-releases-are-semver-tags.md): the `Template release` line.
 - [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html): comparing the running version with the
