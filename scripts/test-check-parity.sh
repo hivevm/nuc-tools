@@ -630,6 +630,10 @@ expect pass "a tree at the newest release with another library is one nuc refuse
   own_refusal "$work/st-own-named" "$work/st-nuc-refuses"
 expect fail "any other answer of nuc there is a difference" "without the refusal" \
   own_refusal "$work/st-own-named" "$work/st-nuc"
+# A sensor that reads no scripts by their blobs is compared on such a tree, never refused.
+printf '#!/usr/bin/env bash\necho new\n' > "$work/st-own-named/scripts/sensor-x.sh"
+expect pass "another sensor of a tree at the newest release with another library is compared" "" \
+  tree_rows "$work/st-own-newest" "$work/st-own-named"
 # A tree whose host adapter holds the sensor, as scripts/host/github/ holds the action references
 # sensor from v0.13.1 on, is compared with it there.
 mkdir -p "$work/st-host/scripts/host/github"

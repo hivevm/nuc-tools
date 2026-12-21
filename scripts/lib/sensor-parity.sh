@@ -186,7 +186,8 @@ sensor_refused() {
 
 # sensor_tree <nuc> <label> <dir> <out prefix> — the rows of state 'tree' on the tree or variant.
 sensor_tree() {
-  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release newest own unnamed=0 rc=0
+  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release newest own mine unnamed=0
+  local rc=0
   release="$(release_of "$dir/README.md")" scripts="$dir/scripts" newest=
   [[ -n "$SENSOR_NEWEST_TREE" ]] && newest="$(release_of "$SENSOR_NEWEST_TREE/README.md")"
   if [[ -z "$release" && -n "$SENSOR_NEWEST_TREE" ]]; then
@@ -195,11 +196,11 @@ sensor_tree() {
   fi
   for i in "${!st_sensors[@]}"; do
     [[ "${st_states[i]}" == tree ]] || continue
-    own="$scripts"
-    [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts"
+    own="$scripts" mine=0
+    [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts" mine=1
     # A tree without the sensor has no row of it; one with several fails.
     script="$(sensor_script "$own" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
-    if [[ "$own" == "$dir/scripts" && -n "$SENSOR_NEWEST_TREE" ]] \
+    if ((mine)) && [[ -n "$SENSOR_NEWEST_TREE" ]] \
       && { ((unnamed)) || [[ "$release" == "$newest" ]]; } && ! own_scripts_newest "$dir"; then
       sensor_refused "$nuc" "$label" "${st_sensors[i]}" "$dir" "$out.sensor-$i" || rc=1
       continue
