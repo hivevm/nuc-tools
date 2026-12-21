@@ -1,4 +1,4 @@
-# The normalization table of the parity harness (TEST-parity-corpus-from-v0-11), read by
+# The normalization table of the parity harness (TEST-parity-corpus-v0-14-2), read by
 # scripts/check-parity.sh. One row per bash message, three or four fields separated by tabs: an
 # extended regular expression the message after "  - " matches; the rule ID of nuc it maps to;
 # "line" when the bash message names a line, "-" when it names none and the comparison leaves the
@@ -74,8 +74,8 @@
 ^CONTRIBUTING\.md: required check '.*' (is not a job of|is a job with a matrix|names a check run of) 	docs/check-lists	-
 ^CONTRIBUTING\.md: job '.*' of .* is missing from the required checks	docs/check-lists	-
 
-# check-docs.sh of v0.13.0 on: the tables of the checks' cases, of scripts/ and, from v0.13.1 on,
-# of each host's adapter under scripts/host/.
+# check-docs.sh: the tables of the checks' cases, of scripts/ and of each host's adapter under
+# scripts/host/.
 ^[^ :]+: no table [^ ]+ or [^ ]+ holds its cases — 	docs/check-tables	-
 ^[^ :]+: has a table, but no self-test [^ ]+ reads it$	docs/check-tables	-
 ^[^ :]+: names no table of [^ ]+, .+, on a line that is no comment — 	docs/check-tables	-
@@ -149,7 +149,7 @@
 ^[^ ].*: does not refuse --verbose with exit 2 and its name 	-	-
 ^[^ ].*: does not refuse a --root that is no directory with exit 2 	-	-
 
-# check-hooks.sh of v0.12.0 on: the pin of the git hooks and nuc.toml (NUC-hooks-run-nuc §2, §3).
+# check-hooks.sh: the pin of the git hooks and nuc.toml (NUC-hooks-run-nuc §2, §3).
 ^\.githooks/nuc\.blobs: not found — the hooks are pinned by their blobs beside them 	hooks/pin	-
 ^\.githooks/nuc\.blobs: pins '.*', which is none of the five hooks — 	hooks/pin	-
 ^\.githooks/nuc\.blobs: '.*' is no entry — write 	hooks/pin	-
@@ -163,7 +163,7 @@
 ^nuc\.toml: its minimum .* is older than nuc-tools v.*, the release of the hooks — 	hooks/toml	-
 ^nuc\.toml: its rules do not name '.*' — 	hooks/toml	-
 
-# check-devcontainer.sh, which every release from v0.11.0 on has: the Dev Container
+# check-devcontainer.sh: the Dev Container
 # (NUC-container-hides-host-daemon; NUC-hooks-run-nuc §4).
 ^\.devcontainer/devcontainer\.json: not found — 	devcontainer/definition	-
 ^\.devcontainer/devcontainer\.json: is no JSON — 	devcontainer/definition	-
@@ -184,7 +184,7 @@
 ^\.devcontainer/devcontainer-lock\.json: its entry for '.*' names no version X\.Y\.Z — 	devcontainer/nuc	-
 ^\.devcontainer/devcontainer\.json: postStartCommand does not run 'git config 	devcontainer/git-settings	-
 
-# check-budget.sh, from v0.13.1 on: the list of the counts of the rule text, and each count. The
+# check-budget.sh: the list of the counts of the rule text, and each count. The
 # list's findings name its line where they name one.
 ^scripts/budget\.txt: not found — it holds one line '<count> <item>' per item of the rule text \(	budget/list	line
 ^scripts/budget\.txt:[0-9]+: '.*' is no line '<count> <item>'$	budget/list	line
@@ -193,15 +193,14 @@
 ^[^ ]+: [0-9]+ words over its line of [0-9]+ — a rise is the human's to accept: raise the line in scripts/budget\.txt and name it in the hand-off \(	budget/size	-
 ^[^ ]+: [0-9]+ words under its line of [0-9]+ — record the cut: lower the line in scripts/budget\.txt to [0-9]+$	budget/size	-
 
-# check-boundary.sh, from v0.13.1 on: a code line of a core script calls the host's CLI or names
-# the adapter's directory, each finding with its line. The message of the call is worded as
-# v0.13.1 or as v0.13.2 words it.
-^[^:]+:[0-9]+: calls gh, the host's CLI — a core script needs (git and bash only|no host); the call belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
+# check-boundary.sh: a code line of a core script calls the host's CLI or names the adapter's
+# directory, each finding with its line.
+^[^:]+:[0-9]+: calls gh, the host's CLI — a core script needs no host; the call belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
 ^[^:]+:[0-9]+: names the adapter's directory \.github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ \(	boundary/core	line
 
-# check-github.sh of the GitHub adapter, from v0.13.1 on: the rules that moved out of check-docs.sh
-# with the files under .github/. Most of their messages are worded as the documentation rules
-# worded them before v0.13.1, whose rows come first; the key of a bash message chooses its row.
+# check-github.sh of the GitHub adapter: the rules that moved out of check-docs.sh with the files
+# under .github/. Some of their messages are worded as rows of the documentation rules above,
+# which come first; the key of a bash message chooses its row.
 ^[^:]+: not found — the check lists cannot be compared$	github/check-lists	-
 ^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	github/check-lists	-
 ^[^:]+: job '[^']*' does not call scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh' step — the local gate cannot run what it does$	github/check-lists	-

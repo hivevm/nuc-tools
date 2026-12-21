@@ -63,7 +63,7 @@ pub fn named(path: &str) -> bool {
 }
 
 /// Whether the file of `path` is a self-test, `test-*.sh`, as the runner's `${script##*/}`
-/// matches it, wherever the file lies (API-gate-reads-closed-runner-forms §6): the one kind of
+/// matches it, wherever the file lies (API-gate-forms-v0-14-2 §6): the one kind of
 /// script changed mode may skip.
 pub fn is_self_test(path: &str) -> bool {
     of_kind(path, "test-")
@@ -89,7 +89,7 @@ pub fn self_test(path: &str) -> String {
 }
 
 /// The script a self-test `<dir>/test-<name>.sh` tests, `<dir>/<name>.sh` in the same directory
-/// (API-gate-reads-closed-runner-forms §6).
+/// (API-gate-forms-v0-14-2 §6).
 pub fn tested(path: &str) -> Option<String> {
     is_self_test(path).then_some(())?;
     let name = file_name(path);
@@ -98,7 +98,7 @@ pub fn tested(path: &str) -> Option<String> {
 }
 
 /// Whether a path from the root is a script the template's rules hold alike, as `held_script` reads
-/// it from v0.13.1 on: `scripts/<name>.sh` or `scripts/host/<host>/<name>.sh`, and nothing in a
+/// it: `scripts/<name>.sh` or `scripts/host/<host>/<name>.sh`, and nothing in a
 /// directory below either, such as `scripts/lib/` or a fixture. A name may hold anything but a
 /// `/`, an empty one too, as the glob's `*` matches it.
 pub fn held_script(path: &str) -> bool {

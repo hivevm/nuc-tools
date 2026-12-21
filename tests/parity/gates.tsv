@@ -1,4 +1,4 @@
-# The gate scenarios (API-gate-reads-closed-runner-forms §11),
+# The gate scenarios (API-gate-forms-v0-14-2 §11),
 # read by scripts/lib/gate-parity.sh. One
 # row per scenario, six fields separated by tabs: its name; the template trees of the corpus it
 # runs on, by name, separated by commas, or '-' for every one; the option both the runner and nuc
@@ -10,31 +10,29 @@
 # Each row names the trees it reaches its state on. On every tree of the template, nuc gate runs the
 # scripts of its table in-process and leaves their self-tests to CI, and the fixture keeps those
 # scripts the template's: a row that needs a self-test left to CI, or a ported script that runs,
-# names each tree. The runners of v0.13.1 on run the host loop, whose scripts the rows of the host
-# name by its labels, such as 'github: check-github.sh'.
+# names each tree. The runners run the host loop, whose scripts the rows of the host name by its
+# labels, such as 'github: check-github.sh'.
 
-as-is	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_as_is	-	Documentation self-test
-as-is-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	--changed	gate_readme_on_branch	-	Documentation self-test
-release-moved	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_release_moved	-	Documentation self-test
-ported-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_broken_link	Documentation consistency	Documentation self-test
-ported-red-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	--changed	gate_broken_link_on_branch	Documentation consistency	Documentation self-test
-bash-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_shell_lint_fails	Shell lint	Documentation self-test
-bash-self-tests-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0	-	gate_bash_self_tests_fail	Template setup self-test,Normalize map self-test,Repository settings sensor self-test,Work measures sensor self-test,Release notes sensor self-test,Red commits sensor self-test,Git hooks self-test,Shell lint self-test	-
-rule-off	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_links_off	Documentation self-test	-
-rule-off-red	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_links_off_broken	Documentation consistency	-
-script-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_docs_script_changed	Documentation self-test,Documentation consistency	-
-library-changed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0	-	gate_docs_library_changed	Documentation self-test,Documentation consistency,Traceability,Binding ADRs sensor,Plain rules check,Review binding sensor	-
-library-changed-budget	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_docs_library_changed	Documentation self-test,Documentation consistency,Budget check,Traceability,Binding ADRs sensor,Plain rules check,Review binding sensor	-
-script-changed-on-branch	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	--changed	gate_docs_script_changed_on_branch	Documentation self-test,Documentation consistency	-
-# On v0.13.2, the full run that leaves the self-test of each script of the table to CI, those of
-# the GitHub adapter among them; then the scenarios of the host loop, from v0.13.1 on: the
+as-is	nuc-v0-14-2	-	gate_as_is	-	Documentation self-test
+as-is-changed	nuc-v0-14-2	--changed	gate_readme_on_branch	-	Documentation self-test
+release-moved	nuc-v0-14-2	-	gate_release_moved	-	Documentation self-test
+ported-red	nuc-v0-14-2	-	gate_broken_link	Documentation consistency	Documentation self-test
+ported-red-changed	nuc-v0-14-2	--changed	gate_broken_link_on_branch	Documentation consistency	Documentation self-test
+bash-red	nuc-v0-14-2	-	gate_shell_lint_fails	Shell lint	Documentation self-test
+rule-off	nuc-v0-14-2	-	gate_links_off	Documentation self-test	-
+rule-off-red	nuc-v0-14-2	-	gate_links_off_broken	Documentation consistency	-
+script-changed	nuc-v0-14-2	-	gate_docs_script_changed	Documentation self-test,Documentation consistency	-
+library-changed-budget	nuc-v0-14-2	-	gate_docs_library_changed	Documentation self-test,Documentation consistency,Budget check,Traceability,Binding ADRs sensor,Plain rules check,Review binding sensor	-
+script-changed-on-branch	nuc-v0-14-2	--changed	gate_docs_script_changed_on_branch	Documentation self-test,Documentation consistency	-
+# The full run that leaves the self-test of each script of the table to CI, those of the GitHub
+# adapter among them; then the scenarios of the host loop: the
 # self-test of the repository settings sensor, which lies in the adapter there, among the
 # self-tests that fail; the adapter's check, changed so that it fails; its self-test, red on main,
 # which a branch leaves alone; and a sensor whose header says it runs on instruction, as it is and
 # without that line.
-as-is-every-port	nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_as_is	-	Documentation self-test,Budget check self-test,Boundary check self-test,Traceability self-test,Dev Container self-test,Tests-kept sensor self-test,Binding ADRs sensor self-test,Plain rules sensor self-test,Fixups check self-test,Revision-due sensor self-test,Plan frontier sensor self-test,Backlog sensor self-test,Review binding sensor self-test,Work measures sensor self-test,Release notes sensor self-test,Rule load sensor self-test,Hooks pin self-test,github: test-check-github.sh,github: test-sensor-action-refs.sh
-bash-self-tests-red-host	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_bash_self_tests_fail_host	Template setup self-test,Normalize map self-test,Red commits sensor self-test,Git hooks self-test,Shell lint self-test,github: test-sensor-repo-settings.sh	-
-host-check-red	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_host_check_fails	github: check-github.sh	-
-host-self-test-unchanged	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	--changed	gate_host_self_test_unchanged_on_branch	-	-
-host-sensor-on-instruction	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_host_sensor_on_instruction	-	-
-host-sensor-found	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2	-	gate_host_sensor_found	github: sensor-repo-settings.sh	-
+as-is-every-port	nuc-v0-14-2	-	gate_as_is	-	Documentation self-test,Budget check self-test,Boundary check self-test,Traceability self-test,Dev Container self-test,Tests-kept sensor self-test,Binding ADRs sensor self-test,Plain rules sensor self-test,Fixups check self-test,Revision-due sensor self-test,Plan frontier sensor self-test,Backlog sensor self-test,Review binding sensor self-test,Work measures sensor self-test,Release notes sensor self-test,Rule load sensor self-test,Hooks pin self-test,github: test-check-github.sh,github: test-sensor-action-refs.sh
+bash-self-tests-red-host	nuc-v0-14-2	-	gate_bash_self_tests_fail_host	Template setup self-test,Normalize map self-test,Red commits sensor self-test,Git hooks self-test,Shell lint self-test,github: test-sensor-repo-settings.sh	-
+host-check-red	nuc-v0-14-2	-	gate_host_check_fails	github: check-github.sh	-
+host-self-test-unchanged	nuc-v0-14-2	--changed	gate_host_self_test_unchanged_on_branch	-	-
+host-sensor-on-instruction	nuc-v0-14-2	-	gate_host_sensor_on_instruction	-	-
+host-sensor-found	nuc-v0-14-2	-	gate_host_sensor_found	github: sensor-repo-settings.sh	-

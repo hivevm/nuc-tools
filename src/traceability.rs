@@ -140,13 +140,12 @@ pub struct Citation {
 
 /// Every citation of every file, in the order of the files and their lines, each as often as it
 /// is written, where a marker cites any word of capital letters, a hyphen, and the rest of the
-/// word; with `joined`, as from template release v0.13.0 on, `and` joins two of them as a comma
-/// does.
-pub fn citations(markers: &BTreeMap<String, Vec<u8>>, joined: bool) -> Vec<Citation> {
+/// word, and `and` joins two of them as a comma does.
+pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
     let mut found = Vec::new();
     for (file, bytes) in markers {
         for (i, line) in bash::awk_lines(bytes).into_iter().enumerate() {
-            for id in cited(line, joined) {
+            for id in cited(line) {
                 found.push(Citation {
                     file: file.clone(),
                     line: i + 1,
@@ -160,9 +159,9 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>, joined: bool) -> Vec<Citat
 
 /// The identifiers the markers of one line cite, as `grep -oE` finds each marker
 /// `Verifies:[[:space:]]*(ID)([[:space:],]+(ID))*`, leftmost and longest, the search going on
-/// after it, and `grep -oE ID` takes the identifiers out of it. With `joined`, a separator may
-/// also be `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` of v0.13.0 has it.
-fn cited(line: &[u8], joined: bool) -> Vec<&[u8]> {
+/// after it, and `grep -oE ID` takes the identifiers out of it. A separator may also be
+/// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it.
+fn cited(line: &[u8]) -> Vec<&[u8]> {
     let mut ids = Vec::new();
     let mut from = 0;
     while let Some(at) = bash::find(&line[from..], MARKER) {
@@ -174,7 +173,7 @@ fn cited(line: &[u8], joined: bool) -> Vec<&[u8]> {
         };
         ids.push(&line[i..i + length]);
         i += length;
-        while let Some((gap, length)) = next_word(&line[i..], joined) {
+        while let Some((gap, length)) = next_word(&line[i..]) {
             ids.push(&line[i + gap..i + gap + length]);
             i += gap + length;
         }
@@ -184,10 +183,10 @@ fn cited(line: &[u8], joined: bool) -> Vec<&[u8]> {
 }
 
 /// The separator and the identifier after it at the start of the bytes, by their lengths: a run of
-/// spaces and commas, or with `joined` a run of spaces, `and`, and a run of spaces. Both cannot
+/// spaces and commas, or a run of spaces, `and`, and a run of spaces. Both cannot
 /// stand before an identifier, the first ending in a comma or before a capital letter and the
 /// second before an `a`, so the one that does is the longest match.
-fn next_word(text: &[u8], joined: bool) -> Option<(usize, usize)> {
+fn next_word(text: &[u8]) -> Option<(usize, usize)> {
     let gap = text
         .iter()
         .take_while(|&&b| bash::is_space(b) || b == b',')
@@ -198,9 +197,7 @@ fn next_word(text: &[u8], joined: bool) -> Option<(usize, usize)> {
     // An `and` stuck to the identifier before it is part of that word, so `before` is never 0
     // here; the bash's pattern asks for one space at least, and so does this.
     let before = spaces(text);
-    let rest = text[before..]
-        .strip_prefix(b"and")
-        .filter(|_| joined && before > 0)?;
+    let rest = text[before..].strip_prefix(b"and").filter(|_| before > 0)?;
     let gap = before + 3 + spaces(rest);
     (gap > before + 3).then(|| word_at(&text[gap..]).map(|length| (gap, length)))?
 }
@@ -210,10 +207,10 @@ fn spaces(text: &[u8]) -> usize {
     text.iter().take_while(|&&b| bash::is_space(b)).count()
 }
 
-/// The lines whose marker is split, by file and line, as part 3 of the bash reads them from
-/// template release v0.13.0 on: the rest of the line after its first `Verifies:` is identifiers
-/// that end in a comma or `and`, a comment's closing mark or none after them; and the next line,
-/// one carriage return at its end dropped, is identifiers only, behind a comment mark or none.
+/// The lines whose marker is split, by file and line, as part 3 of the bash reads them: the rest
+/// of the line after its first `Verifies:` is identifiers that end in a comma or `and`, a
+/// comment's closing mark or none after them; and the next line, one carriage return at its end
+/// dropped, is identifiers only, behind a comment mark or none.
 pub fn split(markers: &BTreeMap<String, Vec<u8>>) -> Vec<(String, usize)> {
     let mut found = Vec::new();
     for (file, bytes) in markers {
@@ -262,10 +259,10 @@ fn utf8_space(line: &[u8]) -> Option<&'static str> {
 }
 
 /// Why the markers are not decided, if they are not: a line holding `Verifies:` with a character
-/// that a UTF-8 locale reads as space; with `joined`, as from v0.13.0 on, also the line after a
-/// marker whose rest the split check matches. Either is read by the bash in the caller's locale,
+/// that a UTF-8 locale reads as space, or the line after a marker whose rest the split check
+/// matches. Either is read by the bash in the caller's locale,
 /// and its reading there may differ from the C locale's.
-pub fn unspaced(markers: &BTreeMap<String, Vec<u8>>, joined: bool) -> Option<String> {
+pub fn unspaced(markers: &BTreeMap<String, Vec<u8>>) -> Option<String> {
     for (file, bytes) in markers {
         let lines = bash::awk_lines(bytes);
         for (i, line) in lines.iter().enumerate() {
@@ -274,7 +271,7 @@ pub fn unspaced(markers: &BTreeMap<String, Vec<u8>>, joined: bool) -> Option<Str
             };
             let (n, what, space) = match utf8_space(line) {
                 Some(space) => (i + 1, "a line with a 'Verifies:' marker", space),
-                None if joined && split_rest().is_match(&line[at + MARKER.len()..]) => {
+                None if split_rest().is_match(&line[at + MARKER.len()..]) => {
                     match lines.get(i + 1).and_then(|next| utf8_space(next)) {
                         Some(space) => (
                             i + 2,
@@ -349,11 +346,7 @@ mod tests {
     use crate::testing::{mark, verifies};
 
     fn ids(line: String) -> Vec<String> {
-        joined(line, false)
-    }
-
-    fn joined(line: String, joined: bool) -> Vec<String> {
-        cited(line.as_bytes(), joined)
+        cited(line.as_bytes())
             .into_iter()
             .map(|id| String::from_utf8_lossy(id).into_owned())
             .collect()
@@ -364,9 +357,10 @@ mod tests {
         let v = verifies();
         assert_eq!(
             ids(format!("x {v} G-1, Q-2\tG-3 and G-4")),
-            ["G-1", "Q-2", "G-3"]
+            ["G-1", "Q-2", "G-3", "G-4"]
         );
         assert_eq!(ids(format!("{v}G-1,,G-2")), ["G-1", "G-2"]);
+        assert_eq!(ids(format!("{v} G-1 andG-2")), ["G-1"]);
         assert_eq!(ids(format!("{v} none; {v} Q-1 {v} G-2")), ["Q-1", "G-2"]);
         assert!(ids(format!("{v} g-1 verifies: G-1")).is_empty());
         assert_eq!(ids(format!("{v}\r\x0bG-1\r")), ["G-1"]);
@@ -393,10 +387,7 @@ mod tests {
         // The marker stands on a last line without a newline, which awk reads as a line.
         let text = format!("a\n\n{}", mark("G-9").trim_end());
         assert_eq!(
-            citations(
-                &[("f".to_owned(), text.into_bytes())].into_iter().collect(),
-                false
-            ),
+            citations(&[("f".to_owned(), text.into_bytes())].into_iter().collect(),),
             [Citation {
                 file: "f".to_owned(),
                 line: 3,
@@ -405,16 +396,15 @@ mod tests {
         );
     }
 
-    // Before v0.13.0 a marker stops at `and`; from v0.13.0 on, `and` between spaces joins two
-    // identifiers as a comma does, and stops the marker where no identifier follows it.
+    // `and` between spaces joins two identifiers as a comma does, and stops the marker where no
+    // identifier follows it.
     #[test]
-    fn from_v0_13_0_and_joins_the_identifiers_of_a_marker() {
+    fn and_joins_the_identifiers_of_a_marker() {
         let v = verifies();
         let line = format!("x {v} G-1, Q-2\tG-3 and G-4");
-        assert_eq!(ids(line.clone()), ["G-1", "Q-2", "G-3"]);
-        assert_eq!(joined(line, true), ["G-1", "Q-2", "G-3", "G-4"]);
+        assert_eq!(ids(line), ["G-1", "Q-2", "G-3", "G-4"]);
         assert_eq!(
-            joined(format!("{v} G-1\tand\r\x0bQ-1 and G-2"), true),
+            ids(format!("{v} G-1\tand\r\x0bQ-1 and G-2")),
             ["G-1", "Q-1", "G-2"]
         );
         for stop in [
@@ -425,12 +415,12 @@ mod tests {
             "G-1 and and Q-1",
             "G-1 AND Q-1",
         ] {
-            let found = joined(format!("{v} {stop}"), true);
+            let found = ids(format!("{v} {stop}"));
             assert_eq!(found, ["G-1"], "{stop}");
         }
-        assert_eq!(joined(format!("{v} G-1 and {v} Q-1"), true), ["G-1", "Q-1"]);
+        assert_eq!(ids(format!("{v} G-1 and {v} Q-1")), ["G-1", "Q-1"]);
         // A word stuck to `and` is read whole, and the marker goes on after it.
-        assert_eq!(joined(format!("{v} G-1and Q-1"), true), ["G-1and", "Q-1"]);
+        assert_eq!(ids(format!("{v} G-1and Q-1")), ["G-1and", "Q-1"]);
     }
 
     fn split_lines(text: &str) -> Vec<usize> {
@@ -500,8 +490,7 @@ mod tests {
     }
 
     // A marker's line with a character a UTF-8 locale reads as space is not decided, and so is
-    // the line after a split marker from v0.13.0 on; the C locale's reading is no longer at stake
-    // elsewhere.
+    // the line after a split marker; the C locale's reading is no longer at stake elsewhere.
     #[test]
     fn a_space_of_a_utf8_locale_on_a_marker_s_line_is_not_decided() {
         let v = verifies();
@@ -511,20 +500,17 @@ mod tests {
                 .collect()
         };
         let marker = files(format!("# {v}\u{3000}G-1\n"));
-        for joined in [false, true] {
-            assert_eq!(
-                unspaced(&marker, joined).as_deref(),
-                Some(
-                    "t.sh:1: a line with a 'Verifies:' marker holds U+3000, which the bash's \
-                     [[:space:]] reads as a space under a UTF-8 locale and nuc does not — not \
-                     decided"
-                )
-            );
-        }
+        assert_eq!(
+            unspaced(&marker).as_deref(),
+            Some(
+                "t.sh:1: a line with a 'Verifies:' marker holds U+3000, which the bash's \
+                 [[:space:]] reads as a space under a UTF-8 locale and nuc does not — not \
+                 decided"
+            )
+        );
         let next = files(format!("# {v} G-1,\n#\u{3000}Q-1\n"));
-        assert_eq!(unspaced(&next, false), None);
         assert!(
-            unspaced(&next, true)
+            unspaced(&next)
                 .unwrap()
                 .starts_with("t.sh:2: the line after a marker")
         );
@@ -533,7 +519,7 @@ mod tests {
             "# \u{3000} no marker\n".to_owned(),
             format!("# {v} G-1\u{a0}and\u{2007}Q-1\n"),
         ] {
-            assert_eq!(unspaced(&files(clean.clone()), true), None, "{clean}");
+            assert_eq!(unspaced(&files(clean.clone())), None, "{clean}");
         }
         for (bytes, name) in UTF8_SPACES {
             let c = std::str::from_utf8(bytes).expect("UTF-8");

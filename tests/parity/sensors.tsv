@@ -121,55 +121,18 @@ binding-adrs	bind_sub_changed	--sections main
 review-binding	tree	-
 review-binding	tree	--hand-off README.md
 review-binding	tree	HEAD HEAD
-review-binding	tree	--hand-off README.md HEAD HEAD
 review-binding	rb_branch	-
-review-binding	rb_branch	--hand-off notes/at-head.md
-review-binding	rb_branch	--hand-off notes/earlier.md
-review-binding	rb_branch	--hand-off notes/upper.md
-review-binding	rb_branch	--hand-off notes/crlf.md
-review-binding	rb_branch	--hand-off notes/name.md
-review-binding	rb_branch	--hand-off notes/base.md
-review-binding	rb_branch	--hand-off notes/none.md
-review-binding	rb_branch	--hand-off notes/bogus.md
-review-binding	rb_branch	--hand-off notes/first.md
-review-binding	rb_branch	--hand-off notes/ref.md
-review-binding	rb_branch	--hand-off notes/at-head.md main work
 review-binding	rb_branch	main work extra
-review-binding	rb_branch	--hand-off notes/earlier.md base HEAD extra
 review-binding	rb_branch	0000000000000000000000000000000000000000 work
 review-binding	rb_branch	no-such-ref
-review-binding	rb_branch	--hand-off notes/missing.md
-review-binding	rb_branch	--hand-off notes
 review-binding	rb_branch	--hand-off
 review-binding	rb_branch	main --hand-off notes/at-head.md
 review-binding	rb_merges	-
-review-binding	rb_merges	--hand-off notes/at-head.md
-review-binding	rb_merges	--hand-off notes/earlier.md
-review-binding	rb_merges	--hand-off notes/none.md
 review-binding	rb_merges	base work
 review-binding	rb_orphan	main orphan
-review-binding	rb_orphan	--hand-off notes/root.md main orphan
-review-binding	rb_orphan	--hand-off notes/fold.md main orphan
-review-binding	rb_orphan	--hand-off notes/lost.md main orphan
-review-binding	rb_fold	--hand-off notes/kept.md
-review-binding	rb_fold	--hand-off notes/margin.md
-review-binding	rb_fold	--hand-off notes/tree.md
-review-binding	rb_fold	--hand-off notes/own-tree.md
-review-binding	rb_fold	--hand-off notes/base.md
-review-binding	rb_fold	--hand-off notes/own-base.md
-review-binding	rb_fold	--hand-off notes/bare.md
-review-binding	rb_fold	--hand-off notes/lost.md
 review-binding	rb_fields	-
-review-binding	rb_fields	--hand-off notes/prose.md
-review-binding	rb_fields	--hand-off notes/comment.md
-review-binding	rb_fields	--hand-off notes/fence.md
-review-binding	rb_fields	--hand-off notes/trailer.md
-review-binding	rb_fields	--hand-off notes/code.md
 review-binding	rb_none	-
-review-binding	rb_none	--hand-off notes/h.md
 review-binding	rb_no_main	-
-review-binding	rb_no_main	--hand-off notes/h.md
-review-binding	rb_no_main	--hand-off notes/missing.md
 review-binding	rb_commits	-
 review-binding	rb_commits	base h-head
 review-binding	rb_commits	base h-fold

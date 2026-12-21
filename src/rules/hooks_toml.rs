@@ -1,12 +1,11 @@
-//! The rule `hooks/toml` of the template's `scripts/check-hooks.sh` from v0.12.0 on: `nuc.toml`
+//! The rule `hooks/toml` of the template's `scripts/check-hooks.sh`: `nuc.toml`
 //! exists, its minimum is no older than the release the blob list of the hooks names, and its
 //! rules name every `hook/` rule the list names (NUC-hooks-run-nuc §3). The file is read as `nuc`
 //! reads it for every command, by `src/config.rs`. Each of these ends the run before any rule:
 //! no `nuc.toml`, one `nuc` cannot read, one without a minimum, a minimum above the running `nuc`,
-//! and a rule ID no `nuc` knows. So this rule decides only a file `nuc` understands. A tree of an
-//! earlier release has no such check.
+//! and a rule ID no `nuc` knows. So this rule decides only a file `nuc` understands.
 
-use super::{HOOK_PINS, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::config::Version;
 use crate::finding::Finding;
 
@@ -19,10 +18,9 @@ pub const RULE: Rule = Rule {
               hivevm/nuc-tools the blob list .githooks/nuc.blobs names, and its rules name every \
               hook/ rule the list names: a nuc older than its shims decides what no release \
               tested, and with a nuc.toml its list governs which rules run, so no project removes \
-              a hook/ rule. A rule only in a comment is not named. From template release v0.12.0 \
-              on.",
-    reads: &[Input::HookList, Input::Toml, Input::Release],
-    since: HOOK_PINS,
+              a hook/ rule. A rule only in a comment is not named.",
+    reads: &[Input::HookList, Input::Toml],
+    since: EARLIEST,
     check,
 };
 
@@ -39,9 +37,6 @@ fn finding(reason: &'static str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE.since) {
-        return Outcome::default();
-    }
     let list = inputs
         .hooks
         .list
@@ -142,11 +137,6 @@ mod tests {
     #[test]
     fn a_nuc_toml_of_the_release_with_every_hook_rule_passes() {
         assert!(keys("0.2.2", Some(&toml("0.2.2", &format!("rules = [{RULES}]")))).is_empty());
-        let inputs = Inputs {
-            release: Some(Version(0, 11, 1)),
-            ..Inputs::default()
-        };
-        assert_eq!(check(&inputs), Outcome::default());
     }
 
     /// The rule's answer where it is given no `nuc.toml`. `nuc check` never gives it none: it

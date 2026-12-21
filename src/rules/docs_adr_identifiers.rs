@@ -1,4 +1,4 @@
-//! The check `docs/adr-identifiers` of the template's `scripts/check-docs.sh` from v0.9.0 on: an
+//! The check `docs/adr-identifiers` of the template's `scripts/check-docs.sh`: an
 //! ADR is named `<CAT>-<slug>`, its category fixed or in the category list of the index, its
 //! heading opens with its identifier, no numbered ADR file is left, and no ADR takes the
 //! identifier of one the first-parent history deleted.

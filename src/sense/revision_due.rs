@@ -8,8 +8,8 @@
 //! the bash's report under `LC_ALL=C`, as the parity harness runs it: the bash sets no locale, and
 //! in another its `sort` orders tied entries, and `[[:space:]]` matches bytes, otherwise.
 //!
-//! From [`CLOSED_SPECS`] on, the count leaves out the changes a closed spec covers, and the report
-//! says how many and of which specs. Which changes a spec covers, the bash finds by reading git
+//! The count leaves out the changes a closed spec covers and the fixups, and the report says how
+//! many and of which specs. Which changes a spec covers, the bash finds by reading git
 //! spec by spec, each read named by the answer before: the core asks the shell through
 //! [`History`] (API-sensors-ported-while-git-only).
 
@@ -19,7 +19,6 @@ use regex::bytes::Regex;
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
 /// The expression, compiled once a run at the site that names it, as `src/adr.rs` keeps its own.
 macro_rules! regex {
@@ -29,12 +28,11 @@ macro_rules! regex {
     }};
 }
 
-/// The sensor, which reports alike on every release from v0.11.0 on but at `CLOSED_SPECS`,
-/// `OWN_CHANGES`, and `FIXUPS`.
+/// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "revision-due",
     since: crate::rules::EARLIEST,
-    changes: &[CLOSED_SPECS, OWN_CHANGES, FIXUPS],
+    changes: &[],
     reasons: &[
         "overview",
         "file",
@@ -47,18 +45,6 @@ pub const SENSOR: Sensor = Sensor {
         super::RELEASE,
     ],
 };
-
-/// The release from which the count and the directories leave out the changes a closed spec
-/// covers, and the report names how many and of which specs (NUC-design-is-revised §4).
-pub const CLOSED_SPECS: Version = Version(0, 13, 0);
-
-/// The release from which a closing merge gives its spec only those of its commits that no other
-/// reading of the clause gives to another spec.
-pub const OWN_CHANGES: Version = Version(0, 13, 1);
-
-/// The release from which a fixup is no change: a commit whose subject starts with `fixup! `,
-/// `squash! `, or `amend! `, which the rebuild of its branch folds into the commit it names.
-pub const FIXUPS: Version = Version(0, 13, 3);
 
 /// The file that holds the line.
 pub const OVERVIEW: &str = "docs/ARCHITECTURE.md";
@@ -239,7 +225,7 @@ pub const OUTSIDE_DOCS: [&str; 2] = [".", ":(exclude)docs"];
 /// The pathspec of the specs of the plan, as git matches it, its `*` across a slash too.
 const SPEC_FILES: &str = "docs/plan/*/spec.md";
 
-/// What the sensor asks the shell, from [`CLOSED_SPECS`] on, of the history of the closed specs.
+/// What the sensor asks the shell of the history of the closed specs.
 /// The bash reads it spec by spec, and what it reads next is named by the answer before: the
 /// commit that bounds a spec's changes, the merge that closes it, and the branch that merge
 /// brings in. No value read up front tells the shell what to read
@@ -273,33 +259,23 @@ pub struct LeftOut {
     pub fixups: BTreeSet<String>,
 }
 
-/// The changes the count leaves out from [`CLOSED_SPECS`] on, of the `changes` git lists for the
-/// range, `<anchor>..HEAD` or `HEAD`, asked of `history` as the bash asks git; none before, and
-/// none where the range holds no change, where the bash asks nothing.
+/// The changes the count leaves out, of the `changes` git lists for the range, `<anchor>..HEAD` or
+/// `HEAD`, asked of `history` as the bash asks git; none where the range holds no change, where the
+/// bash asks nothing.
 pub fn left_out(
-    release: Version,
     range: &str,
     changes: &[String],
     history: &mut dyn History,
 ) -> Result<LeftOut, Refusal> {
     let mut out = LeftOut::default();
-    if release < CLOSED_SPECS || changes.is_empty() {
+    if changes.is_empty() {
         return Ok(out);
     }
-    if release >= FIXUPS {
-        let log = history.log(&["--no-merges", "--format=%H %s"], range, &OUTSIDE_DOCS)?;
-        out.fixups = fixups(&log);
-    }
+    let log = history.log(&["--no-merges", "--format=%H %s"], range, &OUTSIDE_DOCS)?;
+    out.fixups = fixups(&log);
     let first_parent = history.rev_list(&["--first-parent"], "HEAD", &[])?;
-    let all_specs = if release >= OWN_CHANGES {
-        Some(spec_names(&history.log(
-            &["--format=", "--name-only"],
-            "HEAD",
-            &[SPEC_FILES],
-        )?))
-    } else {
-        None
-    };
+    let all_specs =
+        spec_names(&history.log(&["--format=", "--name-only"], "HEAD", &[SPEC_FILES])?);
     let closers = closers(&history.log(
         &["--diff-filter=D", "--format=%x01%H", "--name-only"],
         "HEAD",
@@ -346,13 +322,7 @@ pub fn left_out(
                 of_spec.extend(history.rev_list(&[], &format!("{merge}^1..{merge}"), &[])?);
             }
         }
-        of_spec.extend(closing_commits(
-            &closer,
-            bound,
-            &spec,
-            all_specs.as_deref(),
-            history,
-        )?);
+        of_spec.extend(closing_commits(&closer, bound, &spec, &all_specs, history)?);
         of_spec.extend(named_commits(&span, &spec, history)?);
         let mut n = 0;
         for commit in history.rev_list(&["--no-merges"], &span, &OUTSIDE_DOCS)? {
@@ -389,14 +359,14 @@ fn fixups(log: &[u8]) -> BTreeSet<String> {
 }
 
 /// The commits of the closing merge its spec takes: the innermost merge up to the bound whose range
-/// holds the closer, unless it merges a `feat/` branch, which carries topics of no spec too. From
-/// [`OWN_CHANGES`] on, `all` names every spec the history held, and the spec takes only the
-/// commits no other reading of the clause gives to another of them.
+/// holds the closer, unless it merges a `feat/` branch, which carries topics of no spec too. `all`
+/// names every spec the history held, and the spec takes only the commits no other reading of the
+/// clause gives to another of them.
 fn closing_commits(
     closer: &str,
     bound: &str,
     spec: &[u8],
-    all: Option<&[Vec<u8>]>,
+    all: &[Vec<u8>],
     history: &mut dyn History,
 ) -> Result<Vec<String>, Refusal> {
     let mut closing = None;
@@ -423,10 +393,7 @@ fn closing_commits(
         return Ok(Vec::new());
     }
     let brought_in = format!("{closing}^1..{closing}");
-    let others = match all {
-        Some(all) => elsewhere(&brought_in, spec, all, history)?,
-        None => HashSet::new(),
-    };
+    let others = elsewhere(&brought_in, spec, all, history)?;
     Ok(history
         .rev_list(&[], &brought_in, &[])?
         .into_iter()
@@ -1138,7 +1105,7 @@ mod tests {
     }
 
     #[test]
-    fn before_closed_specs_or_without_a_change_nothing_is_asked() {
+    fn without_a_change_nothing_is_asked() {
         struct Unasked;
         impl History for Unasked {
             fn rev_list(
@@ -1156,10 +1123,7 @@ mod tests {
                 unreachable!("asked")
             }
         }
-        let changes = ["c".to_owned()];
-        let before = left_out(Version(0, 12, 3), "HEAD", &changes, &mut Unasked).unwrap();
-        assert_eq!(before, LeftOut::default());
-        let none = left_out(CLOSED_SPECS, "HEAD", &[], &mut Unasked).unwrap();
+        let none = left_out("HEAD", &[], &mut Unasked).unwrap();
         assert_eq!(none, LeftOut::default());
     }
 
@@ -1176,7 +1140,10 @@ mod tests {
                 Ok(vec!["c".to_owned()])
             }
             fn log(&mut self, options: &[&str], _: &str, _: &[&str]) -> Result<Vec<u8>, Refusal> {
-                assert_eq!(options[0], "--diff-filter=D", "the closers are read first");
+                // The fixups and the names of the specs are read before the closers.
+                if options[0] != "--diff-filter=D" {
+                    return Ok(Vec::new());
+                }
                 Ok(b"\x01c\n\ndocs/plan/\xff/spec.md\n".to_vec())
             }
             fn is_ancestor(&mut self, _: &str, _: &str) -> Result<bool, Refusal> {
@@ -1184,7 +1151,7 @@ mod tests {
             }
         }
         let changes = ["c".to_owned()];
-        let refusal = left_out(CLOSED_SPECS, "HEAD", &changes, &mut Fake).unwrap_err();
+        let refusal = left_out("HEAD", &changes, &mut Fake).unwrap_err();
         assert_eq!(refusal.reason, "git");
     }
 

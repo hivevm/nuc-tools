@@ -1,11 +1,10 @@
-//! The rule `github/opens-no-issue` of the template's `scripts/host/github/check-github.sh`, from
-//! v0.13.1 on: while `TEMPLATE-SETUP.md` exists, no text file under `.github/` opens an issue on
-//! its own (NUC-template-learns-from-projects §4), in the forms of the template's
-//! `scripts/lib/issue.sh`, which `docs/opens-no-issue` reads in the scripts, hooks, and skills.
-//! After the setup the files are the project's, and the rule reads none. Before v0.13.1
-//! `docs/opens-no-issue` read the files under `.github/`, and this rule reports nothing.
+//! The rule `github/opens-no-issue` of the template's `scripts/host/github/check-github.sh`: while
+//! `TEMPLATE-SETUP.md` exists, no text file under `.github/` opens an issue on its own
+//! (NUC-template-learns-from-projects §4), in the forms of the template's `scripts/lib/issue.sh`,
+//! which `docs/opens-no-issue` reads in the scripts, hooks, and skills. After the setup the files
+//! are the project's, and the rule reads none.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::issue::{commands, opener};
 
@@ -19,10 +18,9 @@ pub const RULE: Rule = Rule {
               the issues endpoint through 'gh api', curl, or wget, the GraphQL mutation \
               createIssue, or a script or action that creates one. Only a human sends a finding \
               about the template, and no file of the template sends anything. A command continued \
-              over lines is read as one, and a comment line is not read. From template release \
-              v0.13.1 on; before, docs/opens-no-issue read these files.",
-    reads: &[Input::TextFiles, Input::SetupFile, Input::Release],
-    since: HOST_ADAPTERS,
+              over lines is read as one, and a comment line is not read.",
+    reads: &[Input::TextFiles, Input::SetupFile],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -33,7 +31,7 @@ fn is_read(path: &str) -> bool {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.setup_file || !inputs.carries_at_least(RULE.since) {
+    if !inputs.setup_file {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -57,7 +55,6 @@ mod tests {
     fn a_mutation_and_a_post_by_curl_end_in_their_keys() {
         let inputs = Inputs {
             setup_file: true,
-            release: Some(HOST_ADAPTERS),
             text_files: [
                 (".github/a.yml", "mutation { createIssue (input: {}) }\n"),
                 (
@@ -82,11 +79,10 @@ mod tests {
         );
     }
 
-    /// The file, line, and key of each finding on a tree of `release` with the files.
-    fn found(setup: bool, release: Option<crate::config::Version>) -> Vec<String> {
+    /// The file, line, and key of each finding on a tree with the files.
+    fn found(setup: bool) -> Vec<String> {
         let inputs = Inputs {
             setup_file: setup,
-            release,
             text_files: [
                 (".github/actions/send/action.yml", "runs:\n  steps:\n    - run: gh api repos/o/r/issues -f title=x\n"),
                 (".github/workflows/a.yml", "jobs:\n  a:\n    steps:\n      - uses: peter-evans/create-issue-from-file@v5\n"),
@@ -103,24 +99,17 @@ mod tests {
             .collect()
     }
 
-    /// An issue opener in a workflow and an action of the template, read while the setup runs from
-    /// v0.13.1 on, at the lines and with the keys the template's bash of v0.13.1 names; a file
-    /// outside `.github/` is `docs/opens-no-issue`'s, and a tree done with its setup or of v0.13.0
-    /// reports nothing.
-    /// Verifies: API-releases-decided-new-hooks-off
+    /// An issue opener in a workflow and an action of the template, read while the setup runs, at
+    /// the lines and with the keys the template's bash names; a file outside `.github/` is
+    /// `docs/opens-no-issue`'s, and a tree done with its setup reports nothing.
     #[test]
-    fn an_opener_under_github_fails_while_the_setup_runs_from_v0_13_1() {
+    fn an_opener_under_github_fails_while_the_setup_runs() {
         let want = [
             ".github/actions/send/action.yml:3 github/opens-no-issue:api",
             ".github/workflows/a.yml:4 github/opens-no-issue:script",
         ];
-        assert_eq!(found(true, Some(HOST_ADAPTERS)), want);
-        assert_eq!(found(true, None), want);
-        assert_eq!(found(false, Some(HOST_ADAPTERS)), Vec::<String>::new());
-        assert_eq!(
-            found(true, Some(crate::rules::CHECK_TABLES)),
-            Vec::<String>::new()
-        );
+        assert_eq!(found(true), want);
+        assert_eq!(found(false), Vec::<String>::new());
     }
 
     /// `.github` itself, where it is a file, is a path `git ls-files -- .github` lists, and the
@@ -129,7 +118,6 @@ mod tests {
     fn a_file_named_github_is_read_and_a_longer_name_is_not() {
         let inputs = Inputs {
             setup_file: true,
-            release: Some(HOST_ADAPTERS),
             text_files: [
                 (".github", "gh issue create\n"),
                 (".githubx", "gh issue create\n"),

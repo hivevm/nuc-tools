@@ -2,8 +2,8 @@
 //! the template's `scripts/drop-merged-branch.sh` of the tree's release does. It fetches `origin`,
 //! refuses unless the branch's head is one `origin/main` has, switches to `main`, takes up
 //! `origin/main` by a fast-forward, deletes the branch, and names the deletion of the remote's
-//! branch. Its standard output is the same on every release it decides, from v0.11.0 on. The core
-//! asks and acts through [`Repo`], which the shell answers with git, in the order the script asks
+//! branch. Its standard output is the same on every release it decides. The core asks
+//! and acts through [`Repo`], which the shell answers with git, in the order the script asks
 //! (ARCH-branch-cores-act-through-shell).
 
 use super::{Command, ENVIRONMENT, End, FILTER, Outcome, Refusal, SUBMODULE};

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Path, PathBuf};
 
 use super::git;
 use crate::adr;
@@ -20,39 +20,6 @@ use crate::rules;
 pub(super) struct Tree {
     pub(super) root: PathBuf,
     inside: PathBuf,
-}
-
-/// The path with each `.` dropped and each `..` taken by name, the step before it removed, as
-/// Win32 takes a path before it follows any link.
-fn lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for step in path.components() {
-        match step {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            _ => out.push(step),
-        }
-    }
-    out
-}
-
-/// The path without the verbatim prefix `canonicalize` gives a disk path on Windows, `\\?\C:\`,
-/// so that it compares with a path the caller names, `C:\`; any other path as it stands.
-fn plain(path: &Path) -> PathBuf {
-    let mut steps = path.components();
-    match steps.next() {
-        Some(Component::Prefix(prefix)) => match prefix.kind() {
-            Prefix::VerbatimDisk(disk) => {
-                let mut out = PathBuf::from(format!("{}:", char::from(disk)));
-                out.extend(steps);
-                out
-            }
-            _ => path.to_path_buf(),
-        },
-        _ => path.to_path_buf(),
-    }
 }
 
 impl Tree {
@@ -99,63 +66,6 @@ impl Tree {
             Ok(real) => Ok(real.is_file()),
             Err(_) => Ok(false),
         }
-    }
-
-    /// Whether `path` is named in the repository, to be read through the tree: the file it names
-    /// lies inside, or the way to it passes a symbolic link the repository carries, which the tree
-    /// then refuses where it leads outside. The way is taken step by step as the file system
-    /// takes it, each link one level at a time, its target's steps taken in its place, and `..`
-    /// from where the step before led, so that a path that leaves the repository by `..` is named
-    /// outside, and a link outside that leads to a link inside is seen. A step that does not
-    /// resolve ends the way, inside where it was to lie inside. Only links on the way are read,
-    /// never a file.
-    pub(super) fn names_inside(&self, path: &Path) -> bool {
-        // The bound of links on one way, as Linux bounds it before ELOOP.
-        const LINKS: usize = 40;
-        let inside = plain(&self.inside);
-        let steps = |path: &Path| -> Vec<PathBuf> {
-            let steps = path.components().rev();
-            steps.map(|step| PathBuf::from(step.as_os_str())).collect()
-        };
-        // Win32 takes `..` by name before it follows a link; Unix takes it where the link led.
-        let path = if cfg!(windows) {
-            lexical(path)
-        } else {
-            path.to_path_buf()
-        };
-        let mut pending = steps(&path);
-        let mut way = PathBuf::new();
-        let mut links = 0;
-        while let Some(step) = pending.pop() {
-            match step.components().next() {
-                None | Some(Component::CurDir) => {}
-                Some(Component::ParentDir) => {
-                    way.pop();
-                }
-                // A target's root replaces the way, keeping a disk on Windows, as `push` does.
-                Some(Component::Prefix(_)) => way = plain(&step),
-                Some(Component::RootDir) => way.push(&step),
-                Some(Component::Normal(_)) => {
-                    let next = way.join(&step);
-                    let is_inside = plain(&next).starts_with(&inside);
-                    match fs::symlink_metadata(&next) {
-                        Ok(meta) if meta.file_type().is_symlink() => {
-                            links += 1;
-                            if is_inside || links > LINKS {
-                                return is_inside;
-                            }
-                            match fs::read_link(&next) {
-                                Ok(target) => pending.extend(steps(&target)),
-                                Err(_) => return false,
-                            }
-                        }
-                        Ok(_) => way = next,
-                        Err(_) => return is_inside,
-                    }
-                }
-            }
-        }
-        way.starts_with(&inside)
     }
 
     /// The text of a file `nuc` itself reads, which must be UTF-8.
@@ -418,8 +328,7 @@ impl Tree {
     /// lists unquoted under `core.quotePath=false`, is read by its bytes and keyed by its text with
     /// each such byte replaced; those keys come back as well, since a finding cannot name them as
     /// the bash does. A Markdown file of such a path is not decided: its links and attributes are
-    /// found from its path. A path `left_out` names is no text file, as a pinned file is none from
-    /// template release v0.12.0 on.
+    /// found from its path. A path `left_out` names is no text file, as a pinned file is none.
     pub(super) fn read_text_files(&self, left_out: &BTreeSet<String>) -> Result<TextFiles, String> {
         let mut text = TextFiles::default();
         for raw in self.listed(Listing::Lines, Files::TrackedAndNew)? {
@@ -664,21 +573,18 @@ impl Tree {
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
-    /// tracked or new and not ignored that is a sensor, with `host` a host's too, and is a file,
+    /// tracked or new and not ignored that is a sensor, a host's among them, and is a file,
     /// as `-f` finds it, with whether its self-test is a file; and whether `docs/adr/` holds the
     /// ADR that decides the checks. A sensor's path that is no UTF-8 and a file is not decided,
     /// since a finding could not name it.
-    pub(super) fn read_sensors(
-        &self,
-        host: bool,
-    ) -> Result<rules::traceability_sensor_tests::Sensors, String> {
+    pub(super) fn read_sensors(&self) -> Result<rules::traceability_sensor_tests::Sensors, String> {
         use crate::host::self_test;
         use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, is_sensor};
         let mut sensors = Vec::new();
         for raw in self.listed(Listing::Nul, Files::TrackedAndNew)? {
             // A byte that is no UTF-8 reads as U+FFFD, which is neither a `/` nor part of the
             // words the path is matched by.
-            if !is_sensor(&String::from_utf8_lossy(&raw), host)
+            if !is_sensor(&String::from_utf8_lossy(&raw))
                 || !path_of(&self.root, &raw).is_some_and(|full| full.is_file())
             {
                 continue;
@@ -734,7 +640,6 @@ impl Tree {
         &self,
         text_files: &BTreeMap<String, Vec<u8>>,
         adr: &adr::Dir,
-        fences: &[markdown::Fences],
     ) -> Result<BTreeMap<String, rules::docs_links::Resolved>, String> {
         let inactive = adr::named_inactive_paths(adr);
         let read = text_files
@@ -742,10 +647,7 @@ impl Tree {
             .filter(|(file, _)| file.ends_with(".md") && !inactive.contains(file.as_str()));
         let mut resolved: BTreeMap<String, rules::docs_links::Resolved> = BTreeMap::new();
         for (file, text) in read {
-            let targets = fences
-                .iter()
-                .flat_map(|&f| markdown::relative_targets(file, text, markdown::PLACEHOLDER, f));
-            for target in targets {
+            for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
                 let Some(path) = target.path else { continue };
                 let named = target.target.split(|&b| b == b'#').next().unwrap_or(&[]);
                 if std::str::from_utf8(named).is_err() {
@@ -1081,12 +983,9 @@ impl Tree {
     }
 
     /// The files of check 9: `checks.yml`, `check-all.sh`, the workflows as the bash's globs
-    /// list them, and the scripts as `find -type f` lists them; with `host`, the scripts of each
-    /// host's subdirectory of `scripts/` as `host_scripts` reads them.
-    pub(super) fn read_check_lists(
-        &self,
-        host: bool,
-    ) -> Result<crate::check_lists::CheckLists, String> {
+    /// list them, and the scripts as `find -type f` lists them; and the scripts of each host's
+    /// subdirectory of `scripts/` as `host_scripts` reads them.
+    pub(super) fn read_check_lists(&self) -> Result<crate::check_lists::CheckLists, String> {
         let file = |path: &str| -> Result<Option<Vec<u8>>, String> {
             let full = self.root.join(path);
             if full.is_file() {
@@ -1125,33 +1024,26 @@ impl Tree {
                 lists.scripts.push(name);
             }
         }
-        if host {
-            // Every name: one the loop does not run is held too. The header decides only for such a
-            // name and a sensor's.
-            lists.hosts = self.host_scripts(&|_| true, &|name| {
-                !crate::host::named(name) || crate::host::is_sensor(name)
-            })?;
-        }
+        // Every name: one the loop does not run is held too. The header decides only for such a
+        // name and a sensor's.
+        lists.hosts = self.host_scripts(&|_| true, &|name| {
+            !crate::host::named(name) || crate::host::is_sensor(name)
+        })?;
         Ok(lists)
     }
 
     /// What `docs/check-tables` reads, as the bash's `check_check_tables` finds it: the checks of
-    /// `scripts/` and, with `host`, of each subdirectory of `scripts/host/`, which `find` reaches
+    /// `scripts/` and of each subdirectory of `scripts/host/`, which `find` reaches
     /// without following a link. Of each check `check-*.sh` but the runner that is a file, a link
     /// followed, and whose text holds a rule key: the tables under the directory's `fixtures/` its
     /// glob lists, and the self-test where it has a table of its own. A self-test with a NUL byte,
     /// which `grep -v` reads as binary, is not decided.
-    pub(super) fn read_check_tables(
-        &self,
-        host: bool,
-    ) -> Result<rules::docs_check_tables::Checks, String> {
+    pub(super) fn read_check_tables(&self) -> Result<rules::docs_check_tables::Checks, String> {
         use rules::docs_check_tables::{
             Checks, ChecksDir, Keyed, RUNNER, SCRIPTS, is_keyed, own_tables,
         };
         let mut dirs = vec![SCRIPTS.to_owned()];
-        if host {
-            dirs.extend(self.host_dirs_found()?);
-        }
+        dirs.extend(self.host_dirs_found()?);
         let mut checks = Checks::default();
         for dir in dirs {
             // Sorted without `.sh`, as the bash's `sed | LC_ALL=C sort` sorts them, so that
@@ -1577,23 +1469,5 @@ impl Tree {
                 .join("/"),
             _ => real.display().to_string(),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_path_taken_by_name_drops_each_dot_and_the_step_before_each_dot_dot() {
-        let taken = lexical(Path::new("/out/missing/../../repo/./linkdir/h.md"));
-        assert_eq!(taken, Path::new("/repo/linkdir/h.md"));
-        assert_eq!(lexical(Path::new("/../a")), Path::new("/a"));
-        assert_eq!(lexical(Path::new("./a/../b")), Path::new("b"));
-    }
-
-    #[test]
-    fn a_path_without_a_verbatim_prefix_stands_as_it_is() {
-        assert_eq!(plain(Path::new("/repo/a")), Path::new("/repo/a"));
     }
 }

@@ -18,9 +18,9 @@ pub const RULE: Rule = Rule {
     explain: "In a tree with .devcontainer/ and .vscode/, .vscode/settings.json pins the container-management \
               extension to the host side: '\"ms-azuretools.vscode-containers\": [\"ui\"]' inside \
               the 'remote.extensionKind' object. Without it the extension runs in the container \
-              and asks for the host's socket. From template release v0.14.0 on, the file is an \
+              and asks for the host's socket. The file is an \
               object of JSON with comments, every string and bracket closed by its own kind.",
-    reads: &[Input::Devcontainer, Input::VscodeSettings, Input::Release],
+    reads: &[Input::Devcontainer, Input::VscodeSettings],
     since: EARLIEST,
     check,
 };
@@ -171,8 +171,6 @@ mod tests {
               \u{a7}4) [unreadable]"
             ]
         );
-        tree.release = Some(crate::config::Version(0, 13, 3));
-        assert_eq!(keys(&tree), [UNPINNED]);
     }
 
     #[test]

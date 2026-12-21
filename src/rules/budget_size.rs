@@ -1,7 +1,6 @@
-//! The rule `budget/size` of the template's `scripts/check-budget.sh` from v0.13.1 on: each item
-//! of the rule text that a line of `scripts/budget.txt` names has the count of words the line
-//! records, as `wc -w` counts them before v0.14.0 and by bytes from it on, the count read as bash's
-//! arithmetic reads it. A tree of an earlier release has no such check.
+//! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
+//! that a line of `scripts/budget.txt` names has the count of words the line records, counted by
+//! bytes, the count read as bash's arithmetic reads it.
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, LIST, Line, item, lines, words};
@@ -16,11 +15,10 @@ pub const RULE: Rule = Rule {
               the count of words the line records: AGENTS.md, each skill under .agents/skills/ \
               with all its Markdown files together, and the Decision and Enforcement of each NUC- \
               ADR without their headings. A word is a run of bytes between ASCII white \
-              space; before v0.14.0 it is what wc -w of GNU coreutils 9.5 or later counts under \
-              LC_ALL=C, the byte 0xA0 a delimiter as a no-break space. A rise \
+              space. A rise \
               waits for the human to accept it, and a cut lowers its line in the change that \
-              makes it, so the rule text grows only on purpose. From template release v0.13.1 on.",
-    reads: &[Input::Budget, Input::Release],
+              makes it, so the rule text grows only on purpose.",
+    reads: &[Input::Budget],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,
     check,
@@ -37,9 +35,6 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE.since) {
-        return Outcome::default();
-    }
     let budget = &inputs.budget;
     let Some(list) = &budget.list else {
         return Outcome::default();
@@ -55,7 +50,7 @@ fn check(inputs: &Inputs) -> Outcome {
         let Some((name, text)) = item(budget, name) else {
             continue;
         };
-        let got = match words(inputs, name, text) {
+        let got = match words(name, text) {
             Ok(got) => got,
             Err(refusal) => {
                 return Outcome {
@@ -97,9 +92,8 @@ fn check(inputs: &Inputs) -> Outcome {
 mod tests {
     use super::*;
     use crate::budget::Budget;
-    use crate::config::Version;
 
-    fn inputs(list: &str, items: &[(&str, &str)], release: Option<Version>) -> Inputs {
+    fn inputs(list: &str, items: &[(&str, &str)]) -> Inputs {
         Inputs {
             budget: Budget {
                 list: Some(list.as_bytes().to_vec()),
@@ -108,7 +102,6 @@ mod tests {
                     .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
                     .collect(),
             },
-            release,
             ..Inputs::default()
         }
     }
@@ -135,7 +128,7 @@ mod tests {
         ];
         let list = "3 AGENTS.md\n4 .agents/skills/a/\n3 docs/adr/NUC-x.md\n9 docs/adr/NUC-z.md\n";
         assert_eq!(
-            keys(&inputs(list, &items, None)),
+            keys(&inputs(list, &items)),
             [
                 format!(
                     ".agents/skills/a/ over 5 words over its line of 4 — a rise is the human's to \
@@ -148,13 +141,12 @@ mod tests {
             ]
         );
         assert_eq!(
-            keys(&inputs("4 AGENTS.md\n", &items, None)),
+            keys(&inputs("4 AGENTS.md\n", &items)),
             [
                 "AGENTS.md under 3 words under its line of 4 — record the cut: lower the line in \
                  scripts/budget.txt to 3"
             ]
         );
-        assert!(keys(&inputs("9 AGENTS.md\n", &items, Some(Version(0, 13, 0)))).is_empty());
     }
 
     #[test]
@@ -162,11 +154,10 @@ mod tests {
         let items = [("AGENTS.md", "a b c d e f g h i j")];
         // 012 is octal 10, 08 makes both tests false, and 2^64 + 10 wraps to 10.
         let list = "012 AGENTS.md\n08 AGENTS.md\n18446744073709551626 AGENTS.md\n";
-        assert!(keys(&inputs(list, &items, None)).is_empty());
+        assert!(keys(&inputs(list, &items)).is_empty());
         let over = keys(&inputs(
             "011 AGENTS.md\n18446744073709551616 AGENTS.md\n",
             &items,
-            None,
         ));
         assert_eq!(over.len(), 2);
         assert!(over[0].contains("10 words over its line of 011 "));
@@ -174,20 +165,9 @@ mod tests {
     }
 
     #[test]
-    fn a_no_break_space_parts_words_up_to_v0_13_3_and_is_part_of_one_from_v0_14_0() {
-        assert_eq!(
-            keys(&inputs(
-                "1 AGENTS.md\n",
-                &[("AGENTS.md", "a\u{a0}b voilàx")],
-                Some(Version(0, 13, 1))
-            )),
-            [format!(
-                "AGENTS.md over 4 words over its line of 1 — a rise is the human's to accept: \
-                 raise the line in scripts/budget.txt and name it in the hand-off ({ADR})"
-            )]
-        );
+    fn a_no_break_space_is_part_of_a_word() {
         let items = [("AGENTS.md", "a\u{a0}b voilàx")];
-        let newest = inputs("2 AGENTS.md\n", &items, Some(Version(0, 14, 0)));
+        let newest = inputs("2 AGENTS.md\n", &items);
         assert!(keys(&newest).is_empty());
     }
 }

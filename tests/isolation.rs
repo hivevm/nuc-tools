@@ -59,8 +59,22 @@ enum Input {
     Update,
 }
 
-/// The checkout as it is built: on `main`, pushed.
+/// The checkout as it is built: on `main`, pushed, on a tree of v0.14.2, where `nuc check` reads
+/// the bait and reports on it.
 fn on_main(_: &Bait) {}
+
+/// The checkout on `main`, the hooks the tree pins out of every filter, so that `nuc check`, which
+/// hashes them, reads the bait and reports on it.
+fn hooks_unfiltered(bait: &Bait) {
+    let attributes = std::fs::read_to_string(bait.checkout.root().join(".gitattributes"))
+        .expect("the attributes read");
+    bait.checkout
+        .write(
+            ".gitattributes",
+            &format!("{attributes}.githooks/** -filter\n"),
+        )
+        .commit("the hooks unfiltered");
+}
 
 /// Nothing changed after the bait is set.
 fn untouched(_: &Bait) {}
@@ -107,7 +121,6 @@ fn on_branch(bait: &Bait) {
         "AGENTS.md",
         "# Agent Guide\n\n- The human decides.\n- The session should read it.\n",
     );
-    fixture.write("h.md", "Reviewed at: main\n");
 }
 
 /// `feat/work` pushed, and `origin`'s `main` merging it by a merge commit made in a second clone,
@@ -183,23 +196,26 @@ fn claimable(bait: &Bait) {
     bait.git(&["push", "-q", "origin", "main"]);
 }
 
-/// The files of v0.9.0 of a template taken up on a branch of its own, both tags of the template
-/// fetched: the state `nuc upgrade` takes v0.10.0 up in.
+/// The files of v0.14.2 of a template taken up on a branch of its own, both tags of the template
+/// fetched: the state `nuc upgrade` takes v0.15.0 up in.
 fn upgradable(bait: &Bait) {
     use support::upgrade::{fetch_release, two_releases};
     let template = two_releases();
     bait.checkout
-        .write("README.md", "# Project\n\n- **Template release:** v0.9.0\n")
-        .write("AGENTS.md", "# Agents v0.9.0\n")
-        .write("docs/adr/NUC.blobs", "blobs v0.9.0\n")
+        .write(
+            "README.md",
+            "# Project\n\n- **Template release:** v0.14.2\n",
+        )
+        .write("AGENTS.md", "# Agents v0.14.2\n")
+        .write("docs/adr/NUC.blobs", "blobs v0.14.2\n")
         .write("docs/adr/NUC-kept.md", "# NUC-kept\n")
-        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.9.0\n")
+        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.14.2\n")
         .write("docs/adr/NUC-gone.md", "# NUC-gone\n")
-        .write("scripts/check-docs.sh", "echo v0.9.0\n")
-        .commit("Take up v0.9.0");
+        .write("scripts/check-docs.sh", "echo v0.14.2\n")
+        .commit("Take up v0.14.2");
     bait.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&bait.checkout, &template, "v0.9.0");
-    fetch_release(&bait.checkout, &template, "v0.10.0");
+    fetch_release(&bait.checkout, &template, "v0.14.2");
+    fetch_release(&bait.checkout, &template, "v0.15.0");
 }
 
 /// [`on_branch`] on a tree of the release given, from which a sensor reports.
@@ -211,25 +227,9 @@ fn on_release(bait: &Bait, release: &str) {
     );
 }
 
-/// The checkout on `main`, on a tree of v0.11.0, before the hooks are checked: `nuc check` reads
-/// the bait and reports on it.
-fn on_v0_11_0(bait: &Bait) {
-    bait.checkout
-        .write(
-            "README.md",
-            "# Fixture\n\n- **Template release:** v0.11.0\n\nRun `$(sh canary.sh)` first.\n",
-        )
-        .commit("v0.11.0");
-}
-
-/// [`on_release`] v0.13.1, from which work-measures and release-notes report.
-fn on_v0_13_1(bait: &Bait) {
-    on_release(bait, "v0.13.1");
-}
-
-/// [`on_release`] v0.13.2, from which rule-load reports.
-fn on_v0_13_2(bait: &Bait) {
-    on_release(bait, "v0.13.2");
+/// [`on_release`] v0.14.2, from which every sensor reports.
+fn on_floor(bait: &Bait) {
+    on_release(bait, "v0.14.2");
 }
 
 /// [`diverged`], and `origin/main` adds a directory `d/` where the branch adds a file `d`: the
@@ -277,15 +277,15 @@ fn renamed(bait: &Bait) {
     bait.git(&["switch", "-q", "feat/work"]);
 }
 
-/// [`on_v0_13_2`] with the template's binding ADRs sensor of v0.13.2 and the libraries it sources,
+/// [`on_floor`] with the template's binding ADRs sensor of v0.14.2 and the libraries it sources,
 /// which rule-load compares by their blobs before it reports, outside the tree's filter.
 fn rule_load_tree(bait: &Bait) {
-    on_v0_13_2(bait);
+    on_floor(bait);
     assert!(
         support::gate::template_script(
             &bait.checkout,
             "scripts/sensor-binding-adrs.sh",
-            nuc::config::Version(0, 13, 2)
+            nuc::config::Version(0, 14, 2)
         ),
         "carried"
     );
@@ -395,8 +395,9 @@ const TICKET: &str = "docs/plan/s/01-first.md";
 /// Every command of `nuc`, each with the arguments and the git state that reach its git calls. A
 /// row that spares bait shows what the command does past the refusal the full bait meets.
 const ROWS: &[Row] = &[
-    // `nuc check` refuses a hook of the tree under a filter, whatever its command; on a tree before
-    // the hooks are checked, it reads the bait and reports on it.
+    // `nuc check` refuses a hook of the tree under a filter, whatever its command; with the hooks
+    // out of the tree's filter and no attributes outside the tree, it reads the bait and reports
+    // on it.
     row(
         &["check"],
         on_main,
@@ -411,14 +412,20 @@ const ROWS: &[Row] = &[
             "\n.claude/skills/evil: ",
         ],
         after: notes_changed,
-        ..row(&["check"], on_v0_11_0, &[], 1, "\ndocs/wide.md:")
+        ..row(
+            &["check"],
+            hooks_unfiltered,
+            &["attributes"],
+            1,
+            "\ndocs/wide.md:",
+        )
     },
     // An environment that names a driver, which `nuc`'s git would not see: not decided.
     Row {
         environment: true,
         ..row(
             &["check"],
-            on_v0_11_0,
+            on_main,
             &[],
             2,
             "filter.envfilter.clean: configured by GIT_CONFIG_PARAMETERS, XDG_CONFIG_HOME in the \
@@ -427,8 +434,8 @@ const ROWS: &[Row] = &[
     },
     row(
         &["check", "--format", "json"],
-        on_v0_11_0,
-        &[],
+        hooks_unfiltered,
+        &["attributes"],
         1,
         "\"docs/wide.md\"",
     ),
@@ -558,7 +565,7 @@ const ROWS: &[Row] = &[
         on_branch,
         WORKING_TREE,
         0,
-        "..working tree): 6 path(s) changed",
+        "..working tree): 5 path(s) changed",
     ),
     row(
         &["sense", "plain-rules", "main"],
@@ -610,20 +617,13 @@ const ROWS: &[Row] = &[
     ),
     row(
         &["sense", "release-notes"],
-        on_v0_13_1,
+        on_floor,
         &[],
         0,
         "Release notes sensor: no tag v* is reachable",
     ),
     row(
-        &[
-            "sense",
-            "review-binding",
-            "--hand-off",
-            "h.md",
-            "main",
-            "feat/work",
-        ],
+        &["sense", "review-binding", "main", "feat/work"],
         on_branch,
         &[],
         0,
@@ -645,7 +645,7 @@ const ROWS: &[Row] = &[
     ),
     row(
         &["sense", "rule-load"],
-        on_v0_13_2,
+        on_floor,
         &[],
         2,
         "[sense/rule-load:blob]",
@@ -673,7 +673,7 @@ const ROWS: &[Row] = &[
     ),
     row(
         &["sense", "work-measures"],
-        on_v0_13_1,
+        on_floor,
         &[],
         0,
         "Work measures sensor: no merge on main",
@@ -913,14 +913,14 @@ const ROWS: &[Row] = &[
         "fatal: 'baz' does not appear to be a git repository",
     ),
     row(
-        &["upgrade", "v0.10.0"],
+        &["upgrade", "v0.15.0"],
         upgradable,
         &[],
         2,
         "[upgrade/run:changed]",
     ),
     row(
-        &["upgrade", "v0.10.0"],
+        &["upgrade", "v0.15.0"],
         upgradable,
         &["submodule", "attributes"],
         1,
@@ -929,7 +929,7 @@ const ROWS: &[Row] = &[
     Row {
         environment: true,
         ..row(
-            &["upgrade", "v0.10.0"],
+            &["upgrade", "v0.15.0"],
             upgradable,
             &["submodule", "attributes"],
             2,
@@ -1404,8 +1404,8 @@ fn the_network_blocked_changes_nothing() {
         .collect();
     assert_eq!(devices, ["lo"], "the namespace has a network device");
     let bait = Bait::new("isolation-offline");
-    on_v0_11_0(&bait);
-    bait.arm(&[]);
+    hooks_unfiltered(&bait);
+    bait.arm(&["attributes"]);
     let fixture = &bait.checkout;
     let online = fixture.nuc(&["check"]);
     let blocked = offline(fixture, &["check"]);
@@ -1421,7 +1421,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-8
+/// Verifies: API-upgrade-from-v0-14-2, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1429,15 +1429,15 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     let template = two_releases();
     let outside = support::Fixture::new("upgrade-outside");
     outside.write("adr/keep.md", "outside\n");
-    let readme = "# Project\n\n- **Template release:** v0.9.0\n";
+    let readme = "# Project\n\n- **Template release:** v0.14.2\n";
     let project = support::Fixture::project("upgrade-link", UPGRADE_TOML, readme);
     project.write(".gitignore", "/docs\n").commit("Ignore docs");
     std::os::unix::fs::symlink(outside.root(), project.root().join("docs")).expect("linked");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.9.0");
-    fetch_release(&project, &template, "v0.10.0");
+    fetch_release(&project, &template, "v0.14.2");
+    fetch_release(&project, &template, "v0.15.0");
     let before = support::snapshot(outside.root());
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
     assert!(
         stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1448,11 +1448,11 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-8
+/// Verifies: API-upgrade-from-v0-14-2, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
-    // Trees git would not build from a working tree: v0.10.0 with an entry `<name>/config`, where a
+    // Trees git would not build from a working tree: v0.15.0 with an entry `<name>/config`, where a
     // file system reads the name as `.git` or a way out of the tree.
     for name in [".git", "GIT~1", "..", "a\\b"] {
         let template = two_releases();
@@ -1464,23 +1464,23 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
             &["mktree"],
             format!("100644 blob {}\tconfig\n", blob.trim()).as_bytes(),
         ));
-        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.10.0^{tree}"]));
+        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.15.0^{tree}"]));
         listing.push_str(&format!("040000 tree {}\t{name}\n", inner.trim()));
         let tree = support::stdout(&template.git_with_input(&["mktree"], listing.as_bytes()));
         let commit = support::stdout(&template.git(&[
             "commit-tree",
             tree.trim(),
             "-p",
-            "v0.10.0^{commit}",
+            "v0.15.0^{commit}",
             "-m",
-            "v0.10.1",
+            "v0.15.1",
         ]));
-        template.git(&["tag", "-a", "-m", "NUC v0.10.1", "v0.10.1", commit.trim()]);
+        template.git(&["tag", "-a", "-m", "NUC v0.15.1", "v0.15.1", commit.trim()]);
         let project = derived(&template);
-        fetch_release(&project, &template, "v0.10.1");
+        fetch_release(&project, &template, "v0.15.1");
         let config = std::fs::read(project.root().join(".git/config")).expect("read");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.10.1"]);
+        let output = project.nuc(&["upgrade", "v0.15.1"]);
         assert_eq!(output.status.code(), Some(2), "{name}: {}", stderr(&output));
         assert!(
             stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1495,7 +1495,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-8
+/// Verifies: API-upgrade-from-v0-14-2, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1503,23 +1503,23 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     let template = two_releases();
     let project = derived(&template);
     let outside = support::Fixture::new("upgrade-hard-link");
-    outside.write("agents.md", "# Agents v0.9.0\n");
+    outside.write("agents.md", "# Agents v0.14.2\n");
     let agents = project.root().join("AGENTS.md");
     std::fs::remove_file(&agents).expect("removed");
     std::fs::hard_link(outside.root().join("agents.md"), &agents).expect("linked");
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(outside.root().join("agents.md")).expect("read"),
-        "# Agents v0.9.0\n"
+        "# Agents v0.14.2\n"
     );
     assert_eq!(
         std::fs::read_to_string(&agents).expect("read"),
-        "# Agents v0.10.0\n"
+        "# Agents v0.15.0\n"
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-9
+/// Verifies: API-upgrade-from-v0-14-2, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1551,7 +1551,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
             "'core.hooksPath'='/nonexistent-decoy-hooks'",
         ),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.10.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.15.0"]);
     let after = support::snapshot(decoy.root());
     assert!(
         after == before,
@@ -1561,11 +1561,11 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-        "# Agents v0.10.0\n"
+        "# Agents v0.15.0\n"
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-10
+/// Verifies: API-upgrade-from-v0-14-2, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1587,7 +1587,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
         ("GH_TOKEN", TOKEN),
         ("NUC_TOKEN", TOKEN),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.10.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.15.0"]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
         stdout(&output).contains("scripts/check-docs.sh"),
@@ -1614,7 +1614,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-12
+/// Verifies: API-upgrade-from-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1623,7 +1623,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     // Read, either would let the take-up go on: a README naming the release the project carries,
     // a nuc.toml asking for a nuc newer than this one.
     outside
-        .write("README.md", "- **Template release:** v0.9.0\n")
+        .write("README.md", "- **Template release:** v0.14.2\n")
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
     for path in ["README.md", "nuc.toml"] {
         let template = two_releases();
@@ -1633,7 +1633,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
             .expect("linked");
         project.commit("Link out");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.10.0"]);
+        let output = project.nuc(&["upgrade", "v0.15.0"]);
         assert_eq!(output.status.code(), Some(2), "{path}: {}", stderr(&output));
         assert!(
             stderr(&output).contains(path),
@@ -1648,13 +1648,13 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
         assert_eq!(stdout(&project.git(&["status", "--porcelain"])), status);
         assert_eq!(
             std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-            "# Agents v0.9.0\n",
+            "# Agents v0.14.2\n",
             "{path}"
         );
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, Q-11
+/// Verifies: API-upgrade-from-v0-14-2, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
@@ -1667,8 +1667,8 @@ fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
             .write("scripts/check-docs.sh", "echo the project's\n")
             .commit("Own check");
     }
-    let with = online.nuc(&["upgrade", "v0.10.0"]);
-    let without = offline(&blocked, &["upgrade", "v0.10.0"]);
+    let with = online.nuc(&["upgrade", "v0.15.0"]);
+    let without = offline(&blocked, &["upgrade", "v0.15.0"]);
     assert_eq!(with.status.code(), Some(1), "{}", stderr(&with));
     assert_eq!(
         without.status.code(),

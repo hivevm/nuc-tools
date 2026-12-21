@@ -6,7 +6,7 @@
 use super::Sensor;
 use crate::bash;
 
-/// The sensor, which reports alike on every release from v0.11.0 on.
+/// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "backlog",
     since: crate::rules::EARLIEST,

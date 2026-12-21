@@ -309,7 +309,7 @@ pub fn wc_words(text: &[u8]) -> u64 {
     words
 }
 
-/// The words of the bytes as `scripts/check-budget.sh` counts them from v0.14.0 on, by bytes
+/// The words of the bytes as `scripts/check-budget.sh` counts them, by bytes
 /// itself: each run of bytes between the bytes of the space class of POSIX.
 pub fn byte_words(text: &[u8]) -> u64 {
     text.split(|&b| is_space(b))

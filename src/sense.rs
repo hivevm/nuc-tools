@@ -24,8 +24,8 @@ use crate::placement::{self, Placed};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
-/// (API-releases-decided-new-hooks-off §5), or a later one where the bash before it needs more than
-/// git (API-sensors-ported-while-git-only); the releases after v0.11.0 from which it reports as
+/// (API-releases-from-v0-14-2 §5), or a later one where the bash before it needs more than
+/// git (API-sensors-ported-while-git-only); the releases after v0.14.2 from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
 /// template's trees, a later first release among them; and the reasons of its refusals, each the
 /// end of a key `sense/<name>:<reason>`.
@@ -82,7 +82,7 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 }
 
 /// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
-/// the sensor's first release, the earliest `nuc` decides (API-releases-decided-new-hooks-off §5)
+/// the sensor's first release, the earliest `nuc` decides (API-releases-from-v0-14-2 §5)
 /// or the one from which its bash needs only git (API-sensors-ported-while-git-only).
 pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
     let since = sensor.since;
@@ -113,7 +113,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
 /// `rule-load` among them.
-/// `nuc gate` runs a sensor in-process only where it does (API-gate-reads-closed-runner-forms §4);
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-forms-v0-14-2 §4);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
@@ -127,8 +127,7 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
             positional(rest, 2).is_some()
         }
         "binding-adrs" => binding_adrs::parse(args).is_some(),
-        // A hand-off without a value names no file, which `nuc sense` always refuses.
-        "review-binding" => review_binding::parse(args).is_some_and(|a| a.hand_off != Some("")),
+        "review-binding" => review_binding::parse(args).is_some(),
         "tests-kept" => positional(args, 2).is_some(),
         "release-notes" => release_notes::parse(args).is_some(),
         "backlog" | "plan-frontier" | "revision-due" | "rule-load" | "work-measures" => {
@@ -210,19 +209,16 @@ mod tests {
     }
 
     #[test]
-    fn a_release_before_v0_11_0_is_refused_and_none_reads_as_the_newest() {
+    fn a_release_before_the_floor_is_refused_and_none_reads_as_the_newest() {
         let sensor = &revision_due::SENSOR;
         let newest = placement::newest();
+        let earliest = crate::rules::EARLIEST;
         assert_eq!(release(sensor, &Placed::NoLine), Ok(newest));
         assert_eq!(release(sensor, &Placed::Unreleased), Ok(newest));
-        assert_eq!(
-            release(sensor, &Placed::At(Version(0, 11, 0))),
-            Ok(Version(0, 11, 0))
-        );
-        // Every sensor refuses below the earliest release `nuc` decides, and one that needs more
-        // than git before a later release below that one.
+        assert_eq!(release(sensor, &Placed::At(earliest)), Ok(earliest));
+        // Every sensor refuses below the earliest release `nuc` decides.
         for sensor in ALL {
-            let refusal = release(sensor, &Placed::Before(Version(0, 10, 0))).unwrap_err();
+            let refusal = release(sensor, &Placed::Before(Version(0, 14, 1))).unwrap_err();
             assert_eq!(refusal.reason, RELEASE);
             let refusal = refusal.to_string();
             assert!(
@@ -235,15 +231,6 @@ mod tests {
             );
             assert_eq!(release(sensor, &Placed::At(sensor.since)), Ok(sensor.since));
         }
-        for sensor in [&work_measures::SENSOR, &release_notes::SENSOR] {
-            let before = Placed::At(Version(0, 13, 0));
-            assert_eq!(release(sensor, &before).unwrap_err().reason, RELEASE);
-        }
-        let before = Placed::At(Version(0, 13, 1));
-        assert_eq!(
-            release(&rule_load::SENSOR, &before).unwrap_err().reason,
-            RELEASE
-        );
     }
 
     /// A sensor reports from the earliest release `nuc` decides, or from a later one at which its

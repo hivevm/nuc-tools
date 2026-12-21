@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-by-blob-toml-optional). Every function here is
+//! working tree once no refusal stands (API-upgrade-from-v0-14-2). Every function here is
 //! pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,7 +47,7 @@ pub const FILE: Rule = Rule {
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it lists each other path for the \
               maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-by-blob-toml-optional).",
+              (API-upgrade-from-v0-14-2).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -59,7 +59,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-by-blob-toml-optional).",
+              (API-upgrade-from-v0-14-2).",
 };
 
 /// A take-up past a release whose notes were not read.
@@ -70,7 +70,7 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-by-blob-toml-optional).",
+              the maintainer reads each (API-upgrade-from-v0-14-2).",
 };
 
 /// Every rule of `nuc upgrade`.
@@ -84,8 +84,9 @@ pub const RUN_REASONS: &[&str] = &[
     "usage", "main", "changed", "release", "old", "order", "ref", "version", "path", "write",
 ];
 
-/// The earliest release a take-up starts from: before it, a project still has numbered ADRs.
-pub const EARLIEST: Version = Version(0, 9, 0);
+/// The earliest release a take-up starts from, the earliest `nuc` decides
+/// (API-upgrade-from-v0-14-2): a project before it takes up v0.14.2 with `nuc` 0.8.0 first.
+pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The rule of that ID, if `nuc upgrade` has it.
 pub fn find(id: &str) -> Option<&'static Rule> {
@@ -131,7 +132,7 @@ pub fn parse_tag(text: &str) -> Option<Version> {
 
 /// The old release, the one the README's Template release line names, and the new one, the
 /// argument; refused where the line names none, `unreleased`, or a fork, where the old release is
-/// before v0.9.0, and where the new one is no tag above the old.
+/// before [`EARLIEST`], and where the new one is no tag above the old.
 pub fn releases(readme: &str, argument: &str) -> Result<(Version, Version), Refusal> {
     let old = match docs_template_release::carried(readme) {
         Some(Carried::Release(old)) if !docs_base_blobs::forked(readme) => old,
@@ -163,9 +164,10 @@ pub fn releases(readme: &str, argument: &str) -> Result<(Version, Version), Refu
         return Err(Refusal::new(
             "old",
             format!(
-                "the project carries {}, before {}: it takes up a v0.9 release first, with the \
-                 normalize skill that release ships, which migrates its numbered ADRs",
+                "the project carries {}, before {}, the earliest nuc takes up from: it takes up {} \
+                 first with nuc 0.8.0",
                 tag(old),
+                tag(EARLIEST),
                 tag(EARLIEST)
             ),
         ));
@@ -820,13 +822,13 @@ mod tests {
             .collect()
     }
 
-    const README: &str = "# P\n\n- **Template release:** v0.12.0 — the release of NUC.\n";
+    const README: &str = "# P\n\n- **Template release:** v0.14.2 — the release of NUC.\n";
 
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
-            releases(README, "v0.12.1"),
-            Ok((Version(0, 12, 0), Version(0, 12, 1)))
+            releases(README, "v0.15.0"),
+            Ok((Version(0, 14, 2), Version(0, 15, 0)))
         );
     }
 
@@ -835,25 +837,32 @@ mod tests {
         for readme in [
             "# P\n",
             "- **Template release:** unreleased\n",
-            "- **Template release:** v0.12.0, forked\n",
+            "- **Template release:** v0.14.2, forked\n",
         ] {
-            assert_eq!(releases(readme, "v0.12.1").unwrap_err().reason, "release");
+            assert_eq!(releases(readme, "v0.15.0").unwrap_err().reason, "release");
         }
     }
 
+    /// Verifies: API-upgrade-from-v0-14-2
     #[test]
-    fn a_release_before_v0_9_0_is_refused() {
-        let readme = "- **Template release:** v0.8.1\n";
-        assert_eq!(releases(readme, "v0.12.1").unwrap_err().reason, "old");
-        let readme = "- **Template release:** v0.9.0\n";
-        assert!(releases(readme, "v0.12.1").is_ok());
+    fn a_release_before_v0_14_2_is_refused() {
+        let readme = "- **Template release:** v0.14.1\n";
+        let refusal = releases(readme, "v0.15.0").unwrap_err();
+        assert_eq!(refusal.reason, "old");
+        assert_eq!(
+            refusal.message,
+            "the project carries v0.14.1, before v0.14.2, the earliest nuc takes up from: it \
+             takes up v0.14.2 first with nuc 0.8.0"
+        );
+        let readme = "- **Template release:** v0.14.2\n";
+        assert!(releases(readme, "v0.15.0").is_ok());
     }
 
     #[test]
     fn the_new_release_is_a_tag_above_the_old() {
-        assert_eq!(releases(README, "v0.12.0").unwrap_err().reason, "order");
-        assert_eq!(releases(README, "v0.11.9").unwrap_err().reason, "order");
-        for argument in ["0.12.1", "v0.12", "v0.012.1", "v0.12.1-rc1", "main"] {
+        assert_eq!(releases(README, "v0.14.2").unwrap_err().reason, "order");
+        assert_eq!(releases(README, "v0.14.1").unwrap_err().reason, "order");
+        for argument in ["0.15.0", "v0.15", "v0.015.0", "v0.15.0-rc1", "main"] {
             assert_eq!(
                 releases(README, argument).unwrap_err().reason,
                 "usage",

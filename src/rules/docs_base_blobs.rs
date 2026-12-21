@@ -1,4 +1,4 @@
-//! The check `docs/base-blobs` of the template's `scripts/check-docs.sh` from v0.9.0 on: each
+//! The check `docs/base-blobs` of the template's `scripts/check-docs.sh`: each
 //! `NUC-` ADR and `AGENTS.md`, the fixed base, is the blob its line of `docs/adr/NUC.blobs` names,
 //! and the list names no other file (NUC-base-is-fixed §2).
 

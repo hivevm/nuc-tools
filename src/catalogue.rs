@@ -1,4 +1,4 @@
-//! The catalogue of the template's blobs (API-gate-reads-closed-runner-forms §3, §4): the blob of
+//! The catalogue of the template's blobs (API-gate-forms-v0-14-2 §3, §4): the blob of
 //! each script `nuc gate` runs in-process, and of each library such a script sources or runs by
 //! bash, at each template release `nuc` decides, and the blob of the host loop's library. `nuc
 //! gate` and the rule-load sensor of `nuc sense` hold a tree's scripts to it
@@ -13,12 +13,12 @@ use crate::config::Version;
 pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
 
 /// The blob of each script `nuc gate` runs in-process, and of each library under `scripts/lib/`
-/// such a script sources, at each template release from v0.11.0 to the newest `nuc` knows
-/// (API-gate-reads-closed-runner-forms §4):
+/// such a script sources, at each template release from v0.14.2 to the newest `nuc` knows
+/// (API-gate-forms-v0-14-2 §4):
 /// `<release> <blob> <file> [<library>...]` a line, each named
 /// as in the template's `scripts/`; after the file, the libraries the template's file of that
 /// release sources, and the scripts it runs by bash, which count as its libraries
-/// (API-gate-reads-closed-runner-forms §4). The blob of `lib/host.sh` stands in [`HOST_BLOBS`]
+/// (API-gate-forms-v0-14-2 §4). The blob of `lib/host.sh` stands in [`HOST_BLOBS`]
 /// alone. `scripts/check-parity.sh` holds each to the template's tag.
 pub const BLOBS: &str = include_str!("gate.blobs");
 
@@ -147,7 +147,7 @@ pub fn newest() -> Version {
 }
 
 /// The blob of `scripts/lib/host.sh` of each template release whose runner has the host loop
-/// (API-gate-reads-closed-runner-forms §3): `<release> <blob> lib/host.sh` a line, in the form of
+/// (API-gate-forms-v0-14-2 §3): `<release> <blob> lib/host.sh` a line, in the form of
 /// [`BLOBS`]. It is a list of its own beside `gate.blobs`, whose releases are those `nuc gate` runs
 /// a script in-process at, and the one place its blob stands: [`TEMPLATE`] reads it after
 /// `gate.blobs` for the scripts that source it. `scripts/check-parity.sh` holds each line to the

@@ -137,16 +137,9 @@ impl Repo for Fake {
     }
 }
 
-/// The run on the fake as the script of v0.13.0, the last that names `gh pr ready`, a refusal of
-/// `nuc`'s own as the error, and the steps it took.
-fn ready(fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    ready_as(fake, Version(0, 13, 0))
-}
-
-/// The run on the fake as the script of `release`, a refusal of `nuc`'s own as the error, and the
-/// steps it took.
-fn ready_as(mut fake: Fake, release: Version) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let outcome = run(&mut fake, release);
+/// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
+fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
+    let outcome = run(&mut fake);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -189,7 +182,7 @@ fn a_branch_never_pushed_is_rebased_and_pushed_with_its_upstream() {
             REBASED,
             &format!(
                 "ready-for-main: ready. Next, on instruction: {REVIEW}git push -u origin \
-                 feat/work, then gh pr ready."
+                 feat/work, then mark the pull request ready for review on the host."
             ),
         ]))
     );
@@ -208,70 +201,41 @@ fn a_pushed_branch_is_pushed_plainly_or_with_lease() {
             Ok(done(&[
                 REBASED,
                 &format!(
-                    "ready-for-main: ready. Next, on instruction: {REVIEW}{push}, then gh pr \
-                     ready."
+                    "ready-for-main: ready. Next, on instruction: {REVIEW}{push}, then mark \
+                     the pull request ready for review on the host."
                 ),
             ]))
         );
     }
 }
 
-/// The last line names the step that marks the pull request ready as the script of the tree's
-/// release words it: `gh pr ready` up to v0.13.0, the host's step from v0.13.1 on, as
-/// `scripts/ready-for-main.sh` of each release prints it.
+/// The last line names the host's step that marks the pull request ready, as
+/// `scripts/ready-for-main.sh` prints it.
 #[test]
-fn the_last_line_names_the_step_of_the_trees_release() {
-    let host = "mark the pull request ready for review on the host";
-    for (release, mark) in [
-        (Version(0, 11, 0), "gh pr ready"),
-        (Version(0, 13, 0), "gh pr ready"),
-        (Version(0, 13, 1), host),
-        (Version(0, 13, 2), host),
-    ] {
-        for contains in [false, true] {
-            let (outcome, _) = ready_as(
-                Fake {
-                    contains,
-                    upstream: Some(true),
-                    ..Fake::default()
-                },
-                release,
-            );
-            let review = if contains { "" } else { REVIEW };
-            let first = if contains {
-                "ready-for-main: feat/work already contains origin/main."
-            } else {
-                REBASED
-            };
-            assert_eq!(
-                outcome,
-                Ok(done(&[
-                    first,
-                    &format!(
-                        "ready-for-main: ready. Next, on instruction: {review}git push, then {mark}."
-                    ),
-                ])),
-                "v{release}"
-            );
-        }
+fn the_last_line_names_the_host_s_step() {
+    for contains in [false, true] {
+        let (outcome, _) = ready(Fake {
+            contains,
+            upstream: Some(true),
+            ..Fake::default()
+        });
+        let review = if contains { "" } else { REVIEW };
+        let first = if contains {
+            "ready-for-main: feat/work already contains origin/main."
+        } else {
+            REBASED
+        };
+        assert_eq!(
+            outcome,
+            Ok(done(&[
+                first,
+                &format!(
+                    "ready-for-main: ready. Next, on instruction: {review}git push, then mark the \
+                     pull request ready for review on the host."
+                ),
+            ]))
+        );
     }
-}
-
-#[test]
-fn a_branch_that_contains_origin_main_is_not_rebased() {
-    let (outcome, steps) = ready(Fake {
-        contains: true,
-        upstream: Some(true),
-        ..Fake::default()
-    });
-    assert_eq!(
-        outcome,
-        Ok(done(&[
-            "ready-for-main: feat/work already contains origin/main.",
-            "ready-for-main: ready. Next, on instruction: git push, then gh pr ready.",
-        ]))
-    );
-    assert_eq!(steps, ["fetch"]);
 }
 
 #[test]

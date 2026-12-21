@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-corpus-from-v0-11 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-corpus-v0-14-2 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-while-git-only
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-reads-closed-runner-forms OPS-parity-and-platforms-run-apart
+# Verifies: API-gate-forms-v0-14-2 OPS-parity-and-platforms-run-apart
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -27,9 +27,13 @@
 # malformed corpus fail, and so do a tree whose check-traceability.sh fails without a finding while
 # its check-docs.sh passes and a tree without check-traceability.sh. A comparison case reads the
 # outputs of both scripts as one. The floor cases refuse a tree whose release line names a release
-# before v0.11.0, a pre-release, 'unreleased', or none, read as check 14 reads it, and compare
-# v0.11.0 and a later one. The variant cases fail a variant that does not apply to one tree, one
-# that does not make its rule fire beyond the tree's own findings, a ported rule without one, a path
+# before v0.14.2, a pre-release, 'unreleased', or none, read as check 14 reads it, and compare
+# v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
+# with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
+# refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
+# without the entry (TEST-parity-corpus-v0-14-2). The variant cases fail a variant that does not
+# apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
+# rule without one, a path
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
 # malformed or unmapped row; a 'chomp' applies and is compared, does not apply to a file without a
 # last newline, and takes '-' alone; a 'chmod' applies and is compared, does not apply to a mode
@@ -111,11 +115,11 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
-# of the replay name their own (API-upgrade-by-blob-toml-optional).
+# of the replay name their own (API-upgrade-from-v0-14-2).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
-# cases of the gate scenarios name their own (API-gate-reads-closed-runner-forms).
+# cases of the gate scenarios name their own (API-gate-forms-v0-14-2).
 echo '# None.' > "$work/gates-empty.tsv"
 export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
@@ -619,6 +623,17 @@ for nuc in st-nuc st-nuc-other st-nuc-one st-nuc-reports; do
 done
 expect fail "a refusal on a tree whose scripts are the newest's is a difference" "the standard output differs" \
   own_refusal "$work/st-own-old" "$work/st-nuc-refuses"
+# A tree at the newest tree's release whose library is another: nuc is to refuse there too.
+cp -R "$work/st-own-changed" "$work/st-own-named"
+printf '# T\n\n- **Template release:** v0.13.2\n' > "$work/st-own-named/README.md"
+expect pass "a tree at the newest release with another library is one nuc refuses" "" \
+  own_refusal "$work/st-own-named" "$work/st-nuc-refuses"
+expect fail "any other answer of nuc there is a difference" "without the refusal" \
+  own_refusal "$work/st-own-named" "$work/st-nuc"
+# A sensor that reads no scripts by their blobs is compared on such a tree, never refused.
+printf '#!/usr/bin/env bash\necho new\n' > "$work/st-own-named/scripts/sensor-x.sh"
+expect pass "another sensor of a tree at the newest release with another library is compared" "" \
+  tree_rows "$work/st-own-newest" "$work/st-own-named"
 # A tree whose host adapter holds the sensor, as scripts/host/github/ holds the action references
 # sensor from v0.13.1 on, is compared with it there.
 mkdir -p "$work/st-host/scripts/host/github"
@@ -754,7 +769,7 @@ expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
 
 # --- cases: the gate scenarios ------------------------------------------------------------
 
-# nuc gate against the runner (API-gate-reads-closed-runner-forms §11):
+# nuc gate against the runner (API-gate-forms-v0-14-2 §11):
 # the results of one run of each
 # compared through '--gate-compare', by the labels of the runner's list.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -810,7 +825,7 @@ expect pass "a sensor that fails on both sides agrees, its exit not compared" ""
 expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
   gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
 
-# The host loop of the runners of v0.13.1 on (API-gate-reads-closed-runner-forms §3): in its
+# The host loop of the runners of v0.13.1 on (API-gate-forms-v0-14-2 §3): in its
 # place, a check for each script host_scripts of the library beside the runner lists under the
 # root above it, labelled '<host>: <name>.sh'. The library is a stand-in that lists the template's
 # way: each test-, check-, and sensor-*.sh of a host's directory, but a sensor whose header says
@@ -853,26 +868,18 @@ expect fail "a host's script nuc gate drops is a difference" \
 expect fail "a sensor whose header says it runs on instruction is no check of the list" \
   "nuc gate shows a check the list lacks: sensor: h: sensor-h.sh (0 s)" gate_pair "$GHR" "$GH_PASSES" 0 \
   "$(gate_says gh-sensor 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh (1 s) — passed' 'sensor: h: sensor-h.sh (0 s) — head' '' 'All checks passed.')" 0
-# The skip of changed mode is read only in the words of the runner of the tree's release, by the
-# README at the root above the runner: those from v0.13.2 on where it names none, or such a one;
-# those of v0.13.1 and before, with '; CI runs it', where it names such a release.
-GH_SKIP_NOTE="$(gate_says gh-skips-v13-2 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')"
+# The skip of changed mode is read only in the words of the runners from v0.14.2 on, whatever
+# release the README names; those of the runners before v0.13.2, with '; CI runs it', are a
+# difference.
+GH_SKIP_NOTE="$(gate_says gh-skips-note 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main' '' 'All checks passed.')"
 GH_SKIP_ECHO="$(gate_says gh-skips 'ok: A (1 s) — fine' 'ok: h: check-h.sh (1 s) — fine' 'ok: h: test-check-h.sh — skipped — neither it nor its inputs changed against main; CI runs it' '' 'All checks passed.')"
-for readme in "" "- **Template release:** v0.13.2"; do
+for readme in "" "- **Template release:** v0.14.2" "- **Template release:** v0.13.1"; do
   [[ -z "$readme" ]] || printf '# Fixture\n\n%s\n' "$readme" > "$gh_root/README.md"
-  expect pass "the skip of changed mode in the words of v0.13.2 is a skip on a tree of ${readme:-no release}" "" \
+  expect pass "the skip of changed mode in the words of v0.14.2 is a skip on a tree of ${readme:-no release}" "" \
     gate_pair "$GHR" "$GH_SKIP_NOTE" 0 "$GH_SKIP_NOTE" 0
   expect fail "the skip of changed mode in the words of v0.13.1 is a difference on a tree of ${readme:-no release}" \
     "'h: test-check-h.sh': the runner skipped, nuc gate skipped it in changed mode in the words of another release's runner" \
     gate_pair "$GHR" "$GH_SKIP_NOTE" 0 "$GH_SKIP_ECHO" 0
-done
-for release in v0.11.0 v0.13.1; do
-  printf '# Fixture\n\n- **Template release:** %s\n' "$release" > "$gh_root/README.md"
-  expect pass "the skip of changed mode in the words of v0.13.1 is a skip on a tree of $release" "" \
-    gate_pair "$GHR" "$GH_SKIP_ECHO" 0 "$GH_SKIP_ECHO" 0
-  expect fail "the skip of changed mode in the words of v0.13.2 is a difference on a tree of $release" \
-    "'h: test-check-h.sh': the runner skipped, nuc gate skipped it in changed mode in the words of another release's runner" \
-    gate_pair "$GHR" "$GH_SKIP_ECHO" 0 "$GH_SKIP_NOTE" 0
 done
 rm -f "$gh_root/README.md"
 # A loop one of whose four lines is not the template's, here by a blank after it, is no run line,
@@ -999,10 +1006,10 @@ TRACE_PASSES='echo "Traceability check passed (0 accepted ADRs, 0 criteria, 0 ci
 # source_repo <name> [README line] [traceability] — a repository whose check-docs.sh reports the
 # missing release line as check 14 does whenever the README lacks a line
 # '- **Template release:** v…', printed as its path; its commit is in $work/src-<name>.commit. The
-# README carries the line given, by default one naming v0.11.0. Its check-traceability.sh runs the
+# README carries the line given, by default one naming v0.14.2. Its check-traceability.sh runs the
 # shell code given, by default a pass; 'none' leaves the script out.
 source_repo() {
-  local dir="$work/src-$1" line="${2:-- **Template release:** v0.11.0}"
+  local dir="$work/src-$1" line="${2:-- **Template release:** v0.14.2}"
   local trace="${3:-$TRACE_PASSES}"
   mkdir -p "$dir/scripts"
   [[ "$trace" == none ]] || printf '%s\n' '#!/usr/bin/env bash' "$trace" > "$dir/scripts/check-traceability.sh"
@@ -1155,7 +1162,7 @@ expect fail "a line of check-hooks.sh is read as a finding" "bash message the ta
 expect fail "a check-hooks.sh that fails without a finding fails the harness" "check-hooks.sh exited 1 without a finding" \
   run "$(hooked hooks-silent 'exit 1')" "$(reactive_nuc)"
 
-# check-devcontainer.sh of a tree that has it, every release from v0.11.0 on: its '  - ' lines are
+# check-devcontainer.sh of a tree that has it: its '  - ' lines are
 # findings, and it fails only with one; its finding maps to the rule by its row, the wording of
 # each release compared.
 # devcontained <name> <script body> — a source repository whose check-devcontainer.sh runs the
@@ -1185,7 +1192,7 @@ expect fail "a finding of devcontainer/lock worded as another release is a diffe
   compare "$(bash_out devcontainer-old "$OLD_LOCK")" 1 \
   "$(raw_nuc_out devcontainer-old ".devcontainer/devcontainer-lock.json: devcontainer/lock: $LOCK_TEXT (NUC-container-hides-host-daemon §3) [devcontainer/lock:absent]")" 1
 
-# check-budget.sh of a tree that has it, from v0.13.1 on: its '  - ' lines are findings, and it
+# check-budget.sh of a tree that has it: its '  - ' lines are findings, and it
 # fails only with one; its findings map to budget/list with their line and to budget/size.
 # budgeted <name> <script body> — a source repository whose check-budget.sh runs the body.
 budgeted() {
@@ -1215,9 +1222,8 @@ expect fail "a finding of budget/list on another line is a difference" "only bas
   compare "$(bash_out budget-line "scripts/budget.txt:4: $GONE_TEXT [budget/list:gone]")" 1 \
   "$(raw_nuc_out budget-line "scripts/budget.txt:5: budget/list: $GONE_TEXT [budget/list:gone]")" 1
 
-# check-boundary.sh of a tree that has it, from v0.13.1 on: its '  - ' lines are findings, and it
-# fails only with one; its findings map to boundary/core with their line, the call worded as
-# v0.13.1 or as v0.13.2 words it, and compared with nuc's wording.
+# check-boundary.sh of a tree that has it: its '  - ' lines are findings, and it fails only with
+# one; its findings map to boundary/core with their line, and are compared with nuc's wording.
 # bounded <name> <script body> — a source repository whose check-boundary.sh runs the body.
 bounded() {
   local src name="$1"
@@ -1231,8 +1237,8 @@ bounded() {
 # The ADR the messages cite is the template's, spelled apart so that this file cites none.
 HOST_ADR="$(printf '%s-host-is-an-adapter §5' NUC)"
 HOST_TEXT="the call belongs in the host's subdirectory of scripts/host/ ($HOST_ADR)"
-CLI_TEXT="calls gh, the host's CLI — a core script needs git and bash only; $HOST_TEXT"
-CLI_NEW_TEXT="calls gh, the host's CLI — a core script needs no host; $HOST_TEXT"
+CLI_TEXT="calls gh, the host's CLI — a core script needs no host; $HOST_TEXT"
+CLI_OTHER_TEXT="calls gh, the host's CLI — a core script needs git and bash only; $HOST_TEXT"
 ADAPTER_TEXT="names the adapter's directory .github/ — a core script reads no file of the host; the reading belongs in the host's subdirectory of scripts/host/ ($HOST_ADR)"
 CLI_FINDING="scripts/lib/x.sh:2: $CLI_TEXT [boundary/core:cli]"
 expect pass "a check-boundary.sh that passes adds no finding" "" \
@@ -1241,12 +1247,12 @@ expect fail "a line of check-boundary.sh is read as a finding" "bash message the
   run "$(bounded boundary-finding "printf 'Boundary check FAILED:\n  - %s\n' $(printf %q "$CLI_FINDING") >&2; exit 1")" "$(reactive_nuc)"
 expect fail "a check-boundary.sh that fails without a finding fails the harness" "check-boundary.sh exited 1 without a finding" \
   run "$(bounded boundary-silent 'exit 1')" "$(reactive_nuc)"
-expect pass "a finding of boundary/core:cli of v0.13.2 maps to the rule with its line" "" \
-  compare "$(bash_out boundary-cli "scripts/lib/x.sh:2: $CLI_NEW_TEXT [boundary/core:cli]")" 1 \
-  "$(raw_nuc_out boundary-cli "scripts/lib/x.sh:2: boundary/core: $CLI_NEW_TEXT [boundary/core:cli]")" 1
-expect fail "a finding of boundary/core:cli worded as another release is a difference" "only bash reports: boundary/core scripts/lib/x.sh 2" \
-  compare "$(bash_out boundary-old "scripts/lib/x.sh:2: $CLI_NEW_TEXT [boundary/core:cli]")" 1 \
-  "$(raw_nuc_out boundary-old "scripts/lib/x.sh:2: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
+expect pass "a finding of boundary/core:cli maps to the rule with its line" "" \
+  compare "$(bash_out boundary-cli "scripts/lib/x.sh:2: $CLI_TEXT [boundary/core:cli]")" 1 \
+  "$(raw_nuc_out boundary-cli "scripts/lib/x.sh:2: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
+expect fail "a finding of boundary/core:cli worded otherwise is a difference" "only bash reports: boundary/core scripts/lib/x.sh 2" \
+  compare "$(bash_out boundary-old "scripts/lib/x.sh:2: $CLI_TEXT [boundary/core:cli]")" 1 \
+  "$(raw_nuc_out boundary-old "scripts/lib/x.sh:2: boundary/core: $CLI_OTHER_TEXT [boundary/core:cli]")" 1
 expect pass "a finding of boundary/core:adapter maps to the rule with its line" "" \
   compare "$(bash_out boundary-adapter "scripts/x.sh:3: $ADAPTER_TEXT [boundary/core:adapter]")" 1 \
   "$(raw_nuc_out boundary-adapter "scripts/x.sh:3: boundary/core: $ADAPTER_TEXT [boundary/core:adapter]")" 1
@@ -1254,10 +1260,9 @@ expect fail "a finding of boundary/core on another line is a difference" "only b
   compare "$(bash_out boundary-line "$CLI_FINDING")" 1 \
   "$(raw_nuc_out boundary-line "scripts/lib/x.sh:3: boundary/core: $CLI_TEXT [boundary/core:cli]")" 1
 
-# check-github.sh of the GitHub adapter, from v0.13.1 on, of a tree that has it: its '  - ' lines
-# are findings, and it fails only with one. A message it words as the documentation check worded
-# it before v0.13.1 maps to the rule its key names, and is a difference where nuc reports it under
-# the other.
+# check-github.sh of the GitHub adapter, of a tree that has it: its '  - ' lines are findings, and
+# it fails only with one. A message it words as the documentation check words it maps to the rule
+# its key names, and is a difference where nuc reports it under the other.
 # adapted <name> <script body> — a source repository whose check-github.sh runs the body.
 adapted() {
   local src name="$1"
@@ -1297,7 +1302,7 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
     "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
   "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-tables-alone): a tree of the template,
+# The pins of the copied fixture tables (TEST-template-tables-v0-14-2): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
@@ -1387,7 +1392,7 @@ printf 'v9.9.9 %s host/gh/check-run.sh\n' "$(git -C "$src" rev-parse v9.9.9:scri
 expect pass "a pin of a host's table the template's tag bears out" "" pinned "$work/blobs-host" "$tables"
 expect fail "a pin of a host's table the template's tag does not bear out" \
   "h.txt is not the blob v9.9.9 holds at scripts/host/gh/fixtures/h.txt" pinned "$work/blobs-host-other" "$tables"
-# The pins of the tables of the scripts nuc gate passes (API-gate-reads-closed-runner-forms), read
+# The pins of the tables of the scripts nuc gate passes (API-gate-forms-v0-14-2), read
 # from the same tag at scripts/fixtures/.
 # passed <blobs> <corpus> — the harness on the corpus, the pins of those tables those of the file.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -1396,7 +1401,7 @@ expect pass "a pin of a table of a script nuc gate passes that the template's ta
   passed "$work/blobs-good" "$tables"
 expect fail "a pin of a table of a script nuc gate passes that the template's tag does not bear out" \
   "t.txt is not the blob v9.9.9 holds at scripts/fixtures/t.txt" passed "$work/blobs-other" "$tables"
-# The pins of the scripts nuc gate runs in-process (API-gate-reads-closed-runner-forms),
+# The pins of the scripts nuc gate runs in-process (API-gate-forms-v0-14-2),
 # read from the
 # same tag at scripts/.
 printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
@@ -1446,7 +1451,7 @@ pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
 # A script that runs another by bash counts it beside the libraries it sources
-# (API-gate-reads-closed-runner-forms §4).
+# (API-gate-forms-v0-14-2 §4).
 { pin_of runner.sh lib/a.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
   > "$work/gate-runs"
 expect pass "a script whose line names the library it sources and the script it runs by bash" "" \
@@ -1481,7 +1486,7 @@ for i in $(seq 1 13); do
     "runner-odd-$i.sh of v9.9.9 has a line that runs bash the harness cannot read" \
     gated "$work/gate-runs-odd-$i" "$tables"
 done
-# The pins of the library of the host loop nuc gate reads (API-gate-reads-closed-runner-forms),
+# The pins of the library of the host loop nuc gate reads (API-gate-forms-v0-14-2),
 # read from the same tag at scripts/.
 # shellcheck disable=SC2317,SC2329 # run through expect
 host_pinned() { PARITY_GATE_HOST_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
@@ -1577,7 +1582,7 @@ run_shard() {
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
-# ones that run no scenario included (API-gate-reads-closed-runner-forms).
+# ones that run no scenario included (API-gate-forms-v0-14-2).
 printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
@@ -1809,26 +1814,26 @@ expect fail "a key the corpus does not have is refused" "a 40-hex commit" run "$
 # --- cases: the release floor -------------------------------------------------------------
 
 n=0
-for line in "- **Template release:** v0.10.0" "- **Template release:** unreleased" \
-            "- **Template release:** v0.11.0-rc.1" "- **Template release:** unreleased (next after v0.11.0)" \
+for line in "- **Template release:** v0.14.1" "- **Template release:** unreleased" \
+            "- **Template release:** v0.14.2-rc.1" "- **Template release:** unreleased (next after v0.14.2)" \
             "Created from the template."; do
   n=$((n + 1))
   source_repo "floor-$n" "$line" > /dev/null
-  expect fail "a tree whose release line reads '$line' is refused" "not v0.11.0 or later" \
+  expect fail "a tree whose release line reads '$line' is refused" "not v0.14.2 or later" \
     run "$(corpus "$work/floor-$n.toml" "floor-$n")" "$(reactive_nuc)"
 done
 
-source_repo floor "- **Template release:** v0.11.0" > /dev/null
-expect pass "a tree of v0.11.0, the floor, is compared" "" \
+source_repo floor "- **Template release:** v0.14.2" > /dev/null
+expect pass "a tree of v0.14.2, the floor, is compared" "" \
   run "$(corpus "$work/floor.toml" floor)" "$(reactive_nuc)"
 
-source_repo later "- **Template release:** v0.12.0." > /dev/null
+source_repo later "- **Template release:** v0.15.0." > /dev/null
 expect pass "a tree of a later release, ending a sentence, is compared" "" \
   run "$(corpus "$work/later.toml" later)" "$(reactive_nuc)"
 
 # --- cases: variants ----------------------------------------------------------------------
 
-source_repo other "- **Template release:** v0.11.0" > /dev/null
+source_repo other "- **Template release:** v0.14.2" > /dev/null
 printf 'Other\n' >> "$work/src-other/README.md"
 git -C "$work/src-other" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam other
 git -C "$work/src-other" rev-parse HEAD > "$work/src-other.commit"
@@ -1852,7 +1857,7 @@ expect fail "a variant of a file the tree lacks fails" "variant gone — its edi
 v="$(variants "$work/v-silent.tsv" $'silent\tdocs/template-release\tREADME.md\tsed\ts/Fixture/Changed/')"
 expect fail "a variant that does not make its rule fire fails" "does not make its rule fire" run "$c" "$(reactive_nuc)" "$v"
 
-source_repo broken "- **Template release:** v0.11.0" > /dev/null
+source_repo broken "- **Template release:** v0.14.2" > /dev/null
 printf '%s\n' '#!/usr/bin/env bash' \
   "printf 'Documentation checks FAILED:\\n\\n  - %s\\n\\n1 problem(s) found.\\n' \"$MISSING\"" 'exit 1' \
   > "$work/src-broken/scripts/check-docs.sh"
@@ -2028,16 +2033,16 @@ run_releases() {
     --cache "$work/cache" --nuc "$(reactive_nuc)" --variants "$DEFAULT"
 }
 
-template_repo tpl-old v0.11.0 ': one'
-template_repo tpl-new v0.12.0 ': two'
-template_repo tpl-same v0.12.0 ': one'
+template_repo tpl-old v0.14.2 ': one'
+template_repo tpl-new v0.15.0 ': two'
+template_repo tpl-same v0.15.0 ': one'
 changed="$(corpus "$work/tpl-changed.toml" tpl-new tpl-old)"
 expect pass "a change the table lists, at the later of two trees of the template, passes" "" \
-  run_releases "$changed" "$(releases "$work/r-listed.tsv" v0.12.0)"
+  run_releases "$changed" "$(releases "$work/r-listed.tsv" v0.15.0)"
 expect pass "a row with the releases its reason covers and the reason is read for its first four fields" "" \
-  run_releases "$changed" "$(releases "$work/r-reasoned.tsv" $'v0.12.0\tv0.12.0\tthe reason')"
+  run_releases "$changed" "$(releases "$work/r-reasoned.tsv" $'v0.15.0\tv0.15.0\tthe reason')"
 expect fail "a change the table does not list fails and names the rule" \
-  "docs/template-release — its bash check changed at v0.12.0 across the template's trees of the corpus" \
+  "docs/template-release — its bash check changed at v0.15.0 across the template's trees of the corpus" \
   run_releases "$changed" "$(releases "$work/r-unlisted.tsv" -)"
 # The releases are compared in the last shard alone, which has every tree of the template.
 # run_releases_shard <shard> <corpus> <table> — run_releases on one shard.
@@ -2049,10 +2054,10 @@ run_releases_shard() {
 expect pass "a shard but the last compares no releases" "" \
   run_releases_shard 1/2 "$changed" "$(releases "$work/r-unlisted-1.tsv" -)"
 expect fail "the last shard compares the releases of every tree of the template" \
-  "docs/template-release — its bash check changed at v0.12.0" \
+  "docs/template-release — its bash check changed at v0.15.0" \
   run_releases_shard 2/2 "$changed" "$(releases "$work/r-unlisted-2.tsv" -)"
 expect fail "a change the table lists that the trees do not show fails" "changed at - across" \
-  run_releases "$(corpus "$work/tpl-same.toml" tpl-old tpl-same)" "$(releases "$work/r-phantom.tsv" v0.12.0)"
+  run_releases "$(corpus "$work/tpl-same.toml" tpl-old tpl-same)" "$(releases "$work/r-phantom.tsv" v0.15.0)"
 stub="$work/src-tpl-same/scripts/check-docs.sh"
 sed 's/^# The function of check 14\.$/# Check 14, reworded./' "$stub" > "$stub.tmp" && cat "$stub.tmp" > "$stub" && rm "$stub.tmp"
 git -C "$work/src-tpl-same" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam reworded
@@ -2060,7 +2065,7 @@ git -C "$work/src-tpl-same" rev-parse HEAD > "$work/src-tpl-same.commit"
 expect pass "a change of its comments alone is no change" "" \
   run_releases "$(corpus "$work/tpl-reworded.toml" tpl-old tpl-same)" "$(releases "$work/r-reworded.tsv" -)"
 # The head of a function may end in a comment that names its check.
-source_repo tpl-headed "- **Template release:** v0.12.0" > /dev/null
+source_repo tpl-headed "- **Template release:** v0.15.0" > /dev/null
 printf '# Setup\n' > "$work/src-tpl-headed/TEMPLATE-SETUP.md"
 printf '%s\n' 'check_template_release() {  # check 14' '  : one' '}' >> "$work/src-tpl-headed/scripts/check-docs.sh"
 git -C "$work/src-tpl-headed" add -A
@@ -2068,24 +2073,24 @@ git -C "$work/src-tpl-headed" -c user.name=F -c user.email=f@example.invalid -c 
 git -C "$work/src-tpl-headed" rev-parse HEAD > "$work/src-tpl-headed.commit"
 expect pass "a comment after the head of a function is no change" "" \
   run_releases "$(corpus "$work/tpl-headed.toml" tpl-old tpl-headed)" "$(releases "$work/r-headed.tsv" -)"
-source_repo tpl-headed-two "- **Template release:** v0.12.0" > /dev/null
+source_repo tpl-headed-two "- **Template release:** v0.15.0" > /dev/null
 printf '# Setup\n' > "$work/src-tpl-headed-two/TEMPLATE-SETUP.md"
 printf '%s\n' 'check_template_release() {  # check 14' '  : two' '}' >> "$work/src-tpl-headed-two/scripts/check-docs.sh"
 git -C "$work/src-tpl-headed-two" add -A
 git -C "$work/src-tpl-headed-two" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qm headed
 git -C "$work/src-tpl-headed-two" rev-parse HEAD > "$work/src-tpl-headed-two.commit"
-expect fail "the body after a commented head is compared" "changed at v0.12.0 across" \
+expect fail "the body after a commented head is compared" "changed at v0.15.0 across" \
   run_releases "$(corpus "$work/tpl-headed-two.toml" tpl-old tpl-headed-two)" "$(releases "$work/r-headed-two.tsv" -)"
 expect pass "a corpus with one tree of the template compares nothing" "" \
-  run_releases "$(corpus "$work/tpl-one.toml" tpl-old)" "$(releases "$work/r-one.tsv" v0.12.0)"
-source_repo tpl-bare "- **Template release:** v0.12.0" > /dev/null
+  run_releases "$(corpus "$work/tpl-one.toml" tpl-old)" "$(releases "$work/r-one.tsv" v0.15.0)"
+source_repo tpl-bare "- **Template release:** v0.15.0" > /dev/null
 printf '# Setup\n' > "$work/src-tpl-bare/TEMPLATE-SETUP.md"
 git -C "$work/src-tpl-bare" add -A
 git -C "$work/src-tpl-bare" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qm bare
 git -C "$work/src-tpl-bare" rev-parse HEAD > "$work/src-tpl-bare.commit"
 expect pass "a tree of the template without the function has no such check, a change at its release" "" \
-  run_releases "$(corpus "$work/tpl-bare.toml" tpl-old tpl-bare)" "$(releases "$work/r-bare.tsv" v0.12.0)"
-expect fail "a check gone at a release the table does not list fails" "changed at v0.12.0 across" \
+  run_releases "$(corpus "$work/tpl-bare.toml" tpl-old tpl-bare)" "$(releases "$work/r-bare.tsv" v0.15.0)"
+expect fail "a check gone at a release the table does not list fails" "changed at v0.15.0 across" \
   run_releases "$(corpus "$work/tpl-bare.toml" tpl-old tpl-bare)" "$(releases "$work/r-bare-unlisted.tsv" -)"
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_nowhere\t-\n' > "$work/r-nowhere.tsv"
 expect fail "a function no tree of the template has fails, as a mistyped one would" \
@@ -2097,14 +2102,14 @@ printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_templat
 expect fail "so does one of several functions a row names" \
   "no tree of the template in the corpus has check_template_release,check_nowhere" run_releases "$changed" "$work/r-nowhere-second.tsv"
 printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\tcheck_helper,check_template_release\t-\n' > "$work/r-second.tsv"
-template_repo tpl-helped-old v0.11.0 ': one'
-template_repo tpl-helped-new v0.12.0 ': two'
+template_repo tpl-helped-old v0.14.2 ': one'
+template_repo tpl-helped-new v0.15.0 ': two'
 for tree in tpl-helped-old tpl-helped-new; do
   printf '%s\n' 'check_helper() {' '  : same' '}' >> "$work/src-$tree/scripts/check-docs.sh"
   git -C "$work/src-$tree" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qam helped
   git -C "$work/src-$tree" rev-parse HEAD > "$work/src-$tree.commit"
 done
-expect fail "a change of the second function a row names counts" "changed at v0.12.0 across" \
+expect fail "a change of the second function a row names counts" "changed at v0.15.0 across" \
   run_releases "$(corpus "$work/tpl-helped.toml" tpl-helped-old tpl-helped-new)" "$work/r-second.tsv"
 for row in $'check_one,\t-' $'check_one,-\t-'; do
   printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\t%s\n' "$row" > "$work/r-list.tsv"
@@ -2131,16 +2136,16 @@ printf '# One rule.\ndocs/template-release\tscripts/check-docs.sh\t-\tgone\n' > 
 expect fail "a check marked gone that names no function is refused" "names its function, not '-'" \
   run_releases "$changed" "$work/r-gone-whole.tsv"
 expect pass "a change at a release ahead of the corpus is not compared" "" \
-  run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.12.0,v9.0.0)"
+  run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.15.0,v9.0.0)"
 # A release the table names between two trees of the template, of which the corpus pins none,
 # fails and is named: the later tree cannot tell its change from one of its own
-# (API-releases-decided-new-hooks-off §10).
+# (API-releases-from-v0-14-2 §10).
 expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
-  "r-between.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
-  run_releases "$changed" "$(releases "$work/r-between.tsv" v0.11.5)"
+  "r-between.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
+  run_releases "$changed" "$(releases "$work/r-between.tsv" v0.14.5)"
 expect fail "two releases that only the later of two trees would show fail, the one without a tree named" \
-  "r-collapsed.tsv says its check changed at v0.11.5, of which the corpus pins no tree of the template" \
-  run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.11.5,v0.12.0)"
+  "r-collapsed.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
+  run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.14.5,v0.15.0)"
 # A sensor's row holds the libraries its script sources (API-sensors-ported-while-git-only).
 # sensor_repo <name> <release> <lines of git.sh>... — a tree of the template whose
 # scripts/sensor-x.sh sources scripts/lib/git.sh, which holds the lines.
@@ -2163,9 +2168,9 @@ sensor_releases() {
   printf '# One sensor.\n%s\tscripts/sensor-x.sh\t-\t%s\n' "$2" "$3" > "$1"
   echo "$1"
 }
-sensor_repo sens-old v0.11.0 ': one'
-sensor_repo sens-new v0.12.0 ': two'
-sensor_repo sens-reworded v0.12.0 '# Reworded.' ': one'
+sensor_repo sens-old v0.14.2 ': one'
+sensor_repo sens-new v0.15.0 ': two'
+sensor_repo sens-reworded v0.15.0 '# Reworded.' ': one'
 check "the library of the changed tree differs in a line that is no comment" \
   grep -qx ': two' "$work/src-sens-new/scripts/lib/git.sh"
 check "the library of the reworded tree differs from the old one in a comment" \
@@ -2176,10 +2181,10 @@ check "the sensor's script is the same in both trees" \
   cmp -s "$work/src-sens-old/scripts/sensor-x.sh" "$work/src-sens-new/scripts/sensor-x.sh"
 lib_changed="$(corpus "$work/sens-changed.toml" sens-old sens-new)"
 expect fail "a library a sensor sources that changed at a release its row lacks fails and names the library" \
-  "r-lib-unlisted.tsv says -; at v0.12.0 in scripts/lib/git.sh" \
+  "r-lib-unlisted.tsv says -; at v0.15.0 in scripts/lib/git.sh" \
   run_releases "$lib_changed" "$(sensor_releases "$work/r-lib-unlisted.tsv" sense/x -)"
 expect pass "a change of a library a sensor's row lists passes" "" \
-  run_releases "$lib_changed" "$(sensor_releases "$work/r-lib-listed.tsv" sense/x v0.12.0)"
+  run_releases "$lib_changed" "$(sensor_releases "$work/r-lib-listed.tsv" sense/x v0.15.0)"
 expect pass "a change of a library's comments alone is no change" "" \
   run_releases "$(corpus "$work/sens-reworded.toml" sens-old sens-reworded)" \
   "$(sensor_releases "$work/r-lib-reworded.tsv" sense/x -)"
@@ -2189,13 +2194,13 @@ expect pass "the libraries count for a sensor's row alone" "" \
 # scripts/host/github/ at v0.13.1: a row that names both paths compares each tree's script where
 # it lies, and the move counts as a change, its body left as it was or not
 # (API-sensors-ported-while-git-only).
-sensor_repo sens-moved v0.12.0 ': one'
+sensor_repo sens-moved v0.15.0 ': one'
 mkdir -p "$work/src-sens-moved/scripts/host/gh"
 git -C "$work/src-sens-moved" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
 git -C "$work/src-sens-moved" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -qm moved
 git -C "$work/src-sens-moved" rev-parse HEAD > "$work/src-sens-moved.commit"
 # A later tree whose moved script changed where it now lies.
-sensor_repo sens-moved-on v0.13.0 ': one'
+sensor_repo sens-moved-on v0.16.0 ': one'
 mkdir -p "$work/src-sens-moved-on/scripts/host/gh"
 git -C "$work/src-sens-moved-on" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
 echo 'echo y' >> "$work/src-sens-moved-on/scripts/host/gh/sensor-x.sh"
@@ -2205,14 +2210,14 @@ moved="$(corpus "$work/sens-moved.toml" sens-old sens-moved)"
 moved_on="$(corpus "$work/sens-moved-on.toml" sens-old sens-moved sens-moved-on)"
 printf 'sense/x\tscripts/sensor-x.sh,scripts/host/gh/sensor-x.sh\t-\t-\n' > "$work/r-moved.tsv"
 expect fail "the move of a sensor's script, its body left as it was, is a change" \
-  "r-moved.tsv says -; at v0.12.0 in scripts/host/gh/sensor-x.sh, scripts/sensor-x.sh" \
+  "r-moved.tsv says -; at v0.15.0 in scripts/host/gh/sensor-x.sh, scripts/sensor-x.sh" \
   run_releases "$moved" "$work/r-moved.tsv"
-printf 'sense/x\tscripts/sensor-x.sh,scripts/host/gh/sensor-x.sh\t-\tv0.12.0,v0.13.0\n' > "$work/r-moved-on.tsv"
+printf 'sense/x\tscripts/sensor-x.sh,scripts/host/gh/sensor-x.sh\t-\tv0.15.0,v0.16.0\n' > "$work/r-moved-on.tsv"
 expect pass "a sensor whose row names the path it moved to is compared where each tree has it" "" \
   run_releases "$moved_on" "$work/r-moved-on.tsv"
 expect fail "a sensor whose row names only the path it left misses its change where it moved" \
-  "changed at v0.12.0 across" \
-  run_releases "$moved_on" "$(sensor_releases "$work/r-moved-old.tsv" sense/x v0.12.0,v0.13.0)"
+  "changed at v0.15.0 across" \
+  run_releases "$moved_on" "$(sensor_releases "$work/r-moved-old.tsv" sense/x v0.15.0,v0.16.0)"
 printf 'docs/template-release\tREADME.md\tcheck_template_release\t-\n' > "$work/r-malformed.tsv"
 expect fail "a malformed row of the table of releases is refused" "a row needs a rule ID" \
   run_releases "$c" "$work/r-malformed.tsv"
@@ -2429,11 +2434,73 @@ expect fail "a row of the hook table that names no hook/ rule is refused" "is no
   env PARITY_HOOK_TABLE="$work/hooks-bad.tsv" PARITY_HOOK_SCENARIOS="$HOOK_SCENARIOS_FILE" PARITY_HOOK_CASES="$NO_CASES" \
   bash "$HARNESS" --nuc "$(hook_nuc agrees "$HOOK_AGREES")" --hooks "$tree"
 
+# --- cases: the hooks' entry of the corpus ---------------------------------------------------
+
+# hooks_entry <name> <release> — a hook tree at the release, committed as a source repository whose
+# commit is in $work/src-<name>.commit. It has no check-docs.sh, so a comparison of it would fail.
+hooks_entry() {
+  local dir
+  dir="$(HOOK_TREE_RELEASE="$2" hook_tree "entry-$1" "")"
+  rm -rf "$work/src-$1" && mv "$dir" "$work/src-$1"
+  git -C "$work/src-$1" init -q
+  git -C "$work/src-$1" config uploadpack.allowAnySHA1InWant true
+  git -C "$work/src-$1" add -A
+  git -C "$work/src-$1" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m fixture
+  git -C "$work/src-$1" rev-parse HEAD > "$work/src-$1.commit"
+}
+# hooks_corpus <file> <name>... — the corpus of agree with the entries named, each carrying the key
+# 'hooks = true'.
+hooks_corpus() {
+  local f="$1" n; shift
+  corpus "$f" agree > /dev/null
+  for n in "$@"; do
+    printf '[[repository]]\nname = "%s"\nurl = "file://%s"\ncommit = "%s"\nhooks = true\n' \
+      "$n" "$work/src-$n" "$(cat "$work/src-$n.commit")" >> "$f"
+  done
+  echo "$f"
+}
+# A nuc that answers the hooks as the bash does and the checks as reactive_nuc does.
+entry_nuc="$work/nuc-entry"
+# shellcheck disable=SC2016 # the stand-in's own expansion
+{ echo '#!/usr/bin/env bash'; printf 'if [ "$1" = hook ]; then %s; fi\n' "$HOOK_AGREES"
+  tail -n +2 "$(reactive_nuc)"; } > "$entry_nuc"
+chmod +x "$entry_nuc"
+# run_entry <corpus> — the harness on the corpus, its hook scenarios on.
+# shellcheck disable=SC2317,SC2329 # run through expect
+run_entry() {
+  env PARITY_TABLE="$work/one-rule.tsv" PARITY_HOOK_SCENARIOS="$HOOK_SCENARIOS_FILE" PARITY_HOOK_CASES="$NO_CASES" \
+    bash "$HARNESS" --corpus "$1" --cache "$work/cache" --nuc "$entry_nuc" --variants "$DEFAULT"
+}
+hooks_entry hentry v0.11.1
+hooks_entry hentry-two v0.11.1
+hooks_entry hentry-late v0.11.2
+# The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
+# compares it, which would fail on its tree without check-docs.sh (TEST-parity-corpus-v0-14-2).
+out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
+if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
+  passed=$((passed + 1))
+else
+  failed=$((failed + 1))
+  echo "FAIL: the hooks' entry at v0.11.1 runs the hook scenarios alone (exit $rc)" >&2
+  while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
+fi
+expect fail "a hooks' entry at a release other than v0.11.1 fails" \
+  "hentry-late — it carries the key 'hooks = true', but its tree carries template release 'v0.11.2', not v0.11.1" \
+  run_entry "$(hooks_corpus "$work/hentry-late.toml" hentry-late)"
+check "a second entry with the key 'hooks = true' exits 2" \
+  exits_two run_entry "$(hooks_corpus "$work/hentry-two.toml" hentry hentry-two)"
+expect fail "a second entry with the key 'hooks = true' is named" "both carry the key 'hooks = true'" \
+  run_entry "$(hooks_corpus "$work/hentry-two.toml" hentry hentry-two)"
+expect fail "a tree of v0.11.1 without the key is refused" "not v0.14.2 or later" \
+  run "$(corpus "$work/hentry-plain.toml" agree hentry)" "$(reactive_nuc)"
+expect fail "a run with its hook scenarios on fails on a corpus without the hooks' entry" \
+  "the corpus pins no tree of the template" run_entry "$c"
+
 # --- cases: the replay of the take-ups --------------------------------------------------------
 
 # A template with the tags v0.9.0 and v0.10.0, and a project whose take-up of v0.10.0 is the commit
 # after the one it starts from; the stand-ins of nuc write as each case needs, in the directory the
-# replay runs them in (API-upgrade-by-blob-toml-optional).
+# replay runs them in (API-upgrade-from-v0-14-2).
 tu_git() { git -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@x.invalid -C "$@"; }
 tu_template="$work/tu-template" tu_project="$work/tu-project"
 mkdir -p "$tu_template" "$tu_project"
@@ -2605,7 +2672,7 @@ PARTS=(
   $'the take-ups\tall last'
   $'the hook scenarios\thooks'
 )
-seconds_table="$(releases "$work/r-seconds.tsv" v0.12.0)"
+seconds_table="$(releases "$work/r-seconds.tsv" v0.15.0)"
 run_releases "$changed" "$seconds_table" > "$work/seconds-all.out" 2>&1
 run_releases_shard 1/2 "$changed" "$seconds_table" > "$work/seconds-first.out" 2>&1
 run_releases_shard 2/2 "$changed" "$seconds_table" > "$work/seconds-last.out" 2>&1

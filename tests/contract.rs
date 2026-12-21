@@ -240,7 +240,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -386,7 +386,7 @@ fn shim_keys() -> Vec<(String, String)> {
 
 /// Verifies: API-command-line-with-branch, API-hook-contract-without-nuc, G-6
 /// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     let listed: Vec<&str> = RULE_KEYS
@@ -843,71 +843,26 @@ fn a_tree_whose_release_has_no_such_sensor_is_not_decided() {
     }
 }
 
-/// `release-notes` and `work-measures` ask the host before v0.13.1: on a tree of v0.13.0, each
-/// exits 2 with the key `[sense/<name>:release]` and writes nothing, whatever its arguments.
-/// Verifies: API-sensors-ported-while-git-only
-#[test]
-fn the_sensors_that_asked_the_host_are_not_decided_before_v0_13_1() {
-    let fixture = project(
-        "sense-host",
-        "# Fixture\n\n- **Template release:** v0.13.0\n",
-        LINE,
-    );
-    for (name, args) in [
-        ("release-notes", &[][..]),
-        ("release-notes", &["--since", "v0.1.0"]),
-        ("work-measures", &[]),
-    ] {
-        let output = fixture.nuc(&[&["sense", name][..], args].concat());
-        assert_eq!(code(&output), Some(2), "{name}");
-        assert_eq!(stdout(&output), "", "{name}");
-        assert!(
-            stderr(&output)
-                .trim_end()
-                .ends_with(&format!("[sense/{name}:release]")),
-            "{name}: {}",
-            stderr(&output)
-        );
-        assert!(stderr(&output).contains("before v0.13.1"), "{name}");
-    }
-}
+const EARLIEST: nuc::config::Version = nuc::rules::EARLIEST;
 
-const V0_13_2: nuc::config::Version = nuc::config::Version(0, 13, 2);
+/// A README of the earliest release `nuc` decides.
+const RELEASE_LINE: &str = "# Fixture\n\n- **Template release:** v0.14.2\n";
 const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 
-/// `rule-load` comes at v0.13.2: on a tree of v0.13.1 it exits 2 with `[sense/rule-load:release]`
-/// and writes nothing. On a tree of v0.13.2 it runs no script of the tree: a canary in place of the
-/// binding ADRs sensor stays unrun, and the command exits 2 with `[sense/rule-load:blob]`. The
-/// tests below copy the template's binding ADRs sensor, and hold the report to the bash's.
+/// `rule-load` runs no script of the tree: on a tree of v0.14.2 and on one that says
+/// `unreleased`, a canary in place of the binding ADRs sensor stays unrun, and the command exits 2
+/// with `[sense/rule-load:blob]`. The tests below copy the template's binding ADRs sensor, and hold
+/// the report to the bash's.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
-fn rule_load_is_not_decided_before_v0_13_2_and_runs_no_script_of_the_tree() {
-    let fixture = project(
-        "sense-rule-load",
-        "# Fixture\n\n- **Template release:** v0.13.1\n",
-        LINE,
-    );
-    let output = fixture.nuc(&["sense", "rule-load"]);
-    assert_eq!(code(&output), Some(2));
-    assert_eq!(stdout(&output), "");
-    assert!(
-        stderr(&output)
-            .trim_end()
-            .ends_with("[sense/rule-load:release]"),
-        "{}",
-        stderr(&output)
-    );
-    assert!(
-        stderr(&output).contains("before v0.13.2"),
-        "{}",
-        stderr(&output)
-    );
+fn rule_load_runs_no_script_of_the_tree() {
+    let fixture = project("sense-rule-load", RELEASE_LINE, LINE);
     let canary = fixture.root().join("canary-ran");
     fixture.write(
         BINDING_SCRIPT,
         &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
     );
-    for readme in ["v0.13.2", "unreleased"] {
+    for readme in ["v0.14.2", "unreleased"] {
         fixture.write(
             "README.md",
             &format!("# Fixture\n\n- **Template release:** {readme}\n"),
@@ -926,21 +881,18 @@ fn rule_load_is_not_decided_before_v0_13_2_and_runs_no_script_of_the_tree() {
     }
 }
 
-/// A repository for `rule-load` on v0.13.2: the template's binding ADRs sensor of that release and
+/// A repository for `rule-load` on v0.14.2: the template's binding ADRs sensor of that release and
 /// each library it sources, copied, a `nuc.toml`, `AGENTS.md`, and an ADR in force whose *Applies
 /// to* is prose.
-/// The expected reports come from the template's `scripts/sensor-rule-load.sh` of v0.13.2 under
+/// The expected reports come from the template's `scripts/sensor-rule-load.sh` under
 /// `LC_ALL=C`, run on a copy of each fixture.
 fn rule_load_fixture(name: &str) -> Fixture {
     let fixture = Fixture::new(name);
     assert!(
-        template_script(&fixture, BINDING_SCRIPT, V0_13_2),
+        template_script(&fixture, BINDING_SCRIPT, EARLIEST),
         "carried"
     );
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.13.2\n",
-    );
+    fixture.write("README.md", RELEASE_LINE);
     fixture.write("nuc.toml", "minimum = \"0.0.0\"\nrules = []\n");
     fixture.write("AGENTS.md", "# Agents\n\nRead — and then work.\n");
     fixture.write(
@@ -1050,7 +1002,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
     let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
-            "scripts/sensor-binding-adrs.sh is not the template's script of release v0.13.2, by \
+            "scripts/sensor-binding-adrs.sh is not the template's script of release v0.14.2, by \
              its blob"
         ),
         "{shown}"
@@ -1063,7 +1015,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
     assert!(
         shown.contains(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
-             template's library of release v0.13.2"
+             template's library of release v0.14.2"
         ),
         "{shown}"
     );
@@ -1192,8 +1144,6 @@ fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
     assert!(shown.contains("no UTF-8"), "{shown}");
 }
 
-const V0_12_0: &str = "# Fixture\n\n- **Template release:** v0.12.0\n";
-
 /// The sensor's run on the fixture exits 2, writes nothing on the standard output, and ends its
 /// refusal in the key; the refusal, as shown.
 fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
@@ -1210,7 +1160,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
-    let fixture = project("sense-ref", V0_12_0, LINE);
+    let fixture = project("sense-ref", RELEASE_LINE, LINE);
     for key in [
         "[sense/binding-adrs:ref]",
         "[sense/plain-rules:ref]",
@@ -1231,13 +1181,13 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// Verifies: API-sensors-ported-while-git-only, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
-    let fixture = project("sense-nul-overview", V0_12_0, "\0");
+    let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
     sensor_refused(&fixture, "[sense/revision-due:file]", &[]);
-    let fixture = project("sense-nul-ticket", V0_12_0, LINE);
+    let fixture = project("sense-nul-ticket", RELEASE_LINE, LINE);
     fixture.write("docs/plan/s/01-a.md", "# A\n\0\n");
     sensor_refused(&fixture, "[sense/plan-frontier:file]", &[]);
     // A file of rules the working tree adds, which the sensor reads whole.
-    let fixture = project("sense-nul-rules", V0_12_0, LINE);
+    let fixture = project("sense-nul-rules", RELEASE_LINE, LINE);
     fixture.write("AGENTS.md", "# Agent Guide\n\0\n");
     sensor_refused(&fixture, "[sense/plain-rules:file]", &["HEAD"]);
 }
@@ -1250,7 +1200,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 fn action_refs_refuses_workflows_outside_the_repository() {
     let outside = Fixture::new("sense-action-refs-outside");
     outside.write("checks.yml", "jobs: {}\n");
-    let fixture = project("sense-action-refs-file", V0_12_0, LINE);
+    let fixture = project("sense-action-refs-file", RELEASE_LINE, LINE);
     std::fs::create_dir_all(fixture.root().join(".github")).expect("made");
     std::os::unix::fs::symlink(outside.root(), fixture.root().join(".github/workflows"))
         .expect("linked");
@@ -1270,7 +1220,7 @@ fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
         std::fs::create_dir_all(at.parent().expect("a parent")).expect("made");
         std::fs::write(at, text).expect("written");
     };
-    let fixture = project("sense-backlog-name", V0_12_0, LINE);
+    let fixture = project("sense-backlog-name", RELEASE_LINE, LINE);
     fixture.write("docs/backlog/a.md", "# An entry\n");
     fixture.commit("entry");
     // The branch stands in packed-refs alone, as a loose ref of that name might not.
@@ -1278,7 +1228,7 @@ fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
     let packed = [head.trim_end().as_bytes(), b" refs/heads/b\xff\n"].concat();
     std::fs::write(fixture.root().join(".git/packed-refs"), packed).expect("written");
     sensor_refused(&fixture, "[sense/backlog:name]", &[]);
-    let fixture = project("sense-plain-name", V0_12_0, LINE);
+    let fixture = project("sense-plain-name", RELEASE_LINE, LINE);
     name(
         &fixture,
         b"docs/adr/FIX-r\xffle.md",
@@ -1350,9 +1300,8 @@ fn merged(
 /// merge of its own with a hand-off's trailer, and the hand-off commits carry Measures lines with
 /// repeats, twice or as many as the rounds among them, and the field `A derived project acts on`,
 /// as does one merge message.
-/// A twin of it built in bash, run with the template's sensors of v0.13.1 and v0.13.2 under
-/// `LC_ALL=C`, gave the reports these tests expect; the sensor scenarios of the parity harness hold
-/// the report of v0.13.3.
+/// A twin of it built in bash, run with the template's sensors under `LC_ALL=C`, gave the reports
+/// these tests expect; the sensor scenarios of the parity harness hold the template's report.
 fn merges_fixture(name: &str, release: &str) -> Fixture {
     let fixture = Fixture::project(
         name,
@@ -1468,38 +1417,30 @@ fn merged_with_a_merge(fixture: &Fixture) {
     );
 }
 
-/// The report of the bash of v0.13.2 on the twin of the history; that of v0.13.1 lacks the repeats.
-const MEASURES_V0_13_2: &str = "Work measures sensor: 6 merges on main, the newest 6 read.
-  - #6 f: 4 h from its first commit to its merge, rounds of review unknown
-  - #5 e: 1 h from its first commit to its merge, rounds of review unknown
-  - #4 d: 10 h from its first commit to its merge, 2 rounds of review, repeats unknown
-  - #3 c: 23 h from its first commit to its merge, 2 rounds of review, repeats unknown
-  - Merge branch 'b': -1 h from its first commit to its merge, rounds of review unknown
-  - #1 ticket/a: 31 h from its first commit to its merge, 2 rounds of review, 1 of them repeats
+/// The report of the bash of v0.14.2 on the twin of the history.
+const MEASURES: &str =
+    "Work measures sensor: 6 merges on main, the newest 6 read; 5 of them carry \
+no tokens.
+  - #6 f: 4 h from its first commit to its merge, rounds of review unknown, tokens unknown
+  - #5 e: 1 h from its first commit to its merge, rounds of review unknown, tokens unknown
+  - #4 d: 10 h from its first commit to its merge, 2 rounds of review, repeats unknown, tokens \
+unknown
+  - #3 c: 23 h from its first commit to its merge, 2 rounds of review, repeats unknown, tokens \
+unknown
+  - Merge branch 'b': -1 h from its first commit to its merge, rounds of review unknown, tokens \
+unknown
+  - #1 ticket/a: 31 h from its first commit to its merge, 2 rounds of review, 1 of them repeats, \
+tokens 120 + 3400 cached
 ";
 
 /// `nuc sense work-measures` on a history of merges whose branches carry hand-off commits reports
-/// as the bash of v0.13.1, of v0.13.2, and of v0.13.3, the repeats from v0.13.2 on and the tokens
-/// from v0.13.3 on, and as v0.13.3 where the README says `unreleased`; twice or as many repeats as
-/// rounds read as unknown. The hours are the same under two time zones, since git gives the times
-/// in seconds since the epoch.
+/// as the bash of v0.14.2, the repeats and the tokens of each merge, and alike where the README
+/// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
+/// under two time zones, since git gives the times in seconds since the epoch.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
-fn work_measures_reports_the_merges_as_the_bash_of_each_release() {
-    let v0_13_1 = MEASURES_V0_13_2
-        .replace(", repeats unknown", "")
-        .replace(", 1 of them repeats", "");
-    // From v0.13.3 on, each line ends in its tokens, and the headline counts those without any.
-    let v0_13_3 = MEASURES_V0_13_2
-        .replace("6 read.\n", "6 read; 5 of them carry no tokens.\n")
-        .replace("unknown\n", "unknown, tokens unknown\n")
-        .replace("them repeats\n", "them repeats, tokens 120 + 3400 cached\n");
-    for (release, want) in [
-        ("v0.13.1", v0_13_1.as_str()),
-        ("v0.13.2", MEASURES_V0_13_2),
-        ("v0.13.3", v0_13_3.as_str()),
-        ("unreleased", v0_13_3.as_str()),
-    ] {
+fn work_measures_reports_the_merges_as_the_bash() {
+    for release in ["v0.14.2", "unreleased"] {
         let fixture = merges_fixture(&format!("sense-measures-{release}"), release);
         for tz in ["UTC", "Asia/Kathmandu"] {
             let output = fixture.nuc_with(&[("TZ", tz)], &["sense", "work-measures"]);
@@ -1509,19 +1450,19 @@ fn work_measures_reports_the_merges_as_the_bash_of_each_release() {
                 "{release} {tz}: {}",
                 stderr(&output)
             );
-            assert_eq!(stdout(&output), want, "{release} {tz}");
+            assert_eq!(stdout(&output), MEASURES, "{release} {tz}");
         }
     }
 }
 
-/// `nuc sense release-notes` on v0.13.1 reads the field of each merge since the tag from the
+/// `nuc sense release-notes` on v0.14.2 reads the field of each merge since the tag from the
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
-    let fixture = merges_fixture("sense-notes", "v0.13.1");
+    let fixture = merges_fixture("sense-notes", "v0.14.2");
     fixture.git(&["branch", "side", "main"]);
     fixture.git(&["tag", "v0.10.0", "HEAD~2"]);
     fixture.git(&["tag", "v0.9.0", "HEAD"]);
@@ -1572,7 +1513,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
     use std::io::Write;
-    let fixture = merges_fixture("sense-notes-name", "v0.13.1");
+    let fixture = merges_fixture("sense-notes-name", "v0.14.2");
     // The tag stands in packed-refs alone: a file system that holds only UTF-8 names, as APFS on
     // macOS, cannot hold it as a loose ref.
     let head = stdout(&fixture.git(&["rev-parse", "HEAD"]));
@@ -1607,17 +1548,13 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
     );
 }
 
-/// From v0.13.1 the hand-off commit of review-binding is no merge: a merge with a
+/// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
-    let fixture = Fixture::project(
-        "sense-rb-merge",
-        CONFIG,
-        "# Fixture\n\n- **Template release:** v0.13.1\n",
-    );
+    let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
     fixture.git(&["switch", "-q", "-c", "work"]);
     fixture.write("a.txt", "a\n").commit("a");
     fixture.git(&["switch", "-q", "-c", "side", "main"]);
@@ -1650,7 +1587,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
-    let fixture = merges_fixture("sense-nothing", "v0.13.1");
+    let fixture = merges_fixture("sense-nothing", "v0.14.2");
     fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
     fixture.git(&["tag", "-d", "v0.1.0"]);
     for (name, want) in [
@@ -1694,11 +1631,7 @@ fn a_sensor_that_cannot_read_its_input_exits_two_with_its_key() {
 
 #[test]
 fn a_due_revision_names_the_entries_its_changes_touched() {
-    let fixture = project(
-        "sense-due",
-        "# Fixture\n\n- **Template release:** v0.12.0\n",
-        LINE,
-    );
+    let fixture = project("sense-due", RELEASE_LINE, LINE);
     fixture.write("src/a.rs", "a\n");
     fixture.commit("a");
     fixture.write("src/b.rs", "b\n");
@@ -1781,12 +1714,12 @@ fn not_due(count: u32, of: u32) -> String {
     )
 }
 
-/// From v0.13.0, the count leaves out the changes of a spec closed after two ticket branches'
-/// merges, a pull request's and git's, and names the spec, as the bash of that release reports
-/// it, the directories only what it counts; v0.12.3 counts every change.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The count leaves out the changes of a spec closed after two ticket branches' merges, a pull
+/// request's and git's, and names the spec, as the bash reports it, the directories only what it
+/// counts.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
+fn revision_due_leaves_out_the_changes_of_a_closed_spec() {
     let fixture = planned("sense-revision-closed", 2, &["s1"]);
     fixture.git(&["switch", "-q", "-c", "ticket/s1/01-a"]);
     change(&fixture, "work", &["src/a.rs", "-docs/plan/s1/01-a.md"]);
@@ -1806,7 +1739,7 @@ fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
                (NUC-design-is-revised §5).\n";
     let left = "  3 changes of the closed spec s1 are left out: the spec's revision surveyed them \
                 (NUC-design-is-revised §4).\n";
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (
@@ -1819,21 +1752,11 @@ fn revision_due_leaves_out_the_changes_of_a_closed_spec_from_v0_13_0() {
             "{release}"
         );
     }
-    assert_eq!(
-        revision_due_at(&fixture, "v0.12.3"),
-        (
-            Some(0),
-            format!(
-                "{}  - src/ (3 changes)\n  - tools/ (1 change)\n  - lib/ (1 change)\n",
-                due.replace("{n}", "5")
-            )
-        )
-    );
 }
 
 /// Of four closed specs, the report names the three it met first, newest first, and the number of
 /// the rest, as the bash does.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
     let fixture = planned("sense-revision-many", 9, &["s1", "s2", "s3", "s4"]);
@@ -1851,7 +1774,7 @@ fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
     }
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.13.1"),
+        revision_due_at(&fixture, "v0.14.2"),
         (
             Some(0),
             format!(
@@ -1864,11 +1787,10 @@ fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
 }
 
 /// A closing merge whose range also carries a change whose message names a ticket of the open spec
-/// s2: from v0.13.1, s1 leaves out only its own change, as the bash of that release does; at
-/// v0.13.0, every change the merge brings in, as the bash of v0.13.0 does.
-/// Verifies: API-releases-decided-new-hooks-off
+/// s2: s1 leaves out only its own change, as the bash does.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1() {
+fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone() {
     let fixture = planned("sense-revision-gathered", 9, &["s1", "s2"]);
     fixture.git(&["switch", "-q", "-c", "revise"]);
     change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
@@ -1881,7 +1803,7 @@ fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1(
     );
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.13.1"),
+        revision_due_at(&fixture, "v0.14.2"),
         (
             Some(0),
             format!(
@@ -1891,23 +1813,12 @@ fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone_from_v0_13_1(
             )
         )
     );
-    assert_eq!(
-        revision_due_at(&fixture, "v0.13.0"),
-        (
-            Some(0),
-            format!(
-                "{}  2 changes of the closed spec s1 are left out: the spec's revision surveyed \
-                 them (NUC-design-is-revised §4).\n",
-                not_due(1, 9)
-            )
-        )
-    );
 }
 
 /// A change whose message names a ticket of a closed spec, or the spec, as a word of its own,
 /// across a wrapped line too, is left out as the bash leaves it out; one that names it inside
 /// another word, on either side, counts.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
     let fixture = planned("sense-revision-named", 9, &["s1"]);
@@ -1924,7 +1835,7 @@ fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
     change(&fixture, "NUC-spec s1", &["src/g.rs"]);
     change(&fixture, "xticket 01 of s1", &["src/h.rs"]);
     change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (
@@ -1956,7 +1867,7 @@ fn left_line(n: u32, spec: &str) -> String {
 /// A spec closed on a side branch before the date was set there covers no change of the count,
 /// though the merge of that branch holds it: a change on main that names the spec counts, as the
 /// bash's skip of a spec closed before the line has it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_skips_a_spec_closed_before_the_line() {
     let fixture = Fixture::project("sense-revision-before", CONFIG, README);
@@ -1973,7 +1884,7 @@ fn revision_due_skips_a_spec_closed_before_the_line() {
     change(&fixture, "ticket 01 of s1", &["src/a.rs"]);
     merge(&fixture, "side", "Merge branch 'side'");
     change(&fixture, "other", &["src/b.rs"]);
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (Some(0), not_due(2, 9)),
@@ -1984,7 +1895,7 @@ fn revision_due_skips_a_spec_closed_before_the_line() {
 
 /// The closing merge is the innermost merge whose range holds the closing commit, and a merge of a
 /// `feat/` branch gives its spec none of its range: the bash's readings of the closing merge.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     // A branch that closes s1 merged into another, which a pull request merges into main: the
@@ -2014,7 +1925,7 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     change(&feat, "close", &["-docs/plan/s1/spec.md"]);
     merge(&feat, "feat/x", "Merge pull request #3 from o/feat/x");
     change(&feat, "other", &["tools/t"]);
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&nested, release),
             (Some(0), format!("{}{}", not_due(2, 9), left_line(1, "s1"))),
@@ -2031,7 +1942,7 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
 /// commit, so a later change that names it counts; and a change two closed specs cover stays with
 /// the spec that took it first, the one closed last, which alone is named.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change() {
     let bound = planned("sense-revision-bound", 9, &["s1"]);
@@ -2047,7 +1958,7 @@ fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change()
     change(&shared, "close s1", &["-docs/plan/s1/spec.md"]);
     change(&shared, "close s2", &["-docs/plan/s2/spec.md"]);
     change(&shared, "other", &["tools/t"]);
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&bound, release),
             (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s1"))),
@@ -2073,30 +1984,26 @@ fn gathered(name: &str, specs: &[&str], spec: &str, other_file: &str) -> Fixture
     fixture
 }
 
-/// From v0.13.1, a commit the closing merge of s1 brings in that deletes a file of the spec s2 is
-/// s2's, and counts while s2 is open; at v0.13.0 s1 takes it. awk compares the two names as
+/// A commit the closing merge of s1 brings in that deletes a file of the spec s2 is s2's, and
+/// counts while s2 is open. awk compares the two names as
 /// numbers where both are, so `01` is the spec `1` itself and its deletion stays with `1`.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn revision_due_leaves_a_deletion_of_another_spec_to_it_from_v0_13_1() {
+fn revision_due_leaves_a_deletion_of_another_spec_to_it() {
     let named = gathered(
         "sense-revision-elsewhere",
         &["s1", "s2"],
         "s1",
         "docs/plan/s2/01-a.md",
     );
-    assert_eq!(revision_due_at(&named, "v0.13.1"), (Some(0), not_due(2, 9)));
-    assert_eq!(
-        revision_due_at(&named, "v0.13.0"),
-        (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s1")))
-    );
+    assert_eq!(revision_due_at(&named, "v0.14.2"), (Some(0), not_due(2, 9)));
     let numbered = gathered(
         "sense-revision-numbered",
         &["1", "01"],
         "1",
         "docs/plan/01/01-a.md",
     );
-    for release in ["v0.13.0", "v0.13.1"] {
+    for release in ["v0.14.2", "unreleased"] {
         assert_eq!(
             revision_due_at(&numbered, release),
             (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1"))),
@@ -2105,11 +2012,11 @@ fn revision_due_leaves_a_deletion_of_another_spec_to_it_from_v0_13_1() {
     }
 }
 
-/// From v0.13.1, two spec names that awks compare otherwise, a decimal form past the range of a
+/// Two spec names that awks compare otherwise, a decimal form past the range of a
 /// double, which mawk reads as text, are not decided; a name that only starts like a number, such
 /// as `infra`, compares as text, as every awk has it; and a plan directory that never held a
 /// `spec.md` is no spec, whatever its name.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
     let huge = gathered(
@@ -2118,10 +2025,7 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
         "1e999",
         "docs/plan/2e999/01-a.md",
     );
-    huge.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.13.1\n",
-    );
+    huge.write("README.md", RELEASE_LINE);
     let output = huge.nuc(&["sense", "revision-due"]);
     assert_eq!(code(&output), Some(2));
     assert_eq!(stdout(&output), "");
@@ -2132,20 +2036,13 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
         "{}",
         stderr(&output)
     );
-    assert_eq!(
-        revision_due_at(&huge, "v0.13.0"),
-        (
-            Some(0),
-            format!("{}{}", not_due(1, 9), left_line(1, "1e999"))
-        )
-    );
     let word = gathered(
         "sense-revision-infra",
         &["01", "infra"],
         "01",
         "docs/plan/infra/01-a.md",
     );
-    assert_eq!(revision_due_at(&word, "v0.13.1"), (Some(0), not_due(2, 9)));
+    assert_eq!(revision_due_at(&word, "v0.14.2"), (Some(0), not_due(2, 9)));
     let notes = planned("sense-revision-notes", 9, &["1"]);
     notes.write("docs/plan/0x1/notes.md", "x\n");
     notes.commit("notes");
@@ -2155,16 +2052,16 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
     merge(&notes, "revise", "Merge pull request #2 from o/revise");
     change(&notes, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&notes, "v0.13.1"),
+        revision_due_at(&notes, "v0.14.2"),
         (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1")))
     );
 }
 
-/// From v0.13.1, the commits the merge of a ticket branch of the open spec s2 brings in are s2's,
-/// though the same merge closes s1, so they count; at v0.13.0 s1 takes every one of them.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The commits the merge of a ticket branch of the open spec s2 brings in are s2's, though the
+/// same merge closes s1, so they count.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it_from_v0_13_1() {
+fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it() {
     let fixture = planned("sense-revision-ticket-elsewhere", 9, &["s1", "s2"]);
     fixture.git(&["switch", "-q", "-c", "ticket/s2/01-a"]);
     change(&fixture, "survey", &["src/survey.rs"]);
@@ -2179,12 +2076,8 @@ fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it_from_v0_13_1() {
     );
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.13.1"),
+        revision_due_at(&fixture, "v0.14.2"),
         (Some(0), not_due(4, 9))
-    );
-    assert_eq!(
-        revision_due_at(&fixture, "v0.13.0"),
-        (Some(0), format!("{}{}", not_due(1, 9), left_line(3, "s1")))
     );
 }
 
@@ -2300,14 +2193,10 @@ fn a_failed_require_exits_one_and_one_that_holds_exits_zero() {
     );
 }
 
-/// A sensor's argument that reads as an option is refused, as the bash of v0.10.0 on refuses it.
+/// A sensor's argument that reads as an option is refused, as the bash refuses it.
 #[test]
 fn a_sensor_argument_that_reads_as_an_option_is_refused() {
-    let fixture = Fixture::project(
-        "sense-option",
-        CONFIG,
-        "# Fixture\n\n- **Template release:** v0.12.0\n",
-    );
+    let fixture = Fixture::project("sense-option", CONFIG, RELEASE_LINE);
     for args in [
         &["sense", "tests-kept", "", "-x"][..],
         &["sense", "tests-kept", "a", "b", "c"],
@@ -2320,9 +2209,8 @@ fn a_sensor_argument_that_reads_as_an_option_is_refused() {
 }
 
 /// The four sensors that take a base and a head read their positional arguments by one rule: an
-/// argument past the base and the head is refused on every release `nuc` decides, as the bash
-/// refuses it from v0.10.0 on; an argument that reads as an option is refused on every release,
-/// wherever it stands.
+/// argument past the base and the head is refused, as the bash refuses it, and so is an argument
+/// that reads as an option, wherever it stands, on v0.14.2 and on a tree that says `unreleased`.
 #[test]
 fn a_sensor_reads_its_positional_arguments_by_one_rule() {
     let sensors = [
@@ -2331,7 +2219,7 @@ fn a_sensor_reads_its_positional_arguments_by_one_rule() {
         "binding-adrs",
         "review-binding",
     ];
-    for release in ["v0.11.0", "v0.12.0"] {
+    for release in ["v0.14.2", "unreleased"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sense-positional-{release}"), CONFIG, &readme);
         fixture
@@ -2373,8 +2261,7 @@ fn bait(fixture: &Fixture, name: &str, marker: &std::path::Path) -> String {
 /// `core.quotePath=false`, not in the quotes and octal escapes of git's default.
 #[test]
 fn tests_kept_names_a_path_past_ascii_unquoted() {
-    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
-    let fixture = Fixture::project("sense-tests-kept-utf8", CONFIG, readme);
+    let fixture = Fixture::project("sense-tests-kept-utf8", CONFIG, RELEASE_LINE);
     fixture.git(&["switch", "-q", "-c", "feature"]);
     fixture.write("tests/\u{fc}.rs", "#[ignore]\nfn a() {}\n");
     fixture.commit("ignore");
@@ -2396,7 +2283,7 @@ fn tests_kept_names_a_path_past_ascii_unquoted() {
 #[cfg(unix)]
 #[test]
 fn tests_kept_runs_no_driver_of_the_repository() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-tests-kept-bait", CONFIG, readme);
     fixture.write(
         ".gitattributes",
@@ -2487,7 +2374,7 @@ fn stat_changed(path: &std::path::Path) {
 #[cfg(unix)]
 #[test]
 fn plain_rules_runs_no_driver_of_the_repository() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-bait", CONFIG, readme);
     fixture.write(".gitattributes", "*.txt diff=bait\n");
     fixture.write("AGENTS.md", "# Agent Guide\n\n- The human decides.\n");
@@ -2523,7 +2410,7 @@ fn plain_rules_runs_no_driver_of_the_repository() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_in_the_working_tree_runs_no_filter() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-filter", CONFIG, readme);
     fixture.write(".gitattributes", "*.md filter=bait\n");
     fixture.write("AGENTS.md", "# Agent Guide\n\n- The human decides.\n");
@@ -2601,7 +2488,7 @@ fn plain_rules_in_the_working_tree_runs_no_filter() {
 #[test]
 fn plain_rules_neutralizes_a_filter_outside_the_rules() {
     // A filter on a file outside the rules, as Git LFS names one, whose file's stat changed.
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let other = Fixture::project("sense-plain-rules-lfs", CONFIG, readme);
     other.write(".gitattributes", "*.png filter=bait\n");
     other.write("a.png", "image\n");
@@ -2639,7 +2526,7 @@ fn plain_rules_neutralizes_a_filter_outside_the_rules() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_reads_the_filter_attribute_as_git_does() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     // A driver whose name holds `=`, which `-c` would split there: not decided, and not run.
     let odd = Fixture::project("sense-plain-rules-odd-driver", CONFIG, readme);
     odd.write(".gitattributes", "*.png filter=a=b\n");
@@ -2690,7 +2577,7 @@ fn plain_rules_reads_the_filter_attribute_as_git_does() {
 fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
     // A name git quotes in its listing, as it quotes one with a `"`, is read unquoted.
     for (n, name) in ["z.bin", "z\"q.bin"].into_iter().enumerate() {
-        let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+        let readme = RELEASE_LINE;
         let fixture = Fixture::project(
             &format!("sense-plain-rules-rename-filter-{n}"),
             CONFIG,
@@ -2738,7 +2625,7 @@ fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_runs_on_an_adr_added_beside_a_filtered_file() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     for configured in [true, false] {
         let fixture = Fixture::project(
             &format!("sense-plain-rules-adr-image-{configured}"),
@@ -2778,7 +2665,7 @@ fn plain_rules_runs_on_an_adr_added_beside_a_filtered_file() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_refuses_a_rule_file_under_a_driver_named_set() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-driver-set", CONFIG, readme);
     fixture.write(".gitattributes", "docs/adr/*.md filter=set\n");
     fixture.write(
@@ -2809,7 +2696,7 @@ fn plain_rules_refuses_a_rule_file_under_a_driver_named_set() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_leaves_a_driver_without_a_command_to_git() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-required-only", CONFIG, readme);
     fixture.write(".gitattributes", "*.png filter=req\n");
     fixture.write("a.png", "image\n");
@@ -2837,7 +2724,7 @@ fn plain_rules_leaves_a_driver_without_a_command_to_git() {
 /// that holds a NUL byte is no refusal there, with a head and in the working tree.
 #[test]
 fn plain_rules_reads_no_file_the_change_adds_no_line_to() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-nul", CONFIG, readme);
     let text = "# FIX-rule-n: N\n\n## Decision\n\nA \0 byte.\nThe human decides.\n";
     fixture.write("docs/adr/FIX-rule-n.md", text);
@@ -2868,7 +2755,7 @@ fn plain_rules_reads_no_file_the_change_adds_no_line_to() {
 /// earliest `nuc` decides is refused.
 #[test]
 fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules", CONFIG, readme);
     fixture.write(
         "docs/adr/FIX-rule-x.md",
@@ -2891,7 +2778,10 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
         "{text}"
     );
     assert!(
-        text.ends_with("1 of them fail: a soft modal verb or an avoided word in a project ADR (NUC-documents-are-fixed §5).\n"),
+        text.ends_with(
+            "1 of them fail: a soft modal verb or an avoided word in a project ADR, or a long \
+             sentence in a proposed one (NUC-documents-are-fixed §5).\n"
+        ),
         "{text}"
     );
     let output = fixture.nuc(&["sense", "plain-rules", "main"]);
@@ -2901,7 +2791,7 @@ fn plain_rules_require_fails_on_a_project_adr_and_reads_the_working_tree() {
         "{}",
         stdout(&output)
     );
-    for (release, reason) in [("v0.10.0", "release"), ("v0.7.0", "release")] {
+    for (release, reason) in [("v0.14.1", "release"), ("v0.7.0", "release")] {
         fixture.write(
             "README.md",
             &format!("# Fixture\n\n- **Template release:** {release}\n"),
@@ -2937,12 +2827,12 @@ fn plain_rules_at(fixture: &Fixture, release: &str) -> (Option<i32>, String) {
     (code(&output), rest.to_owned())
 }
 
-/// From v0.13.0, `plain-rules --require` fails on a sentence of 26 words in a project ADR that is
-/// proposed at the change, at its base, or at one commit of the range only, as the bash of that
-/// release reports it; v0.12.3 reports it and exits 0. An ADR accepted throughout is reported only.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `plain-rules --require` fails on a sentence of 26 words in a project ADR that is proposed at
+/// the change, at its base, or at one commit of the range only, as the bash reports it. An ADR
+/// accepted throughout is reported only.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr_from_v0_13_0() {
+fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr() {
     let long = "The session that reads this rule before it starts work must find every word of it \
                 in the glossary and must also know who acts here.";
     assert_eq!(long.split_whitespace().count(), 26);
@@ -2994,24 +2884,21 @@ fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr_from_v0_13_0()
             fixture.write("docs/adr/FIX-rule-x.md", &status_adr(status, long));
             fixture.commit(status);
         }
-        let (exit, report) = plain_rules_at(&fixture, "v0.13.0");
+        let (exit, report) = plain_rules_at(&fixture, "v0.14.2");
         if proposed {
             assert_eq!((exit, report), (Some(1), fails.clone()), "{name}");
         } else {
             assert_eq!((exit, report), (Some(0), reported.clone()), "{name}");
         }
-        let (exit, report) = plain_rules_at(&fixture, "v0.12.3");
-        assert_eq!((exit, report), (Some(0), reported.clone()), "{name}");
     }
 }
 
-/// From v0.13.0, `binding-adrs` lists, whatever paths the run asks about, each path of a
-/// predecessor's *Applies to* that a proposed successor drops, as the bash of that release
-/// reports it, the *Supersedes* field read with its continuation line, and a symbolic link at a
-/// commit no successor; v0.12.3 lists none.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `binding-adrs` lists, whatever paths the run asks about, each path of a predecessor's *Applies
+/// to* that a proposed successor drops, as the bash reports it, the *Supersedes* field read with
+/// its continuation line, and a symbolic link at a commit no successor.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
+fn binding_adrs_lists_the_paths_a_proposed_successor_drops() {
     let fixture = Fixture::project("sense-binding-adrs-drops", CONFIG, README);
     fixture.write(
         "docs/adr/README.md",
@@ -3054,9 +2941,9 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
     let found = "no ADR in force names one of them. Read the index for the ADRs whose Applies to \
                  is prose.\n";
     for (release, args) in [
-        ("v0.13.0", &["--path", "zzz"][..]),
-        ("v0.13.0", &["main", "work"][..]),
-        ("v0.12.3", &["--path", "zzz"][..]),
+        ("v0.14.2", &["--path", "zzz"][..]),
+        ("v0.14.2", &["main", "work"][..]),
+        ("unreleased", &["--path", "zzz"][..]),
     ] {
         fixture.write(
             "README.md",
@@ -3066,12 +2953,7 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
         assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
         let report = stdout(&output);
         let (_, rest) = report.split_once("; ").expect("a count of paths");
-        let expected = if release == "v0.13.0" {
-            format!("{found}{drops}")
-        } else {
-            found.to_owned()
-        };
-        assert_eq!(rest, expected, "{release} {args:?}");
+        assert_eq!(rest, format!("{found}{drops}"), "{release} {args:?}");
     }
     // A head that names no commit leaves nothing to compare, and the bash's git reads nothing
     // at it.
@@ -3084,14 +2966,13 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops_from_v0_13_0() {
     );
 }
 
-/// From v0.13.1, `binding-adrs --sections` prints the *Applies to* of an ADR in force where a word
-/// stands outside its code spans and the commas, `and`, and `or` of a list, as the bash of that
-/// release reads it: one wrapped over several lines, whose first line holds paths alone, and a
-/// list joined by `or` are no longer printed; prose on the first line still is, whole. v0.13.0
-/// prints all three, as before.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `binding-adrs --sections` prints the *Applies to* of an ADR in force where a word stands
+/// outside its code spans and the commas, `and`, and `or` of a list, as the bash reads it: one
+/// wrapped over several lines, whose first line holds paths alone, and a list joined by `or` are
+/// not printed; prose on the first line is, whole.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn binding_adrs_sections_print_prose_by_its_words_from_v0_13_1() {
+fn binding_adrs_sections_print_prose_by_its_words() {
     let fixture = Fixture::project("sense-binding-adrs-prose", CONFIG, README);
     let adr = |id: &str, applies: &str| {
         fixture.write(
@@ -3123,15 +3004,7 @@ fn binding_adrs_sections_print_prose_by_its_words_from_v0_13_1() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        rows("v0.13.0"),
-        [
-            "  - FIX-a-rule: `src/a.rs`, `src/b.rs`, and",
-            "  - FIX-b-rule: `a.sh` or `b.sh`",
-            "  - FIX-c-rule: the code under `src/`, and `README.md`",
-        ]
-    );
-    assert_eq!(
-        rows("v0.13.1"),
+        rows("v0.14.2"),
         ["  - FIX-c-rule: the code under `src/`, and `README.md`"]
     );
 }
@@ -3172,11 +3045,7 @@ fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
     git(&["config", "protocol.ssh.allow", "always"]);
     // The files nuc reads before the sensor, in the work tree that the clone left unchecked out.
     std::fs::write(clone.join("nuc.toml"), CONFIG).expect("written");
-    std::fs::write(
-        clone.join("README.md"),
-        "# Fixture\n\n- **Template release:** v0.12.0\n",
-    )
-    .expect("written");
+    std::fs::write(clone.join("README.md"), RELEASE_LINE).expect("written");
     let repo = clone.to_str().expect("UTF-8");
     let output = holder.nuc(&["sense", "backlog", "--repo", repo]);
     assert!(!marker.exists(), "nuc sense backlog started a transport");
@@ -3195,7 +3064,7 @@ fn a_lazy_fetch_of_a_partial_clone_runs_no_command_of_the_repository() {
 /// Verifies: SEC-git-transport-on-users-route
 #[test]
 fn the_readme_at_the_base_that_a_partial_clone_lacks_is_not_decided() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let source = Fixture::project("base-promisor-source", config, readme);
     let base = support::stdout(&source.git(&["rev-parse", "HEAD"]));
@@ -3252,7 +3121,7 @@ fn binding_checks(fixture: &Fixture, b: &str) {
 #[cfg(unix)]
 #[test]
 fn binding_adrs_runs_no_driver_of_the_repository() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-binding-bait", CONFIG, readme);
     fixture.write(".gitattributes", "*.txt diff=bait\n");
     binding_checks(&fixture, ":");
@@ -3307,7 +3176,7 @@ fn binding_adrs_runs_no_driver_of_the_repository() {
 #[cfg(unix)]
 #[test]
 fn binding_adrs_counts_a_racily_clean_path_under_a_filter() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-binding-racy", CONFIG, readme);
     fixture.write(".gitattributes", "*.png filter=bait\n");
     fixture.write("a.png", "image\n");
@@ -3360,7 +3229,7 @@ fn binding_adrs_counts_a_racily_clean_path_under_a_filter() {
 /// textconv, and a macro `bm` that names `bait`; its working tree adds a soft modal verb to a file
 /// of rules. For the tests of a driver the caller's environment configures.
 fn environment_fixture(name: &str) -> Fixture {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project(name, CONFIG, readme);
     fixture.write(
         ".gitattributes",
@@ -3423,11 +3292,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
         ("GIT_CONFIG_VALUE_0", "cat"),
     ];
     // The three that report from a later release, on a tree of that release.
-    let late = Fixture::project(
-        "sense-environment-late",
-        CONFIG,
-        "# Fixture\n\n- **Template release:** v0.13.2\n",
-    );
+    let late = Fixture::project("sense-environment-late", CONFIG, RELEASE_LINE);
     for (fixture, key) in [
         (&fixture, "[sense/action-refs:environment]"),
         (&fixture, "[sense/backlog:environment]"),
@@ -3601,7 +3466,7 @@ fn an_environment_naming_no_driver_leaves_the_report_alone() {
 #[cfg(unix)]
 #[test]
 fn an_external_diff_is_not_decided_where_hunks_decide() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-external-diff", CONFIG, readme);
     binding_checks(&fixture, ":");
     fixture.write("tests/a_test.rs", "fn a() {}\n");
@@ -3641,7 +3506,7 @@ fn an_external_diff_is_not_decided_where_hunks_decide() {
 #[cfg(unix)]
 #[test]
 fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-hunk-past-awk", CONFIG, readme);
     binding_checks(&fixture, ":");
     fixture.write("tests/a_test.rs", "fn a() {}\n");
@@ -3701,7 +3566,7 @@ fn a_hunk_head_awk_reads_inexactly_is_not_decided() {
 #[cfg(unix)]
 #[test]
 fn plain_rules_refuses_an_adr_under_a_textconv_driver() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-plain-rules-textconv", CONFIG, readme);
     fixture.write(".gitattributes", "docs/adr/*.md diff=bait\n");
     fixture.write(
@@ -3771,7 +3636,7 @@ fn plain_rules_refuses_an_adr_under_a_textconv_driver() {
 /// reads none of nuc's flags and runs it, but where `diff.submodule=short` is neutralized.
 #[cfg(unix)]
 fn moved_submodule(name: &str, applies: &str) -> (Fixture, std::path::PathBuf) {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let sub = Fixture::project(&format!("{name}-sub"), CONFIG, readme);
     let main = Fixture::project(&format!("{name}-super"), CONFIG, readme);
     let url = sub.root().to_str().expect("UTF-8");
@@ -3812,7 +3677,7 @@ fn moved_submodule(name: &str, applies: &str) -> (Fixture, std::path::PathBuf) {
 #[cfg(unix)]
 #[test]
 fn binding_adrs_in_the_working_tree_runs_no_filter() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-binding-filter", CONFIG, readme);
     fixture.write(".gitattributes", "*.png filter=bait\n");
     fixture.write("a.png", "image\n");
@@ -3924,7 +3789,7 @@ fn binding_adrs_in_the_working_tree_runs_no_filter() {
 /// UTF-8 where the sensor has to hand it to git.
 #[test]
 fn binding_adrs_refuses_what_it_cannot_read_as_the_bash_does() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-binding-refusals", CONFIG, readme);
     for args in [
         &["sense", "binding-adrs", "--path"][..],
@@ -3958,7 +3823,7 @@ fn binding_adrs_refuses_what_it_cannot_read_as_the_bash_does() {
 #[test]
 fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     use std::os::unix::ffi::OsStrExt;
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-binding-name", CONFIG, readme);
     let mut adr = b"# FIX-a-rule: X\n\n- **Status:** \xf0\x9f\x9f\xa2 accepted\n- **Applies to:** \
                     the rule `t/a` of `\xff.sh`\n"
@@ -4003,22 +3868,8 @@ fn every_sensor_the_adr_ports_is_known() {
     ];
     let known: Vec<&str> = nuc::sense::ALL.iter().map(|sensor| sensor.name).collect();
     assert_eq!(known, ported);
-    let fixture = project(
-        "sense-known",
-        "# Fixture\n\n- **Template release:** v0.12.0\n",
-        LINE,
-    );
+    let fixture = project("sense-known", RELEASE_LINE, LINE);
     for name in ported {
-        // The sensors that read git alone from v0.13.1 on report there, the rest on v0.12.0.
-        let release = match name {
-            "release-notes" | "work-measures" => "v0.13.1",
-            "rule-load" => "v0.13.2",
-            _ => "v0.12.0",
-        };
-        fixture.write(
-            "README.md",
-            &format!("# Fixture\n\n- **Template release:** {release}\n"),
-        );
         let output = fixture.nuc(&["sense", name]);
         assert!(
             !stderr(&output).contains("[sense/unknown:name]"),
@@ -4042,61 +3893,17 @@ fn every_sensor_the_adr_ports_is_known() {
 }
 
 /// A branch off main for `review-binding`: an ADR's text with code, then more code, and the
-/// hand-off `h.md`, which no commit carries, reviewed at the first of them. Returns the head.
+/// hand-off commit, which names the tree of the first of them as reviewed. Returns the head.
 fn review_branch(fixture: &Fixture) -> String {
     fixture.git(&["switch", "-q", "-c", "feature"]);
     fixture.write("docs/adr/FIX-a-rule.md", "# FIX-a-rule: X\n\nText.\n");
     fixture.write("src/a.py", "a\n");
     fixture.commit("narrow and implement");
-    let reviewed = support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
+    let trailers = reviewed(fixture, "HEAD");
     fixture.write("src/a.py", "a\nb\n");
     fixture.commit("fix");
-    fixture.write("h.md", &format!("## Review\n\n- Reviewed at: {reviewed}"));
-    support::stdout(&fixture.git(&["rev-parse", "HEAD"]))
-        .trim_end()
-        .to_owned()
-}
-
-/// On a tree of v0.11.0, the earliest release `nuc` decides, the branch integrates linearly: a
-/// merge between the base and the head is listed, its message's review not read, and the hand-off
-/// of the branch alone binds the commits, as the bash of v0.11.0 reports it (the parity scenario
-/// `rb_merges` compares the bytes on the template's tree of v0.11.0).
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn review_binding_lists_a_merge_on_a_tree_of_v0_11_0() {
-    let readme = "# Fixture\n\n- **Template release:** v0.11.0\n";
-    let fixture = Fixture::project("sense-review-merge", CONFIG, readme);
-    fixture.git(&["switch", "-q", "-c", "feature"]);
-    fixture.git(&["switch", "-q", "-c", "topic"]);
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("topic work");
-    let topic = support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
-    fixture.git(&["switch", "-q", "feature"]);
-    fixture.git(&[
-        "merge",
-        "-q",
-        "--no-ff",
-        "-m",
-        "Merge topic",
-        "-m",
-        &format!("Reviewed at: {}", topic.trim_end()),
-        "topic",
-    ]);
-    let merge = support::stdout(&fixture.git(&["log", "-1", "--format=%h %s"]));
-    let base = support::stdout(&fixture.git(&["rev-parse", "--short", "main"]));
-    let output = fixture.nuc(&["sense", "review-binding", "main", "feature"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(
-        stdout(&output),
-        format!(
-            "Review binding sensor: 1 commit since {}, bound only by a hand-off: name the pull \
-             request's description with --hand-off <file>; 1 finding below.\n  - 1 merge between \
-             the base and the head; a feat/ branch carries none (NUC-main-only-via-pr §5), and no \
-             review is read from its message:\n    {}\n",
-            base.trim_end(),
-            merge.trim_end()
-        )
-    );
+    hand_off_commit(fixture, "docs(handoff): reviewed", &trailers);
+    full(fixture, "HEAD")
 }
 
 /// The diffstat, the patches of the record, and the logs of `review-binding` run no textconv
@@ -4108,7 +3915,7 @@ fn review_binding_lists_a_merge_on_a_tree_of_v0_11_0() {
 #[cfg(unix)]
 #[test]
 fn review_binding_runs_no_driver_of_the_repository() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = RELEASE_LINE;
     let fixture = Fixture::project("sense-review-bait", CONFIG, readme);
     fixture.write(".gitattributes", "*.md diff=bait\n*.py diff=bait\n");
     fixture.commit("attributes");
@@ -4125,10 +3932,13 @@ fn review_binding_runs_no_driver_of_the_repository() {
     ] {
         fixture.git(&["config", key, &command]);
     }
-    let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "h.md"]);
+    let output = fixture.nuc(&["sense", "review-binding"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let text = stdout(&output);
-    assert!(text.contains("1 commit after the review at"), "{text}");
+    assert!(
+        text.contains("these commits change the tree after it"),
+        "{text}"
+    );
     assert!(text.contains(" src/a.py | 1 +\n"), "{text}");
     assert!(
         text.contains(": changes the text of docs/adr/FIX-a-rule.md together with src/a.py\n"),
@@ -4138,16 +3948,12 @@ fn review_binding_runs_no_driver_of_the_repository() {
 
     // The diffstat over a move of a submodule starts no diff in the submodule.
     let (main, marker) = moved_submodule("sense-review-bait", "`sm`");
-    let reviewed = support::stdout(&main.git(&["rev-parse", "--short", "main"]));
-    main.write("h.md", &format!("Reviewed at: {reviewed}"));
-    let output = main.nuc(&[
-        "sense",
-        "review-binding",
-        "--hand-off",
-        "h.md",
-        "main~1",
-        "feature",
-    ]);
+    let trailers = vec![
+        format!("Reviewed-tree: {}", full(&main, "main^{tree}")),
+        format!("Reviewed-base: {}", full(&main, "main~1")),
+    ];
+    hand_off_commit(&main, "docs(handoff): reviewed", &trailers);
+    let output = main.nuc(&["sense", "review-binding", "main~1", "feature"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert!(
         stdout(&output).contains(" sm | 2 +-\n"),
@@ -4158,238 +3964,6 @@ fn review_binding_runs_no_driver_of_the_repository() {
         !marker.exists(),
         "a diff in the submodule ran its external diff"
     );
-}
-
-/// The hand-off is a path from where `nuc` runs, a file as the bash's `-f` finds it, judged before
-/// the change; one that is no file exits 2, as the bash does, with nothing on the standard output.
-/// It is read only where the bash reads it, its NUL bytes dropped as bash drops them and every
-/// other byte read as itself, as grep reads it in the C locale.
-#[test]
-fn review_binding_reads_the_hand_off_as_the_bash_does() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
-    let fixture = Fixture::project("sense-review-hand-off", CONFIG, readme);
-    let refused = |fixture: &Fixture, args: &[&str], key: &str| {
-        let output = fixture.nuc(args);
-        assert_eq!(code(&output), Some(2), "{args:?}: {}", stdout(&output));
-        assert_eq!(stdout(&output), "", "{args:?}");
-        assert!(
-            stderr(&output).trim_end().ends_with(key),
-            "{args:?}: {}",
-            stderr(&output)
-        );
-    };
-    let file = "[sense/review-binding:file]";
-    std::fs::create_dir_all(fixture.root().join("docs")).expect("a directory");
-    for args in [
-        &["sense", "review-binding", "--hand-off"][..],
-        &["sense", "review-binding", "--hand-off", ""],
-        &["sense", "review-binding", "--hand-off", "missing.md"],
-        &["sense", "review-binding", "--hand-off", "docs"],
-    ] {
-        refused(&fixture, args, file);
-    }
-    // Judged before the change: no main to compare with is reported only for a hand-off that is a
-    // file.
-    fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
-    refused(
-        &fixture,
-        &["sense", "review-binding", "--hand-off", "missing.md"],
-        file,
-    );
-    fixture.git(&["branch", "-q", "-m", "trunk", "main"]);
-    for args in [
-        &["sense", "review-binding", "--root", "."][..],
-        &["sense", "review-binding", "main", "--hand-off", "README.md"],
-    ] {
-        let output = fixture.nuc(args);
-        assert_eq!(code(&output), Some(2), "{args:?}");
-        assert!(stderr(&output).contains("usage:"), "{args:?}");
-    }
-
-    let head = review_branch(&fixture);
-    // A path from where nuc runs, as the bash reads one from where it runs.
-    let output = fixture.nuc_in(
-        "docs",
-        &["sense", "review-binding", "--hand-off", "../h.md"],
-    );
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        stdout(&output).contains("bound only by the hand-off; 2 findings below.\n"),
-        "{}",
-        stdout(&output)
-    );
-    // A NUL byte is dropped, as bash drops it from `$(cat …)`.
-    let mut text = format!("Reviewed at: {}", &head[..4]).into_bytes();
-    text.push(0);
-    text.extend_from_slice(&head.as_bytes()[4..10]);
-    std::fs::write(fixture.root().join("nul.md"), text).expect("written");
-    let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "nul.md"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        stdout(&output).contains("the hand-off was reviewed at the head"),
-        "{}",
-        stdout(&output)
-    );
-    // A byte of no UTF-8, on another line and on the line itself, is read as itself.
-    let mut text = b"Caf\xe9 notes.\nReviewed at: ".to_vec();
-    text.extend_from_slice(&head.as_bytes()[..10]);
-    text.extend_from_slice(b" \xff\n");
-    std::fs::write(fixture.root().join("odd.md"), text).expect("written");
-    let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "odd.md"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        stdout(&output).contains("the hand-off was reviewed at the head"),
-        "{}",
-        stdout(&output)
-    );
-    // Not read where the bash does not read it: on a branch without commits.
-    let output = fixture.nuc(&[
-        "sense",
-        "review-binding",
-        "--hand-off",
-        "nul.md",
-        "HEAD",
-        "HEAD",
-    ]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        stdout(&output).ends_with("— nothing to read.\n"),
-        "{}",
-        stdout(&output)
-    );
-}
-
-/// A hand-off named in the repository whose link leads outside is not decided, before anything
-/// there is tested, whether the link is the file or a directory above it, and whether it is named
-/// in the repository or reached by a link from outside, to the repository or to the link itself.
-/// Verifies: API-reads-outside-names-skills
-#[cfg(unix)]
-#[test]
-fn review_binding_refuses_a_hand_off_by_way_of_a_link_the_repository_carries() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
-    let fixture = Fixture::project("sense-review-link", CONFIG, readme);
-    let outside = Fixture::new("sense-review-link-file");
-    outside.write("h.md", "Reviewed at: HEAD\n");
-    review_branch(&fixture);
-    let absolute = outside.root().join("h.md");
-    std::os::unix::fs::symlink(&absolute, fixture.root().join("link.md")).expect("a link");
-    std::os::unix::fs::symlink(outside.root(), fixture.root().join("linkdir")).expect("a link");
-    let to_repo = outside.root().join("repo");
-    std::os::unix::fs::symlink(fixture.root(), &to_repo).expect("a link");
-    let through = to_repo.join("linkdir/h.md");
-    let through = through.to_str().expect("UTF-8");
-    // Links outside that lead to the links the repository carries.
-    let to_dir = outside.root().join("to-linkdir");
-    std::os::unix::fs::symlink(fixture.root().join("linkdir"), &to_dir).expect("a link");
-    let to_file = outside.root().join("to-link.md");
-    std::os::unix::fs::symlink(fixture.root().join("link.md"), &to_file).expect("a link");
-    let via_dir = to_dir.join("h.md");
-    let via_dir = via_dir.to_str().expect("UTF-8");
-    let via_file = to_file.to_str().expect("UTF-8");
-    let named = [("link.md", &[][..]), ("link.md", &["HEAD", "HEAD"][..])];
-    let named = named
-        .into_iter()
-        .chain(["linkdir/h.md", through, via_dir, via_file].map(|path| (path, &[][..])));
-    for (path, range) in named {
-        let mut args = vec!["sense", "review-binding", "--hand-off", path];
-        args.extend(range);
-        let output = fixture.nuc(&args);
-        assert_eq!(code(&output), Some(2), "{path}: {}", stdout(&output));
-        assert_eq!(stdout(&output), "");
-        assert!(
-            stderr(&output).trim_end().ends_with(
-                "resolves outside the repository — not decided [sense/review-binding:file]"
-            ),
-            "{}",
-            stderr(&output)
-        );
-    }
-}
-
-/// A hand-off named outside the repository is read where it lies, as the bash reads it and as the
-/// template's workflow names one, a symbolic link there followed and a path that leaves the
-/// repository by `..` included; it reports as the same hand-off inside, and is read only where the
-/// report needs it. A path outside that names no file is refused as no file.
-/// Verifies: API-reads-outside-names-skills
-#[cfg(unix)]
-#[test]
-fn review_binding_reads_a_hand_off_named_outside_the_repository() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
-    let fixture = Fixture::project("sense-review-outside", CONFIG, readme);
-    let outside = Fixture::new("sense-review-outside-file");
-    outside.write("h.md", "Reviewed at: HEAD\n");
-    review_branch(&fixture);
-    std::fs::write(fixture.root().join(".git/h.md"), "Reviewed at: HEAD\n").expect("write");
-    let inside = fixture.nuc(&["sense", "review-binding", "--hand-off", ".git/h.md"]);
-    assert_eq!(code(&inside), Some(0), "{}", stderr(&inside));
-    let absolute = outside.root().join("h.md");
-    std::os::unix::fs::symlink(&absolute, outside.root().join("link.md")).expect("a link");
-    std::os::unix::fs::symlink("./h.md", outside.root().join("dot.md")).expect("a link");
-    assert_eq!(outside.root().parent(), fixture.root().parent());
-    let name = outside
-        .root()
-        .file_name()
-        .expect("a name")
-        .to_str()
-        .expect("UTF-8");
-    let up = format!("../{name}/h.md");
-    let from_root = fixture.root().join("..").join(name).join("h.md");
-    for path in [
-        absolute.clone(),
-        outside.root().join("link.md"),
-        outside.root().join("dot.md"),
-        up.into(),
-        from_root,
-    ] {
-        let path = path.to_str().expect("UTF-8");
-        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", path]);
-        assert_eq!(code(&output), Some(0), "{path}: {}", stderr(&output));
-        assert_eq!(stdout(&output), stdout(&inside), "{path}");
-    }
-
-    // A file outside that cannot be read is refused, not read as empty.
-    let locked = outside.root().join("locked.md");
-    std::fs::write(&locked, "Reviewed at: HEAD\n").expect("write");
-    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o000))
-        .expect("chmod");
-    if std::fs::read(&locked).is_err() {
-        let locked = locked.to_str().expect("UTF-8");
-        let none = fixture.nuc(&[
-            "sense",
-            "review-binding",
-            "--hand-off",
-            locked,
-            "HEAD",
-            "HEAD",
-        ]);
-        assert_eq!(code(&none), Some(0), "{}", stderr(&none));
-        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", locked]);
-        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-        assert!(
-            stderr(&output).contains(&format!("{locked}: unreadable"))
-                && stderr(&output)
-                    .trim_end()
-                    .ends_with("[sense/review-binding:file]"),
-            "{}",
-            stderr(&output)
-        );
-    }
-
-    let missing = outside.root().join("none.md");
-    let directory = outside.root().join("dir");
-    std::fs::create_dir(&directory).expect("a directory");
-    for path in [missing, directory] {
-        let path = path.to_str().expect("UTF-8");
-        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", path]);
-        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-        assert!(
-            stderr(&output).trim_end().ends_with(&format!(
-                "hand-off '{path}' is no file — not decided [sense/review-binding:file]"
-            )),
-            "{}",
-            stderr(&output)
-        );
-    }
 }
 
 /// The short hash git gives the revision in the fixture.
@@ -4406,289 +3980,14 @@ fn full(fixture: &Fixture, rev: &str) -> String {
         .to_owned()
 }
 
-/// A project of the release on main, with the pull request template where one is given, and the
-/// branch feature checked out.
-fn review_project(name: &str, release: &str, template: Option<&str>) -> Fixture {
-    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-    let fixture = Fixture::project(name, CONFIG, &readme);
-    if let Some(template) = template {
-        fixture.write(".github/PULL_REQUEST_TEMPLATE.md", template);
-        fixture.commit("template");
-    }
+/// A project of v0.14.2 on main, and the branch feature checked out.
+fn review_project(name: &str) -> Fixture {
+    let fixture = Fixture::project(name, CONFIG, RELEASE_LINE);
     fixture.git(&["switch", "-q", "-c", "feature"]);
     fixture
 }
 
-/// `review-binding --hand-off h.md` with the hand-off as given, on the release the README names:
-/// its exit and its report.
-fn review_binding_at(fixture: &Fixture, release: &str, hand_off: &str) -> (Option<i32>, String) {
-    fixture.write(
-        "README.md",
-        &format!("# Fixture\n\n- **Template release:** {release}\n"),
-    );
-    fixture.write("h.md", hand_off);
-    let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "h.md"]);
-    (code(&output), stdout(&output))
-}
-
-/// A branch folded after its review, a commit and its fixup joined on the same base into one
-/// commit of the same tree: from v0.13.0, the hand-off that names the fold on a `Folded from:`
-/// item with the reviewed tree and base binds the review at the new head, in the clone that folded
-/// it and in one that no longer holds the folded head, as the bash of v0.13.0 reports it; v0.12.3
-/// reads the line as no fold.
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn review_binding_keeps_the_review_of_a_fold_from_v0_13_0() {
-    let fixture = review_project("sense-review-fold", "v0.13.0", None);
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("work");
-    fixture.write("src/a.py", "a\nb\n");
-    fixture.commit("fixup! work");
-    let folded = full(&fixture, "HEAD");
-    let tree = full(&fixture, "HEAD^{tree}");
-    let base = full(&fixture, "main");
-    fixture.git(&["reset", "-q", "--soft", "main"]);
-    fixture.commit("work");
-    let head = short(&fixture, "HEAD");
-    let hand_off =
-        format!("- Reviewed at: {head}\n- Folded from: {folded}, tree {tree}, base {base}\n");
-    let kept = format!(
-        "Review binding sensor: the hand-off was reviewed at {} and binds at the head, {head}, by \
-         a fold of the same tree on the same base, which covers the 1 commit since {}.\n",
-        &folded[..7],
-        &base[..7]
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &hand_off),
-        (Some(0), kept.clone())
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.12.3", &hand_off),
-        (
-            Some(0),
-            format!(
-                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
-                 covers the 1 commit since {}.\n",
-                &base[..7]
-            )
-        )
-    );
-    fixture.git(&["reflog", "expire", "--expire=now", "--all"]);
-    fixture.git(&["gc", "-q", "--prune=now"]);
-    let held = fixture.git_with_input(&["cat-file", "--batch-check"], folded.as_bytes());
-    assert_eq!(
-        stdout(&held),
-        format!("{folded} missing\n"),
-        "the folded head is still held"
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &hand_off),
-        (Some(0), kept)
-    );
-}
-
-/// From v0.13.0, a fold binds nothing where the head's tree or base differs from the recorded
-/// ones: the diff of the trees is shown where the recorded tree is in the clone, and a head
-/// without a merge base with the base stands on nothing, as the bash of v0.13.0 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn review_binding_holds_a_fold_to_the_head_s_tree_and_base_from_v0_13_0() {
-    let fixture = review_project("sense-review-fold-tree", "v0.13.0", None);
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("work");
-    let head = short(&fixture, "HEAD");
-    let base = full(&fixture, "main");
-    let tree = full(&fixture, "main^{tree}");
-    let bound = format!(
-        "Review binding sensor: 1 commit since {}, bound only by the hand-off; 1 finding below.\n  \
-         - the hand-off: the fold from abcdef0 ",
-        &base[..7]
-    );
-    let (exit, report) = review_binding_at(
-        &fixture,
-        "v0.13.0",
-        &format!("- Reviewed at: {head}\n- Folded from: abcdef0, tree {tree}, base {base}\n"),
-    );
-    assert_eq!(exit, Some(0));
-    assert_eq!(
-        report,
-        format!(
-            "{bound}recorded the tree {}, but the head has the tree {}: the change is \
-             unreviewed:\n    src/a.py | 1 +\n    1 file changed, 1 insertion(+)\n",
-            &tree[..7],
-            short(&fixture, "HEAD^{tree}")
-        )
-    );
-    // A history apart from main, which carries the files nuc reads.
-    fixture.git(&["switch", "-q", "--orphan", "apart"]);
-    fixture.write("nuc.toml", CONFIG);
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.13.0\n",
-    );
-    fixture.write("src/b.py", "b\n");
-    fixture.commit("apart");
-    let head = full(&fixture, "HEAD");
-    fixture.write(
-        "h.md",
-        &format!(
-            "- Reviewed at: {head}\n- Folded from: abcdef0, tree {}, base {base}\n",
-            full(&fixture, "HEAD^{tree}")
-        ),
-    );
-    let output = fixture.nuc(&[
-        "sense",
-        "review-binding",
-        "--hand-off",
-        "h.md",
-        "main",
-        "apart",
-    ]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(
-        stdout(&output),
-        format!(
-            "Review binding sensor: 1 commit since {}, bound only by the hand-off; 1 finding \
-             below.\n  - the hand-off: the fold from abcdef0 recorded the base {}, but the head \
-             stands on : the base moved, and the review binds nothing\n",
-            &base[..7],
-            &base[..7]
-        )
-    );
-}
-
-/// From v0.13.0, a `Reviewed at:` line that continues a paragraph is no field and binds nothing;
-/// v0.12.3 binds it as before, as the bash of each release reports it.
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn review_binding_binds_a_reviewed_at_only_as_a_field_from_v0_13_0() {
-    let fixture = review_project("sense-review-prose", "v0.13.0", None);
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("work");
-    let head = short(&fixture, "HEAD");
-    let base = short(&fixture, "main");
-    let hand_off = format!("A sentence that wraps\nReviewed at: {head} by accident.\n");
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &hand_off),
-        (
-            Some(0),
-            format!(
-                "Review binding sensor: 1 commit since {base}, bound only by the hand-off; 1 \
-                 finding below.\n  - the hand-off: no 'Reviewed at:' commit in its message — the \
-                 review is bound to nothing\n"
-            )
-        )
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.12.3", &hand_off),
-        (
-            Some(0),
-            format!(
-                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
-                 covers the 1 commit since {base}.\n"
-            )
-        )
-    );
-}
-
-/// From v0.13.0, the report lists each heading and field of the pull request template the hand-off
-/// lacks: a field inside an HTML comment of the hand-off counts as absent, and a `<!--` in inline
-/// code cuts nothing after it, as the bash's one cutter decides; v0.12.3 asks for none.
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn review_binding_lists_what_the_hand_off_lacks_of_the_template_from_v0_13_0() {
-    let template =
-        "<!-- The hand-off. -->\n## Summary\n\n- Tests:\n\n## Review\n\n- Reviewed at:\n";
-    let fixture = review_project("sense-review-template", "v0.13.0", Some(template));
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("work");
-    let head = short(&fixture, "HEAD");
-    let base = short(&fixture, "main");
-    let at_head = format!(
-        "Review binding sensor: the hand-off was reviewed at the head, {head}, which covers the 1 \
-         commit since {base}"
-    );
-    let hand_off = format!("## Review\n\n- Tests: none\n- Reviewed at: {head}\n");
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &hand_off),
-        (
-            Some(0),
-            format!(
-                "{at_head}; 1 finding below.\n  - the hand-off lacks 1 heading or field of \
-                 .github/PULL_REQUEST_TEMPLATE.md:\n    ## Summary\n"
-            )
-        )
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.12.3", &hand_off),
-        (Some(0), format!("{at_head}.\n"))
-    );
-    let hand_off = format!(
-        "## Summary\n\nQuote `<!--` here.\n\n<!--\n- Tests: none\n-->\n## Review\n\n- Reviewed \
-         at: {head}\n"
-    );
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &hand_off),
-        (
-            Some(0),
-            format!(
-                "{at_head}; 1 finding below.\n  - the hand-off lacks 1 heading or field of \
-                 .github/PULL_REQUEST_TEMPLATE.md:\n    - Tests:\n"
-            )
-        )
-    );
-}
-
-/// From v0.13.0, the template is read as `-f` finds it, through the tree: a directory is none, and
-/// one whose link leads outside the repository is not decided; a hand-off or a template with a NUL
-/// byte, which the awks do not all read alike, is not decided either.
-/// Verifies: API-reads-outside-names-skills
-#[cfg(unix)]
-#[test]
-fn review_binding_reads_the_template_through_the_tree_from_v0_13_0() {
-    let fixture = review_project("sense-review-template-read", "v0.13.0", None);
-    fixture.write("src/a.py", "a\n");
-    fixture.commit("work");
-    let head = short(&fixture, "HEAD");
-    let hand_off = format!("- Reviewed at: {head}\n");
-    std::fs::create_dir_all(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md"))
-        .expect("a directory");
-    let (exit, report) = review_binding_at(&fixture, "v0.13.0", &hand_off);
-    assert_eq!(exit, Some(0));
-    assert!(
-        report.ends_with(&format!("since {}.\n", short(&fixture, "main"))),
-        "{report}"
-    );
-    std::fs::remove_dir(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md")).expect("removed");
-    let outside = Fixture::new("sense-review-template-outside");
-    outside.write("t.md", "## Outside\n");
-    std::os::unix::fs::symlink(
-        outside.root().join("t.md"),
-        fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md"),
-    )
-    .expect("a link");
-    let refused = |fixture: &Fixture, hand_off: &str| {
-        fixture.write("h.md", hand_off);
-        let output = fixture.nuc(&["sense", "review-binding", "--hand-off", "h.md"]);
-        assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-        assert_eq!(stdout(&output), "");
-        assert!(
-            stderr(&output)
-                .trim_end()
-                .ends_with("[sense/review-binding:file]"),
-            "{}",
-            stderr(&output)
-        );
-    };
-    refused(&fixture, &hand_off);
-    std::fs::remove_file(fixture.root().join(".github/PULL_REQUEST_TEMPLATE.md")).expect("removed");
-    refused(&fixture, &format!("- Reviewed at: {head}\0\n"));
-    fixture.write(".github/PULL_REQUEST_TEMPLATE.md", "## A\0\n");
-    refused(&fixture, &hand_off);
-}
-
-/// `review-binding` with the arguments, on the release the fixture's README names: its exit and
-/// its report.
+/// `review-binding` with the arguments: its exit and its report.
 fn review_binding_with(fixture: &Fixture, args: &[&str]) -> (Option<i32>, String) {
     let mut all = vec!["sense", "review-binding"];
     all.extend(args);
@@ -4720,14 +4019,14 @@ fn reviewed(fixture: &Fixture, rev: &str) -> Vec<String> {
     ]
 }
 
-/// From v0.13.1, the hand-off is a commit: without one, only one binds the commits; the newest
-/// commit with the trailers `Reviewed-tree:` and `Reviewed-base:` that name the head's tree and
-/// base binds the review, its values read in any case, in backticks, and as a prefix of the hash,
-/// as the bash of v0.13.1 reports it; v0.13.0 reads no hand-off commit.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The hand-off is a commit: without one, only one binds the commits; the newest commit with the
+/// trailers `Reviewed-tree:` and `Reviewed-base:` that name the head's tree and base binds the
+/// review, its values read in any case, in backticks, and as a prefix of the hash, as the bash
+/// reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit", "v0.13.1", None);
+fn review_binding_binds_by_the_hand_off_commit() {
+    let fixture = review_project("sense-review-commit");
     let base = short(&fixture, "main");
     assert_eq!(
         review_binding_with(&fixture, &[]),
@@ -4766,21 +4065,6 @@ fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
         review_binding_with(&fixture, &[]),
         (Some(0), binds(&fixture))
     );
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.13.0\n",
-    );
-    assert_eq!(
-        review_binding_with(&fixture, &[]),
-        (
-            Some(0),
-            format!(
-                "Review binding sensor: 3 commits since {base}, bound only by a hand-off: name \
-                 the pull request's description with --hand-off <file>.\n"
-            )
-        )
-    );
-    fixture.git(&["checkout", "-q", "--", "README.md"]);
     let tree = full(&fixture, "HEAD^{tree}").to_ascii_uppercase();
     let at = full(&fixture, "main").to_ascii_uppercase();
     fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
@@ -4798,13 +4082,13 @@ fn review_binding_binds_by_the_hand_off_commit_from_v0_13_1() {
     );
 }
 
-/// From v0.13.1, the commits that change the tree after the newest one with the reviewed tree are
-/// listed, before the hand-off commit and after it, with their diff; a fold that keeps the tree
-/// and the base keeps the review, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The commits that change the tree after the newest one with the reviewed tree are listed, before
+/// the hand-off commit and after it, with their diff; a fold that keeps the tree and the base keeps
+/// the review, as the bash reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-after", "v0.13.1", None);
+fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold() {
+    let fixture = review_project("sense-review-commit-after");
     let base = short(&fixture, "main");
     fixture.write("src/a.py", "a\n");
     fixture.commit("reviewed");
@@ -4853,13 +4137,12 @@ fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold
     );
 }
 
-/// From v0.13.1, a hand-off commit binds nothing where it changes a file, where a trailer names no
-/// hash, or where no commit since the base has the tree it names, as the bash of v0.13.1 reports
-/// it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A hand-off commit binds nothing where it changes a file, where a trailer names no hash, or
+/// where no commit since the base has the tree it names, as the bash reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names_no_hash() {
-    let fixture = review_project("sense-review-commit-nothing", "v0.13.1", None);
+    let fixture = review_project("sense-review-commit-nothing");
     let base = short(&fixture, "main");
     fixture.write("src/a.py", "a\n");
     fixture.commit("reviewed");
@@ -4930,15 +4213,14 @@ fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names
     );
 }
 
-/// From v0.13.1, a ticket's hand-off on a `feat/` branch names the branch it was reviewed against
-/// as its base: a pull request into main passes over it and names it, its base as written without
-/// its blanks and backticks, and one
-/// into the `feat/` branch is bound by it; a history apart from main stands on no merge base, as
-/// the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A ticket's hand-off on a `feat/` branch names the branch it was reviewed against as its base: a
+/// pull request into main passes over it and names it, its base as written without its blanks and
+/// backticks, and one into the `feat/` branch is bound by it; a history apart from main stands on
+/// no merge base, as the bash reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-ticket", "v0.13.1", None);
+fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch() {
+    let fixture = review_project("sense-review-commit-ticket");
     let base = short(&fixture, "main");
     fixture.write("docs/notes.md", "the feat/ branch starts\n");
     fixture.commit("the feat/ branch starts");
@@ -4998,12 +4280,12 @@ fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch_from_v0_13_1(
     );
 }
 
-/// From v0.13.1, a commit the review did not see is listed where its parent is none, as the root
-/// of a history merged in: its tree differs from no tree, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A commit the review did not see is listed where its parent is none, as the root of a history
+/// merged in: its tree differs from no tree, as the bash reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_lists_a_root_commit_merged_after_the_review_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-root", "v0.13.1", None);
+fn review_binding_lists_a_root_commit_merged_after_the_review() {
+    let fixture = review_project("sense-review-commit-root");
     let base = short(&fixture, "main");
     fixture.write("src/a.py", "a\n");
     fixture.commit("reviewed");
@@ -5049,12 +4331,12 @@ fn review_binding_lists_a_root_commit_merged_after_the_review_from_v0_13_1() {
     );
 }
 
-/// From v0.13.1, the review saw the newest commit with the reviewed tree, a merge among them,
-/// whose own commits keep the tree, as the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The review saw the newest commit with the reviewed tree, a merge among them, whose own commits
+/// keep the tree, as the bash reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-merge", "v0.13.1", None);
+fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree() {
+    let fixture = review_project("sense-review-commit-merge");
     let base = short(&fixture, "main");
     fixture.write("src/a.py", "a\n");
     fixture.commit("reviewed");
@@ -5092,13 +4374,13 @@ fn review_binding_reads_a_merge_as_the_newest_commit_with_the_reviewed_tree_from
     );
 }
 
-/// From v0.13.1, the review saw the newest commit whose tree starts with an abbreviated reviewed
-/// tree, and the diff of what came after it reaches the head given, not the branch checked out, as
-/// the bash of v0.13.1 reports it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The review saw the newest commit whose tree starts with an abbreviated reviewed tree, and the
+/// diff of what came after it reaches the head given, not the branch checked out, as the bash
+/// reports it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-prefix", "v0.13.1", None);
+fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
+    let fixture = review_project("sense-review-commit-prefix");
     let base = short(&fixture, "main");
     fixture.write("src/a.py", "a\n");
     fixture.commit("reviewed");
@@ -5137,16 +4419,15 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given_from_v0_
     );
 }
 
-/// From v0.13.1, `--hand-off <file>` is an argument the sensor does not read, and `nuc sense`
-/// exits 2 before it tests the file, as the bash of v0.13.1 does; on v0.13.0 it reads the file.
+/// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
+/// tests the file, as the bash does.
 /// Verifies: API-sensors-ported-while-git-only, Q-12
 #[test]
-fn review_binding_refuses_a_hand_off_file_from_v0_13_1() {
-    let fixture = review_project("sense-review-commit-file", "v0.13.1", None);
+fn review_binding_refuses_a_hand_off_file() {
+    let fixture = review_project("sense-review-commit-file");
     fixture.write("src/a.py", "a\n");
     fixture.commit("work");
     let head = short(&fixture, "HEAD");
-    let base = short(&fixture, "main");
     for args in [
         &["--hand-off", "h.md"][..],
         &["--hand-off", "missing.md"],
@@ -5158,16 +4439,6 @@ fn review_binding_refuses_a_hand_off_file_from_v0_13_1() {
         let output = fixture.nuc(&[&["sense", "review-binding"][..], args].concat());
         assert!(stderr(&output).contains("usage"), "{}", stderr(&output));
     }
-    assert_eq!(
-        review_binding_at(&fixture, "v0.13.0", &format!("- Reviewed at: {head}\n")),
-        (
-            Some(0),
-            format!(
-                "Review binding sensor: the hand-off was reviewed at the head, {head}, which \
-                 covers the 1 commit since {base}.\n"
-            )
-        )
-    );
 }
 
 /// The working tree's files outside `.git`, to compare before and after a run.
@@ -5183,7 +4454,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, G-4
+/// Verifies: API-upgrade-from-v0-14-2, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -5197,33 +4468,34 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     readme.extend_from_slice(b"\nCaf\xe9.\n");
     std::fs::write(project.root().join("README.md"), &readme).expect("written");
     project.commit("Latin-1");
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert!(
-        stderr(&output).contains("nuc upgrade v0.9.0 -> v0.10.0: 6 written, 1 deleted, 0 listed"),
+        stderr(&output).contains("nuc upgrade v0.14.2 -> v0.15.0: 6 written, 1 deleted, 0 listed"),
         "{}",
         stderr(&output)
     );
-    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.10.0\n");
-    assert_eq!(read(&project, "docs/adr/NUC.blobs"), "blobs v0.10.0\n");
+    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.15.0\n");
+    assert_eq!(read(&project, "docs/adr/NUC.blobs"), "blobs v0.15.0\n");
     assert_eq!(
         read(&project, "docs/adr/NUC-changed.md"),
-        "# NUC-changed v0.10.0\n"
+        "# NUC-changed v0.15.0\n"
     );
     assert_eq!(read(&project, "docs/adr/NUC-new.md"), "# NUC-new\n");
     assert!(!project.root().join("docs/adr/NUC-gone.md").exists());
-    let mut expected = "# Project\n\nIt took up v0.9.0 once.\n\n- **Template release:** v0.10.0 — \
+    let mut expected =
+        "# Project\n\nIt took up v0.14.2 once.\n\n- **Template release:** v0.15.0 — \
                         the release of NUC this project carries.\n"
-        .as_bytes()
-        .to_vec();
+            .as_bytes()
+            .to_vec();
     expected.extend_from_slice(b"\nCaf\xe9.\n");
     assert_eq!(
         std::fs::read(project.root().join("README.md")).expect("read"),
         expected
     );
-    // The script the project left as v0.9.0 had it is taken up; nuc writes no index and no commit.
-    assert_eq!(read(&project, "scripts/check-docs.sh"), "echo v0.10.0\n");
+    // The script the project left as v0.14.2 had it is taken up; nuc writes no index and no commit.
+    assert_eq!(read(&project, "scripts/check-docs.sh"), "echo v0.15.0\n");
     let status = stdout(&project.git(&["status", "--porcelain"]));
     assert_eq!(
         status,
@@ -5232,13 +4504,13 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, G-4
+/// Verifies: API-upgrade-from-v0-14-2, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
     let template = three_way_releases();
     let project = three_way_project(&template);
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let keys: Vec<String> = stdout(&output)
         .lines()
@@ -5271,7 +4543,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     assert!(!project.root().join("scripts/lost.sh").exists());
     // What the project left is taken up, the file and the directory trading places included.
     assert_eq!(read(&project, "scripts/same.sh"), "same, edited\n");
-    assert_eq!(read(&project, "scripts/taken.sh"), "taken v0.10.0\n");
+    assert_eq!(read(&project, "scripts/taken.sh"), "taken v0.15.0\n");
     assert_eq!(read(&project, "scripts/new.sh"), "new\n");
     assert!(!project.root().join("scripts/gone.sh").exists());
     assert_eq!(read(&project, "swap-a/inner.md"), "now inner\n");
@@ -5279,7 +4551,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     // The README both changed keeps the project's bytes, its release line moved.
     assert_eq!(
         read(&project, "README.md"),
-        "# Project\n\n- **Template release:** v0.10.0\n"
+        "# Project\n\n- **Template release:** v0.15.0\n"
     );
     assert!(
         stderr(&output).contains("5 written, 3 deleted, 5 listed"),
@@ -5288,7 +4560,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5306,7 +4578,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
         let template = three_way_releases();
         let project = three_way_project(&template);
         setup(&project);
-        let output = project.nuc(&["upgrade", "v0.10.0"]);
+        let output = project.nuc(&["upgrade", "v0.15.0"]);
         assert_eq!(code(&output), Some(1), "{n}: {}", stderr(&output));
         let path = if n == 2 { "scripts/new.sh" } else { "swap-b" };
         assert!(
@@ -5321,7 +4593,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5330,10 +4602,10 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     project
         .write(
             "README.md",
-            "# NUC\n\n- **Template release:** v0.9.0 — this release.\n",
+            "# NUC\n\n- **Template release:** v0.14.2 — this release.\n",
         )
         .commit("The template's README");
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert!(
         !stdout(&output).contains("README.md"),
@@ -5342,7 +4614,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
     assert_eq!(
         read(&project, "README.md"),
-        "# NUC\n\n- **Template release:** v0.10.0 — this release.\n"
+        "# NUC\n\n- **Template release:** v0.15.0 — this release.\n"
     );
     assert!(
         stderr(&output).contains("5 written, 3 deleted, 4 listed"),
@@ -5351,22 +4623,22 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
     use std::os::unix::fs::PermissionsExt;
     let template = two_releases();
     template.git(&["update-index", "--chmod=+x", "docs/adr/NUC-kept.md"]);
-    template.git(&["commit", "-q", "-m", "v0.10.1"]);
-    template.git(&["tag", "-a", "-m", "NUC v0.10.1", "v0.10.1"]);
+    template.git(&["commit", "-q", "-m", "v0.15.1"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.15.1", "v0.15.1"]);
     let project = derived(&template);
-    fetch_release(&project, &template, "v0.10.1");
+    fetch_release(&project, &template, "v0.15.1");
     // The release before, taken up first, so that no release is skipped.
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    project.commit("Take up v0.10.0");
-    let output = project.nuc(&["upgrade", "v0.10.1"]);
+    project.commit("Take up v0.15.0");
+    let output = project.nuc(&["upgrade", "v0.15.1"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let mode = std::fs::metadata(project.root().join("docs/adr/NUC-kept.md"))
         .expect("the file is there")
@@ -5379,19 +4651,19 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
     template.git(&["update-index", "--chmod=+x", "docs/adr/NUC-kept.md"]);
-    template.git(&["commit", "-q", "-m", "v0.10.1"]);
-    template.git(&["tag", "-a", "-m", "NUC v0.10.1", "v0.10.1"]);
+    template.git(&["commit", "-q", "-m", "v0.15.1"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.15.1", "v0.15.1"]);
     let project = derived(&template);
-    fetch_release(&project, &template, "v0.10.1");
+    fetch_release(&project, &template, "v0.15.1");
     project.git(&["config", "core.fileMode", "false"]);
-    let output = project.nuc(&["upgrade", "v0.10.1"]);
+    let output = project.nuc(&["upgrade", "v0.15.1"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    // The jump past v0.10.0 lists its notes; the mode stands beside the rest of the plan, written.
+    // The jump past v0.15.0 lists its notes; the mode stands beside the rest of the plan, written.
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
@@ -5402,7 +4674,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
             && lines[1].ends_with(" [upgrade/file:mode]"),
         "{out}"
     );
-    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.10.0\n");
+    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.15.0\n");
 }
 
 /// The setup of a case of a refusal: the project and the template.
@@ -5412,97 +4684,97 @@ type Setup = fn(&Fixture, &Fixture);
 fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
     vec![
         ("[upgrade/run:usage]", &[], |_, _| {}),
-        ("[upgrade/run:usage]", &["v0.10.0", "v0.11.0"], |_, _| {}),
-        ("[upgrade/run:usage]", &["0.10.0"], |_, _| {}),
-        ("[upgrade/run:main]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:usage]", &["v0.15.0", "v0.16.0"], |_, _| {}),
+        ("[upgrade/run:usage]", &["0.15.0"], |_, _| {}),
+        ("[upgrade/run:main]", &["v0.15.0"], |p, _| {
             p.git(&["switch", "-q", "main"]);
         }),
-        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.15.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, unstaged\n");
         }),
-        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.15.0"], |p, _| {
             p.write("notes.txt", "untracked\n");
         }),
-        ("[upgrade/run:changed]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.15.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, staged\n");
             p.git(&["add", "AGENTS.md"]);
-            p.write("AGENTS.md", "# Agents v0.9.0\n");
+            p.write("AGENTS.md", "# Agents v0.14.2\n");
         }),
-        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.15.0"], |p, _| {
             p.write("README.md", "- **Template release:** banana\n")
                 .commit("Unreadable");
         }),
-        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.15.0"], |p, _| {
             p.git(&["rm", "-q", "README.md"]);
             p.commit("No README");
         }),
-        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.15.0"], |p, _| {
             // The first release line is no UTF-8; a later example line is not written in its
             // place.
             let readme =
-                b"- **Template release:** v0.9.0 caf\xe9\n\n**Template release:** v0.9.0\n";
+                b"- **Template release:** v0.14.2 caf\xe9\n\n**Template release:** v0.14.2\n";
             std::fs::write(p.root().join("README.md"), readme).expect("written");
             p.commit("Latin-1 line");
         }),
-        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.15.0"], |p, _| {
             p.write("README.md", "- **Template release:** unreleased\n")
                 .commit("Unreleased");
         }),
-        ("[upgrade/run:release]", &["v0.10.0"], |p, _| {
-            p.write("README.md", "- **Template release:** v0.9.0, forked\n")
+        ("[upgrade/run:release]", &["v0.15.0"], |p, _| {
+            p.write("README.md", "- **Template release:** v0.14.2, forked\n")
                 .commit("Fork");
         }),
-        ("[upgrade/run:old]", &["v0.10.0"], |p, _| {
-            p.write("README.md", "- **Template release:** v0.8.1\n")
+        ("[upgrade/run:old]", &["v0.15.0"], |p, _| {
+            p.write("README.md", "- **Template release:** v0.14.1\n")
                 .commit("Old");
         }),
-        ("[upgrade/run:order]", &["v0.9.0"], |_, _| {}),
-        ("[upgrade/run:ref]", &["v0.12.0"], |_, _| {}),
-        ("[upgrade/run:ref]", &["v0.12.1"], |p, t| {
+        ("[upgrade/run:order]", &["v0.14.2"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.17.0"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.17.1"], |p, t| {
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
             p.git(&[
                 "fetch",
                 "-q",
                 "--no-tags",
                 &source,
-                "refs/tags/v0.12.1:refs/template/v0.12.1",
+                "refs/tags/v0.17.1:refs/template/v0.17.1",
             ]);
         }),
-        ("[upgrade/run:ref]", &["v0.10.0"], |p, t| {
-            // The annotated tag v0.12.0 where v0.10.0 is asked for.
+        ("[upgrade/run:ref]", &["v0.15.0"], |p, t| {
+            // The annotated tag v0.17.0 where v0.15.0 is asked for.
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
-            let refspec = "refs/tags/v0.12.0:refs/template/v0.10.0";
+            let refspec = "refs/tags/v0.17.0:refs/template/v0.15.0";
             p.git(&["fetch", "-q", "--no-tags", "--force", &source, refspec]);
         }),
-        ("[upgrade/run:version]", &["v0.12.0"], |p, t| {
-            fetch_release(p, t, "v0.12.0")
+        ("[upgrade/run:version]", &["v0.17.0"], |p, t| {
+            fetch_release(p, t, "v0.17.0")
         }),
-        ("[upgrade/run:version]", &["v0.13.0"], |p, t| {
-            fetch_release(p, t, "v0.13.0")
+        ("[upgrade/run:version]", &["v0.18.0"], |p, t| {
+            fetch_release(p, t, "v0.18.0")
         }),
     ]
 }
 
-/// A project on v0.11.1, which ships no `nuc.toml`, takes up v0.12.0, the first release that ships
-/// one, whose minimum this `nuc` meets: the release's `nuc.toml` is judged and taken up as a file
-/// the template adds.
-/// Verifies: API-upgrade-by-blob-toml-optional, G-4, G-5
+/// A project on v0.14.2 whose template ships no `nuc.toml` takes up v0.15.0, the first release
+/// that ships one, whose minimum this `nuc` meets: the release's `nuc.toml` is judged and taken up
+/// as a file the template adds.
+/// Verifies: API-upgrade-from-v0-14-2, G-4, G-5
 #[test]
 fn upgrade_takes_up_the_first_release_with_a_nuc_toml_into_a_project_without_one() {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.11.1 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.14.2 — this release.\n";
     let template = template(&[
         (
-            "v0.11.1",
+            "v0.14.2",
             &[
                 ("README.md", Some(readme)),
-                ("AGENTS.md", Some("# Agents v0.11.1\n")),
+                ("AGENTS.md", Some("# Agents v0.14.2\n")),
             ],
         ),
         (
-            "v0.12.0",
+            "v0.15.0",
             &[
-                ("AGENTS.md", Some("# Agents v0.12.0\n")),
+                ("AGENTS.md", Some("# Agents v0.15.0\n")),
                 ("nuc.toml", Some(UPGRADE_TOML)),
             ],
         ),
@@ -5511,28 +4783,28 @@ fn upgrade_takes_up_the_first_release_with_a_nuc_toml_into_a_project_without_one
     project
         .write(
             "README.md",
-            "# Project\n\n- **Template release:** v0.11.1\n",
+            "# Project\n\n- **Template release:** v0.14.2\n",
         )
-        .write("AGENTS.md", "# Agents v0.11.1\n")
-        .commit("Take up v0.11.1");
+        .write("AGENTS.md", "# Agents v0.14.2\n")
+        .commit("Take up v0.14.2");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.11.1");
-    fetch_release(&project, &template, "v0.12.0");
-    let output = project.nuc(&["upgrade", "v0.12.0"]);
+    fetch_release(&project, &template, "v0.14.2");
+    fetch_release(&project, &template, "v0.15.0");
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
-    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.12.0\n");
+    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.15.0\n");
     assert_eq!(read(&project, "nuc.toml"), UPGRADE_TOML);
     assert_eq!(
         read(&project, "README.md"),
-        "# Project\n\n- **Template release:** v0.12.0\n"
+        "# Project\n\n- **Template release:** v0.15.0\n"
     );
 }
 
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5551,7 +4823,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
         std::fs::set_permissions(&scripts, mode).expect("chmod");
         return;
     }
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     std::fs::set_permissions(&scripts, mode).expect("chmod");
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
     let err = stderr(&output);
@@ -5563,22 +4835,22 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, G-5
+/// Verifies: API-upgrade-from-v0-14-2, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
-    // v0.12.0, the first release that ships a nuc.toml, asks for a nuc newer than this one; v0.12.1
+    // v0.17.0, the first release that ships a nuc.toml, asks for a nuc newer than this one; v0.17.1
     // is a tag that is not annotated, on the same commit, refused before its nuc.toml is read.
     template
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n")
-        .commit("v0.12.0");
-    template.git(&["tag", "-a", "-m", "NUC v0.12.0", "v0.12.0"]);
-    template.git(&["tag", "v0.12.1"]);
-    // v0.13.0 ships a nuc.toml this nuc cannot read.
+        .commit("v0.17.0");
+    template.git(&["tag", "-a", "-m", "NUC v0.17.0", "v0.17.0"]);
+    template.git(&["tag", "v0.17.1"]);
+    // v0.18.0 ships a nuc.toml this nuc cannot read.
     template
         .write("nuc.toml", "unknown = 1\n")
-        .commit("v0.13.0");
-    template.git(&["tag", "-a", "-m", "NUC v0.13.0", "v0.13.0"]);
+        .commit("v0.18.0");
+    template.git(&["tag", "-a", "-m", "NUC v0.18.0", "v0.18.0"]);
     for (key, args, setup) in upgrade_refusals() {
         let project = derived(&template);
         setup(&project, &template);
@@ -5611,7 +4883,42 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, G-5
+/// A project of v0.14.1, before v0.14.2, the earliest release `nuc` takes up from, is refused with
+/// the reason `old`, exit 2, and the step it takes first named, whatever release it asks for;
+/// nothing is written.
+/// Verifies: API-upgrade-from-v0-14-2
+#[test]
+fn upgrade_refuses_a_project_of_v0_14_1_as_old() {
+    let template = two_releases();
+    let project = derived(&template);
+    project
+        .write(
+            "README.md",
+            "# Project\n\n- **Template release:** v0.14.1\n",
+        )
+        .commit("Old");
+    let before = work_tree(&project);
+    for tag in ["v0.14.2", "v0.15.0"] {
+        let output = project.nuc(&["upgrade", tag]);
+        assert_eq!(code(&output), Some(2), "{tag}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{tag}");
+        let err = stderr(&output);
+        assert!(
+            err.contains(
+                "the project carries v0.14.1, before v0.14.2, the earliest nuc takes up from: it \
+                 takes up v0.14.2 first with nuc 0.8.0"
+            ),
+            "{tag}: {err}"
+        );
+        assert!(
+            err.trim_end().ends_with("[upgrade/run:old]"),
+            "{tag}: {err}"
+        );
+        assert_eq!(work_tree(&project), before, "{tag}");
+    }
+}
+
+/// Verifies: API-upgrade-from-v0-14-2, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5620,7 +4927,7 @@ fn upgrade_judges_nuc_toml_before_anything_else() {
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n")
         .commit("Newer");
     project.write("notes.txt", "untracked\n");
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(2));
     assert!(
         stderr(&output).contains("[config/toml:old]"),
@@ -5638,8 +4945,8 @@ fn recut_ids() -> (String, String) {
     )
 }
 
-/// v0.9.0 to v0.11.0 of a template whose v0.10.0 removes the first ADR of `recut_ids` from its
-/// base, and a project derived from v0.9.0 that cites it, with the three tags fetched.
+/// v0.14.2 to v0.16.0 of a template whose v0.15.0 removes the first ADR of `recut_ids` from its
+/// base, and a project derived from v0.14.2 that cites it, with the three tags fetched.
 fn recut() -> (Fixture, Fixture) {
     use support::upgrade::template;
     let (gone, kept) = recut_ids();
@@ -5649,11 +4956,11 @@ fn recut() -> (Fixture, Fixture) {
         format!("# As {gone} says.\n"),
         format!("# As {kept} says.\n"),
     );
-    let kept_later = format!("# {kept}, v0.11.0\n");
-    let readme = "# NUC\n\n- **Template release:** v0.9.0 — this release.\n";
+    let kept_later = format!("# {kept}, v0.16.0\n");
+    let readme = "# NUC\n\n- **Template release:** v0.14.2 — this release.\n";
     let template = template(&[
         (
-            "v0.9.0",
+            "v0.14.2",
             &[
                 ("README.md", Some(readme)),
                 (&gone_file, Some(&gone_text)),
@@ -5662,15 +4969,15 @@ fn recut() -> (Fixture, Fixture) {
             ],
         ),
         (
-            "v0.10.0",
+            "v0.15.0",
             &[(&gone_file, None), ("scripts/cites.sh", Some(&cites_kept))],
         ),
-        ("v0.11.0", &[(&kept_file, Some(&kept_later))]),
+        ("v0.16.0", &[(&kept_file, Some(&kept_later))]),
     ]);
     let project = Fixture::project(
         "upgrade-recut",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.9.0\n",
+        "# Project\n\n- **Template release:** v0.14.2\n",
     );
     project
         .write(&gone_file, &gone_text)
@@ -5679,7 +4986,7 @@ fn recut() -> (Fixture, Fixture) {
         // A copy of another record, which TEST-copies-keep-old-identifiers has left as it is.
         .write(
             "tests/parity/copied.sh",
-            &format!("# The bash of v0.9.0 cites {gone}.\n"),
+            &format!("# The bash of v0.14.2 cites {gone}.\n"),
         )
         .write(
             "docs/adr/own.md",
@@ -5687,22 +4994,22 @@ fn recut() -> (Fixture, Fixture) {
                 "# Own\n\nIt narrows {gone} §2 and {kept} §1.\n\nNot `{gone}`, a code span.\n"
             ),
         )
-        .commit("Take up v0.9.0");
+        .commit("Take up v0.14.2");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    for tag in ["v0.9.0", "v0.10.0", "v0.11.0"] {
+    for tag in ["v0.14.2", "v0.15.0", "v0.16.0"] {
         fetch_release(&project, &template, tag);
     }
     (template, project)
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
     let (_template, project) = recut();
     let own = read(&project, "docs/adr/own.md");
     let copied = read(&project, "tests/parity/copied.sh");
-    let output = project.nuc(&["upgrade", "v0.10.0"]);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -5727,11 +5034,11 @@ fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     assert!(!project.root().join(format!("docs/adr/{gone}.md")).exists());
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
-    let output = project.nuc(&["upgrade", "v0.11.0"]);
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let notes: Vec<&str> = out
@@ -5740,14 +5047,15 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
         .collect();
     assert_eq!(notes.len(), 1, "{out}");
     assert!(
-        notes[0].starts_with("README.md: upgrade/notes: the take-up from v0.9.0 to v0.11.0 skips ")
+        notes[0]
+            .starts_with("README.md: upgrade/notes: the take-up from v0.14.2 to v0.16.0 skips ")
             && notes[0].ends_with(" [upgrade/notes:skipped]"),
         "{}",
         notes[0]
     );
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional, G-6
+/// Verifies: API-upgrade-from-v0-14-2, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -5998,30 +5306,46 @@ fn branch_drop_refuses_a_release_without_the_script() {
     assert_eq!(merged.head(), "feat/work");
 }
 
-/// A tree before v0.11.0, the earliest release `nuc` decides, is not decided by a sensor or a
-/// subcommand of `nuc branch` whose own start is earlier, and the refusal names v0.11.0.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A tree of v0.14.1, before v0.14.2, the earliest release `nuc` decides, is not decided by any
+/// sensor or by `nuc branch drop` or `nuc branch ready`: each exits 2, writes nothing on the
+/// standard output, and names v0.14.2.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn a_tree_before_v0_11_0_is_refused_by_sense_and_branch() {
-    let readme = "# Fixture\n\n- **Template release:** v0.10.0\n";
+fn a_tree_of_v0_14_1_is_refused_by_sense_and_branch() {
+    let readme = "# Fixture\n\n- **Template release:** v0.14.1\n";
     let fixture = project("sense-floor", readme, LINE);
-    let output = fixture.nuc(&["sense", "binding-adrs"]);
-    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-    assert_eq!(stdout(&output), "");
-    let err = stderr(&output);
-    assert!(err.contains("before v0.11.0"), "{err}");
-    assert!(
-        err.trim_end().ends_with("[sense/binding-adrs:release]"),
-        "{err}"
-    );
-    let merged = support::branch::Merged::new("branch-floor", readme);
-    let output = merged.checkout.nuc(&["branch", "drop"]);
-    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
-    assert_eq!(stdout(&output), "");
-    let err = stderr(&output);
-    assert!(err.contains("before v0.11.0"), "{err}");
-    assert!(err.trim_end().ends_with("[branch/drop:release]"), "{err}");
-    assert_eq!(merged.head(), "feat/work");
+    for sensor in nuc::sense::ALL {
+        let output = fixture.nuc(&["sense", sensor.name]);
+        assert_eq!(
+            code(&output),
+            Some(2),
+            "{}: {}",
+            sensor.name,
+            stdout(&output)
+        );
+        assert_eq!(stdout(&output), "", "{}", sensor.name);
+        let err = stderr(&output);
+        assert!(err.contains("before v0.14.2"), "{err}");
+        assert!(
+            err.trim_end()
+                .ends_with(&format!("[sense/{}:release]", sensor.name)),
+            "{err}"
+        );
+    }
+    for command in ["drop", "ready"] {
+        let merged = support::branch::Merged::new(&format!("branch-floor-{command}"), readme);
+        let output = merged.checkout.nuc(&["branch", command]);
+        assert_eq!(code(&output), Some(2), "{command}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{command}");
+        let err = stderr(&output);
+        assert!(err.contains("before v0.14.2"), "{err}");
+        assert!(
+            err.trim_end()
+                .ends_with(&format!("[branch/{command}:release]")),
+            "{err}"
+        );
+        assert_eq!(merged.head(), "feat/work", "{command}");
+    }
 }
 
 /// A remote whose URL names a transport other than `https`, `ssh`, and `file` is not decided, and
@@ -6548,6 +5872,17 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
         "claim: ticket/s/01-first exists here — another session was first\n"
     );
 
+    // Without a ticket, claim refuses the empty path with exit 1, as its script, and no other
+    // subcommand runs.
+    let output = checkout.nuc(&["branch", "claim"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("is no ticket path"),
+        "{}",
+        stderr(&output)
+    );
+
     let output = checkout.nuc(&["branch", "claim", "--bogus"]);
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
     assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
@@ -7070,7 +6405,7 @@ fn branch_ready_rebases_and_merges_the_index_through_nuc() {
         "ready-for-main: feat/work is rebased onto origin/main.\n\
          ready-for-main: ready. Next, on instruction: review the rebased branch at its head \
          (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin feat/work, then \
-         gh pr ready.\n"
+         mark the pull request ready for review on the host.\n"
     );
     let index = std::fs::read_to_string(diverged.checkout.root().join("docs/adr/README.md"))
         .expect("the index is readable");
@@ -7178,7 +6513,7 @@ fn branch_ready_runs_no_hook() {
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
         let readme = if case == "release" {
-            "# Fixture\n\n- **Template release:** v0.10.0\n"
+            "# Fixture\n\n- **Template release:** v0.14.1\n"
         } else {
             support::branch::RELEASE
         };
@@ -7625,19 +6960,13 @@ fn branch_ready_refuses_without_a_committer() {
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
 
-/// The last line names the step that marks the pull request ready as the readiness script of the
-/// tree's release words it: `gh pr ready` up to v0.13.0, the host's step from v0.13.1 on. Each
-/// line is the one the template's `scripts/ready-for-main.sh` of that release prints on the same
-/// fixture.
+/// The last line names the host's step that marks the pull request ready, as the readiness script
+/// words it, on v0.14.2 and on a tree that says `unreleased`. Each line is the one the template's
+/// `scripts/ready-for-main.sh` of v0.14.2 prints on the same fixture.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
-fn branch_ready_names_the_step_of_the_trees_release() {
-    let host = "mark the pull request ready for review on the host";
-    for (release, mark) in [
-        ("v0.13.0", "gh pr ready"),
-        ("v0.13.1", host),
-        ("v0.13.2", host),
-    ] {
+fn branch_ready_names_the_host_s_step() {
+    for release in ["v0.14.2", "unreleased"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let diverged =
             support::branch::Diverged::new(&format!("branch-ready-step-{release}"), &readme, false);
@@ -7645,28 +6974,22 @@ fn branch_ready_names_the_step_of_the_trees_release() {
         assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
         assert_eq!(
             stdout(&output),
-            format!(
-                "ready-for-main: feat/work is rebased onto origin/main.\n\
-                 ready-for-main: ready. Next, on instruction: review the rebased branch at its \
-                 head (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin \
-                 feat/work, then {mark}.\n"
-            ),
+            "ready-for-main: feat/work is rebased onto origin/main.\n\
+             ready-for-main: ready. Next, on instruction: review the rebased branch at its head \
+             (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin feat/work, \
+             then mark the pull request ready for review on the host.\n",
             "{release}"
         );
     }
 }
 
-/// A branch whose head is the empty hand-off commit of v0.13.1 keeps it at its head through the
+/// A branch whose head is the empty hand-off commit keeps it at its head through the
 /// rebase onto a moved `origin/main`, as the readiness script's `git rebase` keeps a commit that
 /// starts empty: its message and its trailers stay, and it changes no path.
 /// Verifies: API-branch-commands-keep-remote-hooks
 #[test]
 fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
-    let diverged = support::branch::Diverged::new(
-        "branch-ready-hand-off",
-        "# Fixture\n\n- **Template release:** v0.13.1\n",
-        false,
-    );
+    let diverged = support::branch::Diverged::new("branch-ready-hand-off", RELEASE_LINE, false);
     let checkout = &diverged.checkout;
     let rev = |rev: &str| {
         String::from_utf8(checkout.git(&["rev-parse", rev]).stdout)
@@ -7713,7 +7036,7 @@ fn gate_release(release: &str) -> nuc::config::Version {
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
 /// marks restored, so that a copy edited by hand, or one of a release `nuc` drops, fails here.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
     let dir = support::sources::root().join("tests/gate");
@@ -7749,7 +7072,7 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
 /// Each copy under `tests/passes/` is the blob its line of `tests/passes.blobs` names, and each
 /// line has its copy, so that a copy edited by hand fails here; `scripts/check-parity.sh` holds
 /// each line to the template's tag.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn each_copy_of_a_table_of_a_pass_is_the_blob_its_line_names() {
     let root = support::sources::root();
@@ -7854,7 +7177,7 @@ fn without_bash(script: &str, why: &str) -> String {
 /// `nuc gate` runs the runner's list: the documentation check in-process, where `nuc.toml` turns
 /// on every `docs/` rule, and its self-test skipped with CI named; each check's line and the
 /// summary on the standard error, nothing on the standard output of a green tree.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_runs_the_documentation_check_in_process_and_leaves_its_self_test_to_ci() {
     let fixture = gate_fixture("gate-green", "");
@@ -7889,7 +7212,7 @@ fn gate_runs_the_documentation_check_in_process_and_leaves_its_self_test_to_ci()
 
 /// A finding of an in-process check stands on the standard output in the line form of `nuc
 /// check`, and the check stands under the failed ones on the standard error.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
     let fixture = gate_fixture("gate-broken", "");
@@ -7918,7 +7241,7 @@ fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
 
 /// A check whose rules `nuc.toml` does not all turn on runs as bash, and its self-test with it:
 /// without bash on the `PATH`, each fails naming why it runs as bash, and nothing runs.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-6
+/// Verifies: API-gate-forms-v0-14-2, Q-6
 #[test]
 fn gate_runs_no_check_in_process_whose_rules_are_not_all_turned_on() {
     let fixture = gate_fixture("gate-rule-off", "docs/links");
@@ -7938,7 +7261,7 @@ fn gate_runs_no_check_in_process_whose_rules_are_not_all_turned_on() {
 }
 
 /// `--verbose` shows all each check printed; an unknown argument exits 2 with the usage.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     let fixture = gate_fixture("gate-verbose", "");
@@ -7967,15 +7290,15 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     }
 }
 
-/// A tree whose template release `nuc check` cannot place, one before v0.11.0, one whose tag is
+/// A tree whose template release `nuc check` cannot place, one before v0.14.2, one whose tag is
 /// past the range of a version, or one without a README, runs the documentation check and its
 /// self-test as bash: without bash on the `PATH`, each fails naming why, and nothing runs.
-/// Verifies: API-gate-reads-closed-runner-forms, API-releases-decided-new-hooks-off, Q-1
+/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2, Q-1
 #[test]
 fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bash() {
     let fixture = gate_fixture("gate-unplaced", "");
     for readme in [
-        Some("# Fixture\n\n## Template\n\n- **Template release:** v0.10.0\n"),
+        Some("# Fixture\n\n## Template\n\n- **Template release:** v0.14.1\n"),
         Some("# Fixture\n\n## Template\n\n- **Template release:** v99999999999999999999.0.0\n"),
         None,
     ] {
@@ -8003,7 +7326,7 @@ fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bas
 
 /// Without a runner, and with a `run` line it cannot read, `nuc gate` is not decided and names
 /// the cause.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
     let fixture = gate_fixture("gate-unreadable", "");
@@ -8045,7 +7368,7 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
 /// through the `PATH`. The stubs do not catch a run by an absolute path such as `/bin/bash`. The
 /// `PATH` part is for Unix alone: Windows finds a program by its `.exe`, which a stub script is
 /// not.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-7
+/// Verifies: API-gate-forms-v0-14-2, Q-7
 #[test]
 fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
     let fixture = gate_fixture("gate-canary", "");
@@ -8150,17 +7473,16 @@ fn every_mapped_rule() -> Vec<&'static str> {
 }
 
 /// Whether the table's entry `port` ports its script at `release`: from the release its first
-/// rule or its sensor reports from on, or its pass's, and before the release that moved a sensor.
+/// rule or its sensor reports from on; a pass at every release.
 fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
     match port {
         nuc::gate::Port::Rules(table) => table
             .iter()
             .any(|id| nuc::rules::find(id).is_some_and(|rule| rule.since <= release)),
-        nuc::gate::Port::Sensor { name, moved } => {
+        nuc::gate::Port::Sensor { name } => {
             nuc::sense::find(name).is_some_and(|sensor| sensor.since <= release)
-                && moved.is_none_or(|moved| release < moved)
         }
-        nuc::gate::Port::Pass(since, _) => since <= release,
+        nuc::gate::Port::Pass(_) => true,
     }
 }
 
@@ -8168,10 +7490,10 @@ fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
 /// the checks as their rules and the sensors with the arguments of this repository's runner, and
 /// shows each self-test as skipped with CI named: those of the scripts it runs in-process, and
 /// those of the runner and of the two branch scripts, which `nuc gate` and `nuc branch` port.
-/// Nothing runs as bash. An entry of a script the template moved before that release, or of one
-/// under `scripts/host/`, which only the runner's host loop runs, has no `run` line here; the gate
-/// scenarios hold the host loop on the template's trees.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Nothing runs as bash. An entry of a script under `scripts/host/`, which only the runner's host
+/// loop runs, has no `run` line here; the gate scenarios hold the host loop on the template's
+/// trees.
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut lines = Vec::new();
@@ -8237,39 +7559,10 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// A runner of v0.12.3 that lists the work-measures sensor runs it as bash with its self-test,
-/// since `nuc sense` reports it from v0.13.1, the first release whose bash needs only git:
-/// without bash on the `PATH`, both fail naming why.
-/// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
-#[test]
-fn gate_runs_the_work_measures_sensor_of_v0_12_3_as_bash() {
-    let fixture = gate_tree(
-        "gate-work-measures-v0-12-3",
-        "v0.12.3",
-        &[],
-        &[
-            "run \"Work measures sensor self-test\" scripts/test-sensor-work-measures.sh",
-            "run \"Work measures sensor\" scripts/sensor-work-measures.sh",
-        ],
-    );
-    let output = gate(&fixture, false, &[]);
-    let err = stderr(&output);
-    assert_eq!(code(&output), Some(1), "{err}");
-    let why = "scripts/sensor-work-measures.sh of template release v0.12.3, which the tree \
-               carries, is no sensor nuc ports: nuc reports it from v0.13.1 on";
-    for script in [
-        "scripts/test-sensor-work-measures.sh",
-        "scripts/sensor-work-measures.sh",
-    ] {
-        assert!(err.contains(&without_bash(script, why)), "{script}: {err}");
-    }
-    assert_eq!(ran(&fixture), Vec::<String>::new());
-}
-
 /// A tree of `unreleased`, which the rules read as the newest release they know, is placed at it:
 /// where its scripts are the template's of that release, each runs in-process, and its self-test
 /// is left to CI. Nothing runs as bash.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() {
     let scripts = [
@@ -8317,28 +7610,29 @@ fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() 
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// A sensor's line with `--require sha` is a check: where a reference is on no SHA, it fails and
-/// shows all it printed, the references on a major tag among them, as the runner shows a failed
-/// check. Without `--require`, the sensor passes and shows its first line, the headline of
-/// `nuc sense`, and how many more lines it has.
-/// Verifies: API-gate-reads-closed-runner-forms, SEC-actions-pinned-by-sha
+/// A sensor's line with `--require` is a check: where the change adds a soft modal verb to a
+/// project ADR, it fails and shows all it printed, as the runner shows a failed check. Without
+/// `--require`, the sensor passes and shows its first line, the headline of `nuc sense`, and how
+/// many more lines it has.
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
-fn gate_fails_a_required_sha_and_shows_a_sensor_by_its_headline() {
+fn gate_fails_a_required_sensor_and_shows_a_sensor_by_its_headline() {
     let fixture = gate_tree(
-        "gate-action-refs",
-        "v0.12.0",
+        "gate-plain-rules",
+        "v0.14.2",
         &["docs/template-release"],
         &[
-            "run \"Action references sensor\" scripts/sensor-action-refs.sh",
-            "run \"Action references check\" scripts/sensor-action-refs.sh --require sha",
+            "run \"Plain rules sensor\" scripts/sensor-plain-rules.sh",
+            "run \"Plain rules check\" scripts/sensor-plain-rules.sh --require",
         ],
     );
+    fixture.git(&["switch", "-q", "-c", "work"]);
     fixture.write(
-        ".github/workflows/ci.yml",
-        "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n",
+        "docs/adr/FIX-rule-y.md",
+        "# FIX-rule-y: Y\n\n## Decision\n\nWe might do it.\n",
     );
-    fixture.commit("A workflow on a major tag");
-    let sensed = stdout(&fixture.nuc(&["sense", "action-refs"]));
+    fixture.commit("A soft modal verb");
+    let sensed = stdout(&fixture.nuc(&["sense", "plain-rules"]));
     let shown: Vec<&str> = sensed.lines().filter(|l| !l.trim().is_empty()).collect();
     let more = match shown.len() - 1 {
         0 => String::new(),
@@ -8351,23 +7645,19 @@ fn gate_fails_a_required_sha_and_shows_a_sensor_by_its_headline() {
     assert_eq!(stdout(&output), "", "{err}");
     assert!(
         err.starts_with(&format!(
-            "sensor: Action references sensor (N s) — {}{more}\n\n==> Action references check \
-             (N s)\n",
+            "sensor: Plain rules sensor (N s) — {}{more}\n\n==> Plain rules check (N s)\n",
             shown[0]
         )),
         "{err}"
     );
     assert!(
-        err.contains("is on a major tag, not on a commit SHA"),
+        err.contains("the soft modal verb \"might\" (fails)"),
         "{err}"
     );
-    assert!(
-        err.ends_with("FAILED:\n  - Action references check\n"),
-        "{err}"
-    );
+    assert!(err.ends_with("FAILED:\n  - Plain rules check\n"), "{err}");
     fixture.write(
         "scripts/check-all.sh",
-        "run \"Action references sensor\" scripts/sensor-action-refs.sh\n",
+        "run \"Plain rules sensor\" scripts/sensor-plain-rules.sh\n",
     );
     let output = fixture.nuc(&["gate"]);
     let err = untimed(&stderr(&output));
@@ -8378,12 +7668,12 @@ fn gate_fails_a_required_sha_and_shows_a_sensor_by_its_headline() {
 
 /// The runner's line of the review-binding sensor passes no hand-off: `nuc gate` shows the report
 /// `nuc sense review-binding` gives without one, which is the bash's.
-/// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
+/// Verifies: API-gate-forms-v0-14-2, API-sensors-ported-while-git-only
 #[test]
 fn gate_shows_the_review_binding_report_without_a_hand_off() {
     let fixture = gate_tree(
         "gate-review-binding",
-        "v0.12.0",
+        "v0.14.2",
         &["docs/template-release"],
         &["run \"Review binding sensor\" scripts/sensor-review-binding.sh"],
     );
@@ -8408,80 +7698,14 @@ fn gate_shows_the_review_binding_report_without_a_hand_off() {
     );
 }
 
-/// The Dev Container check of v0.11.1 has no rule `devcontainer/nuc`, which the table names from
-/// v0.12.0 on: on such a tree, `nuc gate` runs the check in-process without it turned on, and
-/// reports nothing of it. On a tree of v0.12.0 the same `nuc.toml` leaves the check to the bash.
-/// The hooks pin check has no rule before v0.12.0, so its line runs as bash there; without bash on
-/// the `PATH`, it fails naming why.
-/// Verifies: API-gate-reads-closed-runner-forms, API-releases-decided-new-hooks-off
+/// On a tree of v0.14.1, before v0.14.2, which `nuc check` and `nuc sense` cannot place, neither a
+/// check nor a sensor runs in-process: each runs as bash, and so does its self-test. Without bash
+/// on the `PATH`, each fails naming why; with it, the stubs of both run and the run passes. Without
+/// a README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
+/// in-process there, its self-test is left to CI, and the check and its self-test run as bash.
+/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2
 #[test]
-fn gate_runs_a_check_in_process_without_a_rule_its_release_lacks() {
-    let mut rules = table_rules("scripts/check-devcontainer.sh");
-    rules.retain(|id| *id != "devcontainer/nuc");
-    let lines = [
-        "run \"Dev Container self-test\" scripts/test-check-devcontainer.sh",
-        "run \"Dev Container\" scripts/check-devcontainer.sh",
-    ];
-    let fixture = gate_tree("gate-release-lacks", "v0.11.1", &rules, &lines);
-    let output = fixture.nuc(&["gate", "--verbose"]);
-    let err = untimed(&stderr(&output));
-    assert_ne!(code(&output), Some(2), "{err}");
-    assert!(err.contains("\n==> Dev Container (N s)\n"), "{err}");
-    assert!(
-        !stdout(&output).contains("devcontainer/nuc"),
-        "{}",
-        stdout(&output)
-    );
-    assert!(
-        err.contains("\n==> Dev Container self-test\nskipped — nuc gate runs scripts/check-devcontainer.sh in-process; CI runs it\n"),
-        "{err}"
-    );
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n## Template\n\n- **Template release:** v0.12.0\n",
-    );
-    let output = gate(&fixture, false, &[]);
-    let err = stderr(&output);
-    assert_eq!(code(&output), Some(1), "{err}");
-    assert!(
-        err.contains(&without_bash(
-            "scripts/check-devcontainer.sh",
-            "nuc.toml leaves the rule 'devcontainer/nuc' of scripts/check-devcontainer.sh off"
-        )),
-        "{err}"
-    );
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n## Template\n\n- **Template release:** v0.11.1\n",
-    );
-    fixture.write(
-        "scripts/check-all.sh",
-        "run \"Hooks pin\" scripts/check-hooks.sh\n",
-    );
-    let output = gate(&fixture, false, &[]);
-    let err = stderr(&output);
-    assert_eq!(code(&output), Some(1), "{err}");
-    assert!(
-        err.contains(&without_bash(
-            "scripts/check-hooks.sh",
-            "scripts/check-hooks.sh of template release v0.11.1, which the tree carries, has no \
-             rule nuc ports"
-        )),
-        "{err}"
-    );
-    assert_eq!(ran(&fixture), Vec::<String>::new());
-}
-
-/// On a tree before v0.11.0, which `nuc check` and `nuc sense` cannot place, neither a check nor a
-/// sensor runs in-process: each runs as bash, and so does its self-test. Without bash on the
-/// `PATH`, each fails naming why; with it, the stubs of both run and the run passes. Without a
-/// README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
-/// in-process there, its self-test is left to CI, and the check and its self-test run as bash. The
-/// action references sensor at `scripts/` runs as bash there too, since the newest release holds
-/// it in the GitHub adapter.
-/// Verifies: API-gate-reads-closed-runner-forms, API-releases-decided-new-hooks-off
-#[test]
-fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() {
+fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
     for (line, why) in [
         (
             "run \"Traceability\" scripts/check-traceability.sh",
@@ -8492,11 +7716,6 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
             "run \"Backlog sensor\" scripts/sensor-backlog.sh",
             "nuc sense cannot place the template release the tree carries, which \
              scripts/sensor-backlog.sh reports as",
-        ),
-        (
-            "run \"Action references check\" scripts/sensor-action-refs.sh --require sha",
-            "nuc sense cannot place the template release the tree carries, which \
-             scripts/sensor-action-refs.sh reports as",
         ),
     ] {
         let script = line
@@ -8510,7 +7729,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         let self_test = format!("run \"Self-test\" scripts/test-{name}.sh");
         let fixture = gate_tree(
             "gate-before",
-            "v0.10.0",
+            "v0.14.1",
             &table_rules("scripts/check-traceability.sh"),
             &[&self_test, line],
         );
@@ -8536,20 +7755,6 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
         if line.contains("check-traceability") {
             assert_eq!(code(&output), Some(1), "{line}: {err}");
             assert!(err.contains("nuc check cannot place"), "{line}: {err}");
-        } else if line.contains("sensor-action-refs") {
-            // The newest release holds the sensor in the GitHub adapter, not at this path.
-            assert_eq!(code(&output), Some(1), "{line}: {err}");
-            assert!(
-                err.contains(&without_bash(
-                    script,
-                    &format!(
-                        "{script} of template release v{}, which the tree carries, is no sensor \
-                         nuc ports: the template moved it at v0.13.1",
-                        nuc::catalogue::newest()
-                    )
-                )),
-                "{line}: {err}"
-            );
         } else {
             assert!(!err.contains("runs as bash"), "{line}: {err}");
             assert!(
@@ -8565,7 +7770,7 @@ fn gate_on_a_tree_before_v0_11_0_runs_neither_a_check_nor_a_sensor_in_process() 
 
 /// A script with one mapped rule turned off runs as bash, whichever check it is, and its self-test
 /// is not skipped: without bash on the `PATH`, both fail naming why.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-6
+/// Verifies: API-gate-forms-v0-14-2, Q-6
 #[test]
 fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
     for script in [
@@ -8581,7 +7786,7 @@ fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
             format!("run \"Check\" {script}"),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let fixture = gate_tree("gate-one-off", "v0.12.0", &rules, &lines);
+        let fixture = gate_tree("gate-one-off", "v0.14.2", &rules, &lines);
         let output = gate(&fixture, false, &[]);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(1), "{script}: {err}");
@@ -8596,14 +7801,14 @@ fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor in-process with the
 /// refusal of `nuc.toml`, and the run exits 1: nothing runs as bash for it.
-/// Verifies: API-gate-reads-closed-runner-forms, API-config-refusals-keyed
+/// Verifies: API-gate-forms-v0-14-2, API-config-refusals-keyed
 #[test]
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
     rules.push("docs/no-such-rule");
     let fixture = gate_tree(
         "gate-unknown-rule",
-        "v0.12.3",
+        "v0.14.2",
         &rules,
         &[
             "run \"Documentation consistency\" scripts/check-docs.sh",
@@ -8629,7 +7834,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 
 /// The shell lint and its self-test never run in-process, even with `shell/mode` turned on: they
 /// run as bash, and without bash on the `PATH` each fails naming why.
-/// Verifies: API-gate-reads-closed-runner-forms, ARCH-rules-git-gate-runs-bash
+/// Verifies: API-gate-forms-v0-14-2, ARCH-rules-git-gate-runs-bash
 #[test]
 fn gate_never_runs_the_shell_lint_in_process() {
     for (line, script) in [
@@ -8642,7 +7847,7 @@ fn gate_never_runs_the_shell_lint_in_process() {
             "scripts/test-check-shell.sh",
         ),
     ] {
-        let fixture = gate_tree("gate-shell", "v0.12.0", &["shell/mode"], &[line]);
+        let fixture = gate_tree("gate-shell", "v0.14.2", &["shell/mode"], &[line]);
         let output = gate(&fixture, false, &[]);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(1), "{err}");
@@ -8662,7 +7867,7 @@ fn gate_never_runs_the_shell_lint_in_process() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-reads-closed-runner-forms, API-sensors-ported-while-git-only
+/// Verifies: API-gate-forms-v0-14-2, API-sensors-ported-while-git-only
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -8737,7 +7942,7 @@ fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
 /// self-test with it, so that without bash on the `PATH` both fail naming why. A check and a sensor
 /// alike, before the change in-process. So it is where the script is the template's but a library
 /// it sources is changed or gone.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
     for (script, rules) in [
@@ -8756,7 +7961,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
             format!("run \"Script\" {script}"),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let fixture = gate_tree("gate-changed", "v0.12.3", &rules, &lines);
+        let fixture = gate_tree("gate-changed", "v0.14.2", &rules, &lines);
         let output = gate(&fixture, false, &[]);
         let err = stderr(&output);
         assert!(!err.contains("runs as bash"), "{script}: {err}");
@@ -8778,7 +7983,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
         );
         as_bash(
             &gate(&fixture, false, &[]),
-            &format!("{script} is not the template's script of release v0.12.3, by its blob"),
+            &format!("{script} is not the template's script of release v0.14.2, by its blob"),
         );
         // The template's script, a library it sources changed, and then gone.
         fixture.write(script, &template);
@@ -8792,7 +7997,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
             &gate(&fixture, false, &[]),
             &format!(
                 "{library}, which {script} sources or runs, is not the template's library of release \
-                 v0.12.3, by its blob"
+                 v0.14.2, by its blob"
             ),
         );
         // The template's library, under an attribute that names a filter git would run.
@@ -8848,7 +8053,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
 /// under `core.autocrlf` stores it as the template's blob: bash fails on its carriage returns, so
 /// `nuc gate` runs it as bash instead of passing in-process. So it is where a library it sources is
 /// the one that ends its lines so.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
     for script in [
@@ -8861,7 +8066,7 @@ fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
         };
         let line = format!("run \"Script\" {script}");
         for changed in [script, "scripts/lib/root.sh"] {
-            let fixture = gate_tree("gate-crlf", "v0.12.3", &rules, &[&line]);
+            let fixture = gate_tree("gate-crlf", "v0.14.2", &rules, &[&line]);
             fixture.git(&["config", "core.autocrlf", "true"]);
             let err = stderr(&gate(&fixture, false, &[]));
             assert!(!err.contains("runs as bash"), "{script}: {err}");
@@ -8877,11 +8082,11 @@ fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
             let err = stderr(&output);
             assert_eq!(code(&output), Some(1), "{script}, {changed}: {err}");
             let why = if changed == script {
-                format!("{script} is not the template's script of release v0.12.3, by its blob")
+                format!("{script} is not the template's script of release v0.14.2, by its blob")
             } else {
                 format!(
                     "{changed}, which {script} sources or runs, is not the template's library of \
-                     release v0.12.3, by its blob"
+                     release v0.14.2, by its blob"
                 )
             };
             assert!(
@@ -8896,7 +8101,7 @@ fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
 /// git tells that path alone, and each file hashed after it is refused as not checked, with that
 /// path named, never as if refused for its attribute. The self-test on the first line runs as bash
 /// for the reason of the script it tests, whose files are hashed after the attributed one.
-/// Verifies: API-gate-reads-closed-runner-forms, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-gate-forms-v0-14-2, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_checked() {
     let scripts = [
@@ -8913,7 +8118,7 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
             )
             .collect();
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let fixture = gate_tree("gate-caller-attribute", "v0.12.3", &rules, &lines);
+    let fixture = gate_tree("gate-caller-attribute", "v0.14.2", &rules, &lines);
     fixture.git(&["config", "filter.bait.clean", "cat"]);
     let outside = Fixture::new("gate-caller-attribute-file");
     let attributes = outside.root().join("attributes");
@@ -8958,7 +8163,7 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
 /// `docs/template-release` reports the line: it fails in-process. The traceability, Dev Container,
 /// and hooks pin checks, whose rules lack that one, each run as bash, and without bash on the
 /// `PATH` fail naming why. A sensor reports as the newest release.
-/// Verifies: API-gate-reads-closed-runner-forms, API-releases-decided-new-hooks-off
+/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2
 #[test]
 fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
     for script in [
@@ -9042,7 +8247,7 @@ fn bash_lines(fixture: &Fixture, lines: &[(&str, &str, &str)]) {
 /// skipped something, one that fails shows all it printed and is named under the failed ones, and
 /// the run exits 1 with nothing on the standard output. Without bash on the `PATH`, each such
 /// line is a check that cannot run, and fails the run.
-/// Verifies: API-gate-reads-closed-runner-forms, SEC-gate-runs-declared-commands, Q-1
+/// Verifies: API-gate-forms-v0-14-2, SEC-gate-runs-declared-commands, Q-1
 #[test]
 fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
     let fixture = bash_tree(
@@ -9090,7 +8295,7 @@ fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
 /// a passing one, the last line that is not blank follows, its carriage return kept. That is the
 /// line the runner's `grep -v` and `tail` pick in the C locale. Its command substitution strips
 /// line feeds alone.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-10
+/// Verifies: API-gate-forms-v0-14-2, Q-10
 #[test]
 fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_them() {
     let fixture = bash_tree(
@@ -9259,7 +8464,7 @@ fn changed_tree(name: &str) -> Fixture {
 }
 
 /// What `nuc gate` shows of a self-test it skips in changed mode on a tree of the newest release,
-/// or of none, as the runner of v0.13.2 words it.
+/// or of none, as the runner's `skipped_note` words it without `--ci`.
 const UNCHANGED_NEWEST: &str = "skipped — neither it nor its inputs changed against main";
 
 /// `nuc gate --changed` with bash on the `PATH` runs the check and the self-tests `ran` names, each
@@ -9297,17 +8502,12 @@ fn changed_ran(fixture: &Fixture, ran_: &[&str]) {
     }
 }
 
-/// `nuc gate --changed` words a self-test it skips as the runner of the tree's release does: up to
-/// v0.13.1 with "; CI runs it", from v0.13.2 on without, as each runner's text has it.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// `nuc gate --changed` words a self-test it skips as the runner's `skipped_note` without `--ci`
+/// does, without "; CI runs it", on v0.14.2 and on a tree that says `unreleased`.
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
-fn gate_changed_words_a_skipped_self_test_as_the_runner_of_the_tree_s_release() {
-    for (release, words) in [
-        ("v0.12.3", format!("{UNCHANGED_NEWEST}; CI runs it")),
-        ("v0.13.1", format!("{UNCHANGED_NEWEST}; CI runs it")),
-        ("v0.13.2", UNCHANGED_NEWEST.to_owned()),
-        ("unreleased", UNCHANGED_NEWEST.to_owned()),
-    ] {
+fn gate_changed_words_a_skipped_self_test_as_the_runner_does() {
+    for release in ["v0.14.2", "unreleased"] {
         let fixture = changed_tree(&format!("gate-changed-words-{release}"));
         fixture.write(
             "README.md",
@@ -9317,7 +8517,7 @@ fn gate_changed_words_a_skipped_self_test_as_the_runner_of_the_tree_s_release() 
         let err = untimed(&stderr(&output));
         assert_eq!(code(&output), Some(0), "{release}: {err}");
         assert!(
-            err.contains(&format!("ok: Other — {words}\n")),
+            err.contains(&format!("ok: Other — {UNCHANGED_NEWEST}\n")),
             "{release}: {err}"
         );
     }
@@ -9328,7 +8528,7 @@ fn gate_changed_words_a_skipped_self_test_as_the_runner_of_the_tree_s_release() 
 /// `origin/main`, else `main`, in the working tree, untracked files included; one without an
 /// `# Inputs:` line, or naming a path that does not exist, runs; the check always runs; on `main`,
 /// and without a merge base, every self-test runs, and so it does without `--changed`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_changed_runs_a_self_test_only_where_the_branch_changed_it_or_its_inputs() {
     let always = ["check-x", "test-no-line", "test-missing"];
@@ -9401,7 +8601,7 @@ fn gate_changed_runs_a_self_test_only_where_the_branch_changed_it_or_its_inputs(
 /// Where git would compare a tracked file through a filter of the repository, which nuc's git does
 /// not run, `--changed` runs every self-test and says why, the side that never passes. Where no
 /// self-test runs as bash, none could be skipped, and `--changed` reads no change and says nothing.
-/// Verifies: API-gate-reads-closed-runner-forms, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-gate-forms-v0-14-2, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
     let fixture = changed_tree("gate-changed-filter");
@@ -9467,7 +8667,7 @@ fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
 /// not exist, fails the check, naming it and the script. Its first line names that interpreter, so
 /// that the start fails on Linux and macOS alike: a file that is no program at all, which Linux
 /// refuses, macOS's spawn hands to a shell.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[cfg(unix)]
 #[test]
 fn gate_fails_a_check_whose_bash_cannot_be_started() {
@@ -9604,7 +8804,7 @@ fn until(
 /// them in the order of the list: a first check that waits for the second to have run sees it
 /// with 4 at once, and not with 1, which runs them one after another; the output is the same,
 /// in the order of the list, though the first ends last with 4.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_shows_its_checks_in_the_order_of_the_list_whatever_the_job_count() {
     let fixture = bash_tree(
@@ -9669,7 +8869,7 @@ fn gate_ended(
 /// standard error while the last check waits for a file, and once the test writes it, the whole
 /// output and the exit code are those of a run that printed it all at the end. Which of the two
 /// is the slowest depends on the clock, so either may be named.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
     let fixture = bash_tree(
@@ -9708,7 +8908,7 @@ fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
 /// run in its place one after another, so that the run has taken the end of the second in by the
 /// time the fourth starts. Nothing of the second stands on the standard error before the test
 /// writes the file, and then each line stands in the order of the list.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_shows_no_check_before_one_above_it_has_ended() {
     let fixture = bash_tree(
@@ -9743,7 +8943,7 @@ fn gate_shows_no_check_before_one_above_it_has_ended() {
 
 /// A job count of 0, or one that is no number, is not decided: `nuc gate` exits 2 before it
 /// runs a check or takes the lock. The runner's `CHECK_ALL_JOBS` is none of its variables.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
     let fixture = bash_tree(
@@ -9773,7 +8973,7 @@ fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
 /// whose run ended without releasing it, here one `NUC_GATE_LOCK` names, is taken over, and the
 /// run says so: a `pid` file beside a lock no process holds. `nuc` asks the platform's lock, not
 /// whether that process lives, so any number stands for the run that ended.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     let fixture = bash_tree(
@@ -9838,7 +9038,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
 
 /// A run started beneath the holder, with `NUC_GATE_LOCK_HOLDER` inherited, takes no lock: it
 /// neither waits for the held lock nor touches it, and its checks see the holder it inherited.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_beneath_the_holder_takes_no_lock() {
     let fixture = bash_tree(
@@ -9881,7 +9081,7 @@ fn gate_beneath_the_holder_takes_no_lock() {
 /// run, and passes. The check writes its process id first, under a temporary name it then moves, so
 /// the test kills `nuc` while it runs, not by the clock, and reads a whole id. Linux and macOS: the
 /// check's `mv` and `sleep` come from `/bin`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[cfg(unix)]
 #[test]
 fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
@@ -9929,7 +9129,7 @@ fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
 /// awaits the rest of its output for a moment, not until that process ends, and the check passes
 /// with what it printed. The process sleeps 20 s, and the run must end well before. Linux and
 /// macOS: the `sleep` comes from `/bin`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[cfg(unix)]
 #[test]
 fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
@@ -9952,7 +9152,7 @@ fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
 
 /// An empty `NUC_GATE_LOCK` names no place: the run takes the lock in the common git directory, as
 /// the runner's `${CHECK_ALL_LOCK:-}` falls back on an empty value.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
     let fixture = bash_tree("gate-lock-empty", &[("Stub", "stub", "exit 0\n")]);
@@ -9968,7 +9168,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
 /// directory: its lock lies in the common git directory, and the home and the temporary directory
 /// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-reads-closed-runner-forms, Q-8
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2, Q-8
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
@@ -10141,7 +9341,7 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 /// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
 /// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
 /// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-reads-closed-runner-forms
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
@@ -10256,7 +9456,7 @@ fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
 /// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
 /// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
 /// as a check that cannot run.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
     let tables = format!(
@@ -10321,7 +9521,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10384,7 +9584,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// label, given twice, or as `--only=<label>`, with the usage, and a label whose list holds a line
 /// `nuc gate` cannot read, as a full run reads the list whole, and a `nuc.toml` that cannot be
 /// read, which hides the labels it declares.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     let fixture = bash_tree(
@@ -10466,8 +9666,8 @@ fn newer_hint(release: &str) -> String {
 /// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
 /// the full run of a merge's shim, and the documentation check the commit's shim runs, since
 /// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
-/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-with-branch
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-gate-forms-v0-14-2, API-command-line-with-branch
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     let fixture = gate_tree(
@@ -10503,7 +9703,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// A runner whose list `nuc gate` cannot read in a tree of a release `nuc` knows, of
 /// `unreleased`, or with a README that cannot be read, which `nuc gate` places at the newest
 /// release, is not decided as before, and its refusal names no newer `nuc`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
     let newest = format!("v{}", nuc::catalogue::newest());
@@ -10537,7 +9737,7 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
 /// of that release runs in-process, so that the command that reads the README again refuses it.
 /// `nuc check` and `nuc sense` fail their checks on it; the fixups pass, which reads no README,
 /// passes. Nothing runs as bash.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
     let newest = format!("v{}", nuc::catalogue::newest());
@@ -10579,7 +9779,7 @@ fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
 /// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
 /// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.
-/// Verifies: API-hook-contract-without-nuc, API-gate-reads-closed-runner-forms
+/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
 #[test]
 fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
     let fixture = gate_fixture("gate-only-docs", "");
@@ -10826,7 +10026,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the runner's list run as before (Q-1).
-/// Verifies: API-gate-reads-closed-runner-forms, API-command-line-with-branch, Q-1
+/// Verifies: API-gate-forms-v0-14-2, API-command-line-with-branch, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");
@@ -11019,7 +10219,7 @@ fn host_scripts_of_the_runner(fixture: &Fixture) -> Vec<String> {
 /// Every check runs as bash, since each script is a stub, not the template's by its blob, but the
 /// self-tests of the scripts `nuc` ports itself, which it leaves to CI. The host scripts run at the
 /// loop's place, and the run passes or fails as the runner's does.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_runner() {
     let fixture = support::gate::runner_tree("gate-v0-13-2", "");
@@ -11108,20 +10308,16 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
 }
 
 /// The fixups check's line runs as bash with its self-test where its script is not the template's,
-/// here a stub the test writes, with and without the argument `main`, on a tree of each release
-/// that has the check, with a `nuc.toml` that turns no rule on: without an argument for the stub's
-/// reason, that it is not the template's script of the release, by its blob, and with `main` for
+/// here a stub the test writes, with and without the argument `main`, on a tree of v0.14.2 and on
+/// one that says `unreleased`, with a `nuc.toml` that turns no rule on: without an argument for the
+/// stub's reason, that it is not the template's script of v0.14.2, by its blob, and with `main` for
 /// the argument, which `nuc gate` reads first.
-///
-/// The change of ticket 21 of `nuc-v0-13`: the reason was that the release is ahead of the blobs
-/// `nuc` carries, which named the fixups check as a script of the gate's table while `nuc` carried
-/// no line of v0.13.x. With the lines, the stub's own reason stands, and
 /// `gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument` holds the
 /// template's script.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_it() {
-    for release in ["v0.13.0", "v0.13.1", "v0.13.2"] {
+    for release in ["v0.14.2", "unreleased"] {
         for argument in ["", " main"] {
             let line = format!("run \"Fixups check\" scripts/check-fixups.sh{argument}");
             let fixture = gate_tree(
@@ -11150,10 +10346,9 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
             assert_eq!(code(&output), Some(1), "{release}{argument}: {err}");
             // With `main`, the argument is the first reason, as for the template's script.
             let why = if argument.is_empty() {
-                format!(
-                    "scripts/check-fixups.sh is not the template's script of release {release}, by \
-                     its blob"
-                )
+                "scripts/check-fixups.sh is not the template's script of release v0.14.2, by its \
+                 blob"
+                    .to_owned()
             } else {
                 "nuc gate passes it in-process only without arguments".to_owned()
             };
@@ -11181,15 +10376,15 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
     }
 }
 
-/// The template's `scripts/check-fixups.sh` of v0.13.x, copied under `tests/gate/`, passes
-/// in-process on a tree of each of v0.13.0 to v0.13.2 where its line has no argument, whatever
+/// The template's `scripts/check-fixups.sh` of v0.14.2 passes in-process on a tree of v0.14.2, and
+/// on one that says `unreleased`, where its line has no argument, whatever
 /// `nuc.toml` turns on, and its self-test is skipped with CI named. With the argument `main`, the
 /// same script runs as bash with its self-test, the argument the only reason: without bash on the
 /// `PATH`, both fail naming it.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument() {
-    for release in ["v0.13.0", "v0.13.1", "v0.13.2"] {
+    for release in ["v0.14.2", "unreleased"] {
         let fixture = gate_tree(
             &format!("gate-fixups-template-{release}"),
             release,
@@ -11246,7 +10441,7 @@ fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument()
 /// not start with `#` in the first column, so an `# On instruction:` line after a blank line, or
 /// after a line with blanks before its `#`, is no part of it. Neither a file of another name nor
 /// one in a directory below runs. The scripts are those the template's `host_scripts` lists.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_runs_the_host_scripts_at_the_loop_s_place_as_the_runner_finds_them() {
     let runner = format!(
@@ -11305,7 +10500,7 @@ fn gate_runs_the_host_scripts_at_the_loop_s_place_as_the_runner_finds_them() {
 /// A host loop with one line changed by one byte, or a `run` line with an array word other than
 /// the three of the range arrays, is not decided: `nuc gate` exits 2, names the line, and runs
 /// nothing.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_a_changed_loop_line_or_another_array_word() {
     let loop_lines: Vec<&str> = HOST_LOOP.lines().collect();
@@ -11374,7 +10569,7 @@ fn gate_does_not_decide_a_changed_loop_line_or_another_array_word() {
 /// does with it, is not decided: `nuc gate` exits 2, names the line, and runs nothing. The
 /// template's line `ci=("$2" "$3" "$4")` without its six blanks is such a line, in the arm of
 /// `--ci` or at the top level, since a line is compared with its indentation.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_range_arrays_a_line_could_fill() {
     let tail = "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n";
@@ -11479,7 +10674,7 @@ fn gate_does_not_decide_range_arrays_a_line_could_fill() {
 /// A comment line is not read, a label or a plain argument `ci` is no use of the name, and the
 /// template's lines of `--ci` are its own, so none of them makes the runner not decided; the line
 /// runs with its argument `ci`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_reads_a_comment_a_label_and_a_plain_word_that_name_ci() {
     let runner = format!(
@@ -11498,7 +10693,7 @@ fn gate_reads_a_comment_a_label_and_a_plain_word_that_name_ci() {
 
 /// A runner without a range word and without the host loop, as the template's of v0.12.3, is read
 /// as before, whatever its lines name: a project's line that names `ci` changes nothing.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_reads_a_runner_without_the_closed_forms_whatever_its_lines_name() {
     let runner = "#!/usr/bin/env bash\nci=(\"$@\")\nrun \"Check\" scripts/check-x.sh\n";
@@ -11516,7 +10711,7 @@ fn gate_reads_a_runner_without_the_closed_forms_whatever_its_lines_name() {
 /// defines `host_scripts` after its `source` lines, or sources another file for it, is not
 /// decided, and so is the loop where the template's `source` line is missing. A `run` line whose
 /// label names `host.sh` is read as any other.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_a_host_loop_whose_functions_another_line_defines() {
     let runner =
@@ -11577,7 +10772,7 @@ fn gate_does_not_decide_a_host_loop_whose_functions_another_line_defines() {
 /// what the glob of `host_scripts` finds or its order: each such line of the template's runner of
 /// v0.13.2 is not decided, named, and runs nothing. The same line in a runner of v0.12.3, without
 /// the loop, is read as before.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_a_runner_with_the_loop_that_sets_a_glob_option() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -11619,7 +10814,7 @@ fn gate_does_not_decide_a_runner_with_the_loop_that_sets_a_glob_option() {
 /// or `GLOBSORT`, through which bash sets the options or the order of the runner's glob: it exits
 /// 2, names the variable, and runs nothing. A runner of v0.12.3, without the loop, is read as
 /// before.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_the_host_loop_under_a_glob_variable_of_the_environment() {
     for (name, value) in [("BASHOPTS", "dotglob:nocasematch"), ("GLOBSORT", "-name")] {
@@ -11650,7 +10845,7 @@ fn gate_does_not_decide_the_host_loop_under_a_glob_variable_of_the_environment()
 /// decides. A plain file directly under `scripts/host/` holds no scripts. The order is that of
 /// the whole paths in the C locale, so the host `a-b` comes before the host `a`, since `-` sorts
 /// before `/`.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_finds_the_host_scripts_of_the_working_tree_as_host_scripts_does() {
     let runner =
@@ -11736,7 +10931,7 @@ fn gate_finds_the_host_scripts_of_the_working_tree_as_host_scripts_does() {
 
 /// A host script, or a directory of them, whose symbolic link leads outside the repository is not
 /// decided: `nuc gate` exits 2, names the link, and runs nothing (Q-12).
-/// Verifies: API-gate-reads-closed-runner-forms, Q-12
+/// Verifies: API-gate-forms-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn gate_does_not_decide_a_host_script_that_links_outside() {
@@ -11773,7 +10968,7 @@ fn gate_does_not_decide_a_host_script_that_links_outside() {
 
 /// A script of a host's directory whose name the loop does not run is not read by it, so one that
 /// links outside the repository leaves the run decided, as `host_scripts` never tests it.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-12
+/// Verifies: API-gate-forms-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
@@ -11802,7 +10997,7 @@ fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
 /// The host loop is read only where `scripts/lib/host.sh` is the template's library of a release
 /// whose runner has the loop, by its blob: one that differs, or none, is not decided, and the
 /// library is named.
-/// Verifies: API-gate-reads-closed-runner-forms, Q-1
+/// Verifies: API-gate-forms-v0-14-2, Q-1
 #[test]
 fn gate_does_not_decide_a_host_loop_whose_library_differs() {
     let runner =
@@ -11831,7 +11026,7 @@ fn gate_does_not_decide_a_host_loop_whose_library_differs() {
 /// With `--changed`, a host self-test whose `# Inputs:` the branch left alone is skipped as the
 /// runner of the newest release skips it, the tree naming none, by the name of its file; a host
 /// sensor shows its first line as a sensor.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
     let runner =
@@ -11876,7 +11071,7 @@ fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
 }
 
 /// `nuc gate` takes no `--ci`: it is an unknown argument, not decided, and nothing runs.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
     let fixture = support::gate::runner_tree("gate-ci-refused", "");
@@ -11889,7 +11084,7 @@ fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
 
 /// The copies of the template's runner files under `tests/runners/`, restored, are the blobs of
 /// their releases, and the library of the host loop is one `nuc` carries.
-/// Verifies: API-gate-reads-closed-runner-forms
+/// Verifies: API-gate-forms-v0-14-2
 #[test]
 fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
     let dir = support::sources::root().join("tests/runners");

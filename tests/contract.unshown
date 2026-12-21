@@ -15,3 +15,22 @@ docs/no-draft-on-main:draft | the rule reports nothing on every release nuc deci
 # path, so no run there reaches it. The suite runs on Windows too, but no test there builds an
 # index whose submodule path is no UTF-8: the key is untried on Windows, not unreachable.
 sense/binding-adrs:submodule | no run on Unix reaches it, and no test tries it on Windows
+
+# Reasons the bash reported only before v0.14.2, where the GitHub adapter took the workflows over
+# (github/check-lists, github/template-identity) and the hand-off became a commit: each is
+# reported on no release nuc decides, and its key stays since a key is stable once listed.
+docs/check-lists:extra | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:gate | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:inline | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:jobless | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:matrix | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:nomatrix | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:nonworkflow | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:ungated | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:unnamed | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:unreported | reported only before v0.14.2, by github/check-lists since
+docs/check-lists:unrun | reported only before v0.14.2, by github/check-lists since
+docs/template-identity:codeowners | reported only before v0.14.2, by github/template-identity since
+docs/template-identity:finding | reported only before v0.14.2, by github/template-identity since
+docs/template-identity:instruction | reported only before v0.14.2, by github/template-identity since
+sense/review-binding:file | the hand-off file read before v0.14.2; --hand-off is a usage error now

@@ -1,7 +1,7 @@
 # API-gate-reads-closed-runner-forms: `nuc gate` reads the list of `scripts/check-all.sh` as a closed set of forms, its range arrays as empty and its host loop as the scripts it finds under `scripts/host/`, runs each script `nuc` ports in-process and every other one as bash, leaves the self-tests of the ported scripts to CI, and is what the hooks run in its place
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-17
+- **Status:** ⚪ superseded by API-gate-forms-v0-14-2
+- **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the forms of `scripts/check-all.sh` it reads and its discovery of the scripts under `scripts/host/`, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source or run, which it carries per release, and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
 - **Narrows:** [NUC-checks-are-bash §1](NUC-checks-are-bash.md), [NUC-checks-are-bash §2](NUC-checks-are-bash.md), [NUC-checks-are-bash §3](NUC-checks-are-bash.md), [NUC-checks-are-bash §6](NUC-checks-are-bash.md), [NUC-checks-are-bash §8](NUC-checks-are-bash.md)

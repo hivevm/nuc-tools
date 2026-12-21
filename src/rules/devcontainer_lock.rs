@@ -17,9 +17,9 @@ pub const RULE: Rule = Rule {
               tag alone ('<ref>:N'), never untagged, ':latest', a full version, or a digest; and \
               .devcontainer/devcontainer-lock.json is committed and names exactly those Features, \
               so that the same commit yields the same Features. Regenerate the lock by \
-              rebuilding the container. From template release v0.14.0 on, the lock is an object of \
+              rebuilding the container. The lock is an object of \
               JSON, every string and bracket closed by its own kind.",
-    reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Release],
+    reads: &[Input::Devcontainer, Input::DevcontainerLock],
     since: EARLIEST,
     check,
 };
@@ -207,7 +207,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lock_that_is_no_json_is_unreadable_from_v0_14_0_on() {
+    fn a_lock_that_is_no_json_is_unreadable() {
         let mut tree = Tree::base();
         tree.files.lock = Some(b"{ \"features\": {".to_vec());
         assert_eq!(
@@ -218,10 +218,7 @@ mod tests {
               container) (NUC-container-hides-host-daemon \u{a7}3) [unreadable]"
             ]
         );
-        tree.release = Some(crate::config::Version(0, 13, 3));
-        assert_eq!(keys(&tree).len(), 2, "each Feature is missing");
         // A definition cut off says nothing of the lock.
-        tree.release = None;
         tree.files.config = Some(b"{".to_vec());
         assert!(keys(&tree).is_empty());
     }

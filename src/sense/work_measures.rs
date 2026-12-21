@@ -1,32 +1,19 @@
 //! `nuc sense work-measures`: for each of the ten newest merges on the first-parent line of main,
 //! the branch, the whole hours from its first commit to its merge, and the rounds of review of the
-//! Measures line of its hand-off commit, and from v0.13.3 on its tokens, as the template's
-//! `scripts/sensor-work-measures.sh` of the tree's release reports them. Before v0.13.1 the bash
-//! reads the rounds through the host's CLI, and `nuc` does not decide the tree
+//! Measures line of its hand-off commit, the repeats beside them, and its tokens, as the template's
+//! `scripts/sensor-work-measures.sh` reports them, reading git alone
 //! (API-sensors-ported-while-git-only). The core asks git through [`History`], since the hand-off
 //! commit of each merge is found commit by commit ([`change::merged_handoff`]).
 
 use super::change::{self, Merges};
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The release from which the bash reads git alone, and `nuc` reports.
-const GIT_ONLY: Version = Version(0, 13, 1);
-
-/// The release from which the bash reads the Measures line by its fields, and the repeats beside
-/// the rounds.
-pub const REPEATS: Version = Version(0, 13, 2);
-
-/// The release from which the bash reads the tokens of the Measures line, and its headline counts
-/// the merges read whose tokens are unknown.
-pub const TOKENS: Version = Version(0, 13, 3);
-
-/// The sensor, which reports from v0.13.1 on.
+/// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "work-measures",
-    since: GIT_ONLY,
-    changes: &[GIT_ONLY, REPEATS, TOKENS],
+    since: crate::rules::EARLIEST,
+    changes: &[],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE],
 };
 
@@ -51,8 +38,9 @@ pub trait History: Merges {
     fn first_authored(&mut self, range: &str) -> Result<Vec<u8>, Refusal>;
 }
 
-/// The report of the sensor of the release on the repository `repo` answers for.
-pub fn report(repo: &mut dyn History, release: Version) -> Result<Vec<u8>, Refusal> {
+/// The report of the sensor on the repository `repo` answers for: its headline counts the merges
+/// read whose tokens are unknown.
+pub fn report(repo: &mut dyn History) -> Result<Vec<u8>, Refusal> {
     let main = if repo.is_commit(MAINS[0])? {
         MAINS[0]
     } else {
@@ -87,13 +75,11 @@ pub fn report(repo: &mut dyn History, release: Version) -> Result<Vec<u8>, Refus
             format!(": {hours} h from its first commit to its merge, ").as_bytes(),
         );
         let measures = measures_line(&body);
-        out.extend_from_slice(&reviews(measures.as_deref(), release));
-        if release >= TOKENS {
-            let tokens = tokens(measures.as_deref().unwrap_or_default());
-            untokened += usize::from(tokens.is_none());
-            out.extend_from_slice(b", ");
-            out.extend_from_slice(tokens.as_deref().unwrap_or(b"tokens unknown"));
-        }
+        out.extend_from_slice(&reviews(measures.as_deref()));
+        let tokens = tokens(measures.as_deref().unwrap_or_default());
+        untokened += usize::from(tokens.is_none());
+        out.extend_from_slice(b", ");
+        out.extend_from_slice(tokens.as_deref().unwrap_or(b"tokens unknown"));
         out.push(b'\n');
     }
     let missing = match untokened {
@@ -140,14 +126,9 @@ pub fn measures_line(message: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// What the report says of the rounds of review of the Measures line, none where the branch has no
-/// hand-off commit or the commit no such line, as the bash of the release words it.
-pub fn reviews(line: Option<&[u8]>, release: Version) -> Vec<u8> {
-    let line = line.unwrap_or_default();
-    let (rounds, repeats) = if release >= REPEATS {
-        by_fields(line)
-    } else {
-        (one_figure(line), Repeats::None)
-    };
+/// hand-off commit or the commit no such line, as the bash words it.
+pub fn reviews(line: Option<&[u8]>) -> Vec<u8> {
+    let (rounds, repeats) = by_fields(line.unwrap_or_default());
     // `[[ -n "$rounds" ]] && ((rounds > 0))`: a figure bash's arithmetic does not read, as `08`,
     // makes the test false.
     let Some((rounds, count)) =
@@ -172,7 +153,7 @@ pub fn reviews(line: Option<&[u8]>, release: Version) -> Vec<u8> {
     out
 }
 
-/// The repeats field of a Measures line, as the bash of v0.13.2 reads it.
+/// The repeats field of a Measures line, as the bash reads it.
 #[derive(Debug, PartialEq, Eq)]
 enum Repeats {
     /// No field starts with `repeats`.
@@ -183,42 +164,7 @@ enum Repeats {
     Unknown,
 }
 
-/// The rounds before v0.13.2: the figure of `review rounds <n>` with the line's end or a `|`
-/// after it, spaces between, as
-/// `grep -oE 'review rounds [0-9]+[[:space:]]*(\||$)' | grep -oE '[0-9]+'` gives it. Where the line
-/// holds several, the figures stand one a line, which bash's arithmetic does not read: none.
-fn one_figure(line: &[u8]) -> Option<Vec<u8>> {
-    const HEAD: &[u8] = b"review rounds ";
-    let mut figures = Vec::new();
-    let mut at = 0;
-    while at < line.len() {
-        let Some(found) = bash::find(&line[at..], HEAD) else {
-            break;
-        };
-        let start = at + found + HEAD.len();
-        let digits = line[start..]
-            .iter()
-            .take_while(|b| b.is_ascii_digit())
-            .count();
-        let mut end = start + digits;
-        end += line[end..]
-            .iter()
-            .take_while(|&&b| bash::is_space(b))
-            .count();
-        if digits > 0 && (end == line.len() || line[end] == b'|') {
-            figures.push(line[start..start + digits].to_vec());
-            at = (end + 1).min(line.len());
-        } else {
-            at += found + 1;
-        }
-    }
-    match figures.len() {
-        1 => figures.pop(),
-        _ => None,
-    }
-}
-
-/// The rounds and the repeats from v0.13.2: the fields of the line after `- Measures:`, between
+/// The rounds and the repeats: the fields of the line after `- Measures:`, between
 /// `|`, each trimmed of spaces and tabs as `read -r` trims them. A field `review rounds <n>` gives
 /// the rounds, the last one standing; each field that starts with `repeats` counts, and its figure
 /// counts where the field is `repeats <n>`.
@@ -252,7 +198,7 @@ fn by_fields(line: &[u8]) -> (Option<Vec<u8>>, Repeats) {
     (rounds, repeats)
 }
 
-/// The tokens field of the line, from v0.13.3: the one field that starts with `tokens`, where it is
+/// The tokens field of the line: the one field that starts with `tokens`, where it is
 /// `tokens <fresh> + <cache reads> cached` and nothing else; none where no field, several, or any
 /// other one does.
 fn tokens(line: &[u8]) -> Option<Vec<u8>> {

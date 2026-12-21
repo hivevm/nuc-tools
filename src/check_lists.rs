@@ -3,9 +3,9 @@
 //! the `# Not a gate:` lines and the `run` lines of `scripts/check-all.sh`, the one walk of a
 //! workflow's jobs, their matrices, and the scripts their steps run, and the required checks of
 //! `CONTRIBUTING.md`. Each rule keeps only what it decides from what [`walk`] hands it.
-//! The template's `scripts/check-docs.sh` held them before v0.13.1, and its GitHub adapter's
-//! `scripts/host/github/check-github.sh` holds them unchanged from then on. `nuc gate` reads the
-//! runner's list through [`run_line`] (API-gate-reads-closed-runner-forms §1).
+//! The template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of
+//! them, and its `scripts/check-docs.sh` the runner's. `nuc gate` reads the
+//! runner's list through [`run_line`] (API-gate-forms-v0-14-2 §1).
 
 use crate::adr::show;
 use crate::bash;
@@ -25,7 +25,7 @@ pub struct CheckLists {
     pub workflow_files: std::collections::BTreeSet<String>,
     /// The name of every regular file `scripts/*.sh`, sorted, as `find -type f` lists them.
     pub scripts: Vec<String>,
-    /// From v0.13.1 on, each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
+    /// Each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
     /// as `-f` finds it, in the order of the bytes of their paths.
     pub hosts: Vec<crate::host::Script>,
 }
@@ -135,7 +135,6 @@ pub fn required_checks(
     text: &[u8],
     jobs: &[Vec<u8>],
     matrix_jobs: &[Vec<u8>],
-    reading: Reading,
     found: &mut Vec<Finding>,
 ) {
     let mut in_block = false;
@@ -150,7 +149,7 @@ pub fn required_checks(
             continue;
         }
         if in_block {
-            names.extend(check_names(line, reading));
+            names.extend(check_names(line));
         }
     }
     if names.is_empty() {
@@ -206,39 +205,24 @@ pub fn required_checks(
     }
 }
 
-/// How a release reads a workflow's steps and the names of its jobs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reading {
-    /// The core's check before v0.13.1: a step runs a script of `scripts/` alone.
-    Core,
-    /// The GitHub adapter's check from v0.13.1 on: a step may run a host's script too.
-    Adapter,
-    /// The adapter's from v0.14.1 on: a job has any name GitHub allows, a comment may follow its
-    /// colon, and the jobs end at the next key of the top level.
-    AnyName,
+/// The length of the job name the bytes open with, `[A-Za-z_][A-Za-z0-9_-]*`; none where they
+/// open with none.
+fn job_name(s: &[u8]) -> Option<usize> {
+    let opens = |b: u8| b.is_ascii_alphabetic() || b == b'_';
+    opens(*s.first()?).then(|| {
+        s.iter()
+            .take_while(|&&b| opens(b) || b.is_ascii_digit() || b == b'-')
+            .count()
+    })
 }
 
-impl Reading {
-    /// The length of the job name the bytes open with: `[a-z][a-z0-9-]*`, and from v0.14.1 on
-    /// `[A-Za-z_][A-Za-z0-9_-]*`; none where they open with none.
-    fn job_name(self, s: &[u8]) -> Option<usize> {
-        let any = self == Self::AnyName;
-        let opens = |b: u8| b.is_ascii_lowercase() || any && (b.is_ascii_uppercase() || b == b'_');
-        opens(*s.first()?).then(|| {
-            s.iter()
-                .take_while(|&&b| opens(b) || b.is_ascii_digit() || b == b'-')
-                .count()
-        })
-    }
-}
-
-/// The names `grep -oE` finds on the line: a job name of the reading in backquotes, with an
+/// The names `grep -oE` finds on the line: a job name in backquotes, with an
 /// optional ` (<values>)` before the closing one.
-pub fn check_names(line: &[u8], reading: Reading) -> Vec<Vec<u8>> {
+pub fn check_names(line: &[u8]) -> Vec<Vec<u8>> {
     let mut names = Vec::new();
     let mut i = 0;
     while i < line.len() {
-        match check_name_at(&line[i..], reading) {
+        match check_name_at(&line[i..]) {
             Some(length) => {
                 names.push(line[i + 1..i + length - 1].to_vec());
                 i += length;
@@ -250,8 +234,8 @@ pub fn check_names(line: &[u8], reading: Reading) -> Vec<Vec<u8>> {
 }
 
 /// The length of a backquoted check name at the start of `s`, the backquotes included.
-fn check_name_at(s: &[u8], reading: Reading) -> Option<usize> {
-    let name = 1 + reading.job_name(s.strip_prefix(b"`")?)?;
+fn check_name_at(s: &[u8]) -> Option<usize> {
+    let name = 1 + job_name(s.strip_prefix(b"`")?)?;
     if s[name..].starts_with(b" (") {
         let values = s[name + 2..]
             .iter()
@@ -265,14 +249,14 @@ fn check_name_at(s: &[u8], reading: Reading) -> Option<usize> {
     (s.get(name) == Some(&b'`')).then_some(name + 1)
 }
 
-/// A job line, `^  <name>:[[:space:]]*$`: its name. From v0.14.1 on, a comment may follow the
-/// colon after a space, `[[:space:]]+#.*`.
-fn job_line(line: &[u8], reading: Reading) -> Option<&[u8]> {
+/// A job line, `^  <name>:[[:space:]]*$`: its name. A comment may follow the colon after a space,
+/// `[[:space:]]+#.*`.
+fn job_line(line: &[u8]) -> Option<&[u8]> {
     let rest = line.strip_prefix(b"  ")?;
-    let length = reading.job_name(rest)?;
+    let length = job_name(rest)?;
     let after = rest[length..].strip_prefix(b":")?;
     let spaces = after.iter().take_while(|&&b| is_space(b)).count();
-    let comment = reading == Reading::AnyName && spaces > 0 && after.get(spaces) == Some(&b'#');
+    let comment = spaces > 0 && after.get(spaces) == Some(&b'#');
     (spaces == after.len() || comment).then_some(&rest[..length])
 }
 
@@ -338,9 +322,9 @@ pub struct Job<'a> {
 
 /// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
 /// job line opens a job and forgets the key the job before it stood under, and a step's script is
-/// [`step_script`]'s, a host's among them but in the core's reading. From v0.14.1 on, another key
-/// of the top level, `^[^[:space:]#]`, ends the jobs, as `on:` may stand below them.
-pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
+/// [`step_script`]'s, a host's among them. Another key of the top level, `^[^[:space:]#]`, ends
+/// the jobs, as `on:` may stand below them.
+pub fn walk(text: &[u8]) -> Walk<'_> {
     let mut walk = Walk {
         lead: Vec::new(),
         jobs: Vec::new(),
@@ -352,13 +336,13 @@ pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
             in_jobs = true;
             continue;
         }
-        if reading == Reading::AnyName && line.first().is_some_and(|&b| !is_space(b) && b != b'#') {
+        if line.first().is_some_and(|&b| !is_space(b) && b != b'#') {
             in_jobs = false;
         }
         if !in_jobs {
             continue;
         }
-        if let Some(name) = job_line(line, reading) {
+        if let Some(name) = job_line(line) {
             walk.jobs.push(Job {
                 name,
                 matrix: false,
@@ -375,7 +359,7 @@ pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
         {
             job.matrix = true;
         }
-        if let Some(script) = step_script(line, reading != Reading::Core) {
+        if let Some(script) = step_script(line) {
             match walk.jobs.last_mut() {
                 Some(job) => job.scripts.push(script),
                 None => walk.lead.push(script),
@@ -386,9 +370,9 @@ pub fn walk(text: &[u8], reading: Reading) -> Walk<'_> {
 }
 
 /// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`, the
-/// leftmost match and the longest there. Where `hosts` says so, as from v0.13.1 on, the pattern
-/// takes a host's script too, `scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh`.
-fn step_script(line: &[u8], hosts: bool) -> Option<&[u8]> {
+/// leftmost match and the longest there, a host's script among them,
+/// `scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh`.
+fn step_script(line: &[u8]) -> Option<&[u8]> {
     (0..line.len()).find_map(|i| {
         let rest = line[i..].strip_prefix(b"run:")?;
         let rest = space_then(rest, b"bash")?;
@@ -397,10 +381,7 @@ fn step_script(line: &[u8], hosts: bool) -> Option<&[u8]> {
             return None;
         }
         let s = &rest[spaces..];
-        hosts
-            .then(|| host_script_at(s))
-            .flatten()
-            .or_else(|| script_at(s, false))
+        host_script_at(s).or_else(|| script_at(s, false))
     })
 }
 
@@ -455,7 +436,7 @@ pub fn run_line_script(line: &[u8]) -> Option<&[u8]> {
 /// A `run "<label>" <script>` line of `check-all.sh` as the rules read it,
 /// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
 /// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list
-/// through it (API-gate-reads-closed-runner-forms §1).
+/// through it (API-gate-forms-v0-14-2 §1).
 pub fn run_line(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
     let rest = line[spaces..].strip_prefix(b"run")?;
@@ -508,7 +489,7 @@ mod tests {
     fn the_walk_reads_the_jobs_as_the_bash_s_awk_pass_reads_them() {
         let text = b"on:\n  push:\njobs:\n      - run: bash scripts/a.sh\n  docs:\n    strategy:\n  build:\n      matrix:\n  test:\n    strategy:\n      matrix:\n        os: [a]\n      - run: bash scripts/b.sh\n";
         assert_eq!(
-            walk(text, Reading::Core),
+            walk(text),
             Walk {
                 lead: vec![&b"scripts/a.sh"[..]],
                 jobs: vec![
@@ -522,94 +503,68 @@ mod tests {
             lead: Vec::new(),
             jobs: Vec::new(),
         };
-        assert_eq!(walk(b"on: [push]\n", Reading::Core), none);
+        assert_eq!(walk(b"on: [push]\n"), none);
     }
 
-    /// A job line is a name at two spaces and nothing but space after its colon.
+    /// A job line is a name at two spaces and nothing but space or a comment after its colon.
     #[test]
     fn a_job_line_is_a_name_at_two_spaces() {
-        for reading in [Reading::Core, Reading::Adapter, Reading::AnyName] {
-            assert_eq!(job_line(b"  build-1:\r", reading), Some(&b"build-1"[..]));
-            for line in [
-                "   build:",
-                "  1build:",
-                "  -build:",
-                "  \"build\":",
-                "  build :",
-            ] {
-                assert_eq!(job_line(line.as_bytes(), reading), None, "{line}");
-            }
-            assert_eq!(job_line(b"  build: {}", reading), None);
-            assert_eq!(job_line(b"  build:# c", reading), None);
+        assert_eq!(job_line(b"  build-1:\r"), Some(&b"build-1"[..]));
+        for line in [
+            "   build:",
+            "  1build:",
+            "  -build:",
+            "  \"build\":",
+            "  build :",
+            "  build: {}",
+            "  build:# c",
+        ] {
+            assert_eq!(job_line(line.as_bytes()), None, "{line}");
         }
     }
 
-    /// From v0.14.1 on, a job's name may hold a capital or an underscore and a comment may follow
-    /// its colon, and the next key of the top level ends the jobs, a comment there not.
+    /// A job's name may hold a capital or an underscore and a comment may follow its colon, and
+    /// the next key of the top level ends the jobs, a comment there not.
     #[test]
     fn a_job_of_any_name_is_seen_up_to_the_next_key_of_the_top_level() {
         for line in ["  Build_it:", "  _a:", "  build: # why", "  build:\t#"] {
             let name = line.trim_start().split(':').next().expect("a name");
-            assert_eq!(job_line(line.as_bytes(), Reading::Adapter), None, "{line}");
-            assert_eq!(
-                job_line(line.as_bytes(), Reading::AnyName),
-                Some(name.as_bytes()),
-                "{line}"
-            );
+            assert_eq!(job_line(line.as_bytes()), Some(name.as_bytes()), "{line}");
         }
         let text = b"jobs:\n  a:\n# c\n\n  b:\non:\n  push:\njobs:\n  c:\n";
-        let names = |reading| -> Vec<&[u8]> {
-            walk(text, reading)
-                .jobs
-                .iter()
-                .map(|job| job.name)
-                .collect()
-        };
-        assert_eq!(names(Reading::Adapter), [&b"a"[..], b"b", b"push", b"c"]);
-        assert_eq!(names(Reading::AnyName), [&b"a"[..], b"b", b"c"]);
+        let names: Vec<&[u8]> = walk(text).jobs.iter().map(|job| job.name).collect();
+        assert_eq!(names, [&b"a"[..], b"b", b"c"]);
         let line = b"`docs` `Build` `_a (x)` `1a`";
-        assert_eq!(check_names(line, Reading::Adapter), [&b"docs"[..]]);
-        assert_eq!(
-            check_names(line, Reading::AnyName),
-            [&b"docs"[..], b"Build", b"_a (x)"]
-        );
+        assert_eq!(check_names(line), [&b"docs"[..], b"Build", b"_a (x)"]);
     }
 
-    /// A step's script follows `run:`, spaces, `bash`, and spaces; a host's script, from v0.13.1
-    /// on, needs a host and a name before `.sh`, and is the longest the pattern takes.
+    /// A step's script follows `run:`, spaces, `bash`, and spaces; a host's script needs a host
+    /// and a name before `.sh`, and is the longest the pattern takes.
     #[test]
-    fn a_step_s_script_is_the_longest_the_pattern_takes_a_host_s_where_the_release_has_them() {
-        for (line, hosts, script) in [
-            (
-                "- run: bash scripts/a.sh.sh --x",
-                false,
-                Some("scripts/a.sh.sh"),
-            ),
+    fn a_step_s_script_is_the_longest_the_pattern_takes_a_host_s_among_them() {
+        for (line, script) in [
+            ("- run: bash scripts/a.sh.sh --x", Some("scripts/a.sh.sh")),
             (
                 "      - run:  bash  scripts/a.sh.sh --x",
-                false,
                 Some("scripts/a.sh.sh"),
             ),
-            ("- run: bash scripts/.sh", false, None),
-            ("- run: bashscripts/a.sh", false, None),
+            ("- run: bash scripts/.sh", None),
+            ("- run: bashscripts/a.sh", None),
             (
                 "- run: bash scripts/host/g/a.sh.sh",
-                true,
                 Some("scripts/host/g/a.sh.sh"),
             ),
-            ("- run: bash scripts/host/g/a.sh", false, None),
-            ("- run: bash scripts/host//a.sh", true, None),
-            ("- run: bash scripts/host/g/.sh", true, None),
+            ("- run: bash scripts/host//a.sh", None),
+            ("- run: bash scripts/host/g/.sh", None),
             (
                 "- run: bash scripts/host/g/a.sh",
-                true,
                 Some("scripts/host/g/a.sh"),
             ),
         ] {
             assert_eq!(
-                step_script(line.as_bytes(), hosts),
+                step_script(line.as_bytes()),
                 script.map(str::as_bytes),
-                "{line} {hosts}"
+                "{line}"
             );
         }
     }

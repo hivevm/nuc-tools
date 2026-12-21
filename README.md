@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)):
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -118,10 +118,10 @@ hook is on; with one, each `hook/` rule its list leaves out is off, as the examp
 all ten: `hook/commit-on-main`, `hook/merge-checks`, `hook/merge-on-main`, `hook/commit-docs`,
 `hook/concluded-merge-on-feat`, `hook/merge-on-feat`, `hook/merge-docs`, `hook/push-to-main`,
 `hook/push-checks`, and `hook/main-moves`. `hook/push-fixups`, `nuc`'s own, ports no bash hook and
-is on only where the list names it: on a tree of v0.13.0 or later, the pre-push hook refuses a
-branch bound for `main` that carries a commit whose subject starts with `fixup! `, `squash! `, or
+is on only where the list names it: the pre-push hook then refuses a branch bound for `main`
+that carries a commit whose subject starts with `fixup! `, `squash! `, or
 `amend! `
-([API-hook-refuses-fixups-for-main](docs/adr/API-hook-refuses-fixups-for-main.md)).
+([API-hook-fixups-v0-14-2](docs/adr/API-hook-fixups-v0-14-2.md)).
 `nuc explain <rule ID>` gives each one's reason. A `nuc` built from source carries the version of
 its `Cargo.toml`, which the minimum holds like a release's.
 
@@ -171,23 +171,21 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)).
+  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)).
   It runs the
-  documentation, traceability, Dev Container, and hooks pin checks, and from v0.13.1 the budget,
-  boundary, and GitHub adapter checks, in-process as their rules of `nuc check`, where `nuc.toml`
-  turns on every rule the check's script of the tree's template release has, and the sensors of
-  `nuc sense` with the line's arguments, each from the release `nuc sense` reports it from; it
-  passes the fixups check of v0.13.0 on, whose line has no arguments, as its bash passes without a
-  pull request to judge
-  ([API-gate-reads-closed-runner-forms](docs/adr/API-gate-reads-closed-runner-forms.md)). It skips
+  documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
+  checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
+  check's script of the tree's template release has, and the sensors of `nuc sense` with the
+  line's arguments; it passes the fixups check, whose line has no arguments, as its bash passes
+  without a pull request to judge
+  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
   leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
-  v0.11.0, one whose tag has a number too large for `nuc` to read, or without a README; a sensor on
-  a tree before the release `nuc sense` reports it from, or at a path the template moved it from;
-  and a ported script the project changed, or whose library under `scripts/lib/`, or script it
-  runs by bash, it changed, with its self-test. After the list it runs each check `nuc.toml`
+  v0.14.2, one whose tag has a number too large for `nuc` to read, or without a README; and a
+  ported script the project changed, or whose library under `scripts/lib/`, or script it runs by
+  bash, it changed, with its self-test. After the list it runs each check `nuc.toml`
   declares, its program with its arguments, from the root; one that no step of `checks.yml` runs
   fails with the finding of `checks/declared`, on the standard output, instead of running; where
   `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
@@ -200,8 +198,8 @@ read. `nuc gate` holds each declared check to it whatever
   `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories
   come first. With `--changed`, a self-test run as bash runs only where the branch changed it or a
   path its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
-  files included, as the runner decides, and is shown as skipped in the words of the runner of the
-  tree's release; on `main`, without a merge base, and where git would compare a file through a
+  files included, as the runner decides, and is shown as skipped in the runner's words; on
+  `main`, without a merge base, and where git would compare a file through a
   filter, a submodule, or a driver the caller's environment names, every one runs, and a notice
   says why. With `--only <label>` it runs
   the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
@@ -239,13 +237,12 @@ read. `nuc gate` holds each declared check to it whatever
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
   ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)):
   `action-refs`,
-  `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `review-binding`, `revision-due`, and
-  `tests-kept` from v0.11.0 on; `work-measures` and `release-notes` from v0.13.1 on, before which
-  their bash asks the host; and `rule-load` from v0.13.2 on, which counts the words a session
+  `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
+  `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
   ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)). It exits 2
-  where it cannot decide, and on a tree before the sensor's first release, each refusal ending in
+  where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
@@ -287,8 +284,8 @@ read. `nuc gate` holds each declared check to it whatever
   read, with nothing on the standard output
   ([API-reads-outside-names-skills](docs/adr/API-reads-outside-names-skills.md)).
 - `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
-  <path>]` port the template's git workflow scripts of the tree's release, from v0.11.0 on, and
-  change the repository as they do
+  <path>]` port the template's git workflow scripts of the tree's release and change the
+  repository as they do
   ([API-branch-commands-keep-remote-hooks](docs/adr/API-branch-commands-keep-remote-hooks.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, rebases the branch onto `origin/main`, and names the
@@ -308,7 +305,7 @@ read. `nuc gate` holds each declared check to it whatever
   exits 2 where another session claimed the ticket first, with no key, its last line opening with
   `claim:`. Every other exit 2 is `nuc`'s own, its first line opening with `nuc:`. A refusal
   during the run ends in a key `[branch/<name>:<reason>]`: `release`, a tree whose release has
-  no script the subcommand acts as, as one before v0.11.0; `transport` and `git` for each;
+  no script the subcommand acts as, as one before v0.14.2; `transport` and `git` for each;
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`. A usage error, a refusal before the run, as
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
@@ -337,7 +334,7 @@ read. `nuc gate` holds each declared check to it whatever
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-by-blob-toml-optional](docs/adr/API-upgrade-by-blob-toml-optional.md)). On a branch
+  ([API-upgrade-from-v0-14-2](docs/adr/API-upgrade-from-v0-14-2.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -352,37 +349,36 @@ read. `nuc gate` holds each declared check to it whatever
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.11.0 to v0.14.2, the newest it knows, and checks a tree
-that names a later one, or `unreleased`, as v0.14.2
-([API-releases-decided-new-hooks-off](docs/adr/API-releases-decided-new-hooks-off.md)).
-The rules port every check of the template's `check-docs.sh`, 1 to 16, each as the release a tree
-carries checks it, v0.11.0 or later: `docs/adr-index`, `docs/adr-numbering`, `docs/links`,
-`docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`, `docs/adr-header`,
-`docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`, `docs/skill-pointers`,
-`docs/inherited-adrs`, `docs/template-identity`, `docs/prose-width`, `docs/no-draft-on-main`, and
-`docs/template-release`; the checks of `check-docs.sh` beside the numbered ones,
-`docs/adr-identifiers`, `docs/base-blobs`, and `docs/opens-no-issue`; and from v0.13.0 on
+`nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
+later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). A project before v0.14.2
+pins the Feature to `nuc` 0.8, the last release that decides it.
+The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
+`docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
+`docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,
+`docs/skill-pointers`, `docs/inherited-adrs`, `docs/template-identity`, `docs/prose-width`,
+`docs/no-draft-on-main`, and `docs/template-release`; and the checks of `check-docs.sh` beside the
+numbered ones, `docs/adr-identifiers`, `docs/base-blobs`, `docs/opens-no-issue`, and
 `docs/check-tables`. They port
 every part of the template's `check-traceability.sh` too: `traceability/criteria`,
 `traceability/citations`, `traceability/coverage`, which names the criteria no test cites yet in
 the summary on standard error, and `traceability/sensor-tests`.
-`shell/mode` ports the one rule of `check-shell.sh` that needs only git. From v0.12.0 on,
+`shell/mode` ports the one rule of `check-shell.sh` that needs only git.
 `hooks/pin` and `hooks/toml` port `check-hooks.sh`: the blob list `.githooks/nuc.blobs` pins each
 hook unchanged, and `nuc.toml` names a minimum no older than the hooks' release and every `hook/`
 rule the list names. The rules of the area
-`devcontainer` port every rule of `check-devcontainer.sh`, each as the release a tree carries
-checks it: `devcontainer/definition`, `devcontainer/socket`, `devcontainer/lock`,
-`devcontainer/settings`, `devcontainer/git-settings`, `devcontainer/mount-path`, and from v0.12.0
-on `devcontainer/nuc`. From v0.13.1 on, `budget/list` and `budget/size` port `check-budget.sh`,
-`boundary/core` ports `check-boundary.sh`, and `github/check-lists`, `github/template-identity`,
-and `github/opens-no-issue` port the GitHub adapter's `scripts/host/github/check-github.sh`.
-From v0.13.3 on, `devcontainer/nuc` also holds the version the lock pins for `nuc` to the `minimum`
-of `nuc.toml`, and from v0.14.0 on, a file of the Dev Container that is no JSON is a finding.
-From v0.14.1 on, `github/check-lists` sees a job by any name GitHub allows, with a capital or an
-underscore too, and ends the jobs of a workflow at its next key of the top level.
-From v0.14.2 on, `docs/links`, `docs/adr-link-targets`, `docs/section-refs`, and `docs/prose-width`
-read fenced code as Markdown does, and `traceability/coverage` reads an exemption in the section
-*Enforcement* alone.
+`devcontainer` port every rule of `check-devcontainer.sh`: `devcontainer/definition`,
+`devcontainer/socket`, `devcontainer/lock`, `devcontainer/settings`, `devcontainer/git-settings`,
+`devcontainer/mount-path`, and `devcontainer/nuc`, which also holds the version the lock pins for
+`nuc` to the `minimum` of `nuc.toml`; a file of the Dev Container that is no JSON is a finding.
+`budget/list` and `budget/size` port `check-budget.sh`, `boundary/core` ports
+`check-boundary.sh`, and `github/check-lists`, `github/template-identity`, and
+`github/opens-no-issue` port the GitHub adapter's `scripts/host/github/check-github.sh`.
+`github/check-lists` sees a job by any name GitHub allows, with a capital or an underscore too,
+and ends the jobs of a workflow at its next key of the top level.
+`docs/links`, `docs/adr-link-targets`, `docs/section-refs`, and `docs/prose-width` read fenced code
+as Markdown does, and `traceability/coverage` reads an exemption in the section *Enforcement*
+alone.
 A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
@@ -391,7 +387,7 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 ### Git hooks
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
-unchanged and pins by their blobs from release v0.12.0 on
+unchanged and pins by their blobs
 ([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.

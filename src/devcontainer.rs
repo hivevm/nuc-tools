@@ -3,11 +3,10 @@
 //! their full-line `//` comments dropped, the keys of a `features` object found by the depth of
 //! its braces, the value of a top-level key read to the next one, and `.vscode/settings.json`
 //! flattened. The rules `devcontainer/*`, one per rule ID of the bash, share the reading here, so
-//! that no rule module calls another. The bash reads them alike from release v0.11.0, the earliest
-//! `nuc` decides. From v0.14.0 on, a file that is no object of JSON is a finding of its own, and no
-//! rule reads it.
+//! that no rule module calls another. A file that is no object of JSON is a finding of its own, and
+//! no rule reads it.
 
-use crate::rules::{Inputs, READABLE_JSON};
+use crate::rules::Inputs;
 
 /// The definition of the Dev Container, from the root of the repository.
 pub const CONFIG: &str = ".devcontainer/devcontainer.json";
@@ -46,37 +45,37 @@ pub fn cite(section: u8) -> String {
     format!("(NUC-container-hides-host-daemon \u{a7}{section})")
 }
 
-/// The definition as the rules read it: none where it is no file, and, from v0.14.0 on, where it is
-/// no object of JSON, which `devcontainer/definition` reports.
+/// The definition as the rules read it: none where it is no file, and where it is no object of
+/// JSON, which `devcontainer/definition` reports.
 pub fn config(inputs: &Inputs) -> Option<&[u8]> {
-    read(inputs, inputs.devcontainer.config.as_deref())
+    read(inputs.devcontainer.config.as_deref())
 }
 
 /// The lock as the rules read it, as [`config`] reads the definition; `devcontainer/lock` reports
 /// one that is no object of JSON.
 pub fn lock(inputs: &Inputs) -> Option<&[u8]> {
-    read(inputs, inputs.devcontainer.lock.as_deref())
+    read(inputs.devcontainer.lock.as_deref())
 }
 
 /// The settings as the rule `devcontainer/settings` reads them, which reports a file that is no
 /// object of JSON.
 pub fn settings(inputs: &Inputs) -> Option<&[u8]> {
-    read(inputs, inputs.devcontainer.settings.as_deref())
+    read(inputs.devcontainer.settings.as_deref())
 }
 
-fn read<'a>(inputs: &Inputs, text: Option<&'a [u8]>) -> Option<&'a [u8]> {
-    text.filter(|text| !inputs.carries_at_least(READABLE_JSON) || readable(text))
+fn read(text: Option<&[u8]>) -> Option<&[u8]> {
+    text.filter(|text| readable(text))
 }
 
 /// How the message of a file that is no object of JSON opens.
 pub const NO_JSON: &str = "is no JSON — an object at its root, every string and bracket closed by \
                            its own kind;";
 
-/// Whether the text is one object of JSON with comments, as `readable` of the bash finds it from
-/// v0.14.0 on: an object at its root, every string and bracket closed by its own kind, and nothing
-/// after it but blanks and comments. A string is skipped with its escapes, and a comment, `//` to
-/// the end of its line or `/* */`, outside one. The commas, colons, and values between the brackets
-/// are not read. A byte-order mark that starts the text is skipped.
+/// Whether the text is one object of JSON with comments, as `readable` of the bash finds it: an
+/// object at its root, every string and bracket closed by its own kind, and nothing after it but
+/// blanks and comments. A string is skipped with its escapes, and a comment, `//` to the end of its
+/// line or `/* */`, outside one. The commas, colons, and values between the brackets are not read.
+/// A byte-order mark that starts the text is skipped.
 pub fn readable(text: &[u8]) -> bool {
     let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
     let mut open: Vec<u8> = Vec::new();
@@ -121,7 +120,7 @@ pub fn readable(text: &[u8]) -> bool {
 }
 
 /// The version the lock names for the Feature, as `locked_entry` of the bash finds its entry and
-/// `sed` the version in it, from v0.13.3 on: the entry is the text inside the braces after the
+/// `sed` the version in it: the entry is the text inside the braces after the
 /// first quoted id that a colon and an opening brace follow, the lines of the file joined by
 /// spaces; the version is the string after its last `"version"` and a colon. Empty where the lock
 /// has no such entry, or the entry no such string.
@@ -330,7 +329,6 @@ pub fn spelled(bytes: &[u8]) -> String {
 #[cfg(test)]
 pub mod fixture {
     use super::Devcontainer;
-    use crate::config::Version;
     use crate::rules::Inputs;
 
     /// The postStartCommand of the base.
@@ -351,7 +349,6 @@ pub mod fixture {
         pub post: Option<String>,
         pub extras: Vec<String>,
         pub files: Devcontainer,
-        pub release: Option<Version>,
     }
 
     impl Tree {
@@ -367,7 +364,6 @@ pub mod fixture {
                     vscode: true,
                     ..Devcontainer::default()
                 },
-                release: None,
             };
             tree.config();
             tree.lock(&[FEATURE, NUC]);
@@ -441,7 +437,6 @@ pub mod fixture {
         pub fn inputs(&self) -> Inputs {
             Inputs {
                 devcontainer: self.files.clone(),
-                release: self.release,
                 ..Inputs::default()
             }
         }

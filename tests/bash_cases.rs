@@ -1,6 +1,6 @@
 //! The unit tests held to the cases of the template's bash self-tests that keep them inline.
 //!
-//! Verifies: TEST-template-tables-alone
+//! Verifies: TEST-template-tables-v0-14-2
 //!
 //! The copies of the template's fixture tables hold the rules to the template's cases
 //! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
@@ -10,14 +10,14 @@
 //! it, with the rule whose part of the bash it tries, or `-` and the reason no rule of `nuc`
 //! decides it. At v0.14.2, the release of the copies, no self-test of a check `nuc` ports keeps its
 //! cases inline without a table beside them, and the few `scripts/test-check-docs.sh` keeps, since
-//! no row can hold them, are not listed here: the cases of `scripts/test-check-hooks.sh` of v0.12.0
-//! gave way to its table `check-hooks.txt` of v0.13.0, so the list and [`SCRIPTS`] are empty. A
+//! no row can hold them, are not listed here: the cases of `scripts/test-check-hooks.sh` stand in
+//! its table `check-hooks.txt`, so the list and [`SCRIPTS`] are empty. A
 //! unit test under `src/` that copies a case says so in a comment `// bash: <name>`. The test fails
 //! on an `expect` line whose name it cannot read, on a case the list leaves out or a row whose case
 //! the scripts lack, on a case of a rule no such comment in that rule's module names, and on a
 //! comment that names no case of the list. A name the script assembles, as the one of a case inside
 //! a loop, is listed and named as the script writes it. It fails as well on a list under
-//! `tests/bash_cases/` frozen at a release before v0.11.0, the earliest `nuc` decides, whose cases
+//! `tests/bash_cases/` frozen at a release before v0.14.2, the earliest `nuc` decides, whose cases
 //! describe behaviour no tree reaches.
 
 mod support;
@@ -41,7 +41,7 @@ const FROZEN: &str = "tests/bash_cases";
 
 /// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
 /// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before the
-/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-decided-new-hooks-off).
+/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-from-v0-14-2).
 fn frozen_too_early(names: &[String]) -> Vec<String> {
     let floor = rules::RELEASES[0];
     let mut found = Vec::new();
@@ -282,12 +282,12 @@ fn no_list_is_frozen_before_the_earliest_release_nuc_decides() {
 }
 
 #[test]
-fn a_list_frozen_before_v0_11_0_fails_naming_its_release() {
+fn a_list_frozen_before_v0_14_2_fails_naming_its_release() {
     let names = [
         "test-check-docs.v0-8-1",
-        "test-check-hooks.v0-12-0",
-        "test-check-x.v0-11-0",
-        "test-check-x.v0-10-9",
+        "test-check-hooks.v0-14-2",
+        "test-check-x.v0-15-0",
+        "test-check-x.v0-14-1",
         "test-check-x.v1-0-0",
         "test-check-x",
         "test-check-x.v0-11",
@@ -296,10 +296,14 @@ fn a_list_frozen_before_v0_11_0_fails_naming_its_release() {
     assert_eq!(
         frozen_too_early(&names),
         [
-            "tests/bash_cases/test-check-docs.v0-8-1: frozen at v0.8.1, before v0.11.0, the earliest release nuc decides",
-            "tests/bash_cases/test-check-x.v0-10-9: frozen at v0.10.9, before v0.11.0, the earliest release nuc decides",
-            "tests/bash_cases/test-check-x: the name does not end in its release, '.v<major>-<minor>-<patch>'",
-            "tests/bash_cases/test-check-x.v0-11: the name does not end in its release, '.v<major>-<minor>-<patch>'",
+            "tests/bash_cases/test-check-docs.v0-8-1: frozen at v0.8.1, before v0.14.2, \
+             the earliest release nuc decides",
+            "tests/bash_cases/test-check-x.v0-14-1: frozen at v0.14.1, before v0.14.2, \
+             the earliest release nuc decides",
+            "tests/bash_cases/test-check-x: the name does not end in its release, \
+             '.v<major>-<minor>-<patch>'",
+            "tests/bash_cases/test-check-x.v0-11: the name does not end in its release, \
+             '.v<major>-<minor>-<patch>'",
         ]
     );
 }

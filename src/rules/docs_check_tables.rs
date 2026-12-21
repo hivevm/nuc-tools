@@ -1,10 +1,9 @@
-//! The rule `docs/check-tables` of the template's `scripts/check-docs.sh` from v0.13.0 on: every
-//! check whose text holds a rule key has a fixture table of its cases, and its self-test names one
-//! on a line that is no comment, so that a port of the checks is held to the same cases. At v0.13.0
-//! the checks are those of `scripts/`; from v0.13.1 on, those of each subdirectory of
-//! `scripts/host/` as well. A tree of an earlier release has no such check.
+//! The rule `docs/check-tables` of the template's `scripts/check-docs.sh`: every check whose text
+//! holds a rule key has a fixture table of its cases, and its self-test names one on a line that is
+//! no comment, so that a port of the checks is held to the same cases. The checks are those of
+//! `scripts/` and of each subdirectory of `scripts/host/`.
 
-use super::{CHECK_TABLES, HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::bash::is_space;
 use crate::finding::Finding;
 
@@ -17,25 +16,24 @@ pub const RULE: Rule = Rule {
               '[<area>/<rule>:<reason>]', has a table <dir>/fixtures/check-<name>.txt or \
               check-<name>-*.txt, and its self-test <dir>/test-check-<name>.sh names one on a \
               line that is no comment. A port of the checks is then held to the same cases. The \
-              directory is scripts/, and from template release v0.13.1 on also each subdirectory \
-              of scripts/host/, a host's adapter. A check without a key, such as the one that runs \
+              directory is scripts/, and each subdirectory of scripts/host/, a host's adapter. A check without a key, such as the one that runs \
               a project's toolchain, has no case a table could state. A check may be a symbolic \
               link. A table check-<name>-<more>.txt is not check-<name>'s where a longer-named \
               check owns it, as check-<name>-<more>.sh owns check-<name>-<more>.txt and \
-              check-<name>-<more>-*.txt. From template release v0.13.0 on.",
-    reads: &[Input::CheckTables, Input::Release],
-    since: CHECK_TABLES,
+              check-<name>-<more>-*.txt.",
+    reads: &[Input::CheckTables],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
-/// The directory of the template's own checks, the one the rule reads at v0.13.0.
+/// The directory of the template's own checks.
 pub const SCRIPTS: &str = "scripts";
 
 /// The local runner, which is no check with cases of its own, whatever its text holds.
 pub const RUNNER: &str = "check-all";
 
-/// What the shell reads for the rule: each directory of checks that holds one, `scripts` and, from
-/// v0.13.1 on, each subdirectory of `scripts/host/`, in the order of the C locale.
+/// What the shell reads for the rule: each directory of checks that holds one, `scripts` and each
+/// subdirectory of `scripts/host/`, in the order of the C locale.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Checks {
     pub dirs: Vec<ChecksDir>,
@@ -137,16 +135,8 @@ fn finding(reason: &'static str, file: String, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(RULE.since) {
-        return Vec::new();
-    }
-    // The checks of a host's adapter come with v0.13.1.
-    let host = inputs.carries_at_least(HOST_ADAPTERS);
     let mut found = Vec::new();
     for dir in &inputs.check_tables.dirs {
-        if dir.dir != SCRIPTS && !host {
-            continue;
-        }
         let path = &dir.dir;
         for keyed in &dir.keyed {
             let name = &keyed.name;
@@ -191,7 +181,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
 
     #[test]
     fn a_rule_key_is_an_area_a_rule_and_a_reason_in_brackets() {
@@ -274,9 +263,8 @@ mod tests {
         }
     }
 
-    fn inputs(release: Option<Version>, dirs: Vec<ChecksDir>) -> Inputs {
+    fn inputs(dirs: Vec<ChecksDir>) -> Inputs {
         Inputs {
-            release,
             check_tables: Checks { dirs },
             ..Inputs::default()
         }
@@ -314,7 +302,7 @@ mod tests {
                 ),
             ],
         };
-        let found = reasons(&inputs(Some(CHECK_TABLES), vec![dir]));
+        let found = reasons(&inputs(vec![dir]));
         assert_eq!(
             found,
             [
@@ -344,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn a_host_s_checks_count_from_v0_13_1_on_and_no_check_before_v0_13_0() {
+    fn a_host_s_checks_count() {
         let host = || ChecksDir {
             dir: "scripts/host/github".to_owned(),
             names: vec!["check-github".to_owned()],
@@ -358,14 +346,6 @@ mod tests {
              the checks is held to them (docs/CONVENTIONS.md)"
                 .to_owned(),
         )];
-        assert_eq!(reasons(&inputs(Some(HOST_ADAPTERS), vec![host()])), absent);
-        assert_eq!(reasons(&inputs(None, vec![host()])), absent);
-        assert!(reasons(&inputs(Some(CHECK_TABLES), vec![host()])).is_empty());
-        let mine = ChecksDir {
-            dir: SCRIPTS.to_owned(),
-            names: vec!["check-x".to_owned()],
-            keyed: vec![keyed("check-x", &[], None)],
-        };
-        assert!(reasons(&inputs(Some(Version(0, 12, 3)), vec![mine])).is_empty());
+        assert_eq!(reasons(&inputs(vec![host()])), absent);
     }
 }

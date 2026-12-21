@@ -17,7 +17,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   ([NUC-releases-are-semver-tags §4](adr/NUC-releases-are-semver-tags.md)).
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
-  ([API-releases-decided-new-hooks-off](adr/API-releases-decided-new-hooks-off.md)).
+  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)).
 - **check** — A mechanical test of a repository's tree or history that fails a commit, a push, or
   CI on a finding.
 - **sensor** — A mechanical reading of a repository that reports what it counts and fails on
@@ -44,7 +44,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **variant** — An edit to a copy of a corpus tree, or several in their order, listed in
   `tests/parity/variants.tsv` with the trees it is for, that makes a ported rule fire, so that the
   parity harness compares bash and `nuc` on a finding and not only on a clean tree
-  ([TEST-parity-corpus-from-v0-11](adr/TEST-parity-corpus-from-v0-11.md)).
+  ([TEST-parity-corpus-v0-14-2](adr/TEST-parity-corpus-v0-14-2.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
   ([NUC-base-is-fixed §2](adr/NUC-base-is-fixed.md)). Not the base of a diff or a rebase in git,
@@ -52,7 +52,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-by-blob-toml-optional](adr/API-upgrade-by-blob-toml-optional.md)).
+  ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.

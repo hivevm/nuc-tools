@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-by-blob-toml-optional
+/// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -916,7 +916,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-by-blob-toml-optional
+/// Verifies: Q-8, API-upgrade-from-v0-14-2
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(

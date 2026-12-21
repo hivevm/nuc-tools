@@ -123,92 +123,14 @@ pub struct Inputs {
 
 pub use crate::bash::read_lines;
 
-impl Inputs {
-    /// Whether the tree is checked as the bash check of `release` or of a later one.
-    pub fn carries_at_least(&self, release: Version) -> bool {
-        self.release.is_none_or(|carried| carried >= release)
-    }
-
-    /// How the bash of the tree's release reads the fenced code of a Markdown file.
-    pub fn fences(&self) -> crate::markdown::Fences {
-        crate::markdown::Fences::nested(self.carries_at_least(NESTED_FENCES))
-    }
-}
-
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.11.0, which checks as v0.10.0 did
-/// (API-releases-decided-new-hooks-off).
-pub const RELEASES: &[Version] = &[
-    Version(0, 11, 0),
-    HOOK_PINS,
-    ONE_LINE_STEPS,
-    CHECK_TABLES,
-    HOST_ADAPTERS,
-    CORE_NEEDS_NO_HOST,
-    LOCKED_NUC,
-    READABLE_JSON,
-    ANY_JOB_NAME,
-    NESTED_FENCES,
-];
+/// release `nuc` decides, v0.14.2 (API-releases-from-v0-14-2 §5, §6).
+pub const RELEASES: &[Version] = &[Version(0, 14, 2)];
 
 /// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
-/// the gate decide no tree before it (API-releases-decided-new-hooks-off §5).
+/// the gate decide no tree before it (API-releases-from-v0-14-2 §5).
 pub const EARLIEST: Version = RELEASES[0];
-
-/// The release from which a hook the blob list `.githooks/nuc.blobs` pins is another repository's
-/// file, held by its pin, and no text file of the tree a rule reads (NUC-hooks-run-nuc §2): the
-/// bash's collect_text_files leaves it out, which `docs/adr-refs`, `docs/section-refs`, and
-/// `docs/opens-no-issue` read, while the functions of those rules stay as they were.
-pub const HOOK_PINS: Version = Version(0, 12, 0);
-
-/// The release from which `docs/check-lists` counts a step as running a script only on a one-line
-/// `run: bash scripts/<name>.sh`, and says so in the findings `inline`, `extra`, and `orphan`.
-pub const ONE_LINE_STEPS: Version = Version(0, 12, 2);
-
-/// The release from which every check of `scripts/` whose text holds a rule key has a table of its
-/// cases that its self-test reads (`docs/check-tables`), a citation of a superseded or rejected ADR
-/// outside the record names its successor (`docs/adr-refs`), and `and` joins the identifiers of a
-/// `Verifies:` marker, which stands on one line (`traceability/citations`, `traceability/coverage`,
-/// and `traceability/sensor-tests`).
-pub const CHECK_TABLES: Version = Version(0, 13, 0);
-
-/// The release from which a host's adapter holds its scripts in a subdirectory of `scripts/host/`,
-/// whose checks `docs/check-tables` holds as those of `scripts/`, and which the runner finds by
-/// their names (`docs/check-lists`), and whose scripts the rules hold as those of `scripts/`: a
-/// sensor has its self-test beside it (`traceability/sensor-tests`), and a script its executable
-/// bit (`shell/mode`). The adapter's check reads its CI, its required checks, and its files under
-/// `.github/`, which `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` no
-/// longer read. The same release brought the budget of the rule text (`budget/list`,
-/// `budget/size`) and the boundary of the core scripts (`boundary/core`), whose rules report from
-/// it. It moved the action references sensor into the GitHub adapter, which `gate::PORTED` reads
-/// as the end of that sensor's entry at `scripts/`.
-pub const HOST_ADAPTERS: Version = Version(0, 13, 1);
-
-/// The release from which the finding `cli` of `boundary/core` says that a core script needs no
-/// host, where v0.13.1 says that it needs git and bash only.
-pub const CORE_NEEDS_NO_HOST: Version = Version(0, 13, 2);
-
-/// The release from which `devcontainer/nuc` holds the version the lock pins for the Feature of
-/// `nuc` against the minimum of `nuc.toml`.
-pub const LOCKED_NUC: Version = Version(0, 13, 3);
-
-/// The release from which a file of the Dev Container that is no object of JSON is a finding of
-/// its own, and the rules that read it say nothing (`devcontainer/*`); an anchor past the last
-/// line of a file is a finding (`docs/links`); an identifier fails at most once a line
-/// (`docs/adr-refs`); and the words of the rule text are counted by bytes (`budget/size`).
-pub const READABLE_JSON: Version = Version(0, 14, 0);
-
-/// The release from which `github/check-lists` sees a job by any name GitHub allows, with a comment
-/// after its colon or without, and ends the jobs at the next key of the top level.
-pub const ANY_JOB_NAME: Version = Version(0, 14, 1);
-
-/// The release from which fenced code is read as Markdown reads it, one opened in a block quote
-/// after the marks of the quote and no further than it (`docs/links`, `docs/section-refs`,
-/// `docs/adr-link-targets`, and `docs/prose-width`), a heading inside a fence has no anchor, and an
-/// exemption counts in the section Enforcement alone (`traceability/coverage`); and a sensor has
-/// its self-test, no longer run before it (`traceability/sensor-tests`).
-pub const NESTED_FENCES: Version = Version(0, 14, 2);
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,8 +156,8 @@ pub enum Input {
     Agents,
     /// The template release `README.md` names, which the shell refuses when it cannot place it.
     Release,
-    /// The workflows, `scripts/check-all.sh`, the scripts under `scripts/`, and from v0.13.1 on
-    /// those of each host's subdirectory with their headers.
+    /// The workflows, `scripts/check-all.sh`, the scripts under `scripts/`, and those of each
+    /// host's subdirectory with their headers.
     CheckLists,
     /// The checks of `scripts/` and of each subdirectory of `scripts/host/`, the tables under
     /// their `fixtures/`, and their self-tests.
@@ -277,10 +199,10 @@ pub enum Input {
     Devcontainer,
     /// `.devcontainer/devcontainer-lock.json`.
     DevcontainerLock,
-    /// From v0.13.1 on, `scripts/budget.txt` and the items of the rule text the budget check
+    /// `scripts/budget.txt` and the items of the rule text the budget check
     /// counts.
     Budget,
-    /// From v0.13.1 on, the core scripts the boundary check reads, with their bytes.
+    /// The core scripts the boundary check reads, with their bytes.
     CoreScripts,
     /// Whether `.vscode/` is a directory, and `.vscode/settings.json`.
     VscodeSettings,
@@ -297,7 +219,7 @@ pub struct Rule {
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-reads-closed-runner-forms §4).
+    /// names it for a script of that release on (API-gate-forms-v0-14-2 §4).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }

@@ -1,24 +1,19 @@
 //! `nuc sense release-notes [--since <tag>]`: for each merge on the first-parent line since the
 //! last release tag, the oldest first, the field `A derived project acts on` and where it came
 //! from, the hand-off commit of the merge's branch or the merge message, as the template's
-//! `scripts/sensor-release-notes.sh` of the tree's release reports it. Before v0.13.1 the bash
-//! reads the field through the host's CLI, and `nuc` does not decide the tree
+//! `scripts/sensor-release-notes.sh` reports it, reading git alone
 //! (API-sensors-ported-while-git-only). The core asks git through [`History`], since the hand-off
 //! commit of each merge is found commit by commit ([`change::merged_handoff`]).
 
 use super::change::{self, Merges};
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The release from which the bash reads git alone, and `nuc` reports.
-const GIT_ONLY: Version = Version(0, 13, 1);
-
-/// The sensor, which reports from v0.13.1 on.
+/// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "release-notes",
-    since: GIT_ONLY,
-    changes: &[GIT_ONLY],
+    since: crate::rules::EARLIEST,
+    changes: &[],
     reasons: &["git", "name", "tag", super::ENVIRONMENT, super::RELEASE],
 };
 

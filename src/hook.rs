@@ -1,13 +1,10 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
 //! the bash hook of the release does (API-hook-contract-without-nuc). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
-//! runs. The rules that port a bash hook decide every release from v0.11.0 on alike, and a tree of
-//! an earlier release is decided as v0.11.0. Only `hook/push-fixups` reads the release the hook
-//! decides as, which `placement::decided_as` places: the newest `nuc` knows where the README names
-//! none (API-releases-decided-new-hooks-off §11).
+//! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
+//! is decided as v0.14.2 (API-releases-from-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
 
 use crate::branch::ready::is_fixup;
-use crate::config::Version;
 use crate::finding::Finding;
 use crate::runner;
 
@@ -19,7 +16,7 @@ pub struct HookRule {
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
-    /// one added later ships off (API-releases-decided-new-hooks-off §11).
+    /// one added later ships off (API-releases-from-v0-14-2 §11).
     pub ports_bash: bool,
 }
 
@@ -127,21 +124,20 @@ pub const MAIN_MOVES: HookRule = HookRule {
 };
 
 /// The refusal of a fixup commit on a branch bound for `main`
-/// (API-hook-refuses-fixups-for-main).
+/// (API-hook-fixups-v0-14-2).
 pub const PUSH_FIXUPS: HookRule = HookRule {
     id: "hook/push-fixups",
     reasons: &["fixup"],
     explain: "main keeps what it merges (NUC-main-only-via-pr §4), so the pre-push hook refuses the \
               push of a branch bound for main, any branch but main and those under ticket/ and \
               feat/, that carries a commit whose subject starts with 'fixup! ', 'squash! ', or \
-              'amend! ', among the commits origin/main lacks, else main, else all, on a tree of \
-              template release v0.13.0 or later; it ships off, and refuses only where nuc.toml \
-              lists it",
+              'amend! ', among the commits origin/main lacks, else main, else all; it ships off, \
+              and refuses only where nuc.toml lists it",
     ports_bash: false,
 };
 
 /// Every hook rule this `nuc` knows; those that port a bash hook are on where the repository has
-/// no `nuc.toml` (API-releases-decided-new-hooks-off §11).
+/// no `nuc.toml` (API-releases-from-v0-14-2 §11).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,
@@ -342,9 +338,6 @@ pub struct Push {
     pub recorded: bool,
     /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it.
     pub check_script: bool,
-    /// The release the hook decides the tree as, read only where [`reads_fixups`] says so; none
-    /// otherwise.
-    pub release: Option<Version>,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.
     pub judged: Vec<Judged>,
@@ -363,27 +356,15 @@ pub struct Judged {
 }
 
 /// The refs that bound the commits of a judged ref, as the hint names each, in the order they
-/// are tried (API-hook-refuses-fixups-for-main §3).
+/// are tried (API-hook-fixups-v0-14-2 §3).
 pub const BOUNDS: [(&str, &str); 2] = [
     ("refs/remotes/origin/main", "origin/main"),
     ("refs/heads/main", "main"),
 ];
 
-/// The first template release whose checks fail a fixup bound for `main`: `hook/push-fixups`
-/// refuses on a tree the hook decides as this release or a later one
-/// (API-hook-refuses-fixups-for-main §6). It brought `scripts/check-fixups.sh`, whose pass
-/// `gate::PORTED` names from this release on.
-pub const FIXUPS_SINCE: Version = Version(0, 13, 0);
-
-/// Whether `hook/push-fixups` judges a push on a tree decided as `release`: where it is turned on
-/// and the release is [`FIXUPS_SINCE`] or later. The shell reads the commits of a push only then.
-pub fn judges_fixups(release: Version, on: &dyn Fn(&HookRule) -> bool) -> bool {
-    on(&PUSH_FIXUPS) && release >= FIXUPS_SINCE
-}
-
 /// Whether a ref of the push is bound for `main`: it sends an object to `refs/heads/<name>`, and
 /// `<name>` is not `main` and starts with neither `ticket/` nor `feat/`, which carry fixups until
-/// their rebuild (API-hook-refuses-fixups-for-main §1, §2).
+/// their rebuild (API-hook-fixups-v0-14-2 §1, §2).
 pub fn bound_for_main(pushed: &PushedRef) -> bool {
     pushed.local_object.is_some()
         && pushed
@@ -402,7 +383,7 @@ fn pushes_to_main(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
             .any(|pushed| pushed.remote_ref == "refs/heads/main")
 }
 
-/// Whether the shell reads the release and then the commits `hook/push-fixups` judges: where it
+/// Whether the shell reads the commits `hook/push-fixups` judges: where it
 /// is on, a ref is bound for `main`, and `hook/push-to-main` does not refuse the push first. Where
 /// it is not, nothing is read for the rule.
 pub fn reads_fixups(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
@@ -436,9 +417,7 @@ pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
             answer,
         };
     }
-    let judges = state
-        .release
-        .is_some_and(|release| judges_fixups(release, on));
+    let judges = on(&PUSH_FIXUPS);
     let fixups: Vec<Finding> = state
         .judged
         .iter()
@@ -891,7 +870,6 @@ mod tests {
             tree: Some("t".to_owned()),
             recorded: false,
             check_script: true,
-            release: None,
             judged: Vec::new(),
         }
     }
@@ -978,11 +956,9 @@ mod tests {
         assert_eq!(pre_push(&state, &all).answer, Answer::Pass);
     }
 
-    /// A push of each ref with the commits it sends, read on a tree of v0.13.0 with `origin/main`
-    /// as the bound.
+    /// A push of each ref with the commits it sends, read with `origin/main` as the bound.
     fn judged(refs: &[(&str, &[&str])]) -> Push {
         let mut state = push(&refs.iter().map(|(r, _)| (*r, true)).collect::<Vec<_>>());
-        state.release = Some(FIXUPS_SINCE);
         state.judged = state
             .refs
             .iter()
@@ -1050,7 +1026,7 @@ mod tests {
     }
 
     #[test]
-    fn the_hook_decides_the_release_and_the_refs_it_judges_and_names_the_bound_in_its_hint() {
+    fn the_hook_decides_the_refs_it_judges_and_names_the_bound_in_its_hint() {
         let fixups = |state: &Push| match pre_push(state, &all).answer {
             Answer::Refuse(findings) => findings.into_iter().map(|f| f.message).collect(),
             _ => Vec::new(),
@@ -1066,14 +1042,8 @@ mod tests {
         assert!(fixups(&state)[0].ends_with("§4): git rebase -i --autosquash main"));
         state.judged[0].bound = None;
         assert!(fixups(&state)[0].ends_with("§4): git rebase -i --autosquash --root"));
-        for release in [None, Some(Version(0, 12, 3))] {
-            state.release = release;
-            assert_eq!(
-                pre_push(&state, &all).answer,
-                Answer::RunCheck,
-                "{release:?}"
-            );
-        }
+        let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
+        assert_eq!(pre_push(&state, &off).answer, Answer::RunCheck);
         let refs = |list: &[(&str, bool)]| push(list).refs;
         assert!(reads_fixups(&refs(&[("refs/heads/fix/x", true)]), &all));
         assert!(!reads_fixups(&refs(&[("refs/heads/ticket/x", true)]), &all));
@@ -1114,53 +1084,20 @@ mod tests {
         }
     }
 
+    /// The hook's code names no release: `hook/push-fixups` judges every tree alike. The source is
+    /// read, since a copy of a release behaves alike.
+    /// Verifies: API-hook-fixups-v0-14-2
     #[test]
-    fn the_rule_judges_from_v0_13_0_on_and_a_tree_naming_no_release_as_the_newest() {
-        assert!(judges_fixups(Version(0, 13, 0), &all));
-        assert!(judges_fixups(crate::placement::newest(), &all));
-        assert!(!judges_fixups(Version(0, 12, 3), &all));
-        let off = |rule: &HookRule| rule.id != PUSH_FIXUPS.id;
-        assert!(!judges_fixups(Version(0, 13, 0), &off));
-    }
-
-    /// The hook's code names the release it judges the fixups from once, as [`FIXUPS_SINCE`]:
-    /// `judges_fixups` compares with the constant, which `gate::PORTED` names too, and the code
-    /// before its unit tests sets no other release. The source is read, since a copy of the same
-    /// value behaves alike.
-    /// Verifies: API-hook-refuses-fixups-for-main
-    #[test]
-    fn the_hook_names_the_fixups_release_once_by_its_constant() {
+    fn the_hook_names_no_release() {
         let source = include_str!("hook.rs");
         let (code, _) = source
             .split_once("\n#[cfg(test)]\nmod tests")
             .expect("the unit tests");
-        let set: Vec<&str> = code
+        let named: Vec<&str> = code
             .lines()
-            .filter(|line| line.contains("Version("))
+            .filter(|line| line.contains("Version(") || line.contains("release v0."))
             .collect();
-        assert_eq!(
-            set,
-            ["pub const FIXUPS_SINCE: Version = Version(0, 13, 0);"]
-        );
-        let judges = code
-            .split_once("pub fn judges_fixups(")
-            .and_then(|(_, rest)| rest.split_once("\n}\n"))
-            .map(|(body, _)| body)
-            .expect("judges_fixups");
-        assert!(judges.contains("release >= FIXUPS_SINCE"), "{judges}");
-    }
-
-    /// The explanation of `hook/push-fixups` is a text fixed at compile time, which cannot take
-    /// [`FIXUPS_SINCE`]; it names the release as the constant has it.
-    /// Verifies: API-hook-refuses-fixups-for-main
-    #[test]
-    fn the_explanation_of_push_fixups_names_its_release_as_the_constant() {
-        let since = format!("template release v{FIXUPS_SINCE} or later");
-        assert!(
-            PUSH_FIXUPS.explain.contains(&since),
-            "{}",
-            PUSH_FIXUPS.explain
-        );
+        assert!(named.is_empty(), "{named:?}");
     }
 
     #[test]

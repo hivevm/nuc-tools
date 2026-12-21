@@ -5,7 +5,6 @@
 //! run not decided with the sensor's key (API-command-line-with-branch).
 
 use std::env;
-use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -74,7 +73,7 @@ pub(super) struct Sensed {
 
 /// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
 /// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
-/// through it (API-gate-reads-closed-runner-forms §4).
+/// through it (API-gate-forms-v0-14-2 §4).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree
@@ -121,25 +120,19 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == binding_adrs::SENSOR.name {
         let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
-        let report =
-            binding_adrs(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
+        let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
-        // From v0.13.1 on, the bash refuses `--hand-off` as an argument it does not read.
-        if parsed.hand_off.is_some() && !review_binding::takes_hand_off(release) {
-            return Err(super::usage());
-        }
-        let report =
-            review_binding(&tree, release, &parsed).map_err(|refusal| refusal.to_string())?;
+        let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
     if sensor.name == plain_rules::SENSOR.name {
         let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
         let positional = sense::positional(rest, 2).ok_or_else(super::usage)?;
         let args = [flag, positional].concat();
-        let outcome = plain_rules(&tree, release, &args).map_err(|refusal| refusal.to_string())?;
+        let outcome = plain_rules(&tree, &args).map_err(|refusal| refusal.to_string())?;
         // A failed `--require` writes its report on the standard output, as the bash does, and
         // nothing on the standard error.
         return Ok(Sensed {
@@ -157,11 +150,11 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     let report = match (sensor.name, args) {
         ("work-measures", []) => {
             let mut repo = SensorGit::new(&tree, work_measures::SENSOR.name);
-            work_measures::report(&mut repo, release)
+            work_measures::report(&mut repo)
         }
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
-        ("revision-due", []) => revision_due(&tree, release),
+        ("revision-due", []) => revision_due(&tree),
         ("rule-load", []) => rule_load(&tree, release),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
@@ -243,11 +236,10 @@ fn action_refs(
 
 /// What `revision-due` needs: the overview where it is a file, the commit that set the date, the
 /// count of the changes outside `docs/` since, and where the revision is due, the entries they
-/// touched that still exist; git asked as the bash of the release asks it. From
-/// `revision_due::CLOSED_SPECS` on, the shell lists the changes, and the core asks it which a
-/// closed spec covers through `revision_due::History`; the entries are those of the changes it
-/// counts.
-fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
+/// touched that still exist; git asked as the bash asks it. The shell lists the changes, and the
+/// core asks it which a closed spec covers through `revision_due::History`; the entries are those
+/// of the changes it counts.
+fn revision_due(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refuse = |reason| {
         move |message: String| Refusal {
             sensor: revision_due::SENSOR.name,
@@ -272,38 +264,10 @@ fn revision_due(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusa
         return Ok(revision_due::report(&line, 0, &none, &[]));
     };
     let outside_docs = revision_due::OUTSIDE_DOCS;
-    if release < revision_due::CLOSED_SPECS {
-        let mut args = vec!["rev-list", "--count", "--no-merges", range.as_str(), "--"];
-        args.extend(outside_docs);
-        let count = git::run(root, &args).map_err(undecided)?;
-        let count: u64 = count
-            .trim_end()
-            .parse()
-            .map_err(|_| undecided(format!("git rev-list --count wrote '{}'", count.trim_end())))?;
-        if !revision_due::is_due(&line, count) {
-            return Ok(revision_due::report(&line, count, &none, &[]));
-        }
-        let mut args = vec![
-            "log",
-            "--no-merges",
-            "--name-only",
-            "--format=%x01",
-            range.as_str(),
-            "--",
-        ];
-        args.extend(outside_docs);
-        let log = git::run_bytes(root, &args).map_err(undecided)?;
-        return Ok(revision_due::report(
-            &line,
-            count,
-            &none,
-            &existing_scopes(root, &log),
-        ));
-    }
     let mut history = SensorGit::new(tree, revision_due::SENSOR.name);
     let changes =
         revision_due::History::rev_list(&mut history, &["--no-merges"], &range, &outside_docs)?;
-    let left = revision_due::left_out(release, &range, &changes, &mut history)?;
+    let left = revision_due::left_out(&range, &changes, &mut history)?;
     let counted = revision_due::counted(&changes, &left);
     let count = counted.len() as u64;
     if !revision_due::is_due(&line, count) {
@@ -512,11 +476,7 @@ fn refuse_driven_markers(root: &Path, base: &str, head: &str, diff: &[u8]) -> Re
 
 /// What `plain-rules` needs: the change; the files of rules it touches, each with its text and the
 /// lines the change adds; and the glossary and the ADR index as the change has them.
-fn plain_rules(
-    tree: &Tree,
-    release: config::Version,
-    args: &[&str],
-) -> Result<plain_rules::Outcome, Refusal> {
+fn plain_rules(tree: &Tree, args: &[&str]) -> Result<plain_rules::Outcome, Refusal> {
     let root = &tree.root;
     let sensor = plain_rules::SENSOR.name;
     let undecided = git_refusal(sensor);
@@ -546,23 +506,12 @@ fn plain_rules(
     };
     let files = rule_files(tree, &change)?;
     let glossary = change_file(tree, &change, "docs/GLOSSARY.md")?.unwrap_or_default();
-    let index = if release >= plain_rules::TOKENS {
-        change_file(tree, &change, "docs/adr/README.md")?.unwrap_or_default()
-    } else {
-        Vec::new()
-    };
+    let index = change_file(tree, &change, "docs/adr/README.md")?.unwrap_or_default();
     let mut history = SensorGit {
         change: Some(&change),
         ..SensorGit::new(tree, sensor)
     };
-    plain_rules::report(
-        release,
-        &range,
-        &files,
-        (&glossary, &index),
-        require,
-        &mut history,
-    )
+    plain_rules::report(&range, &files, (&glossary, &index), require, &mut history)
 }
 
 /// A file as the change has it, as `change_file` reads it: in the working tree where the change
@@ -917,7 +866,7 @@ fn rule_file_added(
 }
 
 /// What `binding-adrs` needs: the paths named, or the change and the paths it touches; the ADRs as
-/// the change has them, where the report reads them; and, for a file named with checks of its own,
+/// the change has them; and, for a file named with checks of its own,
 /// the file and its diff. git is asked as the bash asks it, but
 /// never through a textconv driver, an external diff, or a filter of the repository or of a
 /// submodule (Q-7). Where the change ends in the working tree, the diffs neutralize every filter
@@ -925,11 +874,7 @@ fn rule_file_added(
 /// keys, and a path under a filter there that is stat-dirty or racily clean is not decided, since
 /// the bash's git hashes it through the filter. A submodule not checked out is read under the
 /// repository's own `ignore` settings, as the bash's git reads it.
-fn binding_adrs(
-    tree: &Tree,
-    release: config::Version,
-    args: &binding_adrs::Args,
-) -> Result<Vec<u8>, Refusal> {
+fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refusal> {
     let root = &tree.root;
     let sensor = binding_adrs::SENSOR.name;
     let undecided = git_refusal(sensor);
@@ -987,7 +932,7 @@ fn binding_adrs(
         )
         .map_err(undecided)?
         .0 != 0;
-    let adrs = if !unread && binding_adrs::reads_adrs(release, &listing, args.sections) {
+    let adrs = if !unread {
         adrs_of(tree, &change)?
     } else {
         Vec::new()
@@ -997,12 +942,12 @@ fn binding_adrs(
         worktree: change.worktree,
         ..binding_adrs::Record::default()
     };
-    binding_adrs::refuse_split_names(release, &record)?;
-    if !unread && release >= binding_adrs::DROPS {
+    binding_adrs::refuse_split_names(&record)?;
+    if !unread {
         record.index = shown(tree, &change, "docs/adr/README.md")?;
     }
     // The file of each ADR a proposed successor supersedes, read before the report.
-    for path in binding_adrs::superseded(release, &record) {
+    for path in binding_adrs::superseded(&record) {
         let spelled = spelled_for(sensor, &path)?;
         let file = shown(tree, &change, &spelled)?;
         record.superseded.insert(path, file);
@@ -1026,7 +971,7 @@ fn binding_adrs(
         refuse_moved_submodule(sensor, drivers, &diff)?;
         diffs.insert(path, binding_adrs::Diffed { file, diff });
     }
-    binding_adrs::report(release, args.sections, &listing, &record, &diffs)
+    binding_adrs::report(args.sections, &listing, &record, &diffs)
 }
 
 /// The paths a change touches, as `git diff --name-only --no-renames` names them unquoted under
@@ -1225,94 +1170,22 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// What `review-binding` needs: the hand-off, a file named from where `nuc` runs, as the bash names
-/// it from where it runs, refused before the change is resolved where it is no file; and git asked
-/// as the bash asks it, in its order, through [`SensorGit`].
-fn review_binding(
-    tree: &Tree,
-    release: config::Version,
-    args: &review_binding::Args,
-) -> Result<Vec<u8>, Refusal> {
+/// What `review-binding` needs: git asked as the bash asks it, in its order, through
+/// [`SensorGit`].
+fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, Refusal> {
     let sensor = review_binding::SENSOR.name;
-    let hand_off = match args.hand_off {
-        None => None,
-        Some(path) => {
-            let named = if path.is_empty() {
-                None
-            } else {
-                let caller = env::current_dir().map_err(|e| {
-                    hand_off_refusal(format!("the current directory is unreadable: {e}"))
-                })?;
-                Some(caller.join(path))
-            };
-            // A file as `-f` finds it, a symbolic link followed. One named in the repository, or
-            // by way of a link it carries, is read through the tree, which refuses a link that
-            // leads outside before any file there is tested or read; any other is tested here
-            // and read where it lies when the report needs it
-            // (API-reads-outside-names-skills).
-            let hand_off = match named {
-                Some(named) if tree.names_inside(&named) => {
-                    if tree.is_file_inside(&named).map_err(hand_off_refusal)? {
-                        Some(HandOff::Inside(named))
-                    } else {
-                        None
-                    }
-                }
-                Some(named) => read_hand_off(&named, false)
-                    .map_err(hand_off_refusal)?
-                    .map(|_| HandOff::Outside(named)),
-                None => None,
-            };
-            match hand_off {
-                Some(hand_off) => Some(hand_off),
-                None => return Err(hand_off_refusal(format!("hand-off '{path}' is no file"))),
-            }
-        }
-    };
-    let root = &tree.root;
-    let change = match resolve_change(root, sensor, review_binding::LABEL, args.base, args.head)? {
+    let change = match resolve_change(
+        &tree.root,
+        sensor,
+        review_binding::LABEL,
+        args.base,
+        args.head,
+    )? {
         Ok(change) => change,
         Err(report) => return Ok(report),
     };
-    let given = hand_off.is_some();
-    let mut repo = SensorGit {
-        hand_off,
-        ..SensorGit::new(tree, sensor)
-    };
-    review_binding::report(&mut repo, release, &change.base, &change.head, given)
-}
-
-/// The hand-off `--hand-off` names, read when the report needs it: named in the repository, read
-/// through the tree, or outside it, read where it lies.
-enum HandOff {
-    Inside(PathBuf),
-    Outside(PathBuf),
-}
-
-/// The hand-off named outside the repository, the one file `nuc sense review-binding` tests and
-/// reads there, a symbolic link followed as `-f` and `cat` follow it: `None` where it is no file,
-/// and with `read`, its bytes; without, none (API-reads-outside-names-skills).
-fn read_hand_off(path: &Path, read: bool) -> Result<Option<Vec<u8>>, String> {
-    if !path.is_file() {
-        return Ok(None);
-    }
-    if !read {
-        return Ok(Some(Vec::new()));
-    }
-    match fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: unreadable — {e}", path.display())),
-    }
-}
-
-/// A refusal of `review-binding` keyed `file`, for the hand-off or the pull request template.
-fn hand_off_refusal(message: String) -> Refusal {
-    Refusal {
-        sensor: review_binding::SENSOR.name,
-        reason: "file",
-        message: unwrapped(message),
-    }
+    let mut repo = SensorGit::new(tree, sensor);
+    review_binding::report(&mut repo, &change.base, &change.head)
 }
 
 /// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
@@ -1330,18 +1203,15 @@ struct SensorGit<'a> {
     sensor: &'static str,
     /// The change in which plain-rules reads the history of a project ADR.
     change: Option<&'a Change>,
-    /// The hand-off review-binding was given.
-    hand_off: Option<HandOff>,
 }
 
 impl<'a> SensorGit<'a> {
-    /// The adapter for `sensor` on the repository of `tree`, given no change and no hand-off.
+    /// The adapter for `sensor` on the repository of `tree`, given no change.
     fn new(tree: &'a Tree, sensor: &'static str) -> Self {
         Self {
             tree,
             sensor,
             change: None,
-            hand_off: None,
         }
     }
 
@@ -1502,20 +1372,12 @@ impl plain_rules::History for SensorGit<'_> {
 }
 
 impl review_binding::Repo for SensorGit<'_> {
-    fn commit(&mut self, rev: &str) -> Result<Option<String>, Refusal> {
-        self.text_if_succeeds(&["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")])
-    }
-
     fn full(&mut self, rev: &str) -> Result<String, Refusal> {
         self.text(&["rev-parse", rev])
     }
 
     fn short(&mut self, rev: &str) -> Result<String, Refusal> {
         self.text(&["rev-parse", "--short", rev])
-    }
-
-    fn is_ancestor(&mut self, ancestor: &str, rev: &str) -> Result<bool, Refusal> {
-        self.succeeds(&["merge-base", "--is-ancestor", ancestor, rev])
     }
 
     fn rev_list(&mut self, options: &[&str], range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
@@ -1530,10 +1392,6 @@ impl review_binding::Repo for SensorGit<'_> {
         count
             .parse()
             .map_err(|_| self.refusal()(format!("git rev-list --count wrote '{count}'")))
-    }
-
-    fn subjects(&mut self, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
-        self.lines(&["log", "--format=%h %s", range])
     }
 
     fn subject(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
@@ -1580,29 +1438,6 @@ impl review_binding::Repo for SensorGit<'_> {
             return Ok(None);
         }
         git::blob_at(&self.tree.root, rev, path).map_err(self.refusal())
-    }
-
-    fn hand_off(&mut self) -> Result<Vec<u8>, Refusal> {
-        let path = self
-            .hand_off
-            .as_ref()
-            .expect("read only where one is given");
-        let (read, path) = match path {
-            HandOff::Inside(path) => (self.tree.read_bytes(path), path),
-            HandOff::Outside(path) => (read_hand_off(path, true), path),
-        };
-        read.map_err(hand_off_refusal)?
-            .ok_or_else(|| hand_off_refusal(format!("{}: no longer a file", path.display())))
-    }
-
-    fn template(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        // A file as `-f` finds it, through the tree, which refuses a link that leads outside
-        // before any file there is tested or read.
-        let path = self.tree.root.join(review_binding::TEMPLATE);
-        if !self.tree.is_file_inside(&path).map_err(hand_off_refusal)? {
-            return Ok(None);
-        }
-        self.tree.read_bytes(&path).map_err(hand_off_refusal)
     }
 
     fn exists(&mut self, object: &str) -> Result<bool, Refusal> {
@@ -1898,8 +1733,7 @@ fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> 
     };
     let agents = read(&tree.path("AGENTS.md"))?;
     let args = binding_adrs::parse(&rule_load::BINDING_ARGS).expect("the bash's arguments");
-    let binding =
-        binding_adrs(tree, release, &args).map_err(|port| rule_load::binding_refused(&port))?;
+    let binding = binding_adrs(tree, &args).map_err(|port| rule_load::binding_refused(&port))?;
     let dir = tree.path(".agents/skills");
     let mut skills = Vec::new();
     for name in tree.list(&dir).map_err(refused)? {

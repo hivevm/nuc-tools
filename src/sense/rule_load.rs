@@ -1,5 +1,5 @@
 //! `nuc sense rule-load`: the words of rule text a session reads before it works, as the
-//! template's `scripts/sensor-rule-load.sh` of v0.13.2 reports them: `AGENTS.md` and what the
+//! template's `scripts/sensor-rule-load.sh` reports them: `AGENTS.md` and what the
 //! binding ADRs sensor prints with `--sections` for a path no ADR names, then the words of each
 //! skill's `SKILL.md`. A word is what `wc -w` counts ([`bash::wc_words`]). The core takes the
 //! report of the binding ADRs sensor as a value, which the shell computes with `nuc`'s own port of
@@ -7,16 +7,12 @@
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::config::Version;
 
-/// The release that brings the sensor.
-const SINCE: Version = Version(0, 13, 2);
-
-/// The sensor, which reports from v0.13.2 on.
+/// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "rule-load",
-    since: SINCE,
-    changes: &[SINCE],
+    since: crate::rules::EARLIEST,
+    changes: &[],
     reasons: &[
         BINDING,
         BLOB,

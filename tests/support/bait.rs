@@ -15,7 +15,7 @@ use super::{Fixture, git_in};
 
 /// The release the checkout's README names, from which every subcommand of `nuc branch` and most
 /// sensors decide.
-pub const RELEASE: &str = "v0.12.0";
+pub const RELEASE: &str = "v0.14.2";
 
 /// A bait: its name, which a row names to leave it out, and how it is set on the checkout.
 pub struct Item {

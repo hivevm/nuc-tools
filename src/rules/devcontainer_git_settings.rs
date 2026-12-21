@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               and 'git config merge.adr-index.driver' with the driver's command as \
               CONTRIBUTING.md writes it, as a string, an array, or an object: the git hooks and \
               the merge settings they rely on are enabled on every start.",
-    reads: &[Input::Devcontainer, Input::Release],
+    reads: &[Input::Devcontainer],
     since: EARLIEST,
     check,
 };

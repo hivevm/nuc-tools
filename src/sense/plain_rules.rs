@@ -2,7 +2,7 @@
 //! `scripts/sensor-plain-rules.sh` and `scripts/lib/rules.sh` of the tree's release read them:
 //! each sentence over 25 words that holds an added line, each soft modal verb, and each word the
 //! glossary lists under _Avoid:_ on an added line; with `--require`, a soft modal verb or an
-//! avoided word in a project ADR fails, and from [`PROPOSED`] on a long sentence in a project ADR
+//! avoided word in a project ADR fails, and so does a long sentence in a project ADR
 //! proposed at the change, at its base, or at a commit of it. The shell resolves the change, lists
 //! the files it touches, and reads each with its added lines, the glossary, and the ADR index as
 //! the change has them; the sensor reads them as the bash's awk does, byte by byte under
@@ -14,15 +14,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{Refusal, Sensor};
 use crate::adr;
 use crate::bash::{self, awk_lines, find, is_space};
-use crate::config::Version;
 use crate::markdown::Fence;
 
-/// The sensor, which reports alike on every release from v0.11.0 on but at `TOKENS` and
-/// `PROPOSED`.
+/// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "plain-rules",
     since: crate::rules::EARLIEST,
-    changes: &[TOKENS, PROPOSED],
+    changes: &[],
     reasons: &[
         "file",
         "filter",
@@ -38,13 +36,6 @@ pub const SENSOR: Sensor = Sensor {
 
 /// The label that opens each line of the report.
 pub const LABEL: &str = "Plain rules sensor";
-
-/// The release from which an ADR identifier of a category the index defines reads as one token.
-pub const TOKENS: Version = Version(0, 11, 1);
-
-/// The release from which `--require` fails on a long sentence in a project ADR that is proposed
-/// at the change, at its base, or at a commit of it, since it can still be revised.
-pub const PROPOSED: Version = Version(0, 13, 0);
 
 /// The longest sentence the rules may hold, `MAX_WORDS`.
 const MAX_WORDS: usize = 25;
@@ -77,7 +68,7 @@ pub enum At<'a> {
     Commit(&'a str),
 }
 
-/// What the sensor asks the shell, from [`PROPOSED`] on, of a project ADR the change touches whose
+/// What the sensor asks the shell of a project ADR the change touches whose
 /// text at the change has it not proposed. The bash reads it at the base and then at each commit
 /// of the range that touches it, and stops at the first that has it proposed, so no value read up
 /// front tells the shell what to read (API-sensors-ported-while-git-only). Only the shell
@@ -229,33 +220,25 @@ pub struct Outcome {
 }
 
 /// The report on the files of rules, in the order `listed` gives, with the glossary and the ADR
-/// index as the change has them, empty where it has none; `range` names the change. From
-/// [`PROPOSED`] on, it asks `history` whether a project ADR among the files was proposed.
+/// index as the change has them, empty where it has none; `range` names the change. It asks
+/// `history` whether a project ADR among the files was proposed, since `--require` fails on a long
+/// sentence in one, which can still be revised.
 pub fn report(
-    release: Version,
     range: &str,
     files: &[RuleFile],
     (glossary, index): (&[u8], &[u8]),
     require: bool,
     history: &mut dyn History,
 ) -> Result<Outcome, Refusal> {
-    let proposed = if release >= PROPOSED {
-        proposed(files, history)?
-    } else {
-        BTreeSet::new()
-    };
+    let proposed = proposed(files, history)?;
     let mut rows = Vec::new();
     for file in files {
         rows.push(Row::File(file.path.clone()));
         rows.extend(Reader::default().read(file));
     }
     let avoid = avoid_terms(glossary);
-    // Before `TOKENS` no category is known, and no identifier reads as one token.
-    let categories = if release >= TOKENS {
-        adr::categories(Some(index))
-    } else {
-        Vec::new()
-    };
+    // An ADR identifier of a category the index defines reads as one token.
+    let categories = adr::categories(Some(index));
     let findings = Findings::new(&avoid, categories).run(&rows, &proposed);
     let mut failing = 0;
     let mut lines = Vec::new();
@@ -298,15 +281,10 @@ pub fn report(
         out.push(b'\n');
     }
     if failing > 0 {
-        let long = if release >= PROPOSED {
-            ", or a long sentence in a proposed one"
-        } else {
-            ""
-        };
         out.extend_from_slice(
             format!(
                 "{LABEL}: {failing} of them fail: a soft modal verb or an avoided word in a \
-                 project ADR{long} (NUC-documents-are-fixed §5).\n"
+                 project ADR, or a long sentence in a proposed one (NUC-documents-are-fixed §5).\n"
             )
             .as_bytes(),
         );
@@ -1137,16 +1115,8 @@ mod tests {
     }
 
     /// The report on the files, with no glossary, under a history that has nothing.
-    fn run(release: Version, files: &[RuleFile], index: &[u8], require: bool) -> Outcome {
-        report(
-            release,
-            "a..b",
-            files,
-            (b"", index),
-            require,
-            &mut Fake::default(),
-        )
-        .expect("decided")
+    fn run(files: &[RuleFile], index: &[u8], require: bool) -> Outcome {
+        report("a..b", files, (b"", index), require, &mut Fake::default()).expect("decided")
     }
 
     fn lines(report: &[u8]) -> Vec<String> {
@@ -1272,29 +1242,26 @@ mod tests {
             file("docs/adr/FIX-x.md", adr, &[5]),
             file("docs/adr/NUC-x.md", adr, &[5]),
         ];
-        let outcome = run(TOKENS, &files, b"", true);
+        let outcome = run(&files, b"", true);
         assert!(outcome.failed);
         assert_eq!(
             lines(&outcome.report)[1..],
             [
                 "  - docs/adr/FIX-x.md:5: the soft modal verb \"should\" (fails) [rules/soft-modal:verb]",
                 "  - docs/adr/NUC-x.md:5: the soft modal verb \"should\" [rules/soft-modal:verb]",
-                "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR (NUC-documents-are-fixed §5).",
+                "Plain rules sensor: 1 of them fail: a soft modal verb or an avoided word in a project ADR, or a long sentence in a proposed one (NUC-documents-are-fixed §5).",
             ]
         );
-        // Before v0.13.0 the closing line names no long sentence.
-        let before = run(Version(0, 12, 3), &files, b"", true);
-        assert_eq!(before.report, run(TOKENS, &files, b"", true).report);
-        let outcome = run(TOKENS, &files, b"", false);
+        let outcome = run(&files, b"", false);
         assert!(!outcome.failed);
         assert_eq!(lines(&outcome.report).len(), 3);
     }
 
-    /// From v0.13.0 a long sentence fails with `--require` in a project ADR proposed at the change,
-    /// at its base, or at a commit of the range that touches it, read in that order until one has
-    /// it proposed; before, and in a `NUC-` ADR or `AGENTS.md`, it is reported only.
+    /// A long sentence fails with `--require` in a project ADR proposed at the change, at its base,
+    /// or at a commit of the range that touches it, read in that order until one has it proposed;
+    /// in a `NUC-` ADR or `AGENTS.md`, it is reported only.
     #[test]
-    fn a_long_sentence_fails_in_a_project_adr_proposed_from_v0_13_0() {
+    fn a_long_sentence_fails_in_a_project_adr_proposed() {
         let long = "one two three four five six seven eight nine ten eleven twelve thirteen";
         let adr = |status: &str| {
             format!("# X\n\n- **Status:** {status}\n\n## Decision\n\n{long} {long}.\n")
@@ -1302,17 +1269,17 @@ mod tests {
         let accepted = adr("🟢 accepted");
         let proposed = adr("🟡 proposed");
         let x = b"docs/adr/FIX-x.md".to_vec();
-        let found = |release, text: &str, fake: &mut Fake| {
+        let found = |text: &str, fake: &mut Fake| {
             let files = [
                 file("docs/adr/FIX-x.md", text, &[7]),
                 file("docs/adr/NUC-x.md", &proposed, &[7]),
                 file("AGENTS.md", &format!("# A\n\n{long} {long}.\n"), &[3]),
             ];
-            report(release, "a..b", &files, (b"", b""), true, fake).expect("decided")
+            report("a..b", &files, (b"", b""), true, fake).expect("decided")
         };
         // Proposed at the change: no question asked.
         let mut fake = Fake::default();
-        let outcome = found(PROPOSED, &proposed, &mut fake);
+        let outcome = found(&proposed, &mut fake);
         assert!(outcome.failed);
         assert_eq!(
             lines(&outcome.report)[1..],
@@ -1324,15 +1291,11 @@ mod tests {
             ]
         );
         assert!(fake.asked.is_empty(), "{:?}", fake.asked);
-        // Before v0.13.0, nothing is asked and nothing fails.
-        let outcome = found(Version(0, 12, 3), &proposed, &mut fake);
-        assert!(!outcome.failed);
-        assert!(fake.asked.is_empty(), "{:?}", fake.asked);
         // Accepted at the change and proposed at the base.
         let mut fake = Fake::default();
         fake.texts
             .insert(("base".into(), x.clone()), proposed.clone().into_bytes());
-        assert!(found(PROPOSED, &accepted, &mut fake).failed);
+        assert!(found(&accepted, &mut fake).failed);
         assert_eq!(fake.asked, ["base:docs/adr/FIX-x.md"]);
         // Proposed at the second of three commits, the newest first: the oldest is not read.
         let mut fake = Fake::default();
@@ -1342,7 +1305,7 @@ mod tests {
             .insert(("c3".into(), x.clone()), accepted.clone().into_bytes());
         fake.texts
             .insert(("c2".into(), x.clone()), proposed.clone().into_bytes());
-        assert!(found(PROPOSED, &accepted, &mut fake).failed);
+        assert!(found(&accepted, &mut fake).failed);
         assert_eq!(
             fake.asked,
             [
@@ -1354,7 +1317,7 @@ mod tests {
         );
         // Accepted everywhere: reported only.
         let mut fake = Fake::default();
-        let outcome = found(PROPOSED, &accepted, &mut fake);
+        let outcome = found(&accepted, &mut fake);
         assert!(!outcome.failed);
         assert_eq!(
             lines(&outcome.report)[1],
@@ -1382,14 +1345,14 @@ mod tests {
     fn a_long_sentence_counts_across_lines_and_ends_at_a_stop() {
         let long = "one two three four five six seven eight nine ten eleven twelve thirteen";
         let text = format!("# Agent Guide\n\n{long}\n{long}.\nShort.\n");
-        let outcome = run(TOKENS, &[file("AGENTS.md", &text, &[4])], b"", false);
+        let outcome = run(&[file("AGENTS.md", &text, &[4])], b"", false);
         assert_eq!(
             lines(&outcome.report)[1],
             "  - AGENTS.md:3: a sentence of 26 words [rules/long-sentence:words]"
         );
         // A token without a letter or a digit ends the sentence wherever it holds a stop.
         let text = format!("# Agent Guide\n\n{long} ).\n{long}\n");
-        let outcome = run(TOKENS, &[file("AGENTS.md", &text, &[3, 4])], b"", false);
+        let outcome = run(&[file("AGENTS.md", &text, &[3, 4])], b"", false);
         assert_eq!(
             lines(&outcome.report).len(),
             1,
@@ -1404,23 +1367,20 @@ mod tests {
         assert_eq!(plain(b"see [x](y\nz) end"), b"see [x](y\nz) end");
     }
 
-    /// From v0.11.1 an ADR identifier of a category the index defines reads as one token, so that
-    /// a soft modal verb in its slug counts for nothing; v0.11.0 reads its words.
+    /// An ADR identifier of a category the index defines reads as one token, so that a soft modal
+    /// verb in its slug counts for nothing; one of no category reads as its words.
     #[test]
-    fn an_identifier_reads_as_one_token_from_tokens_on() {
+    fn an_identifier_of_a_category_reads_as_one_token() {
         let text = "# Agent Guide\n\nSee FIX-could-be-it for it.\n";
         let files = [file("AGENTS.md", text, &[3])];
-        let found = |release, categories: &[u8]| {
+        let found = |categories: &[u8]| {
             let index = [b"## Categories\n\n".as_slice(), categories].concat();
-            lines(&run(release, &files, &index, false).report)
+            lines(&run(&files, &index, false).report)
         };
-        let fix = b"- **FIX** - fixes.\n";
+        assert_eq!(found(b"- **FIX** - fixes.\n").len(), 1);
         assert_eq!(
-            found(Version(0, 11, 0), fix)[1..],
+            found(b"")[1..],
             ["  - AGENTS.md:3: the soft modal verb \"could\" [rules/soft-modal:verb]"]
         );
-        assert_eq!(found(TOKENS, fix).len(), 1);
-        assert_eq!(found(PROPOSED, fix).len(), 1);
-        assert_eq!(found(PROPOSED, b"").len(), 2);
     }
 }

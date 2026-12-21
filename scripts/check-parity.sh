@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
-# Parity harness (TEST-parity-corpus-from-v0-11). Verifies: Q-1 Q-2
+# Parity harness (TEST-parity-corpus-v0-14-2). Verifies: Q-1 Q-2
 #
 # Runs the bash checks a repository of the corpus carries and nuc on the same tree, and fails on
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
 # each repository by URL and commit, fetched into an ignored cache under .scratch/parity/; a
 # cache that cannot be filled fails the harness, never skips the repository (Q-1). A tree whose
-# README names a template release before v0.11.0, or none, is refused and never compared.
+# README names a template release before v0.14.2, or none, is refused and never compared, but for
+# the one entry with the key 'hooks = true', the template at v0.11.1, on which the hook scenarios
+# alone run: an entry with the key at another release fails, and so does a second one.
 #
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
@@ -40,10 +42,10 @@
 #   1. The bash scripts with a ported rule run in the tree, one after the other, with the
 #      environment cleared to PATH, HOME, LC_ALL=C, and that of a pull request into main marked
 #      ready (CI_ENV): scripts/check-docs.sh and scripts/check-traceability.sh (BASH_CHECKS),
-#      whose findings are their '  - ' lines; scripts/check-hooks.sh where the tree has it, from
-#      v0.12.0 on, scripts/check-devcontainer.sh where it has it, and scripts/check-budget.sh,
-#      scripts/check-boundary.sh, and scripts/host/github/check-github.sh where it has them, from
-#      v0.13.1 on, whose findings are their '  - ' lines too; and scripts/check-shell.sh where it
+#      whose findings are their '  - ' lines; scripts/check-hooks.sh,
+#      scripts/check-devcontainer.sh, scripts/check-budget.sh, scripts/check-boundary.sh, and
+#      scripts/host/github/check-github.sh where the tree has them, whose findings are their
+#      '  - ' lines too; and scripts/check-shell.sh where it
 #      has the rule shell/mode, whose findings are its lines that end in a key of shell/. Their
 #      outputs are read as one, and bash fails when either fails; a tree that lacks one of them,
 #      or a script that fails without a finding, fails the harness.
@@ -61,14 +63,14 @@
 # trees of the corpus that are the template's, those that still carry TEMPLATE-SETUP.md, in the
 # order of their releases. A change the table does not list, or one it lists that the trees do not
 # show, fails the harness and names the rule; tests/releases.rs holds the rules to the table
-# (API-releases-decided-new-hooks-off). A tree whose script lacks the function has no such check,
+# (API-releases-from-v0-14-2). A tree whose script lacks the function has no such check,
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is
 # later than every tree of the template is ahead of the corpus and not compared. Any other release
 # it names that no tree of the template carries fails: the corpus must pin a tree of each release
 # at which a check or sensor changed
-# (API-releases-decided-new-hooks-off §10), as a later tree cannot
+# (API-releases-from-v0-14-2 §10), as a later tree cannot
 # tell the change of a release between two trees from that of another. A function no tree has
 # fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
 # the first a tree has being its script there, and the move is a change. With fewer than two trees
@@ -79,15 +81,15 @@
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, or a host adapter's at its path under scripts/, fetched from
 # the corpus's template into the cache
-# (TEST-template-tables-alone), and so is each blob of tests/passes.blobs, the pins of the copies
+# (TEST-template-tables-v0-14-2), and so is each blob of tests/passes.blobs, the pins of the copies
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
-# (API-gate-reads-closed-runner-forms). So is each blob of src/gate.blobs, the template's scripts
+# (API-gate-forms-v0-14-2). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-reads-closed-runner-forms),
+# (API-gate-forms-v0-14-2),
 # with the libraries each sources and the scripts it runs by bash,
 # and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
-# (API-gate-reads-closed-runner-forms).
+# (API-gate-forms-v0-14-2).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -97,7 +99,7 @@
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-reads-closed-runner-forms): each row of
+# (API-gate-forms-v0-14-2): each row of
 # tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
 # the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
 # run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
@@ -107,14 +109,13 @@
 # scenario whose runner does not fail the labels its row names, or skips nothing with --changed,
 # fails.
 #
-# Then the hook scenarios run on the template's trees of the corpus, through
-# scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
+# Then the hook scenarios run on the tree of the hooks' entry alone, the template at v0.11.1,
+# through scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
 # tests/parity/hook-scenarios.sh through git, with the tree's bash hook and with the reference shim
-# and nuc, compared as that file says. A tree whose .githooks/nuc.blobs pins its hooks carries
-# nuc's shims, not bash hooks, and is left out of them.
+# and nuc, compared as that file says. A corpus without that entry has no tree for them and fails.
 #
 # Last, the last shard replays the take-ups of tests/parity/take-ups.tsv through
-# scripts/lib/take-up-parity.sh (API-upgrade-by-blob-toml-optional): 'nuc upgrade' on the commit
+# scripts/lib/take-up-parity.sh (API-upgrade-from-v0-14-2): 'nuc upgrade' on the commit
 # before each take-up, compared with the take-up a human committed. Every shard reads its tables
 # before any comparison runs, so that a malformed table fails each. --take-ups runs the replay
 # alone.
@@ -278,9 +279,7 @@ BASH_KEY_RE=' \[([a-z0-9]+/[a-z0-9-]+):([a-z]+)\]$'
 
 # row_of <message> <key's rule> — the row of the table the message maps to, in 'row', or none: the
 # first row whose pattern it matches and whose rule is the rule of its key, else the first row whose
-# pattern it matches. A message two checks word alike, as the documentation check before v0.13.1
-# and the GitHub adapter's check from then on word the rules that moved between them, maps to the
-# rule its key names.
+# pattern it matches. A message two checks word alike maps to the rule its key names.
 row_of() {
   local i
   row=""
@@ -597,8 +596,10 @@ take_ups_only=0
 hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
-# The earliest template release a tree of the corpus may carry.
-FLOOR=v0.11.0
+# The earliest template release a tree of the corpus may carry, and the release of the one entry
+# that carries the key 'hooks = true', below it (TEST-parity-corpus-v0-14-2).
+FLOOR=v0.14.2
+HOOKS_RELEASE=v0.11.1
 while (($#)); do
   case "$1" in
     --corpus) corpus="${2:-}"; shift 2 || die "--corpus takes a file" ;;
@@ -627,31 +628,40 @@ load_gate_tables || exit 2
 take_up_load || exit 2
 
 # The corpus, one 'name url commit' line per repository, and the cost of one comparison of each
-# tree, its key 'cost' or '-' where it has none.
-mapfile -t repositories < <(awk '
+# tree, its key 'cost' or '-' where it has none. The entry with the key 'hooks = true' is kept
+# apart, in hooks_entry: the hook scenarios alone run on it.
+mapfile -t entries < <(awk '
   /^[[:space:]]*(#|$)/ { next }
-  /^\[\[repository\]\]$/ { if (n++) print name, url, commit, cost; name = url = commit = ""; cost = "-"; costed = 0; next }
+  /^\[\[repository\]\]$/ { if (n++) print name, url, commit, cost, hooks; name = url = commit = ""; cost = "-"; hooks = 0; costed = 0; hooked = 0; next }
   match($0, /^(name|url|commit) = "[^"]*"$/) {
     value = $0; sub(/^[a-z]+ = "/, "", value); sub(/"$/, "", value)
     if ($1 == "name") name = value; else if ($1 == "url") url = value; else commit = value
     next
   }
   n && /^cost = [^ ]+$/ && !costed++ { cost = $3; next }
+  n && /^hooks = true$/ && !hooked++ { hooks = 1; next }
   { print "malformed: " $0; exit }
-  END { if (n) print name, url, commit, cost }
+  END { if (n) print name, url, commit, cost, hooks }
 ' "$corpus" 2>/dev/null) || die "$corpus: unreadable"
-((${#repositories[@]})) || die "$corpus: no repository"
-seen_names=() costs=()
-for entry in "${repositories[@]}"; do
-  read -r name url commit cost extra <<< "$entry"
+seen_names=() costs=() repositories=() hooks_entry=""
+for entry in "${entries[@]}"; do
+  read -r name url commit cost hooked extra <<< "$entry"
+  [[ "$hooked" == [01] ]] || extra="$hooked"
   [[ "$name" =~ ^[a-z0-9-]+$ && -n "$url" && "$commit" =~ ^[0-9a-f]{40}$ && -z "$extra" ]] \
     || die "$corpus: an entry needs a name of [a-z0-9-], a url, and a 40-hex commit: '$entry'"
   [[ "$cost" == - || ( "$cost" =~ ^[0-9]+(\.[0-9]+)?$ && "$cost" =~ [1-9] ) ]] \
     || die "$corpus: the repository '$name' has the cost '$cost', not a number of seconds above 0"
   # A name is the directory of its tree in the cache and the files of its comparisons.
   _contains "$name" "${seen_names[@]}" && die "$corpus: the repository '$name' is named twice"
-  seen_names+=("$name") costs+=("$cost")
+  seen_names+=("$name")
+  if [[ "$hooked" == 1 ]]; then
+    [[ -z "$hooks_entry" ]] || die "$corpus: the repositories '${hooks_entry%% *}' and '$name' both carry the key 'hooks = true'; one entry alone may"
+    hooks_entry="$name $url $commit"
+  else
+    repositories+=("$name $url $commit $cost") costs+=("$cost")
+  fi
 done
+((${#repositories[@]})) || die "$corpus: no repository"
 # A tree without a cost takes the largest cost of the corpus, or 1 where no tree has one: an
 # unmeasured tree is dealt as the dearest, so that its shard is not overloaded.
 default_cost="$(printf '%s\n' "${costs[@]}" | grep -vx -- - | sort -g | tail -n 1)"
@@ -664,16 +674,17 @@ jobs_max="${PARITY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 # alone runs, appended at the end of the sequence: PARITY_WHOLE_COST, or WHOLE_COST. Measured on
 # 2026-12-20 on ubuntu-latest, the runner of CI, by the lines that name each part's seconds, the
 # pins, the releases, the sensor, branch, gate, and hook scenarios, and the take-ups: 661 s in the
-# run 50632180769, the first with the trees of v0.13.3 and v0.14.0, whose shard ran its
-# comparisons a tenth slower than their costs. The figure is that without the tenth.
+# run 50632180769, then with the trees of v0.11.0 to v0.14.2, whose shard ran its comparisons a
+# tenth slower than their costs. The figure is that without the tenth, and is not measured again
+# with the corpus of the floor v0.14.2, whose one template tree leaves these parts shorter.
 WHOLE_COST=600
 whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 [[ "$whole_cost" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "PARITY_WHOLE_COST is '$whole_cost', not a number of seconds"
 
 # The table of releases, one 'rule<TAB>script<TAB>function<TAB>releases' entry per row; the fields
 # after them, the releases a reason covers and the reason, are tests/releases.rs's, not the
-# harness's. A script that moved between releases, as the action references sensor moved to
-# scripts/host/github/ at v0.13.1, names its paths separated by commas: each tree's is the first
+# harness's. A script that moved between releases names its paths separated by commas: each
+# tree's is the first
 # of them it has, and its body is compared with the last tree's at the same path, so that the move
 # is a change (API-sensors-ported-while-git-only).
 release_rows=()
@@ -718,7 +729,7 @@ trap 'stop_jobs; rm -rf "$work"' EXIT
 # fetch.
 cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c maintenance.auto=false -C "$@"; }
 
-# --take-ups: the replay of the take-ups alone (API-upgrade-by-blob-toml-optional).
+# --take-ups: the replay of the take-ups alone (API-upgrade-from-v0-14-2).
 if ((take_ups_only)); then
   take_up_replays "$nuc" "$work" "$cache"
   rc=$?
@@ -804,10 +815,9 @@ run_pair() {
     cat "$out.script" >> "$out.bash"
     ((bash_rc)) || bash_rc=$rc
   done
-  # check-hooks.sh of a tree that has it, from v0.12.0 on, check-devcontainer.sh, which every
-  # release from v0.11.0 on has, and check-budget.sh, check-boundary.sh, and check-github.sh,
-  # from v0.13.1 on: their findings are their '  - ' lines, as those of check-docs.sh are, and
-  # each fails only with one.
+  # check-hooks.sh, check-devcontainer.sh, check-budget.sh, check-boundary.sh, and
+  # check-github.sh, each where the tree has it: their findings are their '  - ' lines, as those
+  # of check-docs.sh are, and each fails only with one.
   for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK" "$GITHUB_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
     (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
@@ -984,27 +994,31 @@ done
 # compared.
 template_trees=() trees=() template_url=""
 declare -A ready=()
+# fill_cache <name> <url> <commit> — the tree of the entry in the cache, fetched where the cache
+# lacks it and reset to the commit; fails and names why where it cannot be.
+fill_cache() {
+  local dir="$cache/$1"
+  if [[ "$(cgit "$dir" rev-parse -q --verify HEAD 2>/dev/null)" != "$3" ]]; then
+    if ! { rm -rf "$dir" && mkdir -p "$dir" && cgit "$dir" init -q \
+      && cgit "$dir" fetch -q --depth 1 "$2" "$3" \
+      && cgit "$dir" checkout -q --detach FETCH_HEAD; }; then
+      echo "Parity check: $1 — the cache could not be filled from $2 at $3" >&2
+      return 1
+    fi
+  fi
+  if ! { cgit "$dir" reset -q --hard "$3" && cgit "$dir" clean -q -fdx; }; then
+    echo "Parity check: $1 — the cache could not be reset to $3" >&2
+    return 1
+  fi
+}
 for entry in "${repositories[@]}"; do
   read -r name url commit _ <<< "$entry"
   dir="$cache/$name"
   trees+=("$name $commit $dir")
-  if [[ "$(cgit "$dir" rev-parse -q --verify HEAD 2>/dev/null)" != "$commit" ]]; then
-    if ! { rm -rf "$dir" && mkdir -p "$dir" && cgit "$dir" init -q \
-      && cgit "$dir" fetch -q --depth 1 "$url" "$commit" \
-      && cgit "$dir" checkout -q --detach FETCH_HEAD; }; then
-      echo "Parity check: $name — the cache could not be filled from $url at $commit" >&2
-      failed=1
-      continue
-    fi
-  fi
-  if ! { cgit "$dir" reset -q --hard "$commit" && cgit "$dir" clean -q -fdx; }; then
-    echo "Parity check: $name — the cache could not be reset to $commit" >&2
-    failed=1
-    continue
-  fi
+  fill_cache "$name" "$url" "$commit" || { failed=1; continue; }
   release="$(release_of "$dir/README.md")"
   if ! at_least_floor "$release"; then
-    echo "Parity check: $name — its tree carries template release '${release:-none}', not $FLOOR or later; the corpus holds none earlier" >&2
+    echo "Parity check: $name — its tree carries template release '${release:-none}', not $FLOOR or later; the corpus holds none earlier but the hooks' entry" >&2
     failed=1
     continue
   fi
@@ -1014,10 +1028,27 @@ for entry in "${repositories[@]}"; do
 
   ready["$name"]=1
 done
+# The hooks' entry, the template at v0.11.1: no comparison but the hook scenarios runs on it, and
+# at another release it fails (TEST-parity-corpus-v0-14-2).
+hooks_dirs=()
+if [[ -n "$hooks_entry" ]]; then
+  read -r name url commit <<< "$hooks_entry"
+  if fill_cache "$name" "$url" "$commit"; then
+    release="$(release_of "$cache/$name/README.md")"
+    if [[ "$release" == "$HOOKS_RELEASE" ]]; then
+      hooks_dirs+=("$cache/$name")
+    else
+      echo "Parity check: $name — it carries the key 'hooks = true', but its tree carries template release '${release:-none}', not $HOOKS_RELEASE" >&2
+      failed=1
+    fi
+  else
+    failed=1
+  fi
+fi
 # The preparation ends here: the tables read, nuc at hand, built where --nuc names none, and the
 # trees of the corpus fetched and reset; the seconds count from the harness's start. As each part,
 # it names them only where it passed: no tree failed, and no variant names a tree the corpus lacks.
-((failed)) || echo "Parity check: the preparation — the tables read, nuc at hand, and the ${#trees[@]} trees of the corpus ready ($SECONDS s)."
+((failed)) || echo "Parity check: the preparation — the tables read, nuc at hand, and the ${#trees[@]} trees of the corpus ready, ${#hooks_dirs[@]} for the hook scenarios alone ($SECONDS s)."
 # A gate scenario that names a tree the corpus has no template tree of, reported by every shard.
 template_names=()
 for tree in "${template_trees[@]}"; do template_names+=("$(basename "${tree#* }")"); done
@@ -1056,7 +1087,7 @@ resolved() {
 # libraries the file at the tag sources, 'lib/<name>' each, in the order of its source lines, a path
 # the source line names from the file's directory, as a host script's '../../lib/<name>', read as
 # from scripts/; then the scripts the file runs by bash, each once in the order of the lines that
-# run them, named so too (API-gate-reads-closed-runner-forms §4): a library it sources or a script
+# run them, named so too (API-gate-forms-v0-14-2 §4): a library it sources or a script
 # it runs that the line lacks fails, as does one the line names that it neither sources nor runs, a
 # source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash
 # otherwise than on such a path or on a variable a line of its own sets to one, as the rule-load
@@ -1073,12 +1104,12 @@ resolved() {
 # scripts write none so.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/, and with
 # tables also a host adapter's, named 'host/<host>/fixtures/<file>' and read at scripts/<that path>
-# (TEST-template-tables-alone), PASS_BLOBS those of the tables of the scripts nuc gate passes,
+# (TEST-template-tables-v0-14-2), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source
-# (API-gate-reads-closed-runner-forms), and
+# (API-gate-forms-v0-14-2), and
 # GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
-# (API-gate-reads-closed-runner-forms).
+# (API-gate-forms-v0-14-2).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
@@ -1439,7 +1470,7 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     r_changed="$(IFS=,; echo "${listed[*]:--}")"
     # A release the row names that no tree of the template carries, and that is not ahead of the
     # corpus, fails: a later tree would show its change together with that of the releases up to
-    # it, so the corpus must pin a tree of it (API-releases-decided-new-hooks-off §10).
+    # it, so the corpus must pin a tree of it (API-releases-from-v0-14-2 §10).
     unpinned=()
     for t_release in "${listed[@]}"; do
       _contains "$t_release" "${template_releases[@]}" || unpinned+=("$t_release")
@@ -1477,18 +1508,19 @@ if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The gate scenarios, on the template's trees of the corpus (API-gate-reads-closed-runner-forms).
+# The gate scenarios, on the template's trees of the corpus (API-gate-forms-v0-14-2).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The hook scenarios, on the template's trees of the corpus (TEST-hook-scenarios-on-bash-hooks).
+# The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
+# TEST-parity-corpus-v0-14-2).
 if ((hooks && whole)); then
-  hook_parity "$nuc" "$work" "${tree_dirs[@]}"
+  hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac
 fi
 
-# The replay of the take-ups (API-upgrade-by-blob-toml-optional).
+# The replay of the take-ups (API-upgrade-from-v0-14-2).
 if ((whole)); then
   take_up_replays "$nuc" "$work" "$cache"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

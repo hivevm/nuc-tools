@@ -1,4 +1,4 @@
-# The variants of the parity harness (TEST-parity-corpus-from-v0-11), read by
+# The variants of the parity harness (TEST-parity-corpus-v0-14-2), read by
 # scripts/check-parity.sh: edits that make a ported rule fire, applied to a copy of every corpus
 # tree they are for and compared there as on the tree itself. One row per variant, five or six
 # fields separated by tabs: a name of [a-z0-9-], the rule ID it makes fire, the path it edits,
@@ -18,15 +18,6 @@
 # docs/template-release: check 14 of check-docs.sh.
 template-release-deleted	docs/template-release	README.md	sed	/^[[:space:]]*([-*] )?\*\*Template release:\*\*/d
 template-release-latest	docs/template-release	README.md	sed	s/^([[:space:]]*([-*] )?\*\*Template release:\*\*).*/\1 latest/
-# A change that moves the line against the merge base with main while a NUC- ADR is proposed: main
-# at HEAD, the line moved from v0.12.0 to v0.12.1, whose rules check as v0.12.0's, and an ADR
-# proposed. Its edit of a NUC- file makes docs/base-blobs fire beside the rule. The gate scenario
-# release-moved holds the same move with every NUC- ADR accepted, which no variant can. nuc reads
-# the moved tree as v0.12.1: a row of tests/parity/releases.tsv at v0.12.1 for a rule this variant
-# reports would need the move changed.
-template-release-moved-proposed	docs/template-release	.	main	-	nuc-v0-12-0
-+	-	README.md	sed	s/^(- \*\*Template release:\*\*) v0\.12\.0 /\1 v0.12.1 /
-+	-	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 🟡 proposed/
 
 # docs/links, docs/section-refs: checks 3 and 4 of check-docs.sh.
 links-broken	docs/links	README.md	sed	$s/$/\n\nSee [the missing file](missing-variant.md)./
@@ -38,14 +29,10 @@ links-line-anchor-arithmetic	docs/links	README.md	sed	$s/$/\n\nSee [the missing 
 section-refs-bare	docs/section-refs	README.md	sed	$s/$/\n\nSee §3 of the agents file./
 # A reference in words to a section AGENTS.md lacks, in a script and in JSON, its comma written as
 # \x2c, so that this file carries no reference the check reads.
-section-refs-words-v12	docs/section-refs	scripts/check-all.sh	sed	$s/$/\n# Required by AGENTS.md\x2c section 9./	nuc-v0-12-0
-section-refs-words-json-v12	docs/section-refs	parity-variant.json	write	{ "note": "AGENTS.md\x2c section 9" }	nuc-v0-12-0
+section-refs-words-v12	docs/section-refs	scripts/check-all.sh	sed	$s/$/\n# Required by AGENTS.md\x2c section 9./	nuc-v0-14-2
+section-refs-words-json-v12	docs/section-refs	parity-variant.json	write	{ "note": "AGENTS.md\x2c section 9" }	nuc-v0-14-2
 
 # docs/check-lists, docs/project-layout, docs/skill-pointers: checks 9, 10, and 11 of check-docs.sh.
-# From v0.13.1 on, docs/check-lists reads no workflow, so a job of the workflow makes it fire on the
-# trees before alone. A tree added to the corpus later gets the variant only where this row names
-# it, a derived tree too.
-check-lists-job-unnamed	docs/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    steps:\n      - run: bash scripts\/check-docs.sh/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-v0-12-1,nuc-v0-12-2,nuc-v0-13-0,nuc-tools-v0-11-0,nuc-tools-v0-12-0,nectar,ocelli,opamp-fleet
 project-layout-missing-guide	docs/project-layout	CONTRIBUTING.md	sed	/^## Project Layout$/,/^(```|~~~)/s/^(```|~~~).*$/&\nmissing-variant.txt/	nectar,ocelli
 skill-pointers-missing	docs/skill-pointers	.claude/skills/review	delete	-
 
@@ -57,8 +44,8 @@ prose-width-101	docs/prose-width	README.md	sed	$s/$/\n\nword word word word word
 
 # traceability/criteria: part 1 of check-traceability.sh.
 criteria-no-identifier	traceability/criteria	docs/SPECIFICATION.md	sed	s/^([0-9]+\.|[-*+]) \*\*G-1\*\*/\1 G-1/
-criteria-twice-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^2\. \*\*G-2\*\*/2. **G-1**/	nuc-v0-12-0
-criteria-wrong-section-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^- \*\*Q-2\*\*/- **G-3**/	nuc-v0-12-0
+criteria-twice-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^2\. \*\*G-2\*\*/2. **G-1**/	nuc-v0-14-2
+criteria-wrong-section-v12	traceability/criteria	docs/SPECIFICATION.md	sed	s/^- \*\*Q-2\*\*/- **G-3**/	nuc-v0-14-2
 
 # traceability/citations: part 3 of check-traceability.sh. The markers are written with \x3a for
 # the colon and \x2d for the hyphen of ADR-, so that this file carries no marker or reference the
@@ -74,108 +61,107 @@ links-path-colon	docs/links	docs/parity: variant.md	write	See [the missing file]
 citations-path-space	traceability/citations	parity variant.txt	write	Verifies\x3a Q-999
 citations-path-colon	traceability/citations	parity: variant.txt	write	Verifies\x3a Q-999
 
-# The record of v0.9.0 on, named by category, on the template's trees: the rules of the record,
-# the fixed base, and the traceability of that release. The rules of the record and the
-# traceability check the trees of nectar and ocelli too. An edit of a NUC- file makes
+# The record, named by category, on the template's tree: the rules of the record, the fixed base,
+# and the traceability. The rules of the record and the traceability check the trees of nectar
+# and ocelli too. An edit of a NUC- file makes
 # docs/base-blobs fire beside its rule. The byte 0x1F outside the record, and a byte of no valid
 # UTF-8 on a line no rule refuses it on, each beside a reference, which nuc reads as the bash does.
 # References are written with \x2d for the hyphen, so that this file carries none the checks
 # would read.
-adr-identifiers-heading-v9	docs/adr-identifiers	docs/adr/NUC-design-is-revised.md	sed	s/^# NUC-design-is-revised:/# NUC\x2ddesign\x2drevised:/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-identifiers-form-v9	docs/adr-identifiers	docs/adr/draft-parity-variant.md	write	# A draft the variant writes	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-identifiers-numbered-v9	docs/adr-identifiers	docs/adr/0999-parity-variant.md	write	- **Status:** 🟢 accepted	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-index-unlisted-v9	docs/adr-index	docs/adr/VAR-parity-variant.md	write	# VAR\x2dparity\x2dvariant: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-header-wrong-word-v9	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\* 🟢) accepted$/\1 proposed/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-refs-missing-v9	docs/adr-refs	README.md	sed	1s/$/ SEC\x2dgone\x2daway/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-refs-unit-separator-v9	docs/adr-refs	README.md	sed	1s/$/ \x1fSEC\x2dgone\x2dthere/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-refs-invalid-utf8-v9	docs/adr-refs	README.md	sed	1s/$/ \xffSEC\x2dgone\x2delsewhere/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-link-targets-other-v9	docs/adr-link-targets	docs/adr/NUC-design-is-revised.md	sed	$s/$/\n\nSee [NUC\x2dbase\x2dis\x2dfixed](NUC-checks-are-bash.md)./	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-supersessions-no-successor-v9	docs/adr-supersessions	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-supersessions-clause-v9	docs/adr-supersessions	docs/adr/VAR-parity-clause.md	write	# VAR\x2dparity\x2dclause: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Extends:** NUC\x2dbase\x2dis\x2dfixed §99	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-supersessions-field-v9	docs/adr-supersessions	docs/adr/VAR-parity-field.md	write	# VAR\x2dparity\x2dfield: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Narrows:** the base	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-supersessions-base-v9	docs/adr-supersessions	docs/adr/VAR-parity-base.md	write	# VAR\x2dparity\x2dbase: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Supersedes:** NUC\x2dbase\x2dis\x2dfixed	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-adr-index-base-v9	docs/adr-index	docs/adr/README.md	sed	s/^### Binding$/&\n\n| [NUC\x2dbase\x2dis\x2dfixed](NUC\x2dbase\x2dis\x2dfixed.md) | x | x | 🟢 accepted |/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-sensor-tests-uncited-v9	traceability/sensor-tests	scripts/test-sensor-backlog.sh	sed	/^# Verifies\x3a NUC\x2dchecks\x2dare\x2dbash$/d	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-base-blobs-absent-v9	docs/base-blobs	docs/adr/NUC.blobs	delete	-	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-skill-pointers-front-matter-v9	docs/skill-pointers	.agents/skills/review/SKILL.md	sed	1d	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-sensor-tests-absent-v9	traceability/sensor-tests	scripts/test-sensor-backlog.sh	delete	-	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-citations-missing-adr-v9	traceability/citations	scripts/check-all.sh	sed	$s/$/\n# Verifies\x3a SEC\x2dgone\x2daway/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-citations-malformed-v9	traceability/citations	scripts/check-all.sh	sed	$s/$/\n# Verifies\x3a SEC\x2dgone/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-citations-superseded-v9	traceability/citations	docs/adr/NUC-checks-are-bash.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-coverage-uncited-v9	traceability/coverage	docs/adr/VAR-parity-uncited.md	write	# VAR\x2dparity\x2duncited: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-coverage-no-reason-v9	traceability/coverage	docs/adr/VAR-parity-reason.md	write	# VAR\x2dparity\x2dreason: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n\n## Enforcement\n\n**Not mechanically decidable:**	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nectar,ocelli
-template-identity-setup-done-v9	docs/template-identity	TEMPLATE-SETUP.md	delete	-	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
+adr-identifiers-heading-v9	docs/adr-identifiers	docs/adr/NUC-design-is-revised.md	sed	s/^# NUC-design-is-revised:/# NUC\x2ddesign\x2drevised:/	nectar,ocelli
+adr-identifiers-form-v9	docs/adr-identifiers	docs/adr/draft-parity-variant.md	write	# A draft the variant writes	nectar,ocelli
+adr-identifiers-numbered-v9	docs/adr-identifiers	docs/adr/0999-parity-variant.md	write	- **Status:** 🟢 accepted	nectar,ocelli
+adr-index-unlisted-v9	docs/adr-index	docs/adr/VAR-parity-variant.md	write	# VAR\x2dparity\x2dvariant: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x	nectar,ocelli
+adr-header-wrong-word-v9	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\* 🟢) accepted$/\1 proposed/	nectar,ocelli
+adr-refs-missing-v9	docs/adr-refs	README.md	sed	1s/$/ SEC\x2dgone\x2daway/	nectar,ocelli
+adr-refs-unit-separator-v9	docs/adr-refs	README.md	sed	1s/$/ \x1fSEC\x2dgone\x2dthere/	nectar,ocelli
+adr-refs-invalid-utf8-v9	docs/adr-refs	README.md	sed	1s/$/ \xffSEC\x2dgone\x2delsewhere/	nectar,ocelli
+adr-link-targets-other-v9	docs/adr-link-targets	docs/adr/NUC-design-is-revised.md	sed	$s/$/\n\nSee [NUC\x2dbase\x2dis\x2dfixed](NUC-checks-are-bash.md)./	nectar,ocelli
+adr-supersessions-no-successor-v9	docs/adr-supersessions	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded/	nectar,ocelli
+adr-supersessions-clause-v9	docs/adr-supersessions	docs/adr/VAR-parity-clause.md	write	# VAR\x2dparity\x2dclause: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Extends:** NUC\x2dbase\x2dis\x2dfixed §99	nectar,ocelli
+adr-supersessions-field-v9	docs/adr-supersessions	docs/adr/VAR-parity-field.md	write	# VAR\x2dparity\x2dfield: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Narrows:** the base	nectar,ocelli
+adr-supersessions-base-v9	docs/adr-supersessions	docs/adr/VAR-parity-base.md	write	# VAR\x2dparity\x2dbase: X\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n- **Supersedes:** NUC\x2dbase\x2dis\x2dfixed	nectar,ocelli
+adr-index-base-v9	docs/adr-index	docs/adr/README.md	sed	s/^### Binding$/&\n\n| [NUC\x2dbase\x2dis\x2dfixed](NUC\x2dbase\x2dis\x2dfixed.md) | x | x | 🟢 accepted |/	nectar,ocelli
+sensor-tests-uncited-v9	traceability/sensor-tests	scripts/test-sensor-backlog.sh	sed	/^# Verifies\x3a NUC\x2dchecks\x2dare\x2dbash$/d	nuc-v0-14-2
+base-blobs-absent-v9	docs/base-blobs	docs/adr/NUC.blobs	delete	-	nuc-v0-14-2
+skill-pointers-front-matter-v9	docs/skill-pointers	.agents/skills/review/SKILL.md	sed	1d	nuc-v0-14-2
+sensor-tests-absent-v9	traceability/sensor-tests	scripts/test-sensor-backlog.sh	delete	-	nuc-v0-14-2
+citations-missing-adr-v9	traceability/citations	scripts/check-all.sh	sed	$s/$/\n# Verifies\x3a SEC\x2dgone\x2daway/	nectar,ocelli
+citations-malformed-v9	traceability/citations	scripts/check-all.sh	sed	$s/$/\n# Verifies\x3a SEC\x2dgone/	nectar,ocelli
+citations-superseded-v9	traceability/citations	docs/adr/NUC-checks-are-bash.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded/	nectar,ocelli
+coverage-uncited-v9	traceability/coverage	docs/adr/VAR-parity-uncited.md	write	# VAR\x2dparity\x2duncited: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x	nectar,ocelli
+coverage-no-reason-v9	traceability/coverage	docs/adr/VAR-parity-reason.md	write	# VAR\x2dparity\x2dreason: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n\n## Enforcement\n\n**Not mechanically decidable:**	nectar,ocelli
+template-identity-setup-done-v9	docs/template-identity	TEMPLATE-SETUP.md	delete	-	nuc-v0-14-2
 
 # The header and index checks of the record named by category, on one tree each: an Applies to
 # that differs from the index's row, a status line with two emoji, a header field that is no list
 # item, and an accepted ADR whose Supersedes names one still accepted.
-adr-index-applies-changed-v12	docs/adr-index	docs/adr/SEC-no-stored-secrets.md	sed	s/^(- \*\*Applies to:\*\*) /\1 changed: /	nuc-tools-v0-12-0
-adr-header-two-emoji-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\* 🟢 accepted)$/\1 | 🟡 proposed/	nuc-v0-12-0
-adr-header-stray-field-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^- (\*\*Date:\*\*)/\1/	nuc-v0-12-0
-adr-supersessions-unflipped-v12	docs/adr-supersessions	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Applies to:\*\*)/- **Supersedes:** NUC\x2dchecks\x2dare\x2dbash\n\1/	nuc-v0-12-0
+adr-index-applies-changed-v12	docs/adr-index	docs/adr/SEC-no-stored-secrets.md	sed	s/^(- \*\*Applies to:\*\*) /\1 changed: /	nuc-tools
+adr-header-two-emoji-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\* 🟢 accepted)$/\1 | 🟡 proposed/	nuc-v0-14-2
+adr-header-stray-field-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^- (\*\*Date:\*\*)/\1/	nuc-v0-14-2
+adr-supersessions-unflipped-v12	docs/adr-supersessions	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Applies to:\*\*)/- **Supersedes:** NUC\x2dchecks\x2dare\x2dbash\n\1/	nuc-v0-14-2
 
 # shell/mode: the one check of check-shell.sh nuc ports, on the trees whose check-shell.sh has it.
-shell-mode-exec-v10	shell/mode	scripts/check-docs.sh	chmod	-x	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-tools-v0-11-0,nuc-tools-v0-12-0
+shell-mode-exec-v10	shell/mode	scripts/check-docs.sh	chmod	-x	nuc-tools
 
-# The checks of v0.10.0: an issue opened by a script while the setup runs, in two of its forms, the
-# second a command continued over lines; and a rule an ADR names that the header does not list.
-opens-no-issue-cli-v10	docs/opens-no-issue	scripts/parity-variant.sh	write	#!/usr/bin/env bash\ngh issue create --title x	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-opens-no-issue-api-v10	docs/opens-no-issue	.github/parity-variant.yml	write	run: gh api \\\n  repos/o/r/issues -f title=x	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0
-adr-refs-unlisted-v10	docs/adr-refs	docs/adr/NUC-base-is-fixed.md	sed	s/^(- \*\*Applies to:\*\*.*)`docs\/base-blobs`/\1`docs\/parity-none`/	nuc-v0-11-0,nuc-v0-11-1,nuc-v0-12-0,nuc-tools-v0-11-0,nuc-tools-v0-12-0
-# The check of v0.12.0: a hook the blob list no longer pins, since its line names more than the
+# An issue opened by a script while the setup runs; and a rule an ADR names that the header does
+# not list.
+opens-no-issue-cli-v10	docs/opens-no-issue	scripts/parity-variant.sh	write	#!/usr/bin/env bash\ngh issue create --title x	nuc-v0-14-2
+adr-refs-unlisted-v10	docs/adr-refs	docs/adr/NUC-base-is-fixed.md	sed	s/^(- \*\*Applies to:\*\*.*)`docs\/base-blobs`/\1`docs\/parity-none`/	nuc-tools
+# A hook the blob list no longer pins, since its line names more than the
 # hook, is read as any text file, and its citations of the ADRs of nuc are unmatched here.
-adr-refs-unpinned-v12	docs/adr-refs	.githooks/nuc.blobs	sed	s/ pre-push$/ pre-push unpinned/	nuc-v0-12-0
+adr-refs-unpinned-v12	docs/adr-refs	.githooks/nuc.blobs	sed	s/ pre-push$/ pre-push unpinned/	nuc-v0-14-2
 
-# hooks/pin and hooks/toml: check-hooks.sh of v0.12.0. Its hooks/toml:absent and a minimum that is
+# hooks/pin and hooks/toml: check-hooks.sh. Its hooks/toml:absent and a minimum that is
 # no X.Y.Z do not fire on a variant: nuc refuses such a nuc.toml before any rule runs.
-hooks-pin-absent-v12	hooks/pin	.githooks/nuc.blobs	delete	-	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-differs-v12	hooks/pin	.githooks/pre-push	sed	$s/$/ # edited by hand/	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-unlisted-v12	hooks/pin	.githooks/nuc.blobs	sed	/ pre-commit$/d	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-missing-v12	hooks/pin	.githooks/reference-transaction	delete	-	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-release-v12	hooks/pin	.githooks/nuc.blobs	sed	/^release /d	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-entry-v12	hooks/pin	.githooks/nuc.blobs	sed	s/^release (.*)$/release \1 \xff/	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-pin-foreign-v12	hooks/pin	.githooks/nuc.blobs	sed	s/^([0-9a-f]{40}) pre-push$/&\n\1 own/	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-toml-minimum-v12	hooks/toml	nuc.toml	sed	s/^minimum = .*/minimum = "0.1.0"/	nuc-v0-12-0,nuc-tools-v0-12-0
-hooks-toml-rule-v12	hooks/toml	nuc.toml	sed	s/,"hook\/push-checks"//	nuc-v0-12-0,nuc-tools-v0-12-0
+hooks-pin-absent-v12	hooks/pin	.githooks/nuc.blobs	delete	-	nuc-tools
+hooks-pin-differs-v12	hooks/pin	.githooks/pre-push	sed	$s/$/ # edited by hand/	nuc-tools
+hooks-pin-unlisted-v12	hooks/pin	.githooks/nuc.blobs	sed	/ pre-commit$/d	nuc-tools
+hooks-pin-missing-v12	hooks/pin	.githooks/reference-transaction	delete	-	nuc-tools
+hooks-pin-release-v12	hooks/pin	.githooks/nuc.blobs	sed	/^release /d	nuc-tools
+hooks-pin-entry-v12	hooks/pin	.githooks/nuc.blobs	sed	s/^release (.*)$/release \1 \xff/	nuc-tools
+hooks-pin-foreign-v12	hooks/pin	.githooks/nuc.blobs	sed	s/^([0-9a-f]{40}) pre-push$/&\n\1 own/	nuc-tools
+hooks-toml-minimum-v12	hooks/toml	nuc.toml	sed	s/^minimum = .*/minimum = "0.1.0"/	nuc-tools
+hooks-toml-rule-v12	hooks/toml	nuc.toml	sed	s/,"hook\/push-checks"//	nuc-tools
 
-# devcontainer/: check-devcontainer.sh, on the tree of the template at v0.12.0. A tree without
+# devcontainer/: check-devcontainer.sh, on the tree of the template. A tree without
 # .devcontainer/, which binds nothing, its settings included, or one without .vscode/, whose
 # settings bind no more, is no one-path edit: the unit tests and the table hold it.
-devcontainer-definition-deleted	devcontainer/definition	.devcontainer/devcontainer.json	delete	-	nuc-v0-12-0
-devcontainer-socket-mount	devcontainer/socket	.devcontainer/devcontainer.json	sed	1s#$#\n  "runArgs": ["-v", "/var/run/docker.sock:/var/run/docker.sock"],#	nuc-v0-12-0
-devcontainer-socket-feature	devcontainer/socket	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/docker-outside-of-docker:1"#	nuc-v0-12-0
-devcontainer-lock-tag	devcontainer/lock	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/github-cli:latest"#	nuc-v0-12-0
-devcontainer-lock-absent	devcontainer/lock	.devcontainer/devcontainer-lock.json	delete	-	nuc-v0-12-0
-devcontainer-lock-stale	devcontainer/lock	.devcontainer/devcontainer-lock.json	sed	s#features/github-cli:1"#features/github-cli:2"#	nuc-v0-12-0
-devcontainer-settings-absent	devcontainer/settings	.vscode/settings.json	delete	-	nuc-v0-12-0
-devcontainer-settings-unpinned	devcontainer/settings	.vscode/settings.json	sed	s#"ms-azuretools\.vscode-containers": \["ui"\]#"ms-azuretools.vscode-containers": ["workspace"]#	nuc-v0-12-0
-devcontainer-mount-folder	devcontainer/mount-path	.devcontainer/devcontainer.json	sed	1s#$#\n  "workspaceFolder": "/workspace",#	nuc-v0-12-0
-devcontainer-mount-target	devcontainer/mount-path	.devcontainer/devcontainer.json	sed	1s#$#\n  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",#	nuc-v0-12-0
-devcontainer-nuc-absent	devcontainer/nuc	.devcontainer/devcontainer.json	sed	s#features/nuc:0"#features/nucx:0"#	nuc-v0-12-0,nuc-tools-v0-12-0
-devcontainer-git-settings	devcontainer/git-settings	.devcontainer/devcontainer.json	sed	s# && git config pull\.ff only##	nuc-v0-12-0
+devcontainer-definition-deleted	devcontainer/definition	.devcontainer/devcontainer.json	delete	-	nuc-v0-14-2
+devcontainer-socket-mount	devcontainer/socket	.devcontainer/devcontainer.json	sed	1s#$#\n  "runArgs": ["-v", "/var/run/docker.sock:/var/run/docker.sock"],#	nuc-v0-14-2
+devcontainer-socket-feature	devcontainer/socket	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/docker-outside-of-docker:1"#	nuc-v0-14-2
+devcontainer-lock-tag	devcontainer/lock	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/github-cli:latest"#	nuc-v0-14-2
+devcontainer-lock-absent	devcontainer/lock	.devcontainer/devcontainer-lock.json	delete	-	nuc-v0-14-2
+devcontainer-lock-stale	devcontainer/lock	.devcontainer/devcontainer-lock.json	sed	s#features/github-cli:1"#features/github-cli:2"#	nuc-v0-14-2
+devcontainer-settings-absent	devcontainer/settings	.vscode/settings.json	delete	-	nuc-v0-14-2
+devcontainer-settings-unpinned	devcontainer/settings	.vscode/settings.json	sed	s#"ms-azuretools\.vscode-containers": \["ui"\]#"ms-azuretools.vscode-containers": ["workspace"]#	nuc-v0-14-2
+devcontainer-mount-folder	devcontainer/mount-path	.devcontainer/devcontainer.json	sed	1s#$#\n  "workspaceFolder": "/workspace",#	nuc-v0-14-2
+devcontainer-mount-target	devcontainer/mount-path	.devcontainer/devcontainer.json	sed	1s#$#\n  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",#	nuc-v0-14-2
+devcontainer-nuc-absent	devcontainer/nuc	.devcontainer/devcontainer.json	sed	s#features/nuc:0"#features/nucx:0"#	nuc-tools
+devcontainer-git-settings	devcontainer/git-settings	.devcontainer/devcontainer.json	sed	s# && git config pull\.ff only##	nuc-v0-14-2
 # A byte of no valid UTF-8 in a Feature id, which nuc names as U+FFFD where the bash writes it.
-devcontainer-lock-tag-invalid-utf8	devcontainer/lock	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/github-cli\xff:latest"#	nuc-v0-12-0
+devcontainer-lock-tag-invalid-utf8	devcontainer/lock	.devcontainer/devcontainer.json	sed	s#features/github-cli:1"#features/github-cli\xff:latest"#	nuc-v0-14-2
 
-# The keys of v0.13.x, on the trees of the template that carry them. A citation of a superseded
+# The keys, on the tree of the template. A citation of a superseded
 # ADR outside docs/adr/, the status of a NUC- file flipped, which makes docs/base-blobs fire too;
 # the checks' tables, of scripts/ and of the GitHub adapter; a script of the adapter the host loop
 # does not find; a marker split over two lines; and a sensor's self-test and a script's mode under
-# scripts/host/github/, which the template's checks hold as the core's from v0.13.1 on. Markers
+# scripts/host/github/, which the template's checks hold as the core's. Markers
 # and references are written with \x3a for the colon and \x2d for the hyphen.
-adr-refs-inactive-v13	docs/adr-refs	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded by NUC\x2dchecks\x2dare\x2dbash/	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-absent-v13	docs/check-tables	scripts/fixtures/check-hooks.txt	delete	-	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-untested-v13	docs/check-tables	scripts/test-check-hooks.sh	delete	-	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-unread-v13	docs/check-tables	scripts/test-check-hooks.sh	sed	s/^(TABLE=.*)check-hooks\.txt"$/\1check-hooks-moved.txt"/	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-absent-host-v13	docs/check-tables	scripts/host/github/fixtures/check-github.txt	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-untested-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-tables-unread-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	sed	s/^(TABLE=.*)check-github\.txt"$/\1check-github-moved.txt"/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-check-lists-orphan-host-v13	docs/check-lists	scripts/host/github/parity-variant.sh	write	#!/usr/bin/env bash\necho parity	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-citations-split-v13	traceability/citations	parity-variant.txt	write	Verifies\x3a NUC\x2dchecks\x2dare\x2dbash,\nNUC\x2ddesign\x2dis\x2drevised	nuc-v0-13-0,nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-sensor-tests-uncited-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	sed	/^# Verifies\x3a NUC\x2dchecks\x2dare\x2dbash$/d	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-sensor-tests-absent-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-shell-mode-exec-host-v13	shell/mode	scripts/host/github/check-github.sh	chmod	-x	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+adr-refs-inactive-v13	docs/adr-refs	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\*) 🟢 accepted$/\1 ⚪ superseded by NUC\x2dchecks\x2dare\x2dbash/	nuc-v0-14-2
+check-tables-absent-v13	docs/check-tables	scripts/fixtures/check-hooks.txt	delete	-	nuc-v0-14-2
+check-tables-untested-v13	docs/check-tables	scripts/test-check-hooks.sh	delete	-	nuc-v0-14-2
+check-tables-unread-v13	docs/check-tables	scripts/test-check-hooks.sh	sed	s/^(TABLE=.*)check-hooks\.txt"$/\1check-hooks-moved.txt"/	nuc-v0-14-2
+check-tables-absent-host-v13	docs/check-tables	scripts/host/github/fixtures/check-github.txt	delete	-	nuc-v0-14-2
+check-tables-untested-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	delete	-	nuc-v0-14-2
+check-tables-unread-host-v13	docs/check-tables	scripts/host/github/test-check-github.sh	sed	s/^(TABLE=.*)check-github\.txt"$/\1check-github-moved.txt"/	nuc-v0-14-2
+check-lists-orphan-host-v13	docs/check-lists	scripts/host/github/parity-variant.sh	write	#!/usr/bin/env bash\necho parity	nuc-v0-14-2
+citations-split-v13	traceability/citations	parity-variant.txt	write	Verifies\x3a NUC\x2dchecks\x2dare\x2dbash,\nNUC\x2ddesign\x2dis\x2drevised	nuc-v0-14-2
+sensor-tests-uncited-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	sed	/^# Verifies\x3a NUC\x2dchecks\x2dare\x2dbash$/d	nuc-v0-14-2
+sensor-tests-absent-host-v13	traceability/sensor-tests	scripts/host/github/test-sensor-action-refs.sh	delete	-	nuc-v0-14-2
+shell-mode-exec-host-v13	shell/mode	scripts/host/github/check-github.sh	chmod	-x	nuc-v0-14-2
 
-# budget/list, budget/size: check-budget.sh, from v0.13.1 on. A skill's new Markdown file of the
+# budget/list, budget/size: check-budget.sh. A skill's new Markdown file of the
 # bytes wc -w counts otherwise than Rust's split_whitespace, a control byte, a byte of no UTF-8, a
 # vertical tab, a form feed, a carriage return, an em dash between spaces, the unit separator,
 # and U+00A0, which parts words, raises the skill over its line by the count the bash names. The
@@ -186,26 +172,26 @@ shell-mode-exec-host-v13	shell/mode	scripts/host/github/check-github.sh	chmod	-x
 # it: 2^64 wraps to 0, 010 is 8, and 08 makes both tests false. A heading of a fence in the
 # Decision is left out by grep alone. A line with a carriage return names no item. Each ADR named
 # in a line is spelled with \x2d, so that this file carries no reference.
-budget-size-over-bytes-v13	budget/size	.agents/skills/review/parity-variant.md	write	parity variant\t\xff \x01x\x0by\x0cz\rq \xe2\x80\x94 \x1f w\xc2\xa0w end	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-size-under-v13	budget/size	scripts/budget.txt	sed	s/^[0-9]+ (AGENTS\.md)$/99999 \1/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-size-arithmetic-v13	budget/size	scripts/budget.txt	sed	$s/$/\n18446744073709551616 AGENTS.md\n010 AGENTS.md\n08 AGENTS.md/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-size-adr-fence-v13	budget/size	docs/adr/NUC-base-is-fixed.md	sed	s/^## Decision$/&\n\n```\n## Consequences\n## Decision\n```\n\nparity words/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-list-gone-v13	budget/list	scripts/budget.txt	sed	$s/$/\n4 docs\/adr\/NUC\x2dparity\x2dvariant.md\n5 AGENTS.md\r/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-list-malformed-v13	budget/list	scripts/budget.txt	sed	$s/$/\n3\n  # a comment\n \t\n03  AGENTS.md/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-list-missing-v13	budget/list	scripts/budget.txt	sed	/ \.agents\/skills\/review\/$/d	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-budget-list-absent-v13	budget/list	scripts/budget.txt	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+budget-size-over-bytes-v13	budget/size	.agents/skills/review/parity-variant.md	write	parity variant\t\xff \x01x\x0by\x0cz\rq \xe2\x80\x94 \x1f w\xc2\xa0w end	nuc-v0-14-2
+budget-size-under-v13	budget/size	scripts/budget.txt	sed	s/^[0-9]+ (AGENTS\.md)$/99999 \1/	nuc-v0-14-2
+budget-size-arithmetic-v13	budget/size	scripts/budget.txt	sed	$s/$/\n18446744073709551616 AGENTS.md\n010 AGENTS.md\n08 AGENTS.md/	nuc-v0-14-2
+budget-size-adr-fence-v13	budget/size	docs/adr/NUC-base-is-fixed.md	sed	s/^## Decision$/&\n\n```\n## Consequences\n## Decision\n```\n\nparity words/	nuc-v0-14-2
+budget-list-gone-v13	budget/list	scripts/budget.txt	sed	$s/$/\n4 docs\/adr\/NUC\x2dparity\x2dvariant.md\n5 AGENTS.md\r/	nuc-v0-14-2
+budget-list-malformed-v13	budget/list	scripts/budget.txt	sed	$s/$/\n3\n  # a comment\n \t\n03  AGENTS.md/	nuc-v0-14-2
+budget-list-missing-v13	budget/list	scripts/budget.txt	sed	/ \.agents\/skills\/review\/$/d	nuc-v0-14-2
+budget-list-absent-v13	budget/list	scripts/budget.txt	delete	-	nuc-v0-14-2
 
-# boundary/core: check-boundary.sh, from v0.13.1 on. A file of scripts/lib/ that no check sources
+# boundary/core: check-boundary.sh. A file of scripts/lib/ that no check sources
 # holds each form of a call the check's header names, the two known gaps of the quotes, a carriage
 # return, a vertical tab and a form feed, comments, words that hold the letters, and the bytes the
 # C locale reads as no blank; a skill's script names the adapter's directory in code, in a comment
 # line, and in a trailing comment; and a file of .githooks/ calls the CLI after an assignment.
-boundary-core-cli-v13	boundary/core	scripts/lib/parity-variant	write	gh pr list\n    gh api x\ntrue;gh api x\ntrue && gh api x\necho x |gh api x\nbody="$(gh pr view 1)"\nx=`gh api y`\nGH="${GH:-gh}"\n: "${GH:=gh}"\nGH="${GH-gh}"\nGH=gh;"$GH" api x\nlocal cli='gh'\nif gh pr view 1;then :;fi\nwhile read -r l;do gh api "$l";done\n{ gh api x;}\n! gh api x\nexec gh api x\ncommand gh api x\nenv A=1 B=2 gh api x\ntime gh api x\necho x |xargs gh api\nGH_PAGER= gh api x\necho 'x;gh api'\necho "a # b";gh api x\ngh\x0d\nx;\x0bgh\x0capi\n# gh api\n  # gh api\ngit log # gh api\ngit log;# gh\nghost;gh-pages -d x;sigh\nNAME=ghost;branch=gh-pages\nsudo gh api\n9x=gh\n${x:+gh}\ngh\xa0api\ngh\xe2\x80\x83api\n\xffx=gh	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-boundary-core-adapter-v13	boundary/core	.agents/skills/review/parity-variant.sh	write	cat .github/CODEOWNERS\n# cat .github/x\necho x # .github/y\nif gh api .github/x;then :;fi	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-boundary-core-hook-v13	boundary/core	.githooks/parity-variant	write	#!/usr/bin/env bash\n# gh api\nenv GH_TOKEN= gh api x	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+boundary-core-cli-v13	boundary/core	scripts/lib/parity-variant	write	gh pr list\n    gh api x\ntrue;gh api x\ntrue && gh api x\necho x |gh api x\nbody="$(gh pr view 1)"\nx=`gh api y`\nGH="${GH:-gh}"\n: "${GH:=gh}"\nGH="${GH-gh}"\nGH=gh;"$GH" api x\nlocal cli='gh'\nif gh pr view 1;then :;fi\nwhile read -r l;do gh api "$l";done\n{ gh api x;}\n! gh api x\nexec gh api x\ncommand gh api x\nenv A=1 B=2 gh api x\ntime gh api x\necho x |xargs gh api\nGH_PAGER= gh api x\necho 'x;gh api'\necho "a # b";gh api x\ngh\x0d\nx;\x0bgh\x0capi\n# gh api\n  # gh api\ngit log # gh api\ngit log;# gh\nghost;gh-pages -d x;sigh\nNAME=ghost;branch=gh-pages\nsudo gh api\n9x=gh\n${x:+gh}\ngh\xa0api\ngh\xe2\x80\x83api\n\xffx=gh	nuc-v0-14-2
+boundary-core-adapter-v13	boundary/core	.agents/skills/review/parity-variant.sh	write	cat .github/CODEOWNERS\n# cat .github/x\necho x # .github/y\nif gh api .github/x;then :;fi	nuc-v0-14-2
+boundary-core-hook-v13	boundary/core	.githooks/parity-variant	write	#!/usr/bin/env bash\n# gh api\nenv GH_TOKEN= gh api x	nuc-v0-14-2
 
 # github/check-lists, github/template-identity, github/opens-no-issue: check-github.sh of the
-# GitHub adapter, from v0.13.1 on. The gate job runs a check and a host's check beside the runner;
+# GitHub adapter. The gate job runs a check and a host's check beside the runner;
 # a job of its own runs its commands inline, under a strategy with a matrix, and is no required
 # check; the runner names the required checks' workflow and one that does not exist as no gate;
 # the required checks name the job by a check run, as a job with a matrix is named, and a job
@@ -213,35 +199,35 @@ boundary-core-hook-v13	boundary/core	.githooks/parity-variant	write	#!/usr/bin/e
 # gone; the setup is done with the code owners' TODO and the template's issue
 # template of findings left; and a file of the template under .github/ opens an issue in four
 # forms, beside a comment line that is not read.
-github-check-lists-direct-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^(        run: bash scripts\/check-all\.sh .*)$/\1\n      - run: bash scripts\/check-docs.sh\n      - run:  bash  scripts\/host\/github\/check-github.sh --x/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-inline-v13	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: make\n      - run: |\n          bash scripts\/check-all.sh/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-not-a-gate-v13	github/check-lists	scripts/check-all.sh	sed	$s/$/\n# Not a gate: .github\/workflows\/checks.yml\n#Not a gate:.github\/workflows\/gone.yml x/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-any-name-v13	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  Build_it:\n    steps:\n      - run: make\n  _b: # why\n    steps:\n      - run: bash scripts\/check-all.sh\n  1c:\n  d: {}\non:\n  push:\n    branches: [main]/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-any-required-v13	github/check-lists	CONTRIBUTING.md	sed	s/^(  )`checks`$/\1`checks`, `gone`, `Build_it`, `_b (x)`, `1c`/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-required-v13	github/check-lists	CONTRIBUTING.md	sed	s/^(  )`checks`$/\1`checks (ubuntu-latest)`, `variant`/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-jobless-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^jobs:/jobz:/	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-unnamed-v13	github/check-lists	CONTRIBUTING.md	sed	/required-checks begin/d	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-check-lists-absent-v13	github/check-lists	.github/workflows/checks.yml	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-template-identity-setup-done-v13	github/template-identity	TEMPLATE-SETUP.md	delete	-	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-github-opens-no-issue-v13	github/opens-no-issue	.github/parity-variant.yml	write	run: gh issue create --title x\n  # gh issue create\ncurl -X POST \\\n  https://api.github.com/repos/o/r/issues -d x\nscript: await github.rest.issues.create({})\nmutation { createIssue (input: {}) }	nuc-v0-13-1,nuc-v0-13-2,nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+github-check-lists-direct-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^(        run: bash scripts\/check-all\.sh .*)$/\1\n      - run: bash scripts\/check-docs.sh\n      - run:  bash  scripts\/host\/github\/check-github.sh --x/	nuc-v0-14-2
+github-check-lists-inline-v13	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  variant:\n    strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: make\n      - run: |\n          bash scripts\/check-all.sh/	nuc-v0-14-2
+github-check-lists-not-a-gate-v13	github/check-lists	scripts/check-all.sh	sed	$s/$/\n# Not a gate: .github\/workflows\/checks.yml\n#Not a gate:.github\/workflows\/gone.yml x/	nuc-v0-14-2
+github-check-lists-any-name-v13	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  Build_it:\n    steps:\n      - run: make\n  _b: # why\n    steps:\n      - run: bash scripts\/check-all.sh\n  1c:\n  d: {}\non:\n  push:\n    branches: [main]/	nuc-v0-14-2
+github-check-lists-any-required-v13	github/check-lists	CONTRIBUTING.md	sed	s/^(  )`checks`$/\1`checks`, `gone`, `Build_it`, `_b (x)`, `1c`/	nuc-v0-14-2
+github-check-lists-required-v13	github/check-lists	CONTRIBUTING.md	sed	s/^(  )`checks`$/\1`checks (ubuntu-latest)`, `variant`/	nuc-v0-14-2
+github-check-lists-jobless-v13	github/check-lists	.github/workflows/checks.yml	sed	s/^jobs:/jobz:/	nuc-v0-14-2
+github-check-lists-unnamed-v13	github/check-lists	CONTRIBUTING.md	sed	/required-checks begin/d	nuc-v0-14-2
+github-check-lists-absent-v13	github/check-lists	.github/workflows/checks.yml	delete	-	nuc-v0-14-2
+github-template-identity-setup-done-v13	github/template-identity	TEMPLATE-SETUP.md	delete	-	nuc-v0-14-2
+github-opens-no-issue-v13	github/opens-no-issue	.github/parity-variant.yml	write	run: gh issue create --title x\n  # gh issue create\ncurl -X POST \\\n  https://api.github.com/repos/o/r/issues -d x\nscript: await github.rest.issues.create({})\nmutation { createIssue (input: {}) }	nuc-v0-14-2
 
-# The changes of v0.13.3 and v0.14.0: the version the lock pins for nuc, a file of the Dev Container
+# The version the lock pins for nuc, a file of the Dev Container
 # that is no JSON, a line anchor one past the end, an unknown identifier named twice on a line, and
 # the words of the rule text counted by bytes.
-devcontainer-nuc-outdated-v13	devcontainer/nuc	.devcontainer/devcontainer-lock.json	sed	s#"version": "0\.[0-9.]+"#"version": "0.0.1"#	nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-devcontainer-nuc-unversioned-v13	devcontainer/nuc	.devcontainer/devcontainer-lock.json	sed	s#"version": "0\.[0-9.]+"#"version": "0.4"#	nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-devcontainer-nuc-absent-v14	devcontainer/nuc	.devcontainer/devcontainer.json	sed	s#features/nuc:0"#features/nucx:0"#	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-devcontainer-definition-unreadable-v14	devcontainer/definition	.devcontainer/devcontainer.json	sed	$d	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-devcontainer-lock-unreadable-v14	devcontainer/lock	.devcontainer/devcontainer-lock.json	sed	$d	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-devcontainer-settings-unreadable-v14	devcontainer/settings	.vscode/settings.json	sed	$s/$/ }/	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-links-line-anchor-past-the-end-v14	docs/links	docs/parity-variant.md	write	See [the next line](parity-variant.md#L2).	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-adr-refs-unmatched-twice-v14	docs/adr-refs	README.md	sed	1s/$/ SEC\x2dgone\x2daway SEC\x2dgone\x2daway/	nuc-v0-13-3,nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+devcontainer-nuc-outdated-v13	devcontainer/nuc	.devcontainer/devcontainer-lock.json	sed	s#"version": "0\.[0-9.]+"#"version": "0.0.1"#	nuc-v0-14-2
+devcontainer-nuc-unversioned-v13	devcontainer/nuc	.devcontainer/devcontainer-lock.json	sed	s#"version": "0\.[0-9.]+"#"version": "0.4"#	nuc-v0-14-2
+devcontainer-nuc-absent-v14	devcontainer/nuc	.devcontainer/devcontainer.json	sed	s#features/nuc:0"#features/nucx:0"#	nuc-v0-14-2
+devcontainer-definition-unreadable-v14	devcontainer/definition	.devcontainer/devcontainer.json	sed	$d	nuc-v0-14-2
+devcontainer-lock-unreadable-v14	devcontainer/lock	.devcontainer/devcontainer-lock.json	sed	$d	nuc-v0-14-2
+devcontainer-settings-unreadable-v14	devcontainer/settings	.vscode/settings.json	sed	$s/$/ }/	nuc-v0-14-2
+links-line-anchor-past-the-end-v14	docs/links	docs/parity-variant.md	write	See [the next line](parity-variant.md#L2).	nuc-v0-14-2
+adr-refs-unmatched-twice-v14	docs/adr-refs	README.md	sed	1s/$/ SEC\x2dgone\x2daway SEC\x2dgone\x2daway/	nuc-v0-14-2
 
-# From v0.14.2 on, a fence closes as Markdown closes it, and one opened in a block quote ends with
+# A fence closes as Markdown closes it, and one opened in a block quote ends with
 # the quote; a '#' line in a fence gives no anchor; and an exemption counts in the section
 # Enforcement alone. Each file of the fences holds a line only the older reading reports and one
 # only the newer one does, so that its rule fires on every release.
-links-fence-v14	docs/links	docs/parity-variant.md	write	# Variant\n\n````md\n```sh\n[in](missing-in.md)\n```\n# Fenced\n````\n\n```text\n~~~\n```\n\n[after](missing-after.md) [head](#fenced)\n\n> ```\n> [quoted](missing-quoted.md)\n\n[beside](missing-beside.md)\n\n```\n> ```\n[mark](missing-mark.md)\n```\n\n[end](missing-end.md)	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-prose-width-fence-v14	docs/prose-width	docs/parity-variant.md	write	# Variant\n\n> ```\n> a\n\nword word word word word word word word word word word word word word word word word word word word word word \n\n```a`b\nmore more more more more more more more more more more more more more more more more more more more more more \n```\n```\n```\nlast last last last last last last last last last last last last last last last last last last last last last 	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
-section-refs-fence-v14	docs/section-refs	docs/parity-variant.md	write	# Variant\n\n````md\n```sh\nSee §3 in it.\n```\n````\n\n```text\n~~~\n```\n\nSee §4 after it.	nuc-v0-14-0,nuc-v0-14-1,nuc-v0-14-2
+links-fence-v14	docs/links	docs/parity-variant.md	write	# Variant\n\n````md\n```sh\n[in](missing-in.md)\n```\n# Fenced\n````\n\n```text\n~~~\n```\n\n[after](missing-after.md) [head](#fenced)\n\n> ```\n> [quoted](missing-quoted.md)\n\n[beside](missing-beside.md)\n\n```\n> ```\n[mark](missing-mark.md)\n```\n\n[end](missing-end.md)	nuc-v0-14-2
+prose-width-fence-v14	docs/prose-width	docs/parity-variant.md	write	# Variant\n\n> ```\n> a\n\nword word word word word word word word word word word word word word word word word word word word word word \n\n```a`b\nmore more more more more more more more more more more more more more more more more more more more more more \n```\n```\n```\nlast last last last last last last last last last last last last last last last last last last last last last 	nuc-v0-14-2
+section-refs-fence-v14	docs/section-refs	docs/parity-variant.md	write	# Variant\n\n````md\n```sh\nSee §3 in it.\n```\n````\n\n```text\n~~~\n```\n\nSee §4 after it.	nuc-v0-14-2
 coverage-outside-enforcement-v14	traceability/coverage	docs/adr/VAR-parity-outside.md	write	# VAR\x2dparity\x2doutside: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n\n## Enforcement\n\nx\n\n## Notes\n\n**Not mechanically decidable:** review only.	nuc-v0-14-2

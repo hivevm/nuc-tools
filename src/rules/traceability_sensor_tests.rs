@@ -1,12 +1,10 @@
 //! Part 4 of the template's `scripts/check-traceability.sh`: every `scripts/sensor-<name>.sh` has
 //! its self-test `scripts/test-sensor-<name>.sh`, and that self-test carries a marker citing the
-//! ADR that decides the checks (NUC-checks-are-bash §4). From template release v0.13.0 on, `and`
-//! joins the identifiers of a marker; from v0.13.1 on, a sensor of a host's subdirectory,
-//! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory;
-//! from v0.14.2 on, the finding of a missing self-test asks for one, and no longer that the sensor
-//! runs after it.
+//! ADR that decides the checks (NUC-checks-are-bash §4). `and` joins the identifiers of a marker,
+//! and a sensor of a host's subdirectory, `scripts/host/<host>/sensor-<name>.sh`, has its
+//! self-test in the same directory.
 
-use super::{CHECK_TABLES, EARLIEST, HOST_ADAPTERS, Input, Inputs, NESTED_FENCES, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
 use crate::host::self_test;
 use crate::traceability;
@@ -21,15 +19,11 @@ pub const RULE: Rule = Rule {
               that decides the checks, whichever else it cites. A sensor reports what no check \
               fails on, so nothing else notices it reporting wrong; its self-test is what does, \
               and the citation ties it to the decision. A tree with a sensor and without that ADR \
-              fails once. From template release v0.13.1 on, a sensor of a host's subdirectory, \
-              scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in \
-              the same directory.",
-    reads: &[Input::Sensors, Input::Markers, Input::Release],
+              fails once. A sensor of a host's subdirectory, scripts/host/<host>/sensor-<name>.sh, \
+              has its self-test test-sensor-<name>.sh in the same directory.",
+    reads: &[Input::Sensors, Input::Markers],
     since: EARLIEST,
-    check: |inputs| match traceability::unspaced(
-        &inputs.markers,
-        inputs.carries_at_least(CHECK_TABLES),
-    ) {
+    check: |inputs| match traceability::unspaced(&inputs.markers) {
         Some(refusal) => Outcome {
             refusal: Some(refusal),
             ..Outcome::default()
@@ -42,7 +36,7 @@ pub const RULE: Rule = Rule {
 pub const CHECKS_ADR: &str = "NUC-checks-are-bash";
 
 /// What the shell reads of the sensors: each path git lists as tracked or new and not ignored that
-/// is a file and that [`is_sensor`] holds as a sensor of the release it reads for, in git's order,
+/// is a file and that [`is_sensor`] holds as a sensor, in git's order,
 /// with whether its [`self_test`] is a file; and whether the ADR that decides the checks is a file
 /// of `docs/adr/`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,16 +45,10 @@ pub struct Sensors {
     pub checks_adr: bool,
 }
 
-/// Whether the path is a sensor: before template release v0.13.1, as `^scripts/sensor-([^/]+)\.sh$`
-/// matches it; with `host`, from v0.13.1 on, a script `held_script` holds whose name matches
-/// `sensor-*.sh`, an empty `*` too, under `scripts/` or a host's subdirectory.
-pub fn is_sensor(path: &str, host: bool) -> bool {
-    if host {
-        return crate::host::held_script(path) && crate::host::is_sensor(path);
-    }
-    path.strip_prefix("scripts/sensor-")
-        .and_then(|rest| rest.strip_suffix(".sh"))
-        .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+/// Whether the path is a sensor: a script `held_script` holds whose name matches `sensor-*.sh`, an
+/// empty `*` too, under `scripts/` or a host's subdirectory.
+pub fn is_sensor(path: &str) -> bool {
+    crate::host::held_script(path) && crate::host::is_sensor(path)
 }
 
 fn finding(reason: &'static str, file: String, message: String) -> Finding {
@@ -74,12 +62,11 @@ fn finding(reason: &'static str, file: String, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    let host = inputs.carries_at_least(HOST_ADAPTERS);
     if !inputs
         .sensors
         .sensors
         .iter()
-        .any(|(path, _)| is_sensor(path, host))
+        .any(|(path, _)| is_sensor(path))
     {
         return Vec::new();
     }
@@ -90,15 +77,10 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             format!("{CHECKS_ADR}, which the self-test of each sensor cites, is not in docs/adr/"),
         )];
     }
-    let citations = traceability::citations(&inputs.markers, inputs.carries_at_least(CHECK_TABLES));
-    let one = if inputs.carries_at_least(NESTED_FENCES) {
-        "has one"
-    } else {
-        "runs after one"
-    };
+    let citations = traceability::citations(&inputs.markers);
     let mut found = Vec::new();
     for (path, tested) in &inputs.sensors.sensors {
-        if !is_sensor(path, host) {
+        if !is_sensor(path) {
             continue;
         }
         let test = self_test(path);
@@ -106,7 +88,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             found.push(finding(
                 "absent",
                 path.clone(),
-                format!("has no self-test {test} — each sensor {one} that cites {CHECKS_ADR}"),
+                format!("has no self-test {test} — each sensor has one that cites {CHECKS_ADR}"),
             ));
         } else if !citations
             .iter()
@@ -209,20 +191,19 @@ mod tests {
 
     #[test]
     fn a_sensor_is_named_as_the_bash_captures_it() {
-        for (path, before, from) in [
-            ("scripts/sensor-x.sh", true, true),
-            ("scripts/sensor-a.b.sh", true, true),
-            ("scripts/sensor-.sh", false, true),
-            ("scripts/lib/sensor-x.sh", false, false),
-            ("scripts/sensor-a/b.sh", false, false),
-            ("scripts/test-sensor-x.sh", false, false),
-            ("scripts/sensor-x.txt", false, false),
-            ("scripts/host/h/sensor-x.sh", false, true),
-            ("scripts/host/h/fixtures/sensor-x.sh", false, false),
-            ("scripts/host/sensor-x.sh", false, false),
+        for (path, sensor) in [
+            ("scripts/sensor-x.sh", true),
+            ("scripts/sensor-a.b.sh", true),
+            ("scripts/sensor-.sh", true),
+            ("scripts/lib/sensor-x.sh", false),
+            ("scripts/sensor-a/b.sh", false),
+            ("scripts/test-sensor-x.sh", false),
+            ("scripts/sensor-x.txt", false),
+            ("scripts/host/h/sensor-x.sh", true),
+            ("scripts/host/h/fixtures/sensor-x.sh", false),
+            ("scripts/host/sensor-x.sh", false),
         ] {
-            assert_eq!(is_sensor(path, false), before, "{path}");
-            assert_eq!(is_sensor(path, true), from, "{path}");
+            assert_eq!(is_sensor(path), sensor, "{path}");
         }
         assert_eq!(self_test("scripts/sensor-x.sh"), "scripts/test-sensor-x.sh");
         assert_eq!(
@@ -231,11 +212,9 @@ mod tests {
         );
     }
 
-    // From v0.13.1 on a host's sensor needs its self-test beside it; before, it is no sensor, and a
-    // tree whose only sensors are a host's needs no ADR on the checks.
+    // A host's sensor needs its self-test beside it.
     #[test]
-    fn from_v0_13_1_a_host_s_sensor_has_its_self_test_beside_it() {
-        use crate::config::Version;
+    fn a_host_s_sensor_has_its_self_test_beside_it() {
         let other = cat_id("SEC", "host-socket-closed");
         let mut found = inputs(
             &[
@@ -245,17 +224,13 @@ mod tests {
             true,
             &[("scripts/host/h/test-sensor-b.sh", other.as_str())],
         );
-        for release in [Some(HOST_ADAPTERS), None] {
-            found.release = release;
-            assert_eq!(
-                reasons(&found),
-                [
-                    ("absent", "scripts/host/h/sensor-a.sh".to_owned()),
-                    ("uncited", "scripts/host/h/test-sensor-b.sh".to_owned()),
-                ],
-                "{release:?}"
-            );
-        }
+        assert_eq!(
+            reasons(&found),
+            [
+                ("absent", "scripts/host/h/sensor-a.sh".to_owned()),
+                ("uncited", "scripts/host/h/test-sensor-b.sh".to_owned()),
+            ]
+        );
         assert_eq!(
             check(&found)[0].message,
             format!(
@@ -263,58 +238,34 @@ mod tests {
                  cites {CHECKS_ADR}"
             )
         );
-        // Before v0.14.2, the sensor runs after it.
-        found.release = Some(Version(0, 14, 1));
-        assert_eq!(
-            check(&found)[0].message,
-            format!(
-                "has no self-test scripts/host/h/test-sensor-a.sh — each sensor runs after one \
-                 that cites {CHECKS_ADR}"
-            )
-        );
-        found.release = Some(Version(0, 13, 0));
-        assert!(reasons(&found).is_empty());
         found.sensors.checks_adr = false;
-        assert!(reasons(&found).is_empty());
-        found.release = None;
         assert_eq!(
             reasons(&found),
             [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
         );
     }
 
-    // From v0.13.0 on a self-test cites the ADR on the checks by a marker that joins it by `and`.
+    // A self-test cites the ADR on the checks by a marker that joins it by `and`.
     #[test]
-    fn from_v0_13_0_a_self_test_cites_by_and() {
-        use crate::config::Version;
+    fn a_self_test_cites_by_and() {
         let both = format!("G-1 and {CHECKS_ADR}");
-        let mut found = inputs(
+        let found = inputs(
             &[("scripts/sensor-a.sh", true)],
             true,
             &[("scripts/test-sensor-a.sh", both.as_str())],
         );
-        found.release = Some(Version(0, 13, 0));
         assert!(reasons(&found).is_empty());
-        found.release = Some(Version(0, 12, 3));
-        assert_eq!(
-            reasons(&found),
-            [("uncited", "scripts/test-sensor-a.sh".to_owned())]
-        );
     }
 
-    /// From v0.13.0 the line after a marker split by a comma is read, so a space of a UTF-8 locale
-    /// there is not decided; a tree of v0.12.3 reads no such line.
+    /// The line after a marker split by a comma is read, so a space of a UTF-8 locale there is not
+    /// decided.
     #[test]
-    fn from_v0_13_0_a_space_after_a_split_marker_is_not_decided() {
-        use crate::config::Version;
+    fn a_space_after_a_split_marker_is_not_decided() {
         let text = format!("# {}#\u{3000}Q-1\n", mark("G-1,"));
         let mut found = inputs(&[("scripts/sensor-a.sh", true)], true, &[]);
         found
             .markers
             .insert("scripts/test-sensor-a.sh".to_owned(), text.into_bytes());
-        found.release = Some(Version(0, 13, 0));
         assert!((RULE.check)(&found).refusal.is_some());
-        found.release = Some(Version(0, 12, 3));
-        assert_eq!((RULE.check)(&found).refusal, None);
     }
 }

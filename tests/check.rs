@@ -1,5 +1,5 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
-//! Verifies: API-releases-decided-new-hooks-off OPS-rust-through-the-runner
+//! Verifies: API-releases-from-v0-14-2 OPS-rust-through-the-runner
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -53,7 +53,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
 #[test]
 fn base_blobs_hashes_no_file_under_a_filter() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let fixture = Fixture::project("check-base-filter", config, readme);
     fixture.write(".gitattributes", "docs/adr/NUC-*.md filter=bait\n");
     fixture.write("docs/adr/NUC-a.md", "# NUC-a: a\n");
@@ -111,7 +111,7 @@ fn base_blobs_hashes_no_file_under_a_filter() {
 #[test]
 fn a_hashed_file_the_caller_s_environment_reads_otherwise_is_not_decided() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let fixture = Fixture::project("check-environment-hashed", config, readme);
     fixture.git(&["config", "filter.up.clean", "tr a-z A-Z"]);
     fixture.write("docs/adr/NUC-a.md", "# NUC-a: a\n");
@@ -386,7 +386,7 @@ fn explain_gives_the_reason_of_a_known_rule_and_refuses_an_unknown_one() {
 #[test]
 fn check_tables_reports_in_the_order_of_the_names_without_sh() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.13.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let fixture = Fixture::project("check-tables-order", config, readme);
     fixture
         .write("scripts/check-a-b.sh", "echo \"[x/rule:why]\"\n")
@@ -407,7 +407,7 @@ fn check_tables_reports_in_the_order_of_the_names_without_sh() {
 #[test]
 fn check_tables_reads_a_check_s_bytes_as_grep_and_refuses_a_binary_self_test() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.13.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let fixture = Fixture::project("check-tables-bytes", config, readme);
     std::fs::create_dir_all(fixture.root().join("scripts/fixtures")).expect("scripts/");
     std::fs::write(
@@ -444,12 +444,11 @@ fn check_tables_reads_a_check_s_bytes_as_grep_and_refuses_a_binary_self_test() {
     }
 }
 
-/// The budget rules turned on, on a tree of `release` whose `scripts/budget.txt` is `list`, and
-/// that is the template where `template` holds.
-fn budget_fixture(name: &str, release: &str, template: bool, list: &str) -> Fixture {
+/// The budget rules turned on, on a tree whose `scripts/budget.txt` is `list`, and that is the
+/// template where `template` holds.
+fn budget_fixture(name: &str, template: bool, list: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
-    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-    let fixture = Fixture::project(name, config, &readme);
+    let fixture = Fixture::project(name, config, README);
     fixture.write("scripts/budget.txt", list);
     if template {
         fixture.write("TEMPLATE-SETUP.md", "");
@@ -457,50 +456,44 @@ fn budget_fixture(name: &str, release: &str, template: bool, list: &str) -> Fixt
     fixture
 }
 
-/// An item over its line and one under it, each with the counts the template's bash of v0.13.1
-/// names on the same tree; a tree of v0.13.0, whose release has no such check, reports nothing.
+/// An item over its line and one under it, each with the counts the template's bash names on the
+/// same tree.
 #[test]
-fn budget_reports_an_item_over_and_one_under_its_line_from_v0_13_1() {
+fn budget_reports_an_item_over_and_one_under_its_line() {
     let list = "2 AGENTS.md\n9 .agents/skills/x/\n";
-    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
-        let fixture = budget_fixture("budget-size", release, true, list);
-        fixture
-            .write("AGENTS.md", "a b c\n")
-            .write(".agents/skills/x/SKILL.md", "one\n");
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
-        let out = stdout(&output);
-        if want == 0 {
-            assert_eq!(out, "");
-            continue;
-        }
-        let lines: Vec<&str> = out.lines().collect();
-        assert_eq!(lines.len(), 2, "{out}");
-        assert!(
-            lines[0].starts_with(
-                "AGENTS.md: budget/size: 3 words over its line of 2 — a rise is the human's to \
-                 accept: raise the line in scripts/budget.txt and name it in the hand-off (NUC-"
-            ) && lines[0].ends_with("[budget/size:over]"),
-            "{out}"
-        );
-        assert_eq!(
-            lines[1],
-            ".agents/skills/x/: budget/size: 1 words under its line of 9 — record the cut: lower \
-             the line in scripts/budget.txt to 1 [budget/size:under]"
-        );
-    }
+    let fixture = budget_fixture("budget-size", true, list);
+    fixture
+        .write("AGENTS.md", "a b c\n")
+        .write(".agents/skills/x/SKILL.md", "one\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(
+        lines[0].starts_with(
+            "AGENTS.md: budget/size: 3 words over its line of 2 — a rise is the human's to \
+             accept: raise the line in scripts/budget.txt and name it in the hand-off (NUC-"
+        ) && lines[0].ends_with("[budget/size:over]"),
+        "{out}"
+    );
+    assert_eq!(
+        lines[1],
+        ".agents/skills/x/: budget/size: 1 words under its line of 9 — record the cut: lower \
+         the line in scripts/budget.txt to 1 [budget/size:under]"
+    );
 }
 
 /// A line that names no item: the template reports it, a derived project, without
-/// `TEMPLATE-SETUP.md`, does not; a tree of v0.13.0 reports neither it nor a malformed line.
+/// `TEMPLATE-SETUP.md`, does not.
 #[test]
 fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
     let list = "3 AGENTS.md\n4 .agents/skills/setup-project/\n4 docs/adr/NUC-gone.md\n";
-    let derived = budget_fixture("budget-derived", "v0.13.1", false, list);
+    let derived = budget_fixture("budget-derived", false, list);
     derived.write("AGENTS.md", "a b c\n");
     let output = derived.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
-    let template = budget_fixture("budget-template", "v0.13.1", true, list);
+    let template = budget_fixture("budget-template", true, list);
     template.write("AGENTS.md", "a b c\n");
     let output = template.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
@@ -511,23 +504,17 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
          scripts/budget.txt:3: budget/list: names docs/adr/NUC-gone.md, which is no item of the \
          rule text — remove the line [budget/list:gone]\n"
     );
-    let old = budget_fixture("budget-v0-13-0", "v0.13.0", true, &format!("{list}bad\n"));
-    old.write("AGENTS.md", "a\n");
-    assert_eq!(code(&old.nuc(&["check"])), Some(0));
-    // The bash of v0.13.0 reads no list, so a list it would not read cannot refuse the run.
-    std::fs::write(old.root().join("scripts/budget.txt"), b"1 AGENTS.md\n\0\n").expect("w");
-    assert_eq!(code(&old.nuc(&["check"])), Some(0));
 }
 
 /// The bytes `wc -w` reads otherwise than Rust's `split_whitespace`: an em dash between spaces, a
 /// control byte, a byte of no UTF-8, a NUL byte, and U+0085 are words or part of one, and a
 /// carriage return, a vertical tab, and a form feed part words, eight words as the template's bash
-/// counts them under `LC_ALL=C`; the byte 0xA0, of U+00A0 and of `à`, parts words as that `wc`
-/// parts them, four words; a NUL byte in the list or in an ADR, which `read` and awk read
+/// counts them under `LC_ALL=C`; the byte 0xA0, of U+00A0 and of `à`, parts no word, as the bash
+/// counts by bytes, two words; a NUL byte in the list or in an ADR, which `read` and awk read
 /// otherwise, is not decided.
 #[test]
 fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise() {
-    let fixture = budget_fixture("budget-bytes", "v0.13.1", false, "1 AGENTS.md\n");
+    let fixture = budget_fixture("budget-bytes", false, "1 AGENTS.md\n");
     let agents = fixture.root().join("AGENTS.md");
     std::fs::write(
         &agents,
@@ -545,7 +532,7 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert!(
-        stdout(&output).starts_with("AGENTS.md: budget/size: 4 words over its line of 1 "),
+        stdout(&output).starts_with("AGENTS.md: budget/size: 2 words over its line of 1 "),
         "{}",
         stdout(&output)
     );
@@ -585,7 +572,7 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
 #[test]
 fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
     let list = "1 .agents/skills/a/\n1 .agents/skills/b/\n";
-    let fixture = budget_fixture("budget-skill", "v0.13.1", false, list);
+    let fixture = budget_fixture("budget-skill", false, list);
     fixture
         .write(".agents/skills/b/a.md", "p")
         .write(".agents/skills/b/a/b.md", " q")
@@ -661,7 +648,7 @@ fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
 /// reads otherwise, refuses nothing: the template reports `absent` alone, as its bash does.
 #[test]
 fn budget_reads_no_item_without_a_list() {
-    let fixture = budget_fixture("budget-no-list", "v0.13.1", true, "");
+    let fixture = budget_fixture("budget-no-list", true, "");
     std::fs::remove_file(fixture.root().join("scripts/budget.txt")).expect("removed");
     fixture.write("docs/adr/NUC-x.md", "");
     std::fs::write(
@@ -684,7 +671,7 @@ fn budget_reads_no_item_without_a_list() {
 fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
     let outside = Fixture::new("budget-outside-skill");
     outside.write("shared/SKILL.md", "a b\n");
-    let fixture = budget_fixture("budget-linked-skill", "v0.13.1", false, "1 AGENTS.md\n");
+    let fixture = budget_fixture("budget-linked-skill", false, "1 AGENTS.md\n");
     fixture.write("AGENTS.md", "x\n");
     std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("skills");
     std::os::unix::fs::symlink(
@@ -730,7 +717,7 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
 #[cfg(unix)]
 #[test]
 fn budget_names_a_skill_as_basename_names_it() {
-    let fixture = budget_fixture("budget-skill-name", "v0.13.1", true, "");
+    let fixture = budget_fixture("budget-skill-name", true, "");
     fixture.write(".agents/skills/foo\n/SKILL.md", "a b\n");
     let want = ".agents/skills/foo/: budget/list: no line in scripts/budget.txt — add '0 \
                 .agents/skills/foo/', and name it in the hand-off [budget/list:missing]\n";
@@ -763,11 +750,10 @@ fn explain_gives_the_reason_of_the_budget_rules() {
     assert!(stdout(&output).starts_with("budget/list: The list scripts/budget.txt holds one line"));
 }
 
-/// The boundary rule turned on, on a tree of `release`.
-fn boundary_fixture(name: &str, release: &str) -> Fixture {
+/// The boundary rule turned on.
+fn boundary_fixture(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n";
-    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-    Fixture::project(name, config, &readme)
+    Fixture::project(name, config, README)
 }
 
 /// The findings of a run of the boundary rule, each `<file>:<line> <reason>`.
@@ -788,9 +774,8 @@ fn boundary_keys(output: &std::process::Output) -> Vec<String> {
 /// Each form of a call of `gh` the header of the template's `check-boundary.sh` names, the words
 /// that hold its letters, a comment line, a trailing comment, and the two known gaps of the
 /// quotes, a pattern in a string that matches a call and a ` #` in a string that cuts the line:
-/// the lines and reasons are those the template's bash of v0.13.1 names on the same tree, which
-/// reports the directory named in a core script and not in its self-test. A tree of v0.13.0 reports
-/// nothing.
+/// the lines and reasons are those the template's bash names on the same tree, which reports the
+/// directory named in a core script and not in its self-test.
 #[test]
 fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
     let script = "gh pr list\n    gh api x\ntrue;gh api x\ntrue && gh api x\necho x |gh api x\n\
@@ -809,32 +794,26 @@ fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
         .map(|n| format!("scripts/check-x.sh:{n} cli"))
         .collect();
     want.push("scripts/check-x.sh:33 adapter".to_owned());
-    for (release, code_want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
-        let fixture = boundary_fixture("boundary-forms", release);
-        fixture
-            .write("scripts/check-x.sh", script)
-            .write("scripts/test-check-x.sh", "cat .github/x\ngh api\n");
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(code_want), "{}", stderr(&output));
-        if code_want == 0 {
-            assert_eq!(stdout(&output), "");
-            continue;
-        }
-        assert_eq!(boundary_keys(&output), want);
-        let first = stdout(&output)
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .to_owned();
-        assert!(
-            first.starts_with(
-                "scripts/check-x.sh:1: boundary/core: calls gh, the host's CLI — a core script \
-                 needs git and bash only; the call belongs in the host's subdirectory of \
-                 scripts/host/ (NUC-"
-            ),
-            "{first}"
-        );
-    }
+    let fixture = boundary_fixture("boundary-forms");
+    fixture
+        .write("scripts/check-x.sh", script)
+        .write("scripts/test-check-x.sh", "cat .github/x\ngh api\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(boundary_keys(&output), want);
+    let first = stdout(&output)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        first.starts_with(
+            "scripts/check-x.sh:1: boundary/core: calls gh, the host's CLI — a core script \
+             needs no host; the call belongs in the host's subdirectory of \
+             scripts/host/ (NUC-"
+        ),
+        "{first}"
+    );
 }
 
 /// The core scripts are those the bash's globs and `find` list: each `scripts/*.sh`, a link
@@ -842,11 +821,11 @@ fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
 /// file `*.sh` below `.agents/skills/`, hidden ones in, no link taken; never a self-test
 /// `test-*.sh`, a file of a subdirectory of `scripts/`, nor where `.agents/skills` is itself a
 /// link. A last line without a newline is read and a carriage return is a blank, as the
-/// template's bash of v0.13.1 reads them on the same tree.
+/// template's bash reads them on the same tree.
 #[cfg(unix)]
 #[test]
 fn boundary_reads_the_core_scripts_as_the_bash_lists_them() {
-    let fixture = boundary_fixture("boundary-files", "v0.13.1");
+    let fixture = boundary_fixture("boundary-files");
     let call = "git log\ngh api\n";
     for path in [
         "scripts/a.sh",
@@ -903,7 +882,7 @@ fn boundary_reads_the_core_scripts_as_the_bash_lists_them() {
     ];
     assert_eq!(boundary_keys(&output), want);
     // `.agents/skills` a link: `-d` follows it, and `find` lists the link alone.
-    let other = boundary_fixture("boundary-skills-link", "v0.13.1");
+    let other = boundary_fixture("boundary-skills-link");
     other.write("real/skills/s/a.sh", "gh\n");
     std::fs::create_dir_all(other.root().join(".agents")).expect(".agents");
     std::os::unix::fs::symlink("../real/skills", other.root().join(".agents/skills"))
@@ -916,7 +895,7 @@ fn boundary_reads_the_core_scripts_as_the_bash_lists_them() {
 /// `gh`, which grep reads as binary and reports by its version; a core script whose name holds a
 /// line break, which the bash's list of paths splits, or, on Linux, is no UTF-8; and a core script
 /// linked outside the repository. A NUL byte in a file without `gh` or the directory refuses
-/// nothing, and a tree of v0.13.0, whose bash reads no core script, refuses none of them.
+/// nothing.
 #[cfg(unix)]
 #[test]
 fn boundary_does_not_decide_what_the_bash_reads_otherwise() {
@@ -924,8 +903,8 @@ fn boundary_does_not_decide_what_the_bash_reads_otherwise() {
     type Make<'a> = dyn Fn(&Fixture) + 'a;
     let outside = Fixture::new("boundary-outside");
     outside.write("x.sh", "git log\n");
-    let refused = |name: &str, release: &str, make: &dyn Fn(&Fixture)| {
-        let fixture = boundary_fixture(name, release);
+    let refused = |name: &str, make: &dyn Fn(&Fixture)| {
+        let fixture = boundary_fixture(name);
         make(&fixture);
         fixture.nuc(&["check"])
     };
@@ -959,66 +938,52 @@ fn boundary_does_not_decide_what_the_bash_reads_otherwise() {
         cases.push(("boundary-latin", &latin, "no UTF-8"));
     }
     for (name, make, why) in cases {
-        let output = refused(name, "v0.13.1", make);
+        let output = refused(name, make);
         assert_eq!(code(&output), Some(2), "{name}: {}", stdout(&output));
         assert!(stderr(&output).contains(why), "{name}: {}", stderr(&output));
-        let output = refused(&format!("{name}-old"), "v0.13.0", make);
-        assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
     }
-    let output = refused("boundary-quiet", "v0.13.1", &quiet);
+    let output = refused("boundary-quiet", &quiet);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
 }
 
-/// The checks are read for their tables only where a rule turned on reads them and the tree
-/// carries v0.13.0 or later: a check under `scripts/` whose name holds a line break, which
-/// `nuc check` does not decide where it reads the checks, refuses nothing on a tree of v0.13.1
-/// whose `nuc.toml` turns on only `docs/template-release`, nor on one of v0.12.3 that turns on
-/// `docs/check-tables`; on one of v0.13.0 that turns it on, it is not decided.
+/// The checks are read for their tables only where a rule turned on reads them: a check under
+/// `scripts/` whose name holds a line break, which `nuc check` does not decide where it reads the
+/// checks, refuses nothing on a tree whose `nuc.toml` turns on only `docs/template-release`; on
+/// one that turns on `docs/check-tables`, it is not decided.
 #[cfg(unix)]
 #[test]
-fn the_checks_are_read_for_their_tables_only_where_a_rule_reads_them_from_v0_13_0() {
-    for (rule, release, decided) in [
-        ("docs/template-release", "v0.13.1", true),
-        ("docs/check-tables", "v0.12.3", true),
-        ("docs/check-tables", "v0.13.0", false),
+fn the_checks_are_read_for_their_tables_only_where_a_rule_reads_them() {
+    for (rule, decided) in [
+        ("docs/template-release", true),
+        ("docs/check-tables", false),
     ] {
         let config = format!("minimum = \"0.0.0\"\nrules = [\"{rule}\"]\n");
-        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-        let name = format!("tables-read-{}-{release}", rule.replace('/', "-"));
-        let fixture = Fixture::project(&name, &config, &readme);
+        let name = format!("tables-read-{}", rule.replace('/', "-"));
+        let fixture = Fixture::project(&name, &config, README);
         fixture.write("scripts/check-a\nb.sh", "true\n");
         let output = fixture.nuc(&["check"]);
         let err = stderr(&output);
         if decided {
-            assert_eq!(code(&output), Some(0), "{rule} {release}: {err}");
+            assert_eq!(code(&output), Some(0), "{rule}: {err}");
         } else {
-            assert_eq!(code(&output), Some(2), "{rule} {release}: {err}");
-            assert!(
-                err.contains("holds a line break"),
-                "{rule} {release}: {err}"
-            );
+            assert_eq!(code(&output), Some(2), "{rule}: {err}");
+            assert!(err.contains("holds a line break"), "{rule}: {err}");
         }
     }
 }
 
-/// The blob list of the hooks is read only where a rule turned on reads it and the tree carries
-/// v0.12.0 or later: a list `.githooks/nuc.blobs` linked outside the repository refuses nothing on
-/// a tree of v0.13.1 whose `nuc.toml` turns on only `docs/template-release`, nor on one of v0.11.1
-/// that turns on `hooks/pin`; on one of v0.12.0 that turns it on, it is not decided.
+/// The blob list of the hooks is read only where a rule turned on reads it: a list
+/// `.githooks/nuc.blobs` linked outside the repository refuses nothing on a tree whose `nuc.toml`
+/// turns on only `docs/template-release`; on one that turns on `hooks/pin`, it is not decided.
 #[cfg(unix)]
 #[test]
-fn the_hook_list_is_read_only_where_a_rule_reads_it_from_v0_12_0() {
+fn the_hook_list_is_read_only_where_a_rule_reads_it() {
     let outside = Fixture::new("hook-list-outside");
     outside.write("nuc.blobs", "release v0.4.0\n");
-    for (rule, release, decided) in [
-        ("docs/template-release", "v0.13.1", true),
-        ("hooks/pin", "v0.11.1", true),
-        ("hooks/pin", "v0.12.0", false),
-    ] {
+    for (rule, decided) in [("docs/template-release", true), ("hooks/pin", false)] {
         let config = format!("minimum = \"0.0.0\"\nrules = [\"{rule}\"]\n");
-        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-        let name = format!("hook-list-read-{}-{release}", rule.replace('/', "-"));
-        let fixture = Fixture::project(&name, &config, &readme);
+        let name = format!("hook-list-read-{}", rule.replace('/', "-"));
+        let fixture = Fixture::project(&name, &config, README);
         std::fs::create_dir_all(fixture.root().join(".githooks")).expect("the hooks' directory");
         std::os::unix::fs::symlink(
             outside.root().join("nuc.blobs"),
@@ -1028,13 +993,10 @@ fn the_hook_list_is_read_only_where_a_rule_reads_it_from_v0_12_0() {
         let output = fixture.nuc(&["check"]);
         let err = stderr(&output);
         if decided {
-            assert_eq!(code(&output), Some(0), "{rule} {release}: {err}");
+            assert_eq!(code(&output), Some(0), "{rule}: {err}");
         } else {
-            assert_eq!(code(&output), Some(2), "{rule} {release}: {err}");
-            assert!(
-                err.contains("outside the repository"),
-                "{rule} {release}: {err}"
-            );
+            assert_eq!(code(&output), Some(2), "{rule}: {err}");
+            assert!(err.contains("outside the repository"), "{rule}: {err}");
         }
     }
 }
@@ -1057,13 +1019,12 @@ fn explain_gives_the_reason_of_the_boundary_rule() {
 }
 
 /// The rules of the GitHub adapter's check turned on, `docs/opens-no-issue` beside them, on a
-/// tree of `release` with the base of the template's table `check-github.txt`: the required checks
-/// name the one job, which calls the runner, and the runner runs one script.
-fn github_fixture(name: &str, release: &str) -> Fixture {
+/// tree with the base of the template's table `check-github.txt`: the required checks name the one
+/// job, which calls the runner, and the runner runs one script.
+fn github_fixture(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"github/check-lists\", \"github/template-identity\", \
                   \"github/opens-no-issue\", \"docs/opens-no-issue\"]\n";
-    let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-    let fixture = Fixture::project(name, config, &readme);
+    let fixture = Fixture::project(name, config, README);
     fixture
         .write(
             "CONTRIBUTING.md",
@@ -1097,58 +1058,51 @@ fn github_keys(output: &std::process::Output) -> Vec<String> {
 }
 
 /// A job that runs a script beside the runner, a job that does not call it, and a job with a
-/// matrix that the required checks name by its bare name: on v0.13.1, `github/check-lists`
-/// reports them as the template's bash of v0.13.1 does on the same tree, worded as it words them;
-/// on v0.13.0 it reports nothing.
-/// Verifies: API-releases-decided-new-hooks-off
+/// matrix that the required checks name by its bare name: `github/check-lists` reports them as the
+/// template's bash does on the same tree, worded as it words them.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_name() {
-    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
-        let fixture = github_fixture("github-lists", release);
-        fixture
-            .write(
-                ".github/workflows/checks.yml",
-                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: \
-                 bash scripts/check-docs.sh\n  build:\n    steps:\n      - run: make\n  test:\n    \
-                 strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: bash \
-                 scripts/check-all.sh\n",
-            )
-            .write(
-                "CONTRIBUTING.md",
-                "# Contributing\n\n<!-- required-checks begin -->\n`docs`, `build`, `test`\n\
-                 <!-- required-checks end -->\n",
-            );
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
-        if want == 0 {
-            assert_eq!(stdout(&output), "");
-            continue;
-        }
-        assert_eq!(
-            stdout(&output).lines().collect::<Vec<_>>(),
-            [
-                ".github/workflows/checks.yml: github/check-lists: job 'docs' runs \
-                 scripts/check-docs.sh itself — a gate job calls scripts/check-all.sh, which runs \
-                 it [github/check-lists:direct]",
-                ".github/workflows/checks.yml: github/check-lists: job 'build' does not call \
-                 scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the \
-                 local gate cannot run what it does [github/check-lists:inline]",
-                "CONTRIBUTING.md: github/check-lists: required check 'test' is a job with a \
-                 matrix, which reports as 'test (<values>)' — name each check run \
-                 [github/check-lists:matrix]",
-            ]
+    let fixture = github_fixture("github-lists");
+    fixture
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: \
+             bash scripts/check-docs.sh\n  build:\n    steps:\n      - run: make\n  test:\n    \
+             strategy:\n      matrix:\n        os: [a, b]\n    steps:\n      - run: bash \
+             scripts/check-all.sh\n",
+        )
+        .write(
+            "CONTRIBUTING.md",
+            "# Contributing\n\n<!-- required-checks begin -->\n`docs`, `build`, `test`\n\
+             <!-- required-checks end -->\n",
         );
-    }
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output).lines().collect::<Vec<_>>(),
+        [
+            ".github/workflows/checks.yml: github/check-lists: job 'docs' runs \
+             scripts/check-docs.sh itself — a gate job calls scripts/check-all.sh, which runs \
+             it [github/check-lists:direct]",
+            ".github/workflows/checks.yml: github/check-lists: job 'build' does not call \
+             scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the \
+             local gate cannot run what it does [github/check-lists:inline]",
+            "CONTRIBUTING.md: github/check-lists: required check 'test' is a job with a \
+             matrix, which reports as 'test (<values>)' — name each check run \
+             [github/check-lists:matrix]",
+        ]
+    );
 }
 
 /// A workflow the runner names as no gate may run a script the host loop finds, but not one of a
 /// host's subdirectory the loop does not run, a sensor that runs on instruction among them; a gate
 /// job that runs a host's check beside the runner runs it directly. The keys are those the
-/// template's bash of v0.13.1 names on the same tree.
-/// Verifies: API-releases-decided-new-hooks-off
+/// template's bash names on the same tree.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn github_check_lists_holds_a_published_script_to_the_runner_and_the_host_loop() {
-    let fixture = github_fixture("github-published", "v0.13.1");
+    let fixture = github_fixture("github-published");
     let script = "#!/usr/bin/env bash\necho\n";
     fixture
         .write("scripts/host/github/check-github.sh", script)
@@ -1196,72 +1150,52 @@ fn github_check_lists_holds_a_published_script_to_the_runner_and_the_host_loop()
 }
 
 /// A tree done with its setup whose `.github/CODEOWNERS` still holds the TODO and no active rule:
-/// on v0.13.1, `github/template-identity` reports both, as the template's bash of v0.13.1 does on
-/// the same tree; on v0.13.0, `docs/template-identity` holds the file, and this rule reports
-/// nothing.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `github/template-identity` reports both, as the template's bash does on the same tree.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn github_template_identity_reports_the_code_owners_todo_after_setup() {
-    for (release, want) in [("v0.13.1", 1), ("v0.13.0", 0)] {
-        let fixture = github_fixture("github-identity", release);
-        fixture.write(
-            ".github/CODEOWNERS",
-            "# TODO: add a code owner and uncomment the rules.\n# /docs/ @owner\n",
-        );
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(want), "{}", stderr(&output));
-        if want == 0 {
-            assert_eq!(stdout(&output), "");
-            continue;
-        }
-        assert_eq!(
-            github_keys(&output),
-            [
-                ".github/CODEOWNERS github/template-identity:instruction",
-                ".github/CODEOWNERS github/template-identity:codeowners",
-            ]
-        );
-    }
+    let fixture = github_fixture("github-identity");
+    fixture.write(
+        ".github/CODEOWNERS",
+        "# TODO: add a code owner and uncomment the rules.\n# /docs/ @owner\n",
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        github_keys(&output),
+        [
+            ".github/CODEOWNERS github/template-identity:instruction",
+            ".github/CODEOWNERS github/template-identity:codeowners",
+        ]
+    );
 }
 
-/// An issue opener in a workflow of the template while the setup runs: on v0.13.1 it is
-/// `github/opens-no-issue`'s, at the line the template's bash of v0.13.1 names, and
-/// `docs/opens-no-issue` does not report it, while it still reports a script's; on v0.13.0 it is
-/// `docs/opens-no-issue`'s, and the rules of the adapter report nothing.
-/// Verifies: API-releases-decided-new-hooks-off
+/// An issue opener in a workflow of the template while the setup runs is
+/// `github/opens-no-issue`'s, at the line the template's bash names, and `docs/opens-no-issue`
+/// does not report it, while it still reports a script's.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn github_opens_no_issue_takes_the_workflows_from_v0_13_1() {
-    for (release, want) in [
-        (
-            "v0.13.1",
-            [
-                ".github/workflows/checks.yml:5 github/opens-no-issue:cli",
-                "scripts/x.sh:2 docs/opens-no-issue:cli",
-            ],
-        ),
-        (
-            "v0.13.0",
-            [
-                ".github/workflows/checks.yml:5 docs/opens-no-issue:cli",
-                "scripts/x.sh:2 docs/opens-no-issue:cli",
-            ],
-        ),
-    ] {
-        let fixture = github_fixture("github-opens", release);
-        fixture
-            .write("TEMPLATE-SETUP.md", "# Setup\n")
-            .write(
-                ".github/workflows/checks.yml",
-                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: gh \
-                 issue create --title x\n",
-            )
-            .write("scripts/x.sh", "#!/usr/bin/env bash\ngh issue create\n");
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-        let mut keys = github_keys(&output);
-        keys.sort();
-        assert_eq!(keys, want, "{release}");
-    }
+fn github_opens_no_issue_takes_the_workflows() {
+    let fixture = github_fixture("github-opens");
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n      - run: gh \
+             issue create --title x\n",
+        )
+        .write("scripts/x.sh", "#!/usr/bin/env bash\ngh issue create\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let mut keys = github_keys(&output);
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            ".github/workflows/checks.yml:5 github/opens-no-issue:cli",
+            "scripts/x.sh:2 docs/opens-no-issue:cli",
+        ]
+    );
 }
 
 /// `nuc explain` gives the first sentence of the explanation of each rule of the adapter.
@@ -1329,7 +1263,7 @@ fn an_unknown_command_refuses_with_the_usage() {
 #[test]
 fn a_readme_that_is_no_utf8_is_read_byte_by_byte() {
     let fixture = Fixture::project("latin-1", CONFIG, README);
-    let bytes = b"Caf\xe9\n\n- **Template release:** v0.11.0\n";
+    let bytes = b"Caf\xe9\n\n- **Template release:** v0.14.2\n";
     std::fs::write(fixture.root().join("README.md"), bytes).expect("written");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
@@ -1338,7 +1272,7 @@ fn a_readme_that_is_no_utf8_is_read_byte_by_byte() {
 #[test]
 fn a_readme_with_a_nul_byte_is_not_decided() {
     let fixture = Fixture::project("nul", CONFIG, README);
-    let bytes = b"- **Template release:** v0.11.0\n\0\n";
+    let bytes = b"- **Template release:** v0.14.2\n\0\n";
     std::fs::write(fixture.root().join("README.md"), bytes).expect("written");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2));
@@ -1506,8 +1440,9 @@ fn the_text_files_are_those_git_lists_that_grep_reads_as_text() {
     assert_eq!(code(&output), Some(1));
 }
 
+/// A hook the blob list pins is no text file, on a tree of a release and on one `unreleased`.
 #[test]
-fn from_v0_12_0_a_hook_the_blob_list_pins_is_no_text_file() {
+fn a_hook_the_blob_list_pins_is_no_text_file() {
     // A citation of no ADR, a reference to no section of the rule file, and an issue opened by
     // the hook, each assembled so that the gate does not read them here: each a finding of one of
     // the three rules that read the text files.
@@ -1527,7 +1462,7 @@ fn from_v0_12_0_a_hook_the_blob_list_pins_is_no_text_file() {
             line.starts_with(&format!("{file}:")) && line.contains(&format!(": {rule}: "))
         })
     };
-    for (release, found) in [("v0.11.1", true), ("v0.12.0", false), ("unreleased", false)] {
+    for (release, found) in [("v0.14.2", false), ("unreleased", false)] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let config = format!(
             "minimum = \"0.0.0\"\nrules = [{}]\n",
@@ -1556,15 +1491,15 @@ fn from_v0_12_0_a_hook_the_blob_list_pins_is_no_text_file() {
     }
 }
 
-/// From v0.13.0 on, `docs/adr-refs` fails a citation of a superseded ADR outside the record whose
-/// line does not name the successor outside a code span; a file `.gitattributes` marks
-/// `linguist-generated` is exempt. Before, it reports nothing for it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `docs/adr-refs` fails a citation of a superseded ADR outside the record whose line does not name
+/// the successor outside a code span; a file `.gitattributes` marks `linguist-generated` is
+/// exempt.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor_from_v0_13_0() {
+fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
     let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
-    for (release, found) in [("v0.12.3", false), ("v0.13.0", true), ("unreleased", true)] {
+    for (release, found) in [("v0.14.2", true), ("unreleased", true)] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("inactive-{release}"), config, &readme);
         fixture
@@ -1603,12 +1538,12 @@ fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor_from_v0_1
     }
 }
 
-/// `docs/check-tables` holds the keyed checks of `scripts/` from v0.13.0 on, and those of a host's
-/// subdirectory of `scripts/host/` from v0.13.1 on: a check without a table is `absent`, one whose
-/// self-test names its table only in a comment `unread`, and one without a self-test `untested`.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
+/// `scripts/host/`: a check without a table is `absent`, one whose self-test names its table only
+/// in a comment `unread`, and one without a self-test `untested`.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13_1() {
+fn check_tables_holds_the_checks_of_scripts_and_of_a_host() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
     let key = "echo \"[x/rule:why]\"\n";
     let found = |out: &str| -> Vec<String> {
@@ -1625,17 +1560,17 @@ fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13
             .collect()
     };
     for (release, want) in [
-        ("v0.12.3", &[][..]),
         (
-            "v0.13.0",
+            "v0.14.2",
             &[
                 "scripts/check-a.sh absent",
                 "scripts/test-check-b.sh unread",
                 "scripts/check-c.sh untested",
+                "scripts/host/github/check-github.sh absent",
             ][..],
         ),
         (
-            "v0.13.1",
+            "unreleased",
             &[
                 "scripts/check-a.sh absent",
                 "scripts/test-check-b.sh unread",
@@ -1674,17 +1609,17 @@ fn check_tables_holds_the_checks_of_scripts_from_v0_13_0_and_a_host_s_from_v0_13
     }
 }
 
-/// From v0.13.1 on, `docs/check-tables` holds the checks of each host's directory `find` reaches,
+/// `docs/check-tables` holds the checks of each host's directory `find` reaches,
 /// one whose name starts with a `.` too, and not those of a host's directory that is a symbolic
 /// link, which `find` does not follow, where the glob of the host loop lists the one but not the
 /// other; nor those of any host where `scripts/` is a link.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[cfg(unix)]
 #[test]
-fn from_v0_13_1_check_tables_finds_the_hosts_directories_as_find_does() {
+fn check_tables_finds_the_hosts_directories_as_find_does() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
     let key = "echo \"[x/rule:why]\"\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.13.1\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let fixture = Fixture::project("check-tables-host-dirs", config, readme);
     fixture
         .write("scripts/check-all.sh", key)
@@ -1718,52 +1653,6 @@ fn from_v0_13_1_check_tables_finds_the_hosts_directories_as_find_does() {
     assert_eq!(code(&output), Some(0));
 }
 
-/// From v0.12.2 on, `docs/check-lists` names the one-line step in its message of a script no list
-/// runs, as the bash does; before, it does not.
-/// Verifies: API-releases-decided-new-hooks-off
-#[test]
-fn from_v0_12_2_check_lists_names_the_one_line_step() {
-    let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
-    for (release, runs_it) in [
-        (
-            "v0.12.0",
-            "no workflow and not scripts/check-all.sh runs it",
-        ),
-        (
-            "v0.12.2",
-            "no workflow runs it on a one-line 'run: bash' step, and scripts/check-all.sh does not",
-        ),
-    ] {
-        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-        let fixture = Fixture::project(&format!("lists-step-{release}"), config, &readme);
-        fixture
-            .write(
-                ".github/workflows/checks.yml",
-                "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
-            )
-            .write(
-                "scripts/check-all.sh",
-                "run \"Docs\" scripts/check-docs.sh\n",
-            )
-            .write("scripts/check-docs.sh", "true\n")
-            .write("scripts/extra.sh", "true\n")
-            .write(
-                "CONTRIBUTING.md",
-                "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
-            );
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(
-            stdout(&output),
-            format!(
-                "scripts/extra.sh: docs/check-lists: {runs_it} — add it to both lists, or name it \
-                 on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]\n"
-            ),
-            "{release}: {}",
-            stderr(&output)
-        );
-    }
-}
-
 /// The keys of the findings of `nuc check`, `<file> <rule>:<reason>` a line.
 fn keys(out: &str) -> Vec<String> {
     out.lines()
@@ -1779,24 +1668,13 @@ fn keys(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// A tree of the release whose CI is one job that runs the runner, as the template's of v0.13.1:
-/// before v0.13.1, `docs/check-lists` reports that CI and the runner run other scripts; from
-/// v0.13.1 on, the workflows are the GitHub adapter's, and it reports nothing for them.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A tree whose CI is one job that runs the runner, as the template's: the workflows are the
+/// GitHub adapter's, and `docs/check-lists` reports nothing for them.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_check_lists_reads_no_workflow() {
+fn check_lists_reads_no_workflow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
-    for (release, want) in [
-        (
-            "v0.12.3",
-            &[
-                "scripts/check-all.sh docs/check-lists:unrun",
-                "scripts/check-all.sh docs/check-lists:extra",
-            ][..],
-        ),
-        ("v0.13.1", &[][..]),
-        ("unreleased", &[][..]),
-    ] {
+    for (release, want) in [("v0.14.2", &[][..] as &[&str]), ("unreleased", &[][..])] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("lists-one-job-{release}"), config, &readme);
         fixture
@@ -1828,17 +1706,20 @@ fn from_v0_13_1_check_lists_reads_no_workflow() {
     }
 }
 
-/// From v0.13.1 on, `docs/check-lists` holds the scripts of a host's subdirectory: one the host
-/// loop does not find by its name is an `orphan` unless its header says it runs on instruction,
-/// as a sensor's header exempts it from the loop; before, no host's script counts.
-/// Verifies: API-releases-decided-new-hooks-off
+/// `docs/check-lists` holds the scripts of a host's subdirectory: one the host loop does not find
+/// by its name is an `orphan` unless its header says it runs on instruction, as a sensor's header
+/// exempts it from the loop.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_a_host_s_script_the_runner_does_not_find_is_an_orphan() {
+fn a_host_s_script_the_runner_does_not_find_is_an_orphan() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
     for (release, want) in [
-        ("v0.13.0", &[][..]),
         (
-            "v0.13.1",
+            "v0.14.2",
+            &["scripts/host/acme/deploy.sh docs/check-lists:orphan"][..],
+        ),
+        (
+            "unreleased",
             &["scripts/host/acme/deploy.sh docs/check-lists:orphan"][..],
         ),
     ] {
@@ -1883,19 +1764,19 @@ fn from_v0_13_1_a_host_s_script_the_runner_does_not_find_is_an_orphan() {
     }
 }
 
-/// From v0.13.1 on, `docs/check-lists` reads the hosts' scripts, and one that links outside the
-/// repository, or a host's directory that does, is not decided (Q-12), where the bash would read
-/// what the link names. Before v0.13.1 the rule reads no host's script, and the tree is decided.
-/// Verifies: API-releases-decided-new-hooks-off, Q-12
+/// `docs/check-lists` reads the hosts' scripts, and one that links outside the repository, or a
+/// host's directory that does, is not decided (Q-12), where the bash would read what the link
+/// names.
+/// Verifies: API-releases-from-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
-fn from_v0_13_1_check_lists_does_not_decide_a_host_script_that_links_outside() {
+fn check_lists_does_not_decide_a_host_script_that_links_outside() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
     for (case, link) in [
         ("file", "scripts/host/github/deploy.sh"),
         ("dir", "scripts/host/out"),
     ] {
-        for release in ["v0.13.0", "v0.13.1"] {
+        for release in ["v0.14.2", "unreleased"] {
             let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
             let fixture =
                 Fixture::project(&format!("lists-outside-{case}-{release}"), config, &readme);
@@ -1926,33 +1807,23 @@ fn from_v0_13_1_check_lists_does_not_decide_a_host_script_that_links_outside() {
             let output = fixture.nuc(&["check"]);
             let _ = std::fs::remove_dir_all(&outside);
             let err = stderr(&output);
-            if release == "v0.13.0" {
-                assert_eq!(code(&output), Some(0), "{case} {release}: {err}");
-            } else {
-                assert_eq!(code(&output), Some(2), "{case} {release}: {err}");
-                assert!(
-                    err.contains(&format!("{link}: resolves outside the repository")),
-                    "{case} {release}: {err}"
-                );
-                assert_eq!(stdout(&output), "", "{case} {release}");
-            }
+            assert_eq!(code(&output), Some(2), "{case} {release}: {err}");
+            assert!(
+                err.contains(&format!("{link}: resolves outside the repository")),
+                "{case} {release}: {err}"
+            );
+            assert_eq!(stdout(&output), "", "{case} {release}");
         }
     }
 }
 
-/// From v0.13.1 on, the template-finding issue template after the setup is the GitHub adapter's,
-/// and `docs/template-identity` reports nothing for it; before, it reports `finding`.
-/// Verifies: API-releases-decided-new-hooks-off
+/// The template-finding issue template after the setup is the GitHub adapter's, and
+/// `docs/template-identity` reports nothing for it.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_template_identity_leaves_the_finding_form_to_the_adapter() {
+fn template_identity_leaves_the_finding_form_to_the_adapter() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
-    for (release, want) in [
-        (
-            "v0.13.0",
-            &[".github/ISSUE_TEMPLATE/template-finding.md docs/template-identity:finding"][..],
-        ),
-        ("v0.13.1", &[][..]),
-    ] {
+    for (release, want) in [("v0.14.2", &[][..] as &[&str])] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("identity-form-{release}"), config, &readme);
         for role in ["harness", "toolchain"] {
@@ -1973,21 +1844,15 @@ fn from_v0_13_1_template_identity_leaves_the_finding_form_to_the_adapter() {
     }
 }
 
-/// From v0.13.1 on, while the setup runs, `docs/opens-no-issue` reads no file under `.github/`
-/// and no fixture of a host's subdirectory; before, it reports the first.
-/// Verifies: API-releases-decided-new-hooks-off
+/// While the setup runs, `docs/opens-no-issue` reads no file under `.github/` and no fixture of a
+/// host's subdirectory.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_opens_no_issue_reads_neither_the_adapter_s_files_nor_a_host_s_fixtures() {
+fn opens_no_issue_reads_neither_the_adapter_s_files_nor_a_host_s_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/opens-no-issue\"]\n";
     for (release, want) in [
-        (
-            "v0.13.0",
-            &[
-                ".github/actions/send/action.yml:3 docs/opens-no-issue:cli",
-                "scripts/host/acme/fixtures/cases.txt:1 docs/opens-no-issue:cli",
-            ][..],
-        ),
-        ("v0.13.1", &[][..]),
+        ("v0.14.2", &[][..] as &[&str]),
+        ("unreleased", &[][..] as &[&str]),
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("opens-host-{release}"), config, &readme);
@@ -2080,7 +1945,7 @@ fn a_repository_without_a_text_file_is_not_decided() {
     // The rule reads the release, so the README names one, and only the empty list is refused.
     fixture.write(
         "README.md",
-        "# No text\n\n- **Template release:** v0.11.0\n",
+        "# No text\n\n- **Template release:** v0.14.2\n",
     );
     fixture.write(
         "nuc.toml",
@@ -2232,7 +2097,7 @@ fn a_link_path_that_is_no_utf8_is_not_decided() {
 }
 
 /// A record named by category, its old ADR flipped while its successor is only proposed, which
-/// every release from v0.9.0 on reports. The identifiers are assembled, so that the gate's bash
+/// every release `nuc` decides reports. The identifiers are assembled, so that the gate's bash
 /// checks read no reference here.
 fn named_flipped_early(name: &str, release_line: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-supersessions\"]\n";
@@ -2274,13 +2139,13 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
 
 /// A rule of the record checks every release `nuc` decides alike, by the record named by category
 /// alone.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() {
-    // A tree of v0.11.0, the earliest release nuc decides, a later release, and 'unreleased' are
+    // A tree of v0.14.2, the earliest release nuc decides, a later release, and 'unreleased' are
     // each checked by the record named by category: a numbered ADR is no concern of the rule.
     for (name, line) in [
-        ("release-0.11", "- **Template release:** v0.11.0"),
+        ("release-0.14.2", "- **Template release:** v0.14.2"),
         (
             "release-later",
             "- **Template release:** [v9.0.0](https://example.invalid)",
@@ -2299,10 +2164,11 @@ fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() 
     }
 }
 
-/// `devcontainer/nuc` reads the release, since its check changed at v0.12.0; the record's rules
-/// check every release `nuc` decides alike and read none (API-releases-decided-new-hooks-off §6).
+/// A tree `nuc` cannot place is not decided under a rule that reads no release: one without a
+/// release line, one whose line names none, and one before v0.14.2.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
+fn a_tree_nuc_cannot_place_is_refused() {
     let config = "minimum = \"0.0.0\"\nrules = [\"devcontainer/nuc\"]\n";
     for (name, line, why) in [
         (
@@ -2317,8 +2183,8 @@ fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
         ),
         (
             "release-early",
-            "- **Template release:** v0.10.0",
-            "v0.10.0 is before v0.11.0",
+            "- **Template release:** v0.14.1",
+            "v0.14.1 is before v0.14.2",
         ),
     ] {
         let fixture = Fixture::project(name, config, &format!("# Fixture\n\n{line}\n"));
@@ -2331,7 +2197,7 @@ fn a_rule_that_checks_by_the_release_refuses_a_tree_it_cannot_place() {
 /// A README whose line names no release is not decided whichever rules are turned on, a rule of
 /// the record that reads no release among them, unless `docs/template-release` is on and fails the
 /// run on it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on() {
     for (name, line) in [
@@ -2365,7 +2231,7 @@ fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on()
 /// A README whose line names a tag nuc cannot place, as one past the range of a version, is not
 /// decided whichever rules are turned on, `docs/template-release` alone among them: the rule reads
 /// the tag by its text and does not fail the run on it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
     let tag = "v99999999999999999999.0.0";
@@ -2390,15 +2256,15 @@ fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
     }
 }
 
-/// A tree before v0.11.0 is not decided whichever rules are turned on: with a rule that reads the
-/// release, and with only rules that do not read it.
-/// Verifies: API-releases-decided-new-hooks-off
+/// A tree of v0.14.1 is not decided whichever rules are turned on, a configuration with no rule
+/// that reads the release among them; the same tree at v0.14.2 is decided.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
-fn a_tree_before_v0_11_0_is_refused_whichever_rules_are_turned_on() {
+fn a_tree_before_v0_14_2_is_refused_whichever_rules_are_turned_on() {
     for rules in ["docs/adr-supersessions", "docs/template-release"] {
         let fixture = named_flipped_early(
             &format!("floor-{}", rules.replace('/', "-")),
-            "- **Template release:** v0.10.0",
+            "- **Template release:** v0.14.1",
         );
         fixture.write(
             "nuc.toml",
@@ -2409,13 +2275,19 @@ fn a_tree_before_v0_11_0_is_refused_whichever_rules_are_turned_on() {
         assert_eq!(stdout(&output), "", "{rules}");
         let err = stderr(&output);
         assert!(
-            err.contains("template release v0.10.0 is before v0.11.0, the earliest"),
+            err.contains("template release v0.14.1 is before v0.14.2, the earliest"),
             "{rules}: {err}"
         );
+        fixture.write(
+            "README.md",
+            "# Fixture\n\n- **Template release:** v0.14.2\n",
+        );
+        let output = fixture.nuc(&["check"]);
+        assert_ne!(code(&output), Some(2), "{rules}: {}", stderr(&output));
     }
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_reports_what_every_release_does()
  {
@@ -2431,7 +2303,7 @@ fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_rep
         out.contains("README.md: docs/template-release: no"),
         "{out}"
     );
-    // Every release from v0.11.0 on fails an ADR flipped early, so the finding is kept.
+    // Every release fails an ADR flipped early, so the finding is kept.
     assert!(out.contains("[docs/adr-supersessions:unaccepted]"), "{out}");
 }
 
@@ -2447,7 +2319,7 @@ fn without_a_readme_a_rule_that_checks_by_the_release_is_not_decided() {
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn without_a_readme_no_rule_set_is_decided() {
     for rules in ["docs/template-release", "docs/prose-width"] {
@@ -2464,7 +2336,7 @@ fn without_a_readme_no_rule_set_is_decided() {
     }
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citation_moved() {
     let config =
@@ -2482,7 +2354,7 @@ fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citat
 
 /// Verifies: NUC-releases-are-semver-tags
 #[test]
-fn from_v0_10_0_a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fails() {
+fn a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let line = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
     let moved = |base: &str, now: &str| {
@@ -2493,7 +2365,7 @@ fn from_v0_10_0_a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fai
              [docs/template-release:proposed]\n"
         )
     };
-    for (base, now) in [("v0.11.0", "v0.11.1"), ("v0.11.1", "v0.12.0")] {
+    for (base, now) in [("v0.14.1", "v0.14.2"), ("v0.14.2", "v0.15.0")] {
         let fixture = Fixture::project(&format!("release-moved-{now}"), config, &line(base));
         fixture.write(
             "docs/adr/NUC-releases-are-semver-tags.md",
@@ -2518,7 +2390,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let line = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
     let moved = |name: &str| {
-        let fixture = Fixture::project(name, config, &line("v0.11.0"));
+        let fixture = Fixture::project(name, config, &line("v0.14.1"));
         fixture.write(
             "docs/adr/NUC-releases-are-semver-tags.md",
             "# NUC-releases-are-semver-tags: x\n\n- **Status:** 🟡 proposed\n",
@@ -2529,7 +2401,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let remote = moved("release-base-origin");
     remote.commit("base");
     remote.git(&["switch", "-q", "-c", "work"]);
-    remote.write("README.md", &line("v0.11.1"));
+    remote.write("README.md", &line("v0.14.2"));
     remote.commit("move");
     remote.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     let output = remote.nuc(&["check"]);
@@ -2538,7 +2410,7 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     let alone = moved("release-base-none");
     alone.commit("base");
     alone.git(&["branch", "-q", "-m", "other"]);
-    alone.write("README.md", &line("v0.11.1"));
+    alone.write("README.md", &line("v0.14.2"));
     let output = alone.nuc(&["check"]);
     assert_eq!(stdout(&output), "", "{}", stderr(&output));
     // A merge base without README.md names no release.
@@ -2546,10 +2418,10 @@ fn the_merge_base_is_taken_with_origin_main_first_and_a_base_without_readme_coun
     std::fs::remove_file(bare.root().join("README.md")).expect("removed");
     bare.commit("base");
     bare.git(&["switch", "-q", "-c", "work"]);
-    bare.write("README.md", &line("v0.11.1"));
+    bare.write("README.md", &line("v0.14.2"));
     let output = bare.nuc(&["check"]);
     assert!(
-        stdout(&output).contains("moves the Template release line from none to v0.11.1"),
+        stdout(&output).contains("moves the Template release line from none to v0.14.2"),
         "{}",
         stdout(&output)
     );
@@ -2666,24 +2538,18 @@ fn only(name: &str, rule: &str, readme: &str) -> Fixture {
 const LISTS_GUIDE: &str =
     "# Contributing\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
 
+/// `docs/check-lists` reads the scripts as `find -type f` lists them: a hidden one counts, a
+/// symbolic link does not.
 #[test]
 fn the_check_lists_are_read_as_the_bash_globs_and_find_list_them() {
     let fixture = only("lists", "docs/check-lists", README);
     fixture.write("CONTRIBUTING.md", LISTS_GUIDE);
-    fixture.write(
-        ".github/workflows/checks.yml",
-        "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
-    );
     fixture.write(
         "scripts/check-all.sh",
         "run \"Docs\" scripts/check-docs.sh\n",
     );
     fixture.write("scripts/check-docs.sh", "true\n");
     fixture.write("scripts/.dot.sh", "true\n");
-    let inline = "jobs:\n  publish:\n    steps:\n      - run: make\n";
-    fixture.write(".github/workflows/a.yaml", inline);
-    fixture.write(".github/workflows/b.yml", inline);
-    fixture.write(".github/workflows/.hidden.yml", inline);
     #[cfg(unix)]
     std::os::unix::fs::symlink("check-docs.sh", fixture.root().join("scripts/link.sh"))
         .expect("linked");
@@ -2691,9 +2557,9 @@ fn the_check_lists_are_read_as_the_bash_globs_and_find_list_them() {
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            ".github/workflows/b.yml: docs/check-lists: job 'publish' runs no script under scripts/ — the local gate cannot run what it does [docs/check-lists:inline]",
-            ".github/workflows/a.yaml: docs/check-lists: job 'publish' runs no script under scripts/ — the local gate cannot run what it does [docs/check-lists:inline]",
-            "scripts/.dot.sh: docs/check-lists: no workflow and not scripts/check-all.sh runs it — add it to both lists, or name it on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]",
+            "scripts/.dot.sh: docs/check-lists: scripts/check-all.sh does not run it — add a \
+             'run' line, or name it on an '# On instruction:' line of scripts/check-all.sh \
+             [docs/check-lists:orphan]",
         ],
         "{}",
         stderr(&output)
@@ -2782,17 +2648,17 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
     );
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn the_lists_stand_in_the_contributing_guide() {
     let fixture = Fixture::project(
         "guide-0.7",
-        "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\", \"docs/project-layout\"]\n",
+        "minimum = \"0.0.0\"\nrules = [\"github/check-lists\", \"docs/project-layout\"]\n",
         README,
     );
     fixture.write(
         ".github/workflows/checks.yml",
-        "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-docs.sh\n",
+        "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n",
     );
     fixture.write(
         "scripts/check-all.sh",
@@ -2803,8 +2669,8 @@ fn the_lists_stand_in_the_contributing_guide() {
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            "CONTRIBUTING.md: docs/check-lists: not found — the check lists cannot be compared [docs/check-lists:absent]",
             "CONTRIBUTING.md: docs/project-layout: not found — the Project Layout block cannot be checked [docs/project-layout:absent]",
+            "CONTRIBUTING.md: github/check-lists: not found — the check lists cannot be compared [github/check-lists:absent]",
         ],
         "{}",
         stderr(&output)
@@ -2817,15 +2683,15 @@ fn the_lists_stand_in_the_contributing_guide() {
     assert_eq!(
         stdout(&output).lines().collect::<Vec<_>>(),
         [
-            "CONTRIBUTING.md: docs/check-lists: required check 'lint' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports [docs/check-lists:unreported]",
             "CONTRIBUTING.md: docs/project-layout: Project Layout lists 'gone/', which is not a directory of this repository [docs/project-layout:notdir]",
+            "CONTRIBUTING.md: github/check-lists: required check 'lint' is not a job of .github/workflows/checks.yml — a ruleset would wait for a check that never reports [github/check-lists:unreported]",
         ],
         "{}",
         stderr(&output)
     );
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     let fixture = layout("guide-unread", &format!("{LAYOUT_GUIDE}```\n"));
@@ -2843,10 +2709,9 @@ fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     );
 }
 
-/// On a README without a release line, with the release rule on, `docs/check-lists` reports the
-/// findings every release it knows reports alike: a runner without a `run` line, but no script it
-/// does not run, which v0.12.2 and v0.13.1 word anew.
-/// Verifies: API-releases-decided-new-hooks-off
+/// On a README without a release line, with the release rule on, `docs/check-lists`, which reads
+/// no release, reports its findings: a runner without a `run` line, and a script it does not run.
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
     let release = "README.md: docs/template-release: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (NUC-releases-are-semver-tags §4) [docs/template-release:line]";
@@ -2862,7 +2727,10 @@ fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
         (
             "lists-unplaced-orphan",
             "run \"Docs\" scripts/check-docs.sh\n",
-            vec![release],
+            vec![
+                "scripts/extra.sh: docs/check-lists: scripts/check-all.sh does not run it — add a 'run' line, or name it on an '# On instruction:' line of scripts/check-all.sh [docs/check-lists:orphan]",
+                release,
+            ],
         ),
     ] {
         let fixture = Fixture::project(
@@ -2967,7 +2835,7 @@ fn a_record_directory_outside_the_repository_is_not_listed() {
     );
 }
 
-/// Verifies: API-releases-decided-new-hooks-off
+/// Verifies: API-releases-from-v0-14-2
 #[test]
 fn the_identity_is_checked_once_the_setup_file_is_gone() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -3007,11 +2875,11 @@ fn an_adr_holding_the_unit_separator_is_not_decided() {
 }
 
 /// A badge of a repository whose name begins with the template's is the project's own.
-/// Verifies: API-releases-decided-new-hooks-off G-1
+/// Verifies: API-releases-from-v0-14-2 G-1
 #[test]
 fn a_derived_badge_named_after_the_template_is_the_project_s_own() {
     let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";
-    let readme = format!("# Fixture\n\n{badge}\n\n- **Template release:** v0.11.0\n");
+    let readme = format!("# Fixture\n\n{badge}\n\n- **Template release:** v0.14.2\n");
     let fixture = only("identity-badge", "docs/template-identity", &readme);
     let output = fixture.nuc(&["check"]);
     assert!(
@@ -3210,7 +3078,7 @@ fn the_criteria_rule_is_explained() {
 #[test]
 fn a_sensor_without_its_self_test_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
-    for (release, one) in [("v0.11.0", "runs after one"), ("unreleased", "has one")] {
+    for (release, one) in [("v0.14.2", "has one"), ("unreleased", "has one")] {
         let expected = format!(
             "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
              scripts/test-sensor-a.sh — each sensor {one} that cites NUC-checks-are-bash \
@@ -3262,13 +3130,13 @@ fn citations_are_read_from_the_files_the_bash_reads_them_from() {
 }
 
 /// A marker that ends in a comma, its identifiers continued on the next comment line, fails as
-/// split from v0.13.0 on, before what its line cites; before, only what it cites is read.
-/// Verifies: NUC-decisions-cite-tests, API-releases-decided-new-hooks-off
+/// split, before what its line cites.
+/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_0_a_marker_split_over_two_lines_fails() {
+fn a_marker_split_over_two_lines_fails() {
     for (release, want) in [
         (
-            "v0.13.0",
+            "v0.14.2",
             &[
                 "tests/t.sh:2 traceability/citations:split",
                 "tests/t.sh:2 traceability/citations:criterion",
@@ -3280,10 +3148,6 @@ fn from_v0_13_0_a_marker_split_over_two_lines_fails() {
                 "tests/t.sh:2 traceability/citations:split",
                 "tests/t.sh:2 traceability/citations:criterion",
             ][..],
-        ),
-        (
-            "v0.12.3",
-            &["tests/t.sh:2 traceability/citations:criterion"][..],
         ),
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
@@ -3305,22 +3169,20 @@ fn from_v0_13_0_a_marker_split_over_two_lines_fails() {
 }
 
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
-/// reading of it counts: on the line after a split marker from v0.13.0 on, where the bash under
-/// C.UTF-8 reports `split`, and on a marker's line on every release.
-/// Verifies: NUC-decisions-cite-tests, API-releases-decided-new-hooks-off
+/// reading of it counts: on the line after a split marker, where the bash under C.UTF-8 reports
+/// `split`, and on a marker's line.
+/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
 #[test]
 fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
     for (release, text, want) in [
         (
-            "v0.13.0",
+            "split",
             format!("{}#\u{3000}Q-1\n", mark("G-1,")),
             Some("tests/t.sh:2: "),
         ),
-        ("v0.12.3", format!("{}#\u{3000}Q-1\n", mark("G-1,")), None),
-        ("v0.12.3", mark("G-1\u{3000}Q-1"), Some("tests/t.sh:1: ")),
+        ("line", mark("G-1\u{3000}Q-1"), Some("tests/t.sh:1: ")),
     ] {
-        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
-        let fixture = Fixture::project(&format!("utf8-space-{release}"), CITATIONS, &readme);
+        let fixture = Fixture::project(&format!("utf8-space-{release}"), CITATIONS, README);
         fixture
             .write(
                 "docs/SPECIFICATION.md",
@@ -3342,24 +3204,23 @@ fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
     }
 }
 
-/// From v0.13.0 on, `and` joins the identifiers of a marker, and each counts as cited: the
-/// criteria it names are no pending work, and one that names nothing fails. Before, the marker
-/// ends at `and`.
-/// Verifies: NUC-decisions-cite-tests, API-releases-decided-new-hooks-off
+/// `and` joins the identifiers of a marker, and each counts as cited: the criteria it names are no
+/// pending work, and one that names nothing fails.
+/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_0_and_joins_the_identifiers_of_a_marker() {
+fn and_joins_the_identifiers_of_a_marker() {
     let config =
         "minimum = \"0.0.0\"\nrules = [\"traceability/citations\", \"traceability/coverage\"]\n";
     for (release, want, note) in [
         (
-            "v0.13.0",
+            "v0.14.2",
             &["tests/t.txt:1 traceability/citations:criterion"][..],
             "nuc check: 1 finding(s).\n",
         ),
         (
-            "v0.12.3",
-            &[][..],
-            "nuc check passed (2 rules); 1 criteria without a test: Q-1.\n",
+            "unreleased",
+            &["tests/t.txt:1 traceability/citations:criterion"][..],
+            "nuc check: 1 finding(s).\n",
         ),
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
@@ -3382,18 +3243,21 @@ fn from_v0_13_0_and_joins_the_identifiers_of_a_marker() {
     }
 }
 
-/// From v0.13.1 on, a sensor of a host's subdirectory needs its self-test beside it, and a script
-/// below that subdirectory is no sensor; before, neither is held.
-/// Verifies: NUC-checks-are-bash, API-releases-decided-new-hooks-off
+/// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
+/// subdirectory is no sensor.
+/// Verifies: NUC-checks-are-bash, API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_a_host_s_sensor_needs_its_self_test_beside_it() {
+fn a_host_s_sensor_needs_its_self_test_beside_it() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
     for (release, want) in [
         (
-            "v0.13.1",
+            "v0.14.2",
             &["scripts/host/github/sensor-x.sh traceability/sensor-tests:absent"][..],
         ),
-        ("v0.13.0", &[][..]),
+        (
+            "unreleased",
+            &["scripts/host/github/sensor-x.sh traceability/sensor-tests:absent"][..],
+        ),
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("host-sensor-{release}"), config, &readme);
@@ -3418,18 +3282,21 @@ fn from_v0_13_1_a_host_s_sensor_needs_its_self_test_beside_it() {
     }
 }
 
-/// From v0.13.1 on, a script of a host's subdirectory tracked without the executable bit fails,
-/// and a file under its `fixtures/` is not held; before, neither is.
-/// Verifies: NUC-checks-are-bash, API-releases-decided-new-hooks-off
+/// A script of a host's subdirectory tracked without the executable bit fails, and a file under
+/// its `fixtures/` is not held.
+/// Verifies: NUC-checks-are-bash, API-releases-from-v0-14-2
 #[test]
-fn from_v0_13_1_shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
+fn shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
     for (release, want) in [
         (
-            "v0.13.1",
+            "v0.14.2",
             &["scripts/host/github/check-x.sh shell/mode:exec"][..],
         ),
-        ("v0.13.0", &[][..]),
+        (
+            "unreleased",
+            &["scripts/host/github/check-x.sh shell/mode:exec"][..],
+        ),
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("host-mode-{release}"), config, &readme);
@@ -3558,7 +3425,7 @@ const HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// A project of template release v0.12.0 with `hooks/pin` and `hooks/toml` on: five hooks of its
+/// A project of template release v0.14.2 with `hooks/pin` and `hooks/toml` on: five hooks of its
 /// own, a blob list of the release `v<release>` that pins each by the blob git computes and names
 /// two `hook/` rules, and a `nuc.toml` of that minimum that names both, committed.
 fn pinned_hooks(name: &str, release: &str) -> Fixture {
@@ -3569,7 +3436,7 @@ fn pinned_hooks(name: &str, release: &str) -> Fixture {
     let fixture = Fixture::project(
         name,
         &config,
-        "# Fixture\n\n- **Template release:** v0.12.0\n",
+        "# Fixture\n\n- **Template release:** v0.14.2\n",
     );
     let mut list = format!("# The pin\nrelease v{release}\n");
     for hook in HOOKS {
@@ -3593,7 +3460,7 @@ fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(String) -> String) {
 
 /// Verifies: NUC-hooks-run-nuc
 #[test]
-fn the_hooks_their_blob_list_and_nuc_toml_pass_and_a_tree_before_v0_12_0_is_not_held() {
+fn the_hooks_their_blob_list_and_nuc_toml_pass() {
     // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml
     let fixture = pinned_hooks("hooks-pass", "0.2.2");
     let output = fixture.nuc(&["check"]);
@@ -3606,12 +3473,6 @@ fn the_hooks_their_blob_list_and_nuc_toml_pass_and_a_tree_before_v0_12_0_is_not_
     );
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stdout(&output));
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.11.1\n",
-    );
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
 }
 
 /// A change a case makes to the fixture.
@@ -3992,25 +3853,20 @@ const DEVCONTAINER_RULES: &str = "minimum = \"0.0.0\"\nrules = [\"devcontainer/d
                                   \"devcontainer/settings\", \"devcontainer/mount-path\", \
                                   \"devcontainer/nuc\", \"devcontainer/git-settings\"]\n";
 
-/// A project of the release with the rules of the Dev Container on and no `.devcontainer/` and
-/// no `.vscode/`.
-fn devcontainer(name: &str, release: &str) -> Fixture {
-    Fixture::project(
-        name,
-        DEVCONTAINER_RULES,
-        &format!("# Fixture\n\n- **Template release:** {release}\n"),
-    )
+/// A project with the rules of the Dev Container on and no `.devcontainer/` and no `.vscode/`.
+fn devcontainer(name: &str) -> Fixture {
+    Fixture::project(name, DEVCONTAINER_RULES, README)
 }
 
 /// Verifies: NUC-container-hides-host-daemon
 #[test]
 fn a_tree_without_a_dev_container_is_bound_by_nothing() {
     // check-devcontainer.txt: a project without a Dev Container or VS Code settings
-    let output = devcontainer("devcontainer-unbound", "v0.12.0").nuc(&["check"]);
+    let output = devcontainer("devcontainer-unbound").nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
     assert!(stderr(&output).contains("nuc check passed (7 rules)"));
-    // Unpinned settings without .devcontainer/ bind nothing on any release nuc decides.
-    let fixture = devcontainer("devcontainer-settings-unbound", "v0.11.0");
+    // Unpinned settings without .devcontainer/ bind nothing.
+    let fixture = devcontainer("devcontainer-settings-unbound");
     fixture.write(
         ".vscode/settings.json",
         "{ \"remote.extensionKind\": { \"ms-azuretools.vscode-containers\": [\"workspace\"] } }\n",
@@ -4022,7 +3878,7 @@ fn a_tree_without_a_dev_container_is_bound_by_nothing() {
 /// Verifies: NUC-container-hides-host-daemon NUC-hooks-run-nuc
 #[test]
 fn a_dev_container_without_its_lock_and_the_nuc_feature_fails_as_each_rule() {
-    let fixture = devcontainer("devcontainer-found", "v0.12.0");
+    let fixture = devcontainer("devcontainer-found");
     fixture.write(
         ".devcontainer/devcontainer.json",
         "{\n  // \"mounts\": [\"/var/run/docker.sock\"]\n  \"features\": {\n    \
@@ -4048,23 +3904,12 @@ fn a_dev_container_without_its_lock_and_the_nuc_feature_fails_as_each_rule() {
         ],
         "{found}"
     );
-    // The same tree checked as v0.11.1 has no check of the nuc Feature.
-    fixture.write(
-        "README.md",
-        "# Fixture\n\n- **Template release:** v0.11.1\n",
-    );
-    let output = fixture.nuc(&["check"]);
-    assert!(
-        !stdout(&output).contains("devcontainer/nuc"),
-        "{}",
-        stdout(&output)
-    );
 }
 
 /// Verifies: Q-1
 #[test]
 fn a_dev_container_file_with_a_nul_byte_is_not_decided() {
-    let fixture = devcontainer("devcontainer-nul", "v0.12.0");
+    let fixture = devcontainer("devcontainer-nul");
     fixture.write(".devcontainer/devcontainer.json", "{\n\0}\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
@@ -4080,7 +3925,7 @@ fn a_dev_container_file_with_a_nul_byte_is_not_decided() {
 #[test]
 fn vs_code_settings_that_link_outside_the_repository_are_not_decided() {
     let (_probe, up) = outside("devcontainer-outside-probe", "settings.json", "{}\n");
-    let fixture = devcontainer("devcontainer-outside", "v0.12.0");
+    let fixture = devcontainer("devcontainer-outside");
     std::fs::create_dir_all(fixture.root().join(".vscode")).expect("created");
     // The link stands one directory below the root, so its target climbs one more.
     std::os::unix::fs::symlink(

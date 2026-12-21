@@ -1,6 +1,6 @@
 # API-releases-from-v0-14-2: A project's `nuc.toml` names the minimum `nuc` and the rules turned on, the template release ships both, each rule checks the tree as the bash check of the release its README names from v0.14.2 on, `nuc` refuses an earlier release, and the hooks run on defaults without it, a `hook/` rule added later off until `nuc.toml` lists it
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the format of `nuc.toml`, how `nuc` loads it and the README's `Template release` line, every rule's default state, every rule whose bash check differs between template releases, the earliest release `nuc check`, `nuc sense`, `nuc branch`, and `nuc hook` decide, the trees `tests/parity/corpus.toml` pins for each such release, and how `nuc hook` reads both
@@ -229,9 +229,10 @@ Others, in `tests/hooks.rs`, must run `nuc hook` and check each of the following
   refuses;
 - with a `nuc.toml` listing no `hook/` rule, it exits 0;
 - with an unreadable `nuc.toml`, a higher minimum, and an unknown rule ID, it exits 2;
-- with a release before v0.14.2, it decides as v0.14.2;
-- with `hook/push-fixups` on, it exits 2 on a README it cannot read, and with the rule off, the same
-  README changes nothing.
+- with a release before v0.14.2, it decides as on v0.14.2: `hook/push-fixups` refuses a fixup on a
+  tree of v0.12.3 as on one of v0.14.2;
+- with `hook/push-fixups` on, a README it cannot read changes nothing, since no `hook/` rule reads
+  the README ([API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md)).
 
 The tests of the rules that read the release, and those of `tests/check.rs` and
 `tests/releases.rs`, must cite this ADR with a `Verifies:` marker. They check the following:

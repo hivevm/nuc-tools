@@ -1,5 +1,5 @@
-//! The blob list of the git hooks, `.githooks/nuc.blobs`, as the template reads it from release
-//! v0.12.0 on (NUC-hooks-run-nuc §2): `pinned_files` of its `scripts/lib/pin.sh`, which every check
+//! The blob list of the git hooks, `.githooks/nuc.blobs`, as the template reads it
+//! (NUC-hooks-run-nuc §2): `pinned_files` of its `scripts/lib/pin.sh`, which every check
 //! that skips the pinned files calls, and the reading of `scripts/check-hooks.sh`, which the rules
 //! `hooks/pin` and `hooks/toml` share here, beside them, so that no rule module calls another.
 

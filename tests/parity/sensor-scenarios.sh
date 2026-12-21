@@ -794,9 +794,9 @@ rb_main() {
 
 # rb_branch <dir> — on the branch, linearly: the text of both ADRs with five other paths; their
 # Status and Date lines with code; the index with code; ADRs whose names git quotes or awk splits,
-# with paths git quotes; an ADR's text alone; and a fix. The hand-offs name the head in the ways a
-# line may, an earlier commit with a comma after it, and what binds nothing, a tag at the head named
-# like a hash, which git prefers to the object, among it.
+# with paths git quotes; an ADR's text alone; and a fix. A hand-off under notes/ names the head,
+# for the rows that pass `--hand-off`, which nuc and the bash refuse alike, and a tag at the head is
+# named like a hash.
 rb_branch() {
   local d="$1" i head
   rb_main "$d"
@@ -825,16 +825,7 @@ rb_branch() {
   rb_commit "$d" "fix after review"
   head="$(sp_git "$d" rev-parse --short HEAD)"
   rb_note "$d" at-head.md "## Review\n\n- Reviewed at: \`$head\` (the head)"
-  rb_note "$d" earlier.md "* Reviewed at: $(sp_git "$d" rev-parse HEAD~2), before the fixes"
-  rb_note "$d" upper.md "Reviewed at: $(sp_git "$d" rev-parse HEAD | cut -c1-12 | tr a-f A-F)"
-  rb_note "$d" crlf.md "Summary.\r\n\r\nReviewed at:\t$head\r"
-  rb_note "$d" name.md "Reviewed at: work"
-  rb_note "$d" base.md "Reviewed at: $(sp_git "$d" rev-parse --short base)"
-  rb_note "$d" none.md "No review line.\nReviewed at:\nReviewed at: \`\`"
-  rb_note "$d" bogus.md "Reviewed at: 0123456789abc"
-  rb_note "$d" first.md "- Reviewed at: HEAD\n- Reviewed at: $head"
   sp_git "$d" tag abcdef0
-  rb_note "$d" ref.md "Reviewed at: abcdef0"
 }
 
 # rb_merges <dir> — on the branch: a topic merged with a review at its tip, one reviewed before its
@@ -866,9 +857,6 @@ rb_merges() {
   change "$d" main.txt seven
   sp_git "$d" switch -q work
   sp_git "$d" merge -q --no-ff -m "Merge branch 'main' into work" main
-  rb_note "$d" at-head.md "Reviewed at: $(sp_git "$d" rev-parse --short HEAD)"
-  rb_note "$d" earlier.md "Reviewed at: $(sp_git "$d" rev-parse --short HEAD~2)"
-  rb_note "$d" none.md "No review line."
 }
 
 # A history apart from main, its root commit the text of an ADR with code and the README, whose
@@ -881,44 +869,12 @@ rb_orphan() {
   printf 'x\n' > "$1/apart.py"
   rb_commit "$1" "apart"
   change "$1" apart.py more
-  rb_note "$1" root.md "Reviewed at: $(sp_git "$1" rev-parse --short HEAD~1)"
-  rb_note "$1" fold.md "- Reviewed at: $(sp_git "$1" rev-parse HEAD)\n- Folded from: \
-$(sp_git "$1" rev-parse HEAD), tree $(sp_git "$1" rev-parse 'HEAD^{tree}'), base \
-$(sp_git "$1" rev-parse main)"
-  rb_note "$1" lost.md "- Reviewed at: $(sp_git "$1" rev-parse HEAD)\n- Folded from: \
-abcdef0, tree $(sp_git "$1" rev-parse 'HEAD^{tree}'), base $(sp_git "$1" rev-parse main)"
 }
 
-# rb_fold <dir> — on the branch, a commit and its fixup folded into one commit of the same tree on
-# the same base. The hand-offs name the fold on 'Folded from:': as a list item and at the left
-# margin; with the base's tree; with a base of main's history it does not stand on, the folded head
-# found or not; without tree and base; and with a tree and a folded head no clone holds.
-rb_fold() {
-  local d="$1" folded tree base head other
-  rb_main "$d"
-  change "$d" src/a.py work
-  change "$d" src/a.py "fixup! work"
-  folded="$(sp_git "$d" rev-parse HEAD)" tree="$(sp_git "$d" rev-parse 'HEAD^{tree}')"
-  base="$(sp_git "$d" rev-parse base)" other="$(sp_git "$d" rev-parse 'base^{tree}')"
-  sp_git "$d" reset -q --soft base
-  sp_git "$d" commit -q -m work
-  head="$(sp_git "$d" rev-parse --short HEAD)"
-  rb_note "$d" kept.md "- Reviewed at: $head\n- Folded from: \`$folded\`, tree $tree, base ${base:0:9}"
-  rb_note "$d" margin.md "Folded from: $folded, tree $tree, base $base\nReviewed at: $head"
-  rb_note "$d" tree.md "- Reviewed at: $head\n- Folded from: abcdef0, tree $other, base $base"
-  rb_note "$d" own-tree.md "- Reviewed at: $head\n- Folded from: ${folded:0:7}, tree $other, base $base"
-  rb_note "$d" base.md "- Reviewed at: $head\n- Folded from: abcdef0, tree $tree, base $head"
-  rb_note "$d" own-base.md "- Reviewed at: $head\n- Folded from: $folded, tree $tree, base $folded"
-  rb_note "$d" bare.md "- Reviewed at: $head\n- Folded from: $folded"
-  rb_note "$d" lost.md "- Reviewed at: $head\n- Folded from: abcdef0123, tree 1234567890abcdef, base $base"
-}
-
-# rb_fields <dir> — on the branch, one commit; a pull request template with a comment, a field in
-# bold, and a heading of the project's own; hand-offs whose 'Reviewed at:' continues prose, stands
-# in a comment or a fence, or follows a field at the left margin, and one whose inline code quotes
-# a comment's opener.
+# rb_fields <dir> — on the branch, one commit, and a pull request template with a comment, a field
+# in bold, and a heading of the project's own, which neither side reads.
 rb_fields() {
-  local d="$1" head
+  local d="$1"
   rb_main "$d"
   mkdir -p "$d/.github"
   printf '%s\n' '<!-- The hand-off.' '- Hidden: inside -->' '' '## Summary' '' '- Tests:' \
@@ -926,12 +882,6 @@ rb_fields() {
     '- **Bold:**' '' '## Review' '' '- Reviewed at:' > "$d/.github/PULL_REQUEST_TEMPLATE.md"
   printf '.github/\n' >> "$d/.git/info/exclude"
   change "$d" src/a.py work
-  head="$(sp_git "$d" rev-parse --short HEAD)"
-  rb_note "$d" prose.md "## Review\n\nA sentence that wraps\nReviewed at: $head by accident."
-  rb_note "$d" comment.md "## Summary\n\n- Tests: none\n<!--\n- Demo: none\n-->\n- Reviewed at: $head"
-  rb_note "$d" fence.md "\`\`\`\n- Reviewed at: $head\n\`\`\`"
-  rb_note "$d" trailer.md "## Summary\n\nTests: none\nReviewed at: $head\n\n## Doubts\n\n- **Bold:** x\n## Review"
-  rb_note "$d" code.md "## Summary\n\nQuote \`<!--\` here.\n\n- Tests: x\n- Demo: y\n\n## Doubts\n\n- **Bold:** z\n\n## Review\n\n- Reviewed at: $head"
 }
 
 # rb_handoff <dir> <message> <trailer>... — an empty commit at the head, a hand-off commit where
@@ -1089,8 +1039,8 @@ rb_correction() {
   rb_commit "$d" "no template"
 }
 
-# The branch at main, with a hand-off.
-rb_none() { rb_main "$1"; rb_note "$1" h.md "Reviewed at: work"; }
+# The branch at main.
+rb_none() { rb_main "$1"; }
 
 # A history without a main: nothing to compare.
 rb_no_main() { rb_none "$1"; sp_git "$1" branch -q -m main trunk; }

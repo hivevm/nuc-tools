@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The edits the gate scenarios make (API-gate-reads-closed-runner-forms §11), sourced by
+# The edits the gate scenarios make (API-gate-forms-v0-14-2 §11), sourced by
 # scripts/lib/gate-parity.sh, one function per row of tests/parity/gates.tsv. Each gets the
 # checkout of a fixture of a template tree: the tree's files, its scripts stubbed but those nuc
 # gate runs in-process and the libraries, committed on main at a fixed date. GATE_TREE names the
@@ -108,16 +108,9 @@ gate_docs_script_changed_on_branch() {
 
 # The stub of each self-test nuc gate runs as bash fails, those of the scripts it runs in-process,
 # and of the scripts nuc gate and nuc branch port, left as they pass: a nuc gate that left one of
-# the failing ones to CI differs. Up to v0.13.0, nuc gate runs the work-measures and release-notes
-# sensors as bash, whose bash asks the host there.
-gate_bash_self_tests_fail() {
-  gp_self_tests_fail "$1" scripts/test-sensor-repo-settings.sh \
-    scripts/test-sensor-work-measures.sh scripts/test-sensor-release-notes.sh
-}
-
-# The same, from v0.13.1 on, where the self-test of the repository settings sensor lies in the
+# the failing ones to CI differs. The self-test of the repository settings sensor lies in the
 # GitHub adapter, scripts/host/github/, and the host loop runs it; nuc gate runs the work-measures
-# and release-notes sensors in-process there.
+# and release-notes sensors in-process.
 gate_bash_self_tests_fail_host() {
   gp_self_tests_fail "$1" scripts/host/github/test-sensor-repo-settings.sh
 }
@@ -133,7 +126,7 @@ gp_self_tests_fail() {
   done
 }
 
-# The scenarios of the host loop, from v0.13.1 on (API-gate-reads-closed-runner-forms §3): its
+# The scenarios of the host loop (API-gate-forms-v0-14-2 §3): its
 # scripts are those of the GitHub adapter, scripts/host/github/, each stubbed but those nuc gate
 # runs in-process, and labelled '<host>: <name>.sh'.
 
