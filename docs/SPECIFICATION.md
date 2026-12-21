@@ -41,9 +41,10 @@ calls it lists, and the checks behave the same on Linux, macOS, and Windows with
 ## Strategy
 
 Port the bash scripts one by one, each proved by a parity harness against the bash of the
-matching template release, on the template and on derived repositories; the bash stays in the
-template until `nuc` reaches parity with it; the hooks switch check by check, through `nuc gate`,
-as each reaches parity.
+matching template release, on the template and on derived repositories; the bash
+scripts stay in the template until `nuc` reaches parity with them, but for the shell lint, which
+leaves with them and which a project declares itself; the hooks switch check by check, through
+`nuc gate`, as each reaches parity.
 
 ## Goals / Success Criteria
 
@@ -61,7 +62,9 @@ Only a normalization renumbers them
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
    which refuses or passes exactly as the bash hook of that release does, and as that of v0.14.2
    on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
-   `nuc.toml` lists it, as its ADR decides.
+   `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and without a runner, a hook
+   runs its check through `nuc gate`, unless the README names a release that `nuc` knows to ship a
+   runner.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -88,10 +91,11 @@ Only a normalization renumbers them
     tree, the remote's refs, and the standard output as the template's script of the release the
     project carries leaves them on the same repository and remote, runs no hook of the repository
     it runs in, and stops with exit 2 where it cannot decide.
-11. **G-11** — When a user or a shim runs `nuc gate`, it runs the list of the runner the tree
-    carries, and passes or fails on it as that runner does on the same tree, a self-test it leaves
-    to CI aside; it runs the checks `nuc.toml` declares too, and fails where one of them fails; and
-    it stops with exit 2 where it cannot decide.
+11. **G-11** — When a user, a shim, or a CI job runs `nuc gate`, it runs the list of the runner the
+    tree carries, and passes or fails on it as that runner does on the same tree, a self-test it
+    leaves to CI aside; where the template release the tree carries ships no runner, it runs the
+    list `nuc` carries for that release; it runs the checks `nuc.toml` declares too, and fails where
+    one of them fails; and it stops with exit 2 where it cannot decide.
 
 ## Quality Goals
 
@@ -110,7 +114,8 @@ from the threats below.
   release each repository carries, on the template and on every repository of the corpus, for
   every ported check, hook, and script, except an exit of a sensor that an accepted ADR lists with
   its cause, and a self-test `nuc gate` leaves to CI, which agrees where the runner's run of it
-  passes.
+  passes. A release that ships no bash is held to the last release that did, but where a later
+  release changes a check.
 - **Q-3** — Supply chain: every release artifact carries a SHA-256 checksum and a
   build-provenance attestation that `gh attestation verify` accepts; a rebuild of the tag in CI
   yields the published checksum for each target; `cargo deny check` and `cargo audit` pass on
@@ -128,14 +133,15 @@ from the threats below.
   `nuc.toml` and template release; a new check ships off, and only a template release turns it
   on.
 - **Q-7** — No execution of repository content: fixtures carrying content that would run if
-  interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks
-  of the remote that `nuc branch claim` pushes to, which run as they run for the script's push
-  (API-branch-commands-keep-remote-hooks). `nuc gate` executes only the scripts of the runner's
-  list and of its host loop that it does not run in-process, and the checks `nuc.toml` declares,
-  each spawned directly and never through a shell. A fixture leaves the canary uncreated and shows
-  a non-zero exit where a declared check names its program by a path, or as a `.bat` or `.cmd` on
-  Windows, or carries an argument a shell would read. Where an empty or relative entry of the
-  `PATH` holds a program of the declared name that would write it, the canary stays uncreated.
+  interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks of
+  the remote that `nuc branch claim` pushes to, which run as they run for the script's push
+  (API-branch-commands-keep-remote-hooks). `nuc gate` executes only the scripts of the runner's list
+  and of its host loop that it does not run in-process, none where the release ships no runner, and
+  the checks `nuc.toml` declares, each spawned directly and never through a shell. A fixture leaves
+  the canary uncreated and shows a non-zero exit where a declared check names its program by a path,
+  or as a `.bat` or `.cmd` on Windows, or carries an argument a shell would read. Where an empty or
+  relative entry of the `PATH` holds a program of the declared name that would write it, the canary
+  stays uncreated.
 - **Q-8** — Writes stay inside: across the test suite, no file outside the repository and its
   git directory is created or changed, but for the refs and objects the push of
   `nuc branch claim` hands the remote it names. `nuc gate` writes only its lock, inside the git
@@ -196,10 +202,11 @@ rediscovered as a rejected alternative in an ADR.
   GitHub Actions.
 - **Consumer:** the NUC template (`hivevm/nuc`) and the projects derived from it, coupled to
   `nuc` by a minimum version in their `nuc.toml`.
-- **Migration:** the bash scripts stay in the template until `nuc` reaches parity with them.
-  The hooks switch check by check: a check `nuc` ports runs in-process where `nuc.toml` turns on
-  its rules for the release the project carries, the rest as bash, and the self-test of a check
-  that runs in-process in CI alone.
+- **Migration:** the bash scripts stay in the template until `nuc` reaches parity with them, but for
+  the shell lint, which leaves with them and which a project declares itself. The hooks switch check
+  by check: a check `nuc` ports runs in-process where `nuc.toml` turns on its rules for the release
+  the project carries, the rest as bash, or not at all where the release ships no runner, and the
+  self-test of a check that runs in-process in CI alone.
 - **Team:** one maintainer; agents work the tickets, and the maintainer reviews and decides.
 
 ## Threats & Forbidden Actions
@@ -218,8 +225,9 @@ exist for an agent. One a test can decide is restated as a `Q-n`, so that it is 
     artifact.
   - *Repository content:* ADR files, Markdown, YAML, and `nuc.toml` are untrusted input, since
     they may come from a fork's pull request. The boundary is every parser of `nuc`. What
-    `nuc gate` executes is trusted as the hooks of the checkout are: it runs only where a user or
-    a shim calls it, on the contributor's checkout, never in CI as the gate of a change.
+    `nuc gate` executes is trusted as the hooks of the checkout are: it runs only where a user,
+    a shim, or a job of CI calls it, and a job that runs it as the gate of a change runs a released
+    `nuc` and holds no secret and no write access.
   - *The inherited environment:* variables git sets for hooks, such as `GIT_DIR` and
     `GIT_CONFIG_PARAMETERS`, can point `nuc` and the git it spawns at another repository or
     another configuration. The boundary is the environment of every process `nuc` starts.
