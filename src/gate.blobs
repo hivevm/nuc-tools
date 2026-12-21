@@ -1,13 +1,13 @@
 # The blob of each script nuc gate runs in-process, and of each library under scripts/lib/ such a
 # script sources, at each template release from v0.14.2 to the newest nuc knows, read by
-# src/catalogue.rs (API-gate-forms-v0-14-2 §4):
+# src/catalogue.rs (API-gate-blobs-of-latest-known §4):
 # nuc gate runs a script in-process only where the
 # tree's file and each library it sources are these blobs of the latest release named here at or
 # before the one the tree carries (API-gate-blobs-of-latest-known §4).
 # '<release> <blob> <file> [<library>...]' a line, each named as in the template's scripts/; after
 # the file, the libraries the template's file of that release sources, in the order of its source
 # lines, and the scripts it runs by bash, which count as its libraries
-# (API-gate-forms-v0-14-2 §4), in the order of the lines that run them; a release whose
+# (API-gate-blobs-of-latest-known §4), in the order of the lines that run them; a release whose
 # scripts/ lacks a file has no line for it. The blob of lib/host.sh, which a file may source, stands
 # in src/gate.host.blobs alone, which nuc reads after this list. scripts/check-parity.sh holds each
 # line to the blob the template's tag of its release has at scripts/<file>, and its libraries to

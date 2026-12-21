@@ -83,23 +83,23 @@
 # the corpus's template into the cache
 # (TEST-template-tables-v0-14-2), and so is each blob of tests/passes.blobs, the pins of the copies
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
-# (API-gate-forms-v0-14-2). So is each blob of src/gate.blobs, the template's scripts
+# (API-gate-blobs-of-latest-known). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-forms-v0-14-2),
+# (API-gate-blobs-of-latest-known),
 # with the libraries each sources and the scripts it runs by bash,
 # and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
-# (API-gate-forms-v0-14-2).
+# (API-gate-blobs-of-latest-known).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
-# (API-sensors-ported-while-git-only). The last shard also runs the branch scenarios through
+# (API-sensors-at-latest-known-release). The last shard also runs the branch scenarios through
 # scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-forms-v0-14-2): each row of
+# (API-gate-blobs-of-latest-known): each row of
 # tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
 # the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
 # run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
@@ -686,7 +686,7 @@ whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 # harness's. A script that moved between releases names its paths separated by commas: each
 # tree's is the first
 # of them it has, and its body is compared with the last tree's at the same path, so that the move
-# is a change (API-sensors-ported-while-git-only).
+# is a change (API-sensors-at-latest-known-release).
 release_rows=()
 while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
@@ -769,7 +769,7 @@ check_body() {
 
 # sourced_libs <script> — the libraries under scripts/lib/ that the script sources, as its lines
 # that are no comment name them with 'source' or '.', each once
-# (API-sensors-ported-while-git-only: a
+# (API-sensors-at-latest-known-release: a
 # change of a library a sensor sources counts); a host script's '../../lib/<file>' names
 # scripts/lib/<file> too. What a library sources in turn is not followed: no
 # sensor of the template sources a library that does.
@@ -1087,7 +1087,7 @@ resolved() {
 # libraries the file at the tag sources, 'lib/<name>' each, in the order of its source lines, a path
 # the source line names from the file's directory, as a host script's '../../lib/<name>', read as
 # from scripts/; then the scripts the file runs by bash, each once in the order of the lines that
-# run them, named so too (API-gate-forms-v0-14-2 §4): a library it sources or a script
+# run them, named so too (API-gate-blobs-of-latest-known §4): a library it sources or a script
 # it runs that the line lacks fails, as does one the line names that it neither sources nor runs, a
 # source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash
 # otherwise than on such a path or on a variable a line of its own sets to one, as the rule-load
@@ -1107,9 +1107,9 @@ resolved() {
 # (TEST-template-tables-v0-14-2), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source
-# (API-gate-forms-v0-14-2), and
+# (API-gate-blobs-of-latest-known), and
 # GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
-# (API-gate-forms-v0-14-2).
+# (API-gate-blobs-of-latest-known).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
@@ -1497,7 +1497,7 @@ fi
 tree_dirs=()
 for tree in "${template_trees[@]}"; do tree_dirs+=("${tree#* }"); done
 
-# The sensor scenarios, on the template's trees of the corpus (API-sensors-ported-while-git-only).
+# The sensor scenarios, on the template's trees of the corpus (API-sensors-at-latest-known-release).
 if ((whole)); then
   SENSOR_JOBS="$jobs_max" sensor_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
@@ -1508,7 +1508,7 @@ if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The gate scenarios, on the template's trees of the corpus (API-gate-forms-v0-14-2).
+# The gate scenarios, on the template's trees of the corpus (API-gate-blobs-of-latest-known).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi

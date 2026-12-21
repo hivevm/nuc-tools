@@ -1,7 +1,7 @@
 # API-sensors-ported-while-git-only: `nuc sense <name>` ports each sensor of the template from the release at which it needs only git, the rule-load sensor among them, prints its report byte for byte as the bash does, exits as every `nuc` command does, and a sensor's core may ask the shell only where gathering its inputs up front would read more than its bash and no value it returns first could tell the shell what to read
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-17
+- **Status:** ⚪ superseded by API-sensors-at-latest-known-release
+- **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** which sensors of the template `nuc` ports and from which release, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the comparison of the sensors in the parity harness, and the traits and callbacks through which a sensor's core asks the shell
 

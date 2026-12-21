@@ -3,7 +3,7 @@
 //! binding ADRs sensor prints with `--sections` for a path no ADR names, then the words of each
 //! skill's `SKILL.md`. A word is what `wc -w` counts ([`bash::wc_words`]). The core takes the
 //! report of the binding ADRs sensor as a value, which the shell computes with `nuc`'s own port of
-//! that sensor; it runs no script of the tree (API-sensors-ported-while-git-only).
+//! that sensor; it runs no script of the tree (API-sensors-at-latest-known-release).
 
 use super::{Refusal, Sensor};
 use crate::bash;

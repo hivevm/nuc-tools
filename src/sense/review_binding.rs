@@ -42,7 +42,7 @@ pub struct Args<'a> {
 }
 
 /// The arguments as the bash reads them, the base and the head; none where `nuc sense` refuses
-/// them: `--root` wherever it stands (API-sensors-ported-while-git-only), and what
+/// them: `--root` wherever it stands (API-sensors-at-latest-known-release), and what
 /// [`super::positional`] refuses, one rule for every sensor that takes a base and a head, among
 /// them `--hand-off`, which the bash refuses as an argument it does not read.
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {

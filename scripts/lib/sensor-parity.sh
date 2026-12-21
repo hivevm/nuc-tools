@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The comparison of the sensors (API-sensors-ported-while-git-only), sourced by
+# The comparison of the sensors (API-sensors-at-latest-known-release), sourced by
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/sensors.tsv names a sensor nuc ports, the git state it runs on, and its
@@ -7,8 +7,8 @@
 # the sensor runs there in every comparison, on each tree whose scripts/ holds the sensor, the
 # release that has it, or whose scripts/host/<host>/ does, where a host adapter holds it. On one
 # whose README names no release, nuc sense reports as the newest release it knows
-# (API-sensors-ported-while-git-only): the bash sensor run there, and the one whose presence decides
-# the run, is the newest template tree's, SENSOR_NEWEST_TREE, but for a sensor of
+# (API-sensors-at-latest-known-release): the bash sensor run there, and the one whose presence
+# decides the run, is the newest template tree's, SENSOR_NEWEST_TREE, but for a sensor of
 # SENSOR_OWN_SCRIPTS, which is the tree's own. Any other state
 # names a function of tests/parity/sensor-scenarios.sh, which builds a fixture repository through
 # git; it runs on each template tree of the corpus whose scripts/ holds the sensor, the fixture's
@@ -20,7 +20,7 @@
 # and 'nuc sense <name> --repo <dir>' with the same arguments. The bash gets no host's CLI: GH names
 # a command that does not exist, so that a sensor that asks the host through it, as work-measures
 # and release-notes do before v0.13.1, exits 2 before it writes anything, where nuc sense does not
-# decide the release and exits 2 (API-sensors-ported-while-git-only), and none reaches the
+# decide the release and exits 2 (API-sensors-at-latest-known-release), and none reaches the
 # network. Compared: the standard output, byte for byte, and the exit status. An exit that differs
 # is a difference unless a row of tests/parity/sensor-exits.tsv lists it, by the sensor, the
 # releases it holds on, the two exits, and the cause. The standard error is not compared: its

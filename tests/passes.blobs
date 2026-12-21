@@ -1,6 +1,6 @@
 # The blob of each copy under tests/passes/ at the tag of the template release it was copied
 # from, read by the test of the gate's table in src/gate.rs and by scripts/check-parity.sh
-# (API-gate-forms-v0-14-2 §4): the fixture table of each script nuc gate passes
+# (API-gate-blobs-of-latest-known §4): the fixture table of each script nuc gate passes
 # without arguments, whose cases without a pull request hold that its bash passes so.
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
 

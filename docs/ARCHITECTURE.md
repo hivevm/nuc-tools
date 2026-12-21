@@ -243,7 +243,8 @@ golden path and the test pattern an agent copies from are named here.
   alone; its output read where git exits 0, none on any other exit; its output read whatever git
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md) allows that where
+  [API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md) allows that
+  where
   gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -284,9 +285,10 @@ golden path and the test pattern an agent copies from are named here.
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
-  ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)). The template's
+  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)). The
+  template's
   sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)).
+  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
@@ -333,7 +335,7 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-forms-v0-14-2](adr/API-gate-forms-v0-14-2.md)): its plan and
+  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
   with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
@@ -451,7 +453,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensors-ported-while-git-only](adr/API-sensors-ported-while-git-only.md)).
+  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)).
   `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
   remote built once for each of the template's trees whose release the subcommand acts as, and
@@ -475,7 +477,7 @@ golden path and the test pattern an agent copies from are named here.
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed`, where the runner skips nothing
-  ([API-gate-forms-v0-14-2](adr/API-gate-forms-v0-14-2.md)).
+  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
   The harness holds,
   before the comparisons, each pin of `tests/tables.blobs`, `src/gate.blobs`, and
   `src/gate.host.blobs` to the template's tag of its release.

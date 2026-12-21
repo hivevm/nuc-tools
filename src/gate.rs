@@ -1,4 +1,4 @@
-//! The decisions of `nuc gate` (API-gate-forms-v0-14-2): its plan, how each check of
+//! The decisions of `nuc gate` (API-gate-blobs-of-latest-known): its plan, how each check of
 //! the list `runner` reads from `scripts/check-all.sh` runs, the scripts it runs in-process held
 //! to the template's blobs of `catalogue`; and the report of a run, from what each check returned.
 //! The shell reads the runner and `nuc.toml`, finds the host scripts, runs the plan, and prints the
@@ -19,7 +19,7 @@ use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
 use crate::sense;
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-forms-v0-14-2 §8).
+/// The usage of `nuc gate`, with the variables it reads (API-gate-blobs-of-latest-known §8).
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
                          the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
                          runs at most n checks at once, 1 one after another, by default as many \
@@ -62,14 +62,15 @@ pub enum Port {
     Sensor { name: &'static str },
     /// As its pass, printing this line: its bash judges nothing without arguments and passes, so
     /// its line passes only where it carries none
-    /// (API-gate-forms-v0-14-2 §4). `nuc.toml` turns nothing on for it.
+    /// (API-gate-blobs-of-latest-known §4). `nuc.toml` turns nothing on for it.
     Pass(&'static str),
 }
 
-/// The table of the scripts `nuc gate` runs in-process (API-gate-forms-v0-14-2 §4), from template
-/// release v0.14.2 on, the earliest `nuc` decides. A rule and a sensor name the release they report
-/// from themselves, and the table names neither. `scripts/check-shell.sh` is not here: ShellCheck,
-/// `shell/root`, and `shell/bash-floor` are left to the bash (ARCH-rules-git-gate-runs-bash).
+/// The table of the scripts `nuc gate` runs in-process (API-gate-blobs-of-latest-known §4), from
+/// template release v0.14.2 on, the earliest `nuc` decides. A rule and a sensor name the release
+/// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
+/// ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
+/// (ARCH-rules-git-gate-runs-bash).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -181,7 +182,7 @@ pub fn to_hash(list: &[Line], placed: &Placed) -> Vec<String> {
 }
 
 /// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
-/// leaves to CI whatever the tree (API-gate-forms-v0-14-2 §6).
+/// leaves to CI whatever the tree (API-gate-blobs-of-latest-known §6).
 const PORTED_ELSEWHERE: &[(&str, &str)] = &[
     ("scripts/check-all.sh", "nuc gate"),
     ("scripts/ready-for-main.sh", "nuc branch ready"),
@@ -198,14 +199,14 @@ pub enum How {
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
     Skipped(String),
     /// As bash, `bash` with the script and the line's arguments, for why it does not run
-    /// in-process (API-gate-forms-v0-14-2 §5).
+    /// in-process (API-gate-blobs-of-latest-known §5).
     Bash {
         script: String,
         args: Vec<String>,
         why: String,
     },
     /// Passed in-process, printing this line, as the script's bash passes without arguments
-    /// (API-gate-forms-v0-14-2 §4).
+    /// (API-gate-blobs-of-latest-known §4).
     Pass(&'static str),
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
     /// (SEC-gate-runs-declared-commands §2).
@@ -596,7 +597,7 @@ pub fn skipped(why: &str) -> String {
 }
 
 /// The report of a run on the standard error, written as its checks end
-/// (API-gate-forms-v0-14-2 §9):
+/// (API-gate-blobs-of-latest-known §9):
 /// each check's line once it and every check before it in the
 /// list have ended, with its findings for the standard output, and the slowest check and the
 /// summary once all have. The bytes of each stream are those of a report written at the end; only
