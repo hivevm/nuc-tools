@@ -288,9 +288,10 @@ The hooks are the reference shims of `nuc`, the binary of
 [`scripts/check-all.sh`](scripts/check-all.sh), and after it the checks `nuc.toml` declares
 ([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md)). `nuc gate` runs a
 script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the script and the
-libraries it sources are the template's of the release the tree carries, by their blobs. It leaves
-that script's self-test to CI, and runs every other script as bash
-([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)). Here
+libraries it sources are the template's, by their blobs, of the latest release `nuc` knows at or
+before the one the tree carries. It leaves that script's self-test to CI, and runs every other
+script as bash
+([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). Here
 [`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
 self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.

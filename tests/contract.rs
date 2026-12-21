@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are compared with the bash sensors by the parity harness.
-//! Verifies: API-command-line-with-branch, API-sensors-ported-while-git-only, G-9
+//! Verifies: API-command-line-with-branch, API-sensors-at-latest-known-release, G-9
 
 mod support;
 
@@ -240,7 +240,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -385,7 +385,7 @@ fn shim_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-with-branch, API-hook-contract-without-nuc, G-6
-/// Verifies: API-config-refusals-keyed, API-sensors-ported-while-git-only
+/// Verifies: API-config-refusals-keyed, API-sensors-at-latest-known-release
 /// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -853,7 +853,7 @@ const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 /// `unreleased`, a canary in place of the binding ADRs sensor stays unrun, and the command exits 2
 /// with `[sense/rule-load:blob]`. The tests below copy the template's binding ADRs sensor, and hold
 /// the report to the bash's.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_runs_no_script_of_the_tree() {
     let fixture = project("sense-rule-load", RELEASE_LINE, LINE);
@@ -928,7 +928,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -971,7 +971,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -984,13 +984,12 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     );
 }
 
-/// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library,
-/// and a release `nuc` carries no blob of, are not decided either.
+/// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library
+/// is not decided either.
 ///
 /// Each case runs `nuc sense rule-load` on the template's scripts of the release, whose blobs `nuc`
-/// carries, with one file changed or gone; a release past the blob list stands for a list without
-/// its line, as both reach the same refusal.
-/// Verifies: API-sensors-ported-while-git-only
+/// carries, with one file changed or gone.
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s() {
     let fixture = rule_load_fixture("rule-load-canary");
@@ -1025,16 +1024,28 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         shown.contains("has no blob to compare: it is no file"),
         "{shown}"
     );
+}
 
-    let fixture = rule_load_fixture("rule-load-unlisted");
+/// On a tree of a release newer than any `nuc` knows, the sensor reports as on one of the newest
+/// where the binding ADRs sensor and its libraries are that release's, and refuses where one
+/// differs.
+/// Verifies: API-sensors-at-latest-known-release
+#[test]
+fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
+    let fixture = rule_load_fixture("rule-load-newer");
+    let known = rule_load(&fixture).expect("a report");
     fixture.write(
         "README.md",
         "# Fixture\n\n- **Template release:** v99.0.0\n",
     );
+    assert_eq!(rule_load(&fixture).expect("a report"), known);
+    fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
     let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
-            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v99.0.0"
+            "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
+             template's library of release v0.14.2, the one nuc compares a tree of v99.0.0 at, by \
+             its blob"
         ),
         "{shown}"
     );
@@ -1042,7 +1053,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1073,7 +1084,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1083,7 +1094,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1128,7 +1139,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1157,7 +1168,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1178,7 +1189,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-while-git-only, Q-1
+/// Verifies: API-sensors-at-latest-known-release, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1194,7 +1205,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1210,7 +1221,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1437,7 +1448,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.14.2, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.14.2", "unreleased"] {
@@ -1459,7 +1470,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.14.2");
@@ -1508,7 +1519,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1551,7 +1562,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1584,7 +1595,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-while-git-only
+/// Verifies: API-sensors-at-latest-known-release
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.14.2");
@@ -3847,7 +3858,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-while-git-only ports
+/// The eleven sensors API-sensors-at-latest-known-release ports
 /// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
 /// refused as unknown by
 /// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4421,7 +4432,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-while-git-only, Q-12
+/// Verifies: API-sensors-at-latest-known-release, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -7036,7 +7047,7 @@ fn gate_release(release: &str) -> nuc::config::Version {
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
 /// marks restored, so that a copy edited by hand, or one of a release `nuc` drops, fails here.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
     let dir = support::sources::root().join("tests/gate");
@@ -7072,7 +7083,7 @@ fn each_copy_of_a_template_script_is_a_blob_nuc_carries() {
 /// Each copy under `tests/passes/` is the blob its line of `tests/passes.blobs` names, and each
 /// line has its copy, so that a copy edited by hand fails here; `scripts/check-parity.sh` holds
 /// each line to the template's tag.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn each_copy_of_a_table_of_a_pass_is_the_blob_its_line_names() {
     let root = support::sources::root();
@@ -7177,7 +7188,7 @@ fn without_bash(script: &str, why: &str) -> String {
 /// `nuc gate` runs the runner's list: the documentation check in-process, where `nuc.toml` turns
 /// on every `docs/` rule, and its self-test skipped with CI named; each check's line and the
 /// summary on the standard error, nothing on the standard output of a green tree.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_runs_the_documentation_check_in_process_and_leaves_its_self_test_to_ci() {
     let fixture = gate_fixture("gate-green", "");
@@ -7212,7 +7223,7 @@ fn gate_runs_the_documentation_check_in_process_and_leaves_its_self_test_to_ci()
 
 /// A finding of an in-process check stands on the standard output in the line form of `nuc
 /// check`, and the check stands under the failed ones on the standard error.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
     let fixture = gate_fixture("gate-broken", "");
@@ -7241,7 +7252,7 @@ fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
 
 /// A check whose rules `nuc.toml` does not all turn on runs as bash, and its self-test with it:
 /// without bash on the `PATH`, each fails naming why it runs as bash, and nothing runs.
-/// Verifies: API-gate-forms-v0-14-2, Q-6
+/// Verifies: API-gate-blobs-of-latest-known, Q-6
 #[test]
 fn gate_runs_no_check_in_process_whose_rules_are_not_all_turned_on() {
     let fixture = gate_fixture("gate-rule-off", "docs/links");
@@ -7261,7 +7272,7 @@ fn gate_runs_no_check_in_process_whose_rules_are_not_all_turned_on() {
 }
 
 /// `--verbose` shows all each check printed; an unknown argument exits 2 with the usage.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     let fixture = gate_fixture("gate-verbose", "");
@@ -7293,7 +7304,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
 /// A tree whose template release `nuc check` cannot place, one before v0.14.2, one whose tag is
 /// past the range of a version, or one without a README, runs the documentation check and its
 /// self-test as bash: without bash on the `PATH`, each fails naming why, and nothing runs.
-/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, API-releases-from-v0-14-2, Q-1
 #[test]
 fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bash() {
     let fixture = gate_fixture("gate-unplaced", "");
@@ -7326,7 +7337,7 @@ fn gate_on_a_tree_nuc_check_cannot_place_runs_the_check_and_its_self_test_as_bas
 
 /// Without a runner, and with a `run` line it cannot read, `nuc gate` is not decided and names
 /// the cause.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
     let fixture = gate_fixture("gate-unreadable", "");
@@ -7368,7 +7379,7 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
 /// through the `PATH`. The stubs do not catch a run by an absolute path such as `/bin/bash`. The
 /// `PATH` part is for Unix alone: Windows finds a program by its `.exe`, which a stub script is
 /// not.
-/// Verifies: API-gate-forms-v0-14-2, Q-7
+/// Verifies: API-gate-blobs-of-latest-known, Q-7
 #[test]
 fn gate_executes_no_script_it_runs_in_process_or_leaves_to_ci() {
     let fixture = gate_fixture("gate-canary", "");
@@ -7493,7 +7504,7 @@ fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
 /// Nothing runs as bash. An entry of a script under `scripts/host/`, which only the runner's host
 /// loop runs, has no `run` line here; the gate scenarios hold the host loop on the template's
 /// trees.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut lines = Vec::new();
@@ -7562,7 +7573,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
 /// A tree of `unreleased`, which the rules read as the newest release they know, is placed at it:
 /// where its scripts are the template's of that release, each runs in-process, and its self-test
 /// is left to CI. Nothing runs as bash.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() {
     let scripts = [
@@ -7614,7 +7625,7 @@ fn gate_runs_the_scripts_of_an_unreleased_tree_as_those_of_the_newest_release() 
 /// project ADR, it fails and shows all it printed, as the runner shows a failed check. Without
 /// `--require`, the sensor passes and shows its first line, the headline of `nuc sense`, and how
 /// many more lines it has.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_fails_a_required_sensor_and_shows_a_sensor_by_its_headline() {
     let fixture = gate_tree(
@@ -7668,7 +7679,7 @@ fn gate_fails_a_required_sensor_and_shows_a_sensor_by_its_headline() {
 
 /// The runner's line of the review-binding sensor passes no hand-off: `nuc gate` shows the report
 /// `nuc sense review-binding` gives without one, which is the bash's.
-/// Verifies: API-gate-forms-v0-14-2, API-sensors-ported-while-git-only
+/// Verifies: API-gate-blobs-of-latest-known, API-sensors-at-latest-known-release
 #[test]
 fn gate_shows_the_review_binding_report_without_a_hand_off() {
     let fixture = gate_tree(
@@ -7703,7 +7714,7 @@ fn gate_shows_the_review_binding_report_without_a_hand_off() {
 /// on the `PATH`, each fails naming why; with it, the stubs of both run and the run passes. Without
 /// a README, `nuc sense` reports as the newest release where `nuc check` refuses: the sensor runs
 /// in-process there, its self-test is left to CI, and the check and its self-test run as bash.
-/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known, API-releases-from-v0-14-2
 #[test]
 fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
     for (line, why) in [
@@ -7768,9 +7779,69 @@ fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
     }
 }
 
+/// On a tree of a release newer than any `nuc` knows, a check and a sensor whose scripts are the
+/// newest known release's run in-process, and their self-tests are left to CI. Where the script or
+/// a library of it differs, it runs as bash with its self-test.
+/// Verifies: API-gate-blobs-of-latest-known
+#[test]
+fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
+    for name in ["check-traceability", "sensor-backlog"] {
+        let script = format!("scripts/{name}.sh");
+        let fixture = gate_tree(
+            "gate-newer-same",
+            "v99.0.0",
+            &table_rules("scripts/check-traceability.sh"),
+            &[
+                &format!("run \"Self-test\" scripts/test-{name}.sh"),
+                &format!("run \"Ported\" {script}"),
+            ],
+        );
+        assert!(template_script(&fixture, &script, nuc::catalogue::newest()));
+        let output = gate(&fixture, false, &[]);
+        let err = untimed(&stderr(&output));
+        assert!(!err.contains("runs as bash"), "{name}: {err}");
+        assert!(
+            err.contains(&format!(
+                "ok: Self-test — skipped — nuc gate runs {script} in-process; CI runs it\n"
+            )),
+            "{name}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+        for (changed, why) in [
+            (
+                "scripts/lib/root.sh".to_owned(),
+                format!(
+                    "scripts/lib/root.sh, which {script} sources or runs, is not the template's \
+                     library of release v{}, the one nuc compares a tree of v99.0.0 at, by its blob",
+                    nuc::catalogue::newest()
+                ),
+            ),
+            (
+                script.clone(),
+                format!(
+                    "{script} is not the template's script of release v{}, the one nuc compares a tree \
+                     of v99.0.0 at, by its blob",
+                    nuc::catalogue::newest()
+                ),
+            ),
+        ] {
+            fixture.write(&changed, "# Another.\n");
+            let output = gate(&fixture, false, &[]);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(1), "{name}, {changed}: {err}");
+            for runs in [&format!("scripts/test-{name}.sh"), &script] {
+                assert!(
+                    err.contains(&without_bash(runs, &why)),
+                    "{name}, {changed}: {err}"
+                );
+            }
+        }
+    }
+}
+
 /// A script with one mapped rule turned off runs as bash, whichever check it is, and its self-test
 /// is not skipped: without bash on the `PATH`, both fail naming why.
-/// Verifies: API-gate-forms-v0-14-2, Q-6
+/// Verifies: API-gate-blobs-of-latest-known, Q-6
 #[test]
 fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
     for script in [
@@ -7801,7 +7872,7 @@ fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor in-process with the
 /// refusal of `nuc.toml`, and the run exits 1: nothing runs as bash for it.
-/// Verifies: API-gate-forms-v0-14-2, API-config-refusals-keyed
+/// Verifies: API-gate-blobs-of-latest-known, API-config-refusals-keyed
 #[test]
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
@@ -7834,7 +7905,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 
 /// The shell lint and its self-test never run in-process, even with `shell/mode` turned on: they
 /// run as bash, and without bash on the `PATH` each fails naming why.
-/// Verifies: API-gate-forms-v0-14-2, ARCH-rules-git-gate-runs-bash
+/// Verifies: API-gate-blobs-of-latest-known, ARCH-rules-git-gate-runs-bash
 #[test]
 fn gate_never_runs_the_shell_lint_in_process() {
     for (line, script) in [
@@ -7867,7 +7938,7 @@ fn gate_never_runs_the_shell_lint_in_process() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-forms-v0-14-2, API-sensors-ported-while-git-only
+/// Verifies: API-gate-blobs-of-latest-known, API-sensors-at-latest-known-release
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -7942,7 +8013,7 @@ fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
 /// self-test with it, so that without bash on the `PATH` both fail naming why. A check and a sensor
 /// alike, before the change in-process. So it is where the script is the template's but a library
 /// it sources is changed or gone.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
     for (script, rules) in [
@@ -8053,7 +8124,7 @@ fn gate_runs_a_ported_script_the_project_changed_as_bash_with_its_self_test() {
 /// under `core.autocrlf` stores it as the template's blob: bash fails on its carriage returns, so
 /// `nuc gate` runs it as bash instead of passing in-process. So it is where a library it sources is
 /// the one that ends its lines so.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
     for script in [
@@ -8101,7 +8172,7 @@ fn gate_compares_a_ported_script_by_its_bytes_not_as_git_would_convert_them() {
 /// git tells that path alone, and each file hashed after it is refused as not checked, with that
 /// path named, never as if refused for its attribute. The self-test on the first line runs as bash
 /// for the reason of the script it tests, whose files are hashed after the attributed one.
-/// Verifies: API-gate-forms-v0-14-2, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-gate-blobs-of-latest-known, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_checked() {
     let scripts = [
@@ -8163,7 +8234,7 @@ fn gate_names_the_files_after_one_the_caller_s_environment_attributes_as_not_che
 /// `docs/template-release` reports the line: it fails in-process. The traceability, Dev Container,
 /// and hooks pin checks, whose rules lack that one, each run as bash, and without bash on the
 /// `PATH` fail naming why. A sensor reports as the newest release.
-/// Verifies: API-gate-forms-v0-14-2, API-releases-from-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known, API-releases-from-v0-14-2
 #[test]
 fn gate_on_a_readme_without_a_release_line_runs_only_the_documentation_check_in_process() {
     for script in [
@@ -8247,7 +8318,7 @@ fn bash_lines(fixture: &Fixture, lines: &[(&str, &str, &str)]) {
 /// skipped something, one that fails shows all it printed and is named under the failed ones, and
 /// the run exits 1 with nothing on the standard output. Without bash on the `PATH`, each such
 /// line is a check that cannot run, and fails the run.
-/// Verifies: API-gate-forms-v0-14-2, SEC-gate-runs-declared-commands, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, SEC-gate-runs-declared-commands, Q-1
 #[test]
 fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
     let fixture = bash_tree(
@@ -8295,7 +8366,7 @@ fn gate_runs_a_line_it_does_not_port_as_bash_and_shows_it_as_the_runner_does() {
 /// a passing one, the last line that is not blank follows, its carriage return kept. That is the
 /// line the runner's `grep -v` and `tail` pick in the C locale. Its command substitution strips
 /// line feeds alone.
-/// Verifies: API-gate-forms-v0-14-2, Q-10
+/// Verifies: API-gate-blobs-of-latest-known, Q-10
 #[test]
 fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_them() {
     let fixture = bash_tree(
@@ -8504,7 +8575,7 @@ fn changed_ran(fixture: &Fixture, ran_: &[&str]) {
 
 /// `nuc gate --changed` words a self-test it skips as the runner's `skipped_note` without `--ci`
 /// does, without "; CI runs it", on v0.14.2 and on a tree that says `unreleased`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_changed_words_a_skipped_self_test_as_the_runner_does() {
     for release in ["v0.14.2", "unreleased"] {
@@ -8528,7 +8599,7 @@ fn gate_changed_words_a_skipped_self_test_as_the_runner_does() {
 /// `origin/main`, else `main`, in the working tree, untracked files included; one without an
 /// `# Inputs:` line, or naming a path that does not exist, runs; the check always runs; on `main`,
 /// and without a merge base, every self-test runs, and so it does without `--changed`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_changed_runs_a_self_test_only_where_the_branch_changed_it_or_its_inputs() {
     let always = ["check-x", "test-no-line", "test-missing"];
@@ -8601,7 +8672,7 @@ fn gate_changed_runs_a_self_test_only_where_the_branch_changed_it_or_its_inputs(
 /// Where git would compare a tracked file through a filter of the repository, which nuc's git does
 /// not run, `--changed` runs every self-test and says why, the side that never passes. Where no
 /// self-test runs as bash, none could be skipped, and `--changed` reads no change and says nothing.
-/// Verifies: API-gate-forms-v0-14-2, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-gate-blobs-of-latest-known, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
     let fixture = changed_tree("gate-changed-filter");
@@ -8667,7 +8738,7 @@ fn gate_changed_runs_every_self_test_where_a_filter_would_decide_a_change() {
 /// not exist, fails the check, naming it and the script. Its first line names that interpreter, so
 /// that the start fails on Linux and macOS alike: a file that is no program at all, which Linux
 /// refuses, macOS's spawn hands to a shell.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[cfg(unix)]
 #[test]
 fn gate_fails_a_check_whose_bash_cannot_be_started() {
@@ -8804,7 +8875,7 @@ fn until(
 /// them in the order of the list: a first check that waits for the second to have run sees it
 /// with 4 at once, and not with 1, which runs them one after another; the output is the same,
 /// in the order of the list, though the first ends last with 4.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_shows_its_checks_in_the_order_of_the_list_whatever_the_job_count() {
     let fixture = bash_tree(
@@ -8869,7 +8940,7 @@ fn gate_ended(
 /// standard error while the last check waits for a file, and once the test writes it, the whole
 /// output and the exit code are those of a run that printed it all at the end. Which of the two
 /// is the slowest depends on the clock, so either may be named.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
     let fixture = bash_tree(
@@ -8908,7 +8979,7 @@ fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
 /// run in its place one after another, so that the run has taken the end of the second in by the
 /// time the fourth starts. Nothing of the second stands on the standard error before the test
 /// writes the file, and then each line stands in the order of the list.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_shows_no_check_before_one_above_it_has_ended() {
     let fixture = bash_tree(
@@ -8943,7 +9014,7 @@ fn gate_shows_no_check_before_one_above_it_has_ended() {
 
 /// A job count of 0, or one that is no number, is not decided: `nuc gate` exits 2 before it
 /// runs a check or takes the lock. The runner's `CHECK_ALL_JOBS` is none of its variables.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
     let fixture = bash_tree(
@@ -8973,7 +9044,7 @@ fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
 /// whose run ended without releasing it, here one `NUC_GATE_LOCK` names, is taken over, and the
 /// run says so: a `pid` file beside a lock no process holds. `nuc` asks the platform's lock, not
 /// whether that process lives, so any number stands for the run that ended.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     let fixture = bash_tree(
@@ -9038,7 +9109,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
 
 /// A run started beneath the holder, with `NUC_GATE_LOCK_HOLDER` inherited, takes no lock: it
 /// neither waits for the held lock nor touches it, and its checks see the holder it inherited.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_beneath_the_holder_takes_no_lock() {
     let fixture = bash_tree(
@@ -9081,7 +9152,7 @@ fn gate_beneath_the_holder_takes_no_lock() {
 /// run, and passes. The check writes its process id first, under a temporary name it then moves, so
 /// the test kills `nuc` while it runs, not by the clock, and reads a whole id. Linux and macOS: the
 /// check's `mv` and `sleep` come from `/bin`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[cfg(unix)]
 #[test]
 fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
@@ -9129,7 +9200,7 @@ fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
 /// awaits the rest of its output for a moment, not until that process ends, and the check passes
 /// with what it printed. The process sleeps 20 s, and the run must end well before. Linux and
 /// macOS: the `sleep` comes from `/bin`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[cfg(unix)]
 #[test]
 fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
@@ -9152,7 +9223,7 @@ fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
 
 /// An empty `NUC_GATE_LOCK` names no place: the run takes the lock in the common git directory, as
 /// the runner's `${CHECK_ALL_LOCK:-}` falls back on an empty value.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
     let fixture = bash_tree("gate-lock-empty", &[("Stub", "stub", "exit 0\n")]);
@@ -9168,7 +9239,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
 /// directory: its lock lies in the common git directory, and the home and the temporary directory
 /// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2, Q-8
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-blobs-of-latest-known, Q-8
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
@@ -9341,7 +9412,7 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 /// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
 /// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
 /// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-blobs-of-latest-known
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
@@ -9456,7 +9527,7 @@ fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
 /// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
 /// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
 /// as a check that cannot run.
-/// Verifies: SEC-gate-runs-declared-commands, API-gate-forms-v0-14-2, Q-1
+/// Verifies: SEC-gate-runs-declared-commands, API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
     let tables = format!(
@@ -9521,7 +9592,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -9584,7 +9655,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// label, given twice, or as `--only=<label>`, with the usage, and a label whose list holds a line
 /// `nuc gate` cannot read, as a full run reads the list whole, and a `nuc.toml` that cannot be
 /// read, which hides the labels it declares.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
     let fixture = bash_tree(
@@ -9666,7 +9737,7 @@ fn newer_hint(release: &str) -> String {
 /// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
 /// the full run of a merge's shim, and the documentation check the commit's shim runs, since
 /// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
-/// Verifies: API-gate-forms-v0-14-2, API-command-line-with-branch
+/// Verifies: API-gate-blobs-of-latest-known, API-command-line-with-branch
 /// Verifies: API-releases-from-v0-14-2
 #[test]
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
@@ -9703,7 +9774,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// A runner whose list `nuc gate` cannot read in a tree of a release `nuc` knows, of
 /// `unreleased`, or with a README that cannot be read, which `nuc gate` places at the newest
 /// release, is not decided as before, and its refusal names no newer `nuc`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
     let newest = format!("v{}", nuc::catalogue::newest());
@@ -9737,7 +9808,7 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
 /// of that release runs in-process, so that the command that reads the README again refuses it.
 /// `nuc check` and `nuc sense` fail their checks on it; the fixups pass, which reads no README,
 /// passes. Nothing runs as bash.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
     let newest = format!("v{}", nuc::catalogue::newest());
@@ -9779,7 +9850,7 @@ fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
 /// `--only` runs its check as a full run does: a self-test whose script another line runs
 /// in-process is skipped with CI named, the check itself runs in-process, and with `--changed` a
 /// self-test run as bash whose inputs the branch left alone is skipped, one it changed runs.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known
 #[test]
 fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
     let fixture = gate_fixture("gate-only-docs", "");
@@ -10026,7 +10097,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the runner's list run as before (Q-1).
-/// Verifies: API-gate-forms-v0-14-2, API-command-line-with-branch, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, API-command-line-with-branch, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");
@@ -10219,7 +10290,7 @@ fn host_scripts_of_the_runner(fixture: &Fixture) -> Vec<String> {
 /// Every check runs as bash, since each script is a stub, not the template's by its blob, but the
 /// self-tests of the scripts `nuc` ports itself, which it leaves to CI. The host scripts run at the
 /// loop's place, and the run passes or fails as the runner's does.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_runner() {
     let fixture = support::gate::runner_tree("gate-v0-13-2", "");
@@ -10314,7 +10385,7 @@ fn gate_reads_the_range_arrays_of_v0_13_2_as_no_argument_and_agrees_with_the_run
 /// the argument, which `nuc gate` reads first.
 /// `gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument` holds the
 /// template's script.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_it() {
     for release in ["v0.14.2", "unreleased"] {
@@ -10381,7 +10452,7 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
 /// `nuc.toml` turns on, and its self-test is skipped with CI named. With the argument `main`, the
 /// same script runs as bash with its self-test, the argument the only reason: without bash on the
 /// `PATH`, both fail naming it.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument() {
     for release in ["v0.14.2", "unreleased"] {
@@ -10441,7 +10512,7 @@ fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument()
 /// not start with `#` in the first column, so an `# On instruction:` line after a blank line, or
 /// after a line with blanks before its `#`, is no part of it. Neither a file of another name nor
 /// one in a directory below runs. The scripts are those the template's `host_scripts` lists.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_runs_the_host_scripts_at_the_loop_s_place_as_the_runner_finds_them() {
     let runner = format!(
@@ -10500,7 +10571,7 @@ fn gate_runs_the_host_scripts_at_the_loop_s_place_as_the_runner_finds_them() {
 /// A host loop with one line changed by one byte, or a `run` line with an array word other than
 /// the three of the range arrays, is not decided: `nuc gate` exits 2, names the line, and runs
 /// nothing.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_a_changed_loop_line_or_another_array_word() {
     let loop_lines: Vec<&str> = HOST_LOOP.lines().collect();
@@ -10569,7 +10640,7 @@ fn gate_does_not_decide_a_changed_loop_line_or_another_array_word() {
 /// does with it, is not decided: `nuc gate` exits 2, names the line, and runs nothing. The
 /// template's line `ci=("$2" "$3" "$4")` without its six blanks is such a line, in the arm of
 /// `--ci` or at the top level, since a line is compared with its indentation.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_range_arrays_a_line_could_fill() {
     let tail = "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n";
@@ -10674,7 +10745,7 @@ fn gate_does_not_decide_range_arrays_a_line_could_fill() {
 /// A comment line is not read, a label or a plain argument `ci` is no use of the name, and the
 /// template's lines of `--ci` are its own, so none of them makes the runner not decided; the line
 /// runs with its argument `ci`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_reads_a_comment_a_label_and_a_plain_word_that_name_ci() {
     let runner = format!(
@@ -10693,7 +10764,7 @@ fn gate_reads_a_comment_a_label_and_a_plain_word_that_name_ci() {
 
 /// A runner without a range word and without the host loop, as the template's of v0.12.3, is read
 /// as before, whatever its lines name: a project's line that names `ci` changes nothing.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_reads_a_runner_without_the_closed_forms_whatever_its_lines_name() {
     let runner = "#!/usr/bin/env bash\nci=(\"$@\")\nrun \"Check\" scripts/check-x.sh\n";
@@ -10711,7 +10782,7 @@ fn gate_reads_a_runner_without_the_closed_forms_whatever_its_lines_name() {
 /// defines `host_scripts` after its `source` lines, or sources another file for it, is not
 /// decided, and so is the loop where the template's `source` line is missing. A `run` line whose
 /// label names `host.sh` is read as any other.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_a_host_loop_whose_functions_another_line_defines() {
     let runner =
@@ -10772,7 +10843,7 @@ fn gate_does_not_decide_a_host_loop_whose_functions_another_line_defines() {
 /// what the glob of `host_scripts` finds or its order: each such line of the template's runner of
 /// v0.13.2 is not decided, named, and runs nothing. The same line in a runner of v0.12.3, without
 /// the loop, is read as before.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_a_runner_with_the_loop_that_sets_a_glob_option() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -10814,7 +10885,7 @@ fn gate_does_not_decide_a_runner_with_the_loop_that_sets_a_glob_option() {
 /// or `GLOBSORT`, through which bash sets the options or the order of the runner's glob: it exits
 /// 2, names the variable, and runs nothing. A runner of v0.12.3, without the loop, is read as
 /// before.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_the_host_loop_under_a_glob_variable_of_the_environment() {
     for (name, value) in [("BASHOPTS", "dotglob:nocasematch"), ("GLOBSORT", "-name")] {
@@ -10845,7 +10916,7 @@ fn gate_does_not_decide_the_host_loop_under_a_glob_variable_of_the_environment()
 /// decides. A plain file directly under `scripts/host/` holds no scripts. The order is that of
 /// the whole paths in the C locale, so the host `a-b` comes before the host `a`, since `-` sorts
 /// before `/`.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_finds_the_host_scripts_of_the_working_tree_as_host_scripts_does() {
     let runner =
@@ -10931,7 +11002,7 @@ fn gate_finds_the_host_scripts_of_the_working_tree_as_host_scripts_does() {
 
 /// A host script, or a directory of them, whose symbolic link leads outside the repository is not
 /// decided: `nuc gate` exits 2, names the link, and runs nothing (Q-12).
-/// Verifies: API-gate-forms-v0-14-2, Q-12
+/// Verifies: API-gate-blobs-of-latest-known, Q-12
 #[cfg(unix)]
 #[test]
 fn gate_does_not_decide_a_host_script_that_links_outside() {
@@ -10968,7 +11039,7 @@ fn gate_does_not_decide_a_host_script_that_links_outside() {
 
 /// A script of a host's directory whose name the loop does not run is not read by it, so one that
 /// links outside the repository leaves the run decided, as `host_scripts` never tests it.
-/// Verifies: API-gate-forms-v0-14-2, Q-12
+/// Verifies: API-gate-blobs-of-latest-known, Q-12
 #[cfg(unix)]
 #[test]
 fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
@@ -10997,7 +11068,7 @@ fn gate_decides_past_an_unnamed_host_script_that_links_outside() {
 /// The host loop is read only where `scripts/lib/host.sh` is the template's library of a release
 /// whose runner has the loop, by its blob: one that differs, or none, is not decided, and the
 /// library is named.
-/// Verifies: API-gate-forms-v0-14-2, Q-1
+/// Verifies: API-gate-blobs-of-latest-known, Q-1
 #[test]
 fn gate_does_not_decide_a_host_loop_whose_library_differs() {
     let runner =
@@ -11026,7 +11097,7 @@ fn gate_does_not_decide_a_host_loop_whose_library_differs() {
 /// With `--changed`, a host self-test whose `# Inputs:` the branch left alone is skipped as the
 /// runner of the newest release skips it, the tree naming none, by the name of its file; a host
 /// sensor shows its first line as a sensor.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
     let runner =
@@ -11071,7 +11142,7 @@ fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
 }
 
 /// `nuc gate` takes no `--ci`: it is an unknown argument, not decided, and nothing runs.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
     let fixture = support::gate::runner_tree("gate-ci-refused", "");
@@ -11084,7 +11155,7 @@ fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
 
 /// The copies of the template's runner files under `tests/runners/`, restored, are the blobs of
 /// their releases, and the library of the host loop is one `nuc` carries.
-/// Verifies: API-gate-forms-v0-14-2
+/// Verifies: API-gate-blobs-of-latest-known
 #[test]
 fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
     let dir = support::sources::root().join("tests/runners");

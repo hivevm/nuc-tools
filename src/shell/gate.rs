@@ -1,4 +1,4 @@
-//! `nuc gate` (API-gate-forms-v0-14-2): reads the
+//! `nuc gate` (API-gate-blobs-of-latest-known): reads the
 //! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
 //! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
@@ -6,7 +6,7 @@
 //! error, both in the order of the list, each check's as soon as it and every check before it have
 //! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
 //! the foreground process group, and the operating system releases the lock however the run ends
-//! (API-gate-forms-v0-14-2 §8).
+//! (API-gate-blobs-of-latest-known §8).
 //! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
@@ -438,7 +438,7 @@ fn placed(tree: &Tree) -> Placed {
 
 /// The list of the runner with the host scripts at the place of each host loop, where the runner
 /// has one: only where the environment sets none of `runner::GLOB_ENVIRONMENT` and the loop's
-/// library is the template's (API-gate-forms-v0-14-2 §3).
+/// library is the template's (API-gate-blobs-of-latest-known §3).
 fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
     if runner.hosts.is_empty() {
         return Ok(runner.lines);
@@ -453,7 +453,7 @@ fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
 }
 
 /// Whether the tree's library of the host loop is the template's, by its blob, as
-/// `runner::host_library` decides (API-gate-forms-v0-14-2 §3).
+/// `runner::host_library` decides (API-gate-blobs-of-latest-known §3).
 fn host_library(tree: &Tree) -> Result<(), String> {
     let blobs = tree.blobs_of(&[HOST_LIBRARY.to_owned()]);
     let blob = &blobs[HOST_LIBRARY];
@@ -461,7 +461,7 @@ fn host_library(tree: &Tree) -> Result<(), String> {
 }
 
 /// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
-/// finds them (API-gate-forms-v0-14-2 §3): of those `Tree::host_scripts` finds whose
+/// finds them (API-gate-blobs-of-latest-known §3): of those `Tree::host_scripts` finds whose
 /// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
 /// does not say it runs on instruction.
 fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
@@ -474,9 +474,10 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 }
 
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
-/// ports and the libraries the template's script of the release the tree is placed at sources,
-/// of the bytes the working tree holds, or why it has none (API-gate-forms-v0-14-2 §4).
-/// One `git check-attr` and one `git hash-object` hash them all.
+/// ports and the libraries the template's script of the release `Catalogue::compared` names for
+/// the tree sources, of the bytes the working tree holds, or why it has none
+/// (API-gate-blobs-of-latest-known §4). One `git check-attr` and one `git hash-object` hash them
+/// all.
 fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
     tree.blobs_of(&gate::to_hash(list, placed))
 }
@@ -909,7 +910,7 @@ mod tests {
 
     /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
     /// mode too, where only a self-test run as bash may be skipped
-    /// (API-gate-forms-v0-14-2 §4).
+    /// (API-gate-blobs-of-latest-known §4).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.

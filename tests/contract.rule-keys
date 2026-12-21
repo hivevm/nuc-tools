@@ -3,7 +3,7 @@
 # every key a refusal of nuc.toml ends in (API-config-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensors-ported-while-git-only),
+# (API-sensors-at-latest-known-release),
 # and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-from-v0-14-2).
 

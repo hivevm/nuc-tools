@@ -3330,7 +3330,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
 /// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
 /// 0, as for any list it reads.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known
 #[test]
 fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -3445,7 +3445,7 @@ fn the_documentation_check_is_answered_by_the_label_and_an_unreadable_runner_car
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-contract-without-nuc, API-gate-forms-v0-14-2, G-11, Q-4
+/// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

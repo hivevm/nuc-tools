@@ -1,4 +1,4 @@
-# The exits of the bash sensors that differ from nuc's by API-sensors-ported-while-git-only, read by
+# The exits of the bash sensors that differ from nuc's by API-sensors-at-latest-known-release, read by
 # scripts/lib/sensor-parity.sh: a bash sensor that cannot read its input exits 1 where it measures
 # nothing, and nuc sense exits 2 for every cause that keeps it from deciding
 # (API-command-line-with-branch), the exception Q-2 makes for an exit an accepted ADR lists with

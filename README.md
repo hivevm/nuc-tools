@@ -171,14 +171,14 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)).
+  ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)).
   It runs the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
   checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
   check's script of the tree's template release has, and the sensors of `nuc sense` with the
   line's arguments; it passes the fixups check, whose line has no arguments, as its bash passes
   without a pull request to judge
-  ([API-gate-forms-v0-14-2](docs/adr/API-gate-forms-v0-14-2.md)). It skips
+  ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
@@ -235,14 +235,14 @@ read. `nuc gate` holds each declared check to it whatever
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)):
+  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)):
   `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-ported-while-git-only](docs/adr/API-sensors-ported-while-git-only.md)). It exits 2
-  where it cannot decide, and on a tree before v0.14.2, each refusal ending in
+  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). It
+  exits 2 where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
@@ -351,8 +351,11 @@ read. `nuc gate` holds each declared check to it whatever
 
 `nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
-([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). A project before v0.14.2
-pins the Feature to `nuc` 0.8, the last release that decides it.
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). `nuc gate` and `nuc sense
+rule-load` compare the scripts of a later release with those of v0.14.2 as well
+([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md),
+[API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). A project
+before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,

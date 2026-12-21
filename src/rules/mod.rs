@@ -219,7 +219,7 @@ pub struct Rule {
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-forms-v0-14-2 §4).
+    /// names it for a script of that release on (API-gate-blobs-of-latest-known §4).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }
