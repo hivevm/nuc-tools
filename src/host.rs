@@ -98,7 +98,7 @@ pub fn tested(path: &str) -> Option<String> {
 }
 
 /// Whether a path from the root is a script the template's rules hold alike, as `held_script` reads
-/// it from v0.13.1 on: `scripts/<name>.sh` or `scripts/host/<host>/<name>.sh`, and nothing in a
+/// it: `scripts/<name>.sh` or `scripts/host/<host>/<name>.sh`, and nothing in a
 /// directory below either, such as `scripts/lib/` or a fixture. A name may hold anything but a
 /// `/`, an empty one too, as the glob's `*` matches it.
 pub fn held_script(path: &str) -> bool {

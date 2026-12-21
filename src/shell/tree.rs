@@ -328,8 +328,7 @@ impl Tree {
     /// lists unquoted under `core.quotePath=false`, is read by its bytes and keyed by its text with
     /// each such byte replaced; those keys come back as well, since a finding cannot name them as
     /// the bash does. A Markdown file of such a path is not decided: its links and attributes are
-    /// found from its path. A path `left_out` names is no text file, as a pinned file is none from
-    /// template release v0.12.0 on.
+    /// found from its path. A path `left_out` names is no text file, as a pinned file is none.
     pub(super) fn read_text_files(&self, left_out: &BTreeSet<String>) -> Result<TextFiles, String> {
         let mut text = TextFiles::default();
         for raw in self.listed(Listing::Lines, Files::TrackedAndNew)? {

@@ -35,8 +35,8 @@ const RANGE_WORDS: [&str; 3] = [
     r#""${range_fixups[@]}""#,
 ];
 
-/// The template's four lines of the range arrays, one after the other, as its runners of v0.13.1
-/// and v0.13.2 hold them (API-gate-forms-v0-14-2 §2).
+/// The template's four lines of the range arrays, one after the other, as its runners hold them
+/// (API-gate-forms-v0-14-2 §2).
 const ARRAYS: [&str; 4] = [
     "range_base=() range_review=() range_fixups=()",
     r#"if [[ -n "${ci[0]:-}" ]]; then"#,
@@ -48,8 +48,8 @@ const ARRAYS: [&str; 4] = [
 /// environment reaches them.
 const CI_EMPTIED: &str = "ci=()";
 
-/// The template's host loop, its four lines one after the other, as its runners of v0.13.1 and
-/// v0.13.2 hold it (API-gate-forms-v0-14-2 §3).
+/// The template's host loop, its four lines one after the other, as its runners hold
+/// it (API-gate-forms-v0-14-2 §3).
 const LOOP: [&str; 4] = [
     "while IFS= read -r script; do",
     r#"  host="${script#scripts/host/}""#,
@@ -75,7 +75,7 @@ const HOST_NAMES: [&str; 6] = [
     "GLOBSORT",
 ];
 
-/// Each line of code of the template's runners from v0.13.1 on that names a closed name,
+/// Each line of code of the template's runners that names a closed name,
 /// byte for byte, its indentation included, but their `run` lines: the lines a runner may hold
 /// that name one (API-gate-forms-v0-14-2 §2, §3).
 const TEMPLATE_LINES: &[&str] = &[

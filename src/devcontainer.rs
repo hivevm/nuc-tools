@@ -120,7 +120,7 @@ pub fn readable(text: &[u8]) -> bool {
 }
 
 /// The version the lock names for the Feature, as `locked_entry` of the bash finds its entry and
-/// `sed` the version in it, from v0.13.3 on: the entry is the text inside the braces after the
+/// `sed` the version in it: the entry is the text inside the braces after the
 /// first quoted id that a colon and an opening brace follow, the lines of the file joined by
 /// spaces; the version is the string after its last `"version"` and a colon. Empty where the lock
 /// has no such entry, or the entry no such string.

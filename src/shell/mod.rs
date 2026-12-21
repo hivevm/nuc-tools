@@ -534,8 +534,8 @@ fn read_index_modes(root: &Path) -> Result<Vec<rules::shell_mode::IndexEntry>, S
     Ok(entries)
 }
 
-/// The rule keys a header of `scripts/check-docs.sh` lists, as the bash reads its own from template
-/// release v0.10.0 on: up to the first line that opens with `set `, each line `#   <area>/<name>`,
+/// The rule keys a header of `scripts/check-docs.sh` lists, as the bash reads its own:
+/// up to the first line that opens with `set `, each line `#   <area>/<name>`,
 /// with the old keys a ` (was: <keys>)` after it names.
 fn rule_keys(text: &[u8]) -> std::collections::BTreeSet<String> {
     static ITEM: std::sync::OnceLock<regex::bytes::Regex> = std::sync::OnceLock::new();
@@ -625,7 +625,7 @@ fn read_devcontainer(
 }
 
 /// `README.md` at the merge base of `HEAD` with `origin/main`, else with `main`, as the bash's
-/// `main_merge_base` and `git show` read it from template release v0.10.0 on: a candidate that is
+/// `main_merge_base` and `git show` read it: a candidate that is
 /// no commit, or that has no merge base with `HEAD`, is passed over; a merge base without the file
 /// gives it empty. `git cat-file` reads the blob, which runs no textconv driver.
 fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
