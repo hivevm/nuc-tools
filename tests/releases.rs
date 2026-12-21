@@ -245,7 +245,7 @@ fn a_rule_the_gate_names_for_no_script_reports_from_the_earliest_release() {
         .iter()
         .flat_map(|(_, port)| match port {
             nuc::gate::Port::Rules(ids) => ids.to_vec(),
-            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => Vec::new(),
+            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Fixups => Vec::new(),
         })
         .collect();
     let later: Vec<String> = rules::ALL

@@ -282,31 +282,16 @@ fn judged(
     for pushed in pushed.iter().filter(|pushed| hook::bound_for_main(pushed)) {
         let object = pushed.local_object.as_deref().unwrap_or_default();
         commit_of(dir, object, Some(&pushed.remote_ref))?;
-        // The subjects as UTF-8 whatever encoding the repository's configuration asks for, so
-        // that a prefix reads as the template's check reads it.
-        let mut args = vec![
-            "-c",
-            "i18n.logOutputEncoding=UTF-8",
-            "log",
-            "-z",
-            "--format=%h %s",
-            object,
-        ];
+        let mut revisions = vec![object];
         if let Some((name, _)) = bound {
-            args.extend(["--not", name]);
+            revisions.extend(["--not", name]);
         }
-        args.push("--");
-        let out = git::run_bytes(dir, &args).map_err(|e| {
+        let commits = git::subjects(dir, &revisions).map_err(|e| {
             format!(
                 "{}: git cannot list the commits it sends: {e} — not decided",
                 pushed.remote_ref
             )
         })?;
-        let commits = out
-            .split(|&b| b == 0)
-            .filter(|commit| !commit.is_empty())
-            .map(|commit| String::from_utf8_lossy(commit).into_owned())
-            .collect();
         judged.push(hook::Judged {
             pushed: pushed.clone(),
             bound: bound.map(|(_, short)| short),

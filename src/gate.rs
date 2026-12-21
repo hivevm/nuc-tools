@@ -9,6 +9,7 @@
 //! `needs_run` decides.
 
 use crate::bash;
+use crate::branch::ready::is_fixup;
 use crate::catalogue::{self, Blobs, Catalogue};
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
@@ -64,10 +65,9 @@ pub enum Port {
     /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
     /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`].
     Sensor { name: &'static str },
-    /// As its pass, printing this line: its bash judges nothing without arguments and passes, so
-    /// its line passes only where it carries none
-    /// (API-gate-blobs-of-latest-known §4). `nuc.toml` turns nothing on for it.
-    Pass(&'static str),
+    /// As the fixups check of a pull request into `main`, which passes without one
+    /// (API-gate-runs-without-runner §4, §14). `nuc.toml` turns nothing on for it.
+    Fixups,
 }
 
 /// The table of the scripts `nuc gate` runs in-process (API-gate-blobs-of-latest-known §4), from
@@ -150,12 +150,52 @@ pub const PORTED: &[(&str, Port)] = &[
     ("scripts/sensor-work-measures.sh", sensor("work-measures")),
     ("scripts/sensor-release-notes.sh", sensor("release-notes")),
     ("scripts/sensor-rule-load.sh", sensor("rule-load")),
-    // The fixups check, which judges only the pull request into `main` that CI hands it.
-    (
-        "scripts/check-fixups.sh",
-        Port::Pass("nuc gate passed it in-process: no pull request into main to judge.\n"),
-    ),
+    ("scripts/check-fixups.sh", Port::Fixups),
 ];
+
+/// What the fixups check prints without a pull request into `main`.
+pub const NO_PULL_REQUEST: &str =
+    "nuc gate passed it in-process: no pull request into main to judge.\n";
+
+/// Why a line of the fixups check with an argument of its own runs as bash.
+const OWN_ARGUMENTS: &str =
+    "nuc gate judges it in-process only without arguments but the range of a pull request";
+
+/// The ID of the finding on a fixup in a pull request into `main`, which `nuc gate` reports and
+/// `nuc.toml` cannot list, since it is no rule of `nuc check` (API-gate-runs-without-runner §14).
+pub const FIXUPS: &str = "history/fixups";
+
+/// The one reason of [`FIXUPS`].
+pub const FIXUP: &str = "fixup";
+
+/// What `nuc explain` gives for [`FIXUPS`].
+pub const FIXUPS_EXPLAIN: &str = "main keeps what it merges (NUC-main-only-via-pr §4), so nuc \
+                                  gate --ci refuses a pull request into main that carries a commit \
+                                  whose subject starts with 'fixup! ', 'squash! ', or 'amend! ', \
+                                  among the commits after its base up to its head; fold each into \
+                                  the commit it fixes; nuc.toml turns it neither on nor off";
+
+/// The finding on each fixup among the `commits` of a pull request into `main`, each a line
+/// `<hash> <subject>`, at its commit.
+pub fn fixups(commits: &[String]) -> Vec<Finding> {
+    commits
+        .iter()
+        .filter(|commit| is_fixup(commit))
+        .map(|commit| {
+            let (hash, subject) = commit.split_once(' ').unwrap_or((commit, ""));
+            Finding {
+                rule: FIXUPS,
+                reason: FIXUP,
+                file: hash.to_owned(),
+                line: None,
+                message: format!(
+                    "'{subject}': a fixup in a pull request into main, which keeps what it merges \
+                     — fold it into the commit it fixes (NUC-main-only-via-pr §4)"
+                ),
+            }
+        })
+        .collect()
+}
 
 /// The entry of a sensor.
 const fn sensor(name: &'static str) -> Port {
@@ -209,9 +249,12 @@ pub enum How {
         args: Vec<String>,
         why: String,
     },
-    /// Passed in-process, printing this line, as the script's bash passes without arguments
-    /// (API-gate-blobs-of-latest-known §4).
+    /// Passed in-process, printing this line, as the fixups check's bash passes without a pull
+    /// request into `main` (API-gate-blobs-of-latest-known §4).
     Pass(&'static str),
+    /// In-process, as the fixups check of the pull request into `main` whose commits these are,
+    /// its base and its head (API-gate-runs-without-runner §14).
+    Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
     /// (SEC-gate-runs-declared-commands §2).
     Declared(Declared),
@@ -301,15 +344,15 @@ fn first_off(rules: &[&'static str], turned_on: Option<&[String]>) -> Option<&'s
 
 /// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
 /// tree as `placed`: where `placement` places it for `nuc check`, which `docs/template-release`
-/// is taken to report on, or for `nuc sense`; none where that command places it nowhere. A pass,
-/// which neither command runs, is compared only where `nuc check` places the tree without that
-/// rule, and a tree placed otherwise runs its script as bash.
+/// is taken to report on, or for `nuc sense`; none where that command places it nowhere. The
+/// fixups check, which neither command runs, is compared only where `nuc check` places the tree
+/// without that rule, and a tree placed otherwise runs its script as bash.
 fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
     match port {
         Port::Rules(_) => placement::checked_as(placed, true)
             .ok()
             .map(Checked::release),
-        Port::Pass(..) => placement::checked_as(placed, false)
+        Port::Fixups => placement::checked_as(placed, false)
             .ok()
             .map(Checked::release),
         Port::Sensor { .. } => placement::acted_as(placed, EARLIEST).ok(),
@@ -318,10 +361,11 @@ fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
 
 /// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
-/// that release has no rule `nuc` ports, no pass, or no sensor at its path, a check's or a pass's
-/// line has arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a
-/// sensor's arguments, or the tree's script is not the template's, by its blob in `catalogue`, of
-/// the release [`Catalogue::compared`] names.
+/// that release has no rule `nuc` ports, or no sensor at its path, a check's line has
+/// arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a sensor's
+/// arguments, the fixups check's line has any but the range of a pull request, or the tree's
+/// script is not the template's, by its blob in `catalogue`, of the release
+/// [`Catalogue::compared`] names.
 fn in_process(
     catalogue: &Catalogue<'_>,
     line: &Line,
@@ -384,17 +428,23 @@ fn in_process(
             }
             (How::Sense(name, line.args.clone()), release)
         }
-        Port::Pass(says) => {
+        Port::Fixups => {
             let release = compared_at(port, placed).ok_or_else(|| {
                 format!(
                     "README.md places the tree at no template release nuc decides, the one \
                      {script} is compared at"
                 )
             })?;
-            if !line.args.is_empty() {
-                return Err("nuc gate passes it in-process only without arguments".to_owned());
-            }
-            (How::Pass(says), release)
+            let how = match line.args.as_slice() {
+                [] => How::Pass(NO_PULL_REQUEST),
+                [into, base, head] if !line.plain && into == "main" => How::Fixups {
+                    base: base.clone(),
+                    head: head.clone(),
+                },
+                [_, _, _] if !line.plain => How::Pass(NO_PULL_REQUEST),
+                _ => return Err(OWN_ARGUMENTS.to_owned()),
+            };
+            (how, release)
         }
     };
     catalogue.the_template_s(release, script, blobs)?;
@@ -404,14 +454,13 @@ fn in_process(
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
 /// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
 /// names for that release, and the script's blob, of `blobs`, is the template's of the release
-/// [`Catalogue::compared`] names for it; passed, for a pass of the table, where its line has no
-/// argument and its script is the template's of the release compared for the one the README names;
-/// skipped as the self-test of a script a line of the
-/// list runs in-process, or of one another command of `nuc` ports; and as bash otherwise, with
-/// why. With `ci`, every self-test runs as bash, whatever tests its script, so that CI still tests
-/// each script in the tree (API-gate-runs-without-runner §14).
-/// `turned_on` is none where `nuc.toml` cannot be read. The template's blobs are those of
-/// `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.
+/// [`Catalogue::compared`] names for it; the fixups check where its line has no argument but the
+/// range of a pull request and its script is the template's of the release compared for the one
+/// the README names; skipped as the self-test of a script a line of the list runs in-process, or
+/// of one another command of `nuc` ports; and as bash otherwise, with why. With `ci`, every
+/// self-test runs as bash, whatever tests its script, so that CI still tests each script in the
+/// tree (API-gate-runs-without-runner §14). `turned_on` is none where `nuc.toml` cannot be read.
+/// The template's blobs are those of `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.
 pub fn plan(
     catalogue: &Catalogue<'_>,
     list: &[Line],

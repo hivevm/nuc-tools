@@ -388,7 +388,7 @@ fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
                     "{script}: not the script of {name}"
                 );
             }
-            Port::Pass(_) => {
+            Port::Fixups => {
                 let table = format!(
                     "{}.txt",
                     file_name(script).strip_suffix(".sh").expect("a script")
@@ -585,7 +585,7 @@ fn unnamed<'a>(rows: &[Vec<&'a str>], table: &[(&str, Port)]) -> Vec<&'a str> {
         .iter()
         .flat_map(|(_, port)| match port {
             Port::Rules(rules) => rules.to_vec(),
-            Port::Sensor { .. } | Port::Pass(..) => Vec::new(),
+            Port::Sensor { .. } | Port::Fixups => Vec::new(),
         })
         .collect();
     rows.iter()
@@ -618,7 +618,7 @@ fn the_table_without_a_rule_it_named_fails() {
                         rules.iter().copied().filter(|id| *id != dropped).collect();
                     (script, Port::Rules(Box::leak(kept.into_boxed_slice())))
                 }
-                Port::Sensor { .. } | Port::Pass(..) => (script, port),
+                Port::Sensor { .. } | Port::Fixups => (script, port),
             })
             .collect();
         assert_eq!(unnamed(&rows, &table), [dropped]);
@@ -944,9 +944,6 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
           run \"Fixups check\" scripts/check-fixups.sh\n",
     )
     .expect("readable");
-    let Some(Port::Pass(says)) = ported(FIXUPS_SCRIPT) else {
-        panic!("a pass");
-    };
     let skipped = How::Skipped(format!("nuc gate runs {FIXUPS_SCRIPT} in-process"));
     let none: Vec<String> = Vec::new();
     let docs = docs_on();
@@ -965,7 +962,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     for turned_on in [Some(&none[..]), Some(&docs[..]), None] {
         let plan = super::plan(&TEMPLATE, &list, turned_on, &at, &kept, false);
         let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
-        assert_eq!(hows, [&skipped, &How::Pass(says)]);
+        assert_eq!(hows, [&skipped, &How::Pass(NO_PULL_REQUEST)]);
         assert!(!plan[1].sensor);
     }
     for changed in [

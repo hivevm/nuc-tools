@@ -19,6 +19,8 @@ pub struct Line {
     pub label: String,
     pub script: String,
     pub args: Vec<String>,
+    /// Whether an argument stands in the line as a plain word, not in a range array.
+    pub plain: bool,
     pub text: String,
 }
 
@@ -153,12 +155,13 @@ pub fn host_library(blob: Result<&str, &str>) -> Result<(), String> {
     }
 }
 
-/// The words after the script of a `run` line, each separated by spaces or tabs, and whether one
-/// was a word of [`RANGE_WORDS`], which passes what `range` gives it, nothing without one; none
-/// where another word has a byte that is no plain word byte, which a shell might read otherwise.
-fn plain_words(rest: &[u8], range: Option<&Range<'_>>) -> Option<(Vec<String>, bool)> {
+/// The arguments after the script of a `run` line, its words separated by spaces or tabs: whether
+/// one was a plain word, and whether one was a word of [`RANGE_WORDS`], which passes what `range`
+/// gives it, nothing without one; none where another word has a byte that is no plain word byte,
+/// which a shell might read otherwise.
+fn plain_words(rest: &[u8], range: Option<&Range<'_>>) -> Option<(Vec<String>, bool, bool)> {
     let mut words = Vec::new();
-    let mut ranged = false;
+    let (mut plain, mut ranged) = (false, false);
     for word in rest
         .split(|&b| b == b' ' || b == b'\t')
         .filter(|word| !word.is_empty())
@@ -167,12 +170,13 @@ fn plain_words(rest: &[u8], range: Option<&Range<'_>>) -> Option<(Vec<String>, b
             ranged = true;
             words.extend(range.map(|range| range.of_word(array)).unwrap_or_default());
         } else if word.iter().all(|&b| is_word_byte(b)) {
+            plain = true;
             words.push(String::from_utf8_lossy(word).into_owned());
         } else {
             return None;
         }
     }
-    Some((words, ranged))
+    Some((words, plain, ranged))
 }
 
 /// The runner as `nuc gate` reads it: the `run` lines of its list, in their order, and the place
@@ -251,7 +255,7 @@ pub fn read_runner(text: &[u8], range: Option<&Range<'_>>) -> Result<Runner, Str
                 .take_while(|&&b| bash::is_space(b))
                 .all(|&b| b == b' ' || b == b'\t');
             (blank && plain && indented).then_some(())?;
-            let (args, has_range) = plain_words(rest, range)?;
+            let (args, plain, has_range) = plain_words(rest, range)?;
             if has_range && ranged.is_none() {
                 ranged = Some(number);
             }
@@ -260,6 +264,7 @@ pub fn read_runner(text: &[u8], range: Option<&Range<'_>>) -> Result<Runner, Str
                 label: String::from_utf8_lossy(label).into_owned(),
                 script: String::from_utf8_lossy(script).into_owned(),
                 args,
+                plain,
                 text: shown.clone().into_owned(),
             })
         });
@@ -445,6 +450,7 @@ pub fn with_hosts(runner: Runner, found: &[String]) -> Vec<Line> {
                 label: format!("{dir}: {name}"),
                 script: script.clone(),
                 args: Vec::new(),
+                plain: false,
                 text: hosts.text.clone(),
             });
         }

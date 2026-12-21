@@ -369,8 +369,11 @@ golden path and the test pattern an agent copies from are named here.
   release `rules::Rule::since` the rule reports from: the documentation, traceability, Dev
   Container, hooks pin, budget, and boundary checks and the GitHub adapter's check under
   `scripts/host/github/`; each sensor to its name in `nuc sense`, from the release
-  `sense::Sensor::since` it reports from; and the fixups check to a pass that runs no process, for
-  its line without arguments, the table naming no release by a literal; and the report of a run on
+  `sense::Sensor::since` it reports from; and the fixups check to `gate::fixups`, on the commits of
+  a pull request into `main` that `git::subjects` lists, as it does for `hook/push-fixups`, and to a
+  pass that runs no process without one
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)), the table naming no release
+  by a literal; and the report of a run on
   the standard error, worded as the runner words it, the skip of
   changed mode included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every

@@ -322,6 +322,7 @@ fn every_rule_keeps_its_id_and_is_explained() {
         .map(|rule| rule.id)
         .chain(nuc::hook::ALL.iter().map(|rule| rule.id))
         .chain(nuc::upgrade::ALL.iter().map(|rule| rule.id))
+        .chain([nuc::gate::FIXUPS])
         .collect();
     for id in &listed {
         assert!(
@@ -438,6 +439,7 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .iter()
                 .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
         )
+        .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
         .map(|(id, reason)| {
             assert!(
                 reason.split('-').all(|word| {
@@ -7482,7 +7484,7 @@ fn every_mapped_rule() -> Vec<&'static str> {
         .iter()
         .filter_map(|(_, port)| match port {
             nuc::gate::Port::Rules(table) => Some(table.iter().copied()),
-            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Pass(..) => None,
+            nuc::gate::Port::Sensor { .. } | nuc::gate::Port::Fixups => None,
         })
         .flatten()
         .collect()
@@ -7498,7 +7500,7 @@ fn ports_at(port: nuc::gate::Port, release: nuc::config::Version) -> bool {
         nuc::gate::Port::Sensor { name } => {
             nuc::sense::find(name).is_some_and(|sensor| sensor.since <= release)
         }
-        nuc::gate::Port::Pass(_) => true,
+        nuc::gate::Port::Fixups => true,
     }
 }
 
@@ -10424,7 +10426,7 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
                  blob"
                     .to_owned()
             } else {
-                "nuc gate passes it in-process only without arguments".to_owned()
+                FIXUPS_BY_BASH.to_owned()
             };
             for script in ["scripts/test-check-fixups.sh", "scripts/check-fixups.sh"] {
                 assert!(
@@ -10449,6 +10451,10 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
         }
     }
 }
+
+/// Why a line of the template's fixups check with an argument of its own runs as bash.
+const FIXUPS_BY_BASH: &str =
+    "nuc gate judges it in-process only without arguments but the range of a pull request";
 
 /// The template's `scripts/check-fixups.sh` of v0.14.2 passes in-process on a tree of v0.14.2, and
 /// on one that says `unreleased`, where its line has no argument, whatever
@@ -10498,10 +10504,7 @@ fn gate_passes_the_template_s_fixups_check_in_process_only_without_an_argument()
         assert_eq!(code(&output), Some(1), "{release}: {err}");
         for script in ["scripts/test-check-fixups.sh", "scripts/check-fixups.sh"] {
             assert!(
-                err.contains(&without_bash(
-                    script,
-                    "nuc gate passes it in-process only without arguments"
-                )),
+                err.contains(&without_bash(script, FIXUPS_BY_BASH)),
                 "{release} {script}: {err}"
             );
         }
@@ -11306,27 +11309,240 @@ fn gate_ci_runs_the_self_test_of_a_ported_script_as_bash() {
     }
 }
 
-/// The template's fixups check, which `nuc gate` passes in-process without a range, runs as bash
-/// under `--ci` with a target, whose range is an argument, and passes in-process with an empty one.
+/// A tree of v0.14.2 whose runner holds the template's line of the fixups check, its script the
+/// template's, with the tag `base` at its head.
+fn fixups_tree(name: &str) -> Fixture {
+    ranged_tree(
+        name,
+        "run \"Fixups check\" scripts/check-fixups.sh \"${range_fixups[@]}\"",
+    )
+}
+
+/// An empty commit with the message `message`, given as bytes, on the branch checked out.
+fn commit_bytes(fixture: &Fixture, message: &[u8]) {
+    fixture.git_with_input(&["commit", "-q", "--allow-empty", "-F", "-"], message);
+}
+
+/// The template's cases of the fixups check hold for `nuc gate --ci` in-process: it exits 1 where
+/// the bash does, and names each fixup by a finding on the standard output, the short hash of its
+/// commit the location. No bash is on the `PATH`. An empty target and one that is not `main`, which
+/// the table holds as well, pass.
 /// Verifies: API-gate-runs-without-runner
 #[test]
-fn gate_ci_runs_the_fixups_check_as_bash_with_a_target() {
+fn gate_ci_judges_the_fixups_of_the_template_s_cases_in_process() {
+    let mut run_ = 0;
+    for line in entries(include_str!("passes/check-fixups.txt")) {
+        let fields: Vec<&str> = line.split(" | ").collect();
+        let [outcome, expected, name, args, history] = fields[..] else {
+            panic!("a case of five fields: {line}");
+        };
+        run_ += 1;
+        let fixture = fixups_tree(&format!("gate-ci-fixups-case-{run_}"));
+        support::replay_history(&fixture, name, history);
+        // A tag by its full name, since a file system that ignores case finds `HEAD` for `head`.
+        let args: Vec<String> = args
+            .split(' ')
+            .map(|arg| match arg {
+                "\"\"" => String::new(),
+                "base" | "head" => format!("refs/tags/{arg}"),
+                _ => arg.to_owned(),
+            })
+            .collect();
+        let mut command = vec!["--ci"];
+        command.extend(args.iter().map(String::as_str));
+        let command = if args == ["-"] { &[][..] } else { &command[..] };
+        let output = gate(&fixture, false, command);
+        let (out, err) = (stdout(&output), stderr(&output));
+        if outcome == "pass" {
+            assert_eq!(code(&output), Some(0), "{name}: {err}");
+            assert_eq!(out, "", "{name}");
+            for datum in expected.split(" @ ").skip(1) {
+                assert!(
+                    err.contains(&format!("commits judged: {datum},")),
+                    "{name}: {err}"
+                );
+            }
+            continue;
+        }
+        assert_eq!(code(&output), Some(1), "{name}: {err}");
+        assert!(
+            err.ends_with("FAILED:\n  - Fixups check\n"),
+            "{name}: {err}"
+        );
+        for subject in expected.split(" @ ").skip(1) {
+            let log = stdout(&fixture.git(&["log", "--format=%h %s", "HEAD"]));
+            let hash = log
+                .lines()
+                .find(|line| line.ends_with(&format!("! {subject}")))
+                .and_then(|line| line.split(' ').next())
+                .expect("the fixup's commit");
+            assert!(
+                out.lines().any(
+                    |line| line.starts_with(&format!("{hash}: history/fixups: '"))
+                        && line.contains(&format!("! {subject}': "))
+                        && line.ends_with(" [history/fixups:fixup]")
+                ),
+                "{name}: {subject} is not named: {out}"
+            );
+        }
+    }
+    assert!(run_ > 14, "the cases of the table: {run_}");
+}
+
+/// Each prefix with its blank at the start of a subject is one finding, and a subject that names
+/// one otherwise is none. The same range passes into any branch but `main`.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_finds_each_prefix_with_its_blank_at_the_start_alone() {
+    let fixture = fixups_tree("gate-ci-fixups-prefixes");
+    let base = full(&fixture, "HEAD");
+    for subject in [
+        "fixup! x",
+        "squash! x",
+        "amend! x",
+        "fixup!x",
+        "a fixup! x",
+        "Fixup! x",
+    ] {
+        commit_bytes(&fixture, subject.as_bytes());
+    }
+    let output = gate(&fixture, false, &["--ci", "main", &base, "HEAD"]);
+    let out = stdout(&output);
+    assert_eq!(code(&output), Some(1), "{out}");
+    let subjects: Vec<&str> = out
+        .lines()
+        .map(|line| line.split('\'').nth(1).expect("a subject"))
+        .collect();
+    assert_eq!(subjects, ["amend! x", "squash! x", "fixup! x"]);
+    for target in ["feat/x", ""] {
+        let output = gate(&fixture, false, &["--ci", target, &base, "HEAD"]);
+        assert_eq!(code(&output), Some(0), "{target}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{target}");
+    }
+}
+
+/// A base or a head that names no commit, a blob among them, fails the check with the target
+/// `main`, and the check names it.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_fails_the_fixups_check_on_a_ref_that_names_no_commit() {
+    let fixture = fixups_tree("gate-ci-fixups-refs");
+    for (base, head, named) in [
+        ("nowhere", "HEAD", "'nowhere'"),
+        ("HEAD", "nowhere", "'nowhere'"),
+        ("", "HEAD", "''"),
+        ("-x", "HEAD", "'-x'"),
+        ("HEAD:README.md", "HEAD", "'HEAD:README.md'"),
+    ] {
+        let output = gate(&fixture, false, &["--ci", "main", base, head]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(1), "{named}: {err}");
+        assert!(
+            err.contains(&format!("nuc: {named} names no commit")),
+            "{named}: {err}"
+        );
+        assert_eq!(stdout(&output), "", "{named}");
+        let output = gate(&fixture, false, &["--ci", "feat/x", base, head]);
+        assert_eq!(code(&output), Some(0), "{named}: {}", stderr(&output));
+    }
+}
+
+/// A subject that is no UTF-8, and a repository whose configuration asks for another log encoding,
+/// change no verdict: `nuc gate --ci` exits as the template's script does on the same range. But
+/// where the encoding leaves an incomplete UTF-8 sequence before the line feed, bash in a UTF-8
+/// locale loses the commit, and `nuc` still finds it, as bash does in the C locale.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_judges_a_subject_in_any_encoding_as_the_bash_does() {
+    for (n, (message, found)) in [
+        (&b"fixup! caf\xe9 au lait"[..], true),
+        (b"caf\xe9 fixup! x", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for encoding in ["", "ISO-8859-1", "UTF-16"] {
+            let fixture = fixups_tree(&format!("gate-ci-fixups-bytes-{n}-{encoding}"));
+            let base = full(&fixture, "HEAD");
+            commit_bytes(&fixture, message);
+            if !encoding.is_empty() {
+                fixture.git(&["config", "i18n.logOutputEncoding", encoding]);
+            }
+            let output = gate(&fixture, false, &["--ci", "main", &base, "HEAD"]);
+            let exit = i32::from(found);
+            assert_eq!(code(&output), Some(exit), "{encoding}: {}", stderr(&output));
+            assert_eq!(stdout(&output).lines().count(), usize::from(found));
+            // macOS ships bash 3.2, below the scripts' floor of bash 4.4 (NUC-checks-are-bash §1).
+            #[cfg(all(unix, not(target_os = "macos")))]
+            {
+                let bash = support::cleared(&mut std::process::Command::new("bash"))
+                    .current_dir(fixture.root())
+                    .args(["scripts/check-fixups.sh", "main", &base, "HEAD"])
+                    .output()
+                    .expect("bash runs");
+                assert_eq!(
+                    bash.status.code(),
+                    Some(exit),
+                    "{encoding}: {}",
+                    stderr(&bash)
+                );
+            }
+        }
+    }
+    let fixture = fixups_tree("gate-ci-fixups-bytes-end");
+    let base = full(&fixture, "HEAD");
+    commit_bytes(&fixture, b"fixup! caf\xe9");
+    fixture.git(&["config", "i18n.logOutputEncoding", "ISO-8859-1"]);
+    let output = gate(&fixture, false, &["--ci", "main", &base, "HEAD"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+}
+
+/// A `scripts/check-fixups.sh` the project changed runs as bash with the three values, and so does
+/// a line of the template's script that passes a word of its own.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_a_changed_fixups_check_as_bash_with_the_three_values() {
+    let fixture = fixups_tree("gate-ci-fixups-changed");
+    support::gate::arg_stub(&fixture, "scripts/check-fixups.sh", "", 0);
+    let output = gate(&fixture, true, &["--ci", "main", "b", "h"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        ran_with(&fixture, "scripts/check-fixups.sh").as_deref(),
+        Some("3 main b h")
+    );
     let fixture = ranged_tree(
-        "gate-ci-fixups",
-        "run \"Fixups check\" scripts/check-fixups.sh \"${range_fixups[@]}\"",
+        "gate-ci-fixups-plain",
+        "run \"Fixups check\" scripts/check-fixups.sh main HEAD HEAD",
     );
     let output = gate(&fixture, false, &["--ci", "main", "HEAD", "HEAD"]);
     let err = stderr(&output);
     assert_eq!(code(&output), Some(1), "{err}");
     assert!(
-        err.contains(&without_bash(
-            "scripts/check-fixups.sh",
-            "nuc gate passes it in-process only without arguments"
-        )),
+        err.contains(&without_bash("scripts/check-fixups.sh", FIXUPS_BY_BASH)),
         "{err}"
     );
-    let output = gate(&fixture, false, &["--ci", "", "", ""]);
+}
+
+/// `nuc explain history/fixups` gives its reason, while a `nuc.toml` that lists it names an unknown
+/// rule, since it is no rule of `nuc check`.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
+    let fixture = Fixture::project(
+        "contract-history-fixups",
+        "minimum = \"0.0.0\"\nrules = [\"history/fixups\"]\n",
+        README,
+    );
+    let output = fixture.nuc(&["explain", "history/fixups"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).starts_with("history/fixups: "));
+    let output = fixture.nuc(&["check"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains("history/fixups") && err.contains("[config/toml:unknown]"),
+        "{err}"
+    );
 }
 
 /// `--ci` without its three values, given twice, or beside `--changed` or `--only`, in either

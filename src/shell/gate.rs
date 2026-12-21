@@ -379,6 +379,13 @@ impl Jobs<'_> {
                 ),
                 format!("{finding}\n").into(),
             )),
+            How::Fixups { base, head } => {
+                let (root, base, head) = (self.root.to_path_buf(), base.clone(), head.clone());
+                Ok(Job::InProcess(std::thread::spawn(move || {
+                    fixups(&root, &base, &head)
+                        .unwrap_or_else(|why| (Vec::new(), Verdict::Failed(why.into())))
+                })))
+            }
             How::Sense(name, args) => {
                 let (root, name, args) = (self.root.to_path_buf(), *name, args.clone());
                 Ok(Job::InProcess(std::thread::spawn(move || {
@@ -439,6 +446,38 @@ fn sensed(root: &Path, name: &str, args: &[String]) -> Verdict {
         },
         Err(why) => Verdict::Failed(format!("nuc: {why}\n").into()),
     }
+}
+
+/// The findings and the verdict of the fixups check on the commits of a pull request into `main`,
+/// those `head` reaches and `base` does not; or why it cannot judge them, as where either names no
+/// commit (API-gate-runs-without-runner §14).
+fn fixups(root: &Path, base: &str, head: &str) -> Result<(Vec<u8>, Verdict), String> {
+    let commit = |name: &str| {
+        let peeled = format!("{name}^{{commit}}");
+        match git::probe(root, &["rev-parse", "-q", "--verify", &peeled]) {
+            Ok(Some(commit)) => Ok(commit.trim().to_owned()),
+            Ok(None) => Err(format!("nuc: '{name}' names no commit\n")),
+            Err(why) => Err(format!("nuc: '{name}': {why}\n")),
+        }
+    };
+    let (base, head) = (commit(base)?, commit(head)?);
+    let commits = git::subjects(root, &[&head, "--not", &base])
+        .map_err(|why| format!("nuc: git cannot list the commits of the pull request: {why}\n"))?;
+    let findings = gate::fixups(&commits);
+    let said = format!(
+        "nuc gate judged the pull request into main in-process: commits judged: {}, fixups among \
+         them: {}.\n",
+        commits.len(),
+        findings.len()
+    );
+    if findings.is_empty() {
+        return Ok((Vec::new(), Verdict::Passed(said.into())));
+    }
+    let lines: String = findings
+        .iter()
+        .map(|finding| format!("{finding}\n"))
+        .collect();
+    Ok((lines.into(), Verdict::Failed(said.into())))
 }
 
 /// The findings of `nuc check` with `rules`, as it writes them on the standard output, and its

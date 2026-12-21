@@ -170,6 +170,7 @@ github/opens-no-issue:script
 github/template-identity:codeowners
 github/template-identity:finding
 github/template-identity:instruction
+history/fixups:fixup
 hook/commit-docs:red
 hook/commit-on-main:main
 hook/concluded-merge-on-feat:feat

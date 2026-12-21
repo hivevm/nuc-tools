@@ -2648,30 +2648,7 @@ fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
             .write("README.md", &carrying("v0.14.2"))
             .write("nuc.toml", FIXUPS_ON);
         empty(&fixture, "start");
-        for step in history.split("; ") {
-            let (verb, arg) = step.split_once(' ').unwrap_or((step, ""));
-            match verb {
-                "commit" => empty(&fixture, arg),
-                "body" => {
-                    fixture.git(&[
-                        "commit",
-                        "-q",
-                        "--allow-empty",
-                        "-m",
-                        arg,
-                        "-m",
-                        "folds fixup! in the body",
-                    ]);
-                }
-                "base" | "head" => {
-                    fixture.git(&["tag", verb]);
-                }
-                "branch" => {
-                    fixture.git(&["checkout", "-q", "-b", arg]);
-                }
-                _ => panic!("{name}: a step the table does not define: {step}"),
-            }
-        }
+        support::replay_history(&fixture, name, history);
         // A tag of the history by its full name: git looks a bare name up in `.git/` first, where
         // a file system that ignores case finds `HEAD` for `head`.
         let revision = |name: &str| match name {

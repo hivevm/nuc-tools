@@ -681,6 +681,10 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
 fn explain(id: &str) -> Result<u8, String> {
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))
+        .or_else(|| {
+            (id == crate::gate::FIXUPS)
+                .then_some((crate::gate::FIXUPS, crate::gate::FIXUPS_EXPLAIN))
+        })
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
     Ok(PASSED)

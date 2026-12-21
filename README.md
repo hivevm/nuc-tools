@@ -177,8 +177,8 @@ read. `nuc gate` holds each declared check to it whatever
   documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
   checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
   check's script of the tree's template release has, and the sensors of `nuc sense` with the
-  line's arguments; it passes the fixups check, whose line has no arguments, as its bash passes
-  without a pull request to judge
+  line's arguments; it passes the fixups check in-process, as its bash passes without a pull
+  request to judge
   ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
@@ -211,40 +211,42 @@ read. `nuc gate` holds each declared check to it whatever
   request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)): each script and each
   sensor whose line names a range array of the runner gets the values the runner puts there, the
-  base, the base and the head, or all three. Every self-test runs then, as bash, that of a ported
-  script too, and so does the fixups check, whose range is an argument. An empty `<target>`, as on a
-  push, is no pull request: each check runs without a range, and every self-test still runs. A CI
-  job may run `nuc gate --ci` as the gate of a change under these conditions alone
+  base, the base and the head, or all three. Where `<target>` is `main`, the fixups check fails on
+  each commit of the range whose subject starts with `fixup! `, `squash! `, or `amend! `, by a
+  finding `[history/fixups:fixup]` at the commit, and where `<base>` or `<head>` names no commit.
+  `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so `nuc.toml` cannot
+  list it. Every self-test runs then, as bash, that of a ported script too. An empty `<target>`, as
+  on a push, is no pull request: each check runs without a range, and every self-test still runs. A
+  CI job may run `nuc gate --ci` as the gate of a change under these conditions alone
   ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)), since it executes what the
-  change brings: the job runs a released `nuc`, verified against the checksums of its release, never
-  one built from the change; it holds no secret and no token with write access; and on GitHub it
-  does not run on `pull_request_target`. The findings stand on the
-  standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
-  stand on the standard error, a sensor by its first line; with `--verbose`, all each check printed,
-  byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml`
-  cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only` without a
-  label or given twice, `--ci` without its three values, given twice, or beside `--changed` or
-  `--only`, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
-  it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
-  or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
-  or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
-  a tree whose README names a template release newer than any this `nuc` knows, after v0.14.2,
-  names that release and where to update `nuc`.
-  Where `nuc.toml` cannot be read otherwise, one check under the label
-  `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many checks at
-  once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after another, and shows
-  them in the order of the list, each as soon as it and every check before it have ended; the
-  slowest and the summary follow the last. One run holds a lock, `nuc-gate.lock` in the common git
-  directory, and a second waits for it and says so; a lock whose run ended is taken over, and a run
-  beneath the holder, which inherits `NUC_GATE_LOCK_HOLDER`, takes none. `NUC_GATE_LOCK=<dir>` names
-  another place, the user's own choice, where `nuc gate` then writes. It reads none of the runner's
-  `CHECK_ALL_` variables, and a run of `scripts/check-all.sh`, which holds a lock of its own, and
-  one of `nuc gate` do not wait for each other. It installs no signal handler: Ctrl-C in a terminal
-  stops its scripts as well, and the next run takes over the lock of a run that was killed. A TERM
-  sent to `nuc gate` alone, as by `kill <pid>` or `timeout --foreground`, ends it alone; a script it
-  left running dies of SIGPIPE at its next write, and a silent one runs on. It is the one command of
-  `nuc` that executes a script of the repository or a declared check, and only on the call of a
-  user, a shim, or a CI job under the conditions above.
+  change brings: the job runs a released `nuc`, verified against the checksums of its release,
+  never one built from the change; it holds no secret and no token with write access; and on GitHub
+  it does not run on `pull_request_target`. The findings stand on the standard output as `nuc
+  check` writes them. Each check's line, the slowest check, and the summary stand on the standard
+  error, a sensor by its first line; with `--verbose`, all each check printed, byte for byte. It
+  exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be read among
+  them, and 2 where it cannot decide: an unknown argument, `--only` without a label or given twice,
+  `--ci` without its three values, given twice, or beside `--changed` or `--only`, no
+  `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table it cannot read, a
+  declared check with the label of a `run` line, an `--only` label that no check or two checks
+  carry, or one while `nuc.toml` cannot be read, which hides the labels it declares, or a job count
+  that is no number from 1 up; each before any check runs. A list it cannot read, in a tree whose
+  README names a template release newer than any this `nuc` knows, after v0.14.2, names that
+  release and where to update `nuc`. Where `nuc.toml` cannot be read otherwise, one check under the
+  label `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many
+  checks at once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after
+  another, and shows them in the order of the list, each as soon as it and every check before it
+  have ended; the slowest and the summary follow the last. One run holds a lock, `nuc-gate.lock` in
+  the common git directory, and a second waits for it and says so; a lock whose run ended is taken
+  over, and a run beneath the holder, which inherits `NUC_GATE_LOCK_HOLDER`, takes none.
+  `NUC_GATE_LOCK=<dir>` names another place, the user's own choice, where `nuc gate` then writes.
+  It reads none of the runner's `CHECK_ALL_` variables, and a run of `scripts/check-all.sh`, which
+  holds a lock of its own, and one of `nuc gate` do not wait for each other. It installs no signal
+  handler: Ctrl-C in a terminal stops its scripts as well, and the next run takes over the lock of
+  a run that was killed. A TERM sent to `nuc gate` alone, as by `kill <pid>` or `timeout
+  --foreground`, ends it alone; a script it left running dies of SIGPIPE at its next write, and a
+  silent one runs on. It is the one command of `nuc` that executes a script of the repository or a
+  declared check, and only on the call of a user, a shim, or a CI job under the conditions above.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit

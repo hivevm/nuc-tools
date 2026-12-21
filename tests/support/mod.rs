@@ -451,3 +451,25 @@ pub fn cat_id(category: &str, slug: &str) -> String {
 pub fn mark(ids: &str) -> String {
     format!("{}: {ids}\n", "Verifies")
 }
+
+/// The steps of a case of the template's `check-fixups.txt`, `history`, applied to the fixture as
+/// the table's header defines them.
+pub fn replay_history(fixture: &Fixture, name: &str, history: &str) {
+    let empty = |args: &[&str]| {
+        fixture.git(&[&["commit", "-q", "--allow-empty"], args].concat());
+    };
+    for step in history.split("; ") {
+        let (verb, arg) = step.split_once(' ').unwrap_or((step, ""));
+        match verb {
+            "commit" => empty(&["-m", arg]),
+            "body" => empty(&["-m", arg, "-m", "folds fixup! in the body"]),
+            "base" | "head" => {
+                fixture.git(&["tag", verb]);
+            }
+            "branch" => {
+                fixture.git(&["checkout", "-q", "-b", arg]);
+            }
+            _ => panic!("{name}: a step the table does not define: {step}"),
+        }
+    }
+}

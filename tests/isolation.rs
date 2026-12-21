@@ -320,6 +320,39 @@ fn gate_tree(bait: &Bait) {
     on_branch(bait);
 }
 
+/// The template's fixups check of v0.14.2 on the line of the range arrays, outside the tree's
+/// filter, on `main`, then a fixup on a branch: `nuc gate --ci` judges it in-process, by the git
+/// calls that resolve the range and read its subjects.
+fn fixups_tree(bait: &Bait) {
+    let script = "scripts/check-fixups.sh";
+    on_floor(bait);
+    let release = nuc::config::Version(0, 14, 2);
+    assert!(
+        support::gate::template_script(&bait.checkout, script, release),
+        "carried"
+    );
+    let attributes = std::fs::read_to_string(bait.checkout.root().join(".gitattributes"))
+        .expect("the attributes read");
+    bait.checkout
+        .write(
+            ".gitattributes",
+            &format!("{attributes}scripts/** -filter\n"),
+        )
+        .write(
+            "scripts/check-all.sh",
+            &format!(
+                "#!/usr/bin/env bash\nci=()\nrange_base=() range_review=() range_fixups=()\n\
+                 if [[ -n \"${{ci[0]:-}}\" ]]; then\n  range_base=(\"${{ci[1]}}\") \
+                 range_review=(\"${{ci[1]}}\" \"${{ci[2]}}\") range_fixups=(\"${{ci[@]}}\")\nfi\n\
+                 run \"Fixups check\" {script} \"${{range_fixups[@]}}\"\n"
+            ),
+        )
+        .commit("a runner with the fixups check");
+    bait.git(&["switch", "-q", "-c", "fix/x"]);
+    bait.git(&["commit", "-q", "--allow-empty", "-m", "fixup! x"]);
+    signed_commit(bait);
+}
+
 /// The ADR index of three sides beside the git directory, as git hands them to a merge driver.
 fn index_sides(bait: &Bait) {
     let index = |rows: &str| format!("| ADR |\n|-----|\n| [first](first.md) |\n{rows}");
@@ -696,6 +729,18 @@ const ROWS: &[Row] = &[
         0,
         "ok: Self-test — skipped — neither it nor its inputs changed against main",
     ),
+    // Under a filter, `nuc gate` runs the script as bash, which Q-7 leaves to it; without one, it
+    // judges the range by git calls of its own, on a commit that carries a signature.
+    Row {
+        also: &["nuc gate judged the pull request into main in-process"],
+        ..row(
+            &["gate", "--ci", "main", "main", "HEAD"],
+            fixups_tree,
+            &["filter", "smudge-only", "attributes"],
+            1,
+            "[history/fixups:fixup]",
+        )
+    },
     row(
         &["branch", "drop"],
         merged,
