@@ -25,7 +25,8 @@ pub enum Placed {
     NoReadme,
     /// A README that cannot be read. Each command refuses it as it reads it; only `nuc gate`
     /// places it, at the newest release, so that the command it runs in-process reads it again
-    /// and refuses it.
+    /// and refuses it. It does so where a runner lies in the tree; without one,
+    /// `gate::lists::source` does not decide the tree.
     Unreadable,
 }
 

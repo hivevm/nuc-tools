@@ -366,7 +366,16 @@ golden path and the test pattern an agent copies from are named here.
   finds the host scripts in the working tree through the `Tree`, as `host_scripts` does, a link
   outside the repository refused, and `runner::with_hosts` puts them at the loop's place. Which of
   them the loop finds, by its name and a sensor's header, is `src/host.rs`, the readings of
-  `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
+  `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share.
+  Whether a run reads the runner or a list `nuc` carries is `lists::source` of
+  `src/gate/lists.rs`, by the release of the README and the releases `nuc` has blobs or a list for;
+  a runner missing where its release ships one, or in the tree where it ships none, is not decided,
+  and neither is a tree without a runner whose README names no release `nuc` can place, `unreleased`
+  excepted. An entry of such a list is a label and a port of the table, `List::plan` plans each
+  in-process, and an entry of rules names those `nuc.toml` leaves off. `lists::LISTS`, what the
+  binary carries, is empty until a template release ships without a runner; the unit tests hold a
+  fixture list to the template's runner of v0.14.3
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules, each named from the
   release `rules::Rule::since` the rule reports from: the documentation, traceability, Dev
@@ -389,8 +398,9 @@ golden path and the test pattern an agent copies from are named here.
   tree's script, each library under `scripts/lib/` the template's script sources, and each script
   it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the template's blob in
   `catalogue::TEMPLATE`, all at the release `Catalogue::compared` names. A README
-  the gate cannot read is placed at the newest release, so that a check and a sensor run in-process
-  read it again and fail on it. `src/gate.blobs` names the libraries of each script itself, and
+  the gate cannot read is placed at the newest release where a runner lies in the tree, so that a
+  check and a sensor run in-process read it again and fail on it. `src/gate.blobs` names the
+  libraries of each script itself, and
   `scripts/check-parity.sh` holds both lists to the template's tags.
   Without `--ci`, the self-test of a script a line runs in-process is skipped with CI named, and so
   are those of the runner and of the two branch scripts. Every other line runs as bash, with why.
@@ -625,8 +635,9 @@ golden path and the test pattern an agent copies from are named here.
   script of a release, and each library it sources, from this repository's `scripts/`, from a
   copy under `tests/gate/` whose blob `nuc` carries, or from one under `tests/runners/`, and the
   template's runner of v0.13.2 with the libraries it sources from the copies under
-  `tests/runners/`, each held to its blob. A copy holds a mark in place of each citation of an
-  ADR this repository's record lacks or superseded, which `tests/support/gate.rs` restores.
+  `tests/runners/`, each held to its blob, as is the runner of v0.14.3 beside them. A copy holds a
+  mark in place of each citation of an ADR this repository's record lacks or superseded, which
+  `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
   ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)); it reads

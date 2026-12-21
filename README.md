@@ -243,13 +243,15 @@ run.
   exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be read among
   them, and 2 where it cannot decide: an unknown argument, `--only` without a label or given twice,
   `--ci` without its three values, given twice, or beside `--changed` or `--only`, no
-  `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table it cannot read, a
-  declared check with the label of a `run` line, an `--only` label that no check or two checks
-  carry, or one while `nuc.toml` cannot be read, which hides the labels it declares, or a job count
-  that is no number from 1 up; each before any check runs. A list it cannot read, in a tree whose
-  README names a template release newer than any this `nuc` knows, after v0.14.2, names that
-  release and where to update `nuc`. Where `nuc.toml` cannot be read otherwise, one check under the
-  label `The checks nuc.toml declares` fails in place of the checks it declares. It runs as many
+  `scripts/check-all.sh`, where it says which release the README names, or that it names none, a
+  `run` line it cannot read, a `[[check]]` table it cannot read, a declared check with the label of
+  a `run` line, an `--only` label that no check or two checks carry, or one while `nuc.toml` cannot
+  be read, which hides the labels it declares, or a job count that is no number from 1 up; each
+  before any check runs. A list it cannot read, in a tree whose README names a template release
+  newer than any this `nuc` knows, after v0.14.2, names that release and where to update `nuc`, and
+  so does the refusal of such a tree without a runner. Where `nuc.toml` cannot be read otherwise,
+  one check under the label `The checks nuc.toml declares` fails in place of the checks it declares.
+  It runs as many
   checks at once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after
   another, and shows them in the order of the list, each as soon as it and every check before it
   have ended; the slowest and the summary follow the last. One run holds a lock, `nuc-gate.lock` in

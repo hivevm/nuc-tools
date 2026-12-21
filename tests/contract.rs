@@ -7379,6 +7379,70 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
+/// Without a runner, `nuc gate` names the release the README carries, or that it names none: the
+/// binary carries no list yet, so none of them is decided, `unreleased` and a release newer than
+/// any `nuc` knows among them. A runner that is a directory is not decided either.
+/// Verifies: API-gate-runs-without-runner, Q-1
+#[test]
+fn gate_without_a_runner_names_the_release_of_the_tree() {
+    let fixture = gate_fixture("gate-no-runner", "");
+    let runner = fixture.root().join("scripts/check-all.sh");
+    std::fs::remove_file(&runner).expect("the runner is removed");
+    for (release, named) in [
+        ("v0.14.3", "names template release v0.14.3"),
+        ("v0.13.2", "names template release v0.13.2"),
+        ("v99.0.0", "update to a nuc that carries its list"),
+        ("unreleased", "names 'unreleased', which nuc reads as v"),
+        ("none", "names no template release"),
+    ] {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
+        for args in [&["gate"][..], &["gate", "--ci", "main", "HEAD", "HEAD"]] {
+            let output = fixture.nuc(args);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(2), "{release}: {err}");
+            assert!(err.contains(named), "{release}: {err}");
+            assert!(err.trim_end().ends_with("not decided"), "{release}: {err}");
+        }
+    }
+    std::fs::create_dir(&runner).expect("a directory in the runner's place");
+    let output = fixture.nuc(&["gate"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
+/// Where `nuc.toml` is missing, cannot be read, or asks for a newer `nuc`, each check of rules runs
+/// in-process and fails on the file, and none is skipped: the fate of an entry of a list `nuc`
+/// carries, planned the same way.
+/// Verifies: API-gate-runs-without-runner, Q-1
+#[test]
+fn gate_fails_each_check_in_process_on_a_nuc_toml_it_cannot_read() {
+    let fixture = gate_fixture("gate-toml-unread", "");
+    for toml in [
+        None,
+        Some("rules = [\n"),
+        Some("minimum = \"99.0.0\"\nrules = []\n"),
+    ] {
+        match toml {
+            Some(text) => {
+                fixture.write("nuc.toml", text);
+            }
+            None => std::fs::remove_file(fixture.root().join("nuc.toml")).expect("removed"),
+        }
+        let output = fixture.nuc(&["gate"]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(1), "{toml:?}: {err}");
+        assert!(
+            err.contains("\n==> Documentation consistency (N s)\nnuc: "),
+            "{toml:?}: {err}"
+        );
+        assert!(!err.contains("runs as bash"), "{toml:?}: {err}");
+    }
+    assert_eq!(ran(&fixture), Vec::<String>::new());
+}
+
 /// `nuc gate` executes no script of the runner's list it runs in-process or leaves to CI, and
 /// without bash on the `PATH`, no other one either. Where `bash` and `sh` first on the `PATH` write
 /// a canary, with git still reachable, the run that checks the template's `check-docs.sh`
@@ -11850,14 +11914,14 @@ fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
         })
         .collect();
     copies.sort();
-    let mut named: Vec<String> = support::gate::RUNNER_FILES
-        .iter()
-        .map(|(copy, _, _)| (*copy).to_owned())
-        .collect();
+    let files = support::gate::RUNNER_FILES
+        .into_iter()
+        .chain([support::gate::LAST_RUNNER]);
+    let mut named: Vec<String> = files.clone().map(|(copy, _, _)| copy.to_owned()).collect();
     named.sort();
     assert_eq!(copies, named);
     let fixture = Fixture::new("runner-copies");
-    for (copy, path, blob) in support::gate::RUNNER_FILES {
+    for (copy, path, blob) in files {
         let text = support::gate::runner_copy(copy);
         let output = fixture.git_with_input(&["hash-object", "--stdin"], text.as_bytes());
         assert_eq!(

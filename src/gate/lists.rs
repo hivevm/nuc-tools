@@ -1,0 +1,203 @@
+//! The lists of checks `nuc` carries, one for each template release it knows that ships no
+//! `scripts/check-all.sh`, and which list a run takes: the runner's of the tree, or one of these
+//! (API-gate-runs-without-runner §1, §13). An entry runs in-process, without a script, a blob, or
+//! bash. The lists are a parameter of each function here; the binary hands over [`LISTS`] alone,
+//! and no option or variable names another, since a caller could then choose what the gate runs.
+
+use super::{Check, How, Labelled, NO_PULL_REQUEST, Port, Verdict, judged};
+use crate::catalogue::Catalogue;
+use crate::config::{self, Version};
+use crate::placement::Placed;
+use crate::runner::{RUNNER, Range, Word};
+
+/// One check of a list `nuc` carries: the label the last runner gave it, the port that runs it,
+/// and the arguments of its line, the plain ones first and then the range word. They count for a
+/// sensor alone: a check of rules takes none, and the fixups check takes the whole range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Entry {
+    pub label: &'static str,
+    pub port: Port,
+    pub args: &'static [&'static str],
+    pub range: Option<Word>,
+}
+
+impl Labelled for Entry {
+    fn label(&self) -> &str {
+        self.label
+    }
+
+    fn place(&self) -> String {
+        "an entry of the list nuc carries".to_owned()
+    }
+}
+
+/// The list of a template release that ships no runner, its entries in the order they run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct List<'a> {
+    pub release: Version,
+    pub entries: &'a [Entry],
+}
+
+/// The lists this `nuc` carries: none yet, since each release it knows ships a runner.
+pub const LISTS: &[List<'static>] = &[];
+
+/// Where a run takes its list from.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Source<'a, R> {
+    /// The runner of the tree, as the shell read it.
+    Runner(R),
+    /// A list `nuc` carries.
+    Own(List<'a>),
+}
+
+/// Where a run takes its list from, for the tree as `placed` with the `runner` that lies in it.
+///
+/// The README's release decides, read as the latest release `nuc` knows at or before it: one of
+/// `catalogue`, which ships a runner, or one of `lists`, which ships none. A release before the
+/// first ships one. For `unreleased`, a runner in the tree is read, and without one the newest
+/// release counts. For a README that names no release, a runner in the tree is read as well. A
+/// tree whose runner is missing where its release ships one, or lies there where it ships none,
+/// is not decided, and neither is one without a runner that names no release
+/// (API-gate-runs-without-runner §13).
+pub fn source<'a, R>(
+    catalogue: &Catalogue<'_>,
+    lists: &[List<'a>],
+    placed: &Placed,
+    runner: Option<R>,
+) -> Result<Source<'a, R>, String> {
+    let known = || {
+        let carried = catalogue.lines().map(|(release, _, _, _)| release);
+        carried.chain(lists.iter().map(|list| list.release))
+    };
+    let named = match placed {
+        Placed::At(release) | Placed::Before(release) => {
+            format!("names template release v{release}")
+        }
+        Placed::Unreleased => "names 'unreleased'".to_owned(),
+        Placed::NoLine => "names no template release".to_owned(),
+        Placed::Unplaceable(tag) => format!("names {tag}, which nuc cannot place"),
+        Placed::NoReadme => "is missing".to_owned(),
+        Placed::Unreadable => "cannot be read".to_owned(),
+    };
+    let at = match (placed, &runner) {
+        (Placed::At(release) | Placed::Before(release), _) => {
+            known().filter(|known| known <= release).max()
+        }
+        (Placed::Unreleased, None) => known().max(),
+        (_, Some(_)) => None,
+        (_, None) => {
+            return Err(format!(
+                "{RUNNER}: not found, and README.md {named}, so nuc gate has no list of checks to \
+                 run — not decided"
+            ));
+        }
+    };
+    let list = at.and_then(|at| lists.iter().find(|list| list.release == at));
+    let read_as = at
+        .filter(|at| !matches!(placed, Placed::At(release) if release == at))
+        .map(|at| format!(", which nuc reads as v{at}"))
+        .unwrap_or_default();
+    match (list, runner) {
+        (None, Some(runner)) => Ok(Source::Runner(runner)),
+        (Some(list), None) => Ok(Source::Own(*list)),
+        (None, None) => {
+            // A newer `nuc` may carry the list of a release past every one this one knows.
+            let newer = match placed {
+                Placed::At(release) if known().all(|known| known < *release) => format!(
+                    ", or, where v{release} ships none, update to a nuc that carries its list: {}",
+                    config::INSTALL
+                ),
+                _ => String::new(),
+            };
+            Err(format!(
+                "{RUNNER}: not found, and README.md {named}{read_as}, a release that ships it, so \
+                 nuc gate has no list of checks to run; restore it{newer} — not decided"
+            ))
+        }
+        (Some(_), Some(_)) => Err(format!(
+            "{RUNNER}: README.md {named}{read_as}, a release that ships none, and nuc gate drops \
+             no check of a runner unseen; declare the checks of the project's own in nuc.toml and \
+             remove it — not decided"
+        )),
+    }
+}
+
+impl List<'_> {
+    /// The plan of the list, each entry in its order and in-process. An entry of rules runs those
+    /// `turned_on` holds and names the others; without any it is skipped. Where `nuc.toml` cannot
+    /// be read, `turned_on` is none, and the entry runs whole and fails on the file. The `range`
+    /// of a pull request fills the words of the sensors and the fixups check, as the runner's
+    /// arrays do; one with an empty target is no pull request
+    /// (API-gate-runs-without-runner §13, §14).
+    pub fn plan(&self, turned_on: Option<&[String]>, range: Option<&Range<'_>>) -> Vec<Check> {
+        let range = range.filter(|range| range.is_pull_request());
+        self.entries
+            .iter()
+            .map(|entry| Check {
+                label: entry.label.to_owned(),
+                how: match entry.port {
+                    Port::Rules(rules) => ruled(rules, turned_on),
+                    Port::Sensor { name } => How::Sense(name, entry.args_in(range)),
+                    Port::Fixups => range.map_or(How::Pass(NO_PULL_REQUEST), |range| {
+                        judged(range.target, range.base, range.head)
+                    }),
+                },
+                sensor: matches!(entry.port, Port::Sensor { .. })
+                    && !entry.args.contains(&"--require"),
+            })
+            .collect()
+    }
+}
+
+impl Entry {
+    /// The arguments of a sensor's entry: its own, then those its range word passes.
+    fn args_in(&self, range: Option<&Range<'_>>) -> Vec<String> {
+        let ranged = self
+            .range
+            .zip(range)
+            .map(|(word, range)| range.of_word(word));
+        let own = self.args.iter().map(|arg| (*arg).to_owned());
+        own.chain(ranged.unwrap_or_default()).collect()
+    }
+}
+
+/// How an entry of `rules` runs under the rules `nuc.toml` turns on, none where it cannot be read.
+fn ruled(rules: &[&'static str], turned_on: Option<&[String]>) -> How {
+    let is_on = |id: &&'static str| turned_on.is_none_or(|on| on.iter().any(|on| on == id));
+    let (on, off): (Vec<_>, Vec<_>) = rules.iter().copied().partition(is_on);
+    match (on.is_empty(), off.is_empty()) {
+        (_, true) => How::InProcess(on),
+        (true, false) => How::Off(off),
+        (false, false) => How::Partly { rules: on, off },
+    }
+}
+
+/// What an entry prints all of whose rules `nuc.toml` leaves off.
+pub fn skipped_off(off: &[&str]) -> String {
+    format!("skipped — {}\n", left_off(off))
+}
+
+/// The verdict with the rules `nuc.toml` leaves off named at the end of its last line, the one the
+/// report shows of a check that passed.
+pub fn naming_off(verdict: Verdict, off: &[&str]) -> Verdict {
+    let named = |mut printed: Vec<u8>| {
+        if printed.ends_with(b"\n") {
+            printed.pop();
+        }
+        printed.extend_from_slice(format!(" — {}\n", left_off(off)).as_bytes());
+        printed
+    };
+    match verdict {
+        Verdict::Passed(printed) => Verdict::Passed(named(printed)),
+        Verdict::Failed(printed) => Verdict::Failed(named(printed)),
+        Verdict::Skipped(printed) => Verdict::Skipped(named(printed)),
+    }
+}
+
+/// What an entry prints of the rules `nuc.toml` leaves off.
+fn left_off(off: &[&str]) -> String {
+    format!("nuc.toml leaves off {}", off.join(", "))
+}
+
+#[cfg(test)]
+mod tests;

@@ -225,6 +225,14 @@ pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The template's runner of v0.14.3, the last whose list is known, in the form of [`RUNNER_FILES`]:
+/// the unit tests of the lists `nuc gate` carries cut theirs from it.
+pub const LAST_RUNNER: (&str, &str, &str) = (
+    "check-all.v0-14-3",
+    "scripts/check-all.sh",
+    "93e1ea59c36ff55be3fa62c6824a3edd3b0bd699",
+);
+
 /// What a copy of another record's file under `tests/gate/`, `tests/runners/`, or `tests/shims/`
 /// holds in place of each citation of an ADR this repository's record lacks or superseded, so that
 /// the rule `docs/adr-refs` passes on it, each with the category and the slug of the ADR it stands

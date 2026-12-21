@@ -7,6 +7,8 @@
 //! Every line it does not run in-process or leave to CI runs as bash. With `--changed`, or with
 //! `--ci` and a target, a self-test run as bash runs only where [`Changes`] says so, as the
 //! runner's `needs_run` decides.
+//!
+//! On a template release that ships no runner, the list and its plan are those of [`lists`].
 
 use crate::bash;
 use crate::branch::ready::is_fixup;
@@ -19,6 +21,8 @@ use crate::rules::checks_declared;
 use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
 use crate::sense;
+
+pub mod lists;
 
 /// The usage of `nuc gate`, with the variables it reads (API-gate-blobs-of-latest-known §8,
 /// API-gate-runs-without-runner §14).
@@ -198,6 +202,17 @@ pub fn fixups(commits: &[String]) -> Vec<Finding> {
         .collect()
 }
 
+/// How the fixups check of a pull request into `into` runs: it judges one into `main` alone.
+fn judged(into: &str, base: &str, head: &str) -> How {
+    if into != "main" {
+        return How::Pass(NO_PULL_REQUEST);
+    }
+    How::Fixups {
+        base: base.to_owned(),
+        head: head.to_owned(),
+    }
+}
+
 /// The entry of a sensor.
 const fn sensor(name: &'static str) -> Port {
     Port::Sensor { name }
@@ -239,6 +254,15 @@ const PORTED_ELSEWHERE: &[(&str, &str)] = &[
 pub enum How {
     /// In-process, as `nuc check` with these rules.
     InProcess(Vec<&'static str>),
+    /// In-process, as `nuc check` with these rules, an entry of a list `nuc` carries whose rules
+    /// `off` `nuc.toml` leaves off, which its line names (API-gate-runs-without-runner §13).
+    Partly {
+        rules: Vec<&'static str>,
+        off: Vec<&'static str>,
+    },
+    /// Skipped, as an entry of a list `nuc` carries all of whose rules `nuc.toml` leaves off
+    /// (API-gate-runs-without-runner §13).
+    Off(Vec<&'static str>),
     /// In-process, as `nuc sense` with this sensor and these arguments.
     Sense(&'static str, Vec<String>),
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
@@ -438,11 +462,7 @@ fn in_process(
             })?;
             let how = match line.args.as_slice() {
                 [] => How::Pass(NO_PULL_REQUEST),
-                [into, base, head] if !line.plain && into == "main" => How::Fixups {
-                    base: base.clone(),
-                    head: head.clone(),
-                },
-                [_, _, _] if !line.plain => How::Pass(NO_PULL_REQUEST),
+                [into, base, head] if !line.plain => judged(into, base, head),
                 _ => return Err(OWN_ARGUMENTS.to_owned()),
             };
             (how, release)
@@ -549,11 +569,33 @@ pub fn declared(
     }
 }
 
-/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a line of the
-/// runner's list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
+/// A check of the list of a run, as a label names it: a line of the runner, or an entry of a list
+/// `nuc` carries.
+pub trait Labelled {
+    fn label(&self) -> &str;
+    /// Where the check stands, as a refusal names it.
+    fn place(&self) -> String;
+}
+
+impl Labelled for Line {
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn place(&self) -> String {
+        format!("line {} of {RUNNER}", self.number)
+    }
+}
+
+/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
+/// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
 /// declares are unknown (API-hook-contract-without-nuc).
-pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Result<(), String> {
+pub fn only(
+    list: &[impl Labelled],
+    checks: Result<&[Declared], &str>,
+    label: &str,
+) -> Result<(), String> {
     let checks = checks.map_err(|why| {
         format!(
             "--only: the label '{label}' cannot be told from the labels nuc.toml declares, since \
@@ -562,8 +604,8 @@ pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Re
     })?;
     let carriers: Vec<String> = list
         .iter()
-        .filter(|line| line.label == label)
-        .map(|line| format!("line {} of {RUNNER}", line.number))
+        .filter(|listed| listed.label() == label)
+        .map(Labelled::place)
         .chain(
             checks
                 .iter()
@@ -589,16 +631,18 @@ pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
 pub const UNREAD: &str = "The checks nuc.toml declares";
 
-/// Whether the labels of the declared checks differ from those of the runner's list: a label
-/// names one check, so a declared check that carries the label of a `run` line is not decided
+/// Whether the labels of the declared checks differ from those of the list: a label names one
+/// check, so a declared check that carries the label of a check of the list is not decided
 /// (API-command-line-with-branch).
-pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
+pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> {
     for check in checks {
-        if let Some(line) = list.iter().find(|line| line.label == check.label) {
+        if let Some(listed) = list.iter().find(|listed| listed.label() == check.label) {
             return Err(format!(
-                "nuc.toml:{}: the check '{}' carries the label of line {} of {RUNNER}, and a \
-                 label names one check — not decided",
-                check.line, check.label, line.number
+                "nuc.toml:{}: the check '{}' carries the label of {}, and a label names one \
+                 check — not decided",
+                check.line,
+                check.label,
+                listed.place()
             ));
         }
     }

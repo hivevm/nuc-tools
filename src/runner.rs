@@ -32,11 +32,22 @@ fn is_word_byte(b: u8) -> bool {
 /// The words of a `run` line that pass a range array: no argument without `--ci`, as the runner
 /// leaves the arrays empty (API-gate-blobs-of-latest-known §2), and with it those
 /// [`Range::of_word`] gives.
-const RANGE_WORDS: [&str; 3] = [
-    r#""${range_base[@]}""#,
-    r#""${range_review[@]}""#,
-    r#""${range_fixups[@]}""#,
+const RANGE_WORDS: [(&str, Word); 3] = [
+    (r#""${range_base[@]}""#, Word::Base),
+    (r#""${range_review[@]}""#, Word::Review),
+    (r#""${range_fixups[@]}""#, Word::Fixups),
 ];
+
+/// A range array of the runner, by what it passes for a pull request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Word {
+    /// `range_base`: the base.
+    Base,
+    /// `range_review`: the base and the head.
+    Review,
+    /// `range_fixups`: the target, the base, and the head.
+    Fixups,
+}
 
 /// The range of a pull request, as CI hands it over with `--ci`: the branch it goes into and the
 /// commits of its base and its head (API-gate-runs-without-runner §14).
@@ -48,13 +59,18 @@ pub struct Range<'a> {
 }
 
 impl Range<'_> {
-    /// The arguments the word of [`RANGE_WORDS`] at `word` passes, as the third line of [`ARRAYS`]
-    /// fills its array.
-    fn of_word(&self, word: usize) -> Vec<String> {
+    /// Whether it is the range of a pull request: one with an empty target, as on a push, is none,
+    /// and each check runs without a range (API-gate-runs-without-runner §14).
+    pub fn is_pull_request(&self) -> bool {
+        !self.target.is_empty()
+    }
+
+    /// The arguments `word` passes, as the third line of [`ARRAYS`] fills its array.
+    pub fn of_word(&self, word: Word) -> Vec<String> {
         let args = match word {
-            0 => vec![self.base],
-            1 => vec![self.base, self.head],
-            _ => vec![self.target, self.base, self.head],
+            Word::Base => vec![self.base],
+            Word::Review => vec![self.base, self.head],
+            Word::Fixups => vec![self.target, self.base, self.head],
         };
         args.into_iter().map(str::to_owned).collect()
     }
@@ -166,9 +182,9 @@ fn plain_words(rest: &[u8], range: Option<&Range<'_>>) -> Option<(Vec<String>, b
         .split(|&b| b == b' ' || b == b'\t')
         .filter(|word| !word.is_empty())
     {
-        if let Some(array) = RANGE_WORDS.iter().position(|w| w.as_bytes() == word) {
+        if let Some((_, array)) = RANGE_WORDS.iter().find(|(w, _)| w.as_bytes() == word) {
             ranged = true;
-            words.extend(range.map(|range| range.of_word(array)).unwrap_or_default());
+            words.extend(range.map(|range| range.of_word(*array)).unwrap_or_default());
         } else if word.iter().all(|&b| is_word_byte(b)) {
             plain = true;
             words.push(String::from_utf8_lossy(word).into_owned());
