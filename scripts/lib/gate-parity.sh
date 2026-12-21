@@ -27,7 +27,10 @@
 # that of a pull request into main marked ready (CI_ENV), one check at a time, and a lock of the
 # scenario's own: 'bash scripts/check-all.sh' with CHECK_ALL_JOBS=1 and CHECK_ALL_LOCK, and
 # 'nuc gate' with NUC_GATE_JOBS=1 and NUC_GATE_LOCK, each with the row's option. A runner run
-# inside another holds no lock of the outer run's, which a run of its own would wait on.
+# inside another holds no lock of the outer run's, which a run of its own would wait on. The option
+# '--ci' alone is a push, three empty values; '--ci <target>' is a pull request into the target,
+# its base and its head the commits the function tags 'base' and 'head'
+# (API-gate-runs-without-runner §14).
 #
 # The runner's list is its run lines, and in place of the host loop of the runners of v0.13.1 on,
 # its four lines exactly the template's, a check for each script the loop runs, labelled
@@ -40,7 +43,8 @@
 # in the list after the last 'FAILED:' line failed; one whose 'ok:' or 'sensor:' line shows its
 # seconds passed; one whose line shows none was skipped, or skipped in changed mode, in the words
 # of the runner of the release the tree's README names, those of the newest where it names none. The
-# words of the other runners are a difference. On the gate side any other skip is left to CI. It
+# words of the other runners are a difference. A skip in the runner's words for a pull request is a
+# result of its own, unselected. On the gate side any other skip is left to CI. It
 # agrees where the line's script is a self-test, a test-*.sh under scripts/, a host's included, as
 # nuc gate reads one, and the runner's run of it passed or the runner skipped it in changed mode;
 # anywhere else it is a difference. A label either side shows twice or not at all, a label of the
@@ -52,9 +56,10 @@
 #
 # A scenario reaches its state where the runner fails exactly the labels the row names, in the
 # order of the list, as the row names them; where nuc gate leaves to CI each label the row names
-# for it, so that a nuc gate that runs every line as bash fails; and, with --changed, where the
-# runner skips one check at least. A scenario that does not reach it fails, since agreement on a
-# state never reached decides nothing.
+# for it, so that a nuc gate that runs every line as bash fails; and, with --changed or a pull
+# request, where the runner skips one check at least. A scenario that does not reach it fails, since
+# agreement on a state never reached decides nothing. With '--ci', nuc gate is in CI, so a label it
+# leaves to CI fails the row.
 #
 # PARITY_GATE_TABLE and PARITY_GATE_SCENARIOS name other files, for scripts/test-check-parity.sh.
 # GATE_JOBS is the number of scenarios that run at once.
@@ -83,9 +88,9 @@ load_gate_tables() {
     [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
     IFS=$'\t' read -r name trees option function fails to_ci extra <<< "$row"
     if ! [[ "$name" =~ ^[a-z0-9-]+$ && "$trees" =~ ^(-|[a-z0-9-]+(,[a-z0-9-]+)*)$ \
-      && "$option" =~ ^(-|--changed)$ && "$function" =~ ^[a-z_]+$ && -n "$fails" \
+      && "$option" =~ ^(-|--changed|--ci( [a-z][a-z/-]*)?)$ && "$function" =~ ^[a-z_]+$ && -n "$fails" \
       && -n "$to_ci" && -z "$extra" ]]; then
-      echo "Parity check: $GATE_TABLE: a row needs a name, trees or '-', '--changed' or '-', a function, the labels the runner fails or '-', and those nuc gate leaves to CI or '-': '$row'" >&2
+      echo "Parity check: $GATE_TABLE: a row needs a name, trees or '-', '--changed', '--ci', '--ci <target>', or '-', a function, the labels the runner fails or '-', and those nuc gate leaves to CI or '-': '$row'" >&2
       return 2
     fi
     if _contains "$name" "${gt_names[@]}"; then
@@ -129,15 +134,21 @@ gate_unchanged() {
   printf '%s\n' "skipped — neither it nor its inputs changed against main"
 }
 
+# gate_unselected — the words of the skip of a self-test a pull request leaves out, with --ci.
+gate_unselected() {
+  printf '%s\n' "skipped — neither it nor its inputs changed in the pull request; the run on main runs it"
+}
+
 # gate_results <labels> <output> — the result of each label of the file,
 # '<label><TAB><script>' a line as gate_labels writes them, one per line, in the summary of a run:
-# '<label><TAB><result>', the result passed, failed, skipped, 'misworded' for the skip of changed
+# '<label><TAB><result>', the result passed, failed, skipped, 'unselected' for the skip of
+# gate_unselected, 'misworded' for the skip of changed
 # mode in the words of a runner before v0.13.2, not those gate_unchanged reads, a
 # skip's text after 'skipped — ' for one other than changed mode's, 'twice', or 'none'; then
 # '?<TAB><line>' for each 'ok:' or 'sensor:' line and each FAILED entry that names no label of the
 # file. The output is read byte for byte, as both sides write it under LC_ALL=C.
 gate_results() {
-  LC_ALL=C awk -v unchanged="$(gate_unchanged)" '
+  LC_ALL=C awk -v unchanged="$(gate_unchanged)" -v unselected="$(gate_unselected)" '
     FNR == NR { split($0, field, "\t"); label[++n] = field[1]; next }
     { line[++m] = $0; if ($0 == "FAILED:") at = m }
     END {
@@ -162,7 +173,8 @@ gate_results() {
           else if (rest == "") r = "skipped"
           else if (index(rest, " — ") == 1) {
             r = substr(rest, length(" — ") + 1)
-            r = (r == unchanged || index(r, "skipped — ") != 1) ? "skipped" : (r == other ? "misworded" : substr(r, length("skipped — ") + 1))
+            if (r == unselected) r = "unselected"
+            else r = (r == unchanged || index(r, "skipped — ") != 1) ? "skipped" : (r == other ? "misworded" : substr(r, length("skipped — ") + 1))
           } else continue
           known = 1; seen[k]++; result[k] = r
         }
@@ -179,6 +191,7 @@ gate_results() {
 gate_said() {
   case "$1" in
     passed | failed | skipped) echo "$1" ;;
+    unselected) echo "skipped it for the pull request" ;;
     twice) echo "showed it twice" ;;
     misworded) echo "skipped it in changed mode in the words of another release's runner" ;;
     none) echo "showed no result" ;;
@@ -234,10 +247,10 @@ gate_labels() {
 }
 
 # gate_left <result> — whether gate_results reads the result as a check left to CI: a skip in
-# other words than those of changed mode of either runner.
+# other words than those of changed mode of either runner or of a pull request.
 gate_left() {
-  [[ "$1" != passed && "$1" != failed && "$1" != skipped && "$1" != twice && "$1" != none \
-    && "$1" != misworded ]]
+  [[ "$1" != passed && "$1" != failed && "$1" != skipped && "$1" != unselected \
+    && "$1" != twice && "$1" != none && "$1" != misworded ]]
 }
 
 # gate_compare <label> <runner> <runner output> <runner exit> <gate output> <gate exit> — print
@@ -274,7 +287,7 @@ gate_compare() {
   for l in "${order[@]}"; do
     r="${from_runner["$l"]}" g="${from_gate["$l"]}"
     case "$r" in
-      passed | failed | skipped) ;;
+      passed | failed | skipped | unselected) ;;
       *) diffs+=("'$l': the runner $(gate_said "$r")"); continue ;;
     esac
     [[ "$r" == "$g" ]] && continue
@@ -374,8 +387,8 @@ gate_fixture() {
 gate_scenario() {
   local nuc="$1" i="$2" tree="$3" base="$4" dir="$5" rc=0 rrc grc got want r
   local label="gate ${gt_names[i]} on ${tree##*/}" repo="$5/repo"
+  local base_commit head_commit skip
   local -a option=() env_both
-  [[ "${gt_options[i]}" == - ]] || option=("${gt_options[i]}")
   rm -rf "$dir"
   mkdir -p "$dir"
   if ! { cp -a "$base/repo" "$repo" \
@@ -386,6 +399,19 @@ gate_scenario() {
     rm -rf "$dir"
     return 3
   fi
+  case "${gt_options[i]}" in
+    -) ;;
+    --ci) option=(--ci "" "" "") ;;
+    "--ci "*)
+      if ! base_commit="$(git -C "$repo" rev-parse -q --verify 'refs/tags/base^{commit}')" \
+        || ! head_commit="$(git -C "$repo" rev-parse -q --verify 'refs/tags/head^{commit}')"; then
+        echo "Parity check: $label — the scenario tags no base or no head of its pull request" >&2
+        rm -rf "$dir"
+        return 3
+      fi
+      option=(--ci "${gt_options[i]#--ci }" "$base_commit" "$head_commit") ;;
+    *) option=("${gt_options[i]}") ;;
+  esac
   env_both=(PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}")
   (cd "$repo" && exec env -i "${env_both[@]}" CHECK_ALL_JOBS=1 CHECK_ALL_LOCK="$dir/runner.lock" \
     bash scripts/check-all.sh "${option[@]}") > "$dir/runner.out" 2>&1 < /dev/null
@@ -411,10 +437,23 @@ gate_scenario() {
       rc=1
     fi
   done
-  if ((${#option[@]})); then
-    r="$(gate_results "$dir/labels" "$dir/runner.out" | awk -F'\t' '$2 == "skipped"' | wc -l)"
+  if [[ "${gt_options[i]}" == --ci* ]]; then
+    while IFS=$'\t' read -r got r; do
+      if [[ "$got" != "?" ]] && gate_left "$r"; then
+        echo "Parity check: $label — nuc gate leaves '$got' to CI with --ci, which is CI" >&2
+        rc=1
+      fi
+    done < <(gate_results "$dir/labels" "$dir/gate.out")
+  fi
+  case "${gt_options[i]}" in
+    --changed) skip=skipped ;;
+    "--ci "*) skip=unselected ;;
+    *) skip="" ;;
+  esac
+  if [[ -n "$skip" ]]; then
+    r="$(gate_results "$dir/labels" "$dir/runner.out" | awk -F'\t' -v s="$skip" '$2 == s' | wc -l)"
     if ((r == 0)); then
-      echo "Parity check: $label — the runner skips no check with --changed; the scenario does not reach its state" >&2
+      echo "Parity check: $label — the runner skips no check with ${gt_options[i]}; the scenario does not reach its state" >&2
       rc=1
     fi
   fi

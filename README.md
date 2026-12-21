@@ -215,8 +215,14 @@ read. `nuc gate` holds each declared check to it whatever
   each commit of the range whose subject starts with `fixup! `, `squash! `, or `amend! `, by a
   finding `[history/fixups:fixup]` at the commit, and where `<base>` or `<head>` names no commit.
   `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so `nuc.toml` cannot
-  list it. Every self-test runs then, as bash, that of a ported script too. An empty `<target>`, as
-  on a push, is no pull request: each check runs without a range, and every self-test still runs. A
+  list it. Each self-test that runs then runs as bash, that of a ported script too, and the paths
+  the pull request changes select them as the runner does: every one where a path under `scripts/`,
+  `.agents/skills/`, or `.githooks/` changed, but one whose header has a line `# Repeats the
+  others:`; else, and for that one, by its `# Inputs:` line, as with `--changed`. The changes are
+  those of `HEAD` against its first parent where `HEAD` merges `<head>`, as CI's checkout does, else
+  against the merge base of `<base>` and `HEAD`. Without that merge base, every one runs, and a
+  notice says why. An empty `<target>`, as on a push, is no pull request: each check runs without a
+  range, and every self-test still runs. A
   CI job may run `nuc gate --ci` as the gate of a change under these conditions alone
   ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)), since it executes what the
   change brings: the job runs a released `nuc`, verified against the checksums of its release,

@@ -1308,6 +1308,26 @@ fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
     assert!(!runs(test, Some(b"# Inputs: src/a.sh"), &[]));
 }
 
+/// Where a pull request changed a script, every self-test runs but one with a line `# Repeats the
+/// others:`, which its inputs decide. The runner's `grep -q` finds that line with invalid UTF-8
+/// after it and without its newline at the end, and in a text with a NUL byte, which then runs as
+/// one without inputs.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn a_self_test_that_repeats_the_others_runs_by_its_inputs_in_a_pull_request() {
+    let changes = Changes::of_pull_request(vec![b"scripts/other.sh".to_vec()]);
+    let runs = |text: &[u8]| changes.run("scripts/test-x.sh", Some(text), |_| true);
+    assert!(runs(b"# Inputs: src/a.sh\n"));
+    assert!(runs(b"# Inputs: src/a.sh\n  # Repeats the others: x\n"));
+    assert!(!runs(b"# Repeats the others: x\n# Inputs: src/a.sh\n"));
+    assert!(runs(
+        b"# Repeats the others: x\n# Inputs: scripts/other.sh\n"
+    ));
+    assert!(!runs(b"# Repeats the others: \xff\n# Inputs: src/a.sh\n"));
+    assert!(!runs(b"# Inputs: src/a.sh\n# Repeats the others: x"));
+    assert!(runs(b"\0# Inputs: src/a.sh\n# Repeats the others: x\n"));
+}
+
 #[test]
 fn a_readme_without_a_release_line_places_only_the_documentation_check() {
     let mut on: Vec<String> = Vec::new();

@@ -389,23 +389,26 @@ golden path and the test pattern an agent copies from are named here.
   the gate cannot read is placed at the newest release, so that a check and a sensor run in-process
   read it again and fail on it. `src/gate.blobs` names the libraries of each script itself, and
   `scripts/check-parity.sh` holds both lists to the template's tags.
-  The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
-  runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
-  `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
-  its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
-  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list by the bytes
-  of the working tree, which bash would run, in one `git check-attr` and one `git hash-object`, and
-  runs the checks of the plan side by side, as many at once as `gate::jobs` reads from
-  `NUC_GATE_JOBS`: in-process on a
-  thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
-  sense`, or as bash; the findings and the report follow the order of the list, each check's
-  written through `gate::Report` once it and every check before it have ended. While it runs, it
-  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
-  the platform locks and releases when the process ends, with the holder's process id beside it; a
-  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its scripts
-  through the foreground process group, and the next run takes over the `pid` file a killed run
-  leaves. A script that has exited takes no place while the run awaits the rest of its output. No
-  module of `src/` uses `unsafe` or declares a foreign function
+  Without `--ci`, the self-test of a script a line runs in-process is skipped with CI named, and so
+  are those of the runner and of the two branch scripts. Every other line runs as bash, with why.
+  `gate::Changes` decides, as the runner's `needs_run`, whether a self-test run as bash runs. With
+  `--changed`, it decides from the test's `# Inputs:` line and the paths the branch changed. With
+  `--ci` and a target, it decides from the paths the pull request changed; one under `scripts/`,
+  `.agents/skills/`, or `.githooks/` runs every self-test but one with a line `# Repeats the
+  others:`, which runs by its inputs
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). `shell::gate` reads the
+  runner and `nuc.toml` through the `Tree`, hashes each ported script and each library of the list
+  by the bytes of the working tree, which bash would run, in one `git check-attr` and one `git
+  hash-object`, and runs the checks of the plan side by side, as many at once as `gate::jobs` reads
+  from `NUC_GATE_JOBS`: in-process on a thread each, through the run `nuc check` makes or the one
+  `shell::sense::sensed` makes for `nuc sense`, or as bash; the findings and the report follow the
+  order of the list, each check's written through `gate::Report` once it and every check before it
+  have ended. While it runs, it holds a lock, a directory in the common git directory or where
+  `NUC_GATE_LOCK` names, whose file the platform locks and releases when the process ends, with the
+  holder's process id beside it; a run beneath the holder takes none. It installs no signal handler:
+  Ctrl-C reaches its scripts through the foreground process group, and the next run takes over the
+  `pid` file a killed run leaves. A script that has exited takes no place while the run awaits the
+  rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
   `nuc` that spawns a process other than git
   ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
@@ -413,20 +416,21 @@ golden path and the test pattern an agent copies from are named here.
   after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
   on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
   its output kept in one pipe and passed on as bytes. On Windows the first `bash.exe` may be
-  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve`
-  takes it as any other, and the README names the order of the `PATH` that avoids it.
-  `src/config.rs` reads the `[[check]]` tables, refuses a program or an argument the ADR refuses,
-  and alone builds a `config::Declared`, whose program is the one name `shell::gate` resolves
-  besides bash; the structural tests hold both.
-  `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
-  with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
-  of a `run` line. With `--only`, `gate::only` refuses a label no check or two checks carry, and the
-  shell keeps the one check of the plan of the whole list, so that a self-test is skipped as in a
-  full run, and leaves out each declared check but the one selected. Where `--changed` could skip
-  a self-test run as bash, it asks git for the merge base through `git::main_merge_base`, which
-  `nuc sense` shares and which holds the mains it tries, and for the changed and untracked paths;
-  where a filter, a checked-out submodule, or the caller's environment would decide a change, every
-  self-test runs.
+  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve` takes
+  it as any other, and the README names the order of the `PATH` that avoids it. `src/config.rs`
+  reads the `[[check]]` tables, refuses a program or an argument the ADR refuses, and alone builds a
+  `config::Declared`, whose program is the one name `shell::gate` resolves besides bash; the
+  structural tests hold both. `gate::declared` puts the checks after the list, each that no step of
+  `checks.yml` runs failed with the finding of `checks/declared` instead of run, and `gate::clash`
+  refuses one with the label of a `run` line. With `--only`, `gate::only` refuses a label no check
+  or two checks carry, and the shell keeps the one check of the plan of the whole list, so that a
+  self-test is skipped as in a full run, and leaves out each declared check but the one selected.
+  Where `--changed` could skip a self-test run as bash, it asks git for the merge base through
+  `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries, and for the
+  changed and untracked paths; where a filter, a checked-out submodule, or the caller's environment
+  would decide a change, every self-test runs. For a pull request it compares two commits, so no
+  filter decides: `HEAD` against its first parent where `HEAD` merges the head of the range, else
+  against the merge base of the base and `HEAD`. Without a merge base, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, `check-shell.sh`,
@@ -479,8 +483,10 @@ golden path and the test pattern an agent copies from are named here.
   runner passes it or skips it in changed mode, and nothing else may be left to CI. The skip of
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
-  those the row names for it, or, with `--changed`, where the runner skips nothing
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
+  those the row names for it, or, with `--changed` or a pull request, where the runner skips nothing
+  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)). A row with `--ci`
+  hands both sides the range its function tags, and nothing may be left to CI there
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)).
   The harness holds,
   before the comparisons, each pin of `tests/tables.blobs`, `src/gate.blobs`, and
   `src/gate.host.blobs` to the template's tag of its release.

@@ -11298,8 +11298,10 @@ fn gate_ci_fails_a_required_sensor_that_fails_on_the_range_alone() {
 /// Verifies: API-gate-runs-without-runner
 #[test]
 fn gate_ci_runs_the_self_test_of_a_ported_script_as_bash() {
-    for args in [["--ci", "main", "HEAD", "HEAD"], ["--ci", "", "", ""]] {
+    for args in [["--ci", "main", "HEAD~1", "HEAD"], ["--ci", "", "", ""]] {
         let fixture = gate_fixture("gate-ci-self-test", "");
+        fixture.write("scripts/fixtures/check-docs.txt", "another case\n");
+        fixture.commit("A script changed");
         let output = gate(&fixture, true, &args);
         let err = stderr(&output);
         assert_eq!(code(&output), Some(0), "{args:?}: {err}");
@@ -11543,6 +11545,162 @@ fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
         err.contains("history/fixups") && err.contains("[config/toml:unknown]"),
         "{err}"
     );
+}
+
+/// What `nuc gate --ci` shows of a self-test a pull request leaves out, as the runner's
+/// `skipped_note` words it with `--ci`.
+const UNCHANGED_IN_CI: &str = "skipped — neither it nor its inputs changed in the pull request; \
+                               the run on main runs it";
+
+/// `nuc gate` with `args` and bash on the `PATH` runs the check and the self-tests `ran_` names,
+/// each by its canary, which it then removes, and shows each other self-test of the tree as skipped
+/// in the runner's words for a pull request. Its standard error is returned.
+fn ci_ran(fixture: &Fixture, args: &[&str], ran_: &[&str]) -> String {
+    let output = gate(fixture, true, args);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+    let mut want: Vec<&str> = ran_.to_vec();
+    want.sort_unstable();
+    assert_eq!(ran(fixture), want, "{args:?}: {err}");
+    let list = std::fs::read(fixture.root().join("scripts/check-all.sh")).expect("a runner");
+    for line in nuc::runner::read_list(&list).expect("read") {
+        let name = support::gate::canary_of(&line.script);
+        assert_eq!(
+            err.contains(&format!("ok: {} — {UNCHANGED_IN_CI}\n", line.label)),
+            !ran_.contains(&name.as_str()),
+            "{args:?}: {name}: {err}"
+        );
+    }
+    clear_canaries(fixture);
+    err
+}
+
+/// The self-tests of [`changed_tree`] that run whatever changed, and the check, with `extra`.
+fn always_and(extra: &[&'static str]) -> Vec<&'static str> {
+    ["check-x", "test-no-line", "test-missing"]
+        .iter()
+        .chain(extra)
+        .copied()
+        .collect()
+}
+
+/// Every script of [`changed_tree`].
+fn every_script() -> Vec<&'static str> {
+    always_and(&["test-by-file", "test-by-dir", "test-other"])
+}
+
+/// With a target, `nuc gate --ci` runs a self-test only where the pull request changed it or a
+/// path its inputs name, against the merge base of the base and `HEAD`, and not where the working
+/// tree alone or the base's side changed one. An empty target runs every self-test.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_a_self_test_only_where_the_pull_request_changed_its_inputs() {
+    let fixture = changed_tree("gate-ci-changed");
+    let range = ["--ci", "main", "main", "feature"];
+    ci_ran(&fixture, &range, &always_and(&[]));
+    fixture.write("src/by-file.sh", "change\n");
+    fixture.commit("change");
+    ci_ran(&fixture, &range, &always_and(&["test-by-file"]));
+    fixture.write("src/other.sh", "not committed\n");
+    ci_ran(&fixture, &range, &always_and(&["test-by-file"]));
+    fixture.git(&["checkout", "-q", "--", "src/other.sh"]);
+    fixture.git(&["switch", "-q", "main"]);
+    fixture.write("lib/x.sh", "the target's\n");
+    fixture.commit("the target moves");
+    fixture.git(&["switch", "-q", "feature"]);
+    ci_ran(&fixture, &range, &always_and(&["test-by-file"]));
+    ci_ran(&fixture, &["--ci", "", "", ""], &every_script());
+}
+
+/// A pull request that changes a path under `scripts/`, `.agents/skills/`, or `.githooks/` runs
+/// every self-test but one that repeats the others, which runs by its inputs, as the runner says.
+/// A path that only starts like one of the three directories runs none more.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_every_self_test_where_a_script_a_skill_or_a_hook_changed() {
+    for (n, (path, every)) in [
+        ("scripts/new.sh", true),
+        (".agents/skills/x/SKILL.md", true),
+        (".githooks/pre-push", true),
+        ("scripts-old/new.sh", false),
+        ("docs/scripts/new.sh", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let fixture = changed_tree(&format!("gate-ci-every-{n}"));
+        fixture.git(&["switch", "-q", "main"]);
+        let test = fixture.root().join("scripts/test-other.sh");
+        let text = std::fs::read_to_string(&test).expect("read");
+        fixture.write(
+            "scripts/test-other.sh",
+            &format!("# Repeats the others: it runs each again.\n{text}"),
+        );
+        fixture.commit("one repeats the others");
+        fixture.git(&["branch", "-f", "feature", "main"]);
+        fixture.git(&["switch", "-q", "feature"]);
+        fixture.write(path, "x\n");
+        fixture.commit("change");
+        let range = ["--ci", "main", "main", "HEAD"];
+        let most = always_and(&["test-by-file", "test-by-dir"]);
+        let want = if every { most } else { always_and(&[]) };
+        ci_ran(&fixture, &range, &want);
+        fixture.write("src/other.sh", "change\n");
+        fixture.commit("its input");
+        let want = if every {
+            every_script()
+        } else {
+            always_and(&["test-other"])
+        };
+        ci_ran(&fixture, &range, &want);
+    }
+}
+
+/// In a checkout that merges the head into the target, as CI's is, the changed paths are those
+/// against the first parent, though the base CI names lags. The same checkout with another commit
+/// as the head is no such merge, and the paths count against the merge base.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_reads_a_merge_of_the_head_against_its_first_parent() {
+    let fixture = changed_tree("gate-ci-merge");
+    let base = full(&fixture, "main");
+    fixture.write("src/by-file.sh", "change\n");
+    fixture.commit("change");
+    let head = full(&fixture, "HEAD");
+    fixture.git(&["switch", "-q", "main"]);
+    fixture.write("lib/x.sh", "the target's\n");
+    fixture.commit("the target moves");
+    fixture.git(&["merge", "-q", "--no-ff", "-m", "merge", "feature"]);
+    ci_ran(
+        &fixture,
+        &["--ci", "main", &base, &head],
+        &always_and(&["test-by-file"]),
+    );
+    ci_ran(
+        &fixture,
+        &["--ci", "main", &base, "HEAD"],
+        &always_and(&["test-by-file", "test-by-dir"]),
+    );
+}
+
+/// Without a merge base of the base and `HEAD`, every self-test runs, and a notice says why: a
+/// base that names no commit, and one of a history of its own.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_every_self_test_without_a_merge_base_and_says_why() {
+    let fixture = changed_tree("gate-ci-no-base");
+    let tree = stdout(&fixture.git(&["rev-parse", "HEAD^{tree}"]));
+    let apart = stdout(&fixture.git(&["commit-tree", "-m", "apart", tree.trim()]));
+    for base in ["nowhere", apart.trim()] {
+        let err = ci_ran(&fixture, &["--ci", "main", base, "HEAD"], &every_script());
+        assert!(
+            err.starts_with(&format!(
+                "nuc gate: --ci runs every self-test, since '{base}' and HEAD have no merge base \
+                 here\n"
+            )),
+            "{err}"
+        );
+    }
 }
 
 /// `--ci` without its three values, given twice, or beside `--changed` or `--only`, in either

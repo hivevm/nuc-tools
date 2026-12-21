@@ -4,9 +4,9 @@
 //! The shell reads the runner and `nuc.toml`, finds the host scripts, runs the plan, and prints the
 //! report (ARCH-rules-hooks-plans-with-findings).
 //!
-//! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
-//! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
-//! `needs_run` decides.
+//! Every line it does not run in-process or leave to CI runs as bash. With `--changed`, or with
+//! `--ci` and a target, a self-test run as bash runs only where [`Changes`] says so, as the
+//! runner's `needs_run` decides.
 
 use crate::bash;
 use crate::branch::ready::is_fixup;
@@ -26,7 +26,8 @@ pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>
                          [--verbose] --ci <target> <base> <head> — --only runs the one check whose \
                          label is <label>, byte for byte; --ci runs the list for a pull request \
                          into the branch <target>, from the commit <base> to the commit <head>, \
-                         and every self-test, an empty <target> being no pull request; \
+                         and the self-tests its changes ask for, an empty <target> being no pull \
+                         request, which runs every one; \
                          NUC_GATE_JOBS=<n> runs at most n checks at once, 1 one after another, by \
                          default as many as the machine has processors; one run holds a lock in \
                          the git directory, and another waits for it; NUC_GATE_LOCK=<dir> names \
@@ -458,9 +459,10 @@ fn in_process(
 /// range of a pull request and its script is the template's of the release compared for the one
 /// the README names; skipped as the self-test of a script a line of the list runs in-process, or
 /// of one another command of `nuc` ports; and as bash otherwise, with why. With `ci`, every
-/// self-test runs as bash, whatever tests its script, so that CI still tests each script in the
-/// tree (API-gate-runs-without-runner §14). `turned_on` is none where `nuc.toml` cannot be read.
-/// The template's blobs are those of `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.
+/// self-test runs as bash or is left out by [`Changes`], whatever tests its script, so that CI
+/// still tests each script in the tree (API-gate-runs-without-runner §14). `turned_on` is none
+/// where `nuc.toml` cannot be read. The template's blobs are those of `catalogue`:
+/// [`catalogue::TEMPLATE`], or one a test builds.
 pub fn plan(
     catalogue: &Catalogue<'_>,
     list: &[Line],
@@ -607,6 +609,55 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
 /// refuses `--changed` beside `--ci`, so the note is the one of a run without it.
 pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main\n";
 
+/// What a self-test a pull request leaves out prints, as the runner words it with `--ci`.
+pub const UNCHANGED_IN_PULL_REQUEST: &str = "skipped — neither it nor its inputs changed in the \
+                                             pull request; the run on main runs it\n";
+
+/// The directories a pull request that changes a path of runs every self-test for, but one that
+/// repeats the others: there an `# Inputs:` line that names too little would let a red self-test
+/// reach `main`.
+const EVERY_SELF_TEST: [&[u8]; 3] = [b"scripts/", b".agents/skills/", b".githooks/"];
+
+/// What changed, by which the self-tests run as bash are selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Changes {
+    paths: Vec<Vec<u8>>,
+    every: bool,
+    /// What a self-test left out prints.
+    pub note: &'static str,
+}
+
+impl Changes {
+    /// The paths a branch changed, for `--changed`.
+    pub fn of_branch(paths: Vec<Vec<u8>>) -> Self {
+        Self {
+            paths,
+            every: false,
+            note: UNCHANGED,
+        }
+    }
+
+    /// The paths a pull request changed, for `--ci` (API-gate-runs-without-runner §14).
+    pub fn of_pull_request(paths: Vec<Vec<u8>>) -> Self {
+        Self {
+            every: paths
+                .iter()
+                .any(|path| EVERY_SELF_TEST.iter().any(|dir| path.starts_with(dir))),
+            paths,
+            note: UNCHANGED_IN_PULL_REQUEST,
+        }
+    }
+
+    /// Whether `script` with its `text` runs: as [`needs_run`] decides, or where every self-test
+    /// runs and its text has no line `# Repeats the others:`.
+    pub fn run(&self, script: &str, text: Option<&[u8]>, exists: impl Fn(&[u8]) -> bool) -> bool {
+        let repeats = text.is_some_and(|text| {
+            bash::sed_lines(text).any(|line| line.starts_with(b"# Repeats the others:"))
+        });
+        (self.every && !repeats) || needs_run(script, text, exists, &self.paths)
+    }
+}
+
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
 /// `test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
 /// first line `grep -m1 '^# Inputs:'` finds, or one that names no path; a path it names does not
@@ -614,7 +665,7 @@ pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed again
 /// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
 /// runs, and so does an `# Inputs:` line that is no UTF-8: grep takes the one for binary and, in a
 /// UTF-8 locale, suppresses the other, and prints no line the runner could read inputs from.
-pub fn needs_run(
+fn needs_run(
     script: &str,
     text: Option<&[u8]>,
     exists: impl Fn(&[u8]) -> bool,

@@ -929,10 +929,12 @@ git -C "$gt" add -A
 git -C "$gt" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tree
 cat > "$work/gt-scenarios.sh" <<'SCENARIOS'
 gt_none() { :; }
+gt_request_script() { gp_git "$1" tag base && echo "# x" >> "$1/scripts/check-shell.sh" && gp_git "$1" commit -qam x && gp_git "$1" tag head; }
 gt_lint_fails() { gate_stub_fails "$1" scripts/check-shell.sh; }
 gt_docs_fail() { gate_stub_fails "$1" scripts/check-docs.sh && gate_stub_fails "$1" scripts/check-shell.sh; }
 gt_branch() { gp_git "$1" switch -q -c work && echo x >> "$1/README.md" && gp_git "$1" commit -qam x; }
 gt_no_stub() { gate_stub_fails "$1" README.md; }
+gt_request() { gp_git "$1" tag base && gt_branch "$1" && gp_git "$1" tag head; }
 SCENARIOS
 : > "$work/gt-no-blobs"
 gate_table() { local f="$work/gt-$1.tsv"; shift; printf '%s\n' "$@" > "$f"; echo "$f"; }
@@ -989,9 +991,44 @@ expect fail "a scenario whose nuc gate leaves to CI no label the row names for i
 expect fail "a scenario with --changed whose runner skips nothing does not reach its state" \
   "the runner skips no check with --changed" \
   gate_runs "$(gate_table on-main $'on-main\t-\t--changed\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
+# The rows of CI: a push and a pull request, whose range the fixture's tags give.
+expect pass "the rows of a push and of a pull request pass with the runner's results" "" \
+  gate_runs "$(gate_table ci $'push\t-\t--ci\tgt_none\t-\t-' $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-runs" "$gt"
+# shellcheck disable=SC2016 # the script is the stand-in's
+printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "gate --ci" ] || exit 2' 'echo "$3|$4|$5" >> "$0.args"' 'shift' \
+  'CHECK_ALL_LOCK="$NUC_GATE_LOCK" exec bash scripts/check-all.sh "$@" 3>&1 1>&2 2>&3' > "$work/gt-nuc-ci"
+chmod +x "$work/gt-nuc-ci"
+gate_runs "$(gate_table ci-args $'push\t-\t--ci\tgt_none\t-\t-' $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-ci" "$gt" > /dev/null 2>&1
+check "a push hands nuc gate three empty values" grep -qx '||' "$work/gt-nuc-ci.args"
+check "a pull request hands nuc gate its target, its base, and its head" \
+  grep -qxE 'main\|[0-9a-f]{40}\|[0-9a-f]{40}' "$work/gt-nuc-ci.args"
+expect fail "a self-test nuc gate runs where the pull request leaves it out is a difference" \
+  "'Docs self-test': the runner skipped it for the pull request, nuc gate passed" \
+  gate_runs "$(gate_table ci-runs $'request\t-\t--ci main\tgt_request\t-\t-')" "$work/gt-nuc-passes" "$gt"
+# A nuc that skips, in the words of a pull request, a check the runner runs.
+unselected="skipped — neither it nor its inputs changed in the pull request; the run on main runs it"
+sed "s/ok: \\\\1 (0 s)/ok: \\\\1 — $unselected/" "$work/gt-nuc-passes" > "$work/gt-nuc-unselects"
+chmod +x "$work/gt-nuc-unselects"
+expect fail "a check nuc gate leaves out for the pull request where the runner runs it is a difference" \
+  "'Lint': the runner passed, nuc gate skipped it for the pull request" \
+  gate_runs "$(gate_table ci-unselects $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-unselects" "$gt"
+sed 's/ok: \\1 (0 s)/ok: \\1 — skipped — x; CI runs it/' "$work/gt-nuc-passes" > "$work/gt-nuc-leaves"
+chmod +x "$work/gt-nuc-leaves"
+expect fail "a self-test nuc gate leaves to CI with --ci fails the row" \
+  "nuc gate leaves 'Docs self-test' to CI with --ci" \
+  gate_runs "$(gate_table ci-leaves $'push\t-\t--ci\tgt_none\t-\t-')" "$work/gt-nuc-leaves" "$gt"
+expect fail "a pull request whose runner leaves out nothing does not reach its state" \
+  "the runner skips no check with --ci main" \
+  gate_runs "$(gate_table ci-all $'request\t-\t--ci main\tgt_request_script\t-\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a pull request without its tags could not be built" \
+  "gate request on gt-tree — the scenario tags no base or no head" \
+  gate_runs "$(gate_table ci-untagged $'request\t-\t--ci main\tgt_branch\t-\t-')" "$work/gt-nuc-runs" "$gt"
 expect fail "a scenario whose edit does not apply fails" "gate no-stub on gt-tree — the scenario could not be built" \
   gate_runs "$(gate_table no-stub $'no-stub\t-\t-\tgt_no_stub\t-\t-')" "$work/gt-nuc-runs" "$gt"
-for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
+for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t--ci a b\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
   $'bad\t-\t-\tno_such_function\t-\t-' $'bad\t-\t-\tgt_none\t-\t-' ; do
   f="$(gate_table bad "$row" $'bad\t-\t-\tgt_none\t-\t-')"
   out="$(gate_runs "$f" "$work/gt-nuc-runs" "$gt" 2>&1)"; rc=$?

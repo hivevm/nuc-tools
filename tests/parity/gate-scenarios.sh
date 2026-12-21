@@ -157,3 +157,30 @@ gate_host_sensor_found() {
   sed '/^# On instruction:/d' "$sensor" > "$sensor.edit" && cat "$sensor.edit" > "$sensor" \
     && rm -f "$sensor.edit" && gp_project_fails "$sensor"
 }
+
+# The scenarios of CI (API-gate-runs-without-runner §11, §14). Each pull request tags its base and
+# its head, 'base' and 'head'.
+
+# The merge CI checks out: main moved past the base CI names by a change of a script, and the branch
+# changes a file no self-test names. Against the first parent, the self-test that fails is left
+# out; against the base, the change of main would run it.
+gate_ci_merge() {
+  gp_docs_self_test_fails "$1" && gp_commit "$1" stub && gp_git "$1" tag base \
+    && gate_readme_on_branch "$1" && gp_git "$1" tag head && gp_git "$1" switch -q main \
+    && echo "# A line main adds." >> "$1/scripts/check-shell.sh" && gp_commit "$1" moved \
+    && gp_git "$1" merge -q --no-ff -m merge work
+}
+
+# A pull request into main that carries a fixup, on a checkout of its head.
+gate_ci_fixup() {
+  gp_git "$1" tag base && gp_branch "$1" && echo "A line the branch adds." >> "$1/README.md" \
+    && gp_commit "$1" "fixup! readme" && gp_git "$1" tag head
+}
+
+# A pull request that changes a script the self-test of check-docs.sh does not name: every self-test
+# runs, that one, which fails, among them.
+gate_ci_script_changed() {
+  gp_docs_self_test_fails "$1" && gp_commit "$1" stub && gp_git "$1" tag base && gp_branch "$1" \
+    && echo "# A line the branch adds." >> "$1/scripts/check-shell.sh" \
+    && gp_commit "$1" script && gp_git "$1" tag head
+}

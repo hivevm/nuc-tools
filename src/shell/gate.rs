@@ -100,14 +100,16 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let as_process = plan
         .iter()
         .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
-    // Changed mode skips only a self-test run as bash: where none is, it reads no change.
+    // Changed mode and a pull request skip only a self-test run as bash: where none is, no change
+    // is read.
     let self_test_as_bash = plan.iter().any(
         |check| matches!(&check.how, How::Bash { script, .. } if crate::host::is_self_test(script)),
     );
-    let changed = if changed_mode && self_test_as_bash {
-        changed(&root)?
-    } else {
-        None
+    let changed = match range {
+        _ if !self_test_as_bash => None,
+        Some(range) => changed_in(&root, range)?,
+        None if changed_mode => changed(&root)?.map(gate::Changes::of_branch),
+        None => None,
     };
     let processes = if as_process {
         Some(Processes::new(&root)?)
@@ -123,8 +125,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         tree: &tree,
         root: &root,
         processes: processes.as_ref(),
-        changed: changed.as_deref(),
-        unchanged: gate::UNCHANGED,
+        changed: changed.as_ref(),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -264,10 +265,8 @@ struct Jobs<'a> {
     tree: &'a Tree,
     root: &'a Path,
     processes: Option<&'a Processes>,
-    changed: Option<&'a [Vec<u8>]>,
-    /// What a self-test skipped in changed mode prints, as the runner of the tree's release words
-    /// it.
-    unchanged: &'static str,
+    /// What changed, where the run selects its self-tests by it.
+    changed: Option<&'a gate::Changes>,
 }
 
 /// How often the run looks whether a check has ended.
@@ -349,11 +348,10 @@ impl Jobs<'_> {
                 Vec::new(),
             )),
             How::Bash { script, .. }
-                if self
-                    .changed
-                    .is_some_and(|changed| !needs_run(self.tree, script, changed)) =>
+                if let Some(changed) =
+                    self.changed.filter(|c| !needs_run(self.tree, script, c)) =>
             {
-                Err((false, Verdict::Skipped(self.unchanged.into()), Vec::new()))
+                Err((false, Verdict::Skipped(changed.note.into()), Vec::new()))
             }
             How::Bash { script, args, why } => self
                 .processes
@@ -608,26 +606,65 @@ fn changed(root: &Path) -> Result<Option<Vec<Vec<u8>>>, String> {
         root,
         &["ls-files", "-z", "--others", "--exclude-standard"],
     )?);
-    Ok(Some(
-        paths
-            .split(|&b| b == 0)
-            .filter(|path| !path.is_empty())
-            .map(<[u8]>::to_vec)
-            .collect(),
-    ))
+    Ok(Some(paths_of(&paths)))
 }
 
-/// Whether the self-test `script`, run as bash, runs in changed mode, as the core decides from its
-/// text, read through the tree, none where it cannot be read, and each path it names tested from
-/// the root as the bash's `-e "$ROOT/$path"` tests it, a symbolic link followed.
-fn needs_run(tree: &Tree, script: &str, changed: &[Vec<u8>]) -> bool {
+/// The paths a pull request changed, for `--ci`, as the runner reads them: from the first parent
+/// to `HEAD` where `HEAD` merges the head of the range into the target, as CI's checkout does,
+/// since the base CI names may lag; else from the merge base of the base and `HEAD`. None without
+/// one, with a notice, where every self-test runs (API-gate-runs-without-runner §14). It compares
+/// two commits, so git reads no file of the working tree and no filter.
+fn changed_in(root: &Path, range: &Range<'_>) -> Result<Option<gate::Changes>, String> {
+    let commit = |name: &str| {
+        let peeled = format!("{name}^{{commit}}");
+        git::probe(root, &["rev-parse", "-q", "--verify", &peeled])
+    };
+    let merged = commit("HEAD^2")?;
+    let from = if merged.is_some() && merged == commit(range.head)? {
+        commit("HEAD^1")?
+    } else {
+        let (code, base) = git::status_and_output(root, &["merge-base", range.base, "HEAD"])?;
+        (code == 0).then(|| String::from_utf8_lossy(&base).into_owned())
+    };
+    let Some(from) = from else {
+        eprintln!(
+            "nuc gate: --ci runs every self-test, since '{}' and HEAD have no merge base here",
+            range.base
+        );
+        return Ok(None);
+    };
+    let paths = git::diff(
+        root,
+        &[],
+        git::Diff::Diff,
+        &[
+            "-z",
+            "--name-only",
+            "--no-renames",
+            from.trim(),
+            "HEAD",
+            "--",
+        ],
+    )?;
+    Ok(Some(gate::Changes::of_pull_request(paths_of(&paths))))
+}
+
+/// The paths of a list git ended each of with a NUL byte.
+fn paths_of(list: &[u8]) -> Vec<Vec<u8>> {
+    list.split(|&b| b == 0)
+        .filter(|path| !path.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect()
+}
+
+/// Whether the self-test `script`, run as bash, runs by what `changed`, as the core decides from
+/// its text, read through the tree, none where it cannot be read, and each path it names tested
+/// from the root as the bash's `-e "$ROOT/$path"` tests it, a symbolic link followed.
+fn needs_run(tree: &Tree, script: &str, changed: &gate::Changes) -> bool {
     let text = tree.read_bytes(&tree.path(script)).ok().flatten();
-    gate::needs_run(
-        script,
-        text.as_deref(),
-        |path| under_root(&tree.root, path).is_some_and(|path| path.exists()),
-        changed,
-    )
+    changed.run(script, text.as_deref(), |path| {
+        under_root(&tree.root, path).is_some_and(|path| path.exists())
+    })
 }
 
 /// `<root>/<path>`, joined as the bash joins `"$ROOT/$path"`, so that a path that starts with `/`
@@ -992,13 +1029,12 @@ mod tests {
             how: How::Pass("passed\n"),
             sensor: false,
         };
-        for changed in [None, Some(&[][..])] {
+        for changed in [None, Some(&gate::Changes::of_branch(Vec::new()))] {
             let jobs = Jobs {
                 tree: &tree,
                 root: &root,
                 processes: None,
                 changed,
-                unchanged: gate::UNCHANGED,
             };
             match jobs.start(&check) {
                 Err((timed, Verdict::Passed(printed), findings)) => {
