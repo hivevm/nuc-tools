@@ -351,8 +351,10 @@ read. `nuc gate` holds each declared check to it whatever
 
 `nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
-([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). A project before v0.14.2
-pins the Feature to `nuc` 0.8, the last release that decides it.
+([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). `nuc gate` and `nuc sense
+rule-load` compare the scripts of a later release with those of v0.14.2 as well
+([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). A project before
+v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,

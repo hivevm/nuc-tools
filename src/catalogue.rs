@@ -74,18 +74,30 @@ impl<'a> Catalogue<'a> {
             .map(|(_, blob, _, _)| blob)
     }
 
-    /// The files of `script` at `release`, each with its blob: the script, then each library it
+    /// The release a tree of `release` is compared at: the latest one the list names at or before
+    /// it, so the newest for a release newer than any it names; none before the first
+    /// (API-gate-blobs-of-latest-known §4).
+    pub fn compared(&self, release: Version) -> Option<Version> {
+        self.lines()
+            .map(|(at, _, _, _)| at)
+            .filter(|at| *at <= release)
+            .max()
+    }
+
+    /// The files of `script` a tree of `release` is compared with, at the release
+    /// [`Catalogue::compared`] names, each with its blob: the script, then each library it
     /// sources, directly or through another library, once. None where the list names no blob of
     /// one of them at that release. A script another runs by bash counts as its library, so the
     /// files of the rule-load sensor take in the binding ADRs sensor's
     /// (API-sensors-ported-while-git-only).
     pub fn files(&self, release: Version, script: &str) -> Option<Vec<(String, &'a str)>> {
+        let compared = self.compared(release)?;
         let mut files = vec![script.to_owned()];
         let mut found = Vec::new();
         while let Some(file) = files.get(found.len()).cloned() {
             let (_, blob, _, sources) = self
                 .lines()
-                .find(|(at, _, named, _)| *at == release && *named == file)?;
+                .find(|(at, _, named, _)| *at == compared && *named == file)?;
             found.push((file, blob));
             for library in sources {
                 if !files.contains(&library) {
@@ -96,18 +108,24 @@ impl<'a> Catalogue<'a> {
         Some(found)
     }
 
-    /// Whether the tree's `script`, and each library the template's script of `release` sources
-    /// or runs by bash, is the template's of that release by its blob in the list, of `blobs`; why
-    /// it is not.
+    /// Whether the `script` of a tree of `release`, and each library the template's script of the
+    /// release [`Catalogue::compared`] names sources or runs by bash, is the template's of that
+    /// release by its blob in the list, of `blobs`; why it is not.
     pub fn the_template_s(
         &self,
         release: Version,
         script: &str,
         blobs: &Blobs,
     ) -> Result<(), String> {
-        let Some(files) = self.files(release, script) else {
+        let Some(compared) = self.compared(release) else {
             return Err(format!(
-                "nuc carries no blob of {script} of template release v{release}"
+                "nuc carries no blob of a template release at or before v{release}"
+            ));
+        };
+        let Some(files) = self.files(compared, script) else {
+            return Err(format!(
+                "nuc carries no blob of {script} of template release v{compared}, the one it \
+                 compares a tree of v{release} at"
             ));
         };
         for (file, template) in files {
@@ -126,7 +144,7 @@ impl<'a> Catalogue<'a> {
                 Ok(blob) if blob == template => {}
                 Ok(_) => {
                     return Err(format!(
-                        "{named} is not the template's {kind} of release v{release}, by its blob"
+                        "{named} is not the template's {kind} of release v{compared}, by its blob"
                     ));
                 }
                 Err(why) => return Err(format!("{named} has no blob to compare: {why}")),

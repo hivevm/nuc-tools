@@ -342,6 +342,9 @@ golden path and the test pattern an agent copies from are named here.
   `catalogue::Catalogue` value that a test builds from a list of its own, and
   `catalogue::host_blobs` of `src/gate.host.blobs`, the one list that holds the blob of
   `scripts/lib/host.sh`, which `src/gate.blobs` names only among a script's libraries.
+  `Catalogue::compared` names the release a tree is compared at, the latest one the list names at
+  or before the tree's, so a tree of a release newer than any `nuc` knows compares with the newest
+  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
   `gate::plan` takes the catalogue it compares with, and the rule-load sensor compares with
   `catalogue::TEMPLATE`, each file hashed by `Tree::blobs_of`. The list, the `run` lines of
   `scripts/check-all.sh` read by `runner::read_runner` through `check_lists::run_line`, the reading
@@ -377,10 +380,10 @@ golden path and the test pattern an agent copies from are named here.
   place, as one past the range of a version, places no check. Either runs in-process only where the
   tree's script, each library under `scripts/lib/` the template's script of that release sources,
   and each script it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the
-  template's blob of that release, of `catalogue::TEMPLATE`. A README the gate cannot read is
-  placed at the newest release, so that a check and a sensor run in-process read it again and fail
-  on it. `src/gate.blobs` names the libraries of each script itself, and `scripts/check-parity.sh`
-  holds both lists to the template's tags.
+  template's blob at the release `Catalogue::compared` names, of `catalogue::TEMPLATE`. A README
+  the gate cannot read is placed at the newest release, so that a check and a sensor run in-process
+  read it again and fail on it. `src/gate.blobs` names the libraries of each script itself, and
+  `scripts/check-parity.sh` holds both lists to the template's tags.
   The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
   runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
   `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
@@ -517,10 +520,11 @@ golden path and the test pattern an agent copies from are named here.
   built ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)), and without one they
   only guard `main`. They run `nuc gate`, which runs a script of the list in-process where
   `nuc.toml` turns on every rule its table names
-  and the script and the libraries it sources are the template's of the release the tree carries,
-  by their blobs. It runs every other script as bash. Here `scripts/check-devcontainer.sh` runs as
-  bash although its rules are on: it adds the project's own `devcontainer/git-settings:split`, so
-  its blob differs. After the list it runs the check `nuc.toml` declares, `Rust formatting`, whose
+  and the script and the libraries it sources are the template's, by their blobs, of the latest
+  release `nuc` knows at or before the one the tree carries. It runs every other script as bash.
+  Here `scripts/check-devcontainer.sh` runs as bash although its rules are on: it adds the
+  project's own `devcontainer/git-settings:split`, so its blob differs. After the
+  list it runs the check `nuc.toml` declares, `Rust formatting`, whose
   step stands in the job `checks` of `checks.yml`
   ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)). CI runs
   `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs

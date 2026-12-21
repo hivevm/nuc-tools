@@ -1110,26 +1110,23 @@ fn a_script_s_files_are_it_and_each_library_it_sources() {
             "scripts/lib/root.sh",
         ]
     );
-    assert_eq!(
-        TEMPLATE.files(Version(9, 0, 0), "scripts/check-docs.sh"),
-        None
-    );
+    // A release newer than any the list names has the files of the newest one; a release before
+    // the first has none.
+    let named = |release| TEMPLATE.files(release, "scripts/check-docs.sh");
+    assert_eq!(named(Version(9, 0, 0)), named(newest()));
+    assert_eq!(named(Version(0, 14, 1)), None);
     let list = read_list(LIST).expect("readable");
     let hashed = |placed: &Placed| to_hash(&list, placed);
     // The libraries of the release the tree is placed at alone.
     assert_eq!(hashed(&NEWEST), files);
-    // Placed nowhere, or at a release nuc carries no blob of: the scripts alone.
-    for placed in [
-        Placed::Before(Version(0, 14, 1)),
-        Placed::At(Version(9, 0, 0)),
-    ] {
-        assert!(
-            hashed(&placed)
-                .iter()
-                .all(|file| !file.starts_with("scripts/lib/")),
-            "{placed:?}"
-        );
-    }
+    // Placed past the list, the files of the newest release it names.
+    assert_eq!(hashed(&Placed::At(Version(9, 0, 0))), files);
+    // Placed nowhere: the scripts alone.
+    assert!(
+        hashed(&Placed::Before(Version(0, 14, 1)))
+            .iter()
+            .all(|file| !file.starts_with("scripts/lib/"))
+    );
     assert_eq!(to_hash(&list[..0], &Placed::NoLine), Vec::<String>::new());
 }
 
@@ -1188,11 +1185,69 @@ fn a_script_that_is_not_the_template_s_runs_as_bash_with_its_self_test() {
         refusal.contains("has no blob to compare: it is no file"),
         "{refusal}"
     );
-    let refusal =
-        plan_of(&list, Some(&on), Placed::At(Version(9, 0, 0)), &blobs).expect_err("as bash");
-    assert!(
-        refusal.contains("nuc carries no blob of scripts/check-docs.sh of template release v9.0.0"),
-        "{refusal}"
+}
+
+/// The compared release is the latest one the list names at or before the tree's: the newest for a
+/// release past the list, the earlier of the two for one between two, and none before the first. A
+/// script the list lacks at the compared release is not the template's, though an earlier release
+/// has it.
+/// Verifies: API-gate-blobs-of-latest-known
+#[test]
+fn a_script_is_compared_at_the_latest_release_the_list_names_at_or_before_the_tree_s() {
+    const CHECK: &str = "scripts/check-x.sh";
+    const DROPPED: &str = "scripts/check-y.sh";
+    let catalogue = Catalogue::new(
+        "v1.0.0 old check-x.sh lib/a.sh\nv1.0.0 a1 lib/a.sh\nv1.0.0 y check-y.sh\n\
+         v1.2.0 new check-x.sh\n",
+    );
+    let old = [(CHECK, "old"), ("scripts/lib/a.sh", "a1")];
+    let new = [(CHECK, "new")];
+    let blobs = |files: &[(&str, &str)]| -> Blobs {
+        files
+            .iter()
+            .map(|(file, blob)| ((*file).to_owned(), Ok((*blob).to_owned())))
+            .collect()
+    };
+    for (release, same, other) in [
+        (Version(1, 0, 0), &old[..], &new[..]),
+        (Version(1, 1, 9), &old, &new),
+        (Version(1, 2, 0), &new, &old),
+        (Version(9, 0, 0), &new, &old),
+    ] {
+        let expected: Vec<(String, &str)> = same
+            .iter()
+            .map(|(file, blob)| ((*file).to_owned(), *blob))
+            .collect();
+        assert_eq!(catalogue.files(release, CHECK), Some(expected), "{release}");
+        assert_eq!(
+            catalogue.the_template_s(release, CHECK, &blobs(same)),
+            Ok(()),
+            "{release}"
+        );
+        assert!(
+            catalogue
+                .the_template_s(release, CHECK, &blobs(other))
+                .is_err(),
+            "{release}"
+        );
+    }
+    let y = blobs(&[(DROPPED, "y")]);
+    assert_eq!(
+        catalogue.the_template_s(Version(1, 1, 0), DROPPED, &y),
+        Ok(())
+    );
+    assert_eq!(
+        catalogue.the_template_s(Version(1, 3, 0), DROPPED, &y),
+        Err(
+            "nuc carries no blob of scripts/check-y.sh of template release v1.2.0, the one it \
+             compares a tree of v1.3.0 at"
+                .to_owned()
+        )
+    );
+    assert_eq!(catalogue.files(Version(0, 9, 0), CHECK), None);
+    assert_eq!(
+        catalogue.the_template_s(Version(0, 9, 0), CHECK, &blobs(&old)),
+        Err("nuc carries no blob of a template release at or before v0.9.0".to_owned())
     );
 }
 

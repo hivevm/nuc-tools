@@ -984,12 +984,11 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     );
 }
 
-/// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library,
-/// and a release `nuc` carries no blob of, are not decided either.
+/// A canary where the tree's binding ADRs sensor stands stays unrun; a changed or missing library
+/// is not decided either.
 ///
 /// Each case runs `nuc sense rule-load` on the template's scripts of the release, whose blobs `nuc`
-/// carries, with one file changed or gone; a release past the blob list stands for a list without
-/// its line, as both reach the same refusal.
+/// carries, with one file changed or gone.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s() {
@@ -1025,16 +1024,27 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
         shown.contains("has no blob to compare: it is no file"),
         "{shown}"
     );
+}
 
-    let fixture = rule_load_fixture("rule-load-unlisted");
+/// On a tree of a release newer than any `nuc` knows, the sensor reports as on one of the newest
+/// where the binding ADRs sensor and its libraries are that release's, and refuses where one
+/// differs.
+/// Verifies: API-sensors-at-latest-known-release
+#[test]
+fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
+    let fixture = rule_load_fixture("rule-load-newer");
+    let known = rule_load(&fixture).expect("a report");
     fixture.write(
         "README.md",
         "# Fixture\n\n- **Template release:** v99.0.0\n",
     );
+    assert_eq!(rule_load(&fixture).expect("a report"), known);
+    fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
     let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
         shown.contains(
-            "nuc carries no blob of scripts/sensor-binding-adrs.sh of template release v99.0.0"
+            "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
+             template's library of release v0.14.2"
         ),
         "{shown}"
     );
@@ -7765,6 +7775,65 @@ fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
             );
         }
         assert_eq!(ran(&fixture), Vec::<String>::new());
+    }
+}
+
+/// On a tree of a release newer than any `nuc` knows, a check and a sensor whose scripts are the
+/// newest known release's run in-process, and their self-tests are left to CI. Where the script or
+/// a library of it differs, it runs as bash with its self-test.
+/// Verifies: API-gate-blobs-of-latest-known
+#[test]
+fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
+    for name in ["check-traceability", "sensor-backlog"] {
+        let script = format!("scripts/{name}.sh");
+        let fixture = gate_tree(
+            "gate-newer-same",
+            "v99.0.0",
+            &table_rules("scripts/check-traceability.sh"),
+            &[
+                &format!("run \"Self-test\" scripts/test-{name}.sh"),
+                &format!("run \"Ported\" {script}"),
+            ],
+        );
+        assert!(template_script(&fixture, &script, nuc::catalogue::newest()));
+        let output = gate(&fixture, false, &[]);
+        let err = untimed(&stderr(&output));
+        assert!(!err.contains("runs as bash"), "{name}: {err}");
+        assert!(
+            err.contains(&format!(
+                "ok: Self-test — skipped — nuc gate runs {script} in-process; CI runs it\n"
+            )),
+            "{name}: {err}"
+        );
+        assert_eq!(ran(&fixture), Vec::<String>::new());
+        for (changed, why) in [
+            (
+                "scripts/lib/root.sh".to_owned(),
+                format!(
+                    "scripts/lib/root.sh, which {script} sources or runs, is not the template's \
+                     library of release v{}, by its blob",
+                    nuc::catalogue::newest()
+                ),
+            ),
+            (
+                script.clone(),
+                format!(
+                    "{script} is not the template's script of release v{}, by its blob",
+                    nuc::catalogue::newest()
+                ),
+            ),
+        ] {
+            fixture.write(&changed, "# Another.\n");
+            let output = gate(&fixture, false, &[]);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(1), "{name}, {changed}: {err}");
+            for runs in [&format!("scripts/test-{name}.sh"), &script] {
+                assert!(
+                    err.contains(&without_bash(runs, &why)),
+                    "{name}, {changed}: {err}"
+                );
+            }
+        }
     }
 }
 

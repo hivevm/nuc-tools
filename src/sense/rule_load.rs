@@ -29,7 +29,8 @@ pub const SENSOR: Sensor = Sensor {
 pub const BINDING: &str = "binding";
 
 /// The reason of a run where the tree's binding ADRs sensor, or a library it sources, is not the
-/// template's file of the release the tree carries, by its blob.
+/// template's file, by its blob, of the latest release `nuc` knows at or before the one the tree
+/// carries (API-sensors-at-latest-known-release).
 pub const BLOB: &str = "blob";
 
 /// The script of the tree the bash runs for the start, whose blob `nuc` compares.
