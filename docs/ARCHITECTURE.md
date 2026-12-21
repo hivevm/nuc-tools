@@ -21,8 +21,7 @@ runs as a hook, or CI. What crosses its boundary:
   about the tree, git run as a process; for `nuc hook`, the arguments and the standard input git
   hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and the
   three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
-  directory outside the repository; for `nuc sense review-binding` on a tree before v0.13.1, the
-  hand-off its caller names, wherever it lies; for `nuc upgrade`, the template's release tags a
+  directory outside the repository; for `nuc upgrade`, the template's release tags a
   maintainer fetched into `refs/template/`; for `nuc branch`, the refs and objects its fetch brings
   from the remote `origin`, or from the remote the claim names; and for `nuc gate`, the list of
   `scripts/check-all.sh` and the output and exit code of each script it runs as bash. The tree, the
@@ -76,32 +75,33 @@ golden path and the test pattern an agent copies from are named here.
   rules of the area `traceability` share one reading of the criteria of the specification and of the
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
-  through `src/glob.rs`. A rule whose bash check changed from v0.11.0 on reads the release the
-  tree carries and checks as that release does. Each release at which a check changed is a
-  constant beside `rules::RELEASES`, named for what changed there, and the row of each rule in
-  `tests/parity/releases.tsv` names the releases at which its check changed. A rule a release
-  brings reports nothing on a tree before it. Every other rule checks every release `nuc` decides
-  alike and reads no release (API-releases-from-v0-14-2). The three rules the numbered
-  record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and `docs/no-draft-on-main`, read
-  nothing and report nothing; their IDs stay known, since the `nuc.toml` of v0.12.0 lists them
-  (API-releases-from-v0-14-2). The releases the rules check by stand in `src/rules/mod.rs`,
-  `rules::RELEASES`. Of the hooks, only `hook/push-fixups` reads the release.
+  through `src/glob.rs`. Every rule checks each release `nuc` decides alike and reads no
+  release, since no check has changed after v0.14.2, the earliest release `nuc` decides
+  (API-releases-from-v0-14-2). A later release at which a check changes is a constant beside
+  `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
+  checks as that release does, and its row in `tests/parity/releases.tsv` names the release. The
+  three rules the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and
+  `docs/no-draft-on-main`, read nothing and report nothing; their IDs stay known, since a
+  `nuc.toml` may still list them (API-releases-from-v0-14-2). The releases the rules check by stand
+  in `src/rules/mod.rs`, `rules::RELEASES`. No hook reads the release
+  (API-hook-fixups-v0-14-2).
   Where a command places a tree is decided once, in `src/placement.rs`, from the form of its README
   as `docs_template_release::carried` reads it: at a release, before the earliest, `unreleased`,
   no line, a tag past the range of a version, no README, or one that cannot be read.
   `placement::checked_as` places it for `nuc check`, or says why nowhere; `placement::acted_as`
-  for a sensor and a subcommand of `nuc branch`, from the first release of each; and
-  `placement::decided_as` for a hook. `nuc gate` asks the same functions and restates none.
+  for a sensor and a subcommand of `nuc branch`. A hook places no tree. `nuc gate` asks the same
+  functions and restates none.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
   rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the
   list `scripts/budget.txt` and of the words of the rule text in `src/budget.rs`.
   The rules of the GitHub adapter's check, `github/check-lists`, `github/template-identity`, and
-  `github/opens-no-issue`, read from v0.13.1 on what the documentation rules `docs/check-lists`,
-  `docs/template-identity`, and `docs/opens-no-issue` read before it, and share each reading with
-  its documentation rule beside them, so that no rule module calls another: the check lists, the one
+  `github/opens-no-issue`, read the GitHub side of what the documentation rules
+  `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` read, and share each
+  reading with its documentation rule beside them, so that no rule module calls another: the check
+  lists, the one
   walk of a workflow's jobs, which hands each rule the scripts of the steps before the first job
-  apart and each job, its matrix, and its steps' scripts, a host's from the release the rule names,
+  apart and each job, its matrix, and its steps' scripts, a host's among them,
   the runner's lines, and the required checks in `src/check_lists.rs`, while each rule decides only
   which findings, from which release; the code owners and the issue template of findings in
   `src/identity.rs`; and the forms of a command that opens an issue in `src/issue.rs`, beside the
@@ -127,7 +127,7 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `scripts/check-devcontainer.sh`, one per rule ID of its keys under `devcontainer/`,
   share one reading of the Dev Container's files in `src/devcontainer.rs`: text without its
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level
-  key up to the next one, as the bash's awk reads them, never as JSON. From v0.14.0, a
+  key up to the next one, as the bash's awk reads them, never as JSON. A
   file that is no object of JSON, by its strings and brackets alone, is a finding of its own, and no
   rule reads it. A file of the Dev Container with a NUL byte is not decided.
   `checks/declared` is the one rule of `nuc`'s own, `rules::OWN`, which ports no bash check and so
@@ -142,22 +142,18 @@ golden path and the test pattern an agent copies from are named here.
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file.
-  `tests/parity/releases.tsv` names the releases at which each
+  `tests/parity/releases.tsv` names the releases after v0.14.2 at which each
   rule's check changed, which the parity harness holds to the template's trees and
   `tests/releases.rs` holds the rules to; a rule that checks some or every release alike although
-  its bash changed, as `shell/mode` and the rules under `devcontainer/` and `sense/` do, gives its
-  reason there, after a field that names the releases the reason covers, or `-` for all. The same
-  test holds the unit tests of each rule and sensor to the releases its row says it changed at and
-  no reason covers, the template release just before each, and then v0.11.0; a module without a
-  row, as a rule of `nuc`'s own, to none; `src/hook.rs` to `hook::FIXUPS_SINCE`, the release
-  before it, one before v0.11.0, and one past every release; `src/sense.rs` to each sensor's
-  first release, the one before it, and one before v0.11.0; and `src/placement.rs` to v0.11.0,
-  one before it, the newest release, and one past it. It reads a release where a test
-  passes it to a parameter of a function, closure, or method that takes one, or gives it for a
-  field or a binding named `release`, directly or through a variable, and no other version. The
-  row of a check the template dropped before v0.11.0, as those of the three retired rules, reads
-  `gone`: the harness compares nothing for it and fails a template tree of the corpus that still
-  has its function.
+  its bash changed gives its reason there, after a field that names the releases the reason
+  covers, or `-` for all. The same test holds the unit tests of each rule and sensor to the
+  releases its row says it changed at and no reason covers, the template release just before
+  each, and then v0.14.2; a module without a row, as a rule of `nuc`'s own, to none. It reads a
+  release where a test passes it to a parameter of a function, closure, or method that takes one,
+  or gives it for a field or a binding named `release`, directly or through a variable, and no
+  other version. The row of a check the template dropped before v0.14.2, as those of the three
+  retired rules, reads `gone`: the harness compares nothing for it and fails a template tree of
+  the corpus that still has its function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)), each refusal
@@ -183,11 +179,10 @@ golden path and the test pattern an agent copies from are named here.
   warning, and runs no check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
   ([API-hook-contract-without-nuc](adr/API-hook-contract-without-nuc.md)). The rules of `hook::ALL`
-  that port a bash hook decide every release from `rules::EARLIEST` on alike, and a tree of an
-  earlier release is decided as that one. `hook/push-fixups`, added later, refuses only on a tree
-  `placement::decided_as` decides as `hook::FIXUPS_SINCE` or later, the newest release where the
-  README names none; `hook::pre_push` decides the release and the refs it judges from the values the
-  shell reads, and the rule shares `branch::ready::is_fixup` with `nuc branch ready`
+  decide every release alike and read none, a tree of a release before `rules::EARLIEST`
+  included. `hook/push-fixups` refuses on every tree where it is on, and reads no README;
+  `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
+  `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
   function returns an answer, not a rule's outcome
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
@@ -273,9 +268,8 @@ golden path and the test pattern an agent copies from are named here.
   the trait `review_binding::Repo`, which `shell::sense` answers with git; its diffs compare commits
   and read no working tree, and its hand-off is a file named from where `nuc` runs. One named in the
   repository, or by way of a link the repository carries, is read through the tree, which refuses a
-  link that leads outside; one named elsewhere is read where it lies. From v0.13.0 the trait also
-  gives the pull request template, read through the tree as `-f` finds it. From v0.13.1 the hand-off
-  is a commit, and no file is read: `change::handoff` asks for the merge base and the commits of
+  link that leads outside; one named elsewhere is read where it lies. The hand-off is a commit,
+  and no file is read: `change::handoff` asks for the merge base and the commits of
   the range through the trait `change::Merges`, which `review_binding::Repo` extends, and
   `change::find_handoff` finds the hand-off by its trailers through `change::Log`, which `Merges`
   extends and which asks `git log` commit by commit, as `find_handoff` of the template's
@@ -284,16 +278,8 @@ golden path and the test pattern an agent copies from are named here.
   work-measures and release-notes. `shell::sense` reads `nuc.toml` as
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree before `rules::EARLIEST`, the earliest release `nuc` decides, is not
-  decided; every sensor reports alike from it on but plain-rules, which reads an ADR identifier as
-  one token from v0.11.1 and fails on a long sentence in a proposed project ADR from v0.13.0, and
-  binding-adrs, which lists the paths a proposed ADR drops from v0.13.0 and reads the prose of an
-  *Applies to* by its words from v0.13.1
-  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)).
-  Nor does revision-due, which leaves out the changes of a closed spec from v0.13.0 and the fixups
-  from v0.13.3. work-measures and
-  release-notes report from v0.13.1 on, before which their bash asks the host, and work-measures
-  reads the repeats from v0.13.2 and the tokens from v0.13.3. rule-load reports from v0.13.2, the
-  release that brings it:
+  decided; every sensor reports alike from it on
+  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
@@ -376,14 +362,11 @@ golden path and the test pattern an agent copies from are named here.
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules, each named from the
   release `rules::Rule::since` the rule reports from: the documentation, traceability, Dev
-  Container, and hooks pin checks, and from v0.13.1 the budget and boundary checks and the GitHub
-  adapter's check under `scripts/host/github/`; each sensor to its name in `nuc sense`, from the
-  release `sense::Sensor::since` it reports from, and, where the template moved its file, up to the
-  release before the move, as the action references sensor moved into the adapter at
-  `rules::HOST_ADAPTERS`, whose script there has a blob from that release on; and the fixups check,
-  from `hook::FIXUPS_SINCE`, the release `hook/push-fixups` refuses from, to a pass that runs no
-  process, for its line without arguments, the table naming no release by a literal; and the report
-  of a run on the standard error, worded as the runner of the tree's release words it, the skip of
+  Container, hooks pin, budget, and boundary checks and the GitHub adapter's check under
+  `scripts/host/github/`; each sensor to its name in `nuc sense`, from the release
+  `sense::Sensor::since` it reports from; and the fixups check to a pass that runs no process, for
+  its line without arguments, the table naming no release by a literal; and the report of a run on
+  the standard error, worded as the runner words it, the skip of
   changed mode included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
   rule the table names for that release; a sensor, where `nuc sense` can place the tree, a README
@@ -438,10 +421,10 @@ golden path and the test pattern an agent copies from are named here.
   self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
-  corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, and `check-shell.sh`,
-  from v0.12.0 on `check-hooks.sh`, and from v0.13.1 on `check-budget.sh`, `check-boundary.sh`, and
-  the GitHub adapter's `check-github.sh`, all on template release v0.11.0 or later,
-  and `nuc` on the same tree and on each variant of `tests/parity/variants.tsv` that is for it, both
+  corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, `check-shell.sh`,
+  `check-hooks.sh`, `check-budget.sh`, `check-boundary.sh`, and the GitHub adapter's
+  `check-github.sh`, on template release v0.14.2 or later, and `nuc` on the same tree and on each
+  variant of `tests/parity/variants.tsv` that is for it, both
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
@@ -474,11 +457,11 @@ golden path and the test pattern an agent copies from are named here.
   for a claim's commit, its author's date and its nonce, a rebase or a merge in progress, the
   index, and the working tree
   ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
-  A tree whose blob list `.githooks/nuc.blobs` pins a hook, as the template's trees do from v0.12.0
-  on, carries nuc's own shims and no bash hook. The hook scenarios and their coverage leave it out,
-  whatever release it names, and its checks are compared as any tree's. They also leave out a tree
-  later than the bound `HOOKS_PORTED`, v0.11.1, and the scenario of the defaults runs on the newest
-  tree left in. `scripts/lib/gate-parity.sh` runs each scenario of `tests/parity/gates.tsv` on a
+  A tree whose blob list `.githooks/nuc.blobs` pins a hook, as every tree of v0.14.2 or later
+  does, carries nuc's own shims and no bash hook, so the hook scenarios run on one tree alone: the
+  entry of the corpus with the key `hooks = true`, the template at v0.11.1, the last bash hooks
+  `nuc` ports, on which no other comparison runs. `scripts/lib/gate-parity.sh` runs each scenario
+  of `tests/parity/gates.tsv` on a
   fixture of each of the template's trees: the tree's files from its `HEAD`, the harness's
   `nuc.toml`, and every script a `run` line names stubbed but those `nuc gate` runs in-process and
   the libraries, one commit on `main`, then edited by its function in
@@ -641,12 +624,12 @@ lives between them. Only what a newcomer would otherwise reconstruct from code.
 `nuc check` finds the root of the working tree with `git rev-parse --show-toplevel`, reads
 `nuc.toml` there and selects the rules it turns on, and reads the inputs those rules name and no
 others: `README.md` and the release it carries, `CONTRIBUTING.md`, the record under `docs/adr/`, the
-text files git lists, from v0.12.0 on without the hooks `.githooks/nuc.blobs` pins, the targets of
+text files git lists, without the hooks `.githooks/nuc.blobs` pins, the targets of
 relative links, `AGENTS.md`, the workflows and scripts, the
 Project Layout's paths, the skills and their pointers, the identity files, the attributes that mark
 a file generated, the specification, the files that carry a `Verifies:`
 marker, the sensors and their self-tests, the rule keys of `scripts/check-docs.sh`, the blobs of the
-base, the modes git's index holds for the scripts and skills, from v0.12.0 on the blob list of the
+base, the modes git's index holds for the scripts and skills, the blob list of the
 hooks and each hook's blob, and through git the README at the
 merge base with `main` and the ADR files the first-parent history deleted. It runs
 each selected rule on what it read and carries out every outcome alike: it prints the findings on
@@ -655,7 +638,7 @@ them for `--format json` or `sarif`, and exits 0 without a finding and 1 with on
 the standard error carries the rules' notes, as the criteria no marker cites, which change no exit
 code. Every cause it can name that keeps it from deciding ends the run with exit 2 and a message on
 the standard error: before any rule runs for what it reads, a missing README, which names no
-release, a release before v0.11.0 or a tag past the range of a version, whatever rules are turned
+release, a release before v0.14.2 or a tag past the range of a version, whatever rules are turned
 on, an input that resolves outside the repository, one the bash would read otherwise, a release a
 rule that checks by it cannot place; after the rules run, before any finding is printed, for a
 rule's own refusal, for a finding a rule reports under another rule's ID, and for a finding that
@@ -675,9 +658,8 @@ check on 4, with git's local variables unset, and refuses on red.
 and answers 3 on any other merge whose work tree has `scripts/check-docs.sh`, where its rule is on;
 its shim runs that check.
 `nuc hook pre-push` reads git's refs from the standard input, refuses a push to the remote's `main`,
-and, where `hook/push-fixups` is on and the README's release is v0.13.0 or later or none, refuses
-each fixup a ref bound for `main` sends, whatever the record holds. Only with the rule on and a ref
-bound for `main` does it read the README, and it does not decide where it cannot read it. It reads
+and, where `hook/push-fixups` is on, refuses each fixup a ref bound for `main` sends, whatever the
+record holds and whatever release the README names; it reads no README. It reads
 the commits with one `git log` a ref, bounded by `origin/main`, else `main`, and does not decide
 where the sent object or the bound names no commit the repository has, or git cannot list them. It
 passes a push that only deletes, and passes a clean tree that `checks-green-trees` of the common git
@@ -748,9 +730,8 @@ lacks, and rebases the branch onto `origin/main` unless it contains it. Before t
 a merge driver other than the template's ADR-index driver, a signer the clone names, and a
 committer git does not know. Each step that writes the working tree reads its attributes from
 `origin/main` and runs no filter driver. The rebase keeps a commit that starts empty, as the
-hand-off of v0.13.1 is. The shell prints the lines the core returns, the push `ready` names among
-them, and the step that marks the pull request ready, in the words of the tree's release:
-`gh pr ready` before v0.13.1, the host's step from it. It pushes nothing and keeps no state.
+hand-off is. The shell prints the lines the core returns, the push `ready` names among
+them, and the host's step that marks the pull request ready. It pushes nothing and keeps no state.
 
 `nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 2
 where the ticket's branch exists here: another session was first. Without a remote it creates the
