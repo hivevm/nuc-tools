@@ -1,14 +1,11 @@
 //! `nuc branch ready`: prepares a branch for its pull request into `main`, as the template's
-//! `scripts/ready-for-main.sh` of the tree's release does. It fetches `origin`, refuses a branch
-//! that carries a fixup or a merge commit `origin/main` lacks, rebases the branch onto
-//! `origin/main` unless it contains it already, and names the push and the step that marks the pull
-//! request ready, in the words of the tree's release. The releases from v0.11.0 on rebase; the
-//! earlier ones merged, or numbered the ADRs too, and are not decided. The core asks and acts
-//! through [`Repo`], which the shell answers with git, in the order the script asks
+//! `scripts/ready-for-main.sh` does. It fetches `origin`, refuses a branch that carries a fixup or
+//! a merge commit `origin/main` lacks, rebases the branch onto `origin/main` unless it contains it
+//! already, and names the push and the step that marks the pull request ready on the host. The core
+//! asks and acts through [`Repo`], which the shell answers with git, in the order the script asks
 //! (ARCH-branch-cores-act-through-shell).
 
 use super::{Command, ENVIRONMENT, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
-use crate::config::Version;
 
 /// The label that opens each line the script prints.
 const LABEL: &str = "ready-for-main";
@@ -95,11 +92,11 @@ pub trait Repo {
     fn rebase(&mut self, onto: &str) -> Result<bool, Refusal>;
 }
 
-/// The run, as the script of `release` takes it: the lines it prints and how it ends, a refusal of
-/// `nuc`'s own before the step it guards among the ends.
-pub fn run(repo: &mut impl Repo, release: Version) -> Outcome {
+/// The run, as the script takes it: the lines it prints and how it ends, a refusal of `nuc`'s own
+/// before the step it guards among the ends.
+pub fn run(repo: &mut impl Repo) -> Outcome {
     let mut lines = Vec::new();
-    let end = steps(repo, release, &mut lines).unwrap_or_else(End::NotDecided);
+    let end = steps(repo, &mut lines).unwrap_or_else(End::NotDecided);
     Outcome { lines, end }
 }
 
@@ -124,7 +121,7 @@ fn listed(headline: String, commits: &[String]) -> End {
 }
 
 /// The steps of the run, the lines they print pushed onto `lines`.
-fn steps(repo: &mut impl Repo, release: Version, lines: &mut Vec<String>) -> Result<End, Refusal> {
+fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> {
     let refused = |message: &str| Ok(End::Refused(message.to_owned()));
     // A stopped rebase detaches HEAD, so it is named before the detached HEAD.
     if repo.rebasing()? {
@@ -206,13 +203,8 @@ fn steps(repo: &mut impl Repo, release: Version, lines: &mut Vec<String>) -> Res
         Some(_) => "git push --force-with-lease".to_owned(),
         None => format!("git push -u origin {branch}"),
     };
-    // The script's last line names the host's step that marks the pull request ready from the
-    // release of the hosts' adapters on, where the earlier ones name `gh pr ready`.
-    let mark = if release >= crate::rules::HOST_ADAPTERS {
-        "mark the pull request ready for review on the host"
-    } else {
-        "gh pr ready"
-    };
+    // The script's last line names the host's step that marks the pull request ready.
+    let mark = "mark the pull request ready for review on the host";
     lines.push(format!(
         "{LABEL}: ready. Next, on instruction: {review}{push}, then {mark}."
     ));

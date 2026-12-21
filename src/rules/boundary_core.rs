@@ -1,6 +1,6 @@
-//! The rule `boundary/core` of the template's `scripts/check-boundary.sh` from v0.13.1 on: no code
+//! The rule `boundary/core` of the template's `scripts/check-boundary.sh`: no code
 //! line of a core script calls `gh`, the host's CLI (`cli`), or names the adapter's directory
-//! `.github/` (`adapter`). A tree of an earlier release has no such check.
+//! `.github/` (`adapter`).
 //!
 //! The lines are read as the bash reads them under `LC_ALL=C`, as the parity harness runs it:
 //! those `grep -nF -e gh -e .github/` gives, numbered as grep numbers them; a line whose first
@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use regex::bytes::Regex;
 
-use super::{CORE_NEEDS_NO_HOST, HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::{awk_lines, contains, is_space};
 use crate::finding::Finding;
 
@@ -36,9 +36,9 @@ pub const RULE: Rule = Rule {
               default of a variable; or gh assigned to a variable. A comment line and a trailing \
               comment are not read, and quotes are read as code, as the template's check reads \
               them. A line that must call the host or read its files belongs in the host's \
-              subdirectory of scripts/host/. From template release v0.13.1 on.",
-    reads: &[Input::CoreScripts, Input::Release],
-    since: HOST_ADAPTERS,
+              subdirectory of scripts/host/.",
+    reads: &[Input::CoreScripts],
+    since: EARLIEST,
     check,
 };
 
@@ -97,17 +97,11 @@ fn reasons(line: &[u8]) -> Vec<&'static str> {
     reasons
 }
 
-/// A finding as the bash of the tree's release words it: from v0.13.2 on, `cli` says that a core
-/// script needs no host.
-fn finding(inputs: &Inputs, reason: &'static str, file: &str, line: usize) -> Finding {
-    let needs = if inputs.carries_at_least(CORE_NEEDS_NO_HOST) {
-        "no host"
-    } else {
-        "git and bash only"
-    };
+/// A finding as the bash words it.
+fn finding(reason: &'static str, file: &str, line: usize) -> Finding {
     let message = match reason {
         "cli" => format!(
-            "calls gh, the host's CLI — a core script needs {needs}; the call belongs in the \
+            "calls gh, the host's CLI — a core script needs no host; the call belongs in the \
              host's subdirectory of scripts/host/ ({ADR} §5)"
         ),
         _ => format!(
@@ -125,9 +119,6 @@ fn finding(inputs: &Inputs, reason: &'static str, file: &str, line: usize) -> Fi
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE.since) {
-        return Outcome::default();
-    }
     let mut findings = Vec::new();
     for (path, text) in &inputs.core_scripts {
         // Only a line that holds gh or the directory can break the rule, as grep finds them.
@@ -147,7 +138,7 @@ fn check(inputs: &Inputs) -> Outcome {
         }
         for (at, line) in awk_lines(text).into_iter().enumerate() {
             for reason in reasons(line) {
-                findings.push(finding(inputs, reason, path, at + 1));
+                findings.push(finding(reason, path, at + 1));
             }
         }
     }
@@ -157,15 +148,13 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
 
-    fn inputs(files: &[(&str, &[u8])], release: Option<Version>) -> Inputs {
+    fn inputs(files: &[(&str, &[u8])]) -> Inputs {
         Inputs {
             core_scripts: files
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), text.to_vec()))
                 .collect(),
-            release,
             ..Inputs::default()
         }
     }
@@ -300,56 +289,36 @@ mod tests {
     }
 
     /// The lines are numbered as grep numbers them, an unterminated last line read, and each
-    /// reason of a line is reported, the call before the directory; the call is worded as the
-    /// bash of v0.13.1 words it there, and as that of v0.13.2 from that release on.
+    /// reason of a line is reported, the call before the directory.
     #[test]
     fn a_finding_names_its_file_and_line_and_both_reasons() {
         let text: &[u8] = b"# gh\ngit log\ngh api .github/x\n\ncat .github/y";
-        let worded = [
-            (Some(Version(0, 13, 1)), "git and bash only"),
-            (Some(Version(0, 13, 2)), "no host"),
-            (None, "no host"),
-        ];
-        for (release, needs) in worded {
-            let outcome = check(&inputs(&[("scripts/x.sh", text)], release));
-            assert_eq!(outcome.refusal, None);
-            assert_eq!(
-                keys(&outcome),
-                [
-                    "scripts/x.sh:3 cli",
-                    "scripts/x.sh:3 adapter",
-                    "scripts/x.sh:5 adapter"
-                ]
-            );
-            let cli = format!(
-                "calls gh, the host's CLI — a core script needs {needs}; the call belongs in the \
-                 host's subdirectory of scripts/host/ (NUC-"
-            );
-            assert!(outcome.findings[0].message.starts_with(&cli), "{release:?}");
-            assert!(outcome.findings[1].message.starts_with(
-                "names the adapter's directory .github/ — a core script reads no file of the \
-                 host; the reading belongs in the host's subdirectory of scripts/host/ (NUC-"
-            ));
-        }
-    }
-
-    /// A tree before v0.13.1 has no such check.
-    #[test]
-    fn a_tree_before_v0_13_1_reports_nothing() {
-        let files: &[(&str, &[u8])] = &[("scripts/x.sh", b"gh api\n\0")];
-        let outcome = check(&inputs(files, Some(Version(0, 13, 0))));
-        assert_eq!(outcome, Outcome::default());
-        let outcome = check(&inputs(files, Some(Version(0, 13, 1))));
-        assert!(outcome.refusal.is_some_and(|r| r.contains("NUL byte")));
+        let outcome = check(&inputs(&[("scripts/x.sh", text)]));
+        assert_eq!(outcome.refusal, None);
+        assert_eq!(
+            keys(&outcome),
+            [
+                "scripts/x.sh:3 cli",
+                "scripts/x.sh:3 adapter",
+                "scripts/x.sh:5 adapter"
+            ]
+        );
+        let cli = "calls gh, the host's CLI — a core script needs no host; the call belongs in \
+                   the host's subdirectory of scripts/host/ (NUC-";
+        assert!(outcome.findings[0].message.starts_with(cli));
+        assert!(outcome.findings[1].message.starts_with(
+            "names the adapter's directory .github/ — a core script reads no file of the \
+             host; the reading belongs in the host's subdirectory of scripts/host/ (NUC-"
+        ));
     }
 
     /// A NUL byte in a file that holds neither gh nor the directory leaves grep with no match,
     /// whatever its version; in one that holds either, it is not decided.
     #[test]
     fn a_nul_byte_is_not_decided_where_grep_would_match() {
-        let outcome = check(&inputs(&[("scripts/x.sh", b"git log\n\0x\n")], None));
+        let outcome = check(&inputs(&[("scripts/x.sh", b"git log\n\0x\n")]));
         assert_eq!(outcome, Outcome::default());
-        let outcome = check(&inputs(&[("scripts/x.sh", b"cat .github/x\n\0")], None));
+        let outcome = check(&inputs(&[("scripts/x.sh", b"cat .github/x\n\0")]));
         assert!(
             outcome
                 .refusal

@@ -126,9 +126,9 @@ mod tests {
 
     #[test]
     fn a_release_before_the_script_is_refused_and_none_acts_as_the_newest() {
-        let early = Placed::Before(Version(0, 10, 0));
-        let refusal = release(&drop::COMMAND, &early).expect_err("before v0.11.0");
-        assert!(refusal.message.contains("before v0.11.0"), "{refusal}");
+        let early = Placed::Before(Version(0, 14, 1));
+        let refusal = release(&drop::COMMAND, &early).expect_err("before v0.14.2");
+        assert!(refusal.message.contains("before v0.14.2"), "{refusal}");
         assert_eq!(refusal.reason, RELEASE);
         assert!(refusal.to_string().ends_with("[branch/drop:release]"));
         let newest = placement::newest();

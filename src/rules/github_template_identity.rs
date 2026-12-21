@@ -1,11 +1,9 @@
-//! The rule `github/template-identity` of the template's `scripts/host/github/check-github.sh`,
-//! from v0.13.1 on: once `TEMPLATE-SETUP.md` is gone, `.github/CODEOWNERS` has an active rule and
+//! The rule `github/template-identity` of the template's `scripts/host/github/check-github.sh`:
+//! once `TEMPLATE-SETUP.md` is gone, `.github/CODEOWNERS` has an active rule and
 //! no longer its TODO, and the issue template of findings about the template, whose findings go to
-//! the template's repository, is gone. A file that does not exist has nothing to check. Before
-//! v0.13.1 the rule `docs/template-identity` held both, and this rule reports nothing; the reading
-//! is that rule's, which the bash moved here unchanged.
+//! the template's repository, is gone. A file that does not exist has nothing to check.
 
-use super::{HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::finding::Finding;
 use crate::identity::{code_owners, finding_form};
 
@@ -18,15 +16,14 @@ pub const RULE: Rule = Rule {
               the TODO that asks for a code owner, and the template's issue template for findings \
               about itself, .github/ISSUE_TEMPLATE/template-finding.md, is gone, since a finding \
               goes to the template's repository. A placeholder that survives the setup describes \
-              the template, not the project. From template release v0.13.1 on; before, \
-              docs/template-identity held both.",
-    reads: &[Input::SetupFile, Input::Identity, Input::Release],
-    since: HOST_ADAPTERS,
+              the template, not the project.",
+    reads: &[Input::SetupFile, Input::Identity],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if inputs.setup_file || !inputs.carries_at_least(RULE.since) {
+    if inputs.setup_file {
         return Vec::new();
     }
     let mut found = code_owners(RULE_ID, &inputs.identity);
@@ -39,15 +36,10 @@ mod tests {
     use super::*;
     use crate::identity::FINDING_FORM;
 
-    /// The file and the key of each finding on a tree of `release` with the files.
-    fn keys(
-        files: &[(&str, &str)],
-        setup: bool,
-        release: Option<crate::config::Version>,
-    ) -> Vec<String> {
+    /// The file and the key of each finding on a tree with the files.
+    fn keys(files: &[(&str, &str)], setup: bool) -> Vec<String> {
         let inputs = Inputs {
             setup_file: setup,
-            release,
             identity: files
                 .iter()
                 .map(|(p, t)| ((*p).to_owned(), t.as_bytes().to_vec()))
@@ -61,11 +53,10 @@ mod tests {
     }
 
     /// A set-up tree with the TODO in `.github/CODEOWNERS` and no active rule, and the issue
-    /// template of findings, fails with the keys the template's bash of v0.13.1 names; a tree in
-    /// setup, one of v0.13.0, and one done pass.
-    /// Verifies: API-releases-from-v0-14-2
+    /// template of findings, fails with the keys the template's bash names; a tree in setup and one
+    /// done pass.
     #[test]
-    fn the_code_owners_and_the_finding_form_fail_after_setup_from_v0_13_1() {
+    fn the_code_owners_and_the_finding_form_fail_after_setup() {
         let files = [
             (
                 ".github/CODEOWNERS",
@@ -78,22 +69,10 @@ mod tests {
             ".github/CODEOWNERS github/template-identity:codeowners",
             ".github/ISSUE_TEMPLATE/template-finding.md github/template-identity:finding",
         ];
-        assert_eq!(keys(&files, false, Some(HOST_ADAPTERS)), want);
-        assert_eq!(keys(&files, false, None), want);
+        assert_eq!(keys(&files, false), want);
+        assert_eq!(keys(&files, true), Vec::<String>::new());
         assert_eq!(
-            keys(&files, true, Some(HOST_ADAPTERS)),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            keys(&files, false, Some(crate::rules::CHECK_TABLES)),
-            Vec::<String>::new()
-        );
-        assert_eq!(
-            keys(
-                &[(".github/CODEOWNERS", "# owners\n\n* @someone\n")],
-                false,
-                None
-            ),
+            keys(&[(".github/CODEOWNERS", "# owners\n\n* @someone\n")], false),
             Vec::<String>::new()
         );
         assert_eq!(
@@ -102,8 +81,7 @@ mod tests {
                     ".github/CODEOWNERS",
                     "# TODO: add a code owner\n/docs/ @someone\n"
                 )],
-                false,
-                None
+                false
             ),
             [".github/CODEOWNERS github/template-identity:instruction"]
         );

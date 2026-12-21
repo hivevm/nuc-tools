@@ -22,7 +22,6 @@ use std::process::ExitCode;
 use crate::config::{self, Version};
 use crate::finding::Finding;
 use crate::format::{self, Format};
-use crate::markdown::Fences;
 use crate::placement::{self, Placed};
 use crate::rules::{self, Carried, Input, Inputs, Outcome};
 
@@ -224,26 +223,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         placement::Checked::Unreleased => {}
         placement::Checked::OnEveryRelease => unplaced = needs(Input::Release),
     }
-    // The release whose bash reads the tree: the newest where the README names none.
-    let release = checked.release();
-    // What a rule turned on reads, where the tree carries the release it reports from or later.
-    let needs_from = |input: Input| {
-        selected
-            .iter()
-            .any(|rule| rule.reads.contains(&input) && release >= rule.since)
-    };
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
         read_record(&tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
-        unspelled = read_text(
-            &tree,
-            &mut inputs,
-            needs(Input::LinkTargets),
-            release,
-            unplaced,
-        )?;
+        unspelled = read_text(&tree, &mut inputs, needs(Input::LinkTargets))?;
     }
     if needs(Input::Agents) {
         let agents = tree.root.join("AGENTS.md");
@@ -253,40 +238,32 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
             None
         };
     }
-    // The bash counts the scripts of a host's subdirectory from v0.13.1 on.
     if needs(Input::CheckLists) {
-        let host = release >= rules::HOST_ADAPTERS;
-        inputs.check_lists = tree.read_check_lists(host)?;
+        inputs.check_lists = tree.read_check_lists()?;
     }
-    // The bash reads the checks for their tables from v0.13.0 on, a host's from v0.13.1 on.
-    if needs(Input::CheckTables) && release >= rules::CHECK_TABLES {
-        let host = release >= rules::HOST_ADAPTERS;
-        inputs.check_tables = tree.read_check_tables(host)?;
+    if needs(Input::CheckTables) {
+        inputs.check_tables = tree.read_check_tables()?;
     }
     if needs(Input::Skills) {
         inputs.skills = tree.read_skills()?;
     }
     let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
-    // The bash holds the rule text to its budget from the release the budget rules report from,
-    // the template's every item.
-    if needs_from(Input::Budget) {
+    // The bash holds the rule text to its budget, the template's every item.
+    if needs(Input::Budget) {
         inputs.budget = tree.read_budget(setup_file)?;
     }
-    // The bash holds the core scripts apart from the host from the release `boundary/core`
-    // reports from.
-    if needs_from(Input::CoreScripts) {
+    if needs(Input::CoreScripts) {
         inputs.core_scripts = tree.read_core_scripts()?;
     }
     if needs(Input::SetupFile) {
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        let every = release >= rules::CHECK_TABLES;
-        inputs.generated = generated(&tree, &inputs.text_files, every);
+        inputs.generated = generated(&tree, &inputs.text_files);
     }
-    read_by_git(&tree, &mut inputs, &needs, release)?;
+    read_by_git(&tree, &mut inputs, &needs)?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs, release)?;
+    read_traceability(&tree, &mut inputs, &needs)?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
@@ -356,23 +333,16 @@ fn summary(rules: usize, found: usize, notes: &[String]) -> String {
 
 /// The text files that git's attributes mark `linguist-generated`, as the bash asks
 /// `git check-attr --stdin` for them, a path a line, and reads its answer: a path git quotes is not
-/// one. From v0.13.0 on, `generated_files` asks for every text file, which `docs/adr-refs` reads
-/// too; before, `docs/prose-width` asked for its wide Markdown files alone, as without `every`. A
-/// failure of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
+/// one. `generated_files` asks for every text file, which `docs/adr-refs` and `docs/prose-width`
+/// read. A failure of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
 fn generated(
     tree: &Tree,
     text_files: &BTreeMap<String, Vec<u8>>,
-    every: bool,
 ) -> std::collections::BTreeSet<String> {
     let mut paths = Vec::new();
-    for (file, text) in text_files {
-        if every
-            || (file.ends_with(".md")
-                && !rules::docs_prose_width::wide_lines(text, Fences::Toggled).is_empty())
-        {
-            paths.extend_from_slice(file.as_bytes());
-            paths.push(b'\n');
-        }
+    for file in text_files.keys() {
+        paths.extend_from_slice(file.as_bytes());
+        paths.push(b'\n');
     }
     if paths.is_empty() {
         return std::collections::BTreeSet::new();
@@ -425,16 +395,17 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
-/// reports on every release it knows, which no release could take back. A finding is the same on
-/// two releases when only its citations differ, as `uncited` strips them: the citation groups with
-/// a section sign wherever they stand in the message, since a later release may cite a renamed
-/// ADR. The message is the newest release's. Any other change of wording makes two findings: so
-/// `docs/check-lists`, which words `inline`, `extra`, and `orphan` anew from v0.12.2 on and its
-/// `orphan` again from v0.13.1 on, reports none of them here, and `traceability/sensor-tests` does
-/// not report its `absent`, worded anew from v0.14.2 on. The rules `hooks/pin`, `hooks/toml`, and
-/// `devcontainer/nuc` return early below v0.12.0, and `docs/check-tables` below v0.13.0.
+/// reports on every release it knows, which no release could take back.
 fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
-    let runs: Vec<Outcome> = rules::RELEASES
+    on_each(rule, inputs, rules::RELEASES)
+}
+
+/// The findings of the rule on every one of `releases`. A finding is the same on two releases when
+/// only its citations differ, as `uncited` strips them: the citation groups with a section sign
+/// wherever they stand in the message, since a later release may cite a renamed ADR. The message
+/// is the newest release's. Any other change of wording makes two findings.
+fn on_each(rule: &rules::Rule, inputs: &Inputs, releases: &[Version]) -> Outcome {
+    let runs: Vec<Outcome> = releases
         .iter()
         .map(|&release| {
             let inputs = Inputs {
@@ -497,35 +468,23 @@ fn read_text(
     tree: &Tree,
     inputs: &mut Inputs,
     links: bool,
-    release: Version,
-    unplaced: bool,
 ) -> Result<std::collections::BTreeSet<String>, String> {
-    let pinned = if hooks_pinned(release) {
-        tree.read_pinned()?
-    } else {
-        std::collections::BTreeSet::new()
-    };
+    // The files the blob list of the hooks pins are another repository's (NUC-hooks-run-nuc §2).
+    let pinned = tree.read_pinned()?;
     let text = tree.read_text_files(&pinned)?;
     inputs.text_files = text.files;
     if links {
-        // The rules of a tree that is placed at no release are run on each of them.
-        let fences = if unplaced {
-            vec![Fences::Toggled, Fences::Nested]
-        } else {
-            vec![inputs.fences()]
-        };
-        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr, &fences)?;
+        inputs.link_targets = tree.read_link_targets(&inputs.text_files, &inputs.adr)?;
     }
     Ok(text.unspelled)
 }
 
 /// What the rules of the area `traceability` read: the specification, the markers, and the
-/// sensors, a host's among them where the release holds them.
+/// sensors, a host's among them.
 fn read_traceability(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    release: Version,
 ) -> Result<(), String> {
     if needs(Input::Specification) {
         inputs.specification = tree.read_specification()?;
@@ -533,10 +492,8 @@ fn read_traceability(
     if needs(Input::Markers) {
         inputs.markers = tree.read_markers()?;
     }
-    // The bash holds the sensors of a host's subdirectory from v0.13.1 on.
     if needs(Input::Sensors) {
-        let host = release >= rules::HOST_ADAPTERS;
-        inputs.sensors = tree.read_sensors(host)?;
+        inputs.sensors = tree.read_sensors()?;
     }
     Ok(())
 }
@@ -613,7 +570,6 @@ fn read_by_git(
     tree: &Tree,
     inputs: &mut Inputs,
     needs: &dyn Fn(Input) -> bool,
-    release: Version,
 ) -> Result<(), String> {
     if needs(Input::Base) {
         inputs.base = tree.read_base()?;
@@ -627,10 +583,10 @@ fn read_by_git(
     if needs(Input::IndexModes) {
         inputs.index_modes = read_index_modes(&tree.root)?;
     }
-    if needs(Input::HookList) && hooks_pinned(release) {
+    if needs(Input::HookList) {
         inputs.hooks.list = tree.read_hook_list()?;
     }
-    if needs(Input::HookBlobs) && hooks_pinned(release) {
+    if needs(Input::HookBlobs) {
         inputs.hooks.blobs = tree.read_hook_blobs()?;
     }
     if needs(Input::RuleKeys) {
@@ -687,13 +643,6 @@ fn read_release_base(root: &Path) -> Result<Option<Vec<u8>>, String> {
         return Ok(Some(blob.unwrap_or_default()));
     }
     Ok(None)
-}
-
-/// Whether the blob list pins the hooks of a tree whose bash is `release`'s, from template release
-/// v0.12.0 on (NUC-hooks-run-nuc §2): the files it pins are left out of the text files, and the
-/// list and the hooks' blobs are read for the rules of `scripts/check-hooks.sh`.
-fn hooks_pinned(release: Version) -> bool {
-    release >= rules::HOOK_PINS
 }
 
 /// The files of the record and the targets of its index.
@@ -768,8 +717,8 @@ mod tests {
                 line: Some(line),
                 message: message.to_owned(),
             };
-            // A rule whose messages change at the newest release `nuc` knows.
-            let named = inputs.carries_at_least(rules::HOOK_PINS);
+            // A rule whose messages change at the later of two releases.
+            let named = inputs.release >= Some(Version(0, 15, 0));
             let (cited, other) = if named {
                 (
                     format!("({} \u{a7}6)", cat_id("NUC", "x-y")),
@@ -795,7 +744,8 @@ mod tests {
             since: rules::EARLIEST,
             check,
         };
-        let kept: Vec<String> = on_every_release(&rule, &Inputs::default())
+        let releases = [rules::EARLIEST, Version(0, 15, 0)];
+        let kept: Vec<String> = on_each(&rule, &Inputs::default(), &releases)
             .findings
             .into_iter()
             .map(|f| f.message)

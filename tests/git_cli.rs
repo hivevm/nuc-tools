@@ -306,24 +306,18 @@ mod stand_in {
         list.split(", ").map(str::to_owned).collect()
     }
 
-    /// The README of [`baited`], and the ones the sensors that report from v0.13.1 and from v0.13.2
-    /// run on there.
-    const BAITED_README: &str = "# Fixture\n\n- **Template release:** v0.12.0\n";
-    const GIT_ONLY_README: &str = "# Fixture\n\n- **Template release:** v0.13.1\n";
-    const RULE_LOAD_README: &str = "# Fixture\n\n- **Template release:** v0.13.2\n";
-
     /// A repository whose configuration names a command for the diffs a sensor could start: a
     /// clean and a process filter, a textconv driver, and a diff command, all on the paths
     /// `*.txt`, which no commit changes, and `diff.submodule`, each the bait that creates the
     /// canary. An external diff, and a driver on a path whose hunks decide, under which a sensor is
     /// not decided, have their tests in `tests/contract.rs`. `feature` changes a file of rules, a
     /// test, a source, a backlog entry, a script an ADR binds by one of its checks, and the text
-    /// of an ADR together with a source; a commit follows the one the hand-off names as reviewed.
-    /// The working tree changes the file of rules and the script again, holds the hand-off, and
+    /// of an ADR together with a source, and a commit follows.
+    /// The working tree changes the file of rules and the script again, and
     /// has a path under the filter, older than the index, whose stat alone changed where `dirty`
     /// says so, on which binding-adrs is not decided.
     fn baited(dirty: bool) -> (Fixture, std::path::PathBuf) {
-        let fixture = Fixture::project("stand-in-sensors", CONFIG, BAITED_README);
+        let fixture = Fixture::project("stand-in-sensors", CONFIG, README);
         fixture
             .write(".gitattributes", "*.txt diff=bait filter=bait\n")
             .write("AGENTS.md", "# Agent Guide\n\n- The human decides.\n")
@@ -362,9 +356,7 @@ mod stand_in {
                 "# FIX-a-rule: X2\n\n- **Status:** 🟢 accepted\n- **Applies to:** `src/`\n",
             )
             .commit("change");
-        let reviewed = super::support::stdout(&fixture.git(&["rev-parse", "--short", "HEAD"]));
         fixture.write("src/a.rs", "a\nb\n").commit("fix");
-        fixture.write("h.md", &format!("Reviewed at: {}", reviewed.trim_end()));
         fixture.write(
             "AGENTS.md",
             "# Agent Guide\n\n- The human decides.\n- The session should read it.\n- More.\n",
@@ -483,19 +475,15 @@ mod stand_in {
             ("plan-frontier", &[], &[]),
             (
                 "review-binding",
-                &["--hand-off", "h.md", "main", "feature"],
-                &[
-                    ("diff", "--stat"),
-                    ("diff-tree", "-p"),
-                    ("diff-tree", "--name-only"),
-                ],
+                &["main", "feature"],
+                &[("diff-tree", "-p"), ("diff-tree", "--name-only")],
             ),
             ("revision-due", &[], &[("log", "-G")]),
             ("tests-kept", &["main", "feature"], name_and_hunks),
-            // They start no diff, and report from v0.13.1 on, on a README that says so.
+            // They start no diff.
             ("work-measures", &[], &[]),
             ("release-notes", &[], &[]),
-            // It reports from v0.13.2 on. The fixture carries no
+            // The fixture carries no
             // `scripts/sensor-binding-adrs.sh`, so it exits 2 by blob before it reads anything,
             // whatever `src/gate.blobs` holds; with --path its port of binding-adrs starts no
             // diff.
@@ -510,22 +498,12 @@ mod stand_in {
         for (sensor, args, expected) in runs {
             let run = format!("{sensor} {args:?}");
             let _ = fs::remove_file(bin.root().join("args"));
-            let git_only = ["work-measures", "release-notes"].contains(sensor);
-            if git_only {
-                fixture.write("README.md", GIT_ONLY_README);
-            }
-            let rule_load = *sensor == "rule-load";
-            if rule_load {
-                fixture.write("README.md", RULE_LOAD_README);
-            }
             let output = fixture.nuc_with(
                 &[("PATH", path.as_str())],
                 &[&["sense", sensor][..], args].concat(),
             );
-            if git_only || rule_load {
-                fixture.write("README.md", BAITED_README);
-            }
             let refused = *sensor == "binding-adrs" && args == &["main"];
+            let rule_load = *sensor == "rule-load";
             assert!(
                 if refused {
                     output.status.code() == Some(2)
@@ -772,7 +750,7 @@ mod stand_in {
     /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn binding_adrs_neutralizes_the_filters_of_nested_submodules_on_the_diff_of_their_status() {
-        let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+        let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
         let inner = Fixture::project("stand-in-inner", CONFIG, readme);
         inner
             .write(".gitattributes", "*.txt filter=innerbait\n")
@@ -954,7 +932,7 @@ mod stand_in {
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn the_merge_sensors_refuse_a_git_that_fails_where_the_bash_reads_on() {
-        let fixture = Fixture::project("stand-in-merges", CONFIG, GIT_ONLY_README);
+        let fixture = Fixture::project("stand-in-merges", CONFIG, README);
         fixture.git(&["tag", "v0.1.0"]);
         fixture.git(&["switch", "-q", "-c", "b"]);
         fixture.write("b.txt", "b\n").commit("b");
@@ -988,7 +966,7 @@ mod stand_in {
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn the_merge_sensors_refuse_a_merge_base_that_exits_1_after_its_output() {
-        let fixture = Fixture::project("stand-in-merge-base", CONFIG, GIT_ONLY_README);
+        let fixture = Fixture::project("stand-in-merge-base", CONFIG, README);
         fixture.git(&["tag", "v0.1.0"]);
         fixture.git(&["switch", "-q", "-c", "b"]);
         fixture.write("b.txt", "b\n").commit("b");
@@ -1056,7 +1034,7 @@ mod stand_in {
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn review_binding_reads_a_parent_tree_git_fails_on_as_none() {
-        let fixture = Fixture::project("stand-in-parent-tree", CONFIG, GIT_ONLY_README);
+        let fixture = Fixture::project("stand-in-parent-tree", CONFIG, README);
         fixture.git(&["switch", "-q", "-c", "b"]);
         fixture.write("b.txt", "b\n").commit("b");
         let rev = |rev: &str| {
@@ -1100,7 +1078,7 @@ mod stand_in {
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn revision_due_sets_its_pathspecs_off_by_a_double_dash() {
-        let fixture = Fixture::project("stand-in-pathspecs", CONFIG, GIT_ONLY_README);
+        let fixture = Fixture::project("stand-in-pathspecs", CONFIG, README);
         fixture.write(
             "docs/ARCHITECTURE.md",
             "# A\n\n**Last design revision:** 2026-01-01, due after 9 changes.\n",
@@ -1127,7 +1105,7 @@ mod stand_in {
     /// Verifies: API-sensors-ported-while-git-only
     #[test]
     fn each_sensor_that_asks_git_names_itself_where_its_git_fails() {
-        let revision = Fixture::project("stand-in-revision", CONFIG, GIT_ONLY_README);
+        let revision = Fixture::project("stand-in-revision", CONFIG, README);
         revision.write(
             "docs/ARCHITECTURE.md",
             "# A\n\n**Last design revision:** 2026-01-01, due after 9 changes.\n",
@@ -1135,7 +1113,7 @@ mod stand_in {
         revision.commit("overview");
         revision.write("src/a.rs", "a\n").commit("work");
         let adr = "# FIX-rule-x: X\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe decide.\n";
-        let plain = Fixture::project("stand-in-plain", CONFIG, GIT_ONLY_README);
+        let plain = Fixture::project("stand-in-plain", CONFIG, README);
         plain.write("docs/adr/FIX-rule-x.md", adr).commit("rule");
         plain
             .write(
@@ -1143,9 +1121,9 @@ mod stand_in {
                 &format!("{adr}\nThe human decides.\n"),
             )
             .commit("more");
-        let review = Fixture::project("stand-in-review", CONFIG, GIT_ONLY_README);
+        let review = Fixture::project("stand-in-review", CONFIG, README);
         review.write("a.txt", "a\n").commit("a");
-        let backlog = Fixture::project("stand-in-backlog", CONFIG, GIT_ONLY_README);
+        let backlog = Fixture::project("stand-in-backlog", CONFIG, README);
         backlog.write("docs/backlog/a.md", "# A\n").commit("entry");
         for (fixture, key, args, when) in [
             (

@@ -129,7 +129,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         root: &root,
         processes: processes.as_ref(),
         changed: changed.as_deref(),
-        unchanged: gate::unchanged(&placed),
+        unchanged: gate::UNCHANGED,
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {

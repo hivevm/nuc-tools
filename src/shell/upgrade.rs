@@ -28,8 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project on a release before v0.12.0 has no nuc.toml, and no minimum to judge
-    // (API-upgrade-from-v0-14-2).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-from-v0-14-2).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -166,7 +165,7 @@ fn template_ref(root: &Path, release: config::Version) -> Result<String, String>
 }
 
 /// Refused where the new release's `nuc.toml` asks for a `nuc` newer than this one, or cannot be
-/// read by it (G-5); a release without one, as before v0.12.0, asks for no minimum.
+/// read by it (G-5); a release without one asks for no minimum.
 fn refuse_newer_nuc(root: &Path, new_ref: &str, new: config::Version) -> Result<(), String> {
     let tag = upgrade::tag(new);
     let Some(text) = git::blob_at(root, new_ref, "nuc.toml")? else {

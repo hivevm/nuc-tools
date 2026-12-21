@@ -1,16 +1,16 @@
 //! Check 13 of the template's `scripts/check-docs.sh`: once `TEMPLATE-SETUP.md` is gone, none of
 //! the template's placeholders is left in the README, the Dev Container, LICENSE, SECURITY.md,
 //! CODE_OF_CONDUCT.md, CODEOWNERS, and the four documents of `docs/`. A file that does not exist
-//! has nothing to check. From v0.13.1 on, the code owners and the issue template of findings are
-//! the GitHub adapter's, and the rule reads neither.
+//! has nothing to check. The code owners and the issue template of findings are the GitHub
+//! adapter's, and the rule reads neither.
 //!
 //! In a badge the template's name ends where a URL goes on, so a badge of a repository whose name
 //! only starts with it, such as `hivevm/nuc-tools`, is the project's own.
 
-use super::{EARLIEST, HOST_ADAPTERS, Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::bash::{awk_lines, contains};
 use crate::finding::Finding;
-use crate::identity::{CODEOWNERS, FINDING_FORM, code_owners, finding_form};
+use crate::identity::{CODEOWNERS, FINDING_FORM};
 
 pub const RULE_ID: &str = "docs/template-identity";
 
@@ -27,8 +27,6 @@ pub const RULE: Rule = Rule {
         "copyright",
         "security",
         "conduct",
-        "instruction",
-        "codeowners",
         "projectname",
         "criterion",
         "part",
@@ -37,22 +35,21 @@ pub const RULE: Rule = Rule {
         "command",
         "unfilled",
         "several",
+        // The reasons of the files under .github/ the rule read before v0.14.2, which
+        // github/template-identity reads: it reports them nowhere, and they stay known, since a key
+        // stays once listed.
+        "codeowners",
         "finding",
+        "instruction",
     ],
     explain: "Once TEMPLATE-SETUP.md is gone, none of the template's placeholders is left: the \
               name NUC in the README's title, intro, Why NUC section, and the Dev Container, the \
               template's repository in a README badge, the placeholder copyright holder, \
-              security contact, and reporting contact, a CODEOWNERS with no active rule or its \
-              TODO, the '<Project Name>' titles and scaffold entries of the documents, and a \
-              TODO command or scaffold sentence in the README. A placeholder that survives the \
-              setup describes the template, not the project. From template release v0.13.1 on, \
-              the code owners and the issue template of findings are the host adapter's.",
-    reads: &[
-        Input::SetupFile,
-        Input::Identity,
-        Input::Adr,
-        Input::Release,
-    ],
+              security contact, and reporting contact, the '<Project Name>' titles and scaffold \
+              entries of the documents, and a TODO command or scaffold sentence in the README. A placeholder that survives the \
+              setup describes the template, not the project. The code owners and the issue \
+              template of findings are the host adapter's.",
+    reads: &[Input::SetupFile, Input::Identity, Input::Adr],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -176,17 +173,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     if inputs.setup_file {
         return Vec::new();
     }
-    // From v0.13.1 on, the code owners and the issue template of findings are the GitHub
-    // adapter's.
-    let adapter = inputs.carries_at_least(HOST_ADAPTERS);
-    let (owners, form) = if adapter {
-        (Vec::new(), None)
-    } else {
-        (
-            code_owners(RULE_ID, &inputs.identity),
-            finding_form(RULE_ID, &inputs.identity),
-        )
-    };
     let mut found = Vec::new();
     let mut report = |file: &str, reason: &'static str, message: &str| {
         found.push(Finding {
@@ -208,9 +194,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             report(file, reason, message);
         }
     }
-    for owners in &owners {
-        report(&owners.file, owners.reason, &owners.message);
-    }
     for doc in ["SPECIFICATION", "ARCHITECTURE", "GLOSSARY", "CONVENTIONS"] {
         let file = format!("docs/{doc}.md");
         if any_line(&file, |l| {
@@ -224,7 +207,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             report(file, reason, message);
         }
     }
-    found.extend(form);
     found.extend(roles(&inputs.adr));
     found
 }
@@ -384,7 +366,6 @@ mod tests {
     fn findings(files: &[(&str, &str)], setup: bool) -> Vec<Finding> {
         let inputs = Inputs {
             setup_file: setup,
-            release: Some(crate::rules::EARLIEST),
             adr: ROLES.map(filler).into(),
             identity: files
                 .iter()
@@ -513,16 +494,6 @@ mod tests {
                 "the reporting contact",
             ),
             (
-                ".github/CODEOWNERS",
-                "# /docs/SPECIFICATION.md @owner\n# /docs/adr/ @owner\n",
-                "no active rule",
-            ),
-            (
-                ".github/CODEOWNERS",
-                "# TODO: add a code owner and uncomment the rules.\n/docs/adr/ @someone\n",
-                "the instruction to add a code owner",
-            ),
-            (
                 "docs/SPECIFICATION.md",
                 "# Specification — <Project Name>\n",
                 "the title still carries '<Project Name>'",
@@ -604,14 +575,13 @@ mod tests {
     }
 
     #[test]
-    fn the_finding_form_and_a_role_no_accepted_adr_fills_fail_after_setup() {
+    fn a_role_no_accepted_adr_fills_fails_after_setup() {
         let inputs = Inputs {
-            release: Some(crate::rules::EARLIEST),
             identity: [(FINDING_FORM.to_owned(), b"---\n".to_vec())].into(),
             ..Inputs::default()
         };
         let reasons: Vec<&str> = check(&inputs).into_iter().map(|f| f.reason).collect();
-        assert_eq!(reasons, ["finding", "unfilled", "unfilled"]);
+        assert_eq!(reasons, ["unfilled", "unfilled"]);
         let inputs = Inputs {
             setup_file: true,
             ..inputs
@@ -649,11 +619,10 @@ mod tests {
         assert!(found[1].1.contains("the role toolchain"));
     }
 
-    /// From v0.13.1 on, the code owners and the issue template of findings are the GitHub
-    /// adapter's: the rule reads neither, and the other placeholders still fail.
-    /// Verifies: API-releases-from-v0-14-2
+    /// The code owners and the issue template of findings are the GitHub adapter's: the rule
+    /// reads neither, and the other placeholders still fail.
     #[test]
-    fn from_v0_13_1_the_adapter_s_files_are_not_read() {
+    fn the_adapter_s_files_are_not_read() {
         let files = [
             (
                 ".github/CODEOWNERS",
@@ -662,9 +631,8 @@ mod tests {
             (FINDING_FORM, ""),
             ("SECURITY.md", "TODO: add a security contact\n"),
         ];
-        let reasons = |release| {
+        let reasons = || {
             let inputs = Inputs {
-                release,
                 adr: ROLES.map(filler).into(),
                 identity: files
                     .iter()
@@ -677,19 +645,6 @@ mod tests {
                 .map(|f| format!("{}:{}", f.rule, f.reason))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            reasons(Some(crate::rules::CHECK_TABLES)),
-            [
-                "docs/template-identity:security",
-                "docs/template-identity:instruction",
-                "docs/template-identity:codeowners",
-                "docs/template-identity:finding"
-            ]
-        );
-        assert_eq!(
-            reasons(Some(HOST_ADAPTERS)),
-            ["docs/template-identity:security"]
-        );
-        assert_eq!(reasons(None), ["docs/template-identity:security"]);
+        assert_eq!(reasons(), ["docs/template-identity:security"]);
     }
 }

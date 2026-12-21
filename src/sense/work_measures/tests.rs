@@ -3,260 +3,168 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::sense::change::Log;
 
-const V0_13_1: Version = Version(0, 13, 1);
-
-/// A Measures line, the rounds the bash of v0.13.1 reads from it, and those of v0.13.2, as their
-/// own lines gave them under `LC_ALL=C`, each line in a message after a heading and before a second
-/// Measures line, which the first hides.
-const CASES: &[(&str, &str, &str)] = &[
+/// A Measures line and the rounds the bash reads from it, as its own lines gave them under
+/// `LC_ALL=C`, each line in a message after a heading and before a second Measures line, which the
+/// first hides.
+const CASES: &[(&str, &str)] = &[
     (
         "- Measures: tokens 1200 | checks 24 s | review rounds 2",
-        "2 rounds of review",
         "2 rounds of review",
     ),
     (
         "- Measures: tokens - | checks - | review rounds -",
         "rounds of review unknown",
-        "rounds of review unknown",
     ),
     (
         "- Measures: checks 31 s | review rounds 3",
-        "3 rounds of review",
         "3 rounds of review",
     ),
     (
         "- Measures: checks 36 s | review rounds 2 (ticket 01), 4 (tickets 02 to 06)",
         "rounds of review unknown",
-        "rounds of review unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 6 | repeats 2",
-        "6 rounds of review",
         "6 rounds of review, 2 of them repeats",
     ),
     (
         "- Measures: checks 36 s | review rounds 4 | repeats 0",
-        "4 rounds of review",
         "4 rounds of review, 0 of them repeats",
     ),
     (
         "- Measures: checks 36 s | review rounds - | repeats 3",
         "rounds of review unknown",
-        "rounds of review unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 6 | repeats 2 of them",
-        "6 rounds of review",
         "6 rounds of review, repeats unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 6 | repeats 2 (ticket 03)",
-        "6 rounds of review",
         "6 rounds of review, repeats unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 6 | repeats 1 | repeats 2",
-        "6 rounds of review",
         "6 rounds of review, repeats unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 2 | repeats 5",
-        "2 rounds of review",
         "2 rounds of review, repeats unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 2 | repeats 2",
-        "2 rounds of review",
         "2 rounds of review, repeats unknown",
     ),
     (
         "- Measures: checks 36 s | review rounds 6 | no repeats 0",
         "6 rounds of review",
-        "6 rounds of review",
     ),
-    (
-        "- Measures: review rounds 1",
-        "1 round of review",
-        "1 round of review",
-    ),
-    (
-        "- Measures: review rounds 01",
-        "01 round of review",
-        "01 round of review",
-    ),
-    (
-        "- Measures: review rounds 010",
-        "010 rounds of review",
-        "010 rounds of review",
-    ),
-    (
-        "- Measures: review rounds 08",
-        "rounds of review unknown",
-        "rounds of review unknown",
-    ),
-    (
-        "- Measures: review rounds 0",
-        "rounds of review unknown",
-        "rounds of review unknown",
-    ),
+    ("- Measures: review rounds 1", "1 round of review"),
+    ("- Measures: review rounds 01", "01 round of review"),
+    ("- Measures: review rounds 010", "010 rounds of review"),
+    ("- Measures: review rounds 08", "rounds of review unknown"),
+    ("- Measures: review rounds 0", "rounds of review unknown"),
     (
         "- Measures: review rounds 1 | review rounds 2",
-        "rounds of review unknown",
         "2 rounds of review",
     ),
-    (
-        "- Measures: review rounds 3\r",
-        "3 rounds of review",
-        "rounds of review unknown",
-    ),
-    (
-        "- Measures: review rounds 3 \t |x",
-        "3 rounds of review",
-        "3 rounds of review",
-    ),
+    ("- Measures: review rounds 3\r", "rounds of review unknown"),
+    ("- Measures: review rounds 3 \t |x", "3 rounds of review"),
     (
         "- Measures:   review rounds 3  |  repeats 1  ",
-        "3 rounds of review",
         "3 rounds of review, 1 of them repeats",
     ),
     (
         "- Measures: review rounds 99999999999999999999",
         "99999999999999999999 rounds of review",
-        "99999999999999999999 rounds of review",
     ),
     (
         "- Measures: review rounds 9223372036854775808",
         "rounds of review unknown",
-        "rounds of review unknown",
     ),
     (
         "- Measures: review rounds 3 | repeats 08",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
     (
         "- Measures: review rounds 3 | repeats 01",
-        "3 rounds of review",
         "3 rounds of review, 01 of them repeats",
     ),
     (
         "- Measures: review rounds 3 | repeats",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
     (
         "- Measures: review rounds 3 | repeatsX 1",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
     (
         "- Measures: review rounds 3 | repeats  1",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
-    (
-        "- Measures: review  rounds 3",
-        "rounds of review unknown",
-        "rounds of review unknown",
-    ),
-    (
-        "- Measures: review rounds 3|",
-        "3 rounds of review",
-        "3 rounds of review",
-    ),
-    (
-        "- Measures: xreview rounds 3",
-        "3 rounds of review",
-        "rounds of review unknown",
-    ),
+    ("- Measures: review  rounds 3", "rounds of review unknown"),
+    ("- Measures: review rounds 3|", "3 rounds of review"),
+    ("- Measures: xreview rounds 3", "rounds of review unknown"),
     (
         "- Measures: review rounds 3 x | review rounds 4",
-        "4 rounds of review",
         "4 rounds of review",
     ),
     (
         "- Measures: review rounds 3 | repeats 1\r",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
     (
         "- Measures: review rounds 1 | repeats 0",
-        "1 round of review",
         "1 round of review, 0 of them repeats",
     ),
-    (
-        "- Measures: review rounds 2\t",
-        "2 rounds of review",
-        "2 rounds of review",
-    ),
+    ("- Measures: review rounds 2\t", "2 rounds of review"),
     (
         "- Measures: review rounds 12x | review rounds 5",
-        "5 rounds of review",
         "5 rounds of review",
     ),
     (
         "- Measures: review rounds 5 review rounds 6",
-        "6 rounds of review",
         "rounds of review unknown",
     ),
-    (
-        "- Measures:|review rounds 4|",
-        "4 rounds of review",
-        "4 rounds of review",
-    ),
+    ("- Measures:|review rounds 4|", "4 rounds of review"),
     (
         "- Measures: review rounds 4 | repeats 3 | review rounds 2",
-        "rounds of review unknown",
         "2 rounds of review, repeats unknown",
     ),
     (
         "- Measures: review rounds 4\x0b| repeats 1\x0c",
-        "4 rounds of review",
         "rounds of review unknown",
     ),
-    (
-        "-  Measures: review rounds 4",
-        "7 rounds of review",
-        "7 rounds of review",
-    ),
+    ("-  Measures: review rounds 4", "7 rounds of review"),
     (
         "- Measures: checks 1 s | review rounds 2 | repeats 1 | review rounds 3",
-        "rounds of review unknown",
         "3 rounds of review, 1 of them repeats",
     ),
     (
         "- Measures: review rounds 18446744073709551617 | repeats 0",
-        "18446744073709551617 round of review",
         "18446744073709551617 round of review, 0 of them repeats",
     ),
-    (
-        "- Measures: review rounds 0x5",
-        "rounds of review unknown",
-        "rounds of review unknown",
-    ),
+    ("- Measures: review rounds 0x5", "rounds of review unknown"),
     (
         "- Measures: review rounds 3 | repeats 1 | repeats",
-        "3 rounds of review",
         "3 rounds of review, repeats unknown",
     ),
 ];
 
-/// The rounds, and from v0.13.2 the repeats, read as the bash of each release reads them: a figure
-/// bash's arithmetic does not read, a line of several figures, a field with more than its figure,
-/// and a repeats field twice or as many as the rounds.
+/// The rounds and the repeats, read as the bash reads them: a figure bash's arithmetic does not
+/// read, a line of several figures, a field with more than its figure, and a repeats field twice or
+/// as many as the rounds.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
-fn the_rounds_and_repeats_read_as_the_bash_of_each_release_reads_them() {
-    for (line, v1, v2) in CASES {
+fn the_rounds_and_repeats_read_as_the_bash_reads_them() {
+    for (line, want) in CASES {
         let message = format!("## Proof\n\n{line}\n- Measures: review rounds 7\n");
         let found = measures_line(message.as_bytes());
-        for (release, want) in [(V0_13_1, v1), (REPEATS, v2)] {
-            assert_eq!(
-                String::from_utf8(reviews(found.as_deref(), release)).unwrap(),
-                *want,
-                "v{release}: {line:?}"
-            );
-        }
+        assert_eq!(
+            String::from_utf8(reviews(found.as_deref())).unwrap(),
+            *want,
+            "{line:?}"
+        );
     }
 }
 
@@ -270,9 +178,7 @@ fn the_measures_line_is_the_first_one_and_none_leaves_the_rounds_unknown() {
         Some(b"- Measures: review rounds 2".to_vec())
     );
     assert_eq!(measures_line(b"no line\n"), None);
-    for release in [V0_13_1, REPEATS] {
-        assert_eq!(reviews(None, release), b"rounds of review unknown");
-    }
+    assert_eq!(reviews(None), b"rounds of review unknown");
 }
 
 /// A repository that answers what a test gives it, and fails the test on any other question.
@@ -424,8 +330,10 @@ fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
             (n % 2 == 0).then_some("- Measures: checks 1 s | review rounds 2 | repeats 1"),
         );
     }
-    let got = String::from_utf8(report(&mut fake, REPEATS).unwrap()).unwrap();
-    let mut want = "Work measures sensor: 11 merges on main, the newest 10 read.\n".to_owned();
+    let got = String::from_utf8(report(&mut fake).unwrap()).unwrap();
+    let mut want =
+        "Work measures sensor: 11 merges on main, the newest 10 read; 10 of them carry no tokens.\n"
+            .to_owned();
     for n in (2..=11).rev() {
         let reviews = if n % 2 == 0 {
             "2 rounds of review, 1 of them repeats"
@@ -433,7 +341,7 @@ fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
             "rounds of review unknown"
         };
         want.push_str(&format!(
-            "  - #{n} fix/m{n}: 1 h from its first commit to its merge, {reviews}\n"
+            "  - #{n} fix/m{n}: 1 h from its first commit to its merge, {reviews}, tokens unknown\n"
         ));
     }
     assert_eq!(got, want);
@@ -441,19 +349,23 @@ fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
     let mut fake = Fake::default();
     fake.merge("main", 1, "Merge branch 'x'", "7200", "", None);
     fake.merge("main", 2, "-n", "3600", "18001", None);
-    let got = String::from_utf8(report(&mut fake, V0_13_1).unwrap()).unwrap();
+    let got = String::from_utf8(report(&mut fake).unwrap()).unwrap();
     assert_eq!(
         got,
-        "Work measures sensor: 2 merges on main, the newest 2 read.\n  - Merge branch 'x': 0 h \
-         from its first commit to its merge, rounds of review unknown\n  - : -4 h from its first \
-         commit to its merge, rounds of review unknown\n"
+        "Work measures sensor: 2 merges on main, the newest 2 read; 2 of them carry no tokens.\n  \
+         - Merge branch 'x': 0 h from its first commit to its merge, rounds of review unknown, \
+         tokens unknown\n  - : -4 h from its first commit to its merge, rounds of review unknown, \
+         tokens unknown\n"
     );
 
     let mut fake = Fake::default();
     fake.merge("main", 1, "one", "7200", "1", None);
-    let got = String::from_utf8(report(&mut fake, V0_13_1).unwrap()).unwrap();
+    let got = String::from_utf8(report(&mut fake).unwrap()).unwrap();
     assert!(
-        got.starts_with("Work measures sensor: 1 merge on main, the newest 1 read.\n  - one: 1 h"),
+        got.starts_with(
+            "Work measures sensor: 1 merge on main, the newest 1 read; 1 of them carries no \
+             tokens.\n  - one: 1 h"
+        ),
         "{got}"
     );
 
@@ -463,7 +375,7 @@ fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
     };
     fake.merge("main", 1, "one", "7200", "1", None);
     assert_eq!(
-        report(&mut fake, V0_13_1).unwrap(),
+        report(&mut fake).unwrap(),
         b"Work measures sensor: no merge on main \xe2\x80\x94 nothing to report.\n"
     );
 }
@@ -475,7 +387,7 @@ fn a_time_of_no_digits_is_not_decided() {
     for (merged, first) in [("7200", "1x"), ("7200", "-1"), ("", "1")] {
         let mut fake = Fake::default();
         fake.merge("main", 1, "one", merged, first, None);
-        let refusal = report(&mut fake, V0_13_1).unwrap_err();
+        let refusal = report(&mut fake).unwrap_err();
         assert_eq!(
             (refusal.sensor, refusal.reason),
             (SENSOR.name, "git"),
@@ -484,7 +396,7 @@ fn a_time_of_no_digits_is_not_decided() {
     }
 }
 
-/// The tokens field of v0.13.3 stands once, as `tokens <fresh> + <cache reads> cached` between its
+/// The tokens field stands once, as `tokens <fresh> + <cache reads> cached` between its
 /// bars, and nothing else leaves a figure.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
@@ -518,8 +430,8 @@ fn the_tokens_are_the_one_field_of_the_form() {
     }
 }
 
-/// From v0.13.3 on, the headline counts the merges read whose tokens are unknown, and leaves the
-/// count out where each has them.
+/// The headline counts the merges read whose tokens are unknown, and leaves the count out where
+/// each has them.
 /// Verifies: API-sensors-ported-while-git-only
 #[test]
 fn the_headline_counts_the_merges_without_tokens() {
@@ -528,7 +440,7 @@ fn the_headline_counts_the_merges_without_tokens() {
         for (n, line) in lines.iter().enumerate() {
             fake.merge("main", n + 1, "one", "7200", "1", Some(line));
         }
-        let got = String::from_utf8(report(&mut fake, TOKENS).unwrap()).unwrap();
+        let got = String::from_utf8(report(&mut fake).unwrap()).unwrap();
         got.lines().next().unwrap().to_owned()
     };
     let (with, without) = ("- Measures: tokens 1 + 2 cached", "- Measures: tokens -");

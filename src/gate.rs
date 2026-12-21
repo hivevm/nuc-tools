@@ -12,7 +12,6 @@ use crate::bash;
 use crate::catalogue::{self, Blobs, Catalogue};
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
-use crate::hook;
 use crate::host::{is_self_test, tested};
 use crate::placement::{self, Checked, Placed, newest};
 use crate::rules::checks_declared;
@@ -59,28 +58,18 @@ pub enum Port {
     /// its [`rules::Rule::since`]: a rule a release's script lacks is not named for that release.
     Rules(&'static [&'static str]),
     /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
-    /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`],
-    /// up to the release before `moved`, at which the template moved the script's file. At the
-    /// path the file moved to, the blob list carries the script from `moved` on.
-    Sensor {
-        name: &'static str,
-        moved: Option<Version>,
-    },
-    /// As its pass, printing this line, from this template release on: its bash judges nothing
-    /// without arguments and passes, so its line passes only where it carries none
+    /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`].
+    Sensor { name: &'static str },
+    /// As its pass, printing this line: its bash judges nothing without arguments and passes, so
+    /// its line passes only where it carries none
     /// (API-gate-forms-v0-14-2 §4). `nuc.toml` turns nothing on for it.
-    Pass(Version, &'static str),
+    Pass(&'static str),
 }
 
-/// The table of the scripts `nuc gate` runs in-process
-/// (API-gate-forms-v0-14-2 §4), from
-/// template release v0.11.0 on, the earliest `nuc` decides. A rule and a sensor name the release
-/// they report from themselves, and the table names neither. The rules a script of an earlier
-/// release dropped, such as `docs/inherited-adrs`, are none of them. A pass has its own first
-/// release, the one that brought its script, and a sensor whose file moved the release that moved
-/// it, each by the constant another module keeps and no literal. `scripts/check-shell.sh` is not
-/// here: ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-git-gate-runs-bash).
+/// The table of the scripts `nuc gate` runs in-process (API-gate-forms-v0-14-2 §4), from template
+/// release v0.14.2 on, the earliest `nuc` decides. A rule and a sensor name the release they report
+/// from themselves, and the table names neither. `scripts/check-shell.sh` is not here: ShellCheck,
+/// `shell/root`, and `shell/bash-floor` are left to the bash (ARCH-rules-git-gate-runs-bash).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -148,39 +137,24 @@ pub const PORTED: &[(&str, Port)] = &[
     ("scripts/sensor-revision-due.sh", sensor("revision-due")),
     ("scripts/sensor-plan-frontier.sh", sensor("plan-frontier")),
     ("scripts/sensor-backlog.sh", sensor("backlog")),
-    // The action references sensor up to the release before the host adapters, which moved it
-    // into the GitHub adapter.
-    (
-        "scripts/sensor-action-refs.sh",
-        Port::Sensor {
-            name: "action-refs",
-            moved: Some(rules::HOST_ADAPTERS),
-        },
-    ),
     (
         "scripts/host/github/sensor-action-refs.sh",
         sensor("action-refs"),
     ),
     ("scripts/sensor-review-binding.sh", sensor("review-binding")),
-    // The sensors whose bash before their first release asks the host, and the one a release
-    // brought: each from the release `nuc sense` reports it from.
     ("scripts/sensor-work-measures.sh", sensor("work-measures")),
     ("scripts/sensor-release-notes.sh", sensor("release-notes")),
     ("scripts/sensor-rule-load.sh", sensor("rule-load")),
-    // The fixups check, which judges only the pull request into `main` that CI hands it, from
-    // the release that brought it, the one from which `hook/push-fixups` refuses a fixup.
+    // The fixups check, which judges only the pull request into `main` that CI hands it.
     (
         "scripts/check-fixups.sh",
-        Port::Pass(
-            hook::FIXUPS_SINCE,
-            "nuc gate passed it in-process: no pull request into main to judge.\n",
-        ),
+        Port::Pass("nuc gate passed it in-process: no pull request into main to judge.\n"),
     ),
 ];
 
-/// The entry of a sensor at a path it keeps up to the newest release.
+/// The entry of a sensor.
 const fn sensor(name: &'static str) -> Port {
-    Port::Sensor { name, moved: None }
+    Port::Sensor { name }
 }
 
 /// The files the shell hashes for the plan of `list`, with the tree as `placed`: each script of
@@ -384,7 +358,7 @@ fn in_process(
             }
             (How::InProcess(rules), release)
         }
-        Port::Sensor { name, moved } => {
+        Port::Sensor { name } => {
             let release =
                 compared_at(port, placed).ok_or_else(|| unplaced("nuc sense", "reports"))?;
             let first = sense::find(name)
@@ -396,12 +370,6 @@ fn in_process(
                      nuc ports: nuc reports it from v{first} on"
                 ));
             }
-            if let Some(moved) = moved.filter(|moved| release >= *moved) {
-                return Err(format!(
-                    "{script} of template release v{release}, which the tree carries, is no sensor \
-                     nuc ports: the template moved it at v{moved}"
-                ));
-            }
             let args: Vec<&str> = line.args.iter().map(String::as_str).collect();
             if !sense::takes(name, &args) {
                 return Err(format!(
@@ -411,19 +379,13 @@ fn in_process(
             }
             (How::Sense(name, line.args.clone()), release)
         }
-        Port::Pass(since, says) => {
+        Port::Pass(says) => {
             let release = compared_at(port, placed).ok_or_else(|| {
                 format!(
                     "README.md places the tree at no template release nuc decides, the one \
                      {script} is compared at"
                 )
             })?;
-            if release < since {
-                return Err(format!(
-                    "{script} of template release v{release}, which the tree carries, has no pass \
-                     nuc ports: the template brought it at v{since}"
-                ));
-            }
             if !line.args.is_empty() {
                 return Err("nuc gate passes it in-process only without arguments".to_owned());
             }
@@ -582,29 +544,10 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
     Ok(())
 }
 
-/// What a self-test skipped in changed mode prints on a tree whose runner's `echo` writes these
-/// words, the runners up to v0.13.1; [`unchanged`] words the skip for the tree's release.
-pub const UNCHANGED: &str =
-    "skipped — neither it nor its inputs changed against main; CI runs it\n";
-
-/// What a self-test skipped in changed mode prints from v0.13.2 on, whose runner `echo`es its
-/// `skipped_note` without "; CI runs it", since CI's run of a pull request skips such a self-test
-/// too. `nuc gate` takes no `--ci`, so the note is the one of a run without it.
-const UNCHANGED_NOTE: &str = "skipped — neither it nor its inputs changed against main\n";
-
-/// The release whose runner words the skip of changed mode as [`UNCHANGED_NOTE`].
-const NOTE_SINCE: Version = Version(0, 13, 2);
-
-/// What a self-test skipped in changed mode prints in a tree placed as `placed`, as the runner of
-/// that release words it, as `placement::decided_as` places it: a tree placed at no release as one
-/// of the newest, and one before v0.11.0 as the earliest runners.
-pub fn unchanged(placed: &Placed) -> &'static str {
-    if placement::decided_as(placed) >= NOTE_SINCE {
-        UNCHANGED_NOTE
-    } else {
-        UNCHANGED
-    }
-}
+/// What a self-test skipped in changed mode prints, as the runner `echo`es its `skipped_note`
+/// without "; CI runs it", since CI's run of a pull request skips such a self-test too. `nuc gate`
+/// takes no `--ci`, so the note is the one of a run without it.
+pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main\n";
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
 /// `test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the

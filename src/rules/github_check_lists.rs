@@ -1,22 +1,19 @@
-//! The rule `github/check-lists` of the template's `scripts/host/github/check-github.sh`, from
-//! v0.13.1 on: every job of a workflow under `.github/workflows/` calls the runner
-//! `scripts/check-all.sh` on a one-line `run: bash scripts/check-all.sh` step and runs no other
-//! script itself, and the required checks `CONTRIBUTING.md` names between its markers name the jobs
-//! of `checks.yml`, a job with a matrix by its check runs. A workflow the runner names on a
-//! `# Not a gate:` line is exempt, while each script it runs must be one the runner runs, by a
-//! `run` line or as a script the host loop finds. Before v0.13.1 the rule `docs/check-lists` held
-//! the workflows, and this rule reports nothing.
+//! The rule `github/check-lists` of the template's `scripts/host/github/check-github.sh`: every job
+//! of a workflow under `.github/workflows/` calls the runner `scripts/check-all.sh` on a one-line
+//! `run: bash scripts/check-all.sh` step and runs no other script itself, and the required checks
+//! `CONTRIBUTING.md` names between its markers name the jobs of `checks.yml`, a job with a matrix
+//! by its check runs. A workflow the runner names on a `# Not a gate:` line is exempt, while each
+//! script it runs must be one the runner runs, by a `run` line or as a script the host loop finds.
 //!
 //! The reading of the `# Not a gate:` lines, the walk of the jobs, their matrices, and their steps'
-//! scripts, and the reading of the required checks, which the bash moved here unchanged, are
-//! shared with `docs/check-lists` in `src/check_lists.rs`; the rule decides from them what its
+//! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
+//! `docs/check-lists` shares; the rule decides from them what its
 //! bash decides, as it counts the runner's calls.
 
-use super::{ANY_JOB_NAME, HOST_ADAPTERS, Input, Inputs, Rule, read_lines};
+use super::{EARLIEST, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, Reading, Walk, compared, finding_of, not_gate, required_checks,
-    run_line_script, walk,
+    CHECK_ALL, CHECKS, Walk, compared, finding_of, not_gate, required_checks, run_line_script, walk,
 };
 use crate::finding::Finding;
 
@@ -46,11 +43,10 @@ pub const RULE: Rule = Rule {
               markers of CONTRIBUTING.md name the jobs of checks.yml, a job with a matrix by its \
               check runs. A workflow the runner names on a '# Not a gate:' line publishes rather \
               than checks and may run its own commands, while each script it runs must be one the \
-              runner runs. From template release v0.13.1 on; before, docs/check-lists held the \
-              workflows. From v0.14.1 on, a job is seen by any name of letters, digits, '-', and \
-              '_', and the jobs end at the next key of the top level.",
-    reads: &[Input::Contributing, Input::CheckLists, Input::Release],
-    since: HOST_ADAPTERS,
+              runner runs. A job is seen by any name of letters, digits, '-', and '_', and the jobs \
+              end at the next key of the top level.",
+    reads: &[Input::Contributing, Input::CheckLists],
+    since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
 
@@ -59,9 +55,6 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    if !inputs.carries_at_least(RULE.since) {
-        return Vec::new();
-    }
     let lists = &inputs.check_lists;
     let (checks, all, text) = match compared(RULE_ID, lists, inputs.contributing.as_deref()) {
         Ok(files) => files,
@@ -69,17 +62,12 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     };
     let mut found = Vec::new();
     let not_gate = not_gate(RULE_ID, all, lists, &mut found);
-    let reading = if inputs.carries_at_least(ANY_JOB_NAME) {
-        Reading::AnyName
-    } else {
-        Reading::Adapter
-    };
     let mut workflows = Workflows::default();
     for (rel, text) in &lists.workflows {
         let is_checks = rel == CHECKS;
         let text = if is_checks { checks } else { text };
         let is_gate = !not_gate.iter().any(|name| name == rel);
-        workflows.read_one(rel, walk(text, reading), is_checks, is_gate, &mut found);
+        workflows.read_one(rel, walk(text), is_checks, is_gate, &mut found);
     }
     if workflows.jobs.is_empty() {
         found.push(finding(
@@ -123,7 +111,6 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         text.as_bytes(),
         &workflows.jobs,
         &workflows.matrix_jobs,
-        reading,
         &mut found,
     );
     found
@@ -222,7 +209,6 @@ mod tests {
 
     /// The base tree of the template's table `check-github.txt`, and what a case adds to it.
     struct Tree {
-        release: Option<crate::config::Version>,
         checks: Option<String>,
         all: Option<String>,
         contributing: Option<String>,
@@ -233,7 +219,6 @@ mod tests {
     impl Tree {
         fn new() -> Self {
             Self {
-                release: Some(HOST_ADAPTERS),
                 checks: Some(CHECKS_YML.to_owned()),
                 all: Some(ALL.to_owned()),
                 contributing: Some(GUIDE_TEXT.to_owned()),
@@ -255,7 +240,6 @@ mod tests {
             );
             workflows.sort();
             let inputs = Inputs {
-                release: self.release,
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
@@ -458,23 +442,6 @@ mod tests {
             tree.messages(),
             [
                 "scripts/check-all.sh: does not run 'scripts/sign.sh', which a workflow that is no gate runs — CI and the local gate disagree [github/check-lists:unrun]"
-            ]
-        );
-    }
-
-    /// Before v0.13.1, `docs/check-lists` holds the workflows, and this rule reports nothing.
-    /// Verifies: API-releases-from-v0-14-2
-    #[test]
-    fn before_v0_13_1_the_rule_reports_nothing() {
-        let mut tree = Tree::new();
-        tree.checks = None;
-        tree.release = Some(crate::rules::CHECK_TABLES);
-        assert_eq!(tree.messages(), Vec::<String>::new());
-        tree.release = None;
-        assert_eq!(
-            tree.messages(),
-            [
-                ".github/workflows/checks.yml: not found — the check lists cannot be compared [github/check-lists:absent]"
             ]
         );
     }

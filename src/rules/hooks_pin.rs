@@ -1,9 +1,9 @@
-//! The rule `hooks/pin` of the template's `scripts/check-hooks.sh` from v0.12.0 on: the blob list
+//! The rule `hooks/pin` of the template's `scripts/check-hooks.sh`: the blob list
 //! `.githooks/nuc.blobs` exists and names a release, it pins each of the five hooks and no other
 //! file, each line is an entry, and each hook it pins is a file whose blob, as git would store it,
-//! is the one listed (NUC-hooks-run-nuc §2). A tree of an earlier release has no such check.
+//! is the one listed (NUC-hooks-run-nuc §2).
 
-use super::{HOOK_PINS, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
 use crate::pin::{LIST, PINNED_HOOKS, Wrong};
 
@@ -19,10 +19,9 @@ pub const RULE: Rule = Rule {
               the blob of each of the five hooks, and no other file, and each line is 'release \
               v<X.Y.Z>', '<blob> <hook>', 'rule <rule ID>', a comment, or empty. Each hook it \
               pins is a file whose blob, as git would store it with its line endings converted, \
-              is the one listed. A hook edited by hand would decide unseen. From template release \
-              v0.12.0 on.",
-    reads: &[Input::HookList, Input::HookBlobs, Input::Release],
-    since: HOOK_PINS,
+              is the one listed. A hook edited by hand would decide unseen.",
+    reads: &[Input::HookList, Input::HookBlobs],
+    since: EARLIEST,
     check,
 };
 
@@ -37,9 +36,6 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE.since) {
-        return Outcome::default();
-    }
     let Some(bytes) = &inputs.hooks.list else {
         return vec![finding(
             "absent",
@@ -125,7 +121,6 @@ fn check(inputs: &Inputs) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Version;
     use std::collections::BTreeMap;
 
     const BLOB: &str = "2b2030214e355020c34a4a7ceb0ea76ffb273e99";
@@ -164,14 +159,9 @@ mod tests {
     }
 
     #[test]
-    fn the_hooks_their_blob_list_and_a_tree_before_v0_12_0_pass() {
+    fn the_hooks_and_their_blob_list_pass() {
         // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml pass
         assert!(keys(Some(&list("")), blobs()).is_empty());
-        let inputs = Inputs {
-            release: Some(Version(0, 11, 1)),
-            ..Inputs::default()
-        };
-        assert_eq!(check(&inputs), Outcome::default());
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! any file it names. Links in fences, to the web, and with the template's placeholder `<CAT>` are
 //! not claims about files; superseded and rejected ADRs are not read.
 
-use super::{EARLIEST, Input, Inputs, READABLE_JSON, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::finding::Finding;
 use crate::markdown::{self, Target};
@@ -17,15 +17,10 @@ pub const RULE: Rule = Rule {
               directory that exists, and its '#anchor' to a heading of a Markdown file, or to \
               its lines as 'Lnn' or 'Lnn-Lmm' in any file. Links in fenced code are \
               illustrations, a target with the template's '<CAT>' is a placeholder, and \
-              superseded and rejected ADRs describe a tree that no longer exists. From template \
-              release v0.14.0 on, the line after the last one of a file is none. From v0.14.2 on, \
-              fenced code is read as Markdown reads it, and a heading inside it has no anchor.",
-    reads: &[
-        Input::Adr,
-        Input::TextFiles,
-        Input::LinkTargets,
-        Input::Release,
-    ],
+              superseded and rejected ADRs describe a tree that no longer exists. The line after \
+              the last one of a file is none. Fenced code is read as Markdown reads it, and a \
+              heading inside it has no anchor.",
+    reads: &[Input::Adr, Input::TextFiles, Input::LinkTargets],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -45,8 +40,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         if !file.ends_with(".md") || inactive.contains(file.as_str()) {
             continue;
         }
-        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER, inputs.fences())
-        {
+        for target in markdown::relative_targets(file, text, markdown::PLACEHOLDER) {
             found.extend(target_finding(inputs, file, text, &target));
         }
     }
@@ -77,10 +71,9 @@ fn target_finding(inputs: &Inputs, file: &str, text: &[u8], target: &Target) -> 
     };
     let fragment = target.fragment.as_deref().filter(|f| !f.is_empty())?;
     let content = content?;
-    let exact = inputs.carries_at_least(READABLE_JSON);
-    let resolves = markdown::line_anchor_resolves(fragment, content, exact).unwrap_or_else(|| {
+    let resolves = markdown::line_anchor_resolves(fragment, content).unwrap_or_else(|| {
         !path.ends_with(".md")
-            || markdown::heading_slugs(content, inputs.fences())
+            || markdown::heading_slugs(content)
                 .iter()
                 .any(|slug| slug == fragment)
     });
@@ -178,22 +171,6 @@ mod tests {
         assert_eq!(
             messages(&found),
             ["link 'x.sh#L9' has no matching anchor '#L9' in x.sh"]
-        );
-    }
-
-    #[test]
-    fn the_line_after_the_last_one_is_an_anchor_up_to_v0_13_3_alone() {
-        use crate::config::Version;
-        let mut tree = inputs(
-            &[("README.md", "[s](x.sh#L3)\n")],
-            &[("x.sh", true, Some("a\nb\n"))],
-        );
-        tree.release = Some(Version(0, 11, 0));
-        assert!(messages(&tree).is_empty());
-        tree.release = Some(READABLE_JSON);
-        assert_eq!(
-            messages(&tree),
-            ["link 'x.sh#L3' has no matching anchor '#L3' in x.sh"]
         );
     }
 }

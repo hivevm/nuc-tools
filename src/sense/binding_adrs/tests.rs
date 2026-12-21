@@ -10,9 +10,6 @@ fn adr(path: &str, status: &str, applies: &str, body: &str) -> Adr {
     }
 }
 
-/// The last release before the drops and the words of `has_prose`.
-const EARLIER: Version = Version(0, 12, 3);
-
 fn record(adrs: Vec<Adr>) -> Record {
     Record {
         adrs,
@@ -27,18 +24,13 @@ fn changed(paths: &[&str]) -> Listing {
     }
 }
 
-/// The report of v0.12.3 where no path is named with checks of its own.
+/// The report where no path is named with checks of its own.
 fn plain(sections: bool, listing: &Listing, record: &Record) -> String {
-    plain_at(EARLIER, sections, listing, record)
-}
-
-/// The report of the release where no path is named with checks of its own.
-fn plain_at(release: Version, sections: bool, listing: &Listing, record: &Record) -> String {
     assert!(
         checked_paths(listing, record).is_empty(),
         "no file is read for checks"
     );
-    let report = report(release, sections, listing, record, &Diffs::new()).expect("a report");
+    let report = report(sections, listing, record, &Diffs::new()).expect("a report");
     String::from_utf8(report).expect("UTF-8")
 }
 
@@ -210,16 +202,6 @@ fn a_hunk_binds_the_checks_of_its_lines_and_the_lines_on_either_side() {
 }
 
 #[test]
-fn prose_is_an_item_that_is_not_one_path_in_backticks() {
-    assert!(!is_prose(b"`a/`, `b`, and `c` and `d`"));
-    assert!(is_prose(b"the code under `src/`"));
-    assert!(is_prose(b""));
-    assert!(is_prose(b"`pull request`"));
-    // A split that ends in a newline drops it, and reads no empty item after it.
-    assert!(!is_prose(b"`a`, "));
-}
-
-#[test]
 fn ads_head_listing_matches_the_pattern_and_no_quoted_name() {
     let ls_tree = b"100644 blob 1\tdocs/adr/0001-a.md\n100644 blob 2\tdocs/adr/draft-b.md\n\
                     100755 blob 3\tdocs/adr/Ab-c-d.md\n100644 blob 4\tdocs/adr/README.md\n\
@@ -247,14 +229,6 @@ fn ads_head_listing_matches_the_pattern_and_no_quoted_name() {
 
 #[test]
 fn nothing_to_compare_and_no_change_end_the_report() {
-    // The ADRs are read where a path binds, and for `--sections` whatever the change.
-    assert!(reads_adrs(EARLIER, &changed(&["a"]), false));
-    assert!(reads_adrs(EARLIER, &Listing::Nothing, true));
-    assert!(!reads_adrs(EARLIER, &Listing::Nothing, false));
-    assert!(!reads_adrs(EARLIER, &changed(&[]), false));
-    // From v0.13.0 the drops read them whatever the change.
-    assert!(reads_adrs(DROPS, &Listing::Nothing, false));
-    assert!(reads_adrs(DROPS, &changed(&[]), false));
     let record = record(Vec::new());
     assert_eq!(
         plain(false, &Listing::Nothing, &record),
@@ -440,7 +414,7 @@ fn a_file_named_with_checks_is_read_only_where_the_bash_runs_checked() {
             (path.clone(), diffed)
         })
         .collect();
-    let report = report(EARLIER, false, &listing, &record, &diffs).unwrap();
+    let report = report(false, &listing, &record, &diffs).unwrap();
     let report = String::from_utf8(report).unwrap();
     assert!(!report.contains("FIX-a-b"), "{report}");
     assert!(report.contains("  - FIX-c-d (docs/adr/FIX-c-d.md) — c.sh\n"));
@@ -464,13 +438,12 @@ fn successor(path: &str, status: &str, applies: &str, supersedes: &str) -> Adr {
     }
 }
 
-/// From v0.13.0 the report lists, whatever paths the run asks about, each path of a predecessor's
+/// The report lists, whatever paths the run asks about, each path of a predecessor's
 /// *Applies to* that a proposed successor names neither itself nor by a directory above it, a
 /// directory with its slash; the *Supersedes* field is read with its continuation lines, each
-/// predecessor once, by the categories of the index. An accepted successor drops nothing, and
-/// v0.12.3 reads no drop.
+/// predecessor once, by the categories of the index. An accepted successor drops nothing.
 #[test]
-fn a_proposed_successor_lists_the_paths_it_drops_from_v0_13_0() {
+fn a_proposed_successor_lists_the_paths_it_drops() {
     let index = b"# ADRs\n\n## Categories\n\n- **FIX** \xe2\x80\x94 fixtures.\n".to_vec();
     let mut record = Record {
         index,
@@ -493,13 +466,12 @@ fn a_proposed_successor_lists_the_paths_it_drops_from_v0_13_0() {
     };
     // The predecessors the shell reads, each once; FIX-z-rule stands below the field.
     assert_eq!(
-        superseded(DROPS, &record),
+        superseded(&record),
         [
             b"docs/adr/FIX-a-rule.md".to_vec(),
             b"docs/adr/FIX-b-rule.md".to_vec()
         ]
     );
-    assert!(superseded(EARLIER, &record).is_empty());
     for adr in &record.adrs[..2] {
         record.superseded.insert(adr.path.clone(), adr.text.clone());
     }
@@ -511,27 +483,25 @@ fn a_proposed_successor_lists_the_paths_it_drops_from_v0_13_0() {
     let nothing =
         "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n";
     assert_eq!(
-        plain_at(DROPS, false, &Listing::Nothing, &record),
+        plain(false, &Listing::Nothing, &record),
         format!("{nothing}{drops}")
     );
-    assert_eq!(
-        plain_at(EARLIER, false, &Listing::Nothing, &record),
-        nothing
-    );
     // The drops stand before what --sections prints.
-    let report = plain_at(DROPS, true, &changed(&["zzz"]), &record);
+    let report = plain(true, &changed(&["zzz"]), &record);
     assert!(
-        report.contains(&format!("{drops}\nThe ADRs in force no path above decides")),
+        report.contains(&format!(
+            "{drops}\nEvery other ADR in force names paths alone"
+        )),
         "{report}"
     );
     // Without the index, FIX is no category, and the field cites nothing.
     record.index.clear();
-    assert!(superseded(DROPS, &record).is_empty());
-    assert_eq!(plain_at(DROPS, false, &Listing::Nothing, &record), nothing);
+    assert!(superseded(&record).is_empty());
+    assert_eq!(plain(false, &Listing::Nothing, &record), nothing);
 }
 
-/// From v0.13.0 an ADR of the working tree whose name `xargs` may split or stop at is not decided,
-/// since the bash lists the successors through it; one at a head, or before v0.13.0, is.
+/// An ADR of the working tree whose name `xargs` may split or stop at is not decided, since the
+/// bash lists the successors through it; one at a head is.
 #[test]
 fn a_name_xargs_reads_otherwise_is_not_decided_in_the_working_tree() {
     for name in [
@@ -547,11 +517,10 @@ fn a_name_xargs_reads_otherwise_is_not_decided_in_the_working_tree() {
             "",
             "",
         )]);
-        assert!(refuse_split_names(DROPS, &record).is_ok(), "{name}");
+        assert!(refuse_split_names(&record).is_ok(), "{name}");
         record.worktree = true;
-        let refusal = refuse_split_names(DROPS, &record).expect_err(name);
+        let refusal = refuse_split_names(&record).expect_err(name);
         assert_eq!(refusal.reason, "name");
-        assert!(refuse_split_names(EARLIER, &record).is_ok(), "{name}");
     }
     // GNU xargs splits at no other space, such as a carriage return.
     for name in ["FIX-a-b.md", "FIX-a\rb.md", "FIX-a\x0bb.md"] {
@@ -562,15 +531,15 @@ fn a_name_xargs_reads_otherwise_is_not_decided_in_the_working_tree() {
             "",
         )]);
         record.worktree = true;
-        assert!(refuse_split_names(DROPS, &record).is_ok(), "{name:?}");
+        assert!(refuse_split_names(&record).is_ok(), "{name:?}");
     }
 }
 
-/// From v0.13.1 `--sections` prints an *Applies to* where a word stands outside its code spans
+/// `--sections` prints an *Applies to* where a word stands outside its code spans
 /// and the commas, `and`, and `or` of a list: a list joined by `or`, or a path with a space, is
 /// none, and a wrapped field whose first line ends in `and` holds no word there.
 #[test]
-fn prose_holds_a_word_outside_the_code_spans_from_v0_13_1() {
+fn prose_holds_a_word_outside_the_code_spans() {
     assert!(!has_prose(b"`a/`, `b`, and `c` or `d`"));
     assert!(!has_prose(b"`pull request`"));
     assert!(!has_prose(b"`src/a.rs`, `src/b.rs`, and"));
@@ -590,23 +559,9 @@ fn prose_holds_a_word_outside_the_code_spans_from_v0_13_1() {
         adr("docs/adr/FIX-c-rule.md", "🟡 proposed", "every ADR", ""),
     ]);
     let named = Listing::Named(vec![b"zzz".to_vec()]);
-    let rows = |release| {
-        let report = plain_at(release, true, &named, &record);
-        report
-            .lines()
-            .filter(|l| l.starts_with("  - "))
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        rows(DROPS),
-        [
-            "  - FIX-a-rule: `src/a.rs`, `src/b.rs`, and",
-            "  - FIX-b-rule: `a` or `b c`",
-            "  - FIX-c-rule: every ADR",
-        ]
-    );
-    assert_eq!(rows(PROSE_WORDS), ["  - FIX-c-rule: every ADR"]);
+    let report = plain(true, &named, &record);
+    let rows: Vec<&str> = report.lines().filter(|l| l.starts_with("  - ")).collect();
+    assert_eq!(rows, ["  - FIX-c-rule: every ADR"]);
 }
 
 /// A successor `git grep` does not read, a symbolic link at a commit, drops nothing; and a
@@ -621,12 +576,12 @@ fn an_unsearched_successor_drops_nothing_and_an_unread_predecessor_is_refused() 
         index,
         ..record(vec![predecessor, link])
     };
-    assert!(superseded(DROPS, &record).is_empty());
+    assert!(superseded(&record).is_empty());
     let nothing =
         "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n";
-    assert_eq!(plain_at(DROPS, false, &Listing::Nothing, &record), nothing);
+    assert_eq!(plain(false, &Listing::Nothing, &record), nothing);
     record.adrs[1].searched = true;
-    let refusal = report(DROPS, false, &Listing::Nothing, &record, &Diffs::new())
+    let refusal = report(false, &Listing::Nothing, &record, &Diffs::new())
         .expect_err("the predecessor is not read");
     assert_eq!(refusal.reason, "file");
 }

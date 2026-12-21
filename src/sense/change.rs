@@ -2,7 +2,7 @@
 //! it from the base and the head it was given. The shell asks git; how the arguments read, what a
 //! sensor reports where there is nothing to compare, and what it refuses, stand here. So do the
 //! hand-off commit of a range and the name of a merge, as `find_handoff` and `merge_name` of that
-//! library give them from v0.13.1 on: review-binding finds the hand-off commit, and work-measures
+//! library give them: review-binding finds the hand-off commit, and work-measures
 //! and release-notes find the one of each merge's branch and name the merge.
 
 use super::Refusal;
@@ -71,7 +71,7 @@ pub fn first_value(output: &[u8]) -> Vec<u8> {
 }
 
 /// The hand-off commit of a range and the newest one passed over, as `find_handoff <base> <head>`
-/// of the template's `scripts/lib/git.sh` finds them from v0.13.1 on.
+/// of the template's `scripts/lib/git.sh` finds them.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct HandOff {
     /// The newest commit with a `Reviewed-tree:` or `Reviewed-base:` trailer whose `Reviewed-base:`
@@ -172,7 +172,7 @@ pub fn merge_entry(sensor: &'static str, line: &[u8]) -> Result<(String, Vec<u8>
 }
 
 /// How a sensor names a merge by its subject, as `$(merge_name <subject>)` of the template's
-/// `scripts/lib/git.sh` gives it from v0.13.1 on: `#<n> <branch>` where the subject is GitHub's,
+/// `scripts/lib/git.sh` gives it: `#<n> <branch>` where the subject is GitHub's,
 /// `Merge pull request #<n> from <owner>/<branch>`, else the subject itself, which bash's `echo`
 /// prints as nothing where it reads as its options alone, such as `-n`.
 pub fn merge_name(subject: &[u8]) -> Vec<u8> {

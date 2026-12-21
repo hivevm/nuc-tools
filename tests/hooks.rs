@@ -9,12 +9,12 @@
 //! one too old included, has `nuc gate` run the hook's check only on 3 and the documentation check
 //! of `pre-commit` only on 4, by its label, and refuses a red or unrunnable check; `nuc hook`
 //! refuses a commit and a merge on `main` and on a `feat/` branch at its ref, answers 4 on a commit
-//! that concludes no merge, and runs no script itself, on a tree of a release before v0.11.0 as on
-//! v0.11.0. Every shim stops with a `nuc` older than `nuc.toml` requires, on a panic, and where git
+//! that concludes no merge, and runs no script itself, on a tree of a release before v0.14.2 as on
+//! v0.14.2. Every shim stops with a `nuc` older than `nuc.toml` requires, on a panic, and where git
 //! names no work tree, and decides with no bash on the `PATH`. Without `nuc` it refuses only what
 //! would change `main`, and warns of the rest (G-5, Q-4). Without `nuc.toml` every `hook/` rule
 //! that ports a bash hook is on, and `hook/push-fixups` is off; with one, its list governs and it
-//! is read fail closed. Where it lists `hook/push-fixups` on a tree of v0.13.0 or later, `nuc hook
+//! is read fail closed. Where it lists `hook/push-fixups`, on a tree of any release, `nuc hook
 //! pre-push` refuses each fixup a branch bound for `main` carries, as the template's cases of
 //! `check-fixups.txt` hold. A canary token in the environment and the git configuration shows in no
 //! output and no file, and on Linux the network blocked changes nothing.
@@ -470,15 +470,16 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// A tree of a release before v0.11.0 is decided as v0.11.0 (API-releases-from-v0-14-2
-// §11): `nuc hook pre-commit` answers 4 on it as on v0.11.0, though the bash hooks of v0.8.1 and
+// A tree of a release before v0.14.2 is decided as v0.14.2 (API-releases-from-v0-14-2
+// §11): `nuc hook pre-commit` answers 4 on it as on v0.14.2, though the bash hooks of v0.8.1 and
 // earlier ran no documentation check on a commit.
 #[test]
 fn pre_commit_answers_4_on_a_commit_that_concludes_no_merge_whatever_release_the_tree_names() {
     for readme in [
-        Some("v0.11.0"),
+        Some("v0.14.2"),
         Some("unreleased"),
         None,
+        Some("v0.14.1"),
         Some("v0.10.0"),
         Some("v0.8.1"),
         Some("v0.4.0"),
@@ -528,7 +529,7 @@ fn a_merge_on_a_feat_branch_and_its_conclusion_are_refused_at_its_ref() {
         both(&output)
     );
     assert!(both(&output).contains(" [hook/merge-on-feat:feat]"));
-    // A tree of v0.8.1, whose bash hook let the merge pass, is decided as v0.11.0.
+    // A tree of v0.8.1, whose bash hook let the merge pass, is decided as v0.14.2.
     let fixture = shimmed("hooks-feat-merge-v0-8-1");
     docs(&fixture, 0);
     merging(&fixture);
@@ -1639,7 +1640,7 @@ fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
 #[cfg(unix)]
 #[test]
 fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
-    let readme = "# Fixture\n\n- **Template release:** v0.12.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
     let sub = Fixture::project("hooks-push-sub", CONFIG, readme);
     sub.write(".gitattributes", "f.txt filter=bait\n");
     sub.write("f.txt", "a\n");
@@ -1955,12 +1956,12 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-/// A release before v0.11.0 is decided as v0.11.0 (API-releases-from-v0-14-2 §11): not
-/// refused, and a push of draft ADRs runs the checks with no notice, as on v0.11.0, though the bash
+/// A release before v0.14.2 is decided as v0.14.2 (API-releases-from-v0-14-2 §11): not
+/// refused, and a push of draft ADRs runs the checks with no notice, as on v0.14.2, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]
-fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
-    for release in ["v0.4.0", "v0.8.1", "v0.10.0"] {
+fn a_release_before_v0_14_2_is_decided_as_v0_14_2() {
+    for release in ["v0.4.0", "v0.8.1", "v0.10.0", "v0.14.1"] {
         let fixture = pushing(
             &format!("hooks-push-early-{release}"),
             "echo \"check output for the test\"\nexit 1",
@@ -1979,12 +1980,12 @@ fn a_release_before_v0_11_0_is_decided_as_v0_11_0() {
 }
 
 /// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
-/// of v0.11.0, the floor, of the newest release, and of none, passes with green checks and says
+/// of v0.14.2, the floor and the newest release, and of none, passes with green checks and says
 /// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-from-v0-14-2
 /// §11). The harness compared it as the hook scenario push-drafts on the trees of v0.11.x.
 #[test]
 fn a_push_of_drafts_gives_no_notice_on_any_release() {
-    for release in ["v0.11.0", "v0.13.2", "unreleased"] {
+    for release in ["v0.14.2", "unreleased"] {
         let fixture = pushing(&format!("hooks-push-drafts-{release}"), "exit 0");
         fixture.write("README.md", &carrying(release));
         fixture.write("docs/adr/draft-x.md", "");
@@ -2077,7 +2078,7 @@ fn passes(output: &Output, case: &str) {
 /// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
-    let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.13.0")), Some(FIXUPS_ON));
+    let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.14.2")), Some(FIXUPS_ON));
     empty(&fixture, "work");
     empty(&fixture, "fixup! work");
     let (_, one) = hashes(&fixture, "HEAD");
@@ -2127,7 +2128,7 @@ fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
 fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
     let fixture = fixup_tree(
         "hooks-fixups-record",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     fixture.commit("fixup! work");
@@ -2160,7 +2161,7 @@ fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
 fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
     let fixture = fixup_tree(
         "hooks-fixups-shim",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     fixture.git(&[
@@ -2204,7 +2205,7 @@ fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
 fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
     let fixture = fixup_tree(
         "hooks-fixups-fork",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "fixup! work");
@@ -2226,7 +2227,7 @@ fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
 fn a_push_from_a_bare_repository_judges_no_fixup() {
     let fixture = fixup_tree(
         "hooks-fixups-bare",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     fixture.commit("with the README and nuc.toml");
@@ -2253,7 +2254,7 @@ fn a_push_from_a_bare_repository_judges_no_fixup() {
 fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
     let fixture = fixup_tree(
         "hooks-fixups-pass",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "work");
@@ -2302,7 +2303,7 @@ fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
 fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_count() {
     let fixture = fixup_tree(
         "hooks-fixups-bounds",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     fixture.git(&["switch", "-q", "main"]);
@@ -2341,97 +2342,72 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
     hints(&output, "git rebase -i --autosquash --root");
 }
 
-/// The release alone decides whether the rule refuses: not on v0.12.3, and on a tree whose
-/// README names none as on the newest release.
+/// No release decides whether the rule refuses: a tree of v0.12.3 and one of v0.14.2 refuse
+/// alike, and so do a tree whose README names no release, one without a README, and one whose
+/// README the hook cannot read, since no `hook/` rule reads it.
 ///
 /// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2
 #[test]
-fn the_rule_refuses_from_v0_13_0_on_and_where_the_readme_names_no_release() {
+fn the_rule_refuses_on_every_release_and_without_a_release_line() {
     let readmes = [
-        ("v0.12.3", Some(carrying("v0.12.3")), false),
-        ("v0.13.0", Some(carrying("v0.13.0")), true),
-        ("v0.13.2", Some(carrying("v0.13.2")), true),
-        ("unreleased", Some(carrying("unreleased")), true),
-        ("no line", Some("# X\n".to_owned()), true),
+        ("v0.12.3", Some(carrying("v0.12.3"))),
+        ("v0.14.2", Some(carrying("v0.14.2"))),
+        ("unreleased", Some(carrying("unreleased"))),
+        ("no line", Some("# X\n".to_owned())),
         (
             "no release",
             Some("# X\n\n- **Template release:** -\n".to_owned()),
-            true,
         ),
-        ("no README", None, true),
+        (
+            "a NUL byte",
+            Some("# X\n\0\n- **Template release:** v0.14.2\n".to_owned()),
+        ),
+        ("no README", None),
     ];
-    for (case, readme, refuses) in readmes {
+    for (case, readme) in readmes {
         let fixture = fixup_tree(
             &format!("hooks-fixups-release-{}", case.replace(' ', "-")),
             readme.as_deref(),
             Some(FIXUPS_ON),
         );
-        empty(&fixture, "fixup! work");
-        let output = push_head(&fixture, "refs/heads/fix/x");
-        if refuses {
-            let (_, short) = hashes(&fixture, "HEAD");
-            refuses_fixups(&output, "refs/heads/fix/x", &[(&short, "fixup! work")]);
-        } else {
-            passes(&output, case);
-        }
+        refuses_the_fixup(&fixture);
     }
 }
 
-/// Asserts that the push of `fix/x` is not decided for the README, which the hook cannot read,
-/// and that a push with no ref bound for `main` passes, since it reads no README.
-fn readme_not_decided(fixture: &Fixture, case: &str) {
+/// Asserts that the push of `fix/x` with a fixup is refused, as on any tree, and that a push with
+/// no ref bound for `main` passes.
+fn refuses_the_fixup(fixture: &Fixture) {
     empty(fixture, "fixup! work");
     let output = push_head(fixture, "refs/heads/fix/x");
-    assert_eq!(output.status.code(), Some(2), "{case}: {}", both(&output));
-    assert!(
-        stderr(&output)
-            .contains("hook/push-fixups cannot tell the release the tree carries — not decided"),
-        "{case}: {}",
-        stderr(&output)
-    );
-    assert_eq!(stdout(&output), "", "{case}");
-    passes(&push_head(fixture, "refs/heads/ticket/s/01-x"), case);
+    let (_, short) = hashes(fixture, "HEAD");
+    refuses_fixups(&output, "refs/heads/fix/x", &[(&short, "fixup! work")]);
+    passes(&push_head(fixture, "refs/heads/ticket/s/01-x"), "ticket");
 }
 
-/// A README the hook cannot read is not decided where the rule judges a push: one with a NUL
-/// byte here; one whose link leads outside the repository and one it may not read in the Unix
-/// cases.
+/// A README whose link leads outside the repository, and one the hook may not read, change
+/// nothing: the rule reads no README.
 ///
 /// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2, Q-12
-#[test]
-fn a_readme_the_hook_cannot_read_is_not_decided_where_the_rule_judges() {
-    let fixture = fixup_tree(
-        "hooks-fixups-readme-nul",
-        Some("# X\n\0\n- **Template release:** v0.12.3\n"),
-        Some(FIXUPS_ON),
-    );
-    readme_not_decided(&fixture, "a NUL byte");
-}
-
-/// Verifies: API-releases-from-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
-fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
+fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_changes_nothing() {
     let fixture = fixup_tree("hooks-fixups-readme-outside", None, Some(FIXUPS_ON));
     let outside = fixture.beside("outside");
-    std::fs::write(&outside, carrying("v0.12.3")).expect("the outside file");
+    std::fs::write(&outside, carrying("v0.14.2")).expect("the outside file");
     std::os::unix::fs::symlink(&outside, fixture.root().join("README.md")).expect("a link");
-    readme_not_decided(&fixture, "a link outside");
+    refuses_the_fixup(&fixture);
     let _ = std::fs::remove_file(&outside);
 
     use std::os::unix::fs::PermissionsExt;
     let fixture = fixup_tree(
         "hooks-fixups-readme-unreadable",
-        Some(&carrying("v0.12.3")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     let readme = fixture.root().join("README.md");
     std::fs::set_permissions(&readme, std::fs::Permissions::from_mode(0o000))
         .expect("the mode is set");
-    // A user who reads the file all the same, as root does, has no case here.
-    if std::fs::read(&readme).is_err() {
-        readme_not_decided(&fixture, "unreadable");
-    }
+    refuses_the_fixup(&fixture);
     std::fs::set_permissions(&readme, std::fs::Permissions::from_mode(0o644))
         .expect("the mode is set back");
 }
@@ -2452,12 +2428,12 @@ fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     ] {
         let fixture = fixup_tree(
             &format!("hooks-fixups-{case}"),
-            Some(&carrying("v0.13.0")),
+            Some(&carrying("v0.14.2")),
             toml,
         );
         empty(&fixture, "fixup! work");
         passes(&push_head(&fixture, "refs/heads/fix/x"), case);
-        fixture.write("README.md", "# X\n\0\n- **Template release:** v0.13.0\n");
+        fixture.write("README.md", "# X\n\0\n- **Template release:** v0.14.2\n");
         passes(&push_head(&fixture, "refs/heads/fix/x"), case);
         let output = push_head(&fixture, "refs/heads/main");
         assert_eq!(output.status.code(), Some(1), "{case}: {}", both(&output));
@@ -2476,7 +2452,7 @@ fn the_rule_refuses_only_where_nuc_toml_lists_it() {
 fn a_first_paragraph_of_fixup_and_rework_on_two_lines_is_a_fixup() {
     let fixture = fixup_tree(
         "hooks-fixups-paragraph",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "fixup!\nrework");
@@ -2516,7 +2492,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
     let missing = "1".repeat(40);
     let fixture = fixup_tree(
         "hooks-fixups-missing",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     not_decided(
@@ -2560,20 +2536,18 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
         "a missing bound",
         "refs/remotes/origin/main names no commit the repository has",
     );
-    for (case, readme, branch) in [
-        ("old", carrying("v0.12.3"), "fix/x"),
-        ("ticket", carrying("v0.13.0"), "ticket/s/01-x"),
-    ] {
-        let fixture = fixup_tree(
-            &format!("hooks-fixups-missing-{case}"),
-            Some(&readme),
-            Some(FIXUPS_ON),
-        );
-        passes(&decide_push(&fixture, &line(&missing, branch), &[]), case);
-    }
+    let fixture = fixup_tree(
+        "hooks-fixups-missing-ticket",
+        Some(&carrying("v0.14.2")),
+        Some(FIXUPS_ON),
+    );
+    passes(
+        &decide_push(&fixture, &line(&missing, "ticket/s/01-x"), &[]),
+        "ticket",
+    );
     let fixture = fixup_tree(
         "hooks-fixups-missing-main",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some("minimum = \"0.0.0\"\nrules = [\"hook/push-to-main\", \"hook/push-fixups\"]\n"),
     );
     let (head, _) = hashes(&fixture, "HEAD");
@@ -2599,7 +2573,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
 fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
     let fixture = fixup_tree(
         "hooks-fixups-bytes",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     let tree = stdout(&fixture.git(&["rev-parse", "HEAD^{tree}"]))
@@ -2631,7 +2605,7 @@ fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
 fn the_subjects_are_read_as_utf8_whatever_encoding_the_repository_asks_for() {
     let fixture = fixup_tree(
         "hooks-fixups-encoding",
-        Some(&carrying("v0.13.0")),
+        Some(&carrying("v0.14.2")),
         Some(FIXUPS_ON),
     );
     fixture.git(&["config", "i18n.logOutputEncoding", "UTF-16"]);
@@ -2671,7 +2645,7 @@ fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
         run += 1;
         let fixture = Fixture::new(&format!("hooks-fixups-case-{run}"));
         fixture
-            .write("README.md", &carrying("v0.13.0"))
+            .write("README.md", &carrying("v0.14.2"))
             .write("nuc.toml", FIXUPS_ON);
         empty(&fixture, "start");
         for step in history.split("; ") {

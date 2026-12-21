@@ -1,6 +1,6 @@
 //! The rule `devcontainer/definition` of the template's `scripts/check-devcontainer.sh`: a tree the
 //! Dev Container binds has its definition `.devcontainer/devcontainer.json`
-//! (NUC-container-hides-host-daemon §1), from v0.14.0 on an object of JSON. A tree without
+//! (NUC-container-hides-host-daemon §1), an object of JSON. A tree without
 //! `.devcontainer/` has no Dev Container, and nothing binds it.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
@@ -15,10 +15,10 @@ pub const RULE: Rule = Rule {
     explain: "A tree with .devcontainer/ has its definition .devcontainer/devcontainer.json, \
               which the other devcontainer/ rules read: a Dev Container without it is not \
               governed. A tree without .devcontainer/ has no Dev Container, and nothing binds it. \
-              From template release v0.14.0 on, the file is an object of JSON with comments, every \
+              The file is an object of JSON with comments, every \
               string and bracket closed by its own kind; where it is not, the other rules say \
               nothing of it.",
-    reads: &[Input::Devcontainer, Input::Release],
+    reads: &[Input::Devcontainer],
     since: EARLIEST,
     check,
 };
@@ -80,7 +80,7 @@ mod tests {
     }
 
     #[test]
-    fn a_definition_that_is_no_json_is_unreadable_from_v0_14_0_on() {
+    fn a_definition_that_is_no_json_is_unreadable() {
         let mut tree = Tree::base();
         tree.files.config = Some(b"{ \"image\": \"x\"".to_vec());
         assert_eq!(
@@ -91,8 +91,6 @@ mod tests {
               can be read from it (NUC-container-hides-host-daemon \u{a7}1) [unreadable]"
             ]
         );
-        tree.release = Some(crate::config::Version(0, 13, 3));
-        assert!(messages(&tree).is_empty());
     }
 
     #[test]

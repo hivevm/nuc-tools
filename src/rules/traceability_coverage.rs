@@ -1,9 +1,9 @@
 //! Parts 2 and 4 of the template's `scripts/check-traceability.sh`: every accepted ADR is cited by
 //! a `Verifies:` marker or declared not mechanically decidable with a reason, and the criteria no
-//! marker cites are pending work, named in the summary and never a finding (ADR-0002). From
-//! template release v0.13.0 on, `and` joins the identifiers of a marker.
+//! marker cites are pending work, named in the summary and never a finding (ADR-0002). `and` joins
+//! the identifiers of a marker.
 
-use super::{CHECK_TABLES, EARLIEST, Input, Inputs, NESTED_FENCES, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -22,15 +22,9 @@ pub const RULE: Rule = Rule {
               the gap is a choice and not an oversight. Proposed ADRs are out of scope, and the \
               criteria of the specification no test cites yet are listed in the summary as \
               pending work, never as a finding. The ADRs are those named by category, each cited \
-              by its name. From template release v0.13.0 on, a marker joins its identifiers by \
-              spaces, commas, or 'and'. From v0.14.2 on, the exemption counts in the section \
-              Enforcement alone; before, anywhere after its heading.",
-    reads: &[
-        Input::Markers,
-        Input::Adr,
-        Input::Specification,
-        Input::Release,
-    ],
+              by its name. A marker joins its identifiers by spaces, commas, or 'and'. The \
+              exemption counts in the section Enforcement alone.",
+    reads: &[Input::Markers, Input::Adr, Input::Specification],
     since: EARLIEST,
     check: outcome,
 };
@@ -41,9 +35,7 @@ const EXEMPTION: &[u8] = b"**Not mechanically decidable:**";
 /// The findings of the rule, and the criteria no test cites yet as a note, the way the bash's
 /// closing line names them; they are pending work and change no exit code (ADR-0002).
 fn outcome(inputs: &Inputs) -> Outcome {
-    if let Some(refusal) =
-        traceability::unspaced(&inputs.markers, inputs.carries_at_least(CHECK_TABLES))
-    {
+    if let Some(refusal) = traceability::unspaced(&inputs.markers) {
         return Outcome {
             refusal: Some(refusal),
             ..Outcome::default()
@@ -76,7 +68,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             continue;
         }
         let id = name.strip_suffix(".md").unwrap_or(name).to_owned();
-        match exemption(&inputs.adr[name], inputs.carries_at_least(NESTED_FENCES)) {
+        match exemption(&inputs.adr[name]) {
             Exemption::None => {}
             Exemption::Reasoned => {
                 exempt.insert(id.clone());
@@ -124,7 +116,7 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 
 /// Every identifier a marker cites, whether it names anything or not.
 fn cited(inputs: &Inputs) -> BTreeSet<String> {
-    traceability::citations(&inputs.markers, inputs.carries_at_least(CHECK_TABLES))
+    traceability::citations(&inputs.markers)
         .into_iter()
         .map(|citation| citation.id)
         .collect()
@@ -138,19 +130,11 @@ enum Exemption {
     Unreasoned,
 }
 
-/// The exemption the ADR declares, read as the bash reads it: the lines from the first one that
-/// starts with `## Enforcement` to the end, as `sed -n '/^## Enforcement/,$p'` prints them; a
-/// line that starts with the label declares it, and one with a byte that is no space after the
-/// label gives the reason. Where `section` says so, as from v0.14.2 on, the lines are those of the
-/// section Enforcement alone, as `adr_section` prints them.
-fn exemption(text: &[u8], section: bool) -> Exemption {
-    let lines = if section {
-        adr::section(text, "Enforcement")
-    } else {
-        let mut lines = bash::awk_lines(text);
-        let start = lines.iter().position(|l| l.starts_with(b"## Enforcement"));
-        lines.split_off(start.unwrap_or(lines.len()))
-    };
+/// The exemption the ADR declares, read as the bash reads it: the lines of the section
+/// Enforcement, as `adr_section` prints them; a line that starts with the label declares it, and
+/// one with a byte that is no space after the label gives the reason.
+fn exemption(text: &[u8]) -> Exemption {
+    let lines = adr::section(text, "Enforcement");
     let mut declared = Exemption::None;
     for line in lines {
         if let Some(rest) = line.strip_prefix(EXEMPTION) {
@@ -280,67 +264,51 @@ mod tests {
         );
     }
 
-    // From v0.13.0 on, an identifier a marker joins by `and` counts as cited, criteria and ADRs
-    // alike; before, the marker ends at `and`.
+    // An identifier a marker joins by `and` counts as cited, criteria and ADRs alike.
     #[test]
-    fn from_v0_13_0_an_identifier_joined_by_and_counts_as_cited() {
-        use crate::config::Version;
+    fn an_identifier_joined_by_and_counts_as_cited() {
         let review = "Review only.";
         let marks = mark(&format!("G-1 and {} and Q-1", id(1)));
-        let mut inputs = inputs(SPEC, &[(1, "🟢 accepted", review)], &marks);
-        for release in [Some(Version(0, 13, 0)), None] {
-            inputs.release = release;
-            assert!(messages(&inputs).is_empty(), "{release:?}");
-            assert!(pending(&inputs).is_empty(), "{release:?}");
-        }
-        inputs.release = Some(Version(0, 12, 3));
-        assert_eq!(messages(&inputs), [uncited(1)]);
-        assert_eq!(pending(&inputs), ["Q-1"]);
+        let inputs = inputs(SPEC, &[(1, "🟢 accepted", review)], &marks);
+        assert!(messages(&inputs).is_empty());
+        assert!(pending(&inputs).is_empty());
     }
 
-    /// From v0.14.2 on, the exemption counts in the section Enforcement alone, which a heading
-    /// inside a fence does not end.
+    /// The exemption counts in the section Enforcement alone, which a heading inside a fence does
+    /// not end.
     #[test]
-    fn an_exemption_after_the_section_enforcement_counts_no_longer() {
+    fn an_exemption_after_the_section_enforcement_counts_not() {
         let after = b"## Enforcement\n\nx\n\n## Notes\n\n**Not mechanically decidable:** why\n";
-        assert_eq!(exemption(after, false), Exemption::Reasoned);
-        assert_eq!(exemption(after, true), Exemption::None);
+        assert_eq!(exemption(after), Exemption::None);
         let fenced = b"## Enforcement\n```\n## Notes\n```\n**Not mechanically decidable:** why\n";
-        assert_eq!(exemption(fenced, true), Exemption::Reasoned);
+        assert_eq!(exemption(fenced), Exemption::Reasoned);
         let other = b"## Enforcement of it\n**Not mechanically decidable:** why\n";
-        assert_eq!(exemption(other, true), Exemption::None);
+        assert_eq!(exemption(other), Exemption::None);
     }
 
     #[test]
-    fn the_exemption_is_read_from_the_first_enforcement_heading_to_the_end() {
+    fn the_exemption_is_read_in_the_section_enforcement() {
         assert_eq!(
-            exemption(b"**Not mechanically decidable:** early\n", false),
+            exemption(b"**Not mechanically decidable:** early\n"),
             Exemption::None
         );
         assert_eq!(
-            exemption(
-                b"## Enforcement of the rule\n**Not mechanically decidable:** \t\r\n",
-                false
-            ),
+            exemption(b"## Enforcement\n**Not mechanically decidable:** \t\r\n"),
             Exemption::Unreasoned
         );
         assert_eq!(
             exemption(
                 b"## Enforcement\n**Not mechanically decidable:**\n## Later\n\
-                  **Not mechanically decidable:** a reason\n",
-                false
+                  **Not mechanically decidable:** a reason\n"
             ),
-            Exemption::Reasoned
+            Exemption::Unreasoned
         );
         assert_eq!(
-            exemption(
-                b"## Enforcement\n **Not mechanically decidable:** indented\n",
-                false
-            ),
+            exemption(b"## Enforcement\n **Not mechanically decidable:** indented\n"),
             Exemption::None
         );
         assert_eq!(
-            exemption(b"## Enforcement\n**Not mechanically decidable:**x", false),
+            exemption(b"## Enforcement\n**Not mechanically decidable:**x"),
             Exemption::Reasoned
         );
     }
@@ -374,16 +342,12 @@ mod tests {
         assert_eq!(messages(&inputs), [uncited(1)]);
     }
 
-    /// From v0.13.0 the line after a marker split by a comma is read, so a space of a UTF-8 locale
-    /// there is not decided; a tree of v0.12.3 reads no such line.
+    /// The line after a marker split by a comma is read, so a space of a UTF-8 locale there is not
+    /// decided.
     #[test]
-    fn from_v0_13_0_a_space_after_a_split_marker_is_not_decided() {
-        use crate::config::Version;
+    fn a_space_after_a_split_marker_is_not_decided() {
         let marks = format!("# {}#\u{3000}Q-1\n", mark("G-1,"));
-        let mut inputs = inputs(SPEC, &[], &marks);
-        inputs.release = Some(Version(0, 13, 0));
+        let inputs = inputs(SPEC, &[], &marks);
         assert!((RULE.check)(&inputs).refusal.is_some());
-        inputs.release = Some(Version(0, 12, 3));
-        assert_eq!((RULE.check)(&inputs).refusal, None);
     }
 }

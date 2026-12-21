@@ -1,8 +1,7 @@
-//! The template's files under `.github/` that the setup changes, as the rules
-//! `docs/template-identity`, before v0.13.1, and `github/template-identity`, from then on, read
-//! them, shared here, beside them, so that no rule module calls another: the code owners, whose
-//! rules the setup activates, and the issue template of findings about the template, which the
-//! setup deletes.
+//! The template's files under `.github/` that the setup changes, as `github/template-identity`
+//! reads them, and whose paths `docs/template-identity` names among the files it reads, shared
+//! here, beside them, so that no rule module calls another: the code owners, whose rules the setup
+//! activates, and the issue template of findings about the template, which the setup deletes.
 
 use crate::bash::{awk_lines, is_space};
 use crate::finding::Finding;
@@ -14,8 +13,8 @@ pub const CODEOWNERS: &str = ".github/CODEOWNERS";
 /// (NUC-template-learns-from-projects §6); the shell tests it as `-f` does and reads none of it.
 pub const FINDING_FORM: &str = ".github/ISSUE_TEMPLATE/template-finding.md";
 
-/// The code owners after the setup, a finding of `rule`, `docs/template-identity` before v0.13.1
-/// and `github/template-identity` from then on: the instruction to add one still there, and no
+/// The code owners after the setup, a finding of `rule`, `github/template-identity`: the
+/// instruction to add one still there, and no
 /// active rule, where `.github/CODEOWNERS` is a file.
 pub fn code_owners(
     rule: &'static str,

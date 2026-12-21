@@ -9,7 +9,7 @@ use regex::bytes::{Regex, RegexBuilder};
 use super::{Refusal, Sensor};
 use crate::bash;
 
-/// The sensor, which reports alike on every release from v0.11.0 on.
+/// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "tests-kept",
     since: crate::rules::EARLIEST,

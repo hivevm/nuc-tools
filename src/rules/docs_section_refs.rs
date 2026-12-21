@@ -7,7 +7,7 @@ use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
-use crate::markdown::{self, Fences};
+use crate::markdown;
 
 pub const RULE_ID: &str = "docs/section-refs";
 
@@ -29,7 +29,7 @@ pub const RULE: Rule = Rule {
               renumbering breaks the link instead of leaving the number pointing elsewhere. A \
               clause citation of an ADR, its identifier and the section signs after it, is no \
               section reference.",
-    reads: &[Input::Adr, Input::TextFiles, Input::Agents, Input::Release],
+    reads: &[Input::Adr, Input::TextFiles, Input::Agents],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -59,9 +59,9 @@ fn sections(agents: &[u8]) -> Vec<String> {
 }
 
 /// The anchor of each numbered section, the last heading of a number winning.
-fn section_slugs(agents: &[u8], valid: &[String], fences: Fences) -> Vec<(String, String)> {
+fn section_slugs(agents: &[u8], valid: &[String]) -> Vec<(String, String)> {
     let mut slugs: Vec<(String, String)> = Vec::new();
-    for slug in markdown::heading_slugs(agents, fences) {
+    for slug in markdown::heading_slugs(agents) {
         let digits = slug.iter().take_while(|b| b.is_ascii_digit()).count();
         if digits == 0 || slug.get(digits) != Some(&b'-') {
             continue;
@@ -105,7 +105,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             i + 1
         )));
     }
-    let slugs = section_slugs(agents, &valid, inputs.fences());
+    let slugs = section_slugs(agents, &valid);
     // A clause citation of an ADR is no section reference, and the record is named by category.
     let categories = adr::categories(inputs.adr.get("README.md").map(Vec::as_slice));
     let clauses = |line: Vec<u8>| adr::clauses_out(&line, &categories);
@@ -118,14 +118,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             found.extend(word_form(file, text, &valid));
         }
         if file.ends_with(".md") {
-            found.extend(markdown_refs(
-                file,
-                text,
-                &valid,
-                &slugs,
-                &clauses,
-                inputs.fences(),
-            ));
+            found.extend(markdown_refs(file, text, &valid, &slugs, &clauses));
         } else if is_doc_file(file) {
             found.extend(sign_refs(file, text, &valid, &clauses));
         }
@@ -247,11 +240,10 @@ fn markdown_refs(
     valid: &[String],
     slugs: &[(String, String)],
     clauses: &dyn Fn(Vec<u8>) -> Vec<u8>,
-    fences: Fences,
 ) -> Vec<Finding> {
     let slug_of = |n: &str| slug_of(slugs, n).to_owned();
     let mut found = Vec::new();
-    for (n, raw, read) in markdown::scanned_lines(text, fences) {
+    for (n, raw, read) in markdown::scanned_lines(text) {
         if !read || !bash::contains(raw, SECTION.as_bytes()) {
             continue;
         }

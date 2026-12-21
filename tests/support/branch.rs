@@ -10,7 +10,7 @@ use super::{Fixture, cleared, git_in};
 pub const NO_RULES: &str = "minimum = \"0.0.0\"\nrules = []\n";
 
 /// A README that carries a release whose drop script `nuc branch drop` acts as.
-pub const RELEASE: &str = "# Fixture\n\n- **Template release:** v0.12.0\n";
+pub const RELEASE: &str = "# Fixture\n\n- **Template release:** v0.14.2\n";
 
 /// A checkout and its remote, each removed when dropped: `main` pushed to the bare `origin`,
 /// `feat/work` pushed with one commit, and `origin`'s `main` merging it by a merge commit, made in

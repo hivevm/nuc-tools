@@ -1,11 +1,11 @@
-//! The rule `budget/list` of the template's `scripts/check-budget.sh` from v0.13.1 on: the list
+//! The rule `budget/list` of the template's `scripts/check-budget.sh`: the list
 //! `scripts/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
 //! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
-//! each item has a line. A tree of an earlier release has no such check.
+//! each item has a line.
 
 use std::collections::BTreeSet;
 
-use super::{HOST_ADAPTERS, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, LIST, Line, item, lines, words};
 use crate::finding::Finding;
 
@@ -19,10 +19,9 @@ pub const RULE: Rule = Rule {
               Markdown files, and the Decision and Enforcement of each NUC- ADR. A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
-              project lacks. A list that drifts from the items holds no budget. From template \
-              release v0.13.1 on.",
-    reads: &[Input::Budget, Input::SetupFile, Input::Release],
-    since: HOST_ADAPTERS,
+              project lacks. A list that drifts from the items holds no budget.",
+    reads: &[Input::Budget, Input::SetupFile],
+    since: EARLIEST,
     check,
 };
 
@@ -37,9 +36,6 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 }
 
 fn check(inputs: &Inputs) -> Outcome {
-    if !inputs.carries_at_least(RULE.since) {
-        return Outcome::default();
-    }
     let budget = &inputs.budget;
     let Some(list) = &budget.list else {
         return vec![finding(
@@ -87,7 +83,7 @@ fn check(inputs: &Inputs) -> Outcome {
             if seen.contains(name.as_bytes()) {
                 continue;
             }
-            let count = match words(inputs, name, text.as_deref()) {
+            let count = match words(name, text.as_deref()) {
                 Ok(count) => count,
                 Err(refusal) => {
                     return Outcome {
@@ -111,7 +107,6 @@ fn check(inputs: &Inputs) -> Outcome {
 mod tests {
     use super::*;
     use crate::budget::Budget;
-    use crate::config::Version;
 
     /// The items with their texts, each counted.
     fn budget(list: Option<&str>, items: &[(&str, &str)]) -> Budget {
@@ -137,23 +132,12 @@ mod tests {
             .collect()
     }
 
-    fn inputs(budget: Budget, template: bool, release: Option<Version>) -> Inputs {
+    fn inputs(budget: Budget, template: bool) -> Inputs {
         Inputs {
             budget,
             setup_file: template,
-            release,
             ..Inputs::default()
         }
-    }
-
-    #[test]
-    fn a_tree_before_v0_13_1_has_no_such_check() {
-        let tree = budget(Some("9 AGENTS.md\n1 x\nbad\n"), &[("AGENTS.md", "a")]);
-        let before = inputs(tree.clone(), true, Some(Version(0, 13, 0)));
-        assert!(check(&before).findings.is_empty());
-        let absent = inputs(Budget::default(), true, Some(Version(0, 13, 0)));
-        assert!(check(&absent).findings.is_empty());
-        assert_eq!(keys(&inputs(tree, true, Some(Version(0, 13, 1)))).len(), 2);
     }
 
     #[test]
@@ -167,7 +151,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            keys(&inputs(tree.clone(), true, None)),
+            keys(&inputs(tree.clone(), true)),
             [
                 "scripts/budget.txt:2 gone names docs/adr/NUC-z.md, which is no item of the rule text — remove the line",
                 "scripts/budget.txt:3 malformed '3' is no line '<count> <item>'",
@@ -177,12 +161,12 @@ mod tests {
         );
         // A derived project compares only the items it has with their lines.
         assert_eq!(
-            keys(&inputs(tree, false, None)),
+            keys(&inputs(tree, false)),
             ["scripts/budget.txt:3 malformed '3' is no line '<count> <item>'"]
         );
         let absent = budget(None, &[("AGENTS.md", "a")]);
         assert_eq!(
-            keys(&inputs(absent, false, None)),
+            keys(&inputs(absent, false)),
             [format!(
                 "scripts/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
             )]
@@ -190,18 +174,16 @@ mod tests {
     }
 
     #[test]
-    fn an_item_is_counted_as_the_release_counts_it_and_one_not_read_is_not_decided() {
+    fn an_item_is_counted_by_bytes_and_one_not_read_is_not_decided() {
         let mut tree = budget(Some(""), &[("AGENTS.md", "a\u{a0}b")]);
-        for (release, count) in [(Version(0, 13, 1), 2), (Version(0, 14, 0), 1)] {
-            assert_eq!(
-                keys(&inputs(tree.clone(), true, Some(release))),
-                [format!(
-                    "AGENTS.md missing no line in scripts/budget.txt — add '{count} AGENTS.md', and name it in the hand-off"
-                )]
-            );
-        }
+        assert_eq!(
+            keys(&inputs(tree.clone(), true)),
+            [
+                "AGENTS.md missing no line in scripts/budget.txt — add '1 AGENTS.md', and name it in the hand-off"
+            ]
+        );
         tree.items.insert("AGENTS.md".to_owned(), None);
-        let outcome = check(&inputs(tree, true, None));
+        let outcome = check(&inputs(tree, true));
         assert!(outcome.refusal.is_some_and(|r| r.contains("did not read")));
     }
 }

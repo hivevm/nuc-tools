@@ -5,9 +5,9 @@
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
-use crate::bash::{awk_lines, is_space};
+use crate::bash::is_space;
 use crate::finding::Finding;
-use crate::markdown::{self, Fences};
+use crate::markdown;
 
 pub const RULE_ID: &str = "docs/prose-width";
 
@@ -20,12 +20,7 @@ pub const RULE: Rule = Rule {
               of its own. Superseded and rejected ADRs are not read, nor is a file \
               .gitattributes marks 'linguist-generated', such as a changelog a tool writes. \
               Indented code blocks are read as prose.",
-    reads: &[
-        Input::Adr,
-        Input::TextFiles,
-        Input::Generated,
-        Input::Release,
-    ],
+    reads: &[Input::Adr, Input::TextFiles, Input::Generated],
     since: EARLIEST,
     check: outcome,
 };
@@ -34,70 +29,20 @@ pub const RULE: Rule = Rule {
 const WIDTH: usize = 100;
 
 /// The lines longer than 100 bytes outside the front matter and a fence, with their numbers, as
-/// the bash's awk pass in the C locale finds them. Where the fences nest, a fence is the one of
-/// `scan_markdown`, the front matter read for it too.
-pub fn wide_lines(text: &[u8], fences: Fences) -> Vec<(usize, &[u8])> {
-    if fences == Fences::Nested {
-        let mut front = false;
-        return markdown::scanned_lines(text, fences)
-            .into_iter()
-            .filter(|&(n, line, read)| {
-                let opens = n == 1 && line == b"---";
-                let within = front || opens;
-                front = opens || front && line != b"---";
-                !within && read && line.len() > WIDTH
-            })
-            .map(|(n, line, _)| (n, line))
-            .collect();
-    }
-    let mut wide = Vec::new();
+/// the bash's awk pass in the C locale finds them: a fence is the one of `scan_markdown`, the front
+/// matter read for it too.
+pub fn wide_lines(text: &[u8]) -> Vec<(usize, &[u8])> {
     let mut front = false;
-    let mut fence: Option<&[u8]> = None;
-    for (i, line) in awk_lines(text).into_iter().enumerate() {
-        if i == 0 && line == b"---" {
-            front = true;
-            continue;
-        }
-        if front {
-            front = line != b"---";
-            continue;
-        }
-        if let Some(open) = fence {
-            if closes(line, open) {
-                fence = None;
-            }
-            continue;
-        }
-        if let Some(open) = opens(line) {
-            fence = Some(open);
-            continue;
-        }
-        if line.len() > WIDTH {
-            wide.push((i + 1, line));
-        }
-    }
-    wide
-}
-
-/// The run of a fence the line opens, `^[[:space:]]*(```+|~~~+)`, without its indent.
-fn opens(line: &[u8]) -> Option<&[u8]> {
-    let indent = line.iter().take_while(|&&b| is_space(b)).count();
-    let rest = &line[indent..];
-    let mark = *rest.first().filter(|&&b| b == b'`' || b == b'~')?;
-    let run = rest.iter().take_while(|&&b| b == mark).count();
-    (run >= 3).then_some(&rest[..run])
-}
-
-/// Whether the line, `^[[:space:]]*[`~]+[[:space:]]*$`, closes the fence opened by `open`: its
-/// marks without the spaces start with the opening run.
-fn closes(line: &[u8], open: &[u8]) -> bool {
-    let indent = line.iter().take_while(|&&b| is_space(b)).count();
-    let run = line[indent..]
-        .iter()
-        .take_while(|&&b| b == b'`' || b == b'~')
-        .count();
-    let shaped = line[indent + run..].iter().all(|&b| is_space(b)) && run > 0;
-    shaped && run >= 3 && line[indent..indent + run].starts_with(open)
+    markdown::scanned_lines(text)
+        .into_iter()
+        .filter(|&(n, line, read)| {
+            let opens = n == 1 && line == b"---";
+            let within = front || opens;
+            front = opens || front && line != b"---";
+            !within && read && line.len() > WIDTH
+        })
+        .map(|(n, line, _)| (n, line))
+        .collect()
 }
 
 /// The characters of the line as bash counts them in `C.UTF-8`, for a line [`undecided`] passes.
@@ -113,8 +58,8 @@ fn undecided(line: &[u8]) -> bool {
 }
 
 /// The wide lines a file the rule reads holds that [`undecided`] refuses, by number.
-fn undecided_lines(text: &[u8], fences: Fences) -> Vec<usize> {
-    wide_lines(text, fences)
+fn undecided_lines(text: &[u8]) -> Vec<usize> {
+    wide_lines(text)
         .into_iter()
         .filter(|(_, line)| undecided(line))
         .map(|(n, _)| n)
@@ -173,7 +118,7 @@ fn outcome(inputs: &Inputs) -> Outcome {
         if !file.ends_with(".md") || inactive.contains(file) || inputs.generated.contains(file) {
             continue;
         }
-        if let Some(n) = undecided_lines(text, inputs.fences()).first() {
+        if let Some(n) = undecided_lines(text).first() {
             return Outcome {
                 refusal: Some(format!(
                     "{file}:{n}: a line over 100 bytes holds a byte of no valid UTF-8 or the byte 0x1F, which the bash counts otherwise — not decided"
@@ -193,7 +138,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             continue;
         }
         let in_adr = file.starts_with("docs/adr/");
-        for (n, line) in wide_lines(text, inputs.fences()) {
+        for (n, line) in wide_lines(text) {
             let width = columns(line);
             if width <= WIDTH || by_syntax(line) || (in_adr && header_field(line)) {
                 continue;
@@ -260,19 +205,13 @@ mod tests {
         assert_eq!(found("docs/x.md", &header).len(), 1);
     }
 
-    /// Both readings of the fences leave out the whole front matter, the lines of a fence, and a
-    /// line of exactly 100 bytes, and count on from there.
+    /// The wide lines leave out the whole front matter, the lines of a fence, and a line of exactly
+    /// 100 bytes, and count on from there.
     #[test]
-    fn the_wide_lines_are_those_outside_front_matter_and_fences_however_the_fences_are_read() {
+    fn the_wide_lines_are_those_outside_front_matter_and_fences() {
         let (long, full) = (prose(120), prose(100));
         let text = format!("---\na: b\n{long}\n---\n{full}\n```\n{long}\n```\n{long}\n");
-        for fences in [Fences::Toggled, Fences::Nested] {
-            assert_eq!(
-                wide_lines(text.as_bytes(), fences),
-                [(9, long.as_bytes())],
-                "{fences:?}"
-            );
-        }
+        assert_eq!(wide_lines(text.as_bytes()), [(9, long.as_bytes())]);
     }
 
     #[test]

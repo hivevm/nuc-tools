@@ -6,23 +6,22 @@
 //! changed reads the release the tree carries, and `rules::RELEASES` knows each release it changed
 //! at, unless its row gives the reason it checks some or every release alike. The releases a reason
 //! covers stand in a field of their own before it, "-" for every release of the row. A rule reads
-//! the release only for a change from v0.11.0 on, the earliest release `nuc` decides, and no row
+//! the release only for a change from v0.14.2 on, the earliest release `nuc` decides, and no row
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
 //! Verifies: API-sensors-ported-while-git-only
 //!
-//! The unit tests of a rule, a sensor, and the hooks set only a release their code reads: one at
-//! which the row says the check changed and no reason covers it, the template release just before
-//! it, which `release >= X` tells apart, and then v0.11.0, which checks as the bash before the
-//! first change (API-releases-from-v0-14-2 §6). A module without a row sets none;
-//! `src/hook.rs`, `src/sense.rs`, and `src/placement.rs` set those the hook core, the sensors'
-//! refusal, and the placement of a tree read.
+//! The unit tests of a rule and a sensor set only a release their code reads: one at which the
+//! row says the check changed and no reason covers it, the template release just before it, which
+//! `release >= X` tells apart, and then v0.14.2, which checks as the bash before the first change
+//! (API-releases-from-v0-14-2 §6). A module without a row, the hooks' among them, sets none;
+//! `src/sense.rs` and `src/placement.rs` set those the sensors' refusal and the placement of a
+//! tree read.
 
 mod support;
 
 use nuc::config::Version;
-use nuc::hook;
 use nuc::rules::{self, Input};
 use nuc::sense;
 
@@ -237,7 +236,7 @@ fn every_rule_whose_check_changed_reads_the_release() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// A rule that no script of `nuc gate`'s table names reports from v0.11.0. A later first release
+/// A rule that no script of `nuc gate`'s table names reports from v0.14.2. A later first release
 /// would decide nothing: the gate reads it for none of its scripts, and the check has no guard on
 /// it, so it would state what no test holds.
 #[test]
@@ -257,11 +256,11 @@ fn a_rule_the_gate_names_for_no_script_reports_from_the_earliest_release() {
     assert_eq!(later, Vec::<String>::new());
 }
 
-/// The rules know no release before v0.11.0, so a rule that reads the release reads it for a
-/// change from v0.11.0 on (API-releases-from-v0-14-2 §5, §6).
+/// The rules know no release before v0.14.2, so a rule that reads the release reads it for a
+/// change from v0.14.2 on (API-releases-from-v0-14-2 §5, §6).
 #[test]
-fn the_rules_know_the_releases_from_v0_11_0_on_alone() {
-    assert_eq!(rules::RELEASES.first(), Some(&Version(0, 11, 0)));
+fn the_rules_know_the_releases_from_v0_14_2_on_alone() {
+    assert_eq!(rules::RELEASES.first(), Some(&Version(0, 14, 2)));
     assert!(rules::RELEASES.windows(2).all(|pair| pair[0] < pair[1]));
 }
 
@@ -346,31 +345,37 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
 
 #[test]
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
-    let table = "sense/plain-rules\ts\t-\tv0.12.0\nsense/nothing\ts\t-\t-\n";
-    let found = sensor_disagreements(table, sense::ALL).join("\n");
+    let later = [sense::Sensor {
+        name: "later",
+        since: rules::EARLIEST,
+        changes: &[Version(0, 15, 0)],
+        reasons: &[],
+    }];
+    let table = "sense/later\ts\t-\tv0.16.0\nsense/nothing\ts\t-\t-\n";
+    let found = sensor_disagreements(table, &later).join("\n");
     assert!(
-        found.contains("v0.12.0, which the sensor does not report by"),
+        found.contains("v0.16.0, which the sensor does not report by"),
         "{found}"
     );
-    assert!(found.contains("reports by v0.11.1"), "{found}");
+    assert!(found.contains("reports by v0.15.0"), "{found}");
     assert!(
         found.contains("sense/nothing: a row of no sensor"),
         "{found}"
     );
-    // A sensor that reports by a release at or before v0.11.0 knows a behaviour nuc never decides.
+    // A sensor that reports by a release at or before v0.14.2 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
         since: rules::EARLIEST,
-        changes: &[Version(0, 10, 0), Version(0, 11, 0)],
+        changes: &[Version(0, 14, 1), Version(0, 14, 2)],
         reasons: &[],
     }];
     let found = sensor_disagreements("sense/early\ts\t-\t-\n", &early);
     assert_eq!(
         found,
         [
-            "sense/early: the sensor reports by v0.10.0, at or before v0.11.0, the earliest \
+            "sense/early: the sensor reports by v0.14.1, at or before v0.14.2, the earliest \
              release nuc decides",
-            "sense/early: the sensor reports by v0.11.0, at or before v0.11.0, the earliest \
+            "sense/early: the sensor reports by v0.14.2, at or before v0.14.2, the earliest \
              release nuc decides",
         ]
     );
@@ -1301,14 +1306,14 @@ fn set_releases(
 }
 
 /// The blob list of the scripts `nuc gate` runs in-process, one line per template release and
-/// script, from v0.11.0 to the newest release `nuc` knows.
+/// script, from v0.14.2 to the newest release `nuc` knows.
 const GATE_BLOBS: &str = include_str!("../src/gate.blobs");
 
 /// The template's releases from the earliest `nuc` decides on: those `src/gate.blobs` names, the
-/// crate's one list of every release. The corpus of the parity harness pins a tree of most, not
-/// of v0.12.3, and `rules::RELEASES` names only those a rule changed at;
+/// crate's one list of every release. The corpus of the parity harness pins a tree of each, and
+/// `rules::RELEASES` names only those a rule changed at;
 /// `the_template_releases_hold_every_release_the_crate_names` holds the list to both, to the
-/// table, to the hooks, and to the sensors.
+/// table, and to the sensors.
 fn template() -> Vec<Version> {
     let mut releases: Vec<Version> = GATE_BLOBS
         .lines()
@@ -1323,35 +1328,36 @@ fn template() -> Vec<Version> {
 
 /// The template release just before `release`, if one of [`template`] is.
 fn before(release: Version) -> Option<Version> {
-    template().into_iter().filter(|&r| r < release).max()
+    before_in(&template(), release)
+}
+
+/// The release of `releases` just before `release`, if one is.
+fn before_in(releases: &[Version], release: Version) -> Option<Version> {
+    releases.iter().copied().filter(|&r| r < release).max()
 }
 
 /// What a module's unit tests may set: the releases its row allows, none for a module without a
-/// row, those the hooks are allowed, those of the sensors' common module, or those of the
-/// placement.
+/// row, those of the sensors' common module, or those of the placement.
 enum Held {
     Row(String, Vec<Version>),
     NoRow,
-    Hooks,
     Sensors,
     Placement,
 }
 
-/// What the module at `path` is held to.
+/// What the module at `path` is held to, among the template releases `releases`.
 /// - A rule's unit tests may set a release at which its row says the check changed and no reason
 ///   covers it, the template release just before each such release, where `release >= X` tells
-///   the two apart, and then v0.11.0, the earliest release `nuc` decides, which checks as the
+///   the two apart, and then v0.14.2, the earliest release `nuc` decides, which checks as the
 ///   bash before the first change; a row `sense/<name>` holds the sensor `<name>` alike.
-/// - `src/hook.rs` may set `hook::FIXUPS_SINCE`, the release just before it, a release before
-///   v0.11.0, which `placement::decided_as` places at v0.11.0, and one past every release.
 /// - `src/sense.rs`, the sensors' common module, may set each sensor's first release, the one
-///   just before it, and a release before v0.11.0, which every sensor refuses.
-/// - `src/placement.rs` may set v0.11.0, the earliest release `nuc` decides, a release before it,
+///   just before it, and a release before v0.14.2, which every sensor refuses.
+/// - `src/placement.rs` may set v0.14.2, the earliest release `nuc` decides, a release before it,
 ///   the newest release of the blob list, and one past it, the bounds its placements read.
-/// - A rule of `nuc`'s own and any other module have no row and are held to no release.
-fn held(path: &str, table: &str) -> Held {
+/// - A rule of `nuc`'s own, the hooks, which read no release (API-hook-fixups-v0-14-2), and any
+///   other module have no row and are held to no release.
+fn held(path: &str, table: &str, releases: &[Version]) -> Held {
     match path {
-        "src/hook.rs" => return Held::Hooks,
         "src/sense.rs" => return Held::Sensors,
         "src/placement.rs" => return Held::Placement,
         _ => {}
@@ -1387,7 +1393,11 @@ fn held(path: &str, table: &str) -> Held {
         .filter_map(|release| release.strip_prefix('v').and_then(Version::parse))
         .collect();
     let mut allowed = changes.clone();
-    allowed.extend(changes.iter().filter_map(|&change| before(change)));
+    allowed.extend(
+        changes
+            .iter()
+            .filter_map(|&change| before_in(releases, change)),
+    );
     if !changes.is_empty() {
         allowed.push(rules::EARLIEST);
     }
@@ -1406,15 +1416,23 @@ fn listed(releases: &[Version]) -> String {
 }
 
 /// Each release the unit tests of the module set that its code does not read, with the file, the
-/// line, the release, and the row, or that the module has none.
-fn unread_releases(sources: &[Source], items: &[Item], table: &str) -> Vec<String> {
-    let held = held(sources[0].path, table);
-    let newest = *rules::RELEASES.last().expect("the rules know a release");
+/// line, the release, and the row, or that the module has none, among the template releases
+/// `releases`.
+fn unread_releases(
+    sources: &[Source],
+    items: &[Item],
+    table: &str,
+    releases: &[Version],
+) -> Vec<String> {
+    let held = held(sources[0].path, table, releases);
     // The placement places a tree that names no release at the newest of the blob list.
-    let placed_newest = *template().last().expect("the blob list names a release");
-    let fixups = before(hook::FIXUPS_SINCE).expect("a release comes before the fixups");
+    let placed_newest = *releases.last().expect("the blob list names a release");
     let mut firsts: Vec<Version> = sense::ALL.iter().map(|sensor| sensor.since).collect();
-    firsts.extend(sense::ALL.iter().filter_map(|sensor| before(sensor.since)));
+    firsts.extend(
+        sense::ALL
+            .iter()
+            .filter_map(|sensor| before_in(releases, sensor.since)),
+    );
     firsts.sort();
     firsts.dedup();
     let mut found = Vec::new();
@@ -1442,17 +1460,6 @@ fn unread_releases(sources: &[Source], items: &[Item], table: &str) -> Vec<Strin
             Held::NoRow => found.push(format!(
                 "{file}:{line}: sets v{release}, and the module has no row, so its unit tests set \
                  no release"
-            )),
-            Held::Hooks
-                if release == hook::FIXUPS_SINCE
-                    || release == fixups
-                    || release < rules::EARLIEST
-                    || release > newest => {}
-            Held::Hooks => found.push(format!(
-                "{file}:{line}: sets v{release}, and the module has no row; the hooks may set \
-                 v{fixups}, v{}, a release before v{}, or one after v{newest}",
-                hook::FIXUPS_SINCE,
-                rules::EARLIEST
             )),
             Held::Placement if release <= rules::EARLIEST || release >= placed_newest => {}
             Held::Placement => found.push(format!(
@@ -1555,45 +1562,39 @@ fn a_unit_test_sets_only_a_release_its_code_reads() {
     let items = items_of_sources(&sources_of(&crate_files));
     let mut found = Vec::new();
     for files in &modules {
-        found.extend(unread_releases(&sources_of(files), &items, TABLE));
+        found.extend(unread_releases(
+            &sources_of(files),
+            &items,
+            TABLE,
+            &template(),
+        ));
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// Every release the corpus pins a template tree of, the rules change at, the table names, a
-/// sensor reports by, and the hook refuses fixups from is one of [`template`], no release of the
-/// template known when the check was written drops from it, and the hook and
-/// each sensor have a release before their first.
+/// Every release from the earliest on that the corpus pins a template tree of, the rules change
+/// at, the table names, and a sensor reports by is one of [`template`], no release of the template
+/// known when the check was written drops from it, and each sensor has a release before its first
+/// or reports from the earliest.
 #[test]
 fn the_template_releases_hold_every_release_the_crate_names() {
     let template = template();
     // Each release of the template known when this check was written: none drops from the list.
-    let known = [
-        (0, 11, 0),
-        (0, 11, 1),
-        (0, 12, 0),
-        (0, 12, 1),
-        (0, 12, 2),
-        (0, 12, 3),
-    ];
-    let known = known
-        .into_iter()
-        .chain([(0, 13, 0), (0, 13, 1), (0, 13, 2)]);
-    for (a, b, c) in known {
-        assert!(
-            template.contains(&Version(a, b, c)),
-            "src/gate.blobs names no v{a}.{b}.{c}"
-        );
-    }
+    assert!(
+        template.contains(&Version(0, 14, 2)),
+        "src/gate.blobs names no v0.14.2"
+    );
+    // The corpus pins a tree of each release from the earliest on; the entry of the hook
+    // scenarios, before it, is compared by no check.
     let corpus = include_str!("parity/corpus.toml");
     let mut named: Vec<Version> = corpus
         .lines()
         .filter_map(|line| line.strip_prefix("name = \"nuc-v"))
         .filter_map(|rest| Version::parse(&rest.trim_end_matches('"').replace('-', ".")))
+        .filter(|release| *release >= rules::EARLIEST)
         .collect();
-    assert!(named.len() >= 8, "{named:?}");
+    assert!(!named.is_empty(), "{named:?}");
     named.extend(rules::RELEASES);
-    named.push(hook::FIXUPS_SINCE);
     for sensor in sense::ALL {
         named.push(sensor.since);
         named.extend(sensor.changes);
@@ -1613,9 +1614,36 @@ fn the_template_releases_hold_every_release_the_crate_names() {
         );
     }
     assert_eq!(template.first(), Some(&rules::EARLIEST));
-    assert_eq!(before(Version(0, 13, 0)), Some(Version(0, 12, 3)));
+    assert_eq!(before(Version(0, 15, 0)), Some(rules::EARLIEST));
     assert_eq!(before(rules::EARLIEST), None);
 }
+
+/// The template releases the tests of the check of unit tests give it: v0.14.2, the earliest
+/// release `nuc` decides, and later ones no rule knows yet.
+const SAMPLE_RELEASES: [Version; 10] = [
+    Version(0, 14, 2),
+    Version(0, 15, 0),
+    Version(0, 15, 1),
+    Version(0, 15, 2),
+    Version(0, 15, 3),
+    Version(0, 15, 4),
+    Version(0, 16, 0),
+    Version(0, 16, 1),
+    Version(0, 16, 2),
+    Version(0, 16, 3),
+];
+
+/// A table the tests of the check of unit tests give it, with changes at [`SAMPLE_RELEASES`]: a
+/// row of no change, rows of changes no reason covers, and rows a reason covers in part or whole.
+const SAMPLE_TABLE: &str = "\
+docs/adr-index\ts\tf\t-
+docs/check-lists\ts\tf\tv0.15.3,v0.16.1
+traceability/criteria\ts\t-\tv0.16.0,v0.16.1,v0.16.3\t-\tthe sample reason
+shell/mode\ts\t-\tv0.15.1,v0.16.1,v0.16.2\tv0.15.1,v0.16.2\tthe sample reason
+sense/backlog\ts\t-\tv0.15.2,v0.16.1\t-\tthe sample reason
+sense/plain-rules\ts\t-\tv0.15.0,v0.15.2,v0.16.0,v0.16.1\tv0.15.2,v0.16.1\tthe sample reason
+sense/binding-adrs\ts\t-\tv0.15.2,v0.16.0,v0.16.1\tv0.15.2\tthe sample reason
+";
 
 /// What the check says of a module at `path` whose unit tests are `body`, each line of it a line
 /// of the module from line 4 on, with the other files of the crate `others` at their paths.
@@ -1639,7 +1667,12 @@ fn unread_among(others: &[(&str, &str)], path: &str, body: &str) -> Vec<String> 
         text: &text,
         tests_alone: false,
     });
-    unread_releases(&[source], &items_of_sources(&all), TABLE)
+    unread_releases(
+        &[source],
+        &items_of_sources(&all),
+        SAMPLE_TABLE,
+        &SAMPLE_RELEASES,
+    )
 }
 
 /// What the check says of a module at `path` whose unit tests are `body`.
@@ -1662,32 +1695,32 @@ fn a_rule_whose_row_names_no_release_sets_none_and_the_finding_names_where() {
     assert_eq!(
         unread(
             "src/rules/docs_adr_index.rs",
-            &setting(&["Version(0, 12, 0)"])
+            &setting(&["Version(0, 15, 1)"])
         ),
         [
-            "src/rules/docs_adr_index.rs:5: sets v0.12.0, which the row docs/adr-index does not \
+            "src/rules/docs_adr_index.rs:5: sets v0.15.1, which the row docs/adr-index does not \
              allow; it allows no release"
         ]
     );
 }
 
 /// A rule sets a release its row says the check changed at, the release just before it, which
-/// `release >= X` tells apart, and v0.11.0; each place a test sets a release is read.
+/// `release >= X` tells apart, and v0.14.2; each place a test sets a release is read.
 #[test]
-fn a_rule_sets_a_release_its_row_changed_at_the_one_before_and_v0_11_0() {
-    let rules = "pub const HOST_ADAPTERS: Version = Version(0, 13, 1);\n";
-    let body = "    const ONE_LINE: Version = Version(0, 12, 2);\n\
+fn a_rule_sets_a_release_its_row_changed_at_the_one_before_and_v0_14_2() {
+    let rules = "pub const HOST_ADAPTERS: Version = Version(0, 16, 1);\n";
+    let body = "    const ONE_LINE: Version = Version(0, 15, 3);\n\
                 \x20   fn found(setup: bool, at: Version) {}\n\
                 \x20   let run = |release| check(release);\n\
-                \x20   found(true, Version(0, 13, 1));\n\
+                \x20   found(true, Version(0, 16, 1));\n\
                 \x20   run(Some(ONE_LINE));\n\
-                \x20   tree.release = Some(Version(0, 11, 0));\n\
+                \x20   tree.release = Some(Version(0, 14, 2));\n\
                 \x20   let inputs = Inputs { release: Some(crate::rules::HOST_ADAPTERS), ..x };\n\
-                \x20   for release in [Some(Version(0, 12, 1)), None] {}\n\
-                \x20   for (n, release) in [(1, Some(Version(0, 13, 0)))] {}\n\
+                \x20   for release in [Some(Version(0, 15, 2)), None] {}\n\
+                \x20   for (n, release) in [(1, Some(Version(0, 16, 0)))] {}\n\
                 \x20   fn at(&self, map: HashMap<K, V>, release: Version) {}\n\
-                \x20   tree.at(map, Version(0, 12, 2));\n\
-                \x20   let before = Some(Version(0, 12, 1));\n\
+                \x20   tree.at(map, Version(0, 15, 3));\n\
+                \x20   let before = Some(Version(0, 15, 2));\n\
                 \x20   run(before);\n";
     let path = "src/rules/docs_check_lists.rs";
     let text = format!("fn check() {{}}\n#[cfg(test)]\nmod tests {{\n{body}}}\n");
@@ -1719,33 +1752,33 @@ fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() 
     assert_eq!(
         unread(
             "src/rules/docs_check_lists.rs",
-            &setting(&["Version(0, 12, 0)"])
+            &setting(&["Version(0, 15, 1)"])
         ),
         [
-            "src/rules/docs_check_lists.rs:5: sets v0.12.0, which the row docs/check-lists does \
-             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+            "src/rules/docs_check_lists.rs:5: sets v0.15.1, which the row docs/check-lists does \
+             not allow; it allows v0.14.2, v0.15.2, v0.15.3, v0.16.0, v0.16.1"
         ]
     );
     assert_eq!(
         unread(
             "src/rules/shell_mode.rs",
-            &setting(&["Version(0, 13, 1)", "Version(0, 12, 0)"])
+            &setting(&["Version(0, 16, 1)", "Version(0, 15, 1)"])
         ),
         [
-            "src/rules/shell_mode.rs:6: sets v0.12.0, which the row shell/mode does not allow; it \
-             allows v0.11.0, v0.13.0, v0.13.1"
+            "src/rules/shell_mode.rs:6: sets v0.15.1, which the row shell/mode does not allow; it \
+             allows v0.14.2, v0.16.0, v0.16.1"
         ]
     );
-    // Every change of the row a reason covers: no release is read, v0.11.0 neither.
+    // Every change of the row a reason covers: no release is read, v0.14.2 neither.
     assert_eq!(
         unread(
             "src/rules/traceability_criteria.rs",
-            &setting(&["Version(0, 11, 0)", "Version(0, 13, 0)"])
+            &setting(&["Version(0, 14, 2)", "Version(0, 16, 0)"])
         ),
         [
-            "src/rules/traceability_criteria.rs:5: sets v0.11.0, which the row traceability/criteria does \
+            "src/rules/traceability_criteria.rs:5: sets v0.14.2, which the row traceability/criteria does \
              not allow; it allows no release",
-            "src/rules/traceability_criteria.rs:6: sets v0.13.0, which the row traceability/criteria does \
+            "src/rules/traceability_criteria.rs:6: sets v0.16.0, which the row traceability/criteria does \
              not allow; it allows no release",
         ]
     );
@@ -1754,10 +1787,10 @@ fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() 
 #[test]
 fn a_sensor_is_held_to_its_row_sense_name() {
     let allowed = [
-        "Version(0, 11, 0)",
-        "Version(0, 11, 1)",
-        "Version(0, 12, 3)",
-        "Version(0, 13, 0)",
+        "Version(0, 14, 2)",
+        "Version(0, 15, 0)",
+        "Version(0, 15, 4)",
+        "Version(0, 16, 0)",
     ];
     assert_eq!(
         unread("src/sense/plain_rules.rs", &setting(&allowed)),
@@ -1766,25 +1799,25 @@ fn a_sensor_is_held_to_its_row_sense_name() {
     assert_eq!(
         unread(
             "src/sense/plain_rules.rs",
-            &setting(&["Version(0, 12, 1)", "Version(0, 12, 2)"])
+            &setting(&["Version(0, 15, 2)", "Version(0, 15, 3)"])
         ),
         [
-            "src/sense/plain_rules.rs:5: sets v0.12.1, which the row sense/plain-rules does not \
-             allow; it allows v0.11.0, v0.11.1, v0.12.3, v0.13.0",
-            "src/sense/plain_rules.rs:6: sets v0.12.2, which the row sense/plain-rules does not \
-             allow; it allows v0.11.0, v0.11.1, v0.12.3, v0.13.0",
+            "src/sense/plain_rules.rs:5: sets v0.15.2, which the row sense/plain-rules does not \
+             allow; it allows v0.14.2, v0.15.0, v0.15.4, v0.16.0",
+            "src/sense/plain_rules.rs:6: sets v0.15.3, which the row sense/plain-rules does not \
+             allow; it allows v0.14.2, v0.15.0, v0.15.4, v0.16.0",
         ]
     );
     assert_eq!(
-        unread("src/sense/backlog.rs", &setting(&["Version(0, 11, 0)"])),
+        unread("src/sense/backlog.rs", &setting(&["Version(0, 14, 2)"])),
         [
-            "src/sense/backlog.rs:5: sets v0.11.0, which the row sense/backlog does not allow; it \
+            "src/sense/backlog.rs:5: sets v0.14.2, which the row sense/backlog does not allow; it \
              allows no release"
         ]
     );
     // The tests beside a sensor's module are held to its row, each line of theirs.
-    let main = "pub const DROPS: Version = Version(0, 12, 0);\n#[cfg(test)]\nmod tests;\n";
-    let beside = "const EARLIER: Version = Version(0, 12, 2);\nfn at(release: Version) {}\n\
+    let main = "pub const DROPS: Version = Version(0, 15, 1);\n#[cfg(test)]\nmod tests;\n";
+    let beside = "const EARLIER: Version = Version(0, 15, 3);\nfn at(release: Version) {}\n\
                   #[test]\nfn t() {\n    at(EARLIER);\n    at(super::DROPS);\n}\n";
     let sources = [
         Source {
@@ -1799,66 +1832,37 @@ fn a_sensor_is_held_to_its_row_sense_name() {
         },
     ];
     assert_eq!(
-        unread_releases(&sources, &items_of_sources(&sources), TABLE),
-        [
-            "src/sense/binding_adrs/tests.rs:5: sets v0.12.2, which the row sense/binding-adrs \
-             does not allow; it allows v0.11.0, v0.12.3, v0.13.0, v0.13.1",
-            "src/sense/binding_adrs/tests.rs:6: sets v0.12.0, which the row sense/binding-adrs \
-             does not allow; it allows v0.11.0, v0.12.3, v0.13.0, v0.13.1",
-        ]
-    );
-}
-
-/// The hooks may set `hook::FIXUPS_SINCE`, the release before it, a release before v0.11.0, and
-/// one past every release; any other names the module as one without a row.
-#[test]
-fn the_hooks_set_only_the_releases_the_human_allowed() {
-    let newest = rules::RELEASES.last().unwrap();
-    let past = format!("Version({}, 0, 0)", newest.0 + 1);
-    let allowed = [
-        "FIXUPS_SINCE",
-        "Version(0, 12, 3)",
-        "Version(0, 4, 0)",
-        &past,
-    ];
-    let hook = "pub const FIXUPS_SINCE: Version = Version(0, 13, 0);\n";
-    let body = format!("    use super::FIXUPS_SINCE;\n{}", setting(&allowed));
-    assert_eq!(
-        unread_among(&[("src/hook.rs", hook)], "src/hook.rs", &body),
-        Vec::<String>::new()
-    );
-    assert_eq!(
-        unread(
-            "src/hook.rs",
-            &setting(&["Version(0, 12, 0)", "Version(0, 11, 0)"])
+        unread_releases(
+            &sources,
+            &items_of_sources(&sources),
+            SAMPLE_TABLE,
+            &SAMPLE_RELEASES,
         ),
         [
-            format!(
-                "src/hook.rs:5: sets v0.12.0, and the module has no row; the hooks may set \
-                 v0.12.3, v0.13.0, a release before v0.11.0, or one after v{newest}"
-            ),
-            format!(
-                "src/hook.rs:6: sets v0.11.0, and the module has no row; the hooks may set \
-                 v0.12.3, v0.13.0, a release before v0.11.0, or one after v{newest}"
-            ),
+            "src/sense/binding_adrs/tests.rs:5: sets v0.15.3, which the row sense/binding-adrs \
+             does not allow; it allows v0.14.2, v0.15.4, v0.16.0, v0.16.1",
+            "src/sense/binding_adrs/tests.rs:6: sets v0.15.1, which the row sense/binding-adrs \
+             does not allow; it allows v0.14.2, v0.15.4, v0.16.0, v0.16.1",
         ]
     );
 }
 
 /// The sensors' common module may set each sensor's first release, the one just before it, and
-/// a release before v0.11.0, as its test of their refusal does, through a variable among others.
+/// a release before v0.14.2, as its test of their refusal does, through a variable among others.
 #[test]
 fn the_sensors_module_sets_the_first_releases_and_the_ones_before() {
     let body = "    fn release(sensor: &Sensor, carried: Option<Carried>) {}\n\
-                \x20   release(s, Some(Carried::Release(Version(0, 10, 0))));\n\
-                \x20   release(s, Some(Carried::Release(Version(0, 11, 0))));\n\
-                \x20   let before = Some(Carried::Release(Version(0, 13, 0)));\n\
+                \x20   release(s, Some(Carried::Release(Version(0, 14, 1))));\n\
+                \x20   let before = Some(Carried::Release(Version(0, 14, 2)));\n\
                 \x20   release(s, before);\n\
-                \x20   release(s, Some(Carried::Release(Version(0, 13, 1))));\n\
-                \x20   release(s, Some(Carried::Release(Version(0, 12, 0))));\n";
+                \x20   release(s, Some(Carried::Release(Version(0, 15, 1))));\n";
     let firsts = {
         let mut firsts: Vec<Version> = sense::ALL.iter().map(|s| s.since).collect();
-        firsts.extend(sense::ALL.iter().filter_map(|s| before(s.since)));
+        firsts.extend(
+            sense::ALL
+                .iter()
+                .filter_map(|s| before_in(&SAMPLE_RELEASES, s.since)),
+        );
         firsts.sort();
         firsts.dedup();
         listed(&firsts)
@@ -1866,51 +1870,50 @@ fn the_sensors_module_sets_the_first_releases_and_the_ones_before() {
     assert_eq!(
         unread("src/sense.rs", body),
         [format!(
-            "src/sense.rs:10: sets v0.12.0, and the module has no row; the sensors' module may \
+            "src/sense.rs:8: sets v0.15.1, and the module has no row; the sensors' module may \
              set {firsts}, the first release of a sensor or the one just before it, or a release \
-             before v0.11.0"
+             before v0.14.2"
         )]
     );
 }
 
-/// The placement may set v0.11.0, a release before it, the newest, and one past it, the bounds
+/// The placement may set v0.14.2, a release before it, the newest, and one past it, the bounds
 /// its placements read, through a `Placed` among others; any other names the module.
 #[test]
 fn the_placement_sets_only_the_bounds_it_reads() {
-    let newest = template()
-        .last()
-        .copied()
-        .expect("the blob list names a release");
+    let newest = SAMPLE_RELEASES[SAMPLE_RELEASES.len() - 1];
     let past = format!("Version({}, 0, 0)", newest.0 + 1);
     let newest_set = format!("Version({}, {}, {})", newest.0, newest.1, newest.2);
     let body = format!(
         "    fn decided_as(placed: &Placed) {{}}\n\
-         \x20   decided_as(&Placed::At(Version(0, 11, 0)));\n\
-         \x20   decided_as(&Placed::Before(Version(0, 10, 0)));\n\
+         \x20   decided_as(&Placed::At(Version(0, 14, 2)));\n\
+         \x20   decided_as(&Placed::Before(Version(0, 14, 1)));\n\
          \x20   decided_as(&Placed::At({newest_set}));\n\
          \x20   decided_as(&Placed::At({past}));\n\
-         \x20   decided_as(&Placed::At(Version(0, 12, 0)));\n"
+         \x20   decided_as(&Placed::At(Version(0, 15, 1)));\n"
     );
     assert_eq!(
         unread("src/placement.rs", &body),
         [format!(
-            "src/placement.rs:9: sets v0.12.0, and the module has no row; the placement may set \
-             v0.11.0, a release before it, v{newest}, or one after it"
+            "src/placement.rs:9: sets v0.15.1, and the module has no row; the placement may set \
+             v0.14.2, a release before it, v{newest}, or one after it"
         )]
     );
 }
 
 #[test]
 fn a_rule_of_nuc_s_own_and_a_module_of_no_rule_set_no_release() {
+    // The hooks read no release (API-hook-fixups-v0-14-2), so their module is one of no row.
     for path in [
         "src/rules/checks_declared.rs",
         "src/rules/mod.rs",
         "src/sense/change.rs",
+        "src/hook.rs",
     ] {
         assert_eq!(
-            unread(path, &setting(&["Version(0, 13, 1)"])),
+            unread(path, &setting(&["Version(0, 16, 1)"])),
             [format!(
-                "{path}:5: sets v0.13.1, and the module has no row, so its unit tests set no \
+                "{path}:5: sets v0.16.1, and the module has no row, so its unit tests set no \
                  release"
             )]
         );
@@ -1922,21 +1925,21 @@ fn a_rule_of_nuc_s_own_and_a_module_of_no_rule_set_no_release() {
 /// of a function whose parameter only names `self` in a longer word.
 #[test]
 fn a_version_that_is_no_release_set_is_not_read() {
-    let body = "    // tree.release = Some(Version(0, 12, 0));\n\
+    let body = "    // tree.release = Some(Version(0, 15, 1));\n\
                 \x20   let config = config::read(&toml(\"0.2.2\"), Version(9, 0, 0));\n\
-                \x20   assert_eq!(found(x), Version(0, 12, 0));\n\
-                \x20   let text = \"release: Some(Version(0, 12, 0))\";\n\
-                \x20   tree.minimum = Version(0, 12, 0);\n";
+                \x20   assert_eq!(found(x), Version(0, 15, 1));\n\
+                \x20   let text = \"release: Some(Version(0, 15, 1))\";\n\
+                \x20   tree.minimum = Version(0, 15, 1);\n";
     assert_eq!(
         unread("src/rules/docs_adr_index.rs", body),
         Vec::<String>::new()
     );
     // A parameter named `itself` is no receiver: the function's calls are read.
-    let body = "    fn at(itself: u8, release: Version) {}\n    at(1, Version(0, 12, 0));\n";
+    let body = "    fn at(itself: u8, release: Version) {}\n    at(1, Version(0, 15, 1));\n";
     assert_eq!(
         unread("src/rules/docs_adr_index.rs", body),
         [
-            "src/rules/docs_adr_index.rs:5: sets v0.12.0, which the row docs/adr-index does not \
+            "src/rules/docs_adr_index.rs:5: sets v0.15.1, which the row docs/adr-index does not \
              allow; it allows no release"
         ]
     );
@@ -1950,7 +1953,7 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
     let others = [
         (
             "src/upgrade.rs",
-            "pub const EARLIEST: Version = Version(0, 9, 0);\n",
+            "pub const EARLIEST: Version = Version(0, 14, 0);\n",
         ),
         (
             "src/rules/mod.rs",
@@ -1958,11 +1961,11 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
         ),
         (
             "src/hook.rs",
-            "pub const SINCE: Version = Version(0, 13, 0);\n",
+            "pub const SINCE: Version = Version(0, 16, 0);\n",
         ),
         (
             "src/shell/hook.rs",
-            "pub const SINCE: Version = Version(0, 12, 0);\n",
+            "pub const SINCE: Version = Version(0, 15, 1);\n",
         ),
     ];
     let path = "src/rules/docs_check_lists.rs";
@@ -1977,8 +1980,8 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
     assert_eq!(
         unread_among(&others, path, &used),
         [
-            "src/rules/docs_check_lists.rs:6: sets v0.9.0, which the row docs/check-lists does \
-             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+            "src/rules/docs_check_lists.rs:6: sets v0.14.0, which the row docs/check-lists does \
+             not allow; it allows v0.14.2, v0.15.2, v0.15.3, v0.16.0, v0.16.1"
         ]
     );
     let used = format!(
@@ -1989,8 +1992,8 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
     assert_eq!(
         unread_among(&others, path, &setting(&["crate::shell::hook::SINCE"])),
         [
-            "src/rules/docs_check_lists.rs:5: sets v0.12.0, which the row docs/check-lists does \
-             not allow; it allows v0.11.0, v0.12.1, v0.12.2, v0.13.0, v0.13.1"
+            "src/rules/docs_check_lists.rs:5: sets v0.15.1, which the row docs/check-lists does \
+             not allow; it allows v0.14.2, v0.15.2, v0.15.3, v0.16.0, v0.16.1"
         ]
     );
     assert_eq!(
@@ -2000,11 +2003,11 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
     let two = [
         (
             "src/rules/mod.rs",
-            "pub const X: Version = Version(0, 13, 0);\n",
+            "pub const X: Version = Version(0, 16, 0);\n",
         ),
         (
             "src/rules/a.rs",
-            "pub const X: Version = Version(0, 12, 2);\n",
+            "pub const X: Version = Version(0, 15, 3);\n",
         ),
     ];
     let glob = format!(

@@ -1,12 +1,11 @@
 //! Check 5 of the template's `scripts/check-docs.sh`: every `<CAT>-<slug>` reference in a text file
 //! of the repository names an ADR file that exists in `docs/adr/`, and each rule key of the
 //! script an ADR in force names is one its header lists. The template and the superseded and
-//! rejected ADRs are not read. From v0.13.0 on, a citation of a superseded or rejected ADR outside
-//! `docs/adr/` names on its line, outside a code span, the successor its status names; a file
-//! `.gitattributes` marks `linguist-generated` is exempt. From v0.14.0 on, an identifier no file
-//! matches fails at most once a line too.
+//! rejected ADRs are not read. A citation of a superseded or rejected ADR outside `docs/adr/` names
+//! on its line, outside a code span, the successor its status names; a file `.gitattributes` marks
+//! `linguist-generated` is exempt. An identifier no file matches fails at most once a line too.
 
-use super::{CHECK_TABLES, EARLIEST, Input, Inputs, READABLE_JSON, Rule};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -23,18 +22,16 @@ pub const RULE: Rule = Rule {
               rejected ADRs are not read: they describe a state of the repository that does not \
               exist. Each rule key of scripts/check-docs.sh the Applies to of an ADR in force \
               names is one the script's header lists, an old key included; a tree without the \
-              script has no header to hold it to. From template release v0.13.0 on, a citation of \
-              a superseded or rejected ADR outside docs/adr/ names on its line, outside a code \
+              script has no header to hold it to. A citation of a superseded or rejected ADR outside docs/adr/ names on its line, outside a code \
               span, the successor its status names; a rejected ADR has none, so its citation \
               fails. docs/SPECIFICATION.md is no exception, and only a human lands its change. A \
-              file .gitattributes marks 'linguist-generated' is exempt. From v0.14.0 on, each \
-              identifier fails at most once a line.",
+              file .gitattributes marks 'linguist-generated' is exempt. Each identifier fails at \
+              most once a line.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
         Input::RuleKeys,
         Input::Generated,
-        Input::Release,
     ],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -103,15 +100,13 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let categories = adr::categories(inputs.adr.get("README.md").map(Vec::as_slice));
     let inactive = adr::named_inactive_paths(&inputs.adr);
     let headers = adr::named_headers(&inputs.adr);
-    let successors = inputs.carries_at_least(CHECK_TABLES);
-    let once = inputs.carries_at_least(READABLE_JSON);
     let mut found = Vec::new();
     for (path, text) in &inputs.text_files {
         if path == "docs/adr/template.md" || inactive.contains(path.as_str()) {
             continue;
         }
         // The record keeps its text, and a tool writes a generated file.
-        let held = successors && !path.starts_with("docs/adr/") && !inputs.generated.contains(path);
+        let held = !path.starts_with("docs/adr/") && !inputs.generated.contains(path);
         for (n, raw) in bash::awk_lines(text).into_iter().enumerate() {
             if !adr::holds_reference(raw, &categories) {
                 continue;
@@ -121,12 +116,12 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             } else {
                 raw.to_vec()
             };
-            // Each inactive ADR fails once a line, and from v0.14.0 on each unmatched one.
+            // Each inactive ADR fails once a line, and each unmatched one.
             let mut seen: Vec<String> = Vec::new();
             for reference in adr::named_references(&line, &categories) {
                 let reference = show(reference);
                 if !known.contains(reference.as_str()) {
-                    if once && seen.contains(&reference) {
+                    if seen.contains(&reference) {
                         continue;
                     }
                     seen.push(reference.clone());
@@ -233,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn an_identifier_no_file_matches_fails_once_a_line_from_v0_14_0_on() {
+    fn an_identifier_no_file_matches_fails_once_a_line() {
         use crate::testing::cat_id;
         let (a, b) = (cat_id("SEC", "gone-rule"), cat_id("SEC", "other-rule"));
         let mut inputs = Inputs::default();
@@ -241,21 +236,12 @@ mod tests {
         inputs
             .text_files
             .insert("README.md".to_owned(), text.into_bytes());
-        let lines = |release| {
-            let inputs = Inputs {
-                release: Some(release),
-                ..inputs.clone()
-            };
-            let lines: Vec<Option<usize>> = check(&inputs).into_iter().map(|f| f.line).collect();
-            lines
-        };
-        assert_eq!(lines(CHECK_TABLES), [Some(1), Some(1), Some(1), Some(2)]);
-        assert_eq!(lines(READABLE_JSON), [Some(1), Some(1), Some(2)]);
+        let lines: Vec<Option<usize>> = check(&inputs).into_iter().map(|f| f.line).collect();
+        assert_eq!(lines, [Some(1), Some(1), Some(2)]);
     }
 
     #[test]
-    fn from_v0_13_0_a_citation_of_an_inactive_adr_outside_the_record_names_its_successor() {
-        use crate::config::Version;
+    fn a_citation_of_an_inactive_adr_outside_the_record_names_its_successor() {
         use crate::testing::cat_id;
         let (old, new, no) = (
             cat_id("SEC", "old-rule"),
@@ -296,11 +282,7 @@ mod tests {
             inputs.text_files.insert(path, text.into_bytes());
         }
         inputs.generated.insert("CHANGELOG.md".to_owned());
-        let run = |release: Version| -> Vec<String> {
-            let inputs = Inputs {
-                release: Some(release),
-                ..inputs.clone()
-            };
+        let run = || -> Vec<String> {
             check(&inputs)
                 .into_iter()
                 .map(|f| {
@@ -314,7 +296,6 @@ mod tests {
                 })
                 .collect()
         };
-        assert!(run(Version(0, 12, 3)).is_empty());
         let superseded = |file: &str, n: usize, more: &str| {
             format!(
                 "{file}:{n}: cites '{old}', which is superseded by {new} — cite the successor on \
@@ -322,7 +303,7 @@ mod tests {
             )
         };
         assert_eq!(
-            run(CHECK_TABLES),
+            run(),
             [
                 superseded("README.md", 1, ""),
                 superseded(

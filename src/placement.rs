@@ -1,7 +1,7 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc hook`, `nuc branch`, and
-//! `nuc gate` each ask it and decide no release of their own. It reads no file: the shell reads the
+//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, and `nuc gate`
+//! each ask it and decide no release of their own. It reads no file: the shell reads the
 //! README and hands its text over.
 
 use crate::config::Version;
@@ -117,21 +117,6 @@ pub fn acted_as(placed: &Placed, since: Version) -> Result<Version, Version> {
     }
 }
 
-/// The release a hook decides a tree as (API-releases-from-v0-14-2 §11), and the one
-/// whose runner words what `nuc gate` prints: the one the README names, [`EARLIEST`] for one
-/// before it, and the newest for any other form.
-pub fn decided_as(placed: &Placed) -> Version {
-    match placed {
-        Placed::At(release) => *release,
-        Placed::Before(_) => EARLIEST,
-        Placed::Unreleased
-        | Placed::NoLine
-        | Placed::Unplaceable(_)
-        | Placed::NoReadme
-        | Placed::Unreadable => newest(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,13 +124,8 @@ mod tests {
     const LINE: &str = "- **Template release:** ";
 
     /// Where `nuc check` places a form without and with `docs/template-release`, `nuc sense` and
-    /// `nuc branch` from the earliest release, and a hook.
-    type Placements = (
-        Option<Checked>,
-        Option<Checked>,
-        Result<Version, Version>,
-        Version,
-    );
+    /// `nuc branch` from the earliest release.
+    type Placements = (Option<Checked>, Option<Checked>, Result<Version, Version>);
 
     /// A README whose release line names `value`.
     fn naming(value: &str) -> String {
@@ -158,7 +138,7 @@ mod tests {
         vec![
             of(Some(&naming(&format!("v{EARLIEST}")))),
             of(Some(&naming(&format!("v{past}")))),
-            of(Some(&naming("v0.10.0"))),
+            of(Some(&naming("v0.14.1"))),
             of(Some(&naming("unreleased"))),
             of(Some(&naming("none"))),
             of(Some("# Project\n")),
@@ -176,7 +156,7 @@ mod tests {
             [
                 Placed::At(EARLIEST),
                 Placed::At(past),
-                Placed::Before(Version(0, 10, 0)),
+                Placed::Before(Version(0, 14, 1)),
                 Placed::Unreleased,
                 Placed::NoLine,
                 Placed::NoLine,
@@ -189,8 +169,8 @@ mod tests {
 
     /// Each command places each form as it did before the commands asked this module: `nuc
     /// check` at a release, at `unreleased`, on every release, or nowhere; `nuc sense` and `nuc
-    /// branch` at the release named or the newest, refused before the first; a hook at the
-    /// release named, lifted to the earliest, or the newest.
+    /// branch` at the release named or the newest, refused before the first. A hook places no
+    /// tree.
     /// Verifies: API-releases-from-v0-14-2
     #[test]
     fn each_command_places_each_form() {
@@ -200,48 +180,39 @@ mod tests {
                 Some(Checked::At(EARLIEST)),
                 Some(Checked::At(EARLIEST)),
                 Ok(EARLIEST),
-                EARLIEST,
             ),
-            (
-                Some(Checked::At(past)),
-                Some(Checked::At(past)),
-                Ok(past),
-                past,
-            ),
-            (None, None, Err(Version(0, 10, 0)), EARLIEST),
+            (Some(Checked::At(past)), Some(Checked::At(past)), Ok(past)),
+            (None, None, Err(Version(0, 14, 1))),
             (
                 Some(Checked::Unreleased),
                 Some(Checked::Unreleased),
                 Ok(newest()),
-                newest(),
             ),
-            (None, Some(Checked::OnEveryRelease), Ok(newest()), newest()),
-            (None, Some(Checked::OnEveryRelease), Ok(newest()), newest()),
-            (None, None, Ok(newest()), newest()),
-            (None, None, Ok(newest()), newest()),
+            (None, Some(Checked::OnEveryRelease), Ok(newest())),
+            (None, Some(Checked::OnEveryRelease), Ok(newest())),
+            (None, None, Ok(newest())),
+            (None, None, Ok(newest())),
             (
                 Some(Checked::At(newest())),
                 Some(Checked::At(newest())),
                 Ok(newest()),
-                newest(),
             ),
         ];
-        for (placed, (alone, reported, acted, decided)) in forms().iter().zip(want) {
+        for (placed, (alone, reported, acted)) in forms().iter().zip(want) {
             assert_eq!(checked_as(placed, false).ok(), alone, "{placed:?}");
             assert_eq!(checked_as(placed, true).ok(), reported, "{placed:?}");
             assert_eq!(acted_as(placed, EARLIEST), acted, "{placed:?}");
-            assert_eq!(decided_as(placed), decided, "{placed:?}");
         }
         // A sensor or a subcommand refuses a release before its own first.
-        assert_eq!(acted_as(&Placed::At(EARLIEST), newest()), Err(EARLIEST));
+        assert_eq!(acted_as(&Placed::At(EARLIEST), past), Err(EARLIEST));
         assert_eq!(acted_as(&Placed::Unreleased, past), Ok(newest()));
         // Where neither places the tree, the shell's refusal names why.
         for (placed, why) in [
             (Placed::NoLine, "no Template release line names"),
             (Placed::NoReadme, "not found"),
             (
-                Placed::Before(Version(0, 10, 0)),
-                "v0.10.0 is before v0.11.0",
+                Placed::Before(Version(0, 14, 1)),
+                "v0.14.1 is before v0.14.2",
             ),
             (Placed::Unplaceable("v9x".to_owned()), "names v9x, which"),
         ] {

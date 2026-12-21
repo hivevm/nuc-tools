@@ -13,7 +13,7 @@ use crate::config::Version;
 pub const HOST_LIBRARY: &str = "scripts/lib/host.sh";
 
 /// The blob of each script `nuc gate` runs in-process, and of each library under `scripts/lib/`
-/// such a script sources, at each template release from v0.11.0 to the newest `nuc` knows
+/// such a script sources, at each template release from v0.14.2 to the newest `nuc` knows
 /// (API-gate-forms-v0-14-2 §4):
 /// `<release> <blob> <file> [<library>...]` a line, each named
 /// as in the template's `scripts/`; after the file, the libraries the template's file of that

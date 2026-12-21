@@ -8,9 +8,8 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use crate::config::{self, Version};
+use crate::config;
 use crate::hook::{self, Answer, HookRule};
-use crate::placement::{self, Placed};
 use crate::runner;
 
 use super::tree::Tree;
@@ -227,9 +226,9 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         None => false,
     };
     // Without a work tree, `nuc.toml` turns on no rule that reads the fixups, so none is judged.
-    let (release, judged) = match root.as_deref() {
-        Some(root) => judged(&dir, root, &pushed, &is_on(&on))?,
-        None => (None, Vec::new()),
+    let judged = match root.as_deref() {
+        Some(_) => judged(&dir, &pushed, &is_on(&on))?,
+        None => Vec::new(),
     };
     let state = hook::Push {
         refs: pushed,
@@ -239,7 +238,6 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         check_script: root
             .as_ref()
             .is_some_and(|root| root.join("scripts/check-all.sh").is_file()),
-        release,
         judged,
     };
     let out = hook::pre_push(&state, &is_on(&on));
@@ -258,25 +256,19 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     carry_out(out.answer)
 }
 
-/// The release the hook decides the tree as and the commits of each ref of the push bound for
-/// `main`, where [`hook::reads_fixups`] says so; nothing is read otherwise, the README included
-/// (API-hook-fixups-v0-14-2). The commits are read only where `hook/push-fixups` judges
-/// the push on that release: those the sent object reaches and `origin/main` does not, else
-/// `main`, else all. Not decided where the README cannot be read, where the sent object or the
-/// bound names no commit the repository has, which `nuc` never fetches
-/// (SEC-git-transport-on-users-route), or where git cannot list the commits.
+/// The commits of each ref of the push bound for `main`, where [`hook::reads_fixups`] says so;
+/// nothing is read otherwise, and the README never, since the rule needs no release
+/// (API-hook-fixups-v0-14-2 §6): those the sent object reaches and `origin/main` does not, else
+/// `main`, else all. Not decided where the sent object or the bound names no commit the repository
+/// has, which `nuc` never fetches (SEC-git-transport-on-users-route), or where git cannot list the
+/// commits.
 fn judged(
     dir: &Path,
-    root: &Path,
     pushed: &[hook::PushedRef],
     on: &dyn Fn(&HookRule) -> bool,
-) -> Result<(Option<Version>, Vec<hook::Judged>), String> {
+) -> Result<Vec<hook::Judged>, String> {
     if !hook::reads_fixups(pushed, on) {
-        return Ok((None, Vec::new()));
-    }
-    let release = placement::decided_as(&placed_of(root)?);
-    if !hook::judges_fixups(release, on) {
-        return Ok((Some(release), Vec::new()));
+        return Ok(Vec::new());
     }
     let mut bound = None;
     for (name, short) in hook::BOUNDS {
@@ -321,7 +313,7 @@ fn judged(
             commits,
         });
     }
-    Ok((Some(release), judged))
+    Ok(judged)
 }
 
 /// Not decided where `rev` names no commit the repository has, as `check-fixups.sh` refuses a
@@ -342,15 +334,6 @@ fn commit_of(dir: &Path, rev: &str, sent_to: Option<&str>) -> Result<(), String>
         )),
         Err(e) => Err(format!("{named}: {e} — not decided")),
     }
-}
-
-/// The form of the README of the work tree at `root`, read through the tree. Not decided where the
-/// README cannot be read, as one whose link leads outside the repository, one with a NUL byte, or
-/// an I/O error (API-releases-from-v0-14-2 §11, Q-12).
-fn placed_of(root: &Path) -> Result<Placed, String> {
-    super::placed(root).map_err(|e| {
-        format!("{e} — hook/push-fixups cannot tell the release the tree carries — not decided")
-    })
 }
 
 /// The standard input git hands the hook, which reads no file. A ref name may hold bytes that are
