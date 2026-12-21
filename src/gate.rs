@@ -19,14 +19,18 @@ use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
 use crate::sense;
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-blobs-of-latest-known §8).
-pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
-                         the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
-                         runs at most n checks at once, 1 one after another, by default as many \
-                         as the machine has processors; one run holds a lock in the git \
-                         directory, and another waits for it; NUC_GATE_LOCK=<dir> names another \
-                         place, the user's own choice; a run of scripts/check-all.sh holds a lock \
-                         of its own, and the two do not wait for each other";
+/// The usage of `nuc gate`, with the variables it reads (API-gate-blobs-of-latest-known §8,
+/// API-gate-runs-without-runner §14).
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] | nuc gate \
+                         [--verbose] --ci <target> <base> <head> — --only runs the one check whose \
+                         label is <label>, byte for byte; --ci runs the list for a pull request \
+                         into the branch <target>, from the commit <base> to the commit <head>, \
+                         and every self-test, an empty <target> being no pull request; \
+                         NUC_GATE_JOBS=<n> runs at most n checks at once, 1 one after another, by \
+                         default as many as the machine has processors; one run holds a lock in \
+                         the git directory, and another waits for it; NUC_GATE_LOCK=<dir> names \
+                         another place, the user's own choice; a run of scripts/check-all.sh holds \
+                         a lock of its own, and the two do not wait for each other";
 
 /// The variable that names how many checks `nuc gate` runs at once.
 pub const JOBS: &str = "NUC_GATE_JOBS";
@@ -404,7 +408,9 @@ fn in_process(
 /// argument and its script is the template's of the release compared for the one the README names;
 /// skipped as the self-test of a script a line of the
 /// list runs in-process, or of one another command of `nuc` ports; and as bash otherwise, with
-/// why. `turned_on` is none where `nuc.toml` cannot be read. The template's blobs are those of
+/// why. With `ci`, every self-test runs as bash, whatever tests its script, so that CI still tests
+/// each script in the tree (API-gate-runs-without-runner §14).
+/// `turned_on` is none where `nuc.toml` cannot be read. The template's blobs are those of
 /// `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.
 pub fn plan(
     catalogue: &Catalogue<'_>,
@@ -412,6 +418,7 @@ pub fn plan(
     turned_on: Option<&[String]>,
     placed: &Placed,
     blobs: &Blobs,
+    ci: bool,
 ) -> Vec<Check> {
     let runs = |line: &Line| in_process(catalogue, line, turned_on, placed, blobs);
     let bash = |line: &Line, why: String| How::Bash {
@@ -423,7 +430,7 @@ pub fn plan(
         .map(|line| {
             let script = line.script.as_str();
             let how = runs(line).unwrap_or_else(|why| {
-                let Some(tested) = tested(script) else {
+                let Some(tested) = tested(script).filter(|_| !ci) else {
                     return bash(line, why);
                 };
                 if let Some((_, command)) = PORTED_ELSEWHERE.iter().find(|(s, _)| *s == tested) {
@@ -548,7 +555,7 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
 
 /// What a self-test skipped in changed mode prints, as the runner `echo`es its `skipped_note`
 /// without "; CI runs it", since CI's run of a pull request skips such a self-test too. `nuc gate`
-/// takes no `--ci`, so the note is the one of a run without it.
+/// refuses `--changed` beside `--ci`, so the note is the one of a run without it.
 pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main\n";
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test

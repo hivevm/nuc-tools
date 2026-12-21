@@ -169,7 +169,8 @@ read. `nuc gate` holds each declared check to it whatever
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
-- `nuc gate [--changed] [--verbose] [--only <label>]` runs the list of `scripts/check-all.sh`, its
+- `nuc gate [--changed] [--verbose] [--only <label>]`, or
+  `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
   ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)).
   It runs the
@@ -206,12 +207,24 @@ read. `nuc gate` holds each declared check to it whatever
   run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
   under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
   does ([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md)). The shims run
-  the documentation check so. The findings stand on the
+  the documentation check so. With `--ci <target> <base> <head>` it runs the list for a pull
+  request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
+  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)): each script and each
+  sensor whose line names a range array of the runner gets the values the runner puts there, the
+  base, the base and the head, or all three. Every self-test runs then, as bash, that of a ported
+  script too, and so does the fixups check, whose range is an argument. An empty `<target>`, as on a
+  push, is no pull request: each check runs without a range, and every self-test still runs. A CI
+  job may run `nuc gate --ci` as the gate of a change under these conditions alone
+  ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)), since it executes what the
+  change brings: the job runs a released `nuc`, verified against the checksums of its release, never
+  one built from the change; it holds no secret and no token with write access; and on GitHub it
+  does not run on `pull_request_target`. The findings stand on the
   standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
   stand on the standard error, a sensor by its first line; with `--verbose`, all each check printed,
   byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml`
   cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only` without a
-  label or given twice, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
+  label or given twice, `--ci` without its three values, given twice, or beside `--changed` or
+  `--only`, no `scripts/check-all.sh`, a `run` line it cannot read, a `[[check]]` table
   it cannot read, a declared check with the label of a `run` line, an `--only` label that no check
   or two checks carry, or one while `nuc.toml` cannot be read, which hides the labels it declares,
   or a job count that is no number from 1 up; each before any check runs. A list it cannot read, in
@@ -230,8 +243,8 @@ read. `nuc gate` holds each declared check to it whatever
   stops its scripts as well, and the next run takes over the lock of a run that was killed. A TERM
   sent to `nuc gate` alone, as by `kill <pid>` or `timeout --foreground`, ends it alone; a script it
   left running dies of SIGPIPE at its next write, and a silent one runs on. It is the one command of
-  `nuc` that executes a script of the repository or a declared check, and only on the call of a user
-  or a shim.
+  `nuc` that executes a script of the repository or a declared check, and only on the call of a
+  user, a shim, or a CI job under the conditions above.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit

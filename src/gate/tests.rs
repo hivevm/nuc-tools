@@ -231,7 +231,7 @@ fn plan_of(
     placed: Placed,
     blobs: &Blobs,
 ) -> Result<Vec<Check>, String> {
-    let plan = super::plan(&TEMPLATE, list, turned_on, &placed, blobs);
+    let plan = super::plan(&TEMPLATE, list, turned_on, &placed, blobs, false);
     let first = plan.iter().find_map(|check| match &check.how {
         How::Bash { why, .. } => Some(format!("{}: {why}", check.label)),
         _ => None,
@@ -735,6 +735,7 @@ fn each_sensor_runs_in_process_at_the_earliest_release() {
             None,
             &Placed::At(EARLIEST),
             &kept(EARLIEST),
+            false,
         )
         .remove(0)
         .how;
@@ -962,7 +963,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     let at = Placed::At(EARLIEST);
     let kept = fixups_blobs(EARLIEST, None);
     for turned_on in [Some(&none[..]), Some(&docs[..]), None] {
-        let plan = super::plan(&TEMPLATE, &list, turned_on, &at, &kept);
+        let plan = super::plan(&TEMPLATE, &list, turned_on, &at, &kept, false);
         let hows: Vec<&How> = plan.iter().map(|check| &check.how).collect();
         assert_eq!(hows, [&skipped, &How::Pass(says)]);
         assert!(!plan[1].sensor);
@@ -974,7 +975,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
         "scripts/lib/root.sh",
     ] {
         let blobs = fixups_blobs(EARLIEST, Some(changed));
-        let plan = super::plan(&TEMPLATE, &list, Some(&none), &at, &blobs);
+        let plan = super::plan(&TEMPLATE, &list, Some(&none), &at, &blobs, false);
         bash(&plan, changed);
         bash(&plan, "is not the template's");
     }
@@ -983,7 +984,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
         "scripts/lib/root.sh".to_owned(),
         Err("it is no file".to_owned()),
     );
-    let plan = super::plan(&TEMPLATE, &list, Some(&none), &at, &missing);
+    let plan = super::plan(&TEMPLATE, &list, Some(&none), &at, &missing, false);
     bash(&plan, "has no blob to compare: it is no file");
     for argument in ["main", "feat/x", "--root"] {
         let line = format!(
@@ -991,7 +992,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
              run \"Fixups check\" scripts/check-fixups.sh {argument}\n"
         );
         let argued = read_list(line.as_bytes()).expect("readable");
-        let plan = super::plan(&TEMPLATE, &argued, Some(&none), &at, &kept);
+        let plan = super::plan(&TEMPLATE, &argued, Some(&none), &at, &kept, false);
         bash(&plan, "in-process only without arguments");
     }
     for placed in [
@@ -1000,7 +1001,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
         Placed::Unplaceable(String::new()),
         Placed::Before(Version(0, 14, 1)),
     ] {
-        let plan = super::plan(&TEMPLATE, &list, Some(&none), &placed, &kept);
+        let plan = super::plan(&TEMPLATE, &list, Some(&none), &placed, &kept, false);
         bash(&plan, "places the tree at no template release nuc decides");
     }
 }
@@ -1259,7 +1260,7 @@ fn a_script_is_compared_at_the_latest_release_the_list_names_at_or_before_the_tr
 #[test]
 fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
     let list = read_list(b"run \"S\" scripts/check-shell.sh --x a=b\n").expect("readable");
-    let plan = super::plan(&TEMPLATE, &list, None, &NEWEST, &Blobs::new());
+    let plan = super::plan(&TEMPLATE, &list, None, &NEWEST, &Blobs::new(), false);
     assert_eq!(
         plan[0].how,
         How::Bash {
@@ -1363,7 +1364,7 @@ fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
         Placed::NoReadme,
         Placed::Unplaceable(String::new()),
     ] {
-        let hows: Vec<How> = plan(&TEMPLATE, &list, None, &placed, &kept(newest()))
+        let hows: Vec<How> = plan(&TEMPLATE, &list, None, &placed, &kept(newest()), false)
             .into_iter()
             .map(|check| check.how)
             .collect();
@@ -1375,7 +1376,7 @@ fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
             ],
             "{placed:?}"
         );
-        let plan = super::plan(&TEMPLATE, &list, None, &placed, &older);
+        let plan = super::plan(&TEMPLATE, &list, None, &placed, &older, false);
         assert_eq!(plan[0].how, How::Sense("backlog", vec![]), "{placed:?}");
         assert!(
             matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
@@ -1426,7 +1427,14 @@ fn a_tag_nuc_cannot_place_runs_every_check_as_bash() {
 fn a_host_s_sensor_is_planned_as_a_sensor() {
     let mut host = read_list(b"run \"S\" scripts/sensor-x.sh\n").expect("readable");
     host[0].script = "scripts/host/github/sensor-action-refs.sh".to_owned();
-    let plan = super::plan(&TEMPLATE, &host, None, &Placed::At(newest()), &Blobs::new());
+    let plan = super::plan(
+        &TEMPLATE,
+        &host,
+        None,
+        &Placed::At(newest()),
+        &Blobs::new(),
+        false,
+    );
     assert!(plan[0].sensor);
 }
 

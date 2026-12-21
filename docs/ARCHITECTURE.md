@@ -335,7 +335,9 @@ golden path and the test pattern an agent copies from are named here.
 - **Gate** — `src/gate.rs` decides `nuc gate`
   ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
-  with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
+  with it, and neither calls the gate. `src/runner.rs` reads the runner, its range arrays filled
+  from the `runner::Range` of `--ci`
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)), its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
   `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the lists
   `src/gate.blobs` and `src/gate.host.blobs`, read one after the other by one parser, a

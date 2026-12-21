@@ -241,6 +241,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
 /// Verifies: API-hook-contract-without-nuc, API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -250,6 +251,10 @@ fn the_usage_names_gate_as_gate_names_itself() {
         .and_then(|rest| rest.split(" — ").next())
         .unwrap_or_else(|| panic!("no usage of nuc gate: {gate}"));
     assert!(synopsis.contains("--only <label>"), "{synopsis}");
+    assert!(
+        synopsis.contains("--ci <target> <base> <head>"),
+        "{synopsis}"
+    );
     let usage = stderr(&fixture.nuc(&["no-such-command"]));
     assert!(usage.contains(&format!("| {synopsis} |")), "{usage}");
 }
@@ -10225,8 +10230,6 @@ fn ran_with(fixture: &Fixture, script: &str) -> Option<String> {
 }
 
 /// Removes every canary of the fixture.
-// macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
-#[cfg(all(unix, not(target_os = "macos")))]
 fn clear_canaries(fixture: &Fixture) {
     for name in ran(fixture) {
         std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
@@ -11141,16 +11144,248 @@ fn gate_changed_skips_a_host_self_test_and_shows_a_host_sensor_as_a_sensor() {
     assert!(ran_with(&fixture, &format!("{host}/test-check-a.sh")).is_some());
 }
 
-/// `nuc gate` takes no `--ci`: it is an unknown argument, not decided, and nothing runs.
-/// Verifies: API-gate-blobs-of-latest-known
+/// The five scripts of the template's runner of v0.13.2 whose `run` lines pass a range array,
+/// each with the arguments its stub gets under `--ci main b h`, as its canary holds them, and
+/// without a range.
+const RANGED: [(&str, &str, &str); 5] = [
+    ("scripts/sensor-tests-kept.sh", "1 b", "0"),
+    ("scripts/sensor-binding-adrs.sh", "1 b", "0"),
+    (
+        "scripts/sensor-plain-rules.sh",
+        "2 --require b",
+        "1 --require",
+    ),
+    ("scripts/check-fixups.sh", "3 main b h", "0"),
+    ("scripts/sensor-review-binding.sh", "2 b h", "0"),
+];
+
+/// On the template's runner of v0.13.2, `nuc gate --ci` hands each script run as bash the range its
+/// line's array holds: the base, the base and the head, or the target, the base, and the head.
+/// An empty target is no pull request, whatever the base and the head, and each script gets what
+/// it gets without `--ci`. Every self-test runs as bash, those `nuc gate` leaves to CI without
+/// `--ci` among them. Every script gets the arguments the runner gives it with the same option; the
+/// base names no commit, where the runner runs every self-test as well.
+/// Verifies: API-gate-runs-without-runner
 #[test]
-fn gate_refuses_the_runner_s_ci_option_as_an_unknown_argument() {
-    let fixture = support::gate::runner_tree("gate-ci-refused", "");
-    let output = gate(&fixture, true, &["--ci", "main", "a", "b"]);
+fn gate_ci_hands_each_script_the_range_of_its_array_as_the_runner_does() {
+    let fixture = support::gate::runner_tree("gate-ci-arrays", "");
+    let runner = support::gate::runner_copy("check-all.v0-13-2");
+    let mut scripts: Vec<String> = nuc::runner::read_list(runner.as_bytes())
+        .expect("read")
+        .into_iter()
+        .map(|line| line.script)
+        .collect();
+    scripts.extend(
+        support::gate::GITHUB_HOST
+            .iter()
+            .map(|(script, _)| (*script).to_owned())
+            .filter(|script| !script.ends_with("/sensor-repo-settings.sh")),
+    );
+    for (ranged, args) in [
+        (true, ["--ci", "main", "b", "h"]),
+        (false, ["--ci", "", "", ""]),
+        (false, ["--ci", "", "b", "h"]),
+    ] {
+        clear_canaries(&fixture);
+        let output = gate(&fixture, true, &args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+        let with: Vec<Option<String>> = scripts.iter().map(|s| ran_with(&fixture, s)).collect();
+        for (script, with) in scripts.iter().zip(&with) {
+            let expected = match RANGED.iter().find(|(named, _, _)| named == script) {
+                Some((_, range, _)) if ranged => *range,
+                Some((_, _, none)) => *none,
+                None => "0",
+            };
+            assert_eq!(with.as_deref(), Some(expected), "{args:?}: {script}: {err}");
+        }
+        // macOS ships bash 3.2, below the runner's floor of bash 4.4 (NUC-checks-are-bash §1).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            clear_canaries(&fixture);
+            let (out, exit) = by_the_runner(&fixture, &args);
+            assert_eq!(exit, Some(0), "{args:?}: {out}");
+            let by_runner: Vec<Option<String>> =
+                scripts.iter().map(|s| ran_with(&fixture, s)).collect();
+            assert_eq!(by_runner, with, "{args:?}: {out}");
+        }
+    }
+}
+
+/// A tree of v0.14.2 whose runner holds the template's lines of the range arrays and `line`, its
+/// script the template's, committed on `main`; `nuc gate` without `--ci` finds nothing to report
+/// on `main`, whose merge base with itself is its head.
+fn ranged_tree(name: &str, line: &str) -> Fixture {
+    let fixture = gate_tree(name, "v0.14.2", &[], &[line]);
+    fixture.write(
+        "scripts/check-all.sh",
+        &format!("#!/usr/bin/env bash\n{RANGE_LINES}{line}\n"),
+    );
+    fixture.commit("The range arrays");
+    fixture
+}
+
+/// `nuc gate --ci` hands a sensor in-process the base its line's array holds: the tests-kept
+/// sensor reports a test file deleted since `<base>` as `nuc sense tests-kept <base>` does, where a
+/// run without a range reports none. No bash is on the `PATH`.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_hands_a_sensor_in_process_the_base() {
+    let fixture = ranged_tree(
+        "gate-ci-tests-kept",
+        "run \"Tests-kept sensor\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"",
+    );
+    fixture.write(
+        "tests/gone.rs",
+        "#[test]\nfn gone() {\n    assert!(true);\n}\n",
+    );
+    fixture.commit("A test");
+    let base = full(&fixture, "HEAD");
+    fixture.git(&["rm", "-q", "tests/gone.rs"]);
+    fixture.git(&["commit", "-q", "-m", "No test"]);
+    let head = full(&fixture, "HEAD");
+    let sensed = stdout(&fixture.nuc(&["sense", "tests-kept", &base]));
+    assert!(sensed.contains("tests/gone.rs"), "{sensed}");
+    let output = gate(
+        &fixture,
+        false,
+        &["--ci", "main", &base, &head, "--verbose"],
+    );
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.starts_with(&format!("\n==> Tests-kept sensor (N s)\n{sensed}")),
+        "{err}"
+    );
+    for args in [&["--verbose"][..], &["--verbose", "--ci", "", &base, &head]] {
+        let err = stderr(&gate(&fixture, false, args));
+        assert!(!err.contains("tests/gone.rs"), "{args:?}: {err}");
+    }
+}
+
+/// A required sensor that fails on the range alone fails `nuc gate --ci`, and passes without it.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_fails_a_required_sensor_that_fails_on_the_range_alone() {
+    let fixture = ranged_tree(
+        "gate-ci-required",
+        "run \"Plain rules check\" scripts/sensor-plain-rules.sh --require \"${range_base[@]}\"",
+    );
+    let base = full(&fixture, "HEAD");
+    fixture.write(
+        "docs/adr/FIX-rule-y.md",
+        "# FIX-rule-y: Y\n\n## Decision\n\nWe might do it.\n",
+    );
+    fixture.commit("A soft modal verb");
+    let head = full(&fixture, "HEAD");
+    let output = gate(&fixture, false, &["--ci", "main", &base, &head]);
     let err = stderr(&output);
-    assert_eq!(code(&output), Some(2), "{err}");
-    assert!(err.contains(nuc::gate::USAGE), "{err}");
-    assert_eq!(ran(&fixture), Vec::<String>::new());
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(
+        err.contains("the soft modal verb \"might\" (fails)"),
+        "{err}"
+    );
+    assert!(err.ends_with("FAILED:\n  - Plain rules check\n"), "{err}");
+    let output = gate(&fixture, false, &[]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
+/// Under `--ci` the self-test of a script `nuc gate` runs in-process runs as bash, though the check
+/// itself runs in-process, and so it does with an empty target.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_the_self_test_of_a_ported_script_as_bash() {
+    for args in [["--ci", "main", "HEAD", "HEAD"], ["--ci", "", "", ""]] {
+        let fixture = gate_fixture("gate-ci-self-test", "");
+        let output = gate(&fixture, true, &args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+        assert_eq!(ran(&fixture), ["test-check-docs"], "{args:?}: {err}");
+        assert!(err.contains("nuc check passed"), "{args:?}: {err}");
+        assert!(!err.contains("skipped"), "{args:?}: {err}");
+    }
+}
+
+/// The template's fixups check, which `nuc gate` passes in-process without a range, runs as bash
+/// under `--ci` with a target, whose range is an argument, and passes in-process with an empty one.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_runs_the_fixups_check_as_bash_with_a_target() {
+    let fixture = ranged_tree(
+        "gate-ci-fixups",
+        "run \"Fixups check\" scripts/check-fixups.sh \"${range_fixups[@]}\"",
+    );
+    let output = gate(&fixture, false, &["--ci", "main", "HEAD", "HEAD"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(
+        err.contains(&without_bash(
+            "scripts/check-fixups.sh",
+            "nuc gate passes it in-process only without arguments"
+        )),
+        "{err}"
+    );
+    let output = gate(&fixture, false, &["--ci", "", "", ""]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
+/// `--ci` without its three values, given twice, or beside `--changed` or `--only`, in either
+/// order, is not decided: the usage stands on the standard error, and nothing runs.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed_or_only() {
+    let fixture = support::gate::runner_tree("gate-ci-refused", "");
+    for args in [
+        &["--ci"][..],
+        &["--ci", "main"],
+        &["--ci", "main", "b"],
+        &["--verbose", "--ci", "main", "b"],
+        &["--ci", "main", "b", "h", "x"],
+        &["--ci", "main", "b", "h", "--ci", "main", "b", "h"],
+        &["--ci", "", "", "", "--ci", "", "", ""],
+        &["--ci", "main", "b", "h", "--changed"],
+        &["--changed", "--ci", "main", "b", "h"],
+        &["--changed", "--ci", "", "", ""],
+        &["--ci", "main", "b", "h", "--only", "Fixups check"],
+        &["--only", "Fixups check", "--ci", "main", "b", "h"],
+    ] {
+        let output = gate(&fixture, true, args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.contains(nuc::gate::USAGE), "{args:?}: {err}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{args:?}");
+    }
+    assert!(nuc::gate::USAGE.contains("--ci <target> <base> <head>"));
+}
+
+/// Under `--ci`, a runner whose lines of the range arrays are not the template's is not decided,
+/// and nothing runs, since `nuc gate` cannot tell what each array would hold.
+/// Verifies: API-gate-runs-without-runner
+#[test]
+fn gate_ci_does_not_decide_range_arrays_that_are_not_the_template_s() {
+    let tail = "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n";
+    for (name, from, to) in [
+        (
+            "base",
+            "range_base=(\"${ci[1]}\")",
+            "range_base=(\"${ci[2]}\")",
+        ),
+        ("emptied", "ci=()\n", ""),
+    ] {
+        let lines = RANGE_LINES.replacen(from, to, 1);
+        assert_ne!(lines, RANGE_LINES);
+        let fixture = forms_tree(
+            &format!("gate-ci-differs-{name}"),
+            &format!("#!/usr/bin/env bash\n{lines}{tail}"),
+        );
+        support::gate::arg_stub(&fixture, "scripts/sensor-tests-kept.sh", "", 0);
+        let output = gate(&fixture, true, &["--ci", "main", "b", "h"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{name}: {err}");
+        assert!(err.contains("not decided"), "{name}: {err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{name}");
+    }
 }
 
 /// The copies of the template's runner files under `tests/runners/`, restored, are the blobs of

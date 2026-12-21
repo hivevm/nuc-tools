@@ -23,7 +23,7 @@ fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
         "run \"Kept\" scripts/sensor-tests-kept.sh \"${range_base[@]}\"\n\
          run \"Plain\" scripts/sensor-plain-rules.sh --require \"${range_base[@]}\"\n",
     );
-    let runner = read_runner(text.as_bytes()).expect("read");
+    let runner = read_runner(text.as_bytes(), None).expect("read");
     let args: Vec<&[String]> = runner.lines.iter().map(|l| l.args.as_slice()).collect();
     assert_eq!(args, [&[][..], &["--require".to_owned()][..]]);
     assert_eq!(runner.hosts.len(), 1);
@@ -34,7 +34,7 @@ fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
         all.push('\n');
     }
     assert!(
-        read_runner(all.as_bytes()).is_ok(),
+        read_runner(all.as_bytes(), None).is_ok(),
         "a template line stands anywhere"
     );
     let list = with_hosts(
@@ -50,6 +50,38 @@ fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
     assert_eq!(list[2].number, list[3].number);
 }
 
+// With a range, each word passes what its array holds, at its place among the arguments, an empty
+// value included, and a host script takes none.
+// Verifies: API-gate-runs-without-runner
+#[test]
+fn a_range_fills_each_range_word_at_its_place() {
+    let text = closed(
+        "run \"A\" scripts/a.sh --x \"${range_base[@]}\" y\n\
+         run \"B\" scripts/b.sh \"${range_review[@]}\"\n\
+         run \"C\" scripts/c.sh \"${range_fixups[@]}\"\n",
+    );
+    let range = Range {
+        target: "main",
+        base: "",
+        head: "h h",
+    };
+    let runner = read_runner(text.as_bytes(), Some(&range)).expect("read");
+    let list = with_hosts(runner, &["scripts/host/a/check-x.sh".to_owned()]);
+    let args: Vec<Vec<&str>> = list
+        .iter()
+        .map(|l| l.args.iter().map(String::as_str).collect())
+        .collect();
+    assert_eq!(
+        args,
+        [
+            vec!["--x", "", "y"],
+            vec!["", "h h"],
+            vec!["main", "", "h h"],
+            vec![]
+        ]
+    );
+}
+
 // A range word counts only as a whole word, written exactly so.
 #[test]
 fn a_range_word_counts_only_whole() {
@@ -60,7 +92,7 @@ fn a_range_word_counts_only_whole() {
         "\"${range_other[@]}\"",
     ] {
         let text = closed(&format!("run \"K\" scripts/sensor-tests-kept.sh {word}\n"));
-        let refusal = read_runner(text.as_bytes()).expect_err(word);
+        let refusal = read_runner(text.as_bytes(), None).expect_err(word);
         assert!(refusal.contains("cannot read"), "{word}: {refusal}");
     }
 }
@@ -89,16 +121,16 @@ fn a_line_names_a_closed_name_standing_alone() {
 #[test]
 fn the_names_are_closed_only_with_a_range_word_or_the_loop() {
     let open = "ci=(x)\nhost_scripts() { :; }\nrun \"C\" scripts/c.sh\n";
-    assert!(read_runner(open.as_bytes()).is_ok());
+    assert!(read_runner(open.as_bytes(), None).is_ok());
     let ranged = format!(
         "ci=()\n{}\nhost_scripts() {{ :; }}\nrun \"K\" scripts/k.sh \"${{range_fixups[@]}}\"\n",
         ARRAYS.join("\n")
     );
     assert!(
-        read_runner(ranged.as_bytes()).is_ok(),
+        read_runner(ranged.as_bytes(), None).is_ok(),
         "host names stay open"
     );
-    let refusal = read_runner(format!("{ranged}x=$ci\n").as_bytes()).expect_err("closed");
+    let refusal = read_runner(format!("{ranged}x=$ci\n").as_bytes(), None).expect_err("closed");
     assert!(refusal.contains(":8: 'x=$ci' names 'ci'"), "{refusal}");
 }
 
@@ -187,8 +219,8 @@ fn a_line_a_shell_would_read_otherwise_is_not_decided() {
 // decided: the arrays would be whatever the runner makes them.
 #[test]
 fn a_range_word_without_the_template_s_arrays_is_not_decided() {
-    let refusal =
-        read_runner(b"run \"K\" scripts/k.sh \"${range_base[@]}\"\n").expect_err("not decided");
+    let refusal = read_runner(b"run \"K\" scripts/k.sh \"${range_base[@]}\"\n", None)
+        .expect_err("not decided");
     assert!(
         refusal.starts_with(
             "scripts/check-all.sh:1: the line passes a range array, but the runner lacks the \

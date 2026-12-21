@@ -27,19 +27,23 @@ use crate::config;
 use crate::format::Format;
 use crate::gate::{self, How, Ran, Verdict};
 use crate::placement::{self, Placed};
-use crate::runner::{self, Line, Runner};
+use crate::runner::{self, Line, Range, Runner};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
 
-/// `nuc gate [--changed] [--verbose] [--only <label>]` in the repository `nuc` runs in, the first
-/// two as often as the runner takes them, `--only` once, with its label as the next argument.
+/// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
+/// <base> <head>`, in the repository `nuc` runs in, as [`read_options`] reads them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let Options {
         changed: changed_mode,
         verbose,
         only,
+        ci,
     } = read_options(options)?;
+    // An empty target is no pull request, and each check runs without a range
+    // (API-gate-runs-without-runner §14).
+    let range = ci.as_ref().filter(|range| !range.target.is_empty());
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -51,17 +55,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&here)?;
     let tree = Tree::new(root.clone())?;
-    let runner = tree
-        .read_bytes(&root.join(runner::RUNNER))?
-        .ok_or_else(|| {
-            format!(
-                "{}: not found — nuc gate has no list of checks to run — not decided",
-                runner::RUNNER
-            )
-        })?;
-    let runner =
-        runner::read_runner(&runner).map_err(|why| gate::unread_list(why, &placed(&tree)))?;
-    let list = with_hosts(&tree, runner)?;
+    let list = listed(&tree, range)?;
     let Toml {
         turned_on,
         declared,
@@ -85,6 +79,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         turned_on.as_deref(),
         &placed,
         &blobs(&tree, &list, &placed),
+        ci.is_some(),
     );
     if let Some(label) = only {
         plan.retain(|check| check.label == label);
@@ -142,6 +137,22 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     Ok(if failed { FOUND } else { PASSED })
 }
 
+/// The list of the tree's runner, its range arrays filled from `range`, with the host scripts at
+/// their place. Without a runner it can read, `nuc gate` has no list, which is not decided.
+fn listed(tree: &Tree, range: Option<&Range<'_>>) -> Result<Vec<Line>, String> {
+    let runner = tree
+        .read_bytes(&tree.root.join(runner::RUNNER))?
+        .ok_or_else(|| {
+            format!(
+                "{}: not found — nuc gate has no list of checks to run — not decided",
+                runner::RUNNER
+            )
+        })?;
+    let runner =
+        runner::read_runner(&runner, range).map_err(|why| gate::unread_list(why, &placed(tree)))?;
+    with_hosts(tree, runner)
+}
+
 /// The findings of each check due on the standard output and its line on the standard error, one
 /// check after another, each check's once it and every check before it have ended. A stream that
 /// cannot be written takes them with it, as it would the runner's.
@@ -153,20 +164,25 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--changed`, `--verbose`, and the label of `--only`.
+/// The options of a run: `--changed`, `--verbose`, the label of `--only`, and the three values of
+/// `--ci`.
 struct Options<'a> {
     changed: bool,
     verbose: bool,
     only: Option<&'a str>,
+    ci: Option<Range<'a>>,
 }
 
 /// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
-/// with its label as the next argument; anything else is not decided, with the usage.
+/// with its label as the next argument, `--ci` once with its three values as the next arguments,
+/// whatever they are, and beside neither `--changed` nor `--only`; anything else is not decided,
+/// with the usage.
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut read = Options {
         changed: false,
         verbose: false,
         only: None,
+        ci: None,
     };
     let mut options = options.iter();
     while let Some(option) = options.next() {
@@ -176,8 +192,24 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             "--only" if read.only.is_none() => {
                 read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
             }
+            "--ci" if read.ci.is_none() => {
+                let mut value = || {
+                    options
+                        .next()
+                        .copied()
+                        .ok_or_else(|| gate::USAGE.to_owned())
+                };
+                read.ci = Some(Range {
+                    target: value()?,
+                    base: value()?,
+                    head: value()?,
+                });
+            }
             _ => return Err(gate::USAGE.to_owned()),
         }
+    }
+    if read.ci.is_some() && (read.changed || read.only.is_some()) {
+        return Err(gate::USAGE.to_owned());
     }
     Ok(read)
 }

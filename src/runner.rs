@@ -1,8 +1,9 @@
 //! The reading of the runner by `nuc gate` (API-gate-blobs-of-latest-known §1 to §3): the
 //! `run` lines of `scripts/check-all.sh`, read as the rule `docs/check-lists` reads them, its range
-//! arrays as no argument, and its host loop at its place, each a closed form; and the host scripts
-//! the shell finds under `scripts/host/` put at the loop's place. `nuc gate` plans from the list,
-//! and `nuc hook` reads the labels of its lines (API-hook-contract-without-nuc).
+//! arrays as no argument, or with `--ci` as the range of a pull request
+//! (API-gate-runs-without-runner §14), and its host loop at its place, each a closed form; and the
+//! host scripts the shell finds under `scripts/host/` put at the loop's place. `nuc gate` plans
+//! from the list, and `nuc hook` reads the labels of its lines (API-hook-contract-without-nuc).
 
 use crate::bash;
 use crate::catalogue::{HOST_LIBRARY, host_blobs};
@@ -26,14 +27,36 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b"._-/=:,+@%".contains(&b)
 }
 
-/// The words of a `run` line that pass a range array, each read as no argument, since the runner
-/// fills the arrays only with its `--ci`, which `nuc gate` does not take
-/// (API-gate-blobs-of-latest-known §2).
+/// The words of a `run` line that pass a range array: no argument without `--ci`, as the runner
+/// leaves the arrays empty (API-gate-blobs-of-latest-known §2), and with it those
+/// [`Range::of_word`] gives.
 const RANGE_WORDS: [&str; 3] = [
     r#""${range_base[@]}""#,
     r#""${range_review[@]}""#,
     r#""${range_fixups[@]}""#,
 ];
+
+/// The range of a pull request, as CI hands it over with `--ci`: the branch it goes into and the
+/// commits of its base and its head (API-gate-runs-without-runner §14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Range<'a> {
+    pub target: &'a str,
+    pub base: &'a str,
+    pub head: &'a str,
+}
+
+impl Range<'_> {
+    /// The arguments the word of [`RANGE_WORDS`] at `word` passes, as the third line of [`ARRAYS`]
+    /// fills its array.
+    fn of_word(&self, word: usize) -> Vec<String> {
+        let args = match word {
+            0 => vec![self.base],
+            1 => vec![self.base, self.head],
+            _ => vec![self.target, self.base, self.head],
+        };
+        args.into_iter().map(str::to_owned).collect()
+    }
+}
 
 /// The template's four lines of the range arrays, one after the other, as its runners hold them
 /// (API-gate-blobs-of-latest-known §2).
@@ -131,17 +154,18 @@ pub fn host_library(blob: Result<&str, &str>) -> Result<(), String> {
 }
 
 /// The words after the script of a `run` line, each separated by spaces or tabs, and whether one
-/// was a word of [`RANGE_WORDS`], which passes no argument; none where another word has a byte
-/// that is no plain word byte, which a shell might read otherwise.
-fn plain_words(rest: &[u8]) -> Option<(Vec<String>, bool)> {
+/// was a word of [`RANGE_WORDS`], which passes what `range` gives it, nothing without one; none
+/// where another word has a byte that is no plain word byte, which a shell might read otherwise.
+fn plain_words(rest: &[u8], range: Option<&Range<'_>>) -> Option<(Vec<String>, bool)> {
     let mut words = Vec::new();
     let mut ranged = false;
     for word in rest
         .split(|&b| b == b' ' || b == b'\t')
         .filter(|word| !word.is_empty())
     {
-        if RANGE_WORDS.iter().any(|range| range.as_bytes() == word) {
+        if let Some(array) = RANGE_WORDS.iter().position(|w| w.as_bytes() == word) {
             ranged = true;
+            words.extend(range.map(|range| range.of_word(array)).unwrap_or_default());
         } else if word.iter().all(|&b| is_word_byte(b)) {
             words.push(String::from_utf8_lossy(word).into_owned());
         } else {
@@ -171,18 +195,19 @@ pub struct Hosts {
 /// The `run` lines of the runner's text, as [`read_runner`] reads them, without the host scripts:
 /// the lines whose labels the hooks read (API-hook-contract-without-nuc).
 pub fn read_list(text: &[u8]) -> Result<Vec<Line>, String> {
-    read_runner(text).map(|runner| runner.lines)
+    read_runner(text, None).map(|runner| runner.lines)
 }
 
-/// The runner's text read as a closed set of forms (API-gate-blobs-of-latest-known §1 to §3):
-/// the `run` lines, in their order, as `docs/check-lists` reads them, each line whose first word
-/// is `run`, its label in double quotes, its script under `scripts/`, and plain words or the words
-/// of [`RANGE_WORDS`] as its arguments; and each host loop, by its four lines of [`LOOP`]. A line
-/// the bash would run otherwise than so read is refused, as is one the rule does not read, such as
-/// a last line without its newline, and a runner without any. A runner with a range word or the
-/// loop must hold the template's lines that make the arrays empty and the loop the template's,
-/// and no other line of code that names a closed name. Each refusal is not decided (Q-1).
-pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
+/// The runner's text read as a closed set of forms (API-gate-blobs-of-latest-known §1 to §3): the
+/// `run` lines, in their order, as `docs/check-lists` reads them, each line whose first word is
+/// `run`, its label in double quotes, its script under `scripts/`, and plain words or the words of
+/// [`RANGE_WORDS`] as its arguments, which `range` fills; and each host loop, by its four lines of
+/// [`LOOP`]. A line the bash would run otherwise than so read is refused, as is one the rule does
+/// not read, such as a last line without its newline, and a runner without any. A runner with a
+/// range word or the loop must hold the template's lines that make the arrays empty and the loop
+/// the template's, and no other line of code that names a closed name. Each refusal is not decided
+/// (Q-1).
+pub fn read_runner(text: &[u8], range: Option<&Range<'_>>) -> Result<Runner, String> {
     let terminated = bash::read_lines(text).len();
     let all = bash::awk_lines(text);
     let loops = blocks(&all, &LOOP);
@@ -226,8 +251,8 @@ pub fn read_runner(text: &[u8]) -> Result<Runner, String> {
                 .take_while(|&&b| bash::is_space(b))
                 .all(|&b| b == b' ' || b == b'\t');
             (blank && plain && indented).then_some(())?;
-            let (args, range) = plain_words(rest)?;
-            if range && ranged.is_none() {
+            let (args, has_range) = plain_words(rest, range)?;
+            if has_range && ranged.is_none() {
                 ranged = Some(number);
             }
             Some(Line {
@@ -372,7 +397,8 @@ fn closed_names(all: &[&[u8]], read: &[bool], hosts: bool) -> Result<(), String>
 }
 
 /// The runner, whose line `number` passes a range array, holds the template's lines of the arrays
-/// and its `ci=()` before them, so that the arrays are empty without `--ci`.
+/// and its `ci=()` before them, so that the arrays are empty without `--ci`, and hold with it
+/// what [`Range::of_word`] gives.
 fn emptied(all: &[&[u8]], number: usize) -> Result<(), String> {
     let starts = blocks(all, &ARRAYS);
     let Some(&start) = starts.first() else {
