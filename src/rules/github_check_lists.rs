@@ -316,7 +316,7 @@ mod tests {
     /// A job that runs a script beside the runner, a job that does not call it, and a matrix job
     /// named by its bare name: the messages are those the template's bash of v0.13.1 prints on
     /// the same tree.
-    /// Verifies: API-releases-from-v0-14-2
+    /// Verifies: API-releases-floor-v0-14-2
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let mut tree = Tree::new();
@@ -340,7 +340,7 @@ mod tests {
     /// without jobs stops the rule before the required checks; a matrix of another workflow is
     /// no matrix of the required checks; and a step's script is the longest the pattern takes, of
     /// `scripts/` or of a host's subdirectory.
-    /// Verifies: API-releases-from-v0-14-2
+    /// Verifies: API-releases-floor-v0-14-2
     #[test]
     fn the_runner_s_lines_the_jobs_the_matrix_and_the_script_read_as_the_bash_reads_them() {
         let mut tree = Tree::new();
@@ -386,7 +386,7 @@ mod tests {
     /// entry reads as a job before `jobs:`; a job whose last key is a strategy without a matrix,
     /// then a job whose first line under it is `matrix:`; and steps whose script is no script of
     /// the pattern: no space after `bash`, an empty host, and an empty name.
-    /// Verifies: API-releases-from-v0-14-2
+    /// Verifies: API-releases-floor-v0-14-2
     #[test]
     fn what_stands_before_the_jobs_another_job_s_strategy_and_a_script_of_no_name_pass() {
         let mut tree = Tree::new();
@@ -415,7 +415,7 @@ mod tests {
     /// A step under `jobs:` before the first job runs its script in no job: in a gate it is
     /// `direct` under the empty job, as the bash's awk pass names it, and in a workflow that is
     /// no gate it is held to the runner.
-    /// Verifies: API-releases-from-v0-14-2
+    /// Verifies: API-releases-floor-v0-14-2
     #[test]
     fn a_step_before_the_first_job_is_direct_in_a_gate_and_held_to_the_runner_elsewhere() {
         let mut tree = Tree::new();

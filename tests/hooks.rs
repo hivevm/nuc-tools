@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-and-exits API-hook-checks-without-runner
-//! Verifies: API-releases-from-v0-14-2
+//! Verifies: API-releases-floor-v0-14-2
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -470,7 +470,7 @@ fn carrying(release: &str) -> String {
     format!("# X\n\n- **Template release:** {release}\n")
 }
 
-// A tree of a release before v0.14.2 is decided as v0.14.2 (API-releases-from-v0-14-2
+// A tree of a release before v0.14.2 is decided as v0.14.2 (API-releases-floor-v0-14-2
 // §11): `nuc hook pre-commit` answers 4 on it as on v0.14.2, though the bash hooks of v0.8.1 and
 // earlier ran no documentation check on a commit.
 #[test]
@@ -1956,7 +1956,7 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
     );
 }
 
-/// A release before v0.14.2 is decided as v0.14.2 (API-releases-from-v0-14-2 §11): not
+/// A release before v0.14.2 is decided as v0.14.2 (API-releases-floor-v0-14-2 §11): not
 /// refused, and a push of draft ADRs runs the checks with no notice, as on v0.14.2, though the bash
 /// hooks of v0.8.1 and earlier told where the drafts take their numbers.
 #[test]
@@ -1981,7 +1981,7 @@ fn a_release_before_v0_14_2_is_decided_as_v0_14_2() {
 
 /// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
 /// of v0.14.2, the floor and the newest release, and of none, passes with green checks and says
-/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-from-v0-14-2
+/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-floor-v0-14-2
 /// §11). The harness compared it as the hook scenario push-drafts on the trees of v0.11.x.
 #[test]
 fn a_push_of_drafts_gives_no_notice_on_any_release() {
@@ -2346,7 +2346,7 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
 /// alike, and so do a tree whose README names no release, one without a README, and one whose
 /// README the hook cannot read, since no `hook/` rule reads it.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-floor-v0-14-2
 #[test]
 fn the_rule_refuses_on_every_release_and_without_a_release_line() {
     let readmes = [
@@ -2387,7 +2387,7 @@ fn refuses_the_fixup(fixture: &Fixture) {
 /// A README whose link leads outside the repository, and one the hook may not read, change
 /// nothing: the rule reads no README.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2, Q-12
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-floor-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_changes_nothing() {
@@ -2416,7 +2416,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_changes_nothing() {
 /// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on. Off, it reads
 /// nothing for itself: a README it could not read passes as before.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-14-2
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-floor-v0-14-2
 #[test]
 fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     for (case, toml) in [
@@ -3307,7 +3307,7 @@ fn labelled(name: &str, runner_text: Option<&str>) -> Fixture {
 /// through the reader of `nuc gate`: where it carries `Documentation consistency`, `pre-commit`
 /// answers 4 off `main` and `nuc gate --only` runs that check; where it does not, the hook answers
 /// 0, as for any list it reads.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-without-runner
+/// Verifies: API-hook-checks-without-runner, API-gate-runs-v0-14-lists
 #[test]
 fn the_hook_reads_the_runner_of_v0_13_2_for_the_documentation_check() {
     let runner = support::gate::runner_copy("check-all.v0-13-2");
@@ -3594,7 +3594,7 @@ fn a_recorded_tree_is_pushed_without_a_runner() {
 /// in-process through `--only`, the push runs the list with its self-test left to CI. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a line run as bash would fail.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-without-runner, G-11, Q-4
+/// Verifies: API-hook-checks-without-runner, API-gate-runs-v0-14-lists, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3673,7 +3673,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// `git commit <path>` hands `pre-commit` a temporary index in `GIT_INDEX_FILE`, and `git commit
 /// -a` the index being written; the shim unsets git's variables, so the check, run by `nuc gate`,
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
-/// Verifies: API-hook-checks-without-runner, SEC-gate-may-judge-in-ci
+/// Verifies: API-hook-checks-without-runner, SEC-gate-judges-in-ci
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

@@ -23,6 +23,6 @@ hook.rs merge_sides fs::write
 upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::write fs::set_permissions
 # Makes the directory of the lock of nuc gate and writes the process id of the run that holds
 # it there, in the common git directory, or where NUC_GATE_LOCK names, the user's own choice
-# (SEC-gate-may-judge-in-ci §6); the release removes the process id.
+# (SEC-gate-judges-in-ci §6); the release removes the process id.
 gate.rs Lock::take fs::create_dir_all fs::write
 gate.rs Lock::drop fs::remove_file

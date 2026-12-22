@@ -1,7 +1,7 @@
 # API-releases-from-v0-14-2: A project's `nuc.toml` names the minimum `nuc` and the rules turned on, the template release ships both, each rule checks the tree as the bash check of the release its README names from v0.14.2 on, `nuc` refuses an earlier release, and the hooks run on defaults without it, a `hook/` rule added later off until `nuc.toml` lists it
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-21
+- **Status:** ⚪ superseded by API-releases-floor-v0-14-2
+- **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the format of `nuc.toml`, how `nuc` loads it and the README's `Template release` line, every rule's default state, every rule whose bash check differs between template releases, the earliest release `nuc check`, `nuc sense`, `nuc branch`, and `nuc hook` decide, the trees `tests/parity/corpus.toml` pins for each such release, and how `nuc hook` reads both
 - **Supersedes:** [API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)

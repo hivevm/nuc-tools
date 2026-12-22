@@ -2,7 +2,7 @@
 //! the bash hook of the release does (API-hook-checks-without-runner). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
-//! is decided as v0.14.2 (API-releases-from-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
+//! is decided as v0.14.2 (API-releases-floor-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
 //! Only without a runner does the release the README names decide whether a check runs
 //! ([`Answer::without_runner`], API-hook-checks-without-runner).
 
@@ -21,7 +21,7 @@ pub struct HookRule {
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
-    /// one added later ships off (API-releases-from-v0-14-2 §11).
+    /// one added later ships off (API-releases-floor-v0-14-2 §11).
     pub ports_bash: bool,
 }
 
@@ -142,7 +142,7 @@ pub const PUSH_FIXUPS: HookRule = HookRule {
 };
 
 /// Every hook rule this `nuc` knows; those that port a bash hook are on where the repository has
-/// no `nuc.toml` (API-releases-from-v0-14-2 §11).
+/// no `nuc.toml` (API-releases-floor-v0-14-2 §11).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,

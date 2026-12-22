@@ -17,7 +17,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   ([NUC-releases-are-semver-tags §4](adr/NUC-releases-are-semver-tags.md)).
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
-  ([API-releases-from-v0-14-2](adr/API-releases-from-v0-14-2.md)).
+  ([API-releases-floor-v0-14-2](adr/API-releases-floor-v0-14-2.md)).
 - **check** — A mechanical test of a repository's tree or history that fails a commit, a push, or
   CI on a finding.
 - **sensor** — A mechanical reading of a repository that reports what it counts and fails on

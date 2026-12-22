@@ -1,6 +1,6 @@
 # API-gate-runs-without-runner: `nuc gate` runs the list of `scripts/check-all.sh`, and a list `nuc` carries itself where the template release ships no runner; it takes a pull request's range as `--ci`, runs each check `nuc` ports in-process, and runs every other script of a runner as bash
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-gate-runs-v0-14-lists
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the forms of `scripts/check-all.sh` it reads and its discovery of the scripts under `scripts/host/`, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source or run, which it carries per release, and their check in `scripts/check-parity.sh`, the list of checks it carries for each template release without a runner, its options, the range of a pull request among them, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`

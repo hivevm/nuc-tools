@@ -1,6 +1,6 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
-//! (API-releases-from-v0-14-2), and the checks it declares for `nuc gate`
-//! (API-command-line-and-exits, SEC-gate-may-judge-in-ci).
+//! (API-releases-floor-v0-14-2), and the checks it declares for `nuc gate`
+//! (API-command-line-and-exits, SEC-gate-judges-in-ci).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the two keys
 //! `minimum`, a string `"X.Y.Z"`, and `rules`, an array of strings that may span lines, and after
@@ -56,7 +56,7 @@ pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
 /// names them, and the line of its `[[check]]`. `nuc` refused every program and argument
-/// SEC-gate-may-judge-in-ci §3 and §8 refuse before it returns one.
+/// SEC-gate-judges-in-ci §3 and §8 refuse before it returns one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     pub line: usize,
@@ -74,7 +74,7 @@ impl Declared {
 
 /// Whether the character stands in a word no POSIX shell reads specially: an ASCII letter or
 /// digit, or one of `._-/=:,+@%`. A declared argument holds these alone, and so does a word of a
-/// `run` that matches it (SEC-gate-may-judge-in-ci §8).
+/// `run` that matches it (SEC-gate-judges-in-ci §8).
 pub fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "._-/=:,+@%".contains(c)
 }
@@ -159,7 +159,7 @@ impl fmt::Display for Refusal {
 
 /// The rules of `all` that the configuration in `text` turns on, in the order of `all`, for a `nuc`
 /// of version `running`; a rule not listed stays off. It refuses as [`load`] and then [`known`]
-/// refuse, so no caller turns on less than the file names (API-releases-from-v0-14-2).
+/// refuse, so no caller turns on less than the file names (API-releases-floor-v0-14-2).
 pub fn turned_on<'a, R: Named>(
     text: &str,
     running: Version,
@@ -360,7 +360,7 @@ struct Table {
 }
 
 /// The check a table declares, or why no `nuc` runs it: a key missing, an empty `run`, or a
-/// program or an argument SEC-gate-may-judge-in-ci refuses, the program judged as on
+/// program or an argument SEC-gate-judges-in-ci refuses, the program judged as on
 /// Windows where `windows` says so.
 fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
     let n = table.line;
@@ -394,7 +394,7 @@ fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
 /// so: one that names a path, by a slash, a backslash, or a drive's `:` as in `C:tool.exe`; one
 /// with `=`, which a shell reads as an assignment in a step's `run`; one with a character outside
 /// the plain set; or, on Windows, one with another ending than `.exe`
-/// (SEC-gate-may-judge-in-ci §3, §8). The same file reads alike on every platform but for
+/// (SEC-gate-judges-in-ci §3, §8). The same file reads alike on every platform but for
 /// the ending.
 pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
     if program.contains(['/', '\\', ':']) {
@@ -424,7 +424,7 @@ pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
 
 /// Why a word of a declared check is refused: it is empty, or it holds a character outside the
 /// plain set of [`is_plain`], named: among them each a POSIX shell reads specially, a space, a
-/// tab, and one that is no ASCII (SEC-gate-may-judge-in-ci §8).
+/// tab, and one that is no ASCII (SEC-gate-judges-in-ci §8).
 fn word_refusal(word: &str) -> Option<String> {
     if word.is_empty() {
         return Some("which is empty".to_owned());
@@ -571,7 +571,7 @@ pub fn explanation(id: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// The first rule ID the configuration names that this `nuc` does not know, which `nuc check`
-/// and `nuc hook` refuse alike (API-releases-from-v0-14-2).
+/// and `nuc hook` refuse alike (API-releases-floor-v0-14-2).
 pub fn known(config: &Config) -> Result<(), Refusal> {
     match config.rules.iter().find(|id| explanation(id).is_none()) {
         Some(unknown) => Err(Refusal::UnknownRule(unknown.clone())),

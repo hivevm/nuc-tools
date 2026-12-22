@@ -206,7 +206,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // Where the README places the tree, read once, for every use of it: nowhere without a
     // README, before the earliest release, for a tag nuc cannot place, or for a line that names no
     // release unless the Template release rule fails the run on it, whatever rules are turned on
-    // (API-releases-from-v0-14-2 §5, §9).
+    // (API-releases-floor-v0-14-2 §5, §9).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let reported = selected
         .iter()
@@ -394,7 +394,7 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
-/// it at, the latest it knows at or before the tree's (API-releases-from-v0-14-2 §6, §7); none for
+/// it at, the latest it knows at or before the tree's (API-releases-floor-v0-14-2 §6, §7); none for
 /// `unreleased` and for a README that names no release.
 fn release_for_rules(checked: placement::Checked) -> Option<Version> {
     match checked {

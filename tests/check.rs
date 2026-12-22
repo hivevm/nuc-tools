@@ -1,5 +1,5 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
-//! Verifies: API-releases-from-v0-14-2 OPS-rust-through-the-runner
+//! Verifies: API-releases-floor-v0-14-2 OPS-rust-through-the-runner
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -1060,7 +1060,7 @@ fn github_keys(output: &std::process::Output) -> Vec<String> {
 /// A job that runs a script beside the runner, a job that does not call it, and a job with a
 /// matrix that the required checks name by its bare name: `github/check-lists` reports them as the
 /// template's bash does on the same tree, worded as it words them.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_name() {
     let fixture = github_fixture("github-lists");
@@ -1099,7 +1099,7 @@ fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_na
 /// host's subdirectory the loop does not run, a sensor that runs on instruction among them; a gate
 /// job that runs a host's check beside the runner runs it directly. The keys are those the
 /// template's bash names on the same tree.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn github_check_lists_holds_a_published_script_to_the_runner_and_the_host_loop() {
     let fixture = github_fixture("github-published");
@@ -1151,7 +1151,7 @@ fn github_check_lists_holds_a_published_script_to_the_runner_and_the_host_loop()
 
 /// A tree done with its setup whose `.github/CODEOWNERS` still holds the TODO and no active rule:
 /// `github/template-identity` reports both, as the template's bash does on the same tree.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn github_template_identity_reports_the_code_owners_todo_after_setup() {
     let fixture = github_fixture("github-identity");
@@ -1173,7 +1173,7 @@ fn github_template_identity_reports_the_code_owners_todo_after_setup() {
 /// An issue opener in a workflow of the template while the setup runs is
 /// `github/opens-no-issue`'s, at the line the template's bash names, and `docs/opens-no-issue`
 /// does not report it, while it still reports a script's.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn github_opens_no_issue_takes_the_workflows() {
     let fixture = github_fixture("github-opens");
@@ -1494,7 +1494,7 @@ fn a_hook_the_blob_list_pins_is_no_text_file() {
 /// `docs/adr-refs` fails a citation of a superseded ADR outside the record whose line does not name
 /// the successor outside a code span; a file `.gitattributes` marks `linguist-generated` is
 /// exempt.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
     let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
@@ -1541,7 +1541,7 @@ fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
 /// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
 /// `scripts/host/`: a check without a table is `absent`, one whose self-test names its table only
 /// in a comment `unread`, and one without a self-test `untested`.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn check_tables_holds_the_checks_of_scripts_and_of_a_host() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
@@ -1613,7 +1613,7 @@ fn check_tables_holds_the_checks_of_scripts_and_of_a_host() {
 /// one whose name starts with a `.` too, and not those of a host's directory that is a symbolic
 /// link, which `find` does not follow, where the glob of the host loop lists the one but not the
 /// other; nor those of any host where `scripts/` is a link.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[cfg(unix)]
 #[test]
 fn check_tables_finds_the_hosts_directories_as_find_does() {
@@ -1670,7 +1670,7 @@ fn keys(out: &str) -> Vec<String> {
 
 /// A tree whose CI is one job that runs the runner, as the template's: the workflows are the
 /// GitHub adapter's, and `docs/check-lists` reports nothing for them.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn check_lists_reads_no_workflow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
@@ -1709,7 +1709,7 @@ fn check_lists_reads_no_workflow() {
 /// `docs/check-lists` holds the scripts of a host's subdirectory: one the host loop does not find
 /// by its name is an `orphan` unless its header says it runs on instruction, as a sensor's header
 /// exempts it from the loop.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_host_s_script_the_runner_does_not_find_is_an_orphan() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
@@ -1767,7 +1767,7 @@ fn a_host_s_script_the_runner_does_not_find_is_an_orphan() {
 /// `docs/check-lists` reads the hosts' scripts, and one that links outside the repository, or a
 /// host's directory that does, is not decided (Q-12), where the bash would read what the link
 /// names.
-/// Verifies: API-releases-from-v0-14-2, Q-12
+/// Verifies: API-releases-floor-v0-14-2, Q-12
 #[cfg(unix)]
 #[test]
 fn check_lists_does_not_decide_a_host_script_that_links_outside() {
@@ -1819,7 +1819,7 @@ fn check_lists_does_not_decide_a_host_script_that_links_outside() {
 
 /// The template-finding issue template after the setup is the GitHub adapter's, and
 /// `docs/template-identity` reports nothing for it.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn template_identity_leaves_the_finding_form_to_the_adapter() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -1846,7 +1846,7 @@ fn template_identity_leaves_the_finding_form_to_the_adapter() {
 
 /// While the setup runs, `docs/opens-no-issue` reads no file under `.github/` and no fixture of a
 /// host's subdirectory.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn opens_no_issue_reads_neither_the_adapter_s_files_nor_a_host_s_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/opens-no-issue\"]\n";
@@ -2139,7 +2139,7 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
 
 /// A rule of the record checks every release `nuc` decides alike, by the record named by category
 /// alone.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() {
     // A tree of v0.14.2, the earliest release nuc decides, a later release, and 'unreleased' are
@@ -2166,7 +2166,7 @@ fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() 
 
 /// A tree `nuc` cannot place is not decided under a rule that reads no release: one without a
 /// release line, one whose line names none, and one before v0.14.2.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_tree_nuc_cannot_place_is_refused() {
     let config = "minimum = \"0.0.0\"\nrules = [\"devcontainer/nuc\"]\n";
@@ -2197,7 +2197,7 @@ fn a_tree_nuc_cannot_place_is_refused() {
 /// A README whose line names no release is not decided whichever rules are turned on, a rule of
 /// the record that reads no release among them, unless `docs/template-release` is on and fails the
 /// run on it.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on() {
     for (name, line) in [
@@ -2231,7 +2231,7 @@ fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on()
 /// A README whose line names a tag nuc cannot place, as one past the range of a version, is not
 /// decided whichever rules are turned on, `docs/template-release` alone among them: the rule reads
 /// the tag by its text and does not fail the run on it.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
     let tag = "v99999999999999999999.0.0";
@@ -2258,7 +2258,7 @@ fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
 
 /// A tree of v0.14.1 is not decided whichever rules are turned on, a configuration with no rule
 /// that reads the release among them; the same tree at v0.14.2 is decided.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn a_tree_before_v0_14_2_is_refused_whichever_rules_are_turned_on() {
     for rules in ["docs/adr-supersessions", "docs/template-release"] {
@@ -2287,7 +2287,7 @@ fn a_tree_before_v0_14_2_is_refused_whichever_rules_are_turned_on() {
     }
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_reports_what_every_release_does()
  {
@@ -2319,7 +2319,7 @@ fn without_a_readme_a_rule_that_checks_by_the_release_is_not_decided() {
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn without_a_readme_no_rule_set_is_decided() {
     for rules in ["docs/template-release", "docs/prose-width"] {
@@ -2336,7 +2336,7 @@ fn without_a_readme_no_rule_set_is_decided() {
     }
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citation_moved() {
     let config =
@@ -2648,7 +2648,7 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
     );
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn the_lists_stand_in_the_contributing_guide() {
     let fixture = Fixture::project(
@@ -2691,7 +2691,7 @@ fn the_lists_stand_in_the_contributing_guide() {
     );
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     let fixture = layout("guide-unread", &format!("{LAYOUT_GUIDE}```\n"));
@@ -2711,7 +2711,7 @@ fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
 
 /// On a README without a release line, with the release rule on, `docs/check-lists`, which reads
 /// no release, reports its findings: a runner without a `run` line, and a script it does not run.
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
     let release = "README.md: docs/template-release: no '**Template release:**' line — the Template section names the release of the template this repository carries, or 'unreleased' (NUC-releases-are-semver-tags §4) [docs/template-release:line]";
@@ -2835,7 +2835,7 @@ fn a_record_directory_outside_the_repository_is_not_listed() {
     );
 }
 
-/// Verifies: API-releases-from-v0-14-2
+/// Verifies: API-releases-floor-v0-14-2
 #[test]
 fn the_identity_is_checked_once_the_setup_file_is_gone() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -2875,7 +2875,7 @@ fn an_adr_holding_the_unit_separator_is_not_decided() {
 }
 
 /// A badge of a repository whose name begins with the template's is the project's own.
-/// Verifies: API-releases-from-v0-14-2 G-1
+/// Verifies: API-releases-floor-v0-14-2 G-1
 #[test]
 fn a_derived_badge_named_after_the_template_is_the_project_s_own() {
     let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";
@@ -3131,7 +3131,7 @@ fn citations_are_read_from_the_files_the_bash_reads_them_from() {
 
 /// A marker that ends in a comma, its identifiers continued on the next comment line, fails as
 /// split, before what its line cites.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
+/// Verifies: NUC-decisions-cite-tests, API-releases-floor-v0-14-2
 #[test]
 fn a_marker_split_over_two_lines_fails() {
     for (release, want) in [
@@ -3171,7 +3171,7 @@ fn a_marker_split_over_two_lines_fails() {
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
 /// reading of it counts: on the line after a split marker, where the bash under C.UTF-8 reports
 /// `split`, and on a marker's line.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
+/// Verifies: NUC-decisions-cite-tests, API-releases-floor-v0-14-2
 #[test]
 fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
     for (release, text, want) in [
@@ -3206,7 +3206,7 @@ fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
 
 /// `and` joins the identifiers of a marker, and each counts as cited: the criteria it names are no
 /// pending work, and one that names nothing fails.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-14-2
+/// Verifies: NUC-decisions-cite-tests, API-releases-floor-v0-14-2
 #[test]
 fn and_joins_the_identifiers_of_a_marker() {
     let config =
@@ -3245,7 +3245,7 @@ fn and_joins_the_identifiers_of_a_marker() {
 
 /// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
 /// subdirectory is no sensor.
-/// Verifies: NUC-checks-are-bash, API-releases-from-v0-14-2
+/// Verifies: NUC-checks-are-bash, API-releases-floor-v0-14-2
 #[test]
 fn a_host_s_sensor_needs_its_self_test_beside_it() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
@@ -3284,7 +3284,7 @@ fn a_host_s_sensor_needs_its_self_test_beside_it() {
 
 /// A script of a host's subdirectory tracked without the executable bit fails, and a file under
 /// its `fixtures/` is not held.
-/// Verifies: NUC-checks-are-bash, API-releases-from-v0-14-2
+/// Verifies: NUC-checks-are-bash, API-releases-floor-v0-14-2
 #[test]
 fn shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
