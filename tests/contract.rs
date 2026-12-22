@@ -5865,7 +5865,8 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
 
 /// The ends of `nuc branch` that carry no key: a refusal of the script's, exit 1, and a lost claim,
 /// exit 2, whose line opens with the script's label. A refusal before the subcommand runs exits 2
-/// with a line that opens with `nuc:` and no `branch/` key.
+/// with a line that opens with `nuc:` and no `branch/` key, but a claim outside a git working
+/// tree, which exits 1 with its script's line.
 /// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
 /// Verifies: API-command-line-with-branch §8
 #[test]
@@ -5906,17 +5907,30 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
     assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
     assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
 
+    // Outside a git working tree, claim refuses with exit 1 and its script's line, which asks git
+    // for the working tree before it reads its arguments; the other subcommands, whose scripts
+    // read the repository they stand in, leave it undecided.
     let dir = std::env::temp_dir().join(format!("nuc-branch-no-repo-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the directory is created");
-    let output = support::cleared(&mut std::process::Command::new(support::NUC))
-        .current_dir(&dir)
-        .args(["branch", "claim", "docs/plan/s/01-first.md"])
-        .output()
-        .expect("nuc runs");
+    let outside = |args: &[&str]| {
+        support::cleared(&mut std::process::Command::new(support::NUC))
+            .current_dir(&dir)
+            .args(args)
+            .output()
+            .expect("nuc runs")
+    };
+    let claimed = outside(&["branch", "claim", "docs/plan/s/01-first.md"]);
+    let unnamed = outside(&["branch", "claim"]);
+    let ready = outside(&["branch", "ready"]);
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
-    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
-    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+    for output in [&claimed, &unnamed] {
+        assert_eq!(code(output), Some(1), "{}", stderr(output));
+        assert_eq!(stdout(output), "");
+        assert_eq!(stderr(output), "claim: not inside a git repository\n");
+    }
+    assert_eq!(code(&ready), Some(2), "{}", stderr(&ready));
+    assert!(stderr(&ready).starts_with("nuc: "), "{}", stderr(&ready));
+    assert!(!stderr(&ready).contains("[branch/"), "{}", stderr(&ready));
 }
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the

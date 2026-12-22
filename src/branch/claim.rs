@@ -73,6 +73,15 @@ pub fn run(repo: &mut impl Repo, ticket: &str, remote: Option<&str>) -> Outcome 
     Outcome { lines, end }
 }
 
+/// How the claim ends in a directory that is in no git working tree: the script asks git for the
+/// working tree before it reads its arguments, and stops there with exit 1 and a line of its own.
+pub fn outside() -> Outcome {
+    Outcome {
+        lines: Vec::new(),
+        end: End::Stopped("not inside a git repository".to_owned()),
+    }
+}
+
 /// Whether `path` is a ticket, `docs/plan/<spec>/<NN>-<slug>.md`, its names made of letters,
 /// digits, `.`, `_`, and `-`, as the script's pattern reads it.
 pub fn is_ticket(path: &str) -> bool {

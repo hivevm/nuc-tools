@@ -338,6 +338,14 @@ claim_taken() {
   bp_git "$1/other" push -q origin main:refs/heads/ticket/s/01-first
 }
 
+# A directory in no git working tree, which the claim refuses before it reads its arguments, beside
+# the bare remote each state has. Where a repository around the fixture holds the directory, the
+# state is not built, so that no claim lands there.
+claim_outside() {
+  bp_init "$1/origin.git" --bare && mkdir -p "$1/repo" \
+    && ! git -C "$1/repo" rev-parse --git-dir > /dev/null 2>&1
+}
+
 # No local main to claim from without a remote.
 claim_no_main() {
   claim_repo "$1"

@@ -29,6 +29,12 @@ Clauses the code departs from:
   needs the release"; a hook now reads it on a tree without a runner too.
 - API-gate-runs-without-runner §14: "must run a self-test as bash wherever the runner with `--ci`
   runs it"; the selection follows the runners of v0.14.x, and the runner of v0.13.2 runs more.
+- API-command-line-with-branch §8 and its consequences: "Outside a git working tree, `nuc branch
+  claim` exits 2, where its script exits 1"; the code now exits 1 with the script's line, as the
+  human decided on 2026-12-22, and leaves the clause to the normalization. So do its Decision
+  bullets that name `End::Refused` alone for exit 1, a run that starts only once `nuc.toml` and
+  the README are read, and a directory outside a git working tree among the refusals before the
+  run, exit 2: the claim's core now decides that directory, with `End::Stopped`.
 
 Consolidation candidates:
 
