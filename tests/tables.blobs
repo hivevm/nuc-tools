@@ -4,12 +4,12 @@
 # a host adapter's table as 'host/<host>/fixtures/<file>', its path under the template's scripts/,
 # whose copy is named by <file>.
 
-v0.14.2 ab570885d556130d2ac2d1432d3149d9fe3fa339 check-docs-record.txt
-v0.14.2 1d738de349d0373c92bc348e68c926b05aca0f4d check-shell.txt
-v0.14.2 69ef193b540a46c7b53af27a0dcba5e41dc0203a check-traceability.txt
-v0.14.2 e6299c8ebeecf91e29345a7cc2717f45044317ef check-devcontainer.txt
-v0.14.2 1c518381fe06a936396db2210c0d0cdbeefb73a5 plain-rules.txt
-v0.14.2 969abdd109929106f13a2fa358bd64c34c86754e check-hooks.txt
-v0.14.2 ee57ececcc3d86f3f6389d086d7873cf45b1ba1c check-budget.txt
-v0.14.2 d2b3ee6e99630e3988c7475a9eac7b170cc5fc19 check-boundary.txt
-v0.14.2 beaf904718376c7448fbe2d3ee052b22a6dc75f3 host/github/fixtures/check-github.txt
+v0.14.4 a4b11e6c0abb5d4a52b226e6a9406972de0487ce check-docs-record.txt
+v0.14.4 1d738de349d0373c92bc348e68c926b05aca0f4d check-shell.txt
+v0.14.4 721ac6eb176aa89cfea0426624e96181d8c09a8c check-traceability.txt
+v0.14.4 e6299c8ebeecf91e29345a7cc2717f45044317ef check-devcontainer.txt
+v0.14.4 1c518381fe06a936396db2210c0d0cdbeefb73a5 plain-rules.txt
+v0.14.4 969abdd109929106f13a2fa358bd64c34c86754e check-hooks.txt
+v0.14.4 ee57ececcc3d86f3f6389d086d7873cf45b1ba1c check-budget.txt
+v0.14.4 d2b3ee6e99630e3988c7475a9eac7b170cc5fc19 check-boundary.txt
+v0.14.4 beaf904718376c7448fbe2d3ee052b22a6dc75f3 host/github/fixtures/check-github.txt

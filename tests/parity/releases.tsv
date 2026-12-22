@@ -35,7 +35,7 @@ docs/adr-supersessions	scripts/check-docs.sh	check_adr_supersessions	-
 docs/base-blobs	scripts/check-docs.sh	check_base_blobs	-
 docs/links	scripts/check-docs.sh	check_relative_links,anchor_resolves,scan_markdown,extract_heading_slugs	-
 docs/section-refs	scripts/check-docs.sh	check_section_refs,scan_markdown	-
-docs/adr-refs	scripts/check-docs.sh	check_adr_refs	-
+docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.14.4
 docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets,scan_markdown	-
 docs/check-lists	scripts/check-docs.sh	check_check_lists	-
 docs/check-tables	scripts/check-docs.sh	check_check_tables	-
@@ -46,7 +46,7 @@ docs/template-identity	scripts/check-docs.sh	check_template_identity	-
 docs/prose-width	scripts/check-docs.sh	check_prose_width,scan_markdown	-
 docs/template-release	scripts/check-docs.sh	check_template_release	-
 traceability/criteria	scripts/check-traceability.sh	-	-
-traceability/citations	scripts/check-traceability.sh	-	-
+traceability/citations	scripts/check-traceability.sh	-	v0.14.4
 traceability/coverage	scripts/check-traceability.sh	-	-
 traceability/sensor-tests	scripts/check-traceability.sh	-	-
 shell/mode	scripts/check-shell.sh	-	-

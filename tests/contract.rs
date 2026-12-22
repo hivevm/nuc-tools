@@ -1096,11 +1096,12 @@ fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
     let shown = rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
     assert!(
-        shown.contains(
+        shown.contains(&format!(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
-             template's library of release v0.14.2, the one nuc compares a tree of v99.0.0 at, by \
-             its blob"
-        ),
+             template's library of release v{}, the one nuc compares a tree of v99.0.0 at, by \
+             its blob",
+            nuc::placement::newest()
+        )),
         "{shown}"
     );
 }
@@ -10681,10 +10682,17 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
             let err = stderr(&output);
             assert_eq!(code(&output), Some(1), "{release}{argument}: {err}");
             // With `main`, the argument is the first reason, as for the template's script.
+            // A tree of v0.14.2 is compared at it, one of `unreleased` at the newest release.
+            let at = if release == "unreleased" {
+                nuc::placement::newest().to_string()
+            } else {
+                release.trim_start_matches('v').to_owned()
+            };
             let why = if argument.is_empty() {
-                "scripts/check-fixups.sh is not the template's script of release v0.14.2, by its \
-                 blob"
-                    .to_owned()
+                format!(
+                    "scripts/check-fixups.sh is not the template's script of release v{at}, by its \
+                     blob"
+                )
             } else {
                 FIXUPS_BY_BASH.to_owned()
             };

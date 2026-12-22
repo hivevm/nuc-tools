@@ -248,7 +248,7 @@ run.
   a `run` line, an `--only` label that no check or two checks carry, or one while `nuc.toml` cannot
   be read, which hides the labels it declares, or a job count that is no number from 1 up; each
   before any check runs. A list it cannot read, in a tree whose README names a template release
-  newer than any this `nuc` knows, after v0.14.2, names that release and where to update `nuc`, and
+  newer than any this `nuc` knows, after v0.14.4, names that release and where to update `nuc`, and
   so does the refusal of such a tree without a runner. Where `nuc.toml` cannot be read otherwise,
   one check under the label `The checks nuc.toml declares` fails in place of the checks it declares.
   It runs as many
