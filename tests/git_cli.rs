@@ -642,6 +642,25 @@ mod stand_in {
         checkout
     }
 
+    /// A diverged branch on a tree that says `unreleased`, its head a hand-off commit: from
+    /// v0.14.4, `nuc branch ready` asks git whether that commit is empty, a diff too.
+    fn handed(name: &str) -> crate::support::branch::Diverged {
+        let handed = crate::support::branch::Diverged::new(
+            name,
+            "# Fixture\n\n- **Template release:** unreleased\n",
+            false,
+        );
+        let message = format!(
+            "docs(handoff): the work\n\n- Measures: checks 1 s | review rounds 1 | repeats 0 | \
+             tokens -\n\nReviewed-tree: {}",
+            stdout(&handed.checkout.git(&["rev-parse", "HEAD^{tree}"])).trim()
+        );
+        handed
+            .checkout
+            .git(&["commit", "-q", "--allow-empty", "-m", &message]);
+        handed
+    }
+
     /// Every call of `nuc branch ready`, `nuc branch drop`, `nuc branch claim`, and `nuc check`
     /// carries each neutralized key, `protocol.allow=never` among them; only the fetches and the
     /// push of `nuc branch` allow a transport, the scheme of the remote's URL alone, `file` for a
@@ -664,10 +683,12 @@ mod stand_in {
         diverged
             .checkout
             .git(&["config", "hook.canary.command", "touch canary"]);
+        let handed = handed("stand-in-ready-v0-14-4");
         let claimable = claimable("stand-in-claim");
         for (fixture, args) in [
             (&merged.checkout, &["check"][..]),
             (&diverged.checkout, &["branch", "ready"]),
+            (&handed.checkout, &["branch", "ready"]),
             (&merged.checkout, &["branch", "drop"]),
             (
                 &claimable,
@@ -725,7 +746,13 @@ mod stand_in {
         let commands: Vec<Option<&str>> = allowing.iter().map(|call| command_of(call).0).collect();
         assert_eq!(
             commands,
-            [Some("fetch"), Some("fetch"), Some("fetch"), Some("push")],
+            [
+                Some("fetch"),
+                Some("fetch"),
+                Some("fetch"),
+                Some("fetch"),
+                Some("push")
+            ],
             "the calls that allow a transport: {allowing:?}"
         );
         for fetch in allowing {

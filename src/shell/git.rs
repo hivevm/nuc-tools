@@ -1444,10 +1444,16 @@ fn diff_args<'a>(config: &[&'a str], command: Diff, args: &[&'a str]) -> Vec<&'a
 
 /// The standard output of the diff `command` with `args` on `repo` as bytes, under the
 /// configuration keys of `config`, or why it could not be had. Every diff, `diff-tree`, `log -p`,
-/// and `log -G` of nuc starts here, so that each carries the guards
+/// and `log -G` of nuc starts here or at [`diff_status`], so that each carries the guards
 /// (SEC-repository-commands-neutralized-in-submodules).
 pub fn diff(repo: &Path, config: &[&str], command: Diff, args: &[&str]) -> Result<Vec<u8>, String> {
     run_bytes(repo, &diff_args(config, command, args))
+}
+
+/// The exit code of the diff `command` with `args` on `repo`, as `--quiet` answers whether there is
+/// a difference, with the guards of [`diff`]; or why git could not be run or was ended by a signal.
+pub fn diff_status(repo: &Path, command: Diff, args: &[&str]) -> Result<i32, String> {
+    status_and_output(repo, &diff_args(&[], command, args)).map(|(code, _)| code)
 }
 
 /// The standard output of git for `args` on `repo` as bytes, the input written to its standard

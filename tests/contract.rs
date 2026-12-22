@@ -7050,6 +7050,7 @@ fn branch_ready_names_the_host_s_step() {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let diverged =
             support::branch::Diverged::new(&format!("branch-ready-step-{release}"), &readme, false);
+        hand_off(&diverged.checkout);
         let output = diverged.checkout.nuc(&["branch", "ready"]);
         assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
         assert_eq!(
@@ -7059,6 +7060,99 @@ fn branch_ready_names_the_host_s_step() {
              (CONTRIBUTING.md, Integration branches, step 5), then git push -u origin feat/work, \
              then mark the pull request ready for review on the host.\n",
             "{release}"
+        );
+    }
+}
+
+/// The empty hand-off commit at the head of the checkout, its Measures line in the form of
+/// review/handoff.md, which the readiness script asks for from v0.14.4.
+fn hand_off(checkout: &Fixture) {
+    let rev = |rev: &str| {
+        String::from_utf8(checkout.git(&["rev-parse", rev]).stdout)
+            .expect("UTF-8")
+            .trim()
+            .to_owned()
+    };
+    let message = format!(
+        "docs(handoff): the work\n\n## Proof\n\n- Measures: checks 12 s | review rounds 2 | \
+         repeats 1 | tokens -\n\nReviewed-tree: {}\nReviewed-base: {}",
+        rev("HEAD^{tree}"),
+        rev("HEAD~1")
+    );
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+}
+
+/// From v0.14.4, on a tree that says `unreleased`, a branch whose head is no hand-off commit is
+/// refused and stays where it was; with the hand-off, the rebase keeps it at the head even where
+/// the clone sets `rebase.backend=apply`, whose rebase stops at an empty commit.
+/// Verifies: API-branch-commands-keep-remote-hooks
+#[test]
+fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend() {
+    let readme = "# Fixture\n\n- **Template release:** unreleased\n";
+    let diverged = support::branch::Diverged::new("branch-ready-hand-off-v0-14-4", readme, false);
+    let checkout = &diverged.checkout;
+    let head = diverged.head();
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(
+            "ready-for-main: refused — the head of the branch is no hand-off commit; append it as \
+             review/after-review.md says (NUC-main-only-via-pr §8)"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(diverged.head(), head, "HEAD moved");
+    hand_off(checkout);
+    checkout.git(&["config", "rebase.backend", "apply"]);
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let subject = checkout.git(&["log", "-1", "--format=%s", "HEAD"]).stdout;
+    assert_eq!(subject, b"docs(handoff): the work\n");
+    let origin = checkout.git(&["rev-parse", "origin/main"]).stdout;
+    assert_eq!(checkout.git(&["rev-parse", "HEAD~2"]).stdout, origin);
+}
+
+/// From v0.14.4, a hand-off commit that changes a path is no hand-off, as the script's
+/// `git diff --quiet HEAD~1 HEAD` says, even where the repository names a textconv driver and an
+/// external diff trusted for its exit, either of which would answer that nothing differs: `nuc`
+/// runs neither, and the branch stays where it was.
+/// Verifies: SEC-repository-commands-neutralized-in-submodules
+#[test]
+fn branch_ready_from_v0_14_4_refuses_a_hand_off_with_a_diff_and_runs_no_diff_driver() {
+    let readme = "# Fixture\n\n- **Template release:** unreleased\n";
+    let diverged = support::branch::Diverged::new("branch-ready-hand-off-diff", readme, false);
+    let checkout = &diverged.checkout;
+    let tree = support::stdout(&checkout.git(&["rev-parse", "HEAD^{tree}"]));
+    checkout.write("notes.txt", "a change in the hand-off\n");
+    checkout.git(&["add", "notes.txt"]);
+    let message = format!(
+        "docs(handoff): the work\n\n- Measures: checks 12 s | review rounds 1 | repeats 0 | \
+         tokens -\n\nReviewed-tree: {}",
+        tree.trim()
+    );
+    checkout.git(&["commit", "-q", "-m", &message]);
+    checkout.write(".git/info/attributes", "* diff=x\n");
+    for (key, value) in [
+        ("diff.x.textconv", "touch textconv-ran; true"),
+        ("diff.external", "touch external-ran; true"),
+        ("diff.trustExitCode", "true"),
+    ] {
+        checkout.git(&["config", key, value]);
+    }
+    let head = diverged.head();
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("the head of the branch is no hand-off commit"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(diverged.head(), head, "HEAD moved");
+    for canary in ["textconv-ran", "external-ran"] {
+        assert!(
+            !checkout.root().join(canary).exists(),
+            "the repository's diff driver ran: {canary}"
         );
     }
 }

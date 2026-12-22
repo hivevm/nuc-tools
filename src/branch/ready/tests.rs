@@ -3,6 +3,7 @@
 //! Verifies: SEC-branch-merges-through-own-driver
 
 use super::*;
+use crate::config::Version;
 
 /// The repository as the fake answers it, and the steps the core took, in order.
 struct Fake {
@@ -26,8 +27,22 @@ struct Fake {
     signer: Option<&'static str>,
     rebases: bool,
     upstream: Option<bool>,
+    release: Version,
+    reviewed: bool,
+    empty_head: bool,
+    message: String,
+    merge_backend: Option<bool>,
     steps: Vec<String>,
 }
+
+/// The message of a hand-off whose Measures line is the one given.
+fn hand_off(measures: &str) -> String {
+    format!("docs(handoff): the work\n\n## Proof\n{measures}\n\nReviewed-tree: abc\n")
+}
+
+/// The Measures line of the readiness script's self-test, in form.
+const MEASURES: &str =
+    "- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens 1200 + 34000 cached";
 
 impl Default for Fake {
     /// A branch never pushed, one commit on it, and origin's main moved on meanwhile.
@@ -53,6 +68,11 @@ impl Default for Fake {
             signer: None,
             rebases: true,
             upstream: None,
+            release: HAND_OFF,
+            reviewed: true,
+            empty_head: true,
+            message: hand_off(MEASURES),
+            merge_backend: None,
             steps: Vec::new(),
         }
     }
@@ -131,15 +151,26 @@ impl Repo for Fake {
         self.steps.push("fetch".to_owned());
         Ok(self.fetches)
     }
-    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
+    fn reviewed(&mut self) -> Result<bool, Refusal> {
+        Ok(self.reviewed)
+    }
+    fn empty_head(&mut self) -> Result<bool, Refusal> {
+        Ok(self.empty_head)
+    }
+    fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
+        Ok(self.message.clone().into_bytes())
+    }
+    fn rebase(&mut self, onto: &str, merge_backend: bool) -> Result<bool, Refusal> {
         self.steps.push(format!("rebase {onto}"));
+        self.merge_backend = Some(merge_backend);
         Ok(self.rebases)
     }
 }
 
 /// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
 fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let outcome = run(&mut fake);
+    let release = fake.release;
+    let outcome = run(&mut fake, release);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -447,4 +478,126 @@ fn a_branch_that_needs_no_rebase_asks_no_driver_filter_or_signer() {
         ..Fake::default()
     });
     assert!(matches!(outcome, Ok(Outcome { end: End::Done, .. })));
+}
+
+/// The form of the hand-off's Measures line, as the script of v0.14.4 refuses or passes it.
+const FORM_LINE: &str =
+    "- Measures: checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached";
+
+// The self-test of v0.14.4: a hand-off in form succeeds, 'tokens -' and 0 rounds with 0 repeats
+// among them; up to v0.14.3 a branch without a hand-off is ready, and the rebase runs on the
+// backend the clone sets.
+#[test]
+fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_rebase_runs_on_the_merge_backend() {
+    for measures in [
+        MEASURES,
+        "- Measures: checks 12 s | review rounds 2 | repeats 0 | tokens -",
+        "- Measures: checks 3 s | review rounds 0 | repeats 0 | tokens 10 + 0 cached",
+        "- Measures: checks 3 s | review rounds 2 | repeats 1 | tokens -\r",
+    ] {
+        let mut fake = Fake {
+            message: hand_off(measures),
+            ..Fake::default()
+        };
+        let outcome = run(&mut fake, HAND_OFF);
+        assert_eq!(outcome.end, End::Done, "{measures:?}");
+        assert_eq!(fake.merge_backend, Some(true), "{measures:?}");
+    }
+    let mut fake = Fake {
+        reviewed: false,
+        empty_head: false,
+        message: "more\n".to_owned(),
+        ..Fake::default()
+    };
+    assert_eq!(run(&mut fake, crate::rules::EARLIEST).end, End::Done);
+    assert_eq!(fake.merge_backend, Some(false));
+}
+
+// The self-test of v0.14.4: a commit after the hand-off refuses, a hand-off with a diff refuses,
+// and a refused head moves nothing.
+#[test]
+fn from_v0_14_4_a_head_that_is_no_hand_off_is_refused_before_the_rebase() {
+    let refusal = "the head of the branch is no hand-off commit; append it as \
+                   review/after-review.md says (NUC-main-only-via-pr §8)";
+    for (reviewed, empty_head) in [(false, true), (true, false), (false, false)] {
+        let (outcome, steps) = ready(Fake {
+            reviewed,
+            empty_head,
+            ..Fake::default()
+        });
+        assert_eq!(outcome, Ok(refused(refusal)), "{reviewed} {empty_head}");
+        assert_eq!(steps, ["fetch"]);
+    }
+}
+
+// The self-test of v0.14.4: each hand-off it refuses, with what its refusal says, and the branch
+// stays where it was; and a figure read as decimal.
+#[test]
+fn from_v0_14_4_a_measures_line_out_of_form_is_refused_before_the_rebase() {
+    let breaks = |line: &str| {
+        format!(
+            "the hand-off's '{line}' breaks the form '{FORM_LINE}', or 'tokens -' \
+             (review/handoff.md; NUC-main-only-via-pr §8)"
+        )
+    };
+    let lines = |n: usize| {
+        format!(
+            "the hand-off carries {n} Measures: lines, not one: '{FORM_LINE}' \
+             (review/handoff.md; NUC-main-only-via-pr §8)"
+        )
+    };
+    let two = "- Measures: checks 1 s | review rounds 1 | repeats 0 | tokens -\n\
+               - Measures: checks 1 s | review rounds 1 | repeats 0 | tokens -";
+    let cases: Vec<(&str, String)> = vec![
+        (
+            "- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens tokens 1200 + 34000 \
+             cached",
+            breaks(
+                "- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens tokens 1200 + \
+                 34000 cached",
+            ),
+        ),
+        (
+            "- Measures: checks 12 s | review rounds 2 | repeats 2 | tokens -",
+            "the hand-off names 2 repeats of 2 rounds of review; the first round is no repeat \
+             (review/after-review.md)"
+                .to_owned(),
+        ),
+        (
+            "- Measures: checks 12 s | review rounds 2 | tokens -",
+            breaks("- Measures: checks 12 s | review rounds 2 | tokens -"),
+        ),
+        (
+            "- Measures: checks 12 s | review rounds - | repeats 0 | tokens -",
+            breaks("- Measures: checks 12 s | review rounds - | repeats 0 | tokens -"),
+        ),
+        (
+            "- Measures: review rounds 2 | repeats 1 | tokens -",
+            breaks("- Measures: review rounds 2 | repeats 1 | tokens -"),
+        ),
+        (
+            "- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens - | spare",
+            breaks("- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens - | spare"),
+        ),
+        (
+            "* Measures: checks 12 s | review rounds 2 | repeats 1 | tokens -",
+            breaks("* Measures: checks 12 s | review rounds 2 | repeats 1 | tokens -"),
+        ),
+        ("- Checks: passed", lines(0)),
+        (two, lines(2)),
+        (
+            "- Measures: checks 12 s | review rounds 9 | repeats 010 | tokens -",
+            "the hand-off names 010 repeats of 9 rounds of review; the first round is no repeat \
+             (review/after-review.md)"
+                .to_owned(),
+        ),
+    ];
+    for (measures, refusal) in cases {
+        let (outcome, steps) = ready(Fake {
+            message: hand_off(measures),
+            ..Fake::default()
+        });
+        assert_eq!(outcome, Ok(refused(&refusal)), "{measures:?}");
+        assert_eq!(steps, ["fetch"], "{measures:?}");
+    }
 }
