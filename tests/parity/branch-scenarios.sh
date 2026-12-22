@@ -17,14 +17,16 @@ bp_git() {
 
 # bp_init <dir> [--bare] — an empty repository on main that starts no maintenance, neither after a
 # commit nor after a push into it: it runs on in the background, and the lock it takes away fails a
-# copy of the fixture. The setting stands in the repository, since git hands a remote no '-c'.
+# copy of the fixture. The settings stand in the repository, although the harness exports them for
+# every git it starts: nuc's own git clears them, and so does git for the repository it pushes into.
 bp_init() {
-  git init -q "${@:2}" -b main "$1" && git -C "$1" config maintenance.auto false
+  git init -q "${@:2}" -b main "$1" && git -C "$1" config maintenance.auto false \
+    && git -C "$1" config gc.auto 0
 }
 
 # bp_clone <origin> <dir> — a clone that starts no maintenance either.
 bp_clone() {
-  git clone -q -c maintenance.auto=false "$1" "$2"
+  git clone -q -c maintenance.auto=false -c gc.auto=0 "$1" "$2"
 }
 
 # bp_commit <dir> <path> <message> — one commit that writes the path.
@@ -334,6 +336,14 @@ claim_taken() {
   claim_repo "$1"
   bp_clone "$1/origin.git" "$1/other"
   bp_git "$1/other" push -q origin main:refs/heads/ticket/s/01-first
+}
+
+# A directory in no git working tree, which the claim refuses before it reads its arguments, beside
+# the bare remote each state has. Where a repository around the fixture holds the directory, the
+# state is not built, so that no claim lands there.
+claim_outside() {
+  bp_init "$1/origin.git" --bare && mkdir -p "$1/repo" \
+    && ! git -C "$1/repo" rev-parse --git-dir > /dev/null 2>&1
 }
 
 # No local main to claim from without a remote.

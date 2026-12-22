@@ -4,7 +4,10 @@
 use super::*;
 use crate::catalogue::TEMPLATE;
 use crate::gate::{self, ported};
-use crate::hook::{Answer, Commit, HookRule, Push, pre_commit, pre_merge_commit, pre_push};
+use crate::hook::{
+    Answer, Commit, HookRule, Push, PushedRef, Runnerless, pre_commit, pre_merge_commit, pre_push,
+    runnerless,
+};
 use crate::host::{file_name, is_self_test};
 use crate::placement::newest;
 use crate::rules;
@@ -460,24 +463,46 @@ fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
         release: RELEASE,
         entries: &[],
     }];
-    let bare = |merging| {
-        Commit {
-            branch: Some("topic".to_owned()),
-            merging,
-            ..Commit::default()
-        }
-        .with_every_check()
+    let bare = |merging| Commit {
+        branch: Some("topic".to_owned()),
+        merging,
+        ..Commit::default()
     };
-    let push = Push {
-        check_script: true,
+    // Each hook passes the bare state, so it is decided again with every check: one path for all.
+    fn checks<D: std::fmt::Debug>(decided: Runnerless<D>) -> D {
+        match decided {
+            Runnerless::Checks(decided) => decided,
+            Runnerless::Stands(decided) => panic!("a pass stands: {decided:?}"),
+        }
+    }
+    let answers = [
+        checks(runnerless(&bare(false), |state| pre_commit(state, &all))),
+        checks(runnerless(&bare(true), |state| pre_commit(state, &all))),
+        checks(runnerless(&bare(true), |state| {
+            pre_merge_commit(state, &all)
+        })),
+        checks(runnerless(&Push::default(), |state| pre_push(state, &all))).answer,
+    ];
+    // A refusal stands as with a runner, and is not decided again.
+    let on_main = Commit {
+        branch: Some("main".to_owned()),
+        ..Commit::default()
+    };
+    assert!(matches!(
+        runnerless(&on_main, |state| pre_commit(state, &all)),
+        Runnerless::Stands(Answer::Refuse(_))
+    ));
+    let to_main = Push {
+        refs: vec![PushedRef {
+            local_object: Some("a".repeat(40)),
+            remote_ref: "refs/heads/main".to_owned(),
+        }],
         ..Push::default()
     };
-    let answers = [
-        pre_commit(&bare(false), &all),
-        pre_commit(&bare(true), &all),
-        pre_merge_commit(&bare(true), &all),
-        pre_push(&push, &all).answer,
-    ];
+    assert!(matches!(
+        runnerless(&to_main, |state| pre_push(state, &all)),
+        Runnerless::Stands(decided) if matches!(decided.answer, Answer::Refuse(_))
+    ));
     assert_eq!(
         answers,
         [

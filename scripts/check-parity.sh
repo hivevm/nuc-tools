@@ -233,6 +233,19 @@ source "$LIB/git.sh"
 # this repository; they are not the harness's (scripts/lib/selftest.sh does the same).
 # shellcheck disable=SC2046 # one variable name per word
 unset $(git rev-parse --local-env-vars)
+# Every git the harness and the bash it compares start runs without git's background work: a
+# maintenance or a gc that a fetch or a commit starts runs on in the background and rewrites what a
+# copy or the next fetch reads. The unset above drops a GIT_CONFIG_COUNT the caller set, with the
+# settings it counts, as scripts/lib/selftest.sh says. Each side runs under 'env -i' with GIT_ENV,
+# which carries the settings, and a trace git writes for the self-test. Two kinds of git do not
+# read them: nuc's own, which clears these variables, and the git a push starts in the repository
+# it pushes into, for which git clears them. A fixture in which either runs sets maintenance.auto
+# and gc.auto in its repository as well. scripts/test-check-parity.sh reads this block, from its
+# first line to the export, as the harness's.
+GIT_ENV=(GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=maintenance.auto GIT_CONFIG_VALUE_0=false
+  GIT_CONFIG_KEY_1=gc.auto GIT_CONFIG_VALUE_1=0)
+[[ -z "${GIT_TRACE2:-}" ]] || GIT_ENV+=("GIT_TRACE2=$GIT_TRACE2")
+export "${GIT_ENV[@]}"
 
 die() { echo "Parity check: $1" >&2; exit 2; }
 
@@ -725,9 +738,9 @@ stop_jobs() {
 # A run stopped stops its comparisons and what they started.
 trap 'stop_jobs; rm -rf "$work"' EXIT
 # cgit <dir> <argument>... — git on a repository of the harness's own. No maintenance starts after a
-# fetch: it runs on in the background and can rewrite the shallow file, which can fail the next
-# fetch.
-cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c maintenance.auto=false -C "$@"; }
+# fetch (GIT_ENV, above): it would run on in the background and could rewrite the shallow file,
+# which can fail the next fetch.
+cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$@"; }
 
 # --take-ups: the replay of the take-ups alone (API-upgrade-from-v0-14-2).
 if ((take_ups_only)); then
@@ -805,7 +818,7 @@ run_pair() {
       echo "Parity check: $label — the tree has no $script" >&2
       return 1
     fi
-    (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
+    (cd "$dir" && env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
     rc=$?
     # Each script that fails names a finding: the joined output cannot tell which one failed.
     if ((rc)) && ! grep -q '^  - ' "$out.script"; then
@@ -820,7 +833,7 @@ run_pair() {
   # of check-docs.sh are, and each fails only with one.
   for script in "$HOOKS_CHECK" "$DEVCONTAINER_CHECK" "$BUDGET_CHECK" "$BOUNDARY_CHECK" "$GITHUB_CHECK"; do
     [[ -f "$dir/$script" ]] || continue
-    (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
+    (cd "$dir" && env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$script") > "$out.script" 2>&1
     rc=$?
     if ((rc)) && ! grep -q '^  - ' "$out.script"; then
       echo "Parity check: $label — bash: $script exited $rc without a finding" >&2
@@ -834,14 +847,14 @@ run_pair() {
   # ShellCheck's among it, and its exit, which a rule nuc leaves to the bash sets too, are not
   # compared (ARCH-rules-git-gate-runs-bash).
   if [[ -f "$dir/$SHELL_CHECK" ]] && grep -qE '\[shell/mode:exec\]' "$dir/$SHELL_CHECK"; then
-    (cd "$dir" && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
+    (cd "$dir" && env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" bash "$SHELL_CHECK") > "$out.script" 2>&1
     if grep -E "$SHELL_FINDING_RE" "$out.script" | sed 's/^/  - /' >> "$out.bash"; then
       ((bash_rc)) || bash_rc=1
     fi
   fi
   # The bash output is whole: a variant may be measured against it.
   : > "$out.whole"
-  env -i PATH="$PATH" HOME="$HOME" "${CI_ENV[@]}" "$nuc" check --repo "$dir" > "$out.nuc" 2> "$out.nuc.err"
+  env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" "${CI_ENV[@]}" "$nuc" check --repo "$dir" > "$out.nuc" 2> "$out.nuc.err"
   nuc_rc=$?
   compare "$label" "$out.bash" "$bash_rc" "$out.nuc" "$nuc_rc"
   rc=$?

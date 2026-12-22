@@ -144,11 +144,11 @@ sensor_pair() {
   else
     root_args=("${args[@]}" "$dir")
   fi
-  (cd "$dir" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C GH=nuc-parity-no-host bash "$script" \
+  (cd "$dir" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C GH=nuc-parity-no-host bash "$script" \
     "${root_args[@]}") \
     > "$8.sb" 2> /dev/null < /dev/null
   brc=$?
-  (cd "$dir" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$sensor" --repo "$dir" \
+  (cd "$dir" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$sensor" --repo "$dir" \
     "${args[@]}") > "$8.sn" 2> "$8.sn.err" < /dev/null
   nrc=$?
   sensor_compare "$label" "$sensor" "${6:--}" "$8.sb" "$brc" "$8.sn" "$nrc"
@@ -176,7 +176,7 @@ own_scripts_newest() {
 sensor_refused() {
   local nuc="$1" rc
   [[ "$nuc" == */* && "$nuc" != /* ]] && nuc="$PWD/$nuc"
-  (cd "$4" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$3" --repo "$PWD") \
+  (cd "$4" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$3" --repo "$PWD") \
     > "$5.sn" 2> "$5.sn.err" < /dev/null
   rc=$?
   ((rc == 2)) && [[ ! -s "$5.sn" ]] && grep -qF "[sense/$3:blob]" "$5.sn.err" && return 0

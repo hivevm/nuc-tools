@@ -202,7 +202,7 @@ hp_run() {
     && git -C "$dir" config merge.adr-index.driver "$hooks/merge-adr-index %O %A %B %S %X %Y"
   local -a args
   eval "args=(${hs_args[s]})"
-  (cd "$dir" && env -i PATH="$hp_bin:$PATH" HOME="$HOME" LC_ALL=C \
+  (cd "$dir" && env -i "${GIT_ENV[@]}" PATH="$hp_bin:$PATH" HOME="$HOME" LC_ALL=C \
     git -c user.name=t -c user.email=t@example.invalid "${args[@]}") > "$dir.out" 2>&1
   rc=$?
   echo "$rc" > "$dir.rc"

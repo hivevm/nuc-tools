@@ -227,7 +227,7 @@ gate_labels() {
       && "${lines[i + 2]-}" == "${GATE_LOOP[2]}" && "${lines[i + 3]-}" == "${GATE_LOOP[3]}" ]]; then
       err="$(mktemp)" || return 1
       # shellcheck disable=SC2016 # the script is the shell's of its own
-      mapfile -t hosts < <(env -i PATH="$PATH" LC_ALL=C bash -c 'source "$1" && host_scripts "$2"' \
+      mapfile -t hosts < <(env -i "${GIT_ENV[@]}" PATH="$PATH" LC_ALL=C bash -c 'source "$1" && host_scripts "$2"' \
         _ "$dir/lib/host.sh" "$dir/.." 2> "$err"; echo "$?")
       reason="$(head -n 1 "$err")"
       rm -f "$err"
@@ -376,7 +376,9 @@ gate_fixture() {
   printf '%s\n' "$config" > "$repo/nuc.toml"
   git init -q -b main "$repo" || return 1
   # A maintenance runs on in the background, and the lock it takes away fails a scenario's copy.
-  git -C "$repo" config maintenance.auto false || return 1
+  # The harness turns it off for every git it starts (GIT_ENV); nuc's own git clears those
+  # settings, so the repository holds them too.
+  git -C "$repo" config maintenance.auto false && git -C "$repo" config gc.auto 0 || return 1
   git -C "$tree" ls-files --error-unmatch nuc.toml > /dev/null 2>&1 || echo '/nuc.toml' >> "$repo/.git/info/exclude"
   gp_git "$repo" add -A && gp_git "$repo" commit -q -m "The fixture of the gate scenarios"
 }
@@ -412,7 +414,7 @@ gate_scenario() {
       option=(--ci "${gt_options[i]#--ci }" "$base_commit" "$head_commit") ;;
     *) option=("${gt_options[i]}") ;;
   esac
-  env_both=(PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}")
+  env_both=("${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}")
   (cd "$repo" && exec env -i "${env_both[@]}" CHECK_ALL_JOBS=1 CHECK_ALL_LOCK="$dir/runner.lock" \
     bash scripts/check-all.sh "${option[@]}") > "$dir/runner.out" 2>&1 < /dev/null
   rrc=$?

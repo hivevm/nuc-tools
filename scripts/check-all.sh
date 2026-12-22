@@ -316,6 +316,8 @@ run "Documentation self-test" scripts/test-check-docs.sh
 run "Documentation consistency" scripts/check-docs.sh
 run "Comment width self-test" scripts/test-check-comment-width.sh
 run "Comment width" scripts/check-comment-width.sh
+run "Wait-on-substitution self-test" scripts/test-check-wait-on-substitution.sh
+run "Wait-on-substitution" scripts/check-wait-on-substitution.sh
 run "Accepted ADR text self-test" scripts/test-check-adr-text.sh
 run "Accepted ADR text" scripts/check-adr-text.sh "${range_base[@]}"
 run "Budget check self-test" scripts/test-check-budget.sh

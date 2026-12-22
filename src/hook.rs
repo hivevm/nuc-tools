@@ -224,17 +224,77 @@ pub struct Commit {
     pub docs_listed: bool,
 }
 
-impl Commit {
-    /// The state of a tree without a runner that has a `nuc.toml`: `nuc gate` may run each check
-    /// from a list of its own, whatever scripts lie there. [`Answer::without_runner`] then decides
-    /// by the README.
-    pub fn with_every_check(self) -> Self {
+/// A state a hook decides on, which can stand for a tree without a runner that has a `nuc.toml`.
+pub trait EveryCheck {
+    /// The state with every check script there: `nuc gate` may run each check from a list of its
+    /// own, whatever scripts lie in the tree. [`Answer::without_runner`] then decides by the
+    /// README.
+    fn with_every_check(&self) -> Self;
+}
+
+impl EveryCheck for Commit {
+    fn with_every_check(&self) -> Self {
         Self {
             check_script: true,
             docs_script: true,
             docs_listed: true,
-            ..self
+            ..self.clone()
         }
+    }
+}
+
+/// What a hook decides, by its answer.
+pub trait Decision {
+    /// The answer to the shim.
+    fn answer(&self) -> &Answer;
+    /// The decision with `answer` in place of its own.
+    fn with_answer(self, answer: Answer) -> Self;
+}
+
+impl Decision for Answer {
+    fn answer(&self) -> &Answer {
+        self
+    }
+
+    fn with_answer(self, answer: Answer) -> Self {
+        answer
+    }
+}
+
+impl Decision for PushAnswer {
+    fn answer(&self) -> &Answer {
+        &self.answer
+    }
+
+    fn with_answer(self, answer: Answer) -> Self {
+        Self { answer, ..self }
+    }
+}
+
+/// How a hook decides on a tree without a runner that has a `nuc.toml`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Runnerless<D> {
+    /// The decision on the state as it is, which does not pass: it stands as with a runner, a
+    /// runner that is no file and cannot be read among them.
+    Stands(D),
+    /// The decision on the state with every check, where the state as it is passes: a check it
+    /// runs is the one [`Answer::without_runner`] decides by the README.
+    Checks(D),
+}
+
+/// The decision of a hook on a tree without a runner that has a `nuc.toml`, the one path of all
+/// three hooks: only a pass may turn into a check (API-hook-checks-without-runner). The shell hands
+/// it the state as the tree is, whose check script is missing, so that a decision that stands runs
+/// no check the README would have to decide.
+pub fn runnerless<S: EveryCheck, D: Decision>(
+    state: &S,
+    decide: impl Fn(&S) -> D,
+) -> Runnerless<D> {
+    let decided = decide(state);
+    if *decided.answer() == Answer::Pass {
+        Runnerless::Checks(decide(&state.with_every_check()))
+    } else {
+        Runnerless::Stands(decided)
     }
 }
 
@@ -377,8 +437,8 @@ pub struct Push {
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
     pub recorded: bool,
-    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it, or one
-    /// with a `nuc.toml` and no runner, where `nuc gate` may run a list of its own.
+    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it;
+    /// [`EveryCheck`] sets it on a tree without a runner.
     pub check_script: bool,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.
@@ -430,6 +490,15 @@ fn pushes_to_main(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
 /// it is not, nothing is read for the rule.
 pub fn reads_fixups(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
     on(&PUSH_FIXUPS) && !pushes_to_main(refs, on) && refs.iter().any(bound_for_main)
+}
+
+impl EveryCheck for Push {
+    fn with_every_check(&self) -> Self {
+        Self {
+            check_script: true,
+            ..self.clone()
+        }
+    }
 }
 
 /// What `pre-push` answers, and the notices it writes before, which decide nothing.

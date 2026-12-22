@@ -498,21 +498,48 @@ printf '#!/bin/sh\ndir="$4"\nshift 4\nexec bash "%s/bt-tree/scripts/drop-merged-
   "$work" > "$work/bt-nuc-bash"
 printf '#!/bin/sh\nexit 0\n' > "$work/bt-nuc-idle"
 chmod +x "$work/bt-nuc-bash" "$work/bt-nuc-idle"
+# unmaintained <trace directory> — whether no git that wrote its trace into the directory, through
+# GIT_TRACE2, one file a process, ran as a maintenance or a gc. Each that did is named by the
+# repository it ran in, which is its scenario's. A directory without a trace fails, so that a run
+# that traced nothing does not pass.
+# shellcheck disable=SC2317,SC2329 # run through check
+unmaintained() {
+  local f name where found=0
+  compgen -G "$1/*" > /dev/null || { echo "no git wrote a trace into $1" >&2; return 1; }
+  for f in "$1"/*; do
+    name="$(grep -m1 -oE ' cmd_name (maintenance|gc)( |$)' "$f")" || continue
+    name="${name# cmd_name }"
+    where="$(grep -m1 -E '^[^ ]+ [^ ]+ +worktree ' "$f" | sed -E 's/.* worktree //')"
+    echo "a git ${name% } ran in ${where:-a bare repository}" >&2
+    found=1
+  done
+  ((!found))
+}
+# traced <trace directory> <command>... — the command, each git it starts tracing into the
+# directory.
+# shellcheck disable=SC2317,SC2329,SC2030 # run through expect, the trace the subshell's alone
+traced() { (mkdir -p "$1" && export GIT_TRACE2="$1" && shift && "$@"); }
+
 # shellcheck disable=SC2317,SC2329 # run through expect
 branch_runs() { PARITY_BRANCH_TABLE="$work/bt-table.tsv" bash "$HARNESS" --branch-scenarios "$@"; }
 expect pass "a subcommand that leaves the state its script leaves passes" "" \
-  branch_runs "$work/bt-nuc-bash" "$work/bt-tree"
+  traced "$work/branch-runs.trace2" branch_runs "$work/bt-nuc-bash" "$work/bt-tree"
+check "no comparison of a branch subcommand starts a maintenance" \
+  unmaintained "$work/branch-runs.trace2"
 expect fail "a subcommand that leaves another state is a difference" "branch drop, state drop_merged — the state differs" \
   branch_runs "$work/bt-nuc-idle" "$work/bt-tree"
 out="$(branch_runs "$work/bt-nuc-bash" "$work/bt-tree" 2>&1)"
 check "the scenarios run on the tree that has the script" grep -qF "3 run(s), the same state" <<< "$out"
+
 # No state starts a maintenance: it runs on in the background, and the lock it takes away while the
 # fixture is copied fails the copy. The trace shows the commits and the pushes, so that a state that
 # was not built does not pass.
 bt_trace="$work/branch.trace"
+mkdir -p "$work/branch.trace2"
 # shellcheck disable=SC2317,SC2329 # run through check
 bt_build() (
-  export GIT_TRACE="$bt_trace" BRANCH_RELEASE=v0.14.2 BRANCH_TREE="$ROOT"
+  # shellcheck disable=SC2031 # this subshell's own trace
+  export GIT_TRACE="$bt_trace" GIT_TRACE2="$work/branch.trace2" BRANCH_RELEASE=v0.14.2 BRANCH_TREE="$ROOT"
   # shellcheck source=/dev/null # the scenarios of the repository
   source "$ROOT/tests/parity/branch-scenarios.sh"
   while IFS= read -r state; do
@@ -527,9 +554,7 @@ check "every state of the branch subcommands is built" bt_build
 check "the trace of the states shows their commits" grep -q "built-in: git commit" "$bt_trace"
 check "the trace of the states shows what a push runs in its remote" \
   grep -qE "git[ -]receive-pack" "$bt_trace"
-# shellcheck disable=SC2317,SC2329 # run through check
-bt_unmaintained() { ! grep -E "built-in: git (maintenance|gc) " "$bt_trace" | head -n 3 | grep . >&2; }
-check "no state of the branch subcommands starts a maintenance" bt_unmaintained
+check "no state of the branch subcommands starts a maintenance" unmaintained "$work/branch.trace2"
 
 out="$(branch_runs "$work/bt-nuc-bash" "$work" 2>&1)"
 check "a tree without the script runs none" grep -qF "0 run(s)" <<< "$out"
@@ -665,6 +690,10 @@ scenarios_run() {
   shift 3
   (
     eval "$(sed -n '/^release_of() {/,/^}/p' "$HARNESS")"
+    # The settings of git the harness hands each side, and a trace where the case asks for one.
+    # shellcheck disable=SC2016 # the pattern's '$' is the harness's text
+    eval "$(sed -n '/^GIT_ENV=(/,/^export "\${GIT_ENV/p' "$HARNESS")"
+    ((${#GIT_ENV[@]} > 1)) || { echo "the harness's GIT_ENV block was not read" >&2; exit 2; }
     # shellcheck source=/dev/null # the library, read as the harness reads it
     source "$ROOT/scripts/lib/sensor-parity.sh"
     # The library's own names of its tables, set after it read the defaults.
@@ -679,7 +708,9 @@ scenarios_run() {
 # Two rows that differ on the old tree, and one whose fixture cannot be built, on both trees.
 printf 'x\tst_slow\t-\nx\tst_broken\t-\nx\tst_built\t-\n' > "$work/st-scen-mixed.tsv"
 scenarios_run mixed-1 1 "$work/st-scen-mixed.tsv" "$work/st-old" "$work/st-newest"
-scenarios_run mixed-8 8 "$work/st-scen-mixed.tsv" "$work/st-old" "$work/st-newest"
+traced "$work/sensor.trace2" \
+  scenarios_run mixed-8 8 "$work/st-scen-mixed.tsv" "$work/st-old" "$work/st-newest"
+check "no sensor scenario starts a maintenance" unmaintained "$work/sensor.trace2"
 check "one scenario job and eight report the same, in the same order" \
   cmp -s "$work/st-scen-mixed-1.out" "$work/st-scen-mixed-8.out"
 check "the scenarios fail where one differs or cannot be built" \
@@ -957,13 +988,12 @@ gate_runs() {
 expect pass "a nuc gate with the runner's result of each check passes" "" \
   gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$gt"
 gt_trace="$work/gate.trace"
-out="$(GIT_TRACE="$gt_trace" gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$gt" 2>&1)"
+mkdir -p "$work/gate.trace2"
+out="$(GIT_TRACE="$gt_trace" GIT_TRACE2="$work/gate.trace2" gate_runs "$GT_TABLE" "$work/gt-nuc-runs" "$gt" 2>&1)"
 check "the scenarios run on the tree, as many as its rows" grep -qF "4 run(s), the same results" <<< "$out"
 # As the states of the branch subcommands, the fixture starts no maintenance while it is copied.
 check "the trace of the gate scenarios shows their commits" grep -q "built-in: git commit" "$gt_trace"
-# shellcheck disable=SC2317,SC2329 # run through check
-gt_unmaintained() { ! grep -E "built-in: git (maintenance|gc) " "$gt_trace" | head -n 3 | grep . >&2; }
-check "no gate scenario starts a maintenance" gt_unmaintained
+check "no gate scenario starts a maintenance" unmaintained "$work/gate.trace2"
 check "the tree is left as its HEAD has it" test -z "$(git -C "$gt" status --porcelain)"
 expect fail "a nuc gate that passes a failing check is a difference" \
   "gate lint-red on gt-tree — 2 difference(s)" gate_runs "$GT_TABLE" "$work/gt-nuc-passes" "$gt"
@@ -1122,7 +1152,9 @@ run() {
 
 source_repo agree > /dev/null
 c="$(corpus "$work/agree.toml" agree)"
-expect pass "a corpus on which bash and nuc agree, on the tree and on its variant" "" run "$c" "$(reactive_nuc)"
+expect pass "a corpus on which bash and nuc agree, on the tree and on its variant" "" \
+  traced "$work/corpus.trace2" run "$c" "$(reactive_nuc)"
+check "no comparison of a corpus starts a maintenance" unmaintained "$work/corpus.trace2"
 expect pass "the filled cache is used again, the tree reset" "" run "$c" "$(reactive_nuc)"
 check "the run names the variant it compared" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$c\" --cache \"$work/cache\" --nuc \"$(reactive_nuc)\" --variants \"$DEFAULT\" | grep -c 'variant deleted — 1 finding' > /dev/null"
@@ -2380,9 +2412,11 @@ else
   echo "FAIL: the scenario of the defaults runs on the newest tree left in (exit $rc, $rc_newest)" >&2
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out"$'\n'"$out_newest" >&2
 fi
+mkdir -p "$work/hooks.trace2"
 expect pass "a tree at the bound of the hooks nuc ports is compared" "" \
-  env PARITY_HOOKS_PORTED=v0.7.0 PARITY_HOOK_SCENARIOS="$HOOK_SCENARIOS_FILE" PARITY_HOOK_CASES="$NO_CASES" \
+  env GIT_TRACE2="$work/hooks.trace2" PARITY_HOOKS_PORTED=v0.7.0 PARITY_HOOK_SCENARIOS="$HOOK_SCENARIOS_FILE" PARITY_HOOK_CASES="$NO_CASES" \
   bash "$HARNESS" --nuc "$(hook_nuc agrees "$HOOK_AGREES")" --hooks "$tree"
+check "no hook scenario starts a maintenance" unmaintained "$work/hooks.trace2"
 # shellcheck disable=SC2016 # the stand-in's own expansion
 expect fail "a refusal mapped to another rule ID fails" "only nuc: rule hook/merge-checks refs/heads/main" \
   run_hooks "$(hook_nuc other-rule '[ "$(git symbolic-ref --short -q HEAD)" = main ] || exit 0; echo "refs/heads/main: hook/merge-checks: x [hook/merge-checks:main]"; exit 1')" \
@@ -2602,14 +2636,13 @@ expect fail "a row of the table of take-ups without its four fields is refused" 
 # No fetch of a replay starts a maintenance, which would run on in the background beside the next
 # fetch. The trace of git shows the fetches first, so that an empty trace does not pass.
 tu_trace="$work/take-up.trace"
+mkdir -p "$work/take-up.trace2"
 expect pass "a replay whose calls of git are traced passes" "" \
-  env GIT_TRACE="$tu_trace" PARITY_TAKE_UPS="$work/take-ups.tsv" \
+  env GIT_TRACE="$tu_trace" GIT_TRACE2="$work/take-up.trace2" PARITY_TAKE_UPS="$work/take-ups.tsv" \
   PARITY_TAKE_UP_DIFFERENCES="$work/take-up-none.tsv" \
   bash "$HARNESS" --cache "$work/tu-cache-trace" --nuc "$(tu_nuc agrees "$TU_AGREES")" --take-ups
 check "the trace of a replay shows its fetches" grep -q "built-in: git fetch" "$tu_trace"
-# shellcheck disable=SC2317,SC2329 # run through check
-unmaintained() { ! grep -E "git (maintenance|gc) " "$tu_trace" >&2; }
-check "no fetch of a replay starts a maintenance" unmaintained
+check "no fetch of a replay starts a maintenance" unmaintained "$work/take-up.trace2"
 
 # What the replay cannot reach or set up fails, and names it, rather than skipping the take-up.
 expect fail "a take-up whose commits cannot be fetched fails" "its commits cannot be fetched from" \

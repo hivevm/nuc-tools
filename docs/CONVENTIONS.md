@@ -24,9 +24,9 @@ none. Few entries that hold beat many that are skimmed; which go is
   them itself, never from the template's own ADRs, scripts, or numbers, so it holds in a derived
   project and after a normalization.
 - **A fixture named for a template release holds what its tag holds** — a fixture that stands for
-  a real release, by its tag or by a bound such as v0.9.0, carries only files the tag carries, as
-  `git ls-tree -r <tag>` lists them; a file only a later release ships, such as `nuc.toml` before
-  v0.12.0, stays out. A fixture that holds more lets a decision rest on a release that never was.
+  a real release, by its tag or by a bound such as v0.14.2, carries only files the tag carries, as
+  `git ls-tree -r <tag>` lists them; a file only a later release ships stays out. A fixture that
+  holds more lets a decision rest on a release that never was.
 - **A test of an absence first shows the run it watches** — a test that asserts that nothing was
   run, printed, or written asserts first what the run did: its exit status, the exact answer it
   expects, the path past an early exit. Otherwise a run that never reached `nuc`, a binary
@@ -142,14 +142,13 @@ none. Few entries that hold beat many that are skimmed; which go is
   ([hivevm/nuc#78](https://github.com/hivevm/nuc/issues/78)). A time bound only fails a run that
   hangs.
 - **A harness turns off git's background work for every git it starts** — a script that copies,
-  fetches into, or commits in fixtures sets `maintenance.auto=false` and `gc.auto=0` once, for each
-  git it runs, not on the commands where a race showed. A maintenance git starts after a fetch or a
-  commit rewrites the files a copy reads; the parity harness was fixed for its fetches first and
-  then, a second time, for the commits of its branch and gate scenarios.
-- **A script reads a process's exit status from its output, not from a `wait` on `<(…)`** — bash 5.2
-  now and then answers a wait for a process substitution that succeeded with -1, under load, the
-  likely cause of a red run on `main` in the parity harness. The process prints its status as the
-  last record of its output, and the reader takes it from there.
+  fetches into, or commits in fixtures exports `maintenance.auto=false` and `gc.auto=0` once,
+  through `GIT_CONFIG_COUNT`, for each git it runs, those under `env -i` included, not on the
+  commands where a race showed. A maintenance git starts after a fetch or a commit rewrites the
+  files a copy reads; the parity harness was fixed for its fetches first and then, a second time,
+  for the commits of its branch and gate scenarios. A repository in which `nuc` runs git, or that
+  git pushes into, holds the setting in its own configuration as well, since `nuc`'s git clears
+  those variables and git clears them for a repository it pushes into.
 - **A skill points at the runner's sensor line** — a skill reads a sensor from its line in
   `scripts/check-all.sh --verbose`, and names its script only to pass another option, to run it on
   instruction, to read its report apart from the runner's, as the plain-rules sensor is

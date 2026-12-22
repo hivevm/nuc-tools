@@ -41,7 +41,16 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
             env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?
         }
     };
-    let root = git::toplevel(&start)?;
+    let root = match git::toplevel(&start) {
+        Ok(root) => root,
+        // The claim script asks for the working tree before it reads anything else, and its core
+        // decides how it ends outside one; the other scripts read the repository they stand in,
+        // never the directory they run in. A git that cannot decide stays undecided.
+        Err(why) if name == claim::COMMAND.name && !why.ends_with("not decided") => {
+            return finish(&claim::COMMAND, claim::outside());
+        }
+        Err(why) => return Err(why),
+    };
     let tree = Tree::new(root)?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
@@ -72,6 +81,12 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         }
         _ => return Err(super::usage()),
     };
+    finish(command, outcome)
+}
+
+/// The outcome of a subcommand's core written out: its lines on the standard output, the line of
+/// its end on the standard error, and the exit its end decides.
+fn finish(command: &branch::Command, outcome: branch::Outcome) -> Result<u8, String> {
     let mut out = io::stdout();
     for line in &outcome.lines {
         writeln!(out, "{line}").map_err(|e| format!("the output could not be written: {e}"))?;
@@ -82,6 +97,10 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         End::Done => PASSED,
         End::Refused(message) => {
             eprintln!("{}: refused — {message}", command.label);
+            FOUND
+        }
+        End::Stopped(message) => {
+            eprintln!("{}: {message}", command.label);
             FOUND
         }
         End::Taken(message) => {
