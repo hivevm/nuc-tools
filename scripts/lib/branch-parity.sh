@@ -186,10 +186,10 @@ branch_scenario() {
     rm -rf "$dir"
     return 3
   fi
-  (cd "$dir/bash/repo" && exec env -i PATH="$path" HOME="$HOME" LC_ALL=C bash "$script" \
+  (cd "$dir/bash/repo" && exec env -i "${GIT_ENV[@]}" PATH="$path" HOME="$HOME" LC_ALL=C bash "$script" \
     "${root[@]}" "${args[@]}") > "$dir/bash.out" 2> /dev/null < /dev/null
   brc=$?
-  (cd "$dir/nuc/repo" && exec env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" branch \
+  (cd "$dir/nuc/repo" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" branch \
     "${bt_names[i]}" --repo "$dir/nuc/repo" "${args[@]}") > "$dir/nuc.out" 2> /dev/null < /dev/null
   nrc=$?
   branch_state "$dir/bash" "$dir/bash.out" "$brc" > "$dir/bash.state" 2>&1

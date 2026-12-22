@@ -142,10 +142,13 @@ none. Few entries that hold beat many that are skimmed; which go is
   ([hivevm/nuc#78](https://github.com/hivevm/nuc/issues/78)). A time bound only fails a run that
   hangs.
 - **A harness turns off git's background work for every git it starts** — a script that copies,
-  fetches into, or commits in fixtures sets `maintenance.auto=false` and `gc.auto=0` once, for each
-  git it runs, not on the commands where a race showed. A maintenance git starts after a fetch or a
-  commit rewrites the files a copy reads; the parity harness was fixed for its fetches first and
-  then, a second time, for the commits of its branch and gate scenarios.
+  fetches into, or commits in fixtures exports `maintenance.auto=false` and `gc.auto=0` once,
+  through `GIT_CONFIG_COUNT`, for each git it runs, those under `env -i` included, not on the
+  commands where a race showed. A maintenance git starts after a fetch or a commit rewrites the
+  files a copy reads; the parity harness was fixed for its fetches first and then, a second time,
+  for the commits of its branch and gate scenarios. A repository in which `nuc` runs git, or that
+  git pushes into, holds the setting in its own configuration as well, since `nuc`'s git clears
+  those variables and git clears them for a repository it pushes into.
 - **A script reads a process's exit status from its output, not from a `wait` on `<(…)`** — bash 5.2
   now and then answers a wait for a process substitution that succeeded with -1, under load, the
   likely cause of a red run on `main` in the parity harness. The process prints its status as the
