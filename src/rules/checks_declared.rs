@@ -1,4 +1,4 @@
-//! The fourth list (SEC-gate-runs-declared-commands §8): each check `nuc.toml` declares stands as
+//! The fourth list (SEC-gate-may-judge-in-ci §8): each check `nuc.toml` declares stands as
 //! the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
@@ -95,7 +95,7 @@ pub fn finding(check: &Declared) -> Finding {
         message: format!(
             "the check '{}' stands as no step of {CHECKS} whose run is '{}', and no step \
              there runs nuc gate --ci for every check — a check nuc gate runs and no job runs \
-             holds locally and nowhere in CI (SEC-gate-runs-declared-commands §8)",
+             holds locally and nowhere in CI (SEC-gate-may-judge-in-ci §8)",
             check.label,
             check.words().collect::<Vec<_>>().join(" ")
         ),

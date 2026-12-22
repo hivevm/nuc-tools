@@ -1,4 +1,4 @@
-//! `nuc gate` (API-gate-blobs-of-latest-known): reads the
+//! `nuc gate` (API-gate-runs-without-runner): reads the
 //! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
 //! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
@@ -6,11 +6,11 @@
 //! error, both in the order of the list, each check's as soon as it and every check before it have
 //! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
 //! the foreground process group, and the operating system releases the lock however the run ends
-//! (API-gate-blobs-of-latest-known §8).
+//! (API-gate-runs-without-runner §8).
 //! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
-//! way, with its arguments, each never through a shell (SEC-gate-runs-declared-commands).
+//! way, with its arguments, each never through a shell (SEC-gate-may-judge-in-ci).
 
 use std::env;
 use std::ffi::OsString;
@@ -551,7 +551,7 @@ fn placed(tree: &Tree) -> Placed {
 
 /// The list of the runner with the host scripts at the place of each host loop, where the runner
 /// has one: only where the environment sets none of `runner::GLOB_ENVIRONMENT` and the loop's
-/// library is the template's (API-gate-blobs-of-latest-known §3).
+/// library is the template's (API-gate-runs-without-runner §3).
 fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
     if runner.hosts.is_empty() {
         return Ok(runner.lines);
@@ -566,7 +566,7 @@ fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
 }
 
 /// Whether the tree's library of the host loop is the template's, by its blob, as
-/// `runner::host_library` decides (API-gate-blobs-of-latest-known §3).
+/// `runner::host_library` decides (API-gate-runs-without-runner §3).
 fn host_library(tree: &Tree) -> Result<(), String> {
     let blobs = tree.blobs_of(&[HOST_LIBRARY.to_owned()]);
     let blob = &blobs[HOST_LIBRARY];
@@ -574,7 +574,7 @@ fn host_library(tree: &Tree) -> Result<(), String> {
 }
 
 /// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
-/// finds them (API-gate-blobs-of-latest-known §3): of those `Tree::host_scripts` finds whose
+/// finds them (API-gate-runs-without-runner §3): of those `Tree::host_scripts` finds whose
 /// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
 /// does not say it runs on instruction.
 fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
@@ -589,7 +589,7 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
 /// ports and the libraries the template's script of the release `Catalogue::compared` names for
 /// the tree sources, of the bytes the working tree holds, or why it has none
-/// (API-gate-blobs-of-latest-known §4). One `git check-attr` and one `git hash-object` hash them
+/// (API-gate-runs-without-runner §4). One `git check-attr` and one `git hash-object` hash them
 /// all.
 fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
     tree.blobs_of(&gate::to_hash(list, placed))
@@ -827,7 +827,7 @@ impl Processes {
     /// standard output and error kept together in their order and as bytes, as the runner's `>
     /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-runs-declared-commands §4). A program found nowhere, or one that
+    /// through a shell (SEC-gate-may-judge-in-ci §4). A program found nowhere, or one that
     /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
     fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
         let (mut command, shown) = match run {
@@ -911,7 +911,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-runs-declared-commands §3). On
+/// current directory, and a relative one are skipped (SEC-gate-may-judge-in-ci §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -952,7 +952,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-runs-declared-commands §6, Q-8).
+/// every worktree of the repository (SEC-gate-may-judge-in-ci §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.
@@ -1183,7 +1183,7 @@ mod tests {
 
     /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
     /// mode too, where only a self-test run as bash may be skipped
-    /// (API-gate-blobs-of-latest-known §4).
+    /// (API-gate-runs-without-runner §4).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.

@@ -219,7 +219,7 @@ pub struct Rule {
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-blobs-of-latest-known §4).
+    /// names it for a script of that release on (API-gate-runs-without-runner §4).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }
@@ -320,7 +320,7 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
 /// releases nor the parity harness holds: the rule of the fourth list
-/// (SEC-gate-runs-declared-commands §8).
+/// (SEC-gate-may-judge-in-ci §8).
 pub const OWN: &[&str] = &[checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.

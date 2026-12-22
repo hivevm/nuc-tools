@@ -142,7 +142,7 @@ golden path and the test pattern an agent copies from are named here.
   `continue-on-error:`, or its job a `needs:`
   ([SEC-gate-may-judge-in-ci](adr/SEC-gate-may-judge-in-ci.md)). `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
-  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
+  ([SEC-gate-may-judge-in-ci §8](adr/SEC-gate-may-judge-in-ci.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file.
@@ -186,7 +186,8 @@ golden path and the test pattern an agent copies from are named here.
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-without-nuc](adr/API-hook-contract-without-nuc.md)). The rules of `hook::ALL`
+  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)). The rules of
+  `hook::ALL`
   decide every release alike and read none, a tree of a release before `rules::EARLIEST` included,
   but for that case without a runner. `hook/push-fixups` refuses on every tree where it is on, and
   reads no README;
@@ -342,7 +343,7 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)): its plan and
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
   with it, and neither calls the gate. `src/runner.rs` reads the runner, its range arrays filled
   from the `runner::Range` of `--ci`
@@ -355,7 +356,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/host.sh`, which `src/gate.blobs` names only among a script's libraries.
   `Catalogue::compared` names the release a tree is compared at, the latest one the list names at
   or before the tree's, so a tree of a release newer than any `nuc` knows compares with the newest
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)).
   `gate::plan` takes the catalogue it compares with, and the rule-load sensor compares with
   `catalogue::TEMPLATE`, each file hashed by `Tree::blobs_of`. The list, the `run` lines of
   `scripts/check-all.sh` read by `runner::read_runner` through `check_lists::run_line`, the reading
@@ -430,7 +431,7 @@ golden path and the test pattern an agent copies from are named here.
   rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
   `nuc` that spawns a process other than git
-  ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
+  ([SEC-gate-may-judge-in-ci](adr/SEC-gate-may-judge-in-ci.md)): the bash of the first
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root, and
   after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
   on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
@@ -503,7 +504,7 @@ golden path and the test pattern an agent copies from are named here.
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed` or a pull request, where the runner skips nothing
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)). A row with `--ci`
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). A row with `--ci`
   hands both sides the range its function tags, and nothing may be left to CI there
   ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)).
   The harness holds,

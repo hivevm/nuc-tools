@@ -1,7 +1,7 @@
 # SEC-gate-runs-declared-commands: `nuc gate` alone executes repository content: the scripts of `scripts/check-all.sh` it does not port and the checks `nuc.toml` declares as argument vectors, each spawned directly and never through `sh -c`, on the user's call only
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-13
+- **Status:** ⚪ superseded by SEC-gate-may-judge-in-ci
+- **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, and the canary tests of Q-7
 - **Extends:** [NUC-checks-are-bash §5](NUC-checks-are-bash.md)

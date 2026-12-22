@@ -26,7 +26,7 @@ fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 /// A check of the plan that never ended fails at the end of the run, shown in its place in
 /// the list with the checks after it that ended, and named under the failed ones, so that a
 /// run whose other checks all passed does not pass.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_check_that_never_ended_fails_the_run() {
     let passed = |label: &str| Ran {
@@ -64,7 +64,7 @@ fn a_check_that_never_ended_fails_the_run() {
 /// Each check's findings and line are due once it and every check before it in the list have
 /// ended, in the order of the list, whatever order the checks end in; what is due, put
 /// together, and the end are byte for byte the report of a run that printed it at the end.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
     let check = |label: &str, seconds: u64, verdict: Verdict| Ran {
@@ -349,7 +349,7 @@ fn the_report_words_each_check_as_the_runner_does() {
 /// rule that table places in a script of the table, and every sensor, stands in it; and the
 /// shell lint is none of them. The release a rule or a sensor reports from is its own, which
 /// `tests/releases.rs` holds to its row.
-/// Verifies: API-gate-blobs-of-latest-known, ARCH-rules-git-gate-runs-bash
+/// Verifies: API-gate-runs-without-runner, ARCH-rules-git-gate-runs-bash
 #[test]
 fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
     let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
@@ -549,7 +549,7 @@ fn passes_without_a_pull_request(table: &str) -> Result<usize, String> {
 /// The table of the fixups check holds it to a pass: its one case without arguments passes by
 /// the key `history/check:none`, as do its cases into another branch. A copy whose case
 /// without arguments fails, or that has none, does not.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_pass_is_held_to_the_cases_of_its_table_without_a_pull_request() {
     let (_, text) = PASS_TABLES[0];
@@ -629,7 +629,7 @@ fn the_table_without_a_rule_it_named_fails() {
 /// the rule names itself: every rule `nuc gate` ports reports from the earliest release `nuc`
 /// decides, and is named for none before it. An ID no rule has stays named at every release, and
 /// a plan whose `nuc.toml` turns on every rule of `nuc` runs the script as bash, naming that ID.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_rule_is_named_from_the_release_the_rule_reports_from() {
     let Some(Port::Rules(github)) = ported("scripts/host/github/check-github.sh") else {
@@ -722,7 +722,7 @@ fn a_sensor_runs_in_process_with_the_arguments_nuc_sense_takes() {
 
 /// Each sensor of the table runs in-process at the earliest release `nuc` decides, on the
 /// template's script of that release.
-/// Verifies: API-gate-blobs-of-latest-known, API-sensors-at-latest-known-release
+/// Verifies: API-gate-runs-without-runner, API-sensors-at-latest-known-release
 #[test]
 fn each_sensor_runs_in_process_at_the_earliest_release() {
     for (script, port) in PORTED {
@@ -792,8 +792,8 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
 /// `RELEASES` again, since the list of releases ahead of the blob list is gone with their
 /// lines; and a script of [`RUN_BY_BASH`] stands among the libraries of the file that runs it,
 /// since the rule-load sensor runs the binding ADRs sensor by bash
-/// (API-gate-blobs-of-latest-known §4).
-/// Verifies: API-gate-blobs-of-latest-known
+/// (API-gate-runs-without-runner §4).
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_blob_list_names_each_ported_script_at_each_release_nuc_decides() {
     let lines: Vec<&str> = [BLOBS, HOST_BLOBS]
@@ -936,7 +936,7 @@ fn fixups_blobs(release: Version, changed: Option<&str>) -> Blobs {
 /// blobs, passes in-process, whatever `nuc.toml` turns on, and its self-test is skipped with CI
 /// named. A changed script or library, a line with an argument, and a tree the README places at no
 /// release run it as bash with its self-test.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     let list = read_list(
@@ -1005,7 +1005,7 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
 
 /// The check of one entry asks a blob of its script at every release: the list `nuc` carries
 /// passes for every entry, and a list without the fixups check's line fails.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_check_of_one_entry_asks_a_blob_at_every_release() {
     for (script, _) in PORTED {
@@ -1029,7 +1029,7 @@ fn the_check_of_one_entry_asks_a_blob_at_every_release() {
 
 /// Each sensor has one entry, whose script the blob list carries from the release `nuc sense`
 /// reports it from; a table without the entry fails, and so does one with two.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_sensor_has_one_entry_from_its_first_release() {
     let since = |name| sense::find(name).expect("a sensor").since;
@@ -1068,7 +1068,7 @@ fn behind_the_rules(newest: Version, releases: &[Version]) -> Option<String> {
 /// The blob list lags the rules where its newest release is older than the last release of
 /// `RELEASES`, and only there: a list whose newest release is v0.14.1 lags the rules this `nuc`
 /// knows.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_blob_list_older_than_the_rules_fails() {
     let releases = [Version(0, 11, 0), Version(0, 12, 0), Version(0, 13, 0)];
@@ -1189,7 +1189,7 @@ fn a_script_that_is_not_the_template_s_runs_as_bash_with_its_self_test() {
 /// release past the list, the earlier of the two for one between two, and none before the first. A
 /// script the list lacks at the compared release is not the template's, though an earlier release
 /// has it.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_script_is_compared_at_the_latest_release_the_list_names_at_or_before_the_tree_s() {
     const CHECK: &str = "scripts/check-x.sh";
@@ -1274,7 +1274,7 @@ fn a_line_run_as_bash_carries_its_script_its_arguments_and_why() {
 /// self-test, a file it names, or lies under a directory it names with a trailing `/`, not
 /// under a name it merely starts. The first `# Inputs:` line counts, its words split at spaces,
 /// tabs, and nothing else.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_self_test_runs_in_changed_mode_as_the_runner_s_needs_run_decides() {
     let test = "scripts/test-x.sh";
@@ -1364,7 +1364,7 @@ fn a_readme_without_a_release_line_places_only_the_documentation_check() {
 /// runs its sensors in-process as the newest release the rules know, at which `nuc sense`
 /// reports for it, where its scripts are the template's of that release; one whose script is
 /// another runs as bash.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
     let list = read_list(
@@ -1457,7 +1457,7 @@ fn a_host_s_sensor_is_planned_as_a_sensor() {
 
 /// The table names no release by a literal: every entry ports its script from the earliest
 /// release `nuc` decides on.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_table_names_no_release_by_a_literal() {
     let source = include_str!("../gate.rs");
@@ -1477,7 +1477,7 @@ fn the_table_names_no_release_by_a_literal() {
 ///
 /// The change of ticket 12 of the revision of 2026-12-17: the blob stood in both lists, read by
 /// two parsers.
-/// Verifies: API-gate-blobs-of-latest-known
+/// Verifies: API-gate-runs-without-runner
 #[test]
 fn the_blob_of_the_host_library_stands_once() {
     let library = "scripts/lib/host.sh";

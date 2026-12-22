@@ -5,7 +5,7 @@
 //! `CONTRIBUTING.md`. Each rule keeps only what it decides from what [`walk`] hands it.
 //! The template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of
 //! them, and its `scripts/check-docs.sh` the runner's. `nuc gate` reads the
-//! runner's list through [`run_line`] (API-gate-blobs-of-latest-known §1).
+//! runner's list through [`run_line`] (API-gate-runs-without-runner §1).
 
 use crate::adr::show;
 use crate::bash;
@@ -436,7 +436,7 @@ pub fn run_line_script(line: &[u8]) -> Option<&[u8]> {
 /// A `run "<label>" <script>` line of `check-all.sh` as the rules read it,
 /// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
 /// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list
-/// through it (API-gate-blobs-of-latest-known §1).
+/// through it (API-gate-runs-without-runner §1).
 pub fn run_line(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
     let rest = line[spaces..].strip_prefix(b"run")?;

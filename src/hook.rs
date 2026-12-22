@@ -1,5 +1,5 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-hook-contract-without-nuc). The shell reads the state;
+//! the bash hook of the release does (API-hook-checks-without-runner). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
 //! is decided as v0.14.2 (API-releases-from-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
@@ -167,7 +167,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-hook-contract-without-nuc).
+/// (API-hook-checks-without-runner).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,
@@ -240,7 +240,7 @@ impl Commit {
 
 /// The label the shims run the documentation check by, `nuc gate --only "Documentation
 /// consistency"`: the one every template release of the corpus gives its line
-/// (API-hook-contract-without-nuc).
+/// (API-hook-checks-without-runner).
 pub const DOCS_LABEL: &str = "Documentation consistency";
 
 /// Whether the runner, its bytes or none where it is missing, or why it cannot be read, carries
@@ -786,7 +786,7 @@ mod tests {
     }
 
     // The shims run the documentation check by its label: where the runner's list lacks it, the
-    // hooks answer as the bash hook does without the check (API-hook-contract-without-nuc).
+    // hooks answer as the bash hook does without the check (API-hook-checks-without-runner).
     #[test]
     fn without_the_label_on_the_runner_s_list_neither_hook_runs_the_documentation_check() {
         let unlisted = |branch, merging| Commit {

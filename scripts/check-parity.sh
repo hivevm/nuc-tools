@@ -83,13 +83,13 @@
 # the corpus's template into the cache
 # (TEST-template-tables-v0-14-2), and so is each blob of tests/passes.blobs, the pins of the copies
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
-# (API-gate-blobs-of-latest-known). So is each blob of src/gate.blobs, the template's scripts
+# (API-gate-runs-without-runner). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
-# (API-gate-blobs-of-latest-known),
+# (API-gate-runs-without-runner),
 # with the libraries each sources and the scripts it runs by bash,
 # and each blob of src/gate.host.blobs, the library of the host
 # loop nuc gate reads, to the blob its release's tag has at scripts/lib/host.sh
-# (API-gate-blobs-of-latest-known).
+# (API-gate-runs-without-runner).
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
@@ -99,7 +99,7 @@
 # the state each leaves.
 #
 # The last shard also runs the gate scenarios through scripts/lib/gate-parity.sh
-# (API-gate-blobs-of-latest-known): each row of
+# (API-gate-runs-without-runner): each row of
 # tests/parity/gates.tsv on a fixture repository of each template tree of the corpus, built from
 # the tree's HEAD with its scripts stubbed but those nuc gate runs in-process and the libraries,
 # run by the tree's scripts/check-all.sh and by nuc gate, and compared on the exit status and on
@@ -1087,7 +1087,7 @@ resolved() {
 # libraries the file at the tag sources, 'lib/<name>' each, in the order of its source lines, a path
 # the source line names from the file's directory, as a host script's '../../lib/<name>', read as
 # from scripts/; then the scripts the file runs by bash, each once in the order of the lines that
-# run them, named so too (API-gate-blobs-of-latest-known §4): a library it sources or a script
+# run them, named so too (API-gate-runs-without-runner §4): a library it sources or a script
 # it runs that the line lacks fails, as does one the line names that it neither sources nor runs, a
 # source line read otherwise than '$(dirname "${BASH_SOURCE[0]}")/<path>', and a line that runs bash
 # otherwise than on such a path or on a variable a line of its own sets to one, as the rule-load
@@ -1107,9 +1107,9 @@ resolved() {
 # (TEST-template-tables-v0-14-2), PASS_BLOBS those of the tables of the scripts nuc gate passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source
-# (API-gate-blobs-of-latest-known), and
+# (API-gate-runs-without-runner), and
 # GATE_HOST_BLOBS, with sources, the library of the host loop, which sources none
-# (API-gate-blobs-of-latest-known).
+# (API-gate-runs-without-runner).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
@@ -1508,7 +1508,7 @@ if ((whole)); then
   BRANCH_JOBS="$jobs_max" branch_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
 
-# The gate scenarios, on the template's trees of the corpus (API-gate-blobs-of-latest-known).
+# The gate scenarios, on the template's trees of the corpus (API-gate-runs-without-runner).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi

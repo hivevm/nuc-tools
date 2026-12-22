@@ -142,7 +142,7 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 is a name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument
 holds ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a
 shell reads specially
-([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)). Every command
+([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
@@ -182,14 +182,14 @@ run.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or
   `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)).
+  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)).
   It runs the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
   checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
   check's script of the tree's template release has, and the sensors of `nuc sense` with the
   line's arguments; it passes the fixups check in-process, as its bash passes without a pull
   request to judge
-  ([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md)). It skips
+  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
@@ -202,7 +202,7 @@ run.
   `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
   absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no
   shell between
-  ([SEC-gate-runs-declared-commands](docs/adr/SEC-gate-runs-declared-commands.md)); a script or a
+  ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)); a script or a
   program it cannot start, as without bash, fails. On Windows with WSL installed, the first
   `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
   launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
@@ -216,7 +216,7 @@ run.
   the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
   run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
   under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
-  does ([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md)). The shims run
+  does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)). The shims run
   the documentation check so. With `--ci <target> <base> <head>` it runs the list for a pull
   request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)): each script and each
@@ -386,7 +386,7 @@ run.
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
 ([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). `nuc gate` and `nuc sense
 rule-load` compare the scripts of a later release with those of v0.14.2 as well
-([API-gate-blobs-of-latest-known](docs/adr/API-gate-blobs-of-latest-known.md),
+([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md),
 [API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
@@ -424,7 +424,7 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
-([API-hook-contract-without-nuc](docs/adr/API-hook-contract-without-nuc.md),
+([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due

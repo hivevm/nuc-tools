@@ -1307,7 +1307,7 @@ fn set_releases(
 
 /// The blob list of the scripts `nuc gate` runs in-process, one line per template release and
 /// script, at v0.14.2 and at each later release it names. It may leave out a release that changes
-/// no ported script and no library of one (API-gate-blobs-of-latest-known §4).
+/// no ported script and no library of one (API-gate-runs-without-runner §4).
 const GATE_BLOBS: &str = include_str!("../src/gate.blobs");
 
 /// The template's releases from the earliest `nuc` decides on: those `src/gate.blobs` names, the
