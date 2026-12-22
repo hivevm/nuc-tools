@@ -182,8 +182,9 @@ golden path and the test pattern an agent copies from are named here.
   --verbose` for the documentation check, and that check where `pre-commit` answers 4; `nuc hook`
   answers that the documentation check runs only where `hook::lists_docs` finds the label on a line
   of the runner's list, which `shell::hook` reads through the `Tree`. Without a runner, on a tree
-  with a `nuc.toml`, a hook answers its check but where `gate::lists::ships_runner` finds that the
-  README names a release `nuc` knows to ship one
+  with a `nuc.toml`, each hook decides through `hook::runnerless`: only a pass is decided again as
+  though every check were there, and that check is answered but where `gate::lists::ships_runner`
+  finds that the README names a release `nuc` knows to ship one
   ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)); `shell::hook` reads the
   README for that alone, and only where the check would run. Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no

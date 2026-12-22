@@ -90,14 +90,10 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
             Err(why) => Err(why.as_str()),
         }),
     };
-    // A tree without a runner may only turn a pass into a check, so that every other answer
-    // stands as with a runner, a runner that is no file and cannot be read among them.
-    let answer = decide(&state, &is_on(&on));
+    let decide_on = |state: &hook::Commit| decide(state, &is_on(&on));
     carry_out(match runnerless {
-        Some(root) if answer == Answer::Pass => {
-            without_runner(root, decide(&state.with_every_check(), &is_on(&on)))?
-        }
-        _ => answer,
+        Some(root) => without_runner(root, hook::runnerless(&state, decide_on))?,
+        None => decide_on(&state),
     })
 }
 
@@ -108,16 +104,28 @@ fn lacks_runner(root: Option<&Path>) -> Option<&Path> {
     root.filter(|root| !root.join(runner::RUNNER).is_file() && root.join("nuc.toml").is_file())
 }
 
-/// The answer of a hook in the work tree at `root`, which [`lacks_runner`]. The README is read only
-/// where the hook would have a check run, so one that cannot be read keeps nothing else from its
-/// answer; there it is not decided (Q-1).
-fn without_runner(root: &Path, answer: Answer) -> Result<Answer, String> {
-    if !answer.runs_a_check() {
-        return Ok(answer);
+/// The decision of a hook in the work tree at `root`, which [`lacks_runner`], as
+/// [`hook::runnerless`] gives it. The README is read only where the hook would have a check run, so
+/// one that cannot be read keeps nothing else from its answer; there it is not decided (Q-1).
+fn without_runner<D: hook::Decision>(
+    root: &Path,
+    decided: hook::Runnerless<D>,
+) -> Result<D, String> {
+    let decided = match decided {
+        hook::Runnerless::Stands(decided) => return Ok(decided),
+        hook::Runnerless::Checks(decided) => decided,
+    };
+    if !decided.answer().runs_a_check() {
+        return Ok(decided);
     }
     let readme = Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))?;
     let placed = placement::of(readme.as_deref());
-    Ok(answer.without_runner(&catalogue::TEMPLATE, lists::LISTS, &placed))
+    let answer =
+        decided
+            .answer()
+            .clone()
+            .without_runner(&catalogue::TEMPLATE, lists::LISTS, &placed);
+    Ok(decided.with_answer(answer))
 }
 
 /// The runner's bytes in the work tree at `root`, read through the tree so that no read leaves the
@@ -267,16 +275,16 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         tree,
         recorded,
         // A test of existence, which reads nothing (Q-12).
-        check_script: runnerless.is_some()
-            || root
-                .as_ref()
-                .is_some_and(|root| root.join(runner::RUNNER).is_file()),
+        check_script: root
+            .as_ref()
+            .is_some_and(|root| root.join(runner::RUNNER).is_file()),
         judged,
     };
-    let mut out = hook::pre_push(&state, &is_on(&on));
-    if let Some(root) = runnerless {
-        out.answer = without_runner(root, out.answer)?;
-    }
+    let decide_on = |state: &hook::Push| hook::pre_push(state, &is_on(&on));
+    let out = match runnerless {
+        Some(root) => without_runner(root, hook::runnerless(&state, decide_on))?,
+        None => decide_on(&state),
+    };
     for notice in &out.notices {
         eprintln!("{notice}");
     }
