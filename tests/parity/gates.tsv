@@ -1,8 +1,9 @@
-# The gate scenarios (API-gate-blobs-of-latest-known §11),
+# The gate scenarios (API-gate-runs-without-runner §11),
 # read by scripts/lib/gate-parity.sh. One
 # row per scenario, six fields separated by tabs: its name; the template trees of the corpus it
 # runs on, by name, separated by commas, or '-' for every one; the option both the runner and nuc
-# gate take, '--changed' or '-' for none; the function of tests/parity/gate-scenarios.sh that
+# gate take, '--changed', '--ci' for a push, '--ci <target>' for a pull request into the target, or
+# '-' for none; the function of tests/parity/gate-scenarios.sh that
 # edits the fixture; the labels of the runner's list the runner must fail there, separated by
 # commas in the order of the list, or '-' for none; and the labels nuc gate must leave to CI
 # there, among others, separated by commas, or '-' for none.
@@ -36,3 +37,10 @@ host-check-red	nuc-v0-14-2	-	gate_host_check_fails	github: check-github.sh	-
 host-self-test-unchanged	nuc-v0-14-2	--changed	gate_host_self_test_unchanged_on_branch	-	-
 host-sensor-on-instruction	nuc-v0-14-2	-	gate_host_sensor_on_instruction	-	-
 host-sensor-found	nuc-v0-14-2	-	gate_host_sensor_found	github: sensor-repo-settings.sh	-
+# The run of CI (API-gate-runs-without-runner): the merge CI checks out, whose base lags; a fixup in a
+# pull request into main; a push, which runs the self-test of a ported script; and a pull request
+# that changes a script, which runs every self-test but the one that repeats the others.
+ci-merge	nuc-v0-14-2	--ci main	gate_ci_merge	-	-
+ci-fixup	nuc-v0-14-2	--ci main	gate_ci_fixup	Fixups check	-
+ci-push	nuc-v0-14-2	--ci	gp_docs_self_test_fails	Documentation self-test	-
+ci-script-changed	nuc-v0-14-2	--ci main	gate_ci_script_changed	Documentation self-test	-

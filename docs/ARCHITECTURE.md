@@ -89,7 +89,8 @@ golden path and the test pattern an agent copies from are named here.
   as `docs_template_release::carried` reads it: at a release, before the earliest, `unreleased`,
   no line, a tag past the range of a version, no README, or one that cannot be read.
   `placement::checked_as` places it for `nuc check`, or says why nowhere; `placement::acted_as`
-  for a sensor and a subcommand of `nuc branch`. A hook places no tree. `nuc gate` asks the same
+  for a sensor and a subcommand of `nuc branch`. A hook places a tree only without a runner, where
+  `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
   functions and restates none.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
@@ -136,9 +137,12 @@ golden path and the test pattern an agent copies from are named here.
   job's `steps:`, the items at the column of its first, and their own keys, every deeper line
   skipped; a step whose shell or directory a key of its own, a job's `defaults:` or Windows
   `runs-on:`, or the workflow's `defaults:` may set matches nothing, and a `runs-on:` whose value
-  stands on deeper lines, which is not read, counts as Windows. `nuc gate` decides the same
+  stands on deeper lines, which is not read, counts as Windows. One step `nuc gate --ci` with three
+  quoted variables counts for every declared check, but where it or its job has an `if:` or a
+  `continue-on-error:`, or its job a `needs:`
+  ([SEC-gate-may-judge-in-ci](adr/SEC-gate-may-judge-in-ci.md)). `nuc gate` decides the same
   through `checks_declared::unmatched`, which `gate::declared` calls before a declared check runs
-  ([SEC-gate-runs-declared-commands §8](adr/SEC-gate-runs-declared-commands.md)).
+  ([SEC-gate-may-judge-in-ci §8](adr/SEC-gate-may-judge-in-ci.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file.
@@ -173,14 +177,20 @@ golden path and the test pattern an agent copies from are named here.
   `shims/`, in POSIX sh, hand each hook to `nuc hook <name>` and have `nuc gate` run the hook's
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4; `nuc hook`
-  answers that the documentation check runs only where `hook::lists_docs` finds the label on a
-  line of the runner's list, which `shell::hook` reads through the `Tree`. Without `nuc` a shim
-  decides in sh, with git alone: it refuses what would change `main`, passes the rest with a
-  warning, and runs no check. Each refusal and each warning of a shim's own ends in its key,
+  answers that the documentation check runs only where `hook::lists_docs` finds the label on a line
+  of the runner's list, which `shell::hook` reads through the `Tree`. Without a runner, on a tree
+  with a `nuc.toml`, a hook answers its check but where `gate::lists::ships_runner` finds that the
+  README names a release `nuc` knows to ship one
+  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)); `shell::hook` reads the
+  README for that alone, and only where the check would run. Without `nuc` a shim decides in sh,
+  with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
+  check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-contract-without-nuc](adr/API-hook-contract-without-nuc.md)). The rules of `hook::ALL`
-  decide every release alike and read none, a tree of a release before `rules::EARLIEST`
-  included. `hook/push-fixups` refuses on every tree where it is on, and reads no README;
+  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)). The rules of
+  `hook::ALL`
+  decide every release alike and read none, a tree of a release before `rules::EARLIEST` included,
+  but for that case without a runner. `hook/push-fixups` refuses on every tree where it is on, and
+  reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
   `branch::ready::is_fixup` with `nuc branch ready`
   ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
@@ -333,9 +343,11 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)): its plan and
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
-  with it, and neither calls the gate. `src/runner.rs` reads the runner, its unit tests in
+  with it, and neither calls the gate. `src/runner.rs` reads the runner, its range arrays filled
+  from the `runner::Range` of `--ci`
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)), its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
   `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the lists
   `src/gate.blobs` and `src/gate.host.blobs`, read one after the other by one parser, a
@@ -344,7 +356,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/host.sh`, which `src/gate.blobs` names only among a script's libraries.
   `Catalogue::compared` names the release a tree is compared at, the latest one the list names at
   or before the tree's, so a tree of a release newer than any `nuc` knows compares with the newest
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)).
   `gate::plan` takes the catalogue it compares with, and the rule-load sensor compares with
   `catalogue::TEMPLATE`, each file hashed by `Tree::blobs_of`. The list, the `run` lines of
   `scripts/check-all.sh` read by `runner::read_runner` through `check_lists::run_line`, the reading
@@ -361,14 +373,26 @@ golden path and the test pattern an agent copies from are named here.
   finds the host scripts in the working tree through the `Tree`, as `host_scripts` does, a link
   outside the repository refused, and `runner::with_hosts` puts them at the loop's place. Which of
   them the loop finds, by its name and a sensor's header, is `src/host.rs`, the readings of
-  `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share. The kind
+  `scripts/lib/host.sh` that the gate and the rule `docs/check-lists` share.
+  Whether a run reads the runner or a list `nuc` carries is `lists::source` of
+  `src/gate/lists.rs`, by the release of the README and the releases `nuc` has blobs or a list for;
+  a runner missing where its release ships one, or in the tree where it ships none, is not decided,
+  and neither is a tree without a runner whose README names no release `nuc` can place, `unreleased`
+  excepted. An entry of such a list is a label and a port of the table, `List::plan` plans each
+  in-process, and an entry of rules names those `nuc.toml` leaves off. `lists::LISTS`, what the
+  binary carries, is empty until a template release ships without a runner; the unit tests hold a
+  fixture list to the template's runner of v0.14.3
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
   `PORTED` of the scripts it runs in-process, each check mapped to its rules, each named from the
   release `rules::Rule::since` the rule reports from: the documentation, traceability, Dev
   Container, hooks pin, budget, and boundary checks and the GitHub adapter's check under
   `scripts/host/github/`; each sensor to its name in `nuc sense`, from the release
-  `sense::Sensor::since` it reports from; and the fixups check to a pass that runs no process, for
-  its line without arguments, the table naming no release by a literal; and the report of a run on
+  `sense::Sensor::since` it reports from; and the fixups check to `gate::fixups`, on the commits of
+  a pull request into `main` that `git::subjects` lists, as it does for `hook/push-fixups`, and to a
+  pass that runs no process without one
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)), the table naming no release
+  by a literal; and the report of a run on
   the standard error, worded as the runner words it, the skip of
   changed mode included. A check runs
   in-process where `nuc check` can place the release the tree carries and `nuc.toml` turns on every
@@ -381,47 +405,52 @@ golden path and the test pattern an agent copies from are named here.
   tree's script, each library under `scripts/lib/` the template's script sources, and each script
   it runs by bash, as the rule-load sensor runs the binding ADRs sensor, is the template's blob in
   `catalogue::TEMPLATE`, all at the release `Catalogue::compared` names. A README
-  the gate cannot read is placed at the newest release, so that a check and a sensor run in-process
-  read it again and fail on it. `src/gate.blobs` names the libraries of each script itself, and
+  the gate cannot read is placed at the newest release where a runner lies in the tree, so that a
+  check and a sensor run in-process read it again and fail on it. `src/gate.blobs` names the
+  libraries of each script itself, and
   `scripts/check-parity.sh` holds both lists to the template's tags.
-  The self-test of a script a line runs in-process is skipped with CI named, and so are those of the
-  runner and of the two branch scripts. Every other line runs as bash, with why. With `--changed`,
-  `gate::needs_run` decides, as the runner's `needs_run`, whether a self-test run as bash runs, from
-  its `# Inputs:` line and the paths the branch changed. `shell::gate` reads the runner and
-  `nuc.toml` through the `Tree`, hashes each ported script and each library of the list by the bytes
-  of the working tree, which bash would run, in one `git check-attr` and one `git hash-object`, and
-  runs the checks of the plan side by side, as many at once as `gate::jobs` reads from
-  `NUC_GATE_JOBS`: in-process on a
-  thread each, through the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc
-  sense`, or as bash; the findings and the report follow the order of the list, each check's
-  written through `gate::Report` once it and every check before it have ended. While it runs, it
-  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
-  the platform locks and releases when the process ends, with the holder's process id beside it; a
-  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its scripts
-  through the foreground process group, and the next run takes over the `pid` file a killed run
-  leaves. A script that has exited takes no place while the run awaits the rest of its output. No
-  module of `src/` uses `unsafe` or declares a foreign function
+  Without `--ci`, the self-test of a script a line runs in-process is skipped with CI named, and so
+  are those of the runner and of the two branch scripts. Every other line runs as bash, with why.
+  `gate::Changes` decides, as the runner's `needs_run`, whether a self-test run as bash runs. With
+  `--changed`, it decides from the test's `# Inputs:` line and the paths the branch changed. With
+  `--ci` and a target, it decides from the paths the pull request changed; one under `scripts/`,
+  `.agents/skills/`, or `.githooks/` runs every self-test but one with a line `# Repeats the
+  others:`, which runs by its inputs
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). `shell::gate` reads the
+  runner and `nuc.toml` through the `Tree`, hashes each ported script and each library of the list
+  by the bytes of the working tree, which bash would run, in one `git check-attr` and one `git
+  hash-object`, and runs the checks of the plan side by side, as many at once as `gate::jobs` reads
+  from `NUC_GATE_JOBS`: in-process on a thread each, through the run `nuc check` makes or the one
+  `shell::sense::sensed` makes for `nuc sense`, or as bash; the findings and the report follow the
+  order of the list, each check's written through `gate::Report` once it and every check before it
+  have ended. While it runs, it holds a lock, a directory in the common git directory or where
+  `NUC_GATE_LOCK` names, whose file the platform locks and releases when the process ends, with the
+  holder's process id beside it; a run beneath the holder takes none. It installs no signal handler:
+  Ctrl-C reaches its scripts through the foreground process group, and the next run takes over the
+  `pid` file a killed run leaves. A script that has exited takes no place while the run awaits the
+  rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
   `nuc` that spawns a process other than git
-  ([SEC-gate-runs-declared-commands](adr/SEC-gate-runs-declared-commands.md)): the bash of the first
+  ([SEC-gate-may-judge-in-ci](adr/SEC-gate-may-judge-in-ci.md)): the bash of the first
   absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the root, and
   after the list the program of each check `nuc.toml` declares, found the same way, `.exe` appended
   on Windows, with its arguments; each without the variables `git rev-parse --local-env-vars` names,
   its output kept in one pipe and passed on as bytes. On Windows the first `bash.exe` may be
-  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve`
-  takes it as any other, and the README names the order of the `PATH` that avoids it.
-  `src/config.rs` reads the `[[check]]` tables, refuses a program or an argument the ADR refuses,
-  and alone builds a `config::Declared`, whose program is the one name `shell::gate` resolves
-  besides bash; the structural tests hold both.
-  `gate::declared` puts the checks after the list, each that no step of `checks.yml` runs failed
-  with the finding of `checks/declared` instead of run, and `gate::clash` refuses one with the label
-  of a `run` line. With `--only`, `gate::only` refuses a label no check or two checks carry, and the
-  shell keeps the one check of the plan of the whole list, so that a self-test is skipped as in a
-  full run, and leaves out each declared check but the one selected. Where `--changed` could skip
-  a self-test run as bash, it asks git for the merge base through `git::main_merge_base`, which
-  `nuc sense` shares and which holds the mains it tries, and for the changed and untracked paths;
-  where a filter, a checked-out submodule, or the caller's environment would decide a change, every
-  self-test runs.
+  `System32\bash.exe`, the WSL launcher, where `nuc gate` starts outside Git's `sh`; `resolve` takes
+  it as any other, and the README names the order of the `PATH` that avoids it. `src/config.rs`
+  reads the `[[check]]` tables, refuses a program or an argument the ADR refuses, and alone builds a
+  `config::Declared`, whose program is the one name `shell::gate` resolves besides bash; the
+  structural tests hold both. `gate::declared` puts the checks after the list, each that no step of
+  `checks.yml` runs failed with the finding of `checks/declared` instead of run, and `gate::clash`
+  refuses one with the label of a `run` line. With `--only`, `gate::only` refuses a label no check
+  or two checks carry, and the shell keeps the one check of the plan of the whole list, so that a
+  self-test is skipped as in a full run, and leaves out each declared check but the one selected.
+  Where `--changed` could skip a self-test run as bash, it asks git for the merge base through
+  `git::main_merge_base`, which `nuc sense` shares and which holds the mains it tries, and for the
+  changed and untracked paths; where a filter, a checked-out submodule, or the caller's environment
+  would decide a change, every self-test runs. For a pull request it compares two commits, so no
+  filter decides: `HEAD` against its first parent where `HEAD` merges the head of the range, else
+  against the merge base of the base and `HEAD`. Without a merge base, every self-test runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Parity harness** — `scripts/check-parity.sh` runs the bash checks of each repository of the
   corpus, `check-docs.sh`, `check-traceability.sh`, `check-devcontainer.sh`, `check-shell.sh`,
@@ -474,8 +503,10 @@ golden path and the test pattern an agent copies from are named here.
   runner passes it or skips it in changed mode, and nothing else may be left to CI. The skip of
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
-  those the row names for it, or, with `--changed`, where the runner skips nothing
-  ([API-gate-blobs-of-latest-known](adr/API-gate-blobs-of-latest-known.md)).
+  those the row names for it, or, with `--changed` or a pull request, where the runner skips nothing
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)). A row with `--ci`
+  hands both sides the range its function tags, and nothing may be left to CI there
+  ([API-gate-runs-without-runner](adr/API-gate-runs-without-runner.md)).
   The harness holds,
   before the comparisons, each pin of `tests/tables.blobs`, `src/gate.blobs`, and
   `src/gate.host.blobs` to the template's tag of its release.
@@ -611,8 +642,9 @@ golden path and the test pattern an agent copies from are named here.
   script of a release, and each library it sources, from this repository's `scripts/`, from a
   copy under `tests/gate/` whose blob `nuc` carries, or from one under `tests/runners/`, and the
   template's runner of v0.13.2 with the libraries it sources from the copies under
-  `tests/runners/`, each held to its blob. A copy holds a mark in place of each citation of an
-  ADR this repository's record lacks or superseded, which `tests/support/gate.rs` restores.
+  `tests/runners/`, each held to its blob, as is the runner of v0.14.3 beside them. A copy holds a
+  mark in place of each citation of an ADR this repository's record lacks or superseded, which
+  `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
   ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)); it reads
@@ -656,14 +688,17 @@ finds from there, it does not decide. It asks git for the branch and `MERGE_HEAD
 `scripts/check-all.sh` and `scripts/check-docs.sh` exist, and exits 1 with a finding at
 `refs/heads/main` on `main`; 1 as well on the commit that concludes a merge on a `feat/` branch; 3
 on the commit that concludes any other merge where the check runs; 4 on any other commit where
-`scripts/check-docs.sh` exists; and 0 otherwise. The shim runs the check on 3 and the documentation
-check on 4, with git's local variables unset, and refuses on red.
+`scripts/check-docs.sh` exists; and 0 otherwise. Without `scripts/check-all.sh`, on a tree with a
+`nuc.toml`, this hook and the two below answer their check whatever scripts lie there, but where the
+README names a release `nuc` knows to ship that runner; a README they cannot read is then not
+decided. The shim runs the check on 3 and the documentation check on 4, with git's local variables
+unset, and refuses on red.
 `nuc hook pre-merge-commit` refuses a merge on `main`, and one on a `feat/` branch as well,
 and answers 3 on any other merge whose work tree has `scripts/check-docs.sh`, where its rule is on;
 its shim runs that check.
 `nuc hook pre-push` reads git's refs from the standard input, refuses a push to the remote's `main`,
 and, where `hook/push-fixups` is on, refuses each fixup a ref bound for `main` sends, whatever the
-record holds and whatever release the README names; it reads no README. It reads
+record holds and whatever release the README names; for that rule it reads no README. It reads
 the commits with one `git log` a ref, bounded by `origin/main`, else `main`, and does not decide
 where the sent object or the bound names no commit the repository has, or git cannot list them. It
 passes a push that only deletes, and passes a clean tree that `checks-green-trees` of the common git

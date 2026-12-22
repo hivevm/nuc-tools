@@ -1,8 +1,8 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, and `nuc gate`
-//! each ask it and decide no release of their own. It reads no file: the shell reads the
-//! README and hands its text over.
+//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
+//! without a runner each ask it and decide no release of their own. It reads no file: the shell
+//! reads the README and hands its text over.
 
 use crate::config::Version;
 use crate::rules::{Carried, EARLIEST, docs_template_release};
@@ -25,7 +25,8 @@ pub enum Placed {
     NoReadme,
     /// A README that cannot be read. Each command refuses it as it reads it; only `nuc gate`
     /// places it, at the newest release, so that the command it runs in-process reads it again
-    /// and refuses it.
+    /// and refuses it. It does so where a runner lies in the tree; without one,
+    /// `gate::lists::source` does not decide the tree.
     Unreadable,
 }
 

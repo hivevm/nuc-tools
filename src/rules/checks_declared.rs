@@ -1,9 +1,12 @@
-//! The fourth list (SEC-gate-runs-declared-commands §8): each check `nuc.toml` declares stands as
+//! The fourth list (SEC-gate-may-judge-in-ci §8): each check `nuc.toml` declares stands as
 //! the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
 //! as `config::is_plain` reads it. A `run` with a quote, a backslash, a `$`, or another character
-//! a shell reads specially matches no check: the rule reads no shell syntax.
+//! a shell reads specially matches no check: the rule reads no shell syntax. One step runs every
+//! declared check: `nuc gate --ci` with three variables in double quotes, where neither the step
+//! nor its job has an `if:` or a `continue-on-error:`, and its job no `needs:`
+//! (SEC-gate-may-judge-in-ci §8).
 //!
 //! It reads the YAML by its lines and their columns, not as YAML. A job is a key under `jobs:`,
 //! its keys stand at the column of its first line, and `steps:` counts only at that column. A step
@@ -38,17 +41,17 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unmatched"],
     explain: "Each check nuc.toml declares in a [[check]] table stands as the run of a step of a \
-              job of .github/workflows/checks.yml, one line whose words, split at spaces, are the \
-              program and the arguments of its run: a check nuc gate runs and no job runs is a \
-              gate that holds locally and nowhere in CI. Only a step's own run key counts, at the \
-              column of the keys of an item of a job's steps: never a line inside a block scalar, \
-              a with:, or an env:, nor steps: under another key of the job. A run that goes on, \
-              on a deeper line, a step with its own shell: or working-directory:, a step of a \
-              job with defaults:, with a runs-on: that names Windows, or with a runs-on: whose \
-              value stands on deeper lines, and every step of a workflow with defaults: match \
-              nothing; a runs-on: an expression decides is not read. A run with a quote, a \
-              backslash, a $, or another character a shell reads specially matches no check. \
-              nuc gate fails such a check instead of running it.",
+              job of .github/workflows/checks.yml, one line whose words, split at spaces, are \
+              the program and the arguments of its run: a check nuc gate runs and no job runs is \
+              a gate that holds locally and nowhere in CI. Only a step's own run key counts, \
+              never a line inside a block scalar, a with:, or an env:. A run that goes on, on a \
+              deeper line, or holds a character a shell reads specially matches nothing; nor \
+              does a step with its own shell: or working-directory:, of a job with defaults: or \
+              with a runs-on: that names Windows or has its value on deeper lines, or of a \
+              workflow with defaults:. One step stands for every check: nuc gate --ci with three \
+              variables in double quotes, such as \"$BASE\", and --verbose before --ci or at the \
+              end, where neither the step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
+              gate fails a check without a step instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
     since: EARLIEST,
     check,
@@ -67,17 +70,18 @@ fn check(inputs: &Inputs) -> Outcome {
         .into()
 }
 
-/// The declared checks no step of the workflow `checks.yml`, none where it is absent, runs as one
-/// line of their words, in their order.
+/// The declared checks no step of the workflow `checks.yml`, none where it is absent, runs, in
+/// their order: a step runs one as one line of its words, or every one as `nuc gate --ci`.
 pub fn unmatched<'a>(checks: &'a [Declared], workflow: Option<&[u8]>) -> Vec<&'a Declared> {
-    let runs = workflow.map(step_runs).unwrap_or_default();
+    let workflow = workflow.map(read).unwrap_or_default();
+    let steps = steps_at_root(&workflow);
+    if runs_the_gate(&workflow, &steps) {
+        return Vec::new();
+    }
+    let runs = step_runs(&steps);
     checks
         .iter()
-        .filter(|check| {
-            !runs
-                .iter()
-                .any(|run| run.iter().map(String::as_str).eq(check.words()))
-        })
+        .filter(|check| !runs.iter().any(|run| run.iter().copied().eq(check.words())))
         .collect()
 }
 
@@ -89,9 +93,9 @@ pub fn finding(check: &Declared) -> Finding {
         file: "nuc.toml".to_owned(),
         line: Some(check.line),
         message: format!(
-            "the check '{}' stands as no step of {CHECKS} whose run is '{}' — a check nuc gate \
-             runs and no job runs holds locally and nowhere in CI \
-             (SEC-gate-runs-declared-commands §8)",
+            "the check '{}' stands as no step of {CHECKS} whose run is '{}', and no step \
+             there runs nuc gate --ci for every check — a check nuc gate runs and no job runs \
+             holds locally and nowhere in CI (SEC-gate-may-judge-in-ci §8)",
             check.label,
             check.words().collect::<Vec<_>>().join(" ")
         ),
@@ -165,6 +169,12 @@ impl Key {
     /// Whether it is the key `name`: its name, a colon after it.
     fn is(&self, name: &str) -> bool {
         self.name == name && self.value.is_some()
+    }
+
+    /// Whether it is a key whose name is lower-case letters and `-` alone, its colon right after.
+    fn is_plain(&self) -> bool {
+        let plain = |c: char| c.is_ascii_lowercase() || c == '-';
+        self.value.is_some() && !self.name.is_empty() && self.name.chars().all(plain)
     }
 
     /// Whether it, or a line below it at any depth, is the key `name`.
@@ -398,33 +408,86 @@ fn attach(workflow: &mut Workflow, last: Option<&Role>, below: Vec<Key>) {
     }
 }
 
-/// The words of each `run` of a step of a job that is one line of plain words separated by
-/// spaces, in their order. A `run` of any other form has none: a block (`|`), a quoted string, a
-/// line with a character a shell reads specially, or a value that goes on, on a line indented
-/// deeper than the key; nor has a step with its own `shell:` or `working-directory:`, a step of a
-/// job with `defaults:` or a `runs-on:` that names Windows, or any step of a workflow with
-/// `defaults:`.
-fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
-    let workflow = read(text);
+/// The steps whose words run from the root without a shell between, each with its job: no step
+/// with its own `shell:` or `working-directory:`, none of a job with `defaults:` or a `runs-on:`
+/// that names Windows, and none of a workflow with `defaults:`.
+fn steps_at_root(workflow: &Workflow) -> Vec<(&Job, &Step)> {
     // Defaults of the workflow set the shell or the directory of every step.
-    if workflow.keys.iter().any(|key| key.is("defaults")) {
+    if has(&workflow.keys, &["defaults"]) {
         return Vec::new();
     }
     workflow
         .jobs
         .iter()
         .filter(|job| !job.keys.iter().any(runs_elsewhere))
-        .flat_map(|job| &job.steps)
-        .filter(|step| {
-            !step
-                .keys
-                .iter()
-                .any(|key| key.is("shell") || key.is("working-directory"))
-        })
-        .filter_map(Step::words)
-        .filter(|words| !words.is_empty() && words.iter().all(|word| word.chars().all(is_plain)))
-        .map(|words| words.into_iter().map(str::to_owned).collect())
+        .flat_map(|job| job.steps.iter().map(move |step| (job, step)))
+        .filter(|(_, step)| !has(&step.keys, &["shell", "working-directory"]))
         .collect()
+}
+
+/// Whether one of the keys is one of the `names`.
+fn has(keys: &[Key], names: &[&str]) -> bool {
+    keys.iter().any(|key| names.iter().any(|name| key.is(name)))
+}
+
+/// The words of each `run` of the steps that is one line of plain words separated by spaces, in
+/// their order. A `run` of any other form has none: a block (`|`), a quoted string, a line with a
+/// character a shell reads specially, or a value that goes on, on a line indented deeper than the
+/// key.
+fn step_runs<'a>(steps: &[(&Job, &'a Step)]) -> Vec<Vec<&'a str>> {
+    steps
+        .iter()
+        .filter_map(|(_, step)| step.words())
+        .filter(|words| !words.is_empty() && words.iter().all(|word| word.chars().all(is_plain)))
+        .collect()
+}
+
+/// Whether one of the steps of the workflow runs `nuc gate --ci`, and with it every declared check:
+/// neither the step nor its job has an `if:`, which may skip it, or a `continue-on-error:`, which
+/// hides its failure, and its job has no `needs:`, since it is skipped with a job it needs
+/// (SEC-gate-may-judge-in-ci §8). Since the one step stands for every check, each key of the step,
+/// its job, and the workflow has a plain name: YAML reads `"if":` and `if :` as `if:`, and this
+/// reading does not.
+fn runs_the_gate(workflow: &Workflow, steps: &[(&Job, &Step)]) -> bool {
+    let holds =
+        |keys: &[Key]| keys.iter().all(Key::is_plain) && !has(keys, &["if", "continue-on-error"]);
+    let top = |key: &Key| {
+        // YAML 1.1 reads a bare `on` as a boolean, so it is often quoted; `---` opens the document.
+        key.is_plain() || key.is("\"on\"") || key.is("'on'") || key.name == "---"
+    };
+    workflow.keys.iter().all(top)
+        && steps.iter().any(|(job, step)| {
+            holds(&job.keys)
+                && !has(&job.keys, &["needs"])
+                && holds(&step.keys)
+                && step.words().is_some_and(|words| is_gate_ci(&words))
+        })
+}
+
+/// Whether the words are `nuc gate --ci` and three variables in double quotes, `--verbose` once
+/// before `--ci` or at the end, or not at all.
+fn is_gate_ci(words: &[&str]) -> bool {
+    let range = match words {
+        ["nuc", "gate", "--verbose", "--ci", range @ ..]
+        | ["nuc", "gate", "--ci", range @ .., "--verbose"]
+        | ["nuc", "gate", "--ci", range @ ..] => range,
+        _ => return false,
+    };
+    range.len() == 3 && range.iter().all(|word| is_quoted_variable(word))
+}
+
+/// Whether the word is a variable in double quotes, such as `"$BASE"`: its name capital letters,
+/// digits, and `_` alone, and no digit first, which a shell reads as a parameter of its own.
+fn is_quoted_variable(word: &str) -> bool {
+    word.strip_prefix("\"$")
+        .and_then(|rest| rest.strip_suffix('"'))
+        .is_some_and(|name| {
+            !name.is_empty()
+                && !name.starts_with(|c: char| c.is_ascii_digit())
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        })
 }
 
 /// Whether a key of a job may run its steps' words otherwise than from the root without a shell:
@@ -443,6 +506,14 @@ fn runs_elsewhere(key: &Key) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The words of the plain runs of the steps the rule reads in the workflow.
+    fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
+        super::step_runs(&steps_at_root(&read(text)))
+            .into_iter()
+            .map(|words| words.into_iter().map(str::to_owned).collect())
+            .collect()
+    }
 
     #[test]
     fn a_run_of_plain_words_is_read_and_any_other_run_is_not() {
@@ -644,5 +715,136 @@ mod tests {
         );
         let needs = key("needs", Some(""), vec![key("docs", None, vec![])]);
         assert_eq!(read(text.as_bytes()).jobs[0].keys, [strategy, needs]);
+    }
+
+    /// The labels of the two declared checks `a` and `b` that no step of the workflow runs.
+    fn left(workflow: &str) -> Vec<String> {
+        let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"a\"\nrun = [\"cargo\", \
+                    \"a\"]\n\n[[check]]\nlabel = \"b\"\nrun = [\"cargo\", \"b\"]\n";
+        let config = crate::config::read(toml, crate::config::Version(0, 9, 0)).expect("read");
+        unmatched(&config.checks, Some(workflow.as_bytes()))
+            .into_iter()
+            .map(|check| check.label.clone())
+            .collect()
+    }
+
+    const CI: &str = "nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"";
+
+    /// One step of the words `nuc gate --ci` and three variables in double quotes runs every
+    /// declared check, `--verbose` before `--ci` or at the end; every other `run` that names
+    /// `nuc gate`, and a step through the Action, runs none.
+    /// Verifies: SEC-gate-may-judge-in-ci
+    #[test]
+    fn a_step_nuc_gate_ci_of_three_quoted_variables_runs_every_declared_check() {
+        let step = |keys: &str| left(&format!("jobs:\n  a:\n    steps:\n      - {keys}\n"));
+        for run in [
+            CI,
+            "nuc gate --verbose --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"",
+            "nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\" --verbose",
+            "nuc  gate --ci \"$_A\"  \"$B2\" \"$C\"  ",
+        ] {
+            assert!(step(&format!("run: {run}")).is_empty(), "{run}");
+        }
+        for run in [
+            "nuc gate",
+            "nuc gate --verbose",
+            "nuc gate --changed --ci \"$A\" \"$B\" \"$C\"",
+            "nuc gate --only a --ci \"$A\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\" --only a",
+            "nuc gate --verbose --ci \"$A\" \"$B\" \"$C\" --verbose",
+            "nuc gate --ci --verbose \"$A\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$A\" \"$B\"",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\" \"$D\"",
+            "nuc gate --ci $A \"$B\" \"$C\"",
+            "nuc gate --ci main \"$B\" \"$C\"",
+            "nuc gate --ci '$A' \"$B\" \"$C\"",
+            "nuc gate --ci \"${A}\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$a\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$1\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$A$B\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\" || true",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\" # a comment",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\"; true",
+            "./nuc gate --ci \"$A\" \"$B\" \"$C\"",
+            "true nuc gate --ci \"$A\" \"$B\" \"$C\"",
+            "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
+            "nuc gate --ci \"$A\" \"$B\" \"$C\"\n          --only a",
+        ] {
+            assert_eq!(step(&format!("run: {run}")), ["a", "b"], "{run}");
+        }
+        let action = "uses: hivevm/nuc-tools@v0.10.0\n        with:\n          args: gate --ci \
+                      \"$A\" \"$B\" \"$C\"";
+        assert_eq!(step(action), ["a", "b"]);
+    }
+
+    /// What may keep the step from running, from failing the job, or from running as `nuc` alone
+    /// from the root keeps it from counting; a check beside it with a step of its own is judged by
+    /// that step, an `if:` on it as before.
+    /// Verifies: SEC-gate-may-judge-in-ci
+    #[test]
+    fn a_step_nuc_gate_ci_that_may_not_run_or_not_fail_runs_no_declared_check() {
+        for (workflow, job, step) in [
+            ("", "", "if: always()"),
+            ("", "", "continue-on-error: true"),
+            ("", "", "shell: bash"),
+            ("", "", "working-directory: sub"),
+            ("", "if: github.event_name == 'push'", ""),
+            ("", "continue-on-error: true", ""),
+            ("", "needs: b", ""),
+            ("", "needs:\n      - b", ""),
+            ("", "defaults: {run: {shell: bash}}", ""),
+            ("", "runs-on: windows-latest", ""),
+            ("defaults: {run: {shell: bash}}", "", ""),
+        ] {
+            let text = |own: &str| {
+                format!(
+                    "{workflow}\njobs:\n  a:\n    {job}\n    steps:\n      - run: {CI}\n        \
+                     {step}\n{own}"
+                )
+            };
+            let case = text("");
+            assert_eq!(left(&case), ["a", "b"], "{case}");
+            // The step of another job counts for its own check alone, whatever its `if:`.
+            let case = text("  b:\n    if: x\n    steps:\n      - run: cargo b\n        if: y\n");
+            let own: &[&str] = if workflow.is_empty() {
+                &["a"]
+            } else {
+                &["a", "b"]
+            };
+            assert_eq!(left(&case), own, "{case}");
+        }
+        // A key YAML reads as one of these, in a spelling this reading takes for another.
+        for key in [
+            "\"if\": false",
+            "'if': false",
+            "if : false",
+            "? if",
+            "<<: *never",
+            "'continue-on-error': true",
+            "\"shell\": pwsh",
+            "\"runs-on\": windows-latest",
+            "\"defaults\": {run: {shell: pwsh}}",
+        ] {
+            for case in [
+                format!("jobs:\n  a:\n    steps:\n      - run: {CI}\n        {key}\n"),
+                format!("jobs:\n  a:\n    steps:\n      - {key}\n        run: {CI}\n"),
+                format!("jobs:\n  a:\n    {key}\n    steps:\n      - run: {CI}\n"),
+                format!("{key}\njobs:\n  a:\n    steps:\n      - run: {CI}\n"),
+            ] {
+                assert_eq!(left(&case), ["a", "b"], "{case}");
+            }
+        }
+        // `on` is often quoted, since YAML 1.1 reads it as a boolean, and `---` opens a document.
+        for top in ["\"on\": push", "'on': push", "---\nname: x\non: push"] {
+            let case = format!("{top}\njobs:\n  a:\n    steps:\n      - run: {CI}\n");
+            assert!(left(&case).is_empty(), "{case}");
+        }
+        // Keys that keep the step as it is.
+        let text = format!(
+            "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Gate\n        env:\n          \
+             INTO: x\n          if: y\n        run: {CI}\n"
+        );
+        assert!(left(&text).is_empty());
     }
 }

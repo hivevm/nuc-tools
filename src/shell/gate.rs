@@ -1,4 +1,4 @@
-//! `nuc gate` (API-gate-blobs-of-latest-known): reads the
+//! `nuc gate` (API-gate-runs-without-runner): reads the
 //! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
 //! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
 //! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
@@ -6,11 +6,11 @@
 //! error, both in the order of the list, each check's as soon as it and every check before it have
 //! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
 //! the foreground process group, and the operating system releases the lock however the run ends
-//! (API-gate-blobs-of-latest-known §8).
+//! (API-gate-runs-without-runner §8).
 //! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
-//! way, with its arguments, each never through a shell (SEC-gate-runs-declared-commands).
+//! way, with its arguments, each never through a shell (SEC-gate-may-judge-in-ci).
 
 use std::env;
 use std::ffi::OsString;
@@ -25,21 +25,24 @@ use std::time::{Duration, Instant};
 use crate::catalogue::{self, Blobs, HOST_LIBRARY};
 use crate::config;
 use crate::format::Format;
+use crate::gate::lists::{self, List, Source};
 use crate::gate::{self, How, Ran, Verdict};
 use crate::placement::{self, Placed};
-use crate::runner::{self, Line, Runner};
+use crate::runner::{self, Line, Range, Runner};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
 
-/// `nuc gate [--changed] [--verbose] [--only <label>]` in the repository `nuc` runs in, the first
-/// two as often as the runner takes them, `--only` once, with its label as the next argument.
+/// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
+/// <base> <head>`, in the repository `nuc` runs in, as [`read_options`] reads them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let Options {
         changed: changed_mode,
         verbose,
         only,
+        ci,
     } = read_options(options)?;
+    let range = ci.as_ref().filter(|range| range.is_pull_request());
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -51,44 +54,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&here)?;
     let tree = Tree::new(root.clone())?;
-    let runner = tree
-        .read_bytes(&root.join(runner::RUNNER))?
-        .ok_or_else(|| {
-            format!(
-                "{}: not found — nuc gate has no list of checks to run — not decided",
-                runner::RUNNER
-            )
-        })?;
-    let runner =
-        runner::read_runner(&runner).map_err(|why| gate::unread_list(why, &placed(&tree)))?;
-    let list = with_hosts(&tree, runner)?;
-    let Toml {
-        turned_on,
-        declared,
-    } = toml(&tree)?;
-    if let Ok(checks) = &declared {
-        gate::clash(&list, checks)?;
-    }
-    // `--only` selects from the plan of the whole list, since a self-test's skip depends on how
-    // another line runs; a declared check it leaves out is neither held to the workflow nor run.
-    let mut declared = declared;
-    if let Some(label) = only {
-        gate::only(&list, declared.as_deref().map_err(String::as_str), label)?;
-        if let Ok(checks) = &mut declared {
-            checks.retain(|check| check.label == label);
-        }
-    }
-    let placed = placed(&tree);
-    let mut plan = gate::plan(
-        &catalogue::TEMPLATE,
-        &list,
-        turned_on.as_deref(),
-        &placed,
-        &blobs(&tree, &list, &placed),
-    );
-    if let Some(label) = only {
-        plan.retain(|check| check.label == label);
-    }
+    let Planned { mut plan, declared } = planned(&tree, only, ci.as_ref())?;
     // The workflow the declared checks are held to, read only where the file declares one.
     // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read does.
     let workflow = match &declared {
@@ -105,14 +71,16 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let as_process = plan
         .iter()
         .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
-    // Changed mode skips only a self-test run as bash: where none is, it reads no change.
+    // Changed mode and a pull request skip only a self-test run as bash: where none is, no change
+    // is read.
     let self_test_as_bash = plan.iter().any(
         |check| matches!(&check.how, How::Bash { script, .. } if crate::host::is_self_test(script)),
     );
-    let changed = if changed_mode && self_test_as_bash {
-        changed(&root)?
-    } else {
-        None
+    let changed = match range {
+        _ if !self_test_as_bash => None,
+        Some(range) => changed_in(&root, range)?,
+        None if changed_mode => changed(&root)?.map(gate::Changes::of_branch),
+        None => None,
     };
     let processes = if as_process {
         Some(Processes::new(&root)?)
@@ -128,8 +96,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         tree: &tree,
         root: &root,
         processes: processes.as_ref(),
-        changed: changed.as_deref(),
-        unchanged: gate::UNCHANGED,
+        changed: changed.as_ref(),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -140,6 +107,83 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     shown(due);
     let _ = std::io::stderr().write_all(&end);
     Ok(if failed { FOUND } else { PASSED })
+}
+
+/// The checks of the list as planned, those `--only` leaves out dropped, and the checks `nuc.toml`
+/// declares that the run holds to the workflow, or why they cannot be read.
+struct Planned {
+    plan: Vec<gate::Check>,
+    declared: Result<Vec<config::Declared>, String>,
+}
+
+/// The plan of the list: that of the tree's runner, or of the one `nuc` carries for its release,
+/// as `lists::source` decides (API-gate-runs-without-runner §1, §13).
+fn planned(tree: &Tree, only: Option<&str>, ci: Option<&Range<'_>>) -> Result<Planned, String> {
+    let placed = placed(tree);
+    let runner = tree.read_bytes(&tree.root.join(runner::RUNNER))?;
+    let source = lists::source(&catalogue::TEMPLATE, lists::LISTS, &placed, runner)?;
+    match source {
+        Source::Runner(runner) => {
+            let range = ci.filter(|range| range.is_pull_request());
+            let runner = runner::read_runner(&runner, range)
+                .map_err(|why| gate::unread_list(why, &placed))?;
+            let list = with_hosts(tree, runner)?;
+            let blobs = blobs(tree, &list, &placed);
+            let plan = |on: Option<&[String]>| {
+                gate::plan(
+                    &catalogue::TEMPLATE,
+                    &list,
+                    on,
+                    &placed,
+                    &blobs,
+                    ci.is_some(),
+                )
+            };
+            selected(toml(tree)?, &list, only, plan)
+        }
+        Source::Own(list) => own(&list, toml(tree)?, only, ci),
+    }
+}
+
+/// The plan of a list `nuc` carries, under what `nuc.toml` says.
+fn own(
+    list: &List<'_>,
+    toml: Toml,
+    only: Option<&str>,
+    ci: Option<&Range<'_>>,
+) -> Result<Planned, String> {
+    selected(toml, list.entries, only, |on| list.plan(on, ci))
+}
+
+/// The `plan` of the list by the rules `nuc.toml` turns on, with the checks it declares. `--only`
+/// selects from the plan of the whole list, since a self-test's skip depends on how another line
+/// runs; a declared check it leaves out is neither held to the workflow nor run. A label of the
+/// list that a declared check carries, and one of `--only` that names no one check, are not
+/// decided.
+fn selected(
+    toml: Toml,
+    list: &[impl gate::Labelled],
+    only: Option<&str>,
+    plan: impl FnOnce(Option<&[String]>) -> Vec<gate::Check>,
+) -> Result<Planned, String> {
+    let Toml {
+        turned_on,
+        mut declared,
+    } = toml;
+    if let Ok(checks) = &declared {
+        gate::clash(list, checks)?;
+    }
+    if let Some(label) = only {
+        gate::only(list, declared.as_deref().map_err(String::as_str), label)?;
+    }
+    let mut plan = plan(turned_on.as_deref());
+    if let Some(label) = only {
+        plan.retain(|check| check.label == label);
+        if let Ok(checks) = &mut declared {
+            checks.retain(|check| check.label == label);
+        }
+    }
+    Ok(Planned { plan, declared })
 }
 
 /// The findings of each check due on the standard output and its line on the standard error, one
@@ -153,20 +197,25 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--changed`, `--verbose`, and the label of `--only`.
+/// The options of a run: `--changed`, `--verbose`, the label of `--only`, and the three values of
+/// `--ci`.
 struct Options<'a> {
     changed: bool,
     verbose: bool,
     only: Option<&'a str>,
+    ci: Option<Range<'a>>,
 }
 
 /// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
-/// with its label as the next argument; anything else is not decided, with the usage.
+/// with its label as the next argument, `--ci` once with its three values as the next arguments,
+/// whatever they are, and beside neither `--changed` nor `--only`; anything else is not decided,
+/// with the usage.
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut read = Options {
         changed: false,
         verbose: false,
         only: None,
+        ci: None,
     };
     let mut options = options.iter();
     while let Some(option) = options.next() {
@@ -176,8 +225,24 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             "--only" if read.only.is_none() => {
                 read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
             }
+            "--ci" if read.ci.is_none() => {
+                let mut value = || {
+                    options
+                        .next()
+                        .copied()
+                        .ok_or_else(|| gate::USAGE.to_owned())
+                };
+                read.ci = Some(Range {
+                    target: value()?,
+                    base: value()?,
+                    head: value()?,
+                });
+            }
             _ => return Err(gate::USAGE.to_owned()),
         }
+    }
+    if read.ci.is_some() && (read.changed || read.only.is_some()) {
+        return Err(gate::USAGE.to_owned());
     }
     Ok(read)
 }
@@ -232,10 +297,8 @@ struct Jobs<'a> {
     tree: &'a Tree,
     root: &'a Path,
     processes: Option<&'a Processes>,
-    changed: Option<&'a [Vec<u8>]>,
-    /// What a self-test skipped in changed mode prints, as the runner of the tree's release words
-    /// it.
-    unchanged: &'static str,
+    /// What changed, where the run selects its self-tests by it.
+    changed: Option<&'a gate::Changes>,
 }
 
 /// How often the run looks whether a check has ended.
@@ -316,12 +379,16 @@ impl Jobs<'_> {
                 Verdict::Skipped(gate::skipped(why).into()),
                 Vec::new(),
             )),
+            How::Off(off) => Err((
+                false,
+                Verdict::Skipped(lists::skipped_off(off).into()),
+                Vec::new(),
+            )),
             How::Bash { script, .. }
-                if self
-                    .changed
-                    .is_some_and(|changed| !needs_run(self.tree, script, changed)) =>
+                if let Some(changed) =
+                    self.changed.filter(|c| !needs_run(self.tree, script, c)) =>
             {
-                Err((false, Verdict::Skipped(self.unchanged.into()), Vec::new()))
+                Err((false, Verdict::Skipped(changed.note.into()), Vec::new()))
             }
             How::Bash { script, args, why } => self
                 .processes
@@ -347,10 +414,24 @@ impl Jobs<'_> {
                 ),
                 format!("{finding}\n").into(),
             )),
+            How::Fixups { base, head } => {
+                let (root, base, head) = (self.root.to_path_buf(), base.clone(), head.clone());
+                Ok(Job::InProcess(std::thread::spawn(move || {
+                    fixups(&root, &base, &head)
+                        .unwrap_or_else(|why| (Vec::new(), Verdict::Failed(why.into())))
+                })))
+            }
             How::Sense(name, args) => {
                 let (root, name, args) = (self.root.to_path_buf(), *name, args.clone());
                 Ok(Job::InProcess(std::thread::spawn(move || {
                     (Vec::new(), sensed(&root, name, &args))
+                })))
+            }
+            How::Partly { rules, off } => {
+                let (root, rules, off) = (self.root.to_path_buf(), rules.clone(), off.clone());
+                Ok(Job::InProcess(std::thread::spawn(move || {
+                    let (findings, verdict) = checked(&root, &rules);
+                    (findings, lists::naming_off(verdict, &off))
                 })))
             }
             How::InProcess(rules) => {
@@ -409,6 +490,38 @@ fn sensed(root: &Path, name: &str, args: &[String]) -> Verdict {
     }
 }
 
+/// The findings and the verdict of the fixups check on the commits of a pull request into `main`,
+/// those `head` reaches and `base` does not; or why it cannot judge them, as where either names no
+/// commit (API-gate-runs-without-runner §14).
+fn fixups(root: &Path, base: &str, head: &str) -> Result<(Vec<u8>, Verdict), String> {
+    let commit = |name: &str| {
+        let peeled = format!("{name}^{{commit}}");
+        match git::probe(root, &["rev-parse", "-q", "--verify", &peeled]) {
+            Ok(Some(commit)) => Ok(commit.trim().to_owned()),
+            Ok(None) => Err(format!("nuc: '{name}' names no commit\n")),
+            Err(why) => Err(format!("nuc: '{name}': {why}\n")),
+        }
+    };
+    let (base, head) = (commit(base)?, commit(head)?);
+    let commits = git::subjects(root, &[&head, "--not", &base])
+        .map_err(|why| format!("nuc: git cannot list the commits of the pull request: {why}\n"))?;
+    let findings = gate::fixups(&commits);
+    let said = format!(
+        "nuc gate judged the pull request into main in-process: commits judged: {}, fixups among \
+         them: {}.\n",
+        commits.len(),
+        findings.len()
+    );
+    if findings.is_empty() {
+        return Ok((Vec::new(), Verdict::Passed(said.into())));
+    }
+    let lines: String = findings
+        .iter()
+        .map(|finding| format!("{finding}\n"))
+        .collect();
+    Ok((lines.into(), Verdict::Failed(said.into())))
+}
+
 /// The findings of `nuc check` with `rules`, as it writes them on the standard output, and its
 /// verdict.
 fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
@@ -428,7 +541,7 @@ fn checked(root: &Path, rules: &[&str]) -> (Vec<u8>, Verdict) {
 
 /// The form of the tree's README, which `placement` places the tree by for `nuc check` and `nuc
 /// sense`. A README that cannot be read is placed at the newest release, and the command
-/// in-process reads it again and fails on it.
+/// in-process reads it again and fails on it; without a runner, `lists::source` does not decide it.
 fn placed(tree: &Tree) -> Placed {
     match tree.read_checked(&tree.root.join("README.md")) {
         Ok(readme) => placement::of(readme.as_deref()),
@@ -438,7 +551,7 @@ fn placed(tree: &Tree) -> Placed {
 
 /// The list of the runner with the host scripts at the place of each host loop, where the runner
 /// has one: only where the environment sets none of `runner::GLOB_ENVIRONMENT` and the loop's
-/// library is the template's (API-gate-blobs-of-latest-known §3).
+/// library is the template's (API-gate-runs-without-runner §3).
 fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
     if runner.hosts.is_empty() {
         return Ok(runner.lines);
@@ -453,7 +566,7 @@ fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
 }
 
 /// Whether the tree's library of the host loop is the template's, by its blob, as
-/// `runner::host_library` decides (API-gate-blobs-of-latest-known §3).
+/// `runner::host_library` decides (API-gate-runs-without-runner §3).
 fn host_library(tree: &Tree) -> Result<(), String> {
     let blobs = tree.blobs_of(&[HOST_LIBRARY.to_owned()]);
     let blob = &blobs[HOST_LIBRARY];
@@ -461,7 +574,7 @@ fn host_library(tree: &Tree) -> Result<(), String> {
 }
 
 /// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
-/// finds them (API-gate-blobs-of-latest-known §3): of those `Tree::host_scripts` finds whose
+/// finds them (API-gate-runs-without-runner §3): of those `Tree::host_scripts` finds whose
 /// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
 /// does not say it runs on instruction.
 fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
@@ -476,7 +589,7 @@ fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
 /// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
 /// ports and the libraries the template's script of the release `Catalogue::compared` names for
 /// the tree sources, of the bytes the working tree holds, or why it has none
-/// (API-gate-blobs-of-latest-known §4). One `git check-attr` and one `git hash-object` hash them
+/// (API-gate-runs-without-runner §4). One `git check-attr` and one `git hash-object` hash them
 /// all.
 fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
     tree.blobs_of(&gate::to_hash(list, placed))
@@ -537,26 +650,65 @@ fn changed(root: &Path) -> Result<Option<Vec<Vec<u8>>>, String> {
         root,
         &["ls-files", "-z", "--others", "--exclude-standard"],
     )?);
-    Ok(Some(
-        paths
-            .split(|&b| b == 0)
-            .filter(|path| !path.is_empty())
-            .map(<[u8]>::to_vec)
-            .collect(),
-    ))
+    Ok(Some(paths_of(&paths)))
 }
 
-/// Whether the self-test `script`, run as bash, runs in changed mode, as the core decides from its
-/// text, read through the tree, none where it cannot be read, and each path it names tested from
-/// the root as the bash's `-e "$ROOT/$path"` tests it, a symbolic link followed.
-fn needs_run(tree: &Tree, script: &str, changed: &[Vec<u8>]) -> bool {
+/// The paths a pull request changed, for `--ci`, as the runner reads them: from the first parent
+/// to `HEAD` where `HEAD` merges the head of the range into the target, as CI's checkout does,
+/// since the base CI names may lag; else from the merge base of the base and `HEAD`. None without
+/// one, with a notice, where every self-test runs (API-gate-runs-without-runner §14). It compares
+/// two commits, so git reads no file of the working tree and no filter.
+fn changed_in(root: &Path, range: &Range<'_>) -> Result<Option<gate::Changes>, String> {
+    let commit = |name: &str| {
+        let peeled = format!("{name}^{{commit}}");
+        git::probe(root, &["rev-parse", "-q", "--verify", &peeled])
+    };
+    let merged = commit("HEAD^2")?;
+    let from = if merged.is_some() && merged == commit(range.head)? {
+        commit("HEAD^1")?
+    } else {
+        let (code, base) = git::status_and_output(root, &["merge-base", range.base, "HEAD"])?;
+        (code == 0).then(|| String::from_utf8_lossy(&base).into_owned())
+    };
+    let Some(from) = from else {
+        eprintln!(
+            "nuc gate: --ci runs every self-test, since '{}' and HEAD have no merge base here",
+            range.base
+        );
+        return Ok(None);
+    };
+    let paths = git::diff(
+        root,
+        &[],
+        git::Diff::Diff,
+        &[
+            "-z",
+            "--name-only",
+            "--no-renames",
+            from.trim(),
+            "HEAD",
+            "--",
+        ],
+    )?;
+    Ok(Some(gate::Changes::of_pull_request(paths_of(&paths))))
+}
+
+/// The paths of a list git ended each of with a NUL byte.
+fn paths_of(list: &[u8]) -> Vec<Vec<u8>> {
+    list.split(|&b| b == 0)
+        .filter(|path| !path.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect()
+}
+
+/// Whether the self-test `script`, run as bash, runs by what `changed`, as the core decides from
+/// its text, read through the tree, none where it cannot be read, and each path it names tested
+/// from the root as the bash's `-e "$ROOT/$path"` tests it, a symbolic link followed.
+fn needs_run(tree: &Tree, script: &str, changed: &gate::Changes) -> bool {
     let text = tree.read_bytes(&tree.path(script)).ok().flatten();
-    gate::needs_run(
-        script,
-        text.as_deref(),
-        |path| under_root(&tree.root, path).is_some_and(|path| path.exists()),
-        changed,
-    )
+    changed.run(script, text.as_deref(), |path| {
+        under_root(&tree.root, path).is_some_and(|path| path.exists())
+    })
 }
 
 /// `<root>/<path>`, joined as the bash joins `"$ROOT/$path"`, so that a path that starts with `/`
@@ -675,7 +827,7 @@ impl Processes {
     /// standard output and error kept together in their order and as bytes, as the runner's `>
     /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-runs-declared-commands §4). A program found nowhere, or one that
+    /// through a shell (SEC-gate-may-judge-in-ci §4). A program found nowhere, or one that
     /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
     fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
         let (mut command, shown) = match run {
@@ -759,7 +911,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-runs-declared-commands §3). On
+/// current directory, and a relative one are skipped (SEC-gate-may-judge-in-ci §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -800,7 +952,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-runs-declared-commands §6, Q-8).
+/// every worktree of the repository (SEC-gate-may-judge-in-ci §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.
@@ -908,9 +1060,130 @@ fn holder(pid_file: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// A list `nuc` carries is planned under what `nuc.toml` says: where its rules are not known,
+    /// for a file that is missing, unreadable, too new, or names an unknown rule, the entry of
+    /// rules runs, to fail on the file, and is not skipped; `--ci` reaches the fixups entry;
+    /// `--only` leaves the one check it names, of the list or declared; and a declared check with
+    /// the label of an entry is not decided.
+    /// Verifies: API-gate-runs-without-runner, Q-1
+    #[test]
+    fn a_carried_list_is_planned_under_what_nuc_toml_says() {
+        let entry = |label, port| lists::Entry {
+            label,
+            port,
+            args: &[],
+            range: None,
+        };
+        let entries = [
+            entry("Hooks pin", gate::Port::Rules(&["hooks/pin"])),
+            entry("Fixups check", gate::Port::Fixups),
+        ];
+        let list = List {
+            release: config::Version(97, 1, 0),
+            entries: &entries,
+        };
+        let declaring = |label: &str| {
+            let text = format!(
+                "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"{label}\"\nrun = \
+                 [\"cargo\", \"fmt\"]\n"
+            );
+            config::load(&text, running()).expect("read").checks
+        };
+        let toml = |turned_on: Option<&[&str]>, declared| Toml {
+            turned_on: turned_on.map(|on| on.iter().map(|id| (*id).to_owned()).collect()),
+            declared,
+        };
+        let labels = |planned: &Planned| -> Vec<String> {
+            planned.plan.iter().map(|c| c.label.clone()).collect()
+        };
+        let range = Range {
+            target: "main",
+            base: "b",
+            head: "h",
+        };
+        for declared in [Ok(Vec::new()), Err("why".to_owned())] {
+            let planned = own(&list, toml(None, declared), None, Some(&range)).expect("planned");
+            assert_eq!(planned.plan[0].how, How::InProcess(vec!["hooks/pin"]));
+            assert_eq!(
+                planned.plan[1].how,
+                How::Fixups {
+                    base: "b".to_owned(),
+                    head: "h".to_owned()
+                }
+            );
+        }
+        let off = own(&list, toml(Some(&[]), Ok(Vec::new())), None, None).expect("planned");
+        assert_eq!(off.plan[0].how, How::Off(vec!["hooks/pin"]));
+        assert_eq!(off.plan[1].how, How::Pass(gate::NO_PULL_REQUEST));
+        for (only, listed, declared) in [
+            ("Hooks pin", vec!["Hooks pin"], 0),
+            ("Format", Vec::new(), 1),
+        ] {
+            let toml = toml(Some(&["hooks/pin"]), Ok(declaring("Format")));
+            let planned = own(&list, toml, Some(only), None).expect("planned");
+            assert_eq!(labels(&planned), listed);
+            assert_eq!(planned.declared.expect("read").len(), declared, "{only}");
+        }
+        let clash = toml(None, Ok(declaring("Hooks pin")));
+        assert!(own(&list, clash, None, None).is_err());
+        let unknown = toml(None, Ok(Vec::new()));
+        assert!(own(&list, unknown, Some("Hooks"), None).is_err());
+    }
+
+    /// An entry all of whose rules are off is skipped without a time, for that; one with a rule on
+    /// runs and names the others beside its verdict, here in a directory without a `nuc.toml`,
+    /// which fails it.
+    /// Verifies: API-gate-runs-without-runner
+    #[test]
+    fn an_entry_is_skipped_without_its_rules_and_names_those_left_off() {
+        let root = PathBuf::from("src");
+        let tree = Tree::new(root.clone()).expect("a directory is a tree");
+        let jobs = Jobs {
+            tree: &tree,
+            root: &root,
+            processes: None,
+            changed: None,
+        };
+        let check = |how| gate::Check {
+            label: "Hooks pin".to_owned(),
+            how,
+            sensor: false,
+        };
+        match jobs.start(&check(How::Off(vec!["hooks/pin", "hooks/toml"]))) {
+            Err((false, Verdict::Skipped(printed), findings)) => {
+                let printed = String::from_utf8(printed).expect("UTF-8");
+                assert_eq!(
+                    printed,
+                    "skipped — nuc.toml leaves off hooks/pin, hooks/toml\n"
+                );
+                assert!(findings.is_empty());
+            }
+            _ => panic!("an entry without a rule is skipped"),
+        }
+        let partly = How::Partly {
+            rules: vec!["hooks/pin"],
+            off: vec!["hooks/toml"],
+        };
+        match jobs.start(&check(partly)) {
+            Ok(Job::InProcess(thread)) => match thread.join().expect("ended") {
+                (findings, Verdict::Failed(printed)) => {
+                    let printed = String::from_utf8(printed).expect("UTF-8");
+                    assert!(printed.starts_with("nuc: nuc.toml: "), "{printed}");
+                    assert!(
+                        printed.ends_with(" — nuc.toml leaves off hooks/toml\n"),
+                        "{printed}"
+                    );
+                    assert!(findings.is_empty());
+                }
+                (_, verdict) => panic!("{verdict:?}"),
+            },
+            _ => panic!("an entry with a rule on runs in-process"),
+        }
+    }
+
     /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
     /// mode too, where only a self-test run as bash may be skipped
-    /// (API-gate-blobs-of-latest-known §4).
+    /// (API-gate-runs-without-runner §4).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.
@@ -921,13 +1194,12 @@ mod tests {
             how: How::Pass("passed\n"),
             sensor: false,
         };
-        for changed in [None, Some(&[][..])] {
+        for changed in [None, Some(&gate::Changes::of_branch(Vec::new()))] {
             let jobs = Jobs {
                 tree: &tree,
                 root: &root,
                 processes: None,
                 changed,
-                unchanged: gate::UNCHANGED,
             };
             match jobs.start(&check) {
                 Err((timed, Verdict::Passed(printed), findings)) => {

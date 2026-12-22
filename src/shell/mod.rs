@@ -43,7 +43,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -681,6 +681,10 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
 fn explain(id: &str) -> Result<u8, String> {
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))
+        .or_else(|| {
+            (id == crate::gate::FIXUPS)
+                .then_some((crate::gate::FIXUPS, crate::gate::FIXUPS_EXPLAIN))
+        })
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
     Ok(PASSED)

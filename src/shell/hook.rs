@@ -1,5 +1,5 @@
 //! `nuc hook <name>`: the git state a hook decides on, read through git, and the answer the
-//! reference shim acts on (API-hook-contract-without-nuc). It runs no command but git and no
+//! reference shim acts on (API-hook-checks-without-runner). It runs no command but git and no
 //! script of the repository (Q-7): where a hook's check runs, it exits 3, or 4 for the
 //! documentation check of `pre-commit`, and the shim runs it.
 
@@ -8,8 +8,11 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
+use crate::catalogue;
 use crate::config;
+use crate::gate::lists;
 use crate::hook::{self, Answer, HookRule};
+use crate::placement;
 use crate::runner;
 
 use super::tree::Tree;
@@ -73,6 +76,7 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
         root.as_ref()
             .is_some_and(|root| root.join(script).is_file())
     };
+    let runnerless = lacks_runner(root.as_deref());
     // Without a work tree there is no runner, and no check script either.
     let runner = root.as_deref().map_or(Ok(None), runner);
     let state = hook::Commit {
@@ -86,7 +90,34 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
             Err(why) => Err(why.as_str()),
         }),
     };
-    carry_out(decide(&state, &is_on(&on)))
+    // A tree without a runner may only turn a pass into a check, so that every other answer
+    // stands as with a runner, a runner that is no file and cannot be read among them.
+    let answer = decide(&state, &is_on(&on));
+    carry_out(match runnerless {
+        Some(root) if answer == Answer::Pass => {
+            without_runner(root, decide(&state.with_every_check(), &is_on(&on)))?
+        }
+        _ => answer,
+    })
+}
+
+/// The root of a work tree that has a `nuc.toml` and no runner, where `nuc gate` may run a list of
+/// its own; none of any other. Tests of existence, which read nothing (Q-12): a runner that is no
+/// file is missing, as the bash's `-f` finds it.
+fn lacks_runner(root: Option<&Path>) -> Option<&Path> {
+    root.filter(|root| !root.join(runner::RUNNER).is_file() && root.join("nuc.toml").is_file())
+}
+
+/// The answer of a hook in the work tree at `root`, which [`lacks_runner`]. The README is read only
+/// where the hook would have a check run, so one that cannot be read keeps nothing else from its
+/// answer; there it is not decided (Q-1).
+fn without_runner(root: &Path, answer: Answer) -> Result<Answer, String> {
+    if !answer.runs_a_check() {
+        return Ok(answer);
+    }
+    let readme = Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))?;
+    let placed = placement::of(readme.as_deref());
+    Ok(answer.without_runner(&catalogue::TEMPLATE, lists::LISTS, &placed))
 }
 
 /// The runner's bytes in the work tree at `root`, read through the tree so that no read leaves the
@@ -230,17 +261,22 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(_) => judged(&dir, &pushed, &is_on(&on))?,
         None => Vec::new(),
     };
+    let runnerless = lacks_runner(root.as_deref());
     let state = hook::Push {
         refs: pushed,
         tree,
         recorded,
         // A test of existence, which reads nothing (Q-12).
-        check_script: root
-            .as_ref()
-            .is_some_and(|root| root.join("scripts/check-all.sh").is_file()),
+        check_script: runnerless.is_some()
+            || root
+                .as_ref()
+                .is_some_and(|root| root.join(runner::RUNNER).is_file()),
         judged,
     };
-    let out = hook::pre_push(&state, &is_on(&on));
+    let mut out = hook::pre_push(&state, &is_on(&on));
+    if let Some(root) = runnerless {
+        out.answer = without_runner(root, out.answer)?;
+    }
     for notice in &out.notices {
         eprintln!("{notice}");
     }
@@ -282,31 +318,16 @@ fn judged(
     for pushed in pushed.iter().filter(|pushed| hook::bound_for_main(pushed)) {
         let object = pushed.local_object.as_deref().unwrap_or_default();
         commit_of(dir, object, Some(&pushed.remote_ref))?;
-        // The subjects as UTF-8 whatever encoding the repository's configuration asks for, so
-        // that a prefix reads as the template's check reads it.
-        let mut args = vec![
-            "-c",
-            "i18n.logOutputEncoding=UTF-8",
-            "log",
-            "-z",
-            "--format=%h %s",
-            object,
-        ];
+        let mut revisions = vec![object];
         if let Some((name, _)) = bound {
-            args.extend(["--not", name]);
+            revisions.extend(["--not", name]);
         }
-        args.push("--");
-        let out = git::run_bytes(dir, &args).map_err(|e| {
+        let commits = git::subjects(dir, &revisions).map_err(|e| {
             format!(
                 "{}: git cannot list the commits it sends: {e} — not decided",
                 pushed.remote_ref
             )
         })?;
-        let commits = out
-            .split(|&b| b == 0)
-            .filter(|commit| !commit.is_empty())
-            .map(|commit| String::from_utf8_lossy(commit).into_owned())
-            .collect();
         judged.push(hook::Judged {
             pushed: pushed.clone(),
             bound: bound.map(|(_, short)| short),

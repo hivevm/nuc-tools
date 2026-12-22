@@ -1392,6 +1392,26 @@ pub fn run_bytes(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
+/// The commits `git log <revisions>` lists on `repo`, the newest first, each as `<hash> <subject>`
+/// with its short hash. The subjects come as UTF-8 whatever encoding the repository's
+/// configuration asks for, so that a fixup's prefix reads as the template's check reads it.
+pub fn subjects(repo: &Path, revisions: &[&str]) -> Result<Vec<String>, String> {
+    let mut args = vec![
+        "-c",
+        "i18n.logOutputEncoding=UTF-8",
+        "log",
+        "-z",
+        "--format=%h %s",
+    ];
+    args.extend(revisions);
+    args.push("--");
+    Ok(run_bytes(repo, &args)?
+        .split(|&b| b == 0)
+        .filter(|commit| !commit.is_empty())
+        .map(|commit| String::from_utf8_lossy(commit).into_owned())
+        .collect())
+}
+
 /// The git commands that show a diff, which the repository's own commands could otherwise produce
 /// (SEC-repository-commands-neutralized-in-submodules).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -4,7 +4,7 @@
 # Verifies: TEST-parity-corpus-v0-14-2 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-at-latest-known-release
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-blobs-of-latest-known OPS-parity-and-platforms-run-apart
+# Verifies: API-gate-runs-without-runner OPS-parity-and-platforms-run-apart
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -119,7 +119,7 @@ HARNESS="$ROOT/scripts/check-parity.sh"
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
-# cases of the gate scenarios name their own (API-gate-blobs-of-latest-known).
+# cases of the gate scenarios name their own (API-gate-runs-without-runner).
 echo '# None.' > "$work/gates-empty.tsv"
 export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
@@ -769,7 +769,7 @@ expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
 
 # --- cases: the gate scenarios ------------------------------------------------------------
 
-# nuc gate against the runner (API-gate-blobs-of-latest-known §11):
+# nuc gate against the runner (API-gate-runs-without-runner §11):
 # the results of one run of each
 # compared through '--gate-compare', by the labels of the runner's list.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -825,7 +825,7 @@ expect pass "a sensor that fails on both sides agrees, its exit not compared" ""
 expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
   gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
 
-# The host loop of the runners of v0.13.1 on (API-gate-blobs-of-latest-known §3): in its
+# The host loop of the runners of v0.13.1 on (API-gate-runs-without-runner §3): in its
 # place, a check for each script host_scripts of the library beside the runner lists under the
 # root above it, labelled '<host>: <name>.sh'. The library is a stand-in that lists the template's
 # way: each test-, check-, and sensor-*.sh of a host's directory, but a sensor whose header says
@@ -929,10 +929,12 @@ git -C "$gt" add -A
 git -C "$gt" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m tree
 cat > "$work/gt-scenarios.sh" <<'SCENARIOS'
 gt_none() { :; }
+gt_request_script() { gp_git "$1" tag base && echo "# x" >> "$1/scripts/check-shell.sh" && gp_git "$1" commit -qam x && gp_git "$1" tag head; }
 gt_lint_fails() { gate_stub_fails "$1" scripts/check-shell.sh; }
 gt_docs_fail() { gate_stub_fails "$1" scripts/check-docs.sh && gate_stub_fails "$1" scripts/check-shell.sh; }
 gt_branch() { gp_git "$1" switch -q -c work && echo x >> "$1/README.md" && gp_git "$1" commit -qam x; }
 gt_no_stub() { gate_stub_fails "$1" README.md; }
+gt_request() { gp_git "$1" tag base && gt_branch "$1" && gp_git "$1" tag head; }
 SCENARIOS
 : > "$work/gt-no-blobs"
 gate_table() { local f="$work/gt-$1.tsv"; shift; printf '%s\n' "$@" > "$f"; echo "$f"; }
@@ -989,9 +991,44 @@ expect fail "a scenario whose nuc gate leaves to CI no label the row names for i
 expect fail "a scenario with --changed whose runner skips nothing does not reach its state" \
   "the runner skips no check with --changed" \
   gate_runs "$(gate_table on-main $'on-main\t-\t--changed\tgt_none\t-\t-')" "$work/gt-nuc-runs" "$gt"
+# The rows of CI: a push and a pull request, whose range the fixture's tags give.
+expect pass "the rows of a push and of a pull request pass with the runner's results" "" \
+  gate_runs "$(gate_table ci $'push\t-\t--ci\tgt_none\t-\t-' $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-runs" "$gt"
+# shellcheck disable=SC2016 # the script is the stand-in's
+printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "gate --ci" ] || exit 2' 'echo "$3|$4|$5" >> "$0.args"' 'shift' \
+  'CHECK_ALL_LOCK="$NUC_GATE_LOCK" exec bash scripts/check-all.sh "$@" 3>&1 1>&2 2>&3' > "$work/gt-nuc-ci"
+chmod +x "$work/gt-nuc-ci"
+gate_runs "$(gate_table ci-args $'push\t-\t--ci\tgt_none\t-\t-' $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-ci" "$gt" > /dev/null 2>&1
+check "a push hands nuc gate three empty values" grep -qx '||' "$work/gt-nuc-ci.args"
+check "a pull request hands nuc gate its target, its base, and its head" \
+  grep -qxE 'main\|[0-9a-f]{40}\|[0-9a-f]{40}' "$work/gt-nuc-ci.args"
+expect fail "a self-test nuc gate runs where the pull request leaves it out is a difference" \
+  "'Docs self-test': the runner skipped it for the pull request, nuc gate passed" \
+  gate_runs "$(gate_table ci-runs $'request\t-\t--ci main\tgt_request\t-\t-')" "$work/gt-nuc-passes" "$gt"
+# A nuc that skips, in the words of a pull request, a check the runner runs.
+unselected="skipped — neither it nor its inputs changed in the pull request; the run on main runs it"
+sed "s/ok: \\\\1 (0 s)/ok: \\\\1 — $unselected/" "$work/gt-nuc-passes" > "$work/gt-nuc-unselects"
+chmod +x "$work/gt-nuc-unselects"
+expect fail "a check nuc gate leaves out for the pull request where the runner runs it is a difference" \
+  "'Lint': the runner passed, nuc gate skipped it for the pull request" \
+  gate_runs "$(gate_table ci-unselects $'request\t-\t--ci main\tgt_request\t-\t-')" \
+  "$work/gt-nuc-unselects" "$gt"
+sed 's/ok: \\1 (0 s)/ok: \\1 — skipped — x; CI runs it/' "$work/gt-nuc-passes" > "$work/gt-nuc-leaves"
+chmod +x "$work/gt-nuc-leaves"
+expect fail "a self-test nuc gate leaves to CI with --ci fails the row" \
+  "nuc gate leaves 'Docs self-test' to CI with --ci" \
+  gate_runs "$(gate_table ci-leaves $'push\t-\t--ci\tgt_none\t-\t-')" "$work/gt-nuc-leaves" "$gt"
+expect fail "a pull request whose runner leaves out nothing does not reach its state" \
+  "the runner skips no check with --ci main" \
+  gate_runs "$(gate_table ci-all $'request\t-\t--ci main\tgt_request_script\t-\t-')" "$work/gt-nuc-runs" "$gt"
+expect fail "a pull request without its tags could not be built" \
+  "gate request on gt-tree — the scenario tags no base or no head" \
+  gate_runs "$(gate_table ci-untagged $'request\t-\t--ci main\tgt_branch\t-\t-')" "$work/gt-nuc-runs" "$gt"
 expect fail "a scenario whose edit does not apply fails" "gate no-stub on gt-tree — the scenario could not be built" \
   gate_runs "$(gate_table no-stub $'no-stub\t-\t-\tgt_no_stub\t-\t-')" "$work/gt-nuc-runs" "$gt"
-for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
+for row in $'bad\t-\t--verbose\tgt_none\t-\t-' $'bad\t-\t--ci a b\tgt_none\t-\t-' $'bad\t-\t-\tgt_none\t-' \
   $'bad\t-\t-\tno_such_function\t-\t-' $'bad\t-\t-\tgt_none\t-\t-' ; do
   f="$(gate_table bad "$row" $'bad\t-\t-\tgt_none\t-\t-')"
   out="$(gate_runs "$f" "$work/gt-nuc-runs" "$gt" 2>&1)"; rc=$?
@@ -1392,7 +1429,7 @@ printf 'v9.9.9 %s host/gh/check-run.sh\n' "$(git -C "$src" rev-parse v9.9.9:scri
 expect pass "a pin of a host's table the template's tag bears out" "" pinned "$work/blobs-host" "$tables"
 expect fail "a pin of a host's table the template's tag does not bear out" \
   "h.txt is not the blob v9.9.9 holds at scripts/host/gh/fixtures/h.txt" pinned "$work/blobs-host-other" "$tables"
-# The pins of the tables of the scripts nuc gate passes (API-gate-blobs-of-latest-known), read
+# The pins of the tables of the scripts nuc gate passes (API-gate-runs-without-runner), read
 # from the same tag at scripts/fixtures/.
 # passed <blobs> <corpus> — the harness on the corpus, the pins of those tables those of the file.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -1401,7 +1438,7 @@ expect pass "a pin of a table of a script nuc gate passes that the template's ta
   passed "$work/blobs-good" "$tables"
 expect fail "a pin of a table of a script nuc gate passes that the template's tag does not bear out" \
   "t.txt is not the blob v9.9.9 holds at scripts/fixtures/t.txt" passed "$work/blobs-other" "$tables"
-# The pins of the scripts nuc gate runs in-process (API-gate-blobs-of-latest-known),
+# The pins of the scripts nuc gate runs in-process (API-gate-runs-without-runner),
 # read from the
 # same tag at scripts/.
 printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
@@ -1451,7 +1488,7 @@ pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
 # A script that runs another by bash counts it beside the libraries it sources
-# (API-gate-blobs-of-latest-known §4).
+# (API-gate-runs-without-runner §4).
 { pin_of runner.sh lib/a.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
   > "$work/gate-runs"
 expect pass "a script whose line names the library it sources and the script it runs by bash" "" \
@@ -1486,7 +1523,7 @@ for i in $(seq 1 13); do
     "runner-odd-$i.sh of v9.9.9 has a line that runs bash the harness cannot read" \
     gated "$work/gate-runs-odd-$i" "$tables"
 done
-# The pins of the library of the host loop nuc gate reads (API-gate-blobs-of-latest-known),
+# The pins of the library of the host loop nuc gate reads (API-gate-runs-without-runner),
 # read from the same tag at scripts/.
 # shellcheck disable=SC2317,SC2329 # run through expect
 host_pinned() { PARITY_GATE_HOST_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
@@ -1582,7 +1619,7 @@ run_shard() {
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
-# ones that run no scenario included (API-gate-blobs-of-latest-known).
+# ones that run no scenario included (API-gate-runs-without-runner).
 printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }

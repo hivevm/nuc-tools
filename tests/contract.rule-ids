@@ -59,3 +59,7 @@ traceability/sensor-tests
 upgrade/file
 upgrade/citation
 upgrade/notes
+
+# The finding of nuc gate --ci on a fixup in a pull request into main, which no nuc.toml names
+# (API-gate-runs-without-runner).
+history/fixups

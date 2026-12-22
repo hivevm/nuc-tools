@@ -1,11 +1,16 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-hook-contract-without-nuc). The shell reads the state;
+//! the bash hook of the release does (API-hook-checks-without-runner). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
 //! is decided as v0.14.2 (API-releases-from-v0-14-2 §11, API-hook-fixups-v0-14-2 §6).
+//! Only without a runner does the release the README names decide whether a check runs
+//! ([`Answer::without_runner`], API-hook-checks-without-runner).
 
 use crate::branch::ready::is_fixup;
+use crate::catalogue::Catalogue;
 use crate::finding::Finding;
+use crate::gate::lists::{self, List};
+use crate::placement::Placed;
 use crate::runner;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
@@ -162,7 +167,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-hook-contract-without-nuc).
+/// (API-hook-checks-without-runner).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,
@@ -172,6 +177,28 @@ pub enum Answer {
 }
 
 impl Answer {
+    /// Whether the shim runs a check on it.
+    pub fn runs_a_check(&self) -> bool {
+        matches!(self, Answer::RunCheck | Answer::RunDocs)
+    }
+
+    /// The answer of a hook on a tree without a runner, given as if each check were there, for the
+    /// README as `placed`: a check passes where the README names a release `nuc` knows to ship a
+    /// runner, by its blobs in `catalogue` and its `lists`, as the bash hook passes without its
+    /// script. Everywhere else it stands, and `nuc gate` runs its own list or refuses
+    /// (API-hook-checks-without-runner, Q-1).
+    pub fn without_runner(
+        self,
+        catalogue: &Catalogue<'_>,
+        lists: &[List<'_>],
+        placed: &Placed,
+    ) -> Self {
+        if self.runs_a_check() && lists::ships_runner(catalogue, lists, placed) {
+            return Answer::Pass;
+        }
+        self
+    }
+
     /// The refusal with one finding.
     fn refuse(finding: Finding) -> Self {
         Answer::Refuse(vec![finding])
@@ -197,9 +224,23 @@ pub struct Commit {
     pub docs_listed: bool,
 }
 
+impl Commit {
+    /// The state of a tree without a runner that has a `nuc.toml`: `nuc gate` may run each check
+    /// from a list of its own, whatever scripts lie there. [`Answer::without_runner`] then decides
+    /// by the README.
+    pub fn with_every_check(self) -> Self {
+        Self {
+            check_script: true,
+            docs_script: true,
+            docs_listed: true,
+            ..self
+        }
+    }
+}
+
 /// The label the shims run the documentation check by, `nuc gate --only "Documentation
 /// consistency"`: the one every template release of the corpus gives its line
-/// (API-hook-contract-without-nuc).
+/// (API-hook-checks-without-runner).
 pub const DOCS_LABEL: &str = "Documentation consistency";
 
 /// Whether the runner, its bytes or none where it is missing, or why it cannot be read, carries
@@ -336,7 +377,8 @@ pub struct Push {
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
     pub recorded: bool,
-    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it.
+    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it, or one
+    /// with a `nuc.toml` and no runner, where `nuc gate` may run a list of its own.
     pub check_script: bool,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.
@@ -744,7 +786,7 @@ mod tests {
     }
 
     // The shims run the documentation check by its label: where the runner's list lacks it, the
-    // hooks answer as the bash hook does without the check (API-hook-contract-without-nuc).
+    // hooks answer as the bash hook does without the check (API-hook-checks-without-runner).
     #[test]
     fn without_the_label_on_the_runner_s_list_neither_hook_runs_the_documentation_check() {
         let unlisted = |branch, merging| Commit {

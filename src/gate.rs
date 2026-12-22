@@ -1,14 +1,17 @@
-//! The decisions of `nuc gate` (API-gate-blobs-of-latest-known): its plan, how each check of
+//! The decisions of `nuc gate` (API-gate-runs-without-runner): its plan, how each check of
 //! the list `runner` reads from `scripts/check-all.sh` runs, the scripts it runs in-process held
 //! to the template's blobs of `catalogue`; and the report of a run, from what each check returned.
 //! The shell reads the runner and `nuc.toml`, finds the host scripts, runs the plan, and prints the
 //! report (ARCH-rules-hooks-plans-with-findings).
 //!
-//! Every line it does not run in-process or leave to CI runs as bash, and with `--changed` a
-//! self-test run as bash runs only where the branch changed it or its inputs, as the runner's
-//! `needs_run` decides.
+//! Every line it does not run in-process or leave to CI runs as bash. With `--changed`, or with
+//! `--ci` and a target, a self-test run as bash runs only where [`Changes`] says so, as the
+//! runner's `needs_run` decides.
+//!
+//! On a template release that ships no runner, the list and its plan are those of [`lists`].
 
 use crate::bash;
+use crate::branch::ready::is_fixup;
 use crate::catalogue::{self, Blobs, Catalogue};
 use crate::config::{self, Declared, Version};
 use crate::finding::Finding;
@@ -19,14 +22,21 @@ use crate::rules::{self, EARLIEST};
 use crate::runner::{Line, RUNNER};
 use crate::sense;
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-blobs-of-latest-known §8).
-pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] — --only runs \
-                         the one check whose label is <label>, byte for byte; NUC_GATE_JOBS=<n> \
-                         runs at most n checks at once, 1 one after another, by default as many \
-                         as the machine has processors; one run holds a lock in the git \
-                         directory, and another waits for it; NUC_GATE_LOCK=<dir> names another \
-                         place, the user's own choice; a run of scripts/check-all.sh holds a lock \
-                         of its own, and the two do not wait for each other";
+pub mod lists;
+
+/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-without-runner §8,
+/// API-gate-runs-without-runner §14).
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] | nuc gate \
+                         [--verbose] --ci <target> <base> <head> — --only runs the one check whose \
+                         label is <label>, byte for byte; --ci runs the list for a pull request \
+                         into the branch <target>, from the commit <base> to the commit <head>, \
+                         and the self-tests its changes ask for, an empty <target> being no pull \
+                         request, which runs every one; \
+                         NUC_GATE_JOBS=<n> runs at most n checks at once, 1 one after another, by \
+                         default as many as the machine has processors; one run holds a lock in \
+                         the git directory, and another waits for it; NUC_GATE_LOCK=<dir> names \
+                         another place, the user's own choice; a run of scripts/check-all.sh holds \
+                         a lock of its own, and the two do not wait for each other";
 
 /// The variable that names how many checks `nuc gate` runs at once.
 pub const JOBS: &str = "NUC_GATE_JOBS";
@@ -60,13 +70,12 @@ pub enum Port {
     /// As the sensor `name` of `nuc sense`, with the arguments of its `run` line, on a tree of the
     /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`].
     Sensor { name: &'static str },
-    /// As its pass, printing this line: its bash judges nothing without arguments and passes, so
-    /// its line passes only where it carries none
-    /// (API-gate-blobs-of-latest-known §4). `nuc.toml` turns nothing on for it.
-    Pass(&'static str),
+    /// As the fixups check of a pull request into `main`, which passes without one
+    /// (API-gate-runs-without-runner §4, §14). `nuc.toml` turns nothing on for it.
+    Fixups,
 }
 
-/// The table of the scripts `nuc gate` runs in-process (API-gate-blobs-of-latest-known §4), from
+/// The table of the scripts `nuc gate` runs in-process (API-gate-runs-without-runner §4), from
 /// template release v0.14.2 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
 /// ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
@@ -146,12 +155,63 @@ pub const PORTED: &[(&str, Port)] = &[
     ("scripts/sensor-work-measures.sh", sensor("work-measures")),
     ("scripts/sensor-release-notes.sh", sensor("release-notes")),
     ("scripts/sensor-rule-load.sh", sensor("rule-load")),
-    // The fixups check, which judges only the pull request into `main` that CI hands it.
-    (
-        "scripts/check-fixups.sh",
-        Port::Pass("nuc gate passed it in-process: no pull request into main to judge.\n"),
-    ),
+    ("scripts/check-fixups.sh", Port::Fixups),
 ];
+
+/// What the fixups check prints without a pull request into `main`.
+pub const NO_PULL_REQUEST: &str =
+    "nuc gate passed it in-process: no pull request into main to judge.\n";
+
+/// Why a line of the fixups check with an argument of its own runs as bash.
+const OWN_ARGUMENTS: &str =
+    "nuc gate judges it in-process only without arguments but the range of a pull request";
+
+/// The ID of the finding on a fixup in a pull request into `main`, which `nuc gate` reports and
+/// `nuc.toml` cannot list, since it is no rule of `nuc check` (API-gate-runs-without-runner §14).
+pub const FIXUPS: &str = "history/fixups";
+
+/// The one reason of [`FIXUPS`].
+pub const FIXUP: &str = "fixup";
+
+/// What `nuc explain` gives for [`FIXUPS`].
+pub const FIXUPS_EXPLAIN: &str = "main keeps what it merges (NUC-main-only-via-pr §4), so nuc \
+                                  gate --ci refuses a pull request into main that carries a commit \
+                                  whose subject starts with 'fixup! ', 'squash! ', or 'amend! ', \
+                                  among the commits after its base up to its head; fold each into \
+                                  the commit it fixes; nuc.toml turns it neither on nor off";
+
+/// The finding on each fixup among the `commits` of a pull request into `main`, each a line
+/// `<hash> <subject>`, at its commit.
+pub fn fixups(commits: &[String]) -> Vec<Finding> {
+    commits
+        .iter()
+        .filter(|commit| is_fixup(commit))
+        .map(|commit| {
+            let (hash, subject) = commit.split_once(' ').unwrap_or((commit, ""));
+            Finding {
+                rule: FIXUPS,
+                reason: FIXUP,
+                file: hash.to_owned(),
+                line: None,
+                message: format!(
+                    "'{subject}': a fixup in a pull request into main, which keeps what it merges \
+                     — fold it into the commit it fixes (NUC-main-only-via-pr §4)"
+                ),
+            }
+        })
+        .collect()
+}
+
+/// How the fixups check of a pull request into `into` runs: it judges one into `main` alone.
+fn judged(into: &str, base: &str, head: &str) -> How {
+    if into != "main" {
+        return How::Pass(NO_PULL_REQUEST);
+    }
+    How::Fixups {
+        base: base.to_owned(),
+        head: head.to_owned(),
+    }
+}
 
 /// The entry of a sensor.
 const fn sensor(name: &'static str) -> Port {
@@ -182,7 +242,7 @@ pub fn to_hash(list: &[Line], placed: &Placed) -> Vec<String> {
 }
 
 /// The scripts another command of `nuc` ports, each with that command, whose self-tests `nuc gate`
-/// leaves to CI whatever the tree (API-gate-blobs-of-latest-known §6).
+/// leaves to CI without `--ci`, whatever the tree (API-gate-runs-without-runner §6, §14).
 const PORTED_ELSEWHERE: &[(&str, &str)] = &[
     ("scripts/check-all.sh", "nuc gate"),
     ("scripts/ready-for-main.sh", "nuc branch ready"),
@@ -194,29 +254,41 @@ const PORTED_ELSEWHERE: &[(&str, &str)] = &[
 pub enum How {
     /// In-process, as `nuc check` with these rules.
     InProcess(Vec<&'static str>),
+    /// In-process, as `nuc check` with these rules, an entry of a list `nuc` carries whose rules
+    /// `off` `nuc.toml` leaves off, which its line names (API-gate-runs-without-runner §13).
+    Partly {
+        rules: Vec<&'static str>,
+        off: Vec<&'static str>,
+    },
+    /// Skipped, as an entry of a list `nuc` carries all of whose rules `nuc.toml` leaves off
+    /// (API-gate-runs-without-runner §13).
+    Off(Vec<&'static str>),
     /// In-process, as `nuc sense` with this sensor and these arguments.
     Sense(&'static str, Vec<String>),
     /// Skipped, as a self-test CI runs, for why it is: the command of `nuc` that ports its script.
     Skipped(String),
     /// As bash, `bash` with the script and the line's arguments, for why it does not run
-    /// in-process (API-gate-blobs-of-latest-known §5).
+    /// in-process (API-gate-runs-without-runner §5).
     Bash {
         script: String,
         args: Vec<String>,
         why: String,
     },
-    /// Passed in-process, printing this line, as the script's bash passes without arguments
-    /// (API-gate-blobs-of-latest-known §4).
+    /// Passed in-process, printing this line, as the fixups check's bash passes without a pull
+    /// request into `main` (API-gate-runs-without-runner §4).
     Pass(&'static str),
+    /// In-process, as the fixups check of the pull request into `main` whose commits these are,
+    /// its base and its head (API-gate-runs-without-runner §14).
+    Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
-    /// (SEC-gate-runs-declared-commands §2).
+    /// (SEC-gate-may-judge-in-ci §2).
     Declared(Declared),
     /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
     /// what the file declares, and fails closed (Q-1).
     Failed(String),
     /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
     /// `checks/declared` on it, which `nuc gate` writes as a finding
-    /// (SEC-gate-runs-declared-commands §8).
+    /// (SEC-gate-may-judge-in-ci §8).
     Unmatched(Finding),
 }
 
@@ -297,15 +369,15 @@ fn first_off(rules: &[&'static str], turned_on: Option<&[String]>) -> Option<&'s
 
 /// The release whose template files `nuc gate` compares a script it ports as `port` at, with the
 /// tree as `placed`: where `placement` places it for `nuc check`, which `docs/template-release`
-/// is taken to report on, or for `nuc sense`; none where that command places it nowhere. A pass,
-/// which neither command runs, is compared only where `nuc check` places the tree without that
-/// rule, and a tree placed otherwise runs its script as bash.
+/// is taken to report on, or for `nuc sense`; none where that command places it nowhere. The
+/// fixups check, which neither command runs, is compared only where `nuc check` places the tree
+/// without that rule, and a tree placed otherwise runs its script as bash.
 fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
     match port {
         Port::Rules(_) => placement::checked_as(placed, true)
             .ok()
             .map(Checked::release),
-        Port::Pass(..) => placement::checked_as(placed, false)
+        Port::Fixups => placement::checked_as(placed, false)
             .ok()
             .map(Checked::release),
         Port::Sensor { .. } => placement::acted_as(placed, EARLIEST).ok(),
@@ -314,10 +386,11 @@ fn compared_at(port: Port, placed: &Placed) -> Option<Version> {
 
 /// How a line runs in-process, or why it would run as bash: `nuc gate` ports no check of its
 /// script, `nuc check` or `nuc sense` cannot place the release the tree carries, the script of
-/// that release has no rule `nuc` ports, no pass, or no sensor at its path, a check's or a pass's
-/// line has arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a
-/// sensor's arguments, or the tree's script is not the template's, by its blob in `catalogue`, of
-/// the release [`Catalogue::compared`] names.
+/// that release has no rule `nuc` ports, or no sensor at its path, a check's line has
+/// arguments, `nuc.toml` leaves one of its rules off, `nuc sense` does not take a sensor's
+/// arguments, the fixups check's line has any but the range of a pull request, or the tree's
+/// script is not the template's, by its blob in `catalogue`, of the release
+/// [`Catalogue::compared`] names.
 fn in_process(
     catalogue: &Catalogue<'_>,
     line: &Line,
@@ -380,17 +453,19 @@ fn in_process(
             }
             (How::Sense(name, line.args.clone()), release)
         }
-        Port::Pass(says) => {
+        Port::Fixups => {
             let release = compared_at(port, placed).ok_or_else(|| {
                 format!(
                     "README.md places the tree at no template release nuc decides, the one \
                      {script} is compared at"
                 )
             })?;
-            if !line.args.is_empty() {
-                return Err("nuc gate passes it in-process only without arguments".to_owned());
-            }
-            (How::Pass(says), release)
+            let how = match line.args.as_slice() {
+                [] => How::Pass(NO_PULL_REQUEST),
+                [into, base, head] if !line.plain => judged(into, base, head),
+                _ => return Err(OWN_ARGUMENTS.to_owned()),
+            };
+            (how, release)
         }
     };
     catalogue.the_template_s(release, script, blobs)?;
@@ -400,18 +475,21 @@ fn in_process(
 /// The plan of a run: each line of the list, in its order, in-process where `nuc gate` ports its
 /// script for the release the tree carries, as `placed`, `nuc.toml` turns on every rule the table
 /// names for that release, and the script's blob, of `blobs`, is the template's of the release
-/// [`Catalogue::compared`] names for it; passed, for a pass of the table, where its line has no
-/// argument and its script is the template's of the release compared for the one the README names;
-/// skipped as the self-test of a script a line of the
-/// list runs in-process, or of one another command of `nuc` ports; and as bash otherwise, with
-/// why. `turned_on` is none where `nuc.toml` cannot be read. The template's blobs are those of
-/// `catalogue`: [`catalogue::TEMPLATE`], or one a test builds.
+/// [`Catalogue::compared`] names for it; the fixups check where its line has no argument but the
+/// range of a pull request and its script is the template's of the release compared for the one
+/// the README names; skipped as the self-test of a script a line of the list runs in-process, or
+/// of one another command of `nuc` ports; and as bash otherwise, with why. With `ci`, every
+/// self-test runs as bash or is left out by [`Changes`], whatever tests its script, so that CI
+/// still tests each script in the tree (API-gate-runs-without-runner §14). `turned_on` is none
+/// where `nuc.toml` cannot be read. The template's blobs are those of `catalogue`:
+/// [`catalogue::TEMPLATE`], or one a test builds.
 pub fn plan(
     catalogue: &Catalogue<'_>,
     list: &[Line],
     turned_on: Option<&[String]>,
     placed: &Placed,
     blobs: &Blobs,
+    ci: bool,
 ) -> Vec<Check> {
     let runs = |line: &Line| in_process(catalogue, line, turned_on, placed, blobs);
     let bash = |line: &Line, why: String| How::Bash {
@@ -423,7 +501,7 @@ pub fn plan(
         .map(|line| {
             let script = line.script.as_str();
             let how = runs(line).unwrap_or_else(|why| {
-                let Some(tested) = tested(script) else {
+                let Some(tested) = tested(script).filter(|_| !ci) else {
                     return bash(line, why);
                 };
                 if let Some((_, command)) = PORTED_ELSEWHERE.iter().find(|(s, _)| *s == tested) {
@@ -454,8 +532,9 @@ pub fn plan(
 
 /// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
 /// the file, none of them a sensor (API-command-line-with-branch). A check no step of the
-/// workflow `checks.yml`, none where it is absent, runs as one line of its words fails with the
-/// finding of the rule `checks/declared`, and does not run (SEC-gate-runs-declared-commands §8).
+/// workflow `checks.yml`, none where it is absent, runs, as [`checks_declared::unmatched`] decides,
+/// fails with the finding of the rule `checks/declared`, and does not run
+/// (SEC-gate-may-judge-in-ci §8).
 /// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
 /// be read, for why, one check under [`UNREAD`] fails in their place.
 pub fn declared(
@@ -490,11 +569,33 @@ pub fn declared(
     }
 }
 
-/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a line of the
-/// runner's list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
+/// A check of the list of a run, as a label names it: a line of the runner, or an entry of a list
+/// `nuc` carries.
+pub trait Labelled {
+    fn label(&self) -> &str;
+    /// Where the check stands, as a refusal names it.
+    fn place(&self) -> String;
+}
+
+impl Labelled for Line {
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn place(&self) -> String {
+        format!("line {} of {RUNNER}", self.number)
+    }
+}
+
+/// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
+/// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-hook-contract-without-nuc).
-pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Result<(), String> {
+/// declares are unknown (API-hook-checks-without-runner).
+pub fn only(
+    list: &[impl Labelled],
+    checks: Result<&[Declared], &str>,
+    label: &str,
+) -> Result<(), String> {
     let checks = checks.map_err(|why| {
         format!(
             "--only: the label '{label}' cannot be told from the labels nuc.toml declares, since \
@@ -503,8 +604,8 @@ pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Re
     })?;
     let carriers: Vec<String> = list
         .iter()
-        .filter(|line| line.label == label)
-        .map(|line| format!("line {} of {RUNNER}", line.number))
+        .filter(|listed| listed.label() == label)
+        .map(Labelled::place)
         .chain(
             checks
                 .iter()
@@ -524,22 +625,24 @@ pub fn only(list: &[Line], checks: Result<&[Declared], &str>, label: &str) -> Re
     }
 }
 
-/// The workflow each declared check stands in as a step (SEC-gate-runs-declared-commands §8).
+/// The workflow each declared check stands in as a step (SEC-gate-may-judge-in-ci §8).
 pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
 pub const UNREAD: &str = "The checks nuc.toml declares";
 
-/// Whether the labels of the declared checks differ from those of the runner's list: a label
-/// names one check, so a declared check that carries the label of a `run` line is not decided
+/// Whether the labels of the declared checks differ from those of the list: a label names one
+/// check, so a declared check that carries the label of a check of the list is not decided
 /// (API-command-line-with-branch).
-pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
+pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> {
     for check in checks {
-        if let Some(line) = list.iter().find(|line| line.label == check.label) {
+        if let Some(listed) = list.iter().find(|listed| listed.label() == check.label) {
             return Err(format!(
-                "nuc.toml:{}: the check '{}' carries the label of line {} of {RUNNER}, and a \
-                 label names one check — not decided",
-                check.line, check.label, line.number
+                "nuc.toml:{}: the check '{}' carries the label of {}, and a label names one \
+                 check — not decided",
+                check.line,
+                check.label,
+                listed.place()
             ));
         }
     }
@@ -548,8 +651,57 @@ pub fn clash(list: &[Line], checks: &[Declared]) -> Result<(), String> {
 
 /// What a self-test skipped in changed mode prints, as the runner `echo`es its `skipped_note`
 /// without "; CI runs it", since CI's run of a pull request skips such a self-test too. `nuc gate`
-/// takes no `--ci`, so the note is the one of a run without it.
+/// refuses `--changed` beside `--ci`, so the note is the one of a run without it.
 pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed against main\n";
+
+/// What a self-test a pull request leaves out prints, as the runner words it with `--ci`.
+pub const UNCHANGED_IN_PULL_REQUEST: &str = "skipped — neither it nor its inputs changed in the \
+                                             pull request; the run on main runs it\n";
+
+/// The directories a pull request that changes a path of runs every self-test for, but one that
+/// repeats the others: there an `# Inputs:` line that names too little would let a red self-test
+/// reach `main`.
+const EVERY_SELF_TEST: [&[u8]; 3] = [b"scripts/", b".agents/skills/", b".githooks/"];
+
+/// What changed, by which the self-tests run as bash are selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Changes {
+    paths: Vec<Vec<u8>>,
+    every: bool,
+    /// What a self-test left out prints.
+    pub note: &'static str,
+}
+
+impl Changes {
+    /// The paths a branch changed, for `--changed`.
+    pub fn of_branch(paths: Vec<Vec<u8>>) -> Self {
+        Self {
+            paths,
+            every: false,
+            note: UNCHANGED,
+        }
+    }
+
+    /// The paths a pull request changed, for `--ci` (API-gate-runs-without-runner §14).
+    pub fn of_pull_request(paths: Vec<Vec<u8>>) -> Self {
+        Self {
+            every: paths
+                .iter()
+                .any(|path| EVERY_SELF_TEST.iter().any(|dir| path.starts_with(dir))),
+            paths,
+            note: UNCHANGED_IN_PULL_REQUEST,
+        }
+    }
+
+    /// Whether `script` with its `text` runs: as [`needs_run`] decides, or where every self-test
+    /// runs and its text has no line `# Repeats the others:`.
+    pub fn run(&self, script: &str, text: Option<&[u8]>, exists: impl Fn(&[u8]) -> bool) -> bool {
+        let repeats = text.is_some_and(|text| {
+            bash::sed_lines(text).any(|line| line.starts_with(b"# Repeats the others:"))
+        });
+        (self.every && !repeats) || needs_run(script, text, exists, &self.paths)
+    }
+}
 
 /// Whether `script` runs in changed mode, as the runner's `needs_run` decides: it is no self-test
 /// `test-*.sh`; its `text`, none where it cannot be read, has no `# Inputs:` line, as the
@@ -558,7 +710,7 @@ pub const UNCHANGED: &str = "skipped — neither it nor its inputs changed again
 /// file it names, or lies under a directory it names with a trailing `/`. A text with a NUL byte
 /// runs, and so does an `# Inputs:` line that is no UTF-8: grep takes the one for binary and, in a
 /// UTF-8 locale, suppresses the other, and prints no line the runner could read inputs from.
-pub fn needs_run(
+fn needs_run(
     script: &str,
     text: Option<&[u8]>,
     exists: impl Fn(&[u8]) -> bool,
@@ -598,7 +750,7 @@ pub fn skipped(why: &str) -> String {
 }
 
 /// The report of a run on the standard error, written as its checks end
-/// (API-gate-blobs-of-latest-known §9):
+/// (API-gate-runs-without-runner §9):
 /// each check's line once it and every check before it in the
 /// list have ended, with its findings for the standard output, and the slowest check and the
 /// summary once all have. The bytes of each stream are those of a report written at the end; only

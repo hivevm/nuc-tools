@@ -1,7 +1,7 @@
 # API-hook-contract-without-nuc: A POSIX sh shim hands each hook to `nuc hook <name>`, which answers 0, 1, 2, 3, or 4 from the git state, runs the hook's check through `nuc gate` on 3 and 4, and without `nuc` refuses only what would change `main`, each refusal and warning of its own ending in its key
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-20
+- **Status:** ⚪ superseded by API-hook-checks-without-runner
+- **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc hook` command and its source, the reference shims under `shims/`, the `hook/` rule IDs, the files `nuc hook` writes in the git directory, and the merge driver of the ADR index, the keys and wording of the shims' own refusals and warnings, what a shim does without `nuc`, the command each shim runs as its check, and the `--only` option of `nuc gate`
 

@@ -1,7 +1,7 @@
 # API-hook-checks-without-runner: A POSIX sh shim hands each hook to `nuc hook <name>`, which answers 0, 1, 2, 3, or 4 from the git state, runs the hook's check through `nuc gate` on 3 and 4, on a release without a runner too, and without `nuc` refuses only what would change `main`, each refusal and warning of its own ending in its key
 
-- **Status:** 🟡 proposed
-- **Date:** 2026-12-21
+- **Status:** 🟢 accepted
+- **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc hook` command and its source, the reference shims under `shims/`, the `hook/` rule IDs, the files `nuc hook` writes in the git directory, and the merge driver of the ADR index, the keys and wording of the shims' own refusals and warnings, what a shim does without `nuc`, the command each shim runs as its check, and the `--only` option of `nuc gate`
 - **Supersedes:** [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)
@@ -388,6 +388,9 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
     three cases. Its README has no release line, says `unreleased`, or names a release newer than
     `nuc` knows. Its hooks had no check before. Such a project was not green, since `nuc gate` exits
     2 there before the update as well, so Q-6 holds;
+  - such a project, its rule of a check on, has its commits, merges, and pushes off `main` stop as
+    not decided, exit 2, where `nuc` cannot read its README, such as one with a NUL byte or a link
+    outside the repository. Its hooks had no check there before either;
   - without `nuc`, a commit, a merge, or a push off `main` passes unchecked until CI runs, the
     exception Q-1 names;
   - without `nuc`, three guards are gone: the rules of `feat/` branches, the refusal of fixups, and
