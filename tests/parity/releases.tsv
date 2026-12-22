@@ -45,10 +45,10 @@ docs/inherited-adrs	scripts/check-docs.sh	check_inherited_adrs	gone
 docs/template-identity	scripts/check-docs.sh	check_template_identity	-
 docs/prose-width	scripts/check-docs.sh	check_prose_width,scan_markdown	-
 docs/template-release	scripts/check-docs.sh	check_template_release	-
-traceability/criteria	scripts/check-traceability.sh	-	-
+traceability/criteria	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
 traceability/citations	scripts/check-traceability.sh	-	v0.14.4
-traceability/coverage	scripts/check-traceability.sh	-	-
-traceability/sensor-tests	scripts/check-traceability.sh	-	-
+traceability/coverage	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
+traceability/sensor-tests	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
 shell/mode	scripts/check-shell.sh	-	-
 hooks/pin	scripts/check-hooks.sh	-	-
 hooks/toml	scripts/check-hooks.sh	-	-
@@ -73,6 +73,6 @@ sense/action-refs	scripts/host/github/sensor-action-refs.sh	-	-
 sense/plain-rules	scripts/sensor-plain-rules.sh	-	-
 sense/binding-adrs	scripts/sensor-binding-adrs.sh	-	-
 sense/review-binding	scripts/sensor-review-binding.sh	-	-
-sense/work-measures	scripts/sensor-work-measures.sh	-	-
+sense/work-measures	scripts/sensor-work-measures.sh	-	v0.14.4
 sense/release-notes	scripts/sensor-release-notes.sh	-	-
 sense/rule-load	scripts/sensor-rule-load.sh	-	-

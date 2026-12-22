@@ -37,6 +37,9 @@ SENSOR_TABLE="${PARITY_SENSOR_TABLE:-$ROOT/tests/parity/sensors.tsv}"
 SENSOR_EXITS="${PARITY_SENSOR_EXITS:-$ROOT/tests/parity/sensor-exits.tsv}"
 SENSOR_SCENARIOS="${PARITY_SENSOR_SCENARIOS:-$ROOT/tests/parity/sensor-scenarios.sh}"
 SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE:-}"
+# The template trees of the corpus, '<release> <dir>' each, which check-parity.sh sets: a tree of
+# a sensor of SENSOR_OWN_SCRIPTS is held to the one of the release nuc compares it at.
+SENSOR_TEMPLATE_TREES=("${SENSOR_TEMPLATE_TREES[@]}")
 
 # The rows of the two tables.
 st_sensors=() st_states=() st_args=()
@@ -158,18 +161,40 @@ sensor_pair() {
 # binding ADRs sensor to the template's, where its bash runs the one beside it. On a tree that
 # names no release, the newest tree's script would run the newest tree's binding ADRs sensor, not
 # the tree's, so such a sensor is compared with the tree's own script alone, where it has one. Where
-# the binding ADRs sensor of such a tree, or of one at the newest tree's release, or a library it
-# sources is not the newest tree's, nuc cannot report as the template's, and the comparison is that
-# it refuses, with exit 2 and the key 'blob'.
+# the binding ADRs sensor of a tree, or a library it sources, is not that of the template tree of
+# the release nuc compares the tree at, the latest at or before the tree's and the newest for one
+# that names none, nuc cannot report as the template's, and the comparison is that it refuses,
+# with exit 2 and the key 'blob'. Without the list of template trees, only a tree that names no
+# release or the newest tree's is held so, to the newest tree.
 SENSOR_OWN_SCRIPTS=(rule-load)
 
-# own_scripts_newest <dir> — whether the binding ADRs sensor of the tree and each library it sources
-# are the newest tree's, byte for byte.
-own_scripts_newest() {
+# own_scripts_of <dir> <template dir> — whether the binding ADRs sensor of the tree and each
+# library it sources are the template tree's, byte for byte.
+own_scripts_of() {
   local file sensor=scripts/sensor-binding-adrs.sh
   while IFS= read -r file; do
-    cmp -s "$1/$file" "$SENSOR_NEWEST_TREE/$file" || return 1
+    cmp -s "$1/$file" "$2/$file" || return 1
   done < <(echo "$sensor"; sed -nE 's|^# shellcheck .*source=(lib/[a-z]+\.sh)$|scripts/\1|p' "$1/$sensor")
+}
+
+# compared_tree <release> <newest release> <unnamed> — the template tree nuc compares a tree of
+# <release> at: the one of the latest release at or before it, the newest for a tree that names
+# none; nothing for a release before every template tree. Without the list of template trees, the
+# newest tree for a tree that names none or the newest release, and nothing for any other.
+compared_tree() {
+  local tree best=""
+  if ((${#SENSOR_TEMPLATE_TREES[@]} == 0)); then
+    { (($3)) || [[ "$1" == "$2" ]]; } && echo "$SENSOR_NEWEST_TREE"
+    return 0
+  fi
+  if (($3)) || [[ ! "$1" =~ ^v[0-9] ]]; then
+    echo "$SENSOR_NEWEST_TREE"
+    return 0
+  fi
+  while IFS= read -r tree; do
+    [[ "$(printf '%s\n%s\n' "${tree%% *}" "$1" | sort -V | tail -n 1)" == "$1" ]] && best="${tree#* }"
+  done < <(printf '%s\n' "${SENSOR_TEMPLATE_TREES[@]}" | sort -V -k1,1)
+  [[ -z "$best" ]] || echo "$best"
 }
 
 # sensor_refused <nuc> <label> <sensor> <dir> <out prefix> — whether nuc refuses the tree's scripts.
@@ -187,6 +212,7 @@ sensor_refused() {
 # sensor_tree <nuc> <label> <dir> <out prefix> — the rows of state 'tree' on the tree or variant.
 sensor_tree() {
   local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release newest own mine unnamed=0
+  local compared
   local rc=0
   release="$(release_of "$dir/README.md")" scripts="$dir/scripts" newest=
   [[ -n "$SENSOR_NEWEST_TREE" ]] && newest="$(release_of "$SENSOR_NEWEST_TREE/README.md")"
@@ -200,8 +226,10 @@ sensor_tree() {
     [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts" mine=1
     # A tree without the sensor has no row of it; one with several fails.
     script="$(sensor_script "$own" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
-    if ((mine)) && [[ -n "$SENSOR_NEWEST_TREE" ]] \
-      && { ((unnamed)) || [[ "$release" == "$newest" ]]; } && ! own_scripts_newest "$dir"; then
+    compared=""
+    ((mine)) && [[ -n "$SENSOR_NEWEST_TREE" ]] \
+      && compared="$(compared_tree "$release" "$newest" "$unnamed")"
+    if [[ -n "$compared" ]] && ! own_scripts_of "$dir" "$compared"; then
       sensor_refused "$nuc" "$label" "${st_sensors[i]}" "$dir" "$out.sensor-$i" || rc=1
       continue
     fi

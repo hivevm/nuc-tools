@@ -8,12 +8,17 @@
 use super::change::{self, Merges};
 use super::{Refusal, Sensor};
 use crate::bash;
+use crate::config::Version;
+
+/// v0.14.4: 0 rounds of review are a known figure, and 0 repeats beside them too; the figure of the
+/// rounds is read as decimal and written without its leading zeros.
+pub const ZERO_ROUNDS: Version = Version(0, 14, 4);
 
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "work-measures",
     since: crate::rules::EARLIEST,
-    changes: &[],
+    changes: &[ZERO_ROUNDS],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE],
 };
 
@@ -38,9 +43,9 @@ pub trait History: Merges {
     fn first_authored(&mut self, range: &str) -> Result<Vec<u8>, Refusal>;
 }
 
-/// The report of the sensor on the repository `repo` answers for: its headline counts the merges
-/// read whose tokens are unknown.
-pub fn report(repo: &mut dyn History) -> Result<Vec<u8>, Refusal> {
+/// The report of the sensor on the repository `repo` answers for, as the bash of `release` words
+/// it: its headline counts the merges read whose tokens are unknown.
+pub fn report(repo: &mut dyn History, release: Version) -> Result<Vec<u8>, Refusal> {
     let main = if repo.is_commit(MAINS[0])? {
         MAINS[0]
     } else {
@@ -75,7 +80,7 @@ pub fn report(repo: &mut dyn History) -> Result<Vec<u8>, Refusal> {
             format!(": {hours} h from its first commit to its merge, ").as_bytes(),
         );
         let measures = measures_line(&body);
-        out.extend_from_slice(&reviews(measures.as_deref()));
+        out.extend_from_slice(&reviews(measures.as_deref(), release));
         let tokens = tokens(measures.as_deref().unwrap_or_default());
         untokened += usize::from(tokens.is_none());
         out.extend_from_slice(b", ");
@@ -126,9 +131,12 @@ pub fn measures_line(message: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// What the report says of the rounds of review of the Measures line, none where the branch has no
-/// hand-off commit or the commit no such line, as the bash words it.
-pub fn reviews(line: Option<&[u8]>) -> Vec<u8> {
+/// hand-off commit or the commit no such line, as the bash of `release` words it.
+pub fn reviews(line: Option<&[u8]>, release: Version) -> Vec<u8> {
     let (rounds, repeats) = by_fields(line.unwrap_or_default());
+    if release >= ZERO_ROUNDS {
+        return reviews_known_zero(rounds, &repeats);
+    }
     // `[[ -n "$rounds" ]] && ((rounds > 0))`: a figure bash's arithmetic does not read, as `08`,
     // makes the test false.
     let Some((rounds, count)) =
@@ -146,6 +154,30 @@ pub fn reviews(line: Option<&[u8]>) -> Vec<u8> {
         {
             out.extend_from_slice(b", ");
             out.extend_from_slice(&figure);
+            out.extend_from_slice(b" of them repeats");
+        }
+        Repeats::One(_) | Repeats::Unknown => out.extend_from_slice(b", repeats unknown"),
+    }
+    out
+}
+
+/// The rounds of review from v0.14.4: `$((10#$rounds))` rounds wherever the field has a figure, 0
+/// among them, and the repeats beside them where they are 0 or fewer than the rounds.
+fn reviews_known_zero(rounds: Option<Vec<u8>>, repeats: &Repeats) -> Vec<u8> {
+    let Some(rounds) = rounds else {
+        return b"rounds of review unknown".to_vec();
+    };
+    let count = bash::decimal(&rounds);
+    let mut out = format!(
+        "{count} round{} of review",
+        if count == 1 { "" } else { "s" }
+    )
+    .into_bytes();
+    match repeats {
+        Repeats::None => {}
+        Repeats::One(figure) if bash::decimal(figure) == 0 || bash::decimal(figure) < count => {
+            out.extend_from_slice(b", ");
+            out.extend_from_slice(figure);
             out.extend_from_slice(b" of them repeats");
         }
         Repeats::One(_) | Repeats::Unknown => out.extend_from_slice(b", repeats unknown"),

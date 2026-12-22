@@ -272,6 +272,13 @@ pub fn hunk_third_field(line: &[u8]) -> Result<Option<(u64, u64)>, Overflow> {
     Ok(Some((start, count)))
 }
 
+/// The figure as bash's `$((10#<digits>))` reads it: decimal, wrapping at 64 bits.
+pub fn decimal(digits: &[u8]) -> i64 {
+    digits.iter().fold(0i64, |value, &b| {
+        value.wrapping_mul(10).wrapping_add(i64::from(b - b'0'))
+    })
+}
+
 /// The value bash's arithmetic gives the digits: octal after a leading zero, decimal otherwise,
 /// wrapping at 64 bits as bash does; none for a digit the base lacks, which bash reports as an
 /// error that makes the whole test false.

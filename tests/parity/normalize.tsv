@@ -37,6 +37,7 @@
 ^[^:]+:[0-9]+: reference '.*' matches no ADR file in docs/adr/$	docs/adr-refs	line
 ^[^ :]+: Applies to names the rule '[^']+' of scripts/check-docs\.sh, which its header does not list$	docs/adr-refs	line
 ^[^:]+:[0-9]+: cites '[^']+', which is (superseded by [^ ]+ — cite the successor on this line|rejected — cite the decision in force instead)(; only a human lands a change of docs/SPECIFICATION\.md)? \(NUC-adrs-are-named-by-category §6\)$	docs/adr-refs	line
+^[^:]+:[0-9]+: cites [^ ]+ in a sentence that holds 'proposed' or 'accepted', a status that moves while accepted text does not — cite it by its identifier alone, and move the word to another sentence \(NUC-adrs-are-named-by-category §6\)$	docs/adr-refs	line
 
 # check-docs.sh, check 6: a link citing an ADR points at its file.
 ^[^:]+: link '.*' cites [A-Z]+-.* but points at '.*'$	docs/adr-link-targets	-
