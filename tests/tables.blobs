@@ -1,5 +1,5 @@
 # The blob of each copy under tests/tables/ at the tag of the template release it was copied
-# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-v0-14-2):
+# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-copied):
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/, or
 # a host adapter's table as 'host/<host>/fixtures/<file>', its path under the template's scripts/,
 # whose copy is named by <file>.

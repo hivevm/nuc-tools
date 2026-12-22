@@ -4,18 +4,17 @@
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc measure` command and its source, the adapter of each harness it reads, the functions of `src/shell/` that read outside the repository for it, the structural test that holds them, and the tests of `nuc measure`
-- **Supersedes:** [API-reads-outside-names-skills](API-reads-outside-names-skills.md)
 
 ## Context
 
-[API-reads-outside-names-skills](API-reads-outside-names-skills.md) let `nuc` read outside the
+An earlier record let `nuc` read outside the
 repository in two places: `nuc measure` the transcripts of one directory, and
 `nuc sense review-binding` the hand-off file its caller names with `--hand-off`. The second held on
 a tree before template release v0.13.1 alone. From that release on, the hand-off is a commit, and
 `nuc` refused the option.
 
 `nuc` 0.9.0 decides template releases from v0.14.2 on only
-([API-releases-from-v0-14-2](API-releases-from-v0-14-2.md)). No tree it decides has a hand-off
+([API-releases-nuc-knows](API-releases-nuc-knows.md)). No tree it decides has a hand-off
 file, so #184 removed the function that read one, and `--hand-off` is a usage error on every tree.
 The specification followed on 2026-12-21: Q-12 names the transcripts of `nuc measure` as the one
 read outside the repository. The record of the hand-off's read, its way through links, and its
@@ -138,7 +137,7 @@ what it cannot read, and prints numbers and names only.
   any finding (NUC-template-learns-from-projects §4).
 
 **Out of scope:** the form of the command's output and its exit codes, which
-API-command-line-with-branch decides. The summary across the projects of a machine, a harness
+API-command-line-and-exits decides. The summary across the projects of a machine, a harness
 other than Claude Code, and prices. Any argument of `nuc` that names a file outside the
 repository, and the reads outside it that other ADRs decide, such as the lock of `nuc gate`.
 
@@ -149,8 +148,8 @@ None.
 ## Alternatives considered
 
 - **No name of a skill** — what the decision before this one had, accepted on 2026-12-11 with every
-  other clause. The breakdown could then say that a branch was costly, not which skill cost it. So
-  API-reads-outside-names-skills replaced that clause.
+  other clause. The breakdown could then say that a branch was costly, not which skill cost it. So a
+  later record replaced that clause.
 - **Every name as the transcript writes it.** No skill is lost under `unknown`. But the field holds
   what a model wrote, and a path or a sentence there would reach a pull request.
 - **Only the skills under `.agents/skills/` of the working tree.** No foreign name at all. But the
@@ -184,7 +183,7 @@ None.
 - **Finding a `feat/` branch's tickets in git.** A `feat/` branch integrates its tickets by rebase
   and fast-forward, so no ticket branch's name stays in git. Each ticket is measured at its own
   hand-off, and the `feat/` pull request sums the lines, as its template asks.
-- **Keep API-reads-outside-names-skills in force.** No new record. But it decides a read that no
+- **Keep the record before this one in force.** No new record. But it decides a read that no
   code makes, and Q-12 no longer names it.
 - **A successor for the hand-off's part alone.** The record of `nuc measure` would stay as it is.
   But a successor supersedes a record whole, and an accepted record is not edited, so the decision

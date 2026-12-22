@@ -74,8 +74,8 @@ refuse every other merge driver a path it merges would run.
   is not decided before it writes: exit 2, key `[branch/<name>:identity]`.
 
 **Out of scope:** the hook `nuc hook merge-adr-index` itself, which
-[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides; a merge of `nuc` outside
-`nuc branch`, which makes none.
+[API-hook-checks-without-runner](API-hook-checks-without-runner.md) decides; a merge of `nuc`
+outside `nuc branch`, which makes none.
 
 ## Latitude
 

@@ -156,7 +156,7 @@ fn is_on<'a>(on: &'a [&HookRule]) -> impl Fn(&HookRule) -> bool + 'a {
 
 /// The exit code of an answer, its findings printed on the standard output; not decided where a
 /// finding's reason is not one its rule declares, whose key no list holds, or where a refusal
-/// carries no finding, whose refusal no key would name (API-command-line-with-branch, Q-1).
+/// carries no finding, whose refusal no key would name (API-command-line-and-exits, Q-1).
 fn carry_out(answer: Answer) -> Result<u8, String> {
     match answer {
         Answer::Pass => Ok(PASSED),
@@ -541,7 +541,7 @@ fn work_tree(dir: &Path) -> Result<Option<PathBuf>, String> {
 
 /// The hook rules turned on: without `nuc.toml`, every one that ports a bash hook; with it, those
 /// its list names, after it is read as `nuc check` reads it, fail closed
-/// (API-releases-from-v0-14-2 §11).
+/// (API-toml-rules-and-hooks §5).
 fn turned_on(root: Option<&Path>) -> Result<Vec<&'static HookRule>, String> {
     let defaults = || hook::ALL.iter().filter(|rule| rule.ports_bash).collect();
     let Some(root) = root else {
@@ -569,7 +569,7 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let labels = labels.unwrap_or_default();
     let dir = here()?;
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
-    // here as in every hook (API-releases-from-v0-14-2).
+    // here as in every hook (API-toml-rules-and-hooks).
     turned_on(Some(&dir))?;
     let scratch = scratch_dir(&dir)?;
     let merged = merge_sides(&dir, &scratch, [base, ours, theirs]);

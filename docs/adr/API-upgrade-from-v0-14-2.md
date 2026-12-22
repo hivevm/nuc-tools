@@ -4,7 +4,6 @@
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, its `upgrade/` rules and keys, and its refusals
-- **Supersedes:** [API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md)
 
 ## Context
 
@@ -15,12 +14,12 @@ The command was first decided on the belief that every release from v0.9.0 on sh
 Only v0.12.0 and later do. A project on v0.9.0 to v0.11.1 has no `nuc.toml`, and that decision
 refused such a project, as `nuc check` refuses a missing one. So it refused the take-up of v0.12.0
 from those releases, the one that puts the project's hooks on `nuc`. A replay of this repository's
-own take-ups of v0.11.1 and v0.12.0 showed it. API-upgrade-by-blob-toml-optional kept that decision
+own take-ups of v0.11.1 and v0.12.0 showed it. A later record kept that decision
 and judged a `nuc.toml` only where there is one.
 
 This ADR keeps that record and changes one point: the earliest old release. From 2026-12-20 on,
 `nuc` decides template releases from v0.14.2 on
-([API-releases-from-v0-14-2](API-releases-from-v0-14-2.md)). The maintainer decided
+([API-releases-nuc-knows](API-releases-nuc-knows.md)). The maintainer decided
 that `nuc upgrade` follows that floor. A project on an earlier release takes up v0.14.2 with `nuc`
 0.8.0, the last that takes up from its release, and from then on with the newest `nuc`.
 
@@ -43,12 +42,12 @@ skipped release need a human.
 
 Forces from the record:
 
-- [API-command-line-with-branch](API-command-line-with-branch.md) holds every command of `nuc` to
+- [API-command-line-and-exits](API-command-line-and-exits.md) holds every command of `nuc` to
   one output and to the exit codes 0, 1, and 2. A judgment is a finding: a file, often a line, and a
   reason. It fits that contract as it stands, unlike the report of `nuc measure` or `nuc sense`.
 - [ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md) keeps every
   decision in a pure function and every effect in `src/shell/`.
-- [API-releases-from-v0-14-2](API-releases-from-v0-14-2.md) reads the release a
+- [API-toml-rules-and-hooks](API-toml-rules-and-hooks.md) reads the release a
   project carries from its `Template release` line. It leaves open how `nuc upgrade` moves it. Its
   *Fail closed* stops `nuc` where `nuc.toml` is missing, `nuc hook` excepted, and `nuc measure`
   reads no `nuc.toml` at all. Its *Out of scope* leaves how `nuc upgrade` moves a project between
@@ -137,7 +136,7 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - `nuc upgrade` writes no index, no ref, and no commit.
 - **Output:**
   - Each judgment is a finding line of
-    [API-command-line-with-branch](API-command-line-with-branch.md) under one of three rules.
+    [API-command-line-and-exits](API-command-line-and-exits.md) under one of three rules.
     `upgrade/citation` has the reason `removed`, and `upgrade/notes` the reason `skipped`.
   - `upgrade/file` has six reasons. `both`: both sides changed the path. `deleted`: the project
     lacks a path the template changed. `added`: the working tree keeps a file or a directory at a
@@ -177,7 +176,7 @@ None.
 
 ## Alternatives considered
 
-- **Keep the earliest old release at v0.9.0** — what API-upgrade-by-blob-toml-optional decided. A
+- **Keep the earliest old release at v0.9.0** — what an earlier record decided. A
   project on v0.9.0 to v0.14.1 could take up the newest release with the newest `nuc`. But no
   project that runs `nuc` carries one of them, `nuc` 0.8.0 takes such a project up to v0.14.2, and
   the replays of the take-ups from those releases stay in the parity harness for no project.
@@ -208,7 +207,7 @@ None.
   maintainer merge with any tool.
 - **Checking out the files with git** — `git checkout refs/template/<tag> -- <path>` as the skill
   does. It runs the repository's filters (Q-7). `nuc` writes the blob's bytes itself.
-- **A successor of API-command-line-with-branch with a clause for `nuc upgrade`** — as measure and
+- **A successor of API-command-line-and-exits with a clause for `nuc upgrade`** — as measure and
   sense got. A judgment is a finding, so the contract holds as it stands, and its citations need not
   move.
 

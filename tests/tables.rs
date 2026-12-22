@@ -1,5 +1,5 @@
 //! The rules and the plain-rules sensor held to the cases of the template's fixture tables.
-//! Verifies: TEST-template-tables-v0-14-2
+//! Verifies: TEST-template-tables-copied
 //!
 //! `tests/tables/` holds the tables of the template's checks `nuc` ports, and the table of its
 //! sensor `plain-rules`, copied byte for byte from the newest release it ports, and
@@ -1715,7 +1715,7 @@ fn judge(
 }
 
 /// The ADR by which `nuc` prints no line for a passing check.
-const UNPRINTED_PASS: &str = "API-command-line-with-branch";
+const UNPRINTED_PASS: &str = "API-command-line-and-exits";
 
 /// What a passing case decided by [`UNPRINTED_PASS`] still holds `nuc` to, where it expects the
 /// key of the bash's line of a passing check, `<area>/check:<word>`, which `nuc` does not print:

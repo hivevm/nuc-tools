@@ -291,7 +291,7 @@ script in-process where `nuc` ports it, `nuc.toml` turns on its rules, and the s
 libraries it sources are the template's, by their blobs, of the latest release `nuc` knows at or
 before the one the tree carries. It leaves that script's self-test to CI, and runs every other
 script as bash
-([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)). Here
+([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). Here
 [`scripts/check-devcontainer.sh`](scripts/check-devcontainer.sh) runs as bash, with its
 self-test: it adds the project's own `devcontainer/git-settings:split`, so its blob differs.
 [`scripts/check-hooks.sh`](scripts/check-hooks.sh) fails on a hook that differs from its blob.

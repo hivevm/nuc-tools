@@ -63,7 +63,7 @@ pub fn named(path: &str) -> bool {
 }
 
 /// Whether the file of `path` is a self-test, `test-*.sh`, as the runner's `${script##*/}`
-/// matches it, wherever the file lies (API-gate-runs-without-runner §6): the one kind of
+/// matches it, wherever the file lies (API-gate-runs-runner-lists §6): the one kind of
 /// script changed mode may skip.
 pub fn is_self_test(path: &str) -> bool {
     of_kind(path, "test-")
@@ -89,7 +89,7 @@ pub fn self_test(path: &str) -> String {
 }
 
 /// The script a self-test `<dir>/test-<name>.sh` tests, `<dir>/<name>.sh` in the same directory
-/// (API-gate-runs-without-runner §6).
+/// (API-gate-runs-runner-lists §6).
 pub fn tested(path: &str) -> Option<String> {
     is_self_test(path).then_some(())?;
     let name = file_name(path);

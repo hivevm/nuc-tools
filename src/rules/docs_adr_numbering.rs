@@ -2,7 +2,7 @@
 //! 0001..N without gaps, and a draft's slug and heading followed its file name.
 //! The bash of v0.9.0 dropped the check with the numbered record, so the rule reports nothing on
 //! every release `nuc` decides; its ID stays known, since the `nuc.toml` of template release
-//! v0.12.0 lists it (API-releases-from-v0-14-2).
+//! v0.12.0 lists it (API-toml-rules-and-hooks).
 
 use super::{EARLIEST, Outcome, Rule};
 

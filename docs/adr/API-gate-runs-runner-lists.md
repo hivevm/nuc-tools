@@ -1,101 +1,94 @@
-# API-gate-blobs-of-latest-known: `nuc gate` reads the list of `scripts/check-all.sh` as a closed set of forms, its range arrays as empty and its host loop as the scripts it finds under `scripts/host/`, runs each script `nuc` ports in-process and every other one as bash, leaves the self-tests of the ported scripts to CI, and is what the hooks run in its place, and tells a template's script by the blobs of the latest release `nuc` knows at or before the tree's
+# API-gate-runs-runner-lists: `nuc gate` runs the list of `scripts/check-all.sh`, and a list `nuc` carries itself where the template release ships no runner; it takes a pull request's range as `--ci`, runs each check `nuc` ports in-process, and runs every other script of a runner as bash
 
-- **Status:** ⚪ superseded by API-gate-runs-without-runner
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
-- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the forms of `scripts/check-all.sh` it reads and its discovery of the scripts under `scripts/host/`, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source or run, which it carries per release, and their check in `scripts/check-parity.sh`, its options, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
-- **Supersedes:** [API-gate-forms-v0-14-2](API-gate-forms-v0-14-2.md)
+- **Applies to:** the `nuc gate` command and its source in the shell and in the core, the forms of `scripts/check-all.sh` it reads and its discovery of the scripts under `scripts/host/`, the table of the scripts it runs in-process and of the self-tests it leaves to CI, the blobs of the template's scripts and of the libraries they source or run, which it carries per release, and their check in `scripts/check-parity.sh`, the list of checks it carries for each template release without a runner, its options, the range of a pull request among them, its lock, and its job control, and the parity harness's comparison of `nuc gate` with `scripts/check-all.sh`
 - **Narrows:** [NUC-checks-are-bash §1](NUC-checks-are-bash.md), [NUC-checks-are-bash §2](NUC-checks-are-bash.md), [NUC-checks-are-bash §3](NUC-checks-are-bash.md), [NUC-checks-are-bash §6](NUC-checks-are-bash.md), [NUC-checks-are-bash §8](NUC-checks-are-bash.md)
 
 ## Context
 
-The hooks ran `scripts/check-all.sh`, which needs bash 4.4. A contributor on macOS had to install a
-bash first, and each gate ran the template's self-tests. `nuc gate` runs in its place there.
+The template is to lose its bash scripts. Template release v0.14.3 ships about 15,000 lines of
+shell. More than half are self-tests of the scripts. `nuc` ports nearly all of the checks and
+sensors, and the hooks run them through `nuc gate`. Yet no script can go, for `nuc gate` itself
+needs them, as an earlier record decided it:
 
-`nuc gate` first read the `run` lines of `scripts/check-all.sh` as `docs/check-lists` reads them,
-with plain words as arguments. A line it could not read so was not decided, and the run exited 2.
-The template's runner of v0.12.3 has only such lines.
+- It reads its list from `scripts/check-all.sh` and exits 2 without that file.
+- It runs a port only where the bash script lies in the tree as the template's own, by its blob.
+  Where the script is missing, it runs the path by bash, and the check fails.
+- It takes no `--ci`. The template's CI job hands the runner the range of a pull request, so it
+  has to run the bash runner.
 
-Template releases v0.13.1 and v0.13.2 write two new forms into the runner:
+This ADR keeps every clause of that record for a tree with a runner, and removes these three needs.
+The maintainer decided on 2026-12-21:
 
-- Five `run` lines pass an array as their last arguments: `"${range_base[@]}"`,
-  `"${range_review[@]}"`, or `"${range_fixups[@]}"`. The runner fills the arrays only with its
-  option `--ci <target> <base> <head>`, which CI passes. Without it, each array is empty, and the
-  script gets no argument from it.
-- A loop at the end of the list runs every script of a host's adapter. `host_scripts` of
-  `scripts/lib/host.sh` finds them in each subdirectory of `scripts/host/`: each self-test and
-  check, and each sensor whose header does not say it runs on instruction, in the order of the C
-  locale. The loop labels each `<host>: <file>`, such as `github: check-github.sh`.
+- the template release tells which list applies, not the mere absence of the runner;
+- the shell lint is no part of `nuc`'s own list, and a project with shell scripts declares one;
+- a rule `nuc.toml` leaves off does not run, and the output names it;
+- the template first moves its CI to `nuc gate --ci` while the scripts still lie in the tree, and
+  deletes them in a later release.
 
-`nuc gate` of release 0.3.1 refuses both forms, so it exits 2 on every runner from v0.13.1 on.
-`nuc hook` reads a runner whose list `nuc gate` cannot read as carrying the documentation check.
-So the shims of `nuc` 0.3.0 and later refuse every commit and every merge in such a tree. v0.13.0
-writes neither form.
+So `--ci` has to work on both lists, with the scripts in the tree first and without them later.
 
-The runner now also tells a self-test and a sensor by the name of the file, not by its path under
-`scripts/`. A self-test in `scripts/host/github/` is a self-test as one in `scripts/` is. The host
-scripts source the libraries as `../../lib/<file>`. The rule-load sensor of v0.13.2 runs the
-binding ADRs sensor of the tree by bash and counts its output.
-The fixups check of v0.13.0 judges a pull request into `main`, which CI hands it. Without
-arguments, as the runner passes it without `--ci`, it passes on every tree.
+The forms of the runner stay as they were read. Its `run` lines carry plain words and the range
+arrays `"${range_base[@]}"`, `"${range_review[@]}"`, and `"${range_fixups[@]}"`. Its option
+`--ci <target> <base> <head>` alone fills them. A loop at its end runs the scripts of each host's
+adapter, which `host_scripts` of `scripts/lib/host.sh` finds.
 
-This ADR keeps every clause of that first decision that still holds and changes the reading of the
-list. It drops two of its sentences on CI on purpose, which *Alternatives* names. The maintainer
-decided the reading on 2026-12-16: a closed list of forms, the host loop rebuilt as the discovery it
-runs, and everything else not decided. `nuc gate` does not take `--ci`, and CI keeps the bash
-runner.
-
-The base binds this as before. [NUC-checks-are-bash §1](NUC-checks-are-bash.md) ships every check
-as a bash script. [NUC-checks-are-bash §3](NUC-checks-are-bash.md) has a hook run those scripts.
-[NUC-checks-are-bash §6](NUC-checks-are-bash.md) has the runner run in the hooks with `--changed`.
+The base binds a tree that carries [NUC-checks-are-bash](NUC-checks-are-bash.md).
 [NUC-checks-are-bash §8](NUC-checks-are-bash.md) lets a binary run in place of the scripts only
 through an ADR that narrows clause 1. [NUC-checks-are-bash §9](NUC-checks-are-bash.md) still binds
-every script, since `nuc gate` runs each script it does not port as the runner does.
-[NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md) is touched through clause 6 of the base: a hook runs
-the checks as [NUC-checks-are-bash §6](NUC-checks-are-bash.md) decides. Its pin of the shims stays
-as it is.
+every script. This ADR deletes no script. A template release does that, with its own decision in
+place of NUC-checks-are-bash.
 
-Whatever `nuc gate` runs as a process is repository content.
-[SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) decides how that squares
-with Q-7. This ADR decides what the gate runs and how.
+Four things outside this ADR have to move before a template release can drop its runner:
 
-The floor is v0.14.2 ([API-releases-from-v0-14-2](API-releases-from-v0-14-2.md)). A tree of an
+- A hook ran no check where the runner is missing, as the hook contract first decided.
+  [API-hook-checks-without-runner](API-hook-checks-without-runner.md) changes it.
+- The record of what `nuc gate` executes kept it out of CI.
+  [SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md) lets it in.
+- While the scripts still lie in the tree, the rule `github/check-lists` fails a CI job that does
+  not call `scripts/check-all.sh`. [NUC-checks-are-bash §5](NUC-checks-are-bash.md) and
+  [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md) ask for that call. The template release
+  that moves CI has to change all three, and a release of `nuc` has to port the changed rule first.
+- The specification wins over this ADR, so a human has to change it before this ADR is accepted.
+  G-11 and Q-7 name the runner the tree carries as the list. The constraint *Migration* keeps the
+  scripts until `nuc` reaches parity, which the shell lint never does. G-1, G-2, G-9, G-10, and Q-2
+  measure `nuc` by the bash of the release a tree carries, and a release without scripts has none.
+
+The floor is v0.14.2 ([API-releases-nuc-knows](API-releases-nuc-knows.md)). A tree of an
 earlier release runs each script as bash. Clause 3 keeps the blob of `scripts/lib/host.sh` for each
-release whose runner has the host loop, from v0.13.1 on. So `nuc gate` still reads the runner of
-such a tree. Clause 11 compares the gate on the template's trees from v0.14.2 on. The corpus keeps
-its tree of v0.11.1 for the hook scenarios alone
-([TEST-parity-corpus-v0-14-2](TEST-parity-corpus-v0-14-2.md)).
+release whose runner has the host loop, from v0.13.1 on, so that `nuc gate` still reads the runner
+of such a tree.
 
-This ADR keeps API-gate-forms-v0-14-2 but for one part of its clause 4. That clause compared a
-script with its blob at the very release the tree carries, and ran it as bash where `nuc` carried
-no blob for that release. Template release v0.14.3 changes four files, and none of them is a
-script. `nuc` 0.9.0 carries no blob for it, so `nuc gate` runs every script of such a tree as bash.
-The self-tests of the ported scripts run with them.
+The selection of the self-tests of `--ci` follows the runners of v0.14.x. The runner of v0.13.2
+runs every self-test on a change under `scripts/` and knows no line `# Repeats the others:`. The
+design revision of 2026-12-22 found that clause 14 still said `nuc gate` runs a self-test wherever
+the tree's runner with `--ci` runs it. The human decided that day that the record says what the
+code does.
 
-`nuc check` places the same tree otherwise. It checks a release newer than any it knows as the
-newest one it knows ([API-releases-from-v0-14-2 §7](API-releases-from-v0-14-2.md)). A rule checks a
-tree as the latest release it knows at or before the tree's
-([API-releases-from-v0-14-2 §6](API-releases-from-v0-14-2.md)). This ADR has the gate place a tree
-the same way. The blob still tells whether the script is the one `nuc` ports.
+The releases `nuc` knows, the release it compares a script at, and the blobs it carries are
+decided in [API-releases-nuc-knows](API-releases-nuc-knows.md).
 
 ## Decision
 
-We will have `nuc gate` run the list of `scripts/check-all.sh` in the hooks in its place, read as
-a closed set of forms.
+We will have `nuc gate` do the whole work of the runner `scripts/check-all.sh`, with the runner's
+list or, on a release without a runner, its own.
 
-1. **The list.** `nuc gate` reads its list from the `run` lines of `scripts/check-all.sh`, in
-   their order, as the rule `docs/check-lists` reads them.
+1. **The list.** On a tree whose template release ships a runner, `nuc gate` reads its list from
+   the `run` lines of `scripts/check-all.sh`, in their order, as the rule `docs/check-lists` reads
+   them. On any other tree, clause 13 gives the list. Clauses 2 to 6 hold for the runner's list.
    - Each line is one check, with its label, its script, and its arguments.
    - An argument is a plain word, or one of the closed forms below.
    - Besides the list, `nuc gate` runs the checks `nuc.toml` declares, as
-     SEC-gate-runs-declared-commands decides. It keeps no list of its own.
-2. **The range arrays.** `nuc gate` must read each of these three words as no argument:
+     SEC-gate-judges-in-ci decides, on either list.
+2. **The range arrays.** Without `--ci`, `nuc gate` must read each of these three words as no
+   argument. With `--ci`, clause 14 gives their arguments. The words are
    `"${range_base[@]}"`, `"${range_review[@]}"`, and `"${range_fixups[@]}"`.
    - Each counts only as a whole word, written exactly so, after the script.
-   - The runner passes them empty without `--ci`, and `nuc gate` runs as the runner without it.
    - Every other word that holds a `$`, a quote, a brace, or a backslash is not decided.
-   - `nuc gate` must accept the three words only where the runner leaves the arrays empty without
-     `--ci`. That holds where two things hold, and the runner is not decided otherwise.
+   - `nuc gate` must accept the three words only where the runner fills the arrays as the
+     template's does. That holds where two things hold, and the runner is not decided otherwise.
    - First, the runner holds the template's four lines of the arrays, each exactly so, one after
      the other:
 
@@ -185,12 +178,12 @@ a closed set of forms.
      for the carried release. Otherwise it runs the script as bash.
    - A sensor has no rule ID. `nuc gate` runs a sensor in-process where `nuc sense` ports it with
      the arguments of the `run` line. `nuc.toml` turns nothing on for it.
-   - The fixups check `scripts/check-fixups.sh` of v0.13.0 and later maps to its pass, since its
-     bash judges nothing without a pull request. `nuc gate` passes its line only where the line
-     carries no argument and the script is the template's by clause 4's blobs. A line with any
-     plain argument runs as bash. `nuc.toml` turns nothing on for it. `nuc gate` compares it only
-     where the README names a release, at the compared release. It runs it as bash on a tree placed
-     otherwise.
+   - The fixups check `scripts/check-fixups.sh` maps to `nuc`'s port of it. Without a pull request
+     into `main`, the port passes, since its bash judges nothing there. With one, it judges the
+     range of clause 14. `nuc gate` runs the port only where the script is the template's by the
+     blobs of this clause. A line with any plain argument runs as bash. `nuc.toml` turns nothing on
+     for it. `nuc gate` compares it only where the README names a release, at the compared release.
+     It runs it as bash on a tree placed otherwise.
    - Where `nuc check` or `nuc sense` cannot place the release of the tree, as before v0.14.2,
      `nuc gate` runs that script as bash instead. Its self-test runs with it.
    - A README without a release line places the tree only for a script whose rules include
@@ -198,18 +191,15 @@ a closed set of forms.
      then runs as bash.
    - `nuc gate` runs a script in-process only where the tree's file is the template's own. Its
      blob must equal the template's blob of that script at the compared release.
-   - The compared release is the latest release `nuc` carries blobs for, at or before the release
-     the tree carries. For a release newer than any `nuc` knows, it is the newest one `nuc` knows.
+   - The compared release is the one [API-releases-nuc-knows §7](API-releases-nuc-knows.md)
+     names.
    - The same holds for each library under `scripts/lib/` that the template's script of the
      compared release sources, by any relative path. A library that another library sources counts
      as well.
    - A script that the template's script of the compared release runs by bash counts as a library
      it sources. Its own libraries count as well.
-   - `nuc` must carry these blobs for v0.14.2 and for each later release it knows at which a ported
-     script or one of its libraries changed. It may carry them for any other release from v0.14.2
-     on.
+   - `nuc` carries the blobs [API-releases-nuc-knows §7](API-releases-nuc-knows.md) names.
    - `nuc gate` reads those libraries from its own list, never from the tree's script.
-   - A tree placed at the newest release compares with that release's blobs.
    - Where a blob differs, a file is missing, or git cannot hash a file, `nuc gate` runs the
      script as bash. It does so as well where `nuc` carries no blob of the script at
      the compared release. Its self-test runs with it.
@@ -226,9 +216,10 @@ a closed set of forms.
      `<dir>/test-<name>.sh`, in the same directory.
    - A sensor is a file `sensor-*.sh` whose line passes no `--require`. The report shows its first
      line, as the runner shows a sensor.
-   - `nuc gate` skips the self-test of each script it runs in-process. It skips the self-tests of
-     the scripts `nuc branch` and `nuc gate` port as well. It reports each as skipped, with CI as
-     the place that runs it. How and when CI runs a self-test stays out of this ADR (clause 10).
+   - Without `--ci`, `nuc gate` skips the self-test of each script it runs in-process. It skips the
+     self-tests of the scripts `nuc branch` and `nuc gate` port as well. It reports each as skipped,
+     with CI as the place that runs it. With `--ci`, it leaves no self-test out so, as clause 14
+     says.
    - The self-test of the git hooks still runs locally, since it tests the shims that run on every
      commit.
 7. **Options.** `nuc gate` takes `--changed` and `--verbose`, each as `scripts/check-all.sh` reads
@@ -236,9 +227,9 @@ a closed set of forms.
    - `--changed` reads the `# Inputs:` line of each self-test it runs as bash, the host scripts'
      included.
    - `--only <label>` runs one check by its label, as
-     [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides. A host script's
+     [API-hook-checks-without-runner](API-hook-checks-without-runner.md) decides. A host script's
      label counts as any other.
-   - `nuc gate` must not take `--ci`. It runs as the runner does without it.
+   - `--ci <target> <base> <head>` hands it the range of a pull request, as clause 14 decides.
 8. **Job control and lock.** `nuc gate` runs as many checks at once as `NUC_GATE_JOBS` names, by
    default as many as the machine has processors. It holds a lock while it runs, and a second run
    waits for it.
@@ -258,7 +249,7 @@ a closed set of forms.
    - On Unix, a script left running dies of SIGPIPE at its next write. A silent script runs on.
 9. **Output and exit codes.** Each finding of a check `nuc gate` runs in-process stands on the
    standard output, in the line form of
-   [API-command-line-with-branch](API-command-line-with-branch.md).
+   [API-command-line-and-exits](API-command-line-and-exits.md).
    - Everything else stands on the standard error: each check's line in the order of the list, the
      slowest check, and the summary. With `--verbose`, the whole output of each check stands there
      as well.
@@ -268,10 +259,13 @@ a closed set of forms.
      decide.
    - A check that cannot run is a check that fails.
    - It cannot decide in these cases:
-     - an unknown argument, `--ci` among them;
+     - an unknown argument;
      - an option without its value, or one given twice, such as `--only`;
+     - `--ci` without its three values, or beside `--changed` or `--only`;
      - a job count that is no number from 1 up;
-     - no readable `scripts/check-all.sh`;
+     - no readable `scripts/check-all.sh` on a tree whose release ships a runner;
+     - a `scripts/check-all.sh` on a tree whose release ships none;
+     - no `scripts/check-all.sh` on a tree `nuc` cannot place at a release;
      - a `run` line it cannot read, a word outside the closed forms included;
      - range arrays whose lines are not the template's, or that another line assigns;
      - a host loop it does not recognise, or one whose library is not the template's;
@@ -279,13 +273,13 @@ a closed set of forms.
      - a host script, or a directory of them, whose symbolic link leads outside the repository;
      - an `--only` label that no check or two checks carry;
      - an `--only` label while `nuc.toml` cannot be read;
-     - a declared label equal to the label of a check of the runner's list.
+     - a declared label equal to the label of a check of the list.
    - A `nuc.toml` that cannot be read fails a full run with exit 1. One check fails there in place
      of the checks it declares. Under `--only` the same file is exit 2, since it hides the labels
      it declares.
-10. **The hooks.** What the shims run, `nuc gate` among it, is decided by
-    API-hook-contract-without-nuc. `nuc gate` is no gate of CI, and what CI runs stays out of this
-    ADR.
+10. **The callers.** What the shims run, `nuc gate` among it, is decided by
+    API-hook-checks-without-runner. Whether a CI job may run `nuc gate --ci` as a gate is decided by
+    SEC-gate-judges-in-ci. This ADR gives the option its meaning and turns no job over.
 11. **Parity.** The parity harness must compare `nuc gate` with `scripts/check-all.sh` of each
     template release of the corpus from v0.14.2 on, on fixture repositories.
     - The exit code and the result of each check must agree.
@@ -293,27 +287,89 @@ a closed set of forms.
       runner skips it in changed mode.
     - The wording, the order of the lines, and the timings may differ.
     - The runners of v0.13.1 and later are compared with their host loop and their range arrays.
+    - `nuc gate --ci` is compared with `scripts/check-all.sh --ci` on the same range. The runner
+      takes `--changed` beside `--ci`, and ignores it where there is a target. `nuc gate` refuses
+      the two together.
+    - A release without a runner has no bash to compare with. Clause 13 holds its list to the last
+      runner instead.
 12. **The narrowings.** This ADR narrows the base as follows:
     - clause 1: a script `nuc` ports runs in the local gate as `nuc`, not as bash;
     - clause 2: the self-test of such a script runs in CI, not before its script in the local
       gate;
-    - clause 3: a hook may run `nuc gate`, as API-hook-contract-without-nuc decides, and `nuc gate`
+    - clause 3: a hook may run `nuc gate`, as API-hook-checks-without-runner decides, and `nuc gate`
       runs the scripts or their ports;
     - clause 6: the local gate is `nuc gate`, with `--changed` as the runner reads it;
     - clause 8: the binary replaces part of the scripts, not all of them.
 
     The binary must still pass the fixture tables of clause 8: each ported rule passes them, as
-    [TEST-template-tables-v0-14-2](TEST-template-tables-v0-14-2.md) holds. The parity harness adds
+    [TEST-template-tables-copied](TEST-template-tables-copied.md) holds. The parity harness adds
     the comparison of the runner of clause 11.
+
+13. **The list of a release without a runner.** `nuc` must carry a list of checks for each template
+    release it knows that ships no `scripts/check-all.sh`.
+    - The list's release is the latest release `nuc` knows at or before the release the tree
+      carries. `nuc` knows each release it carries blobs for and each release it carries a list for.
+      For a release newer than any `nuc` knows, it is the newest one `nuc` knows.
+    - A tree whose line says `unreleased` is read by its runner where one lies in the tree. Where
+      none does, its list's release is the newest one `nuc` knows.
+    - Where the list's release ships a runner, clause 1 holds, and a missing runner is not decided.
+      A release before v0.14.2 ships one.
+    - Where it ships none, a runner in the tree is not decided, so that no `run` line of a project
+      is dropped in silence.
+    - A tree without a README, with one that cannot be read, or without a release line has no list's
+      release. Nor has a tree whose line names no release, or a tag `nuc` cannot place. `nuc gate`
+      then reads the runner where one lies in the tree. Where none does, the tree is not decided.
+    - Each entry of the list is a label and one of three ports: rules of `nuc check`, a sensor of
+      `nuc sense` with its arguments, or the fixups check.
+    - An entry must keep the label the last runner gave the check. A host's check keeps the label of
+      the host loop, such as `github: check-github.sh`.
+    - `nuc gate` must run every entry in-process. It reads no script and no blob for it, and starts
+      no bash.
+    - Every rule `nuc check` runs at that release must stand in exactly one entry, but these:
+      - `checks/declared`, which clause 1 runs;
+      - the `hook/` rules, which `nuc hook` runs;
+      - a rule that reports nothing at that release, such as `docs/adr-numbering`.
+    - The rule `shell/mode` stood in the shell lint of the last runner. It gets an entry of its own,
+      with a label of its own.
+    - An entry of rules runs the rules `nuc.toml` turns on. Its line must name each rule of the
+      entry that `nuc.toml` leaves off. An entry without any rule on is shown as skipped, with that
+      reason.
+    - `nuc check` refuses a `nuc.toml` that is missing, cannot be read, names a minimum above the
+      running `nuc`, or lists an unknown rule. Each entry of rules is then a check that cannot run,
+      and it fails (clause 9). No entry is skipped for it.
+    - The entries of the GitHub adapter stand in every such list. A project on another host leaves
+      their rules off in `nuc.toml`, and their sensor reports there that it finds no workflow.
+    - The list carries no self-test and no shell lint. A project declares each check of its own in
+      `nuc.toml`, a script among them as an argument to `bash`.
+14. **The range of a pull request.** `nuc gate --ci <target> <base> <head>` runs the list for a pull
+    request into the branch `<target>`, as the runner does with that option.
+    - With an empty `<target>`, as on a push, there is no pull request. Each check runs without a
+      range, and every self-test runs.
+    - Else `"${range_base[@]}"` is `<base>`, `"${range_review[@]}"` is `<base>` and `<head>`, and
+      `"${range_fixups[@]}"` is all three. An entry of a sensor or of the fixups
+      check takes the same words. An entry of rules takes none.
+    - The fixups check judges the commits of `<base>..<head>` where `<target>` is `main`. It fails
+      on each whose subject starts with `fixup! `, `squash! `, or `amend! `, under the key
+      `[history/fixups:fixup]`. A `<base>` or `<head>` that names no commit fails the check.
+    - The location of such a finding is the commit. `nuc explain history/fixups` gives its reason.
+      It is no rule of `nuc check`, so `nuc.toml` cannot list it.
+    - `nuc gate` must run a self-test as bash wherever a runner of v0.14.x with `--ci` runs it.
+      That holds for the self-tests of the ported scripts too, so that CI still tests each script
+      in the tree. On a tree of an earlier release, the same selection holds, though its runner
+      may run a self-test more.
+    - The runner's rules select the self-tests: the paths the pull request changes, the paths that
+      make every one run, and the header line `# Repeats the others:`.
 
 **Out of scope:**
 
-- what `nuc gate` may execute, and how that squares with Q-7
-  ([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md));
-- the shim contract and the keys of `nuc.toml`;
-- what CI runs, and in how many jobs;
-- `--ci`, the range a pull request hands the runner;
-- which scripts `nuc` ports, the scripts of a host's adapter among them;
+- what `nuc gate` may execute, whether it may gate a change in CI, and how that squares with Q-7
+  ([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md));
+- the shim contract, what `nuc hook` answers on a tree without a runner, and the keys of `nuc.toml`;
+- which jobs CI runs, and which `nuc` they install;
+- what the rules that read scripts or the runner report on a tree without them, such as
+  `docs/check-lists`, `github/check-lists`, and `traceability/sensor-tests`;
+- how `nuc upgrade` removes the scripts from a project;
+- which template release drops the runner, which the template decides;
 - the gates of derived projects, which their own ADRs and the template decide.
 
 ## Latitude
@@ -322,23 +378,45 @@ None.
 
 ## Alternatives considered
 
-- **The blobs of the carried release alone** — what API-gate-forms-v0-14-2 decided. Every template
+- **Run a self-test wherever the tree's own runner with `--ci` runs it** — what
+  was decided until 2026-12-22. The runners before v0.14.2 select otherwise, and `nuc`
+  decides those releases as v0.14.2 elsewhere. A second selection for them would keep a rule
+  alive for releases below the floor.
+- **`nuc`'s own list wherever `scripts/check-all.sh` is missing** — no list tied to a release. But a
+  project that deletes its runner by mistake loses its own `run` lines, and nothing turns red.
+- **A switch in `nuc.toml` for `nuc`'s own list** — each project moves on its own day. It costs a
+  key and two modes of the gate at every release.
+- **The shell lint in `nuc`'s own list, run as bash** — no lint is lost. But the template would keep
+  the script, its libraries, and bash 4.4 for it. A template without shell scripts has little left
+  to lint.
+- **A failure for each rule `nuc.toml` leaves off** — no rule goes missing. But a project could no
+  longer turn a rule off for a reason of its own, and an update could turn it red (Q-6).
+- **The scripts deleted in the release that moves CI** — one release less. But a defect of
+  `nuc gate --ci` would show only once the bash that could stand in is gone.
+- **The scripts deleted one at a time** — the smallest steps. But `nuc` would read lists of both
+  kinds mixed, over many releases.
+- **CI without the self-tests of the ported scripts while they lie in the tree** — a shorter job.
+  But a project runs a changed script as bash, and nothing would test it any more.
+- **A record beside the one of the closed forms for the new list and the option** — a shorter
+  text. But that record refused `--ci` and said the gate keeps no list, so both could not be in
+  force.
+- **The blobs of the carried release alone** — what an earlier record decided. Every template
   release then needs a release of `nuc`, one that changes no script included. Until it comes, the
   gate runs every script as bash, and only the time of the run shows it.
 - **A line per script for v0.14.3 in the blob list** — no change of a decision, and the gate runs
   in-process again on v0.14.3. The next template release needs the same again.
 - **Any release's blob, whichever the tree carries** — the lookup needs no release. But a tree that
   names a new release and keeps an old script would run in-process, as the port of the new one.
-- **Keep the blobs from v0.11.0** — what API-gate-reads-closed-runner-forms decided. A tree of
+- **Keep the blobs from v0.11.0** — what an earlier record decided. A tree of
   v0.11.0 to v0.14.1 would still find its scripts' blobs. But `nuc check` refuses such a tree, so
   `nuc gate` would run the script as bash all the same, and the blobs would be carried for nothing.
 - **The list of plain words alone** — what this repository decided first, on 2026-12-13. It held
   every clause of this one but clauses 2, 3, and 6, the fixups pass and the scripts run by bash of
-  clause 4, and the refusal of `--ci` of clause 7. It exits 2 on every runner from v0.13.1 on, so
+  clause 4, and clauses 13 and 14. It exits 2 on every runner from v0.13.1 on, so
   the shims refuse every commit and merge in such a tree. This ADR drops two of its sentences on
   purpose:
-  - "CI must still run every self-test" of its clause 4. What CI runs is out of this ADR (clause
-    10), and the base decides it (NUC-checks-are-bash §6).
+  - "CI must still run every self-test" of its clause 4. Clause 14 decides it for a run
+    with `--ci`, and the base for every other (NUC-checks-are-bash §6).
   - "CI keeps each script as a step of its own" of its clause 9. For this repository,
     SEC-gates-switch-per-check §1 says how CI runs the checks.
 - **An open list of the forms that assign to the arrays** — the first draft of clause 2 named
@@ -362,23 +440,21 @@ None.
   runner fails (Q-1).
 - **Trust the loop whatever `scripts/lib/host.sh` holds** — one comparison less, but a project
   that changes `host_scripts` runs other scripts in the runner than in the gate, which fails open.
-- **`nuc gate --ci <target> <base> <head>`** — the gate would read a pull request's range as CI
-  does. CI keeps the bash runner, so nobody would call it yet.
-- **The fixups check as a rule `history/fixups` of `nuc check`** — one more rule ID, but `nuc check`
-  takes no pull request, so the rule could never fire. The parity harness needs an edit that makes
-  each ported rule fire, and none exists for it.
-- **`nuc check` with an option that names a pull request** — the rule could fire, but no caller
-  would pass it: the gate takes no `--ci`, and CI keeps the bash runner.
+- **The fixups check as a rule `history/fixups` of `nuc check`** — one more rule ID, but
+  `nuc check` takes no pull request, so the rule could never fire there.
+- **`nuc check` with an option that names a pull request** — the rule could fire. But the runner
+  hands the range to sensors as well, which `nuc check` does not run.
 - **The rule-load sensor's run of the binding ADRs sensor left out of the comparison** — one line
   less in the blob list, but a project that changes that sensor changes the rule-load report the
   runner shows, and the gate would show the template's.
 - **Keep `scripts/check-all.sh` in the hooks.** No change, and a contributor on macOS keeps
   installing a bash. The template's self-tests keep running in each local gate.
-- **A list of `nuc gate`'s own, kept in `nuc.toml`.** The local gate would read a fourth list, and
-  the rule of the three lists would have to hold it as well. Reading the `run` lines keeps the three
-  lists the only ones, and a project adds a check in one place.
-- **A list compiled into `nuc` per template release.** It drops the project's own `run` lines, and a
-  project could not add a check without a release of `nuc`.
+- **The whole list in `nuc.toml`.** Every project would carry the template's list as a copy, and a
+  check the template adds would reach it only by an edit of that copy.
+- **A list compiled into `nuc` for the releases with a runner too.** It drops the project's own
+  `run` lines, which only the runner holds. An earlier record rejected the compiled
+  list for every release, since a project could not add a check without a release of `nuc`. Since
+  then, `nuc.toml` declares a project's checks, so that reason no longer holds without a runner.
 - **Run every script by bash, and let `nuc gate` only replace the runner.** The runner would need no
   bash, but each check would. It removes the bash from the hook's own line and from nowhere else.
 - **An opt-out in `nuc.toml` for a script the project changed.** The project would have to remember
@@ -413,6 +489,12 @@ None.
 
 ## Sources / Prior art
 
+- `scripts/check-all.sh` of template release v0.14.3: `--ci`, the arrays it fills, and its choice of
+  the self-tests on a pull request; `scripts/check-fixups.sh`: the range it judges.
+- `.github/workflows/checks.yml` of template release v0.14.3: the one job that calls the runner with
+  `--ci`.
+- The ADR `NUC-checks-run-by-nuc` on the branch `docs/nuc-checks-run-by-nuc` of
+  `hivevm/nuc`: the template's plan to drop the scripts, which this ADR serves.
 - A run of `nuc gate` 0.9.0 on two copies of the template on 2026-12-21, with the check rules
   turned on. The copies differ in the README's release line alone. The one that names v0.14.2 ran 7
   checks in-process and skipped 22 self-tests. The one that names v0.14.3 ran no check in-process
@@ -430,7 +512,7 @@ None.
   its summary lines, which `nuc gate` follows.
 - POSIX, *Shell Command Language*, `trap`: a signal ignored on entry to a non-interactive shell
   cannot be trapped or reset.
-- [TEST-parity-corpus-v0-14-2](TEST-parity-corpus-v0-14-2.md) and
+- [TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md) and
   [TEST-hook-scenarios-on-bash-hooks](TEST-hook-scenarios-on-bash-hooks.md): how this repository
   holds a port to its bash.
 - [NUC-checks-are-bash](NUC-checks-are-bash.md): the checks, the local gate, and the binary in
@@ -438,6 +520,22 @@ None.
 
 ## Consequences
 
+- Positive: a template release can drop its scripts, their self-tests, and its runner.
+- Positive: on such a release, the gate starts bash only where a project declares it, on Linux,
+  macOS, and Windows alike (Q-4).
+- Positive: CI can run the same program as the hooks, with the range of the pull request.
+- Negative: once CI runs `nuc gate`, no bash decides beside the port any more. A defect of a port
+  then shows on no pull request, and the parity harness and the tests of `nuc` alone find it (Q-2).
+- Negative: `nuc` has to know a release without a runner before any tree names it. So a release of
+  `nuc` comes first, and the template release raises the minimum to it. The change that deletes the
+  runner must also move the release line of the README, or the gate exits 2.
+- Negative: a check the template adds to a release without a runner needs a release of `nuc`.
+- Negative: a project's `run` lines and host scripts do not carry over. The project declares each in
+  `nuc.toml` when it takes up such a release. The gate refuses while the runner is still there, but
+  it does not name a script of the project that nobody declared.
+- Negative: a project that changed a ported script loses the change with the script. It declares a
+  check of its own for it.
+- Negative: without the shell lint, a project's shell scripts go unchecked until it declares one.
 - Positive: the shims of `nuc` keep working in a tree of v0.13.1 and later (G-2, G-11).
 - Negative / trade-offs: on a tree before v0.14.2 `nuc gate` runs every script as bash, so the gate
   there needs the bash 4.4 the runner needs, on macOS as well.
@@ -458,11 +556,11 @@ None.
   of `nuc` reads the form or carries the library's blob.
 - Negative: a project that changes `scripts/lib/host.sh` cannot run `nuc gate` while its runner
   carries the host loop. Its hooks refuse until it restores the library or drops the loop.
-- Negative: CI runs the range a pull request hands the runner, and the local gate never does. A
+- Negative: the hooks hand `nuc gate` no range. A
   fixup a pull request into `main` carries shows only in CI.
-- Negative: the hooks and CI run different code for a ported check, so their agreement rests on the
-  parity harness (Q-2). A self-test of a ported script runs in CI alone, so a change that breaks it
-  is found only after the push.
+- Negative: where CI runs the bash runner, the hooks and CI run different code for a ported check,
+  so their agreement rests on the parity harness (Q-2). A self-test of a ported script runs in CI
+  alone, so a change that breaks it is found only after the push.
 - Negative: the local gate runs bash for every script `nuc` does not port.
 - Negative: the lock is per repository, where the runner's lock is per user and machine. Two clones,
   or two repositories, run their gates at once and may overload the machine.
@@ -503,8 +601,12 @@ None.
     `SHELLOPTS=noglob` in the environment, which stays open as well.
   - A caller's environment sets the options of the glob through `BASHOPTS`, and perhaps its order
     through `GLOBSORT` of bash 5.3. Clause 3 refuses the loop where either is set.
-- Follow-ups: `--ci` for `nuc gate`, should CI run the gate; the template's take-up of the shims
-  that run `nuc gate`.
+- Follow-ups:
+  - the rules that read scripts or the runner, on a tree without them;
+  - the rule-load sensor on a release without scripts, where it refuses for the missing blob, as
+    [API-sensors-ported-by-git](API-sensors-ported-by-git.md) decides;
+  - `nuc upgrade` across the release that drops the scripts;
+  - the parity of a check that changes after the last release with its bash.
 
 ## Enforcement
 
@@ -534,10 +636,33 @@ None.
     while a runner of v0.12.x is read as before;
   - a host script, or a directory of them, whose link leads outside the repository.
 - Contract tests hold the in-process mapping, the self-tests by the name of the file, and the
-  options (clauses 4 to 7). They hold `--ci` refused, the output streams, and the exit codes
-  (clause 9). They cite this ADR.
+  options (clauses 4 to 7). They hold the output streams and the exit codes (clause 9). They cite
+  this ADR.
 - A contract test holds the fixups check's line without arguments (clause 4). It passes
   in-process where the script is the template's, and runs as bash where it is not.
+- Tests of the core hold the list of clause 13, on a fixture list of a release without a runner.
+  Once `nuc` carries the list of such a release, contract tests repeat them on the binary, with no
+  bash on the `PATH`. They cite this ADR. They hold:
+  - every entry run in-process, and a declared check run after them;
+  - a rule left off named on its line, and an entry without a rule on shown as skipped;
+  - every entry of rules failed where `nuc.toml` is missing, unreadable, too new, or names an
+    unknown rule;
+  - exit 2 where the runner is there though the release ships none;
+  - exit 2 where the runner is missing though the release ships one, or the tree names no release;
+  - a README without a release, or with `unreleased`, read by its runner, where one lies in the
+    tree;
+  - `unreleased` without a runner run by the newest list;
+  - a release newer than any `nuc` knows run by the newest list.
+- A test of each list of clause 13 holds every rule of that release but the exceptions of the clause
+  to exactly one entry. It holds each label but that of `shell/mode` to the last runner's, and names
+  each check of that runner the list leaves out, with its reason.
+- Contract tests hold `--ci` (clause 14). They cite this ADR. They hold:
+  - the words each range array hands a script and a port;
+  - an empty target read as no pull request;
+  - a fixup in a pull request into `main` failed, and one into another branch passed;
+  - a base that names no commit failed by the fixups check;
+  - the self-test of a ported script run as bash;
+  - exit 2 on fewer than three values, and beside `--changed` or `--only`.
 - Contract tests hold the rest of clause 4. Each runs as bash with its self-test:
   - a ported script that differs from the template's;
   - a ported script whose library differs;
@@ -553,7 +678,7 @@ None.
   the earlier of the two.
 - The parity harness compares `nuc gate` with `scripts/check-all.sh` of each template release of the
   corpus from v0.14.2 on, on fixture repositories (clause 11). It compares the exit code and the
-  result of each check, and cites this ADR.
+  result of each check, with `--ci` and without it, and cites this ADR.
 - The test of the table holds each rule it names to a rule `nuc` knows, and each sensor to a name
   `nuc sense` knows (clause 4).
 - `scripts/check-parity.sh` holds each blob `nuc` carries to the template's tag of its release,

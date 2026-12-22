@@ -1,5 +1,5 @@
 //! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-plans-with-findings
-//! Verifies: API-sensors-at-latest-known-release
+//! Verifies: API-sensors-ported-by-git
 //! Verifies: ARCH-branch-cores-act-through-shell
 //!
 //! The library outside `src/shell/` names nothing of `functional_core.forbidden`, the list kept
@@ -678,7 +678,7 @@ fn implemented_traits(code: &str) -> Vec<String> {
 /// Each trait the sensors' core declares, in `src/sense.rs` or under `src/sense/`, is implemented
 /// only in `src/shell/` or in the core's test code, a `tests.rs` or a `#[cfg(test)]` module: a core
 /// that asks the shell is found by its implementation there.
-/// Verifies: API-sensors-at-latest-known-release
+/// Verifies: API-sensors-ported-by-git
 #[test]
 fn a_trait_of_the_sensors_core_is_implemented_only_by_the_shell() {
     implemented_only_by_the_shell("sense");
@@ -1251,7 +1251,7 @@ fn spawns(source: &str) -> Vec<String> {
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
 /// module, or an option built by `concat!` or an escape passes it.
-/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-may-judge-in-ci
+/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-judges-in-ci
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
@@ -1270,7 +1270,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert!(
         found.is_empty(),
         "only src/shell/git.rs and src/shell/gate.rs start a process \
-         (ARCH-rules-git-gate-runs-bash, SEC-gate-may-judge-in-ci):\n{}",
+         (ARCH-rules-git-gate-runs-bash, SEC-gate-judges-in-ci):\n{}",
         found.join("\n")
     );
     let git = fs::read_to_string(&git_rs).expect("readable");
@@ -1290,7 +1290,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
 /// The program `nuc gate` resolves for a declared check comes from `nuc.toml` as `src/config.rs`
 /// read it, never from a literal: outside `src/config.rs`, no code of `src/` but its tests builds a
 /// `Declared` or sets its field `program`. The test reads text, as the one above.
-/// Verifies: SEC-gate-may-judge-in-ci
+/// Verifies: SEC-gate-judges-in-ci
 #[test]
 fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
     let config_rs = root().join("src/config.rs");
@@ -1306,7 +1306,7 @@ fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
         .collect();
     assert!(
         found.is_empty(),
-        "only src/config.rs builds a declared check (SEC-gate-may-judge-in-ci):\n{}",
+        "only src/config.rs builds a declared check (SEC-gate-judges-in-ci):\n{}",
         found.join("\n")
     );
     let config = fs::read_to_string(&config_rs).expect("readable");

@@ -1,6 +1,6 @@
 //! The unit tests held to the cases of the template's bash self-tests that keep them inline.
 //!
-//! Verifies: TEST-template-tables-v0-14-2
+//! Verifies: API-releases-nuc-knows
 //!
 //! The copies of the template's fixture tables hold the rules to the template's cases
 //! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
@@ -41,7 +41,7 @@ const FROZEN: &str = "tests/bash_cases";
 
 /// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
 /// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before the
-/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-from-v0-14-2).
+/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-nuc-knows).
 fn frozen_too_early(names: &[String]) -> Vec<String> {
     let floor = rules::RELEASES[0];
     let mut found = Vec::new();

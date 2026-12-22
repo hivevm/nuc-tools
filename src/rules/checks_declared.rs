@@ -1,4 +1,4 @@
-//! The fourth list (SEC-gate-may-judge-in-ci §8): each check `nuc.toml` declares stands as
+//! The fourth list (SEC-gate-judges-in-ci §8): each check `nuc.toml` declares stands as
 //! the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
@@ -6,7 +6,7 @@
 //! a shell reads specially matches no check: the rule reads no shell syntax. One step runs every
 //! declared check: `nuc gate --ci` with three variables in double quotes, where neither the step
 //! nor its job has an `if:` or a `continue-on-error:`, and its job no `needs:`
-//! (SEC-gate-may-judge-in-ci §8).
+//! (SEC-gate-judges-in-ci §8).
 //!
 //! It reads the YAML by its lines and their columns, not as YAML. A job is a key under `jobs:`,
 //! its keys stand at the column of its first line, and `steps:` counts only at that column. A step
@@ -95,7 +95,7 @@ pub fn finding(check: &Declared) -> Finding {
         message: format!(
             "the check '{}' stands as no step of {CHECKS} whose run is '{}', and no step \
              there runs nuc gate --ci for every check — a check nuc gate runs and no job runs \
-             holds locally and nowhere in CI (SEC-gate-may-judge-in-ci §8)",
+             holds locally and nowhere in CI (SEC-gate-judges-in-ci §8)",
             check.label,
             check.words().collect::<Vec<_>>().join(" ")
         ),
@@ -445,7 +445,7 @@ fn step_runs<'a>(steps: &[(&Job, &'a Step)]) -> Vec<Vec<&'a str>> {
 /// Whether one of the steps of the workflow runs `nuc gate --ci`, and with it every declared check:
 /// neither the step nor its job has an `if:`, which may skip it, or a `continue-on-error:`, which
 /// hides its failure, and its job has no `needs:`, since it is skipped with a job it needs
-/// (SEC-gate-may-judge-in-ci §8). Since the one step stands for every check, each key of the step,
+/// (SEC-gate-judges-in-ci §8). Since the one step stands for every check, each key of the step,
 /// its job, and the workflow has a plain name: YAML reads `"if":` and `if :` as `if:`, and this
 /// reading does not.
 fn runs_the_gate(workflow: &Workflow, steps: &[(&Job, &Step)]) -> bool {
@@ -733,7 +733,7 @@ mod tests {
     /// One step of the words `nuc gate --ci` and three variables in double quotes runs every
     /// declared check, `--verbose` before `--ci` or at the end; every other `run` that names
     /// `nuc gate`, and a step through the Action, runs none.
-    /// Verifies: SEC-gate-may-judge-in-ci
+    /// Verifies: SEC-gate-judges-in-ci
     #[test]
     fn a_step_nuc_gate_ci_of_three_quoted_variables_runs_every_declared_check() {
         let step = |keys: &str| left(&format!("jobs:\n  a:\n    steps:\n      - {keys}\n"));
@@ -778,10 +778,33 @@ mod tests {
         assert_eq!(step(action), ["a", "b"]);
     }
 
+    /// A declared check whose own words name `nuc gate` is run by a step of the same words, as
+    /// any declared check is; such a step runs no other. The rule reads no `on:`: a step of a
+    /// workflow that only `workflow_dispatch` triggers counts as well.
+    /// Verifies: SEC-gate-judges-in-ci
+    #[test]
+    fn a_declared_nuc_gate_matches_its_own_words_and_no_trigger_is_read() {
+        let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"g\"\nrun = [\"nuc\", \
+                    \"gate\", \"--changed\"]\n\n[[check]]\nlabel = \"b\"\nrun = [\"cargo\", \
+                    \"b\"]\n";
+        let config = crate::config::read(toml, crate::config::Version(0, 9, 0)).expect("read");
+        let unrun = |workflow: &str| -> Vec<String> {
+            unmatched(&config.checks, Some(workflow.as_bytes()))
+                .into_iter()
+                .map(|check| check.label.clone())
+                .collect()
+        };
+        let steps = "jobs:\n  a:\n    steps:\n      - run: nuc gate --changed\n";
+        assert_eq!(unrun(steps), ["b"]);
+        assert_eq!(unrun(&format!("on: workflow_dispatch\n{steps}")), ["b"]);
+        let gate = format!("on: workflow_dispatch\njobs:\n  a:\n    steps:\n      - run: {CI}\n");
+        assert!(unrun(&gate).is_empty());
+    }
+
     /// What may keep the step from running, from failing the job, or from running as `nuc` alone
     /// from the root keeps it from counting; a check beside it with a step of its own is judged by
     /// that step, an `if:` on it as before.
-    /// Verifies: SEC-gate-may-judge-in-ci
+    /// Verifies: SEC-gate-judges-in-ci
     #[test]
     fn a_step_nuc_gate_ci_that_may_not_run_or_not_fail_runs_no_declared_check() {
         for (workflow, job, step) in [

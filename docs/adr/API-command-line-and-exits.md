@@ -1,11 +1,17 @@
-# API-command-line-with-branch: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n>`, `nuc sense` a sensor's report, `nuc branch` its script's lines, and exits 0, 1, or 2, and `nuc hook` also 3 or 4
+# API-command-line-and-exits: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n>`, `nuc sense` a sensor's report, `nuc branch` its script's lines, and exits 0, 1, or 2, and `nuc hook` also 3 or 4
 
 - **Status:** 🟢 accepted
-- **Date:** 2026-12-18
+- **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, and the exit codes
 
 ## Context
+
+Its clause on `nuc branch` once named one divergence from the scripts: outside a git working tree,
+`nuc branch claim` exited 2 where `claim.sh` exits 1. The claim contract of the `work-tickets` skill
+reads exit 2 as a lost race, so a session that ran the claim outside a repository read a race it
+had not lost. On 2026-12-22 the human decided that the code ends the divergence first and the
+record follows. The claim's core now decides that directory and stops, as its script does.
 
 Before `nuc branch`, the contract of the command line had every clause below but the one for it. It
 held "every command of `nuc`" to one contract for the standard output and the exit codes. It named
@@ -17,14 +23,16 @@ output and their exit codes as the bash's, and the code follows it:
 
 - the standard output carries what the bash prints there, byte for byte, and no finding;
 - exit 1 means refused or stopped, as the script refuses, with no finding and no key
-  (`End::Refused` in `src/branch.rs`, mapped in `src/shell/branch.rs`);
+  (`End::Refused` and `End::Stopped` in `src/branch.rs`, mapped in `src/shell/branch.rs`);
 - a subcommand's run starts once `nuc` has read `nuc.toml`, the subcommand's name, and the
-  README. Its first step is the refusal of the tree's release;
+  README. Its first step is the refusal of the tree's release. Outside a git working tree, the run
+  of `nuc branch claim` starts at once, and its core stops, as its script does;
 - a refusal of `nuc`'s own during the run but a usage error exits 2 and ends in a key
   `[branch/<name>:<reason>]`, a form the key clause of the contract does not list
   (`End::NotDecided`, and the refusal of the release);
 - a refusal before the run exits 2 as for every command, without a `branch/` key. Such are an
-  unreadable current directory, a directory outside a git working tree, a refusal of `nuc.toml`
+  unreadable current directory, a directory outside a git working tree for `drop` and `ready`, a
+  refusal of `nuc.toml`
   with its key `[config/toml:<reason>]`, and an unreadable README. A standard output that cannot
   be written, after the run, exits 2 the same way;
 - a usage error, such as `--root`, exits 2 without a `branch/` key wherever it is found. An
@@ -38,7 +46,7 @@ refusals are those each subcommand lists in `src/branch/`: `environment`, `filte
 branch` then said different things about one command, a question the hand-off of #134 raised. So the
 contract has a clause for `nuc branch`, as it has one for `nuc measure` and one for `nuc sense`.
 
-[SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) has a project declare its
+[SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md) has a project declare its
 own checks in `nuc.toml`, each a label and an argument vector, which `nuc gate` runs after the
 runner's list. It decides what `nuc` may execute and which programs and arguments it refuses. It
 leaves the keys and the syntax to this contract. TOML writes a list of records as an array of
@@ -47,9 +55,9 @@ a header line, then lines of a key and a value.
 
 `nuc` runs in the hooks and the CI of every derived project. Three things it shares with them
 outlive any release. The first is the `nuc.toml` the template release ships
-([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md), which leaves its
+([API-toml-rules-and-hooks](API-toml-rules-and-hooks.md), which leaves its
 format out of scope). The second is the line a finding is printed as, which editors, scripts, and
-the parity harness read ([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). The
+the parity harness read ([TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md)). The
 third is the exit codes the hooks and CI branch on. G-6 asks a finding to name a stable rule ID and
 `file:line`. G-5 and Q-1 ask every run that could not decide to fail closed with a message naming
 how to install `nuc`. Q-6 asks that an update of `nuc` never turn a green project red. Q-3 counts
@@ -60,7 +68,7 @@ then says it is too old and does not guess. The JSON and SARIF of G-7 stand besi
 ([API-output-formats-carry-reason](API-output-formats-carry-reason.md)). A hook whose bash runs the
 project's checks tells its shim that they run now. The standard output is taken by findings, and a
 hook's refusal guards a ref, not a file
-([API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)).
+([API-hook-checks-without-runner](API-hook-checks-without-runner.md)).
 
 From template release v0.9.1 on, every finding of the bash checks ends in a key,
 `[<rule>:<reason>]`: the rule and one word for the cause, such as `[docs/adr-index:unlisted]`. The
@@ -71,10 +79,10 @@ only by their wording. `nuc` ports the releases that print the key.
 
 From template release v0.10.0 each hand-off states its tokens in a Measures line, which only the
 harness knows. `nuc measure` reads them from the harness's transcripts
-([API-reads-outside-names-skills](API-reads-outside-names-skills.md)). It reports no finding: what
+([API-reads-outside-measure-alone](API-reads-outside-measure-alone.md)). It reports no finding: what
 it writes is a figure to paste, so the standard output, kept for findings alone, has no room for it.
 
-[API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) ports the template's
+[API-sensors-ported-by-git](API-sensors-ported-by-git.md) ports the template's
 sensors that need only git as `nuc sense <name>`. A sensor reports no finding either: it prints a
 report in prose, which a session reads and the template's check run shows by its first line. The
 standard output, kept for findings and measures, has no room for it.
@@ -102,7 +110,7 @@ exit codes, as the clauses below decide.
      The reason `old` names a running `nuc` older than the file. Here the file is wrong, not the
      `nuc`.
    - `run` holds at least one string. Its first string is the program, the rest its arguments.
-   - SEC-gate-runs-declared-commands refuses some programs and arguments, such as a path as the
+   - SEC-gate-judges-in-ci refuses some programs and arguments, such as a path as the
      program or an argument with a space. Each refuses the run as unreadable. The refusal names
      the label and the cause.
    - The tables are the declared checks in the order of the file. `nuc gate` lists and starts them
@@ -122,7 +130,7 @@ exit codes, as the clauses below decide.
    - The line is omitted where the rule names none, as for a missing file.
    - `nuc gate` writes the findings of the checks it runs in-process on the standard output.
      Everything else it prints stands on the standard error, as clause 9 of
-     [API-gate-reads-closed-runner-forms](API-gate-reads-closed-runner-forms.md) decides.
+     [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides.
 4. **`nuc measure`:** it writes its measures on the standard output and nothing else there. The last
    line is `tokens <n>`, the part of the Measures line to paste. A breakdown, a draft, or the split
    of the tokens it is asked for stands before that line. The split of `--split` is the line right
@@ -130,7 +138,7 @@ exit codes, as the clauses below decide.
    every refusal does.
 5. **`nuc sense`:** it writes the sensor's report on the standard output and nothing else there.
    The report is byte for byte the bash's, as
-   [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) decides. Its
+   [API-sensors-ported-by-git](API-sensors-ported-by-git.md) decides. Its
    refusals go to the standard error. Each refusal of its own ends in a key
    `[sense/<name>:<reason>]`. A name it does not know ends in `[sense/unknown:name]`.
 6. **The key:** every finding, of `nuc check` and of `nuc hook` alike, carries a reason. The
@@ -148,7 +156,7 @@ exit codes, as the clauses below decide.
    - Every cause that keeps `nuc` from deciding exits 2, one code for all of them.
    - A panic exits 101, non-zero as well.
    - `nuc hook` exits 3 and 4 where
-     [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) says, and no other command
+     [API-hook-checks-without-runner](API-hook-checks-without-runner.md) says, and no other command
      does. Its `--record` exits 0 or 2.
    - `nuc measure` exits 0 where it printed its measures and 2 where it cannot. It never exits 1,
      since it reports no finding.
@@ -169,23 +177,24 @@ exit codes, as the clauses below decide.
      with the label `claim:`. Git's lines of a step may stand before it.
    - A subcommand's run starts once `nuc` has read `nuc.toml`, the subcommand's name, and the
      README. The refusal of the tree's release is its first step.
+   - Outside a git working tree, the run of `nuc branch claim` starts at once. Its core stops with
+     the script's line, and it exits 1 as its script does. The first line `nuc` writes on the
+     standard error opens with the label `claim:`.
    - Each refusal of `nuc`'s own during the run but a usage error exits 2. It ends in a key
      `[branch/<name>:<reason>]`, the refusal of the release among them. `<name>` is the
      subcommand. The reason is one word of lower-case ASCII letters.
    - A refusal before the run exits 2 as clause 7 decides, without a `branch/` key. Such is a
-     directory outside a git working tree. A refusal of `nuc.toml` ends in its key
-     `[config/toml:<reason>]`.
+     directory outside a git working tree for `drop` and `ready`. A refusal of `nuc.toml` ends in
+     its key `[config/toml:<reason>]`.
    - A usage error exits 2 as clause 7 decides, without a `branch/` key, wherever it is found.
    - A standard output that cannot be written, after the run, exits 2 without a key.
    - In every exit 2 but the lost claim, the first line `nuc` writes on the standard error, after
      any lines of git's, opens with `nuc:`.
    - A reason of `nuc branch` is as stable as the reason of a finding, as clause 6 decides.
-   - Outside a git working tree, `nuc branch claim` exits 2, where its script exits 1. This is a
-     known divergence from the script.
 
 **Out of scope:**
 
-- what a declared check may run and how it is spawned, which SEC-gate-runs-declared-commands
+- what a declared check may run and how it is spawned, which SEC-gate-judges-in-ci
   decides;
 - the JSON and SARIF formats of G-7;
 - options a rule may take;
@@ -201,6 +210,11 @@ None.
 
 ## Alternatives considered
 
+- **`nuc branch claim` exits 2 outside a git working tree** — what was decided until 2026-12-22,
+  as a known divergence from `claim.sh`. The claim contract reads exit 2 as a lost race,
+  so a session outside a repository read a race it had not lost. The core decides that directory
+  instead, as the script does. `drop` and `ready` keep exit 2 there: their scripts read the
+  repository they stand in, never the directory they run in.
 - **No clause for `nuc branch`** — what the contract decided before, accepted on 2026-12-13 with
   every other clause of this one. Its clauses for the standard output, the key, and the exit codes
   then said one thing of `nuc branch` and API-branch-commands-keep-remote-hooks another, so this
@@ -316,20 +330,16 @@ None.
   after any lines of git's, opens with `nuc:`. A session that reads exit 2 alone, as the claim
   contract of the `work-tickets` skill does, reads a usage error or a refusal of `nuc.toml` as a
   lost race too, as it reads the script's exit 2.
-- Negative: outside a git working tree, `nuc branch claim` exits 2 where `claim.sh` exits 1. A
-  session that runs the claim outside a repository then reads a lost race. The divergence stays
-  until a change of the code ends it.
 - Negative: a `nuc.toml` with a `[[check]]` table is unreadable to every `nuc` older than the
   release that reads it. Its `minimum` must name that release, so an older `nuc` says it is too
   old before it reads a table. A file that names a lower `minimum` refuses as unreadable.
-- Follow-ups: the exit of `nuc branch claim` outside a git working tree, which the backlog
-  records. The list of keys kept beside the contract's test holds no key of `nuc branch`, though
+- Follow-ups: the list of keys kept beside the contract's test holds no key of `nuc branch`, though
   the list holds those of `nuc sense`. Whether the keys `branch/<name>:<reason>` join it, and the
   test that holds the list reads them from the reasons of each subcommand, is open.
 
 ## Enforcement
 
-Tests cited with `Verifies: API-command-line-with-branch` run `nuc` on fixture repositories and
+Tests cited with `Verifies: API-command-line-and-exits` run `nuc` on fixture repositories and
 check each clause.
 
 - `tests/contract.rs` checks the reading of `nuc.toml`:
@@ -343,7 +353,7 @@ check each clause.
   - `nuc gate` exits 2 on a label equal to a line of the runner's list;
   - every command, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` among them, refuses a
     malformed table, not `nuc gate` alone (Q-1);
-  - a program or an argument SEC-gate-runs-declared-commands refuses makes the file unreadable,
+  - a program or an argument SEC-gate-judges-in-ci refuses makes the file unreadable,
     with a message naming the label;
   - `minimum` or `rules` after the first table refuses as unreadable;
   - a table under a `minimum` below the first release that reads tables refuses with
@@ -368,8 +378,9 @@ check each clause.
     and no key;
   - a lost claim exits 2 with an empty standard output, and its one line opens with `claim:` and
     carries no key;
-  - a usage error and a directory outside a git working tree exit 2, and their first line opens with
-    `nuc:` and carries no `branch/` key.
+  - a usage error, and a directory outside a git working tree for `nuc branch ready`, exit 2, and
+    their first line opens with `nuc:` and carries no `branch/` key;
+  - `nuc branch claim` outside a git working tree exits 1, and its first line opens with `claim:`.
 - It holds every key `nuc` can print but those of `nuc branch` to the list kept beside it, one
   `<rule ID>:<reason>` per line, as it holds the rule IDs. It fails on a key the code names that
   the list lacks. It fails on a key of the list the code no longer names, and on a reason that is

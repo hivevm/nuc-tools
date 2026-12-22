@@ -4,7 +4,6 @@
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `hook/push-fixups` rule of `nuc hook pre-push`, its source in the core and the git state the shell reads for it, the branch prefixes it relies on, its key and its location, and its default state without `nuc.toml`
-- **Supersedes:** [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md)
 - **Extends:** [NUC-main-only-via-pr §6](NUC-main-only-via-pr.md), [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md)
 
 ## Context
@@ -37,9 +36,9 @@ would look like a mistake to a reader without this record.
 file decides. [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md) has `nuc hook` refuse and pass as the
 table of the git hooks in `CONTRIBUTING.md` says. This rule adds a refusal to both.
 
-[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides the hand-over, the
+[API-hook-checks-without-runner](API-hook-checks-without-runner.md) decides the hand-over, the
 answers, and the form of a finding. It leaves the names of the `hook/` rules to the port of each
-hook. [API-releases-from-v0-14-2](API-releases-from-v0-14-2.md) decides how `nuc hook` reads
+hook. [API-toml-rules-and-hooks](API-toml-rules-and-hooks.md) decides how `nuc hook` reads
 `nuc.toml` and the release. It first turned every `hook/` rule on where `nuc.toml` is
 missing. This rule would then turn on with an update of `nuc` alone, against Q-6. The maintainer
 decided on 2026-12-16 that the rule ships off and refuses only where `nuc.toml` lists it, and that
@@ -49,10 +48,10 @@ G-2 holds each hook to the bash hook of the release a tree carries. The template
 from v0.12.0 on, and no bash hook of any release refuses a fixup. This rule ports none. G-2 lets
 such a rule refuse only where `nuc.toml` lists it, as its ADR decides.
 
-All of this was decided as API-hook-refuses-fixups-for-main, and this ADR keeps it but for clause
+All of this was first decided in an earlier record, and this ADR keeps it but for clause
 6. That record judged a fixup only where the hook decides the tree as v0.13.0 or later. From
 2026-12-20 on, a hook decides every tree before v0.14.2 as v0.14.2
-([API-releases-from-v0-14-2 §11](API-releases-from-v0-14-2.md)), so no tree a hook decides lies
+([API-toml-rules-and-hooks §5](API-toml-rules-and-hooks.md)), so no tree a hook decides lies
 before v0.13.0 any more, the first release whose checks fail a fixup bound for `main`. The bound
 would name a case that cannot occur, and its test would hold a tree of v0.12.3 to a pass the hook
 no longer gives. Without the bound the rule needs no release, so the hook reads no README for it,
@@ -94,12 +93,12 @@ fixup commit, under the rule `hook/push-fixups`.
    reads no README for it.
 7. **`nuc.toml`.** The rule ships off.
    - It refuses only where `nuc.toml` lists it.
-   - Without `nuc.toml`, it is off, as API-releases-from-v0-14-2 decides for a `hook/`
+   - Without `nuc.toml`, it is off, as API-toml-rules-and-hooks decides for a `hook/`
      rule added after the port of the bash hooks.
    - A template release turns it on by listing it, with a `minimum` that knows it.
 8. **Not decided.** Where git cannot list the commits of a judged ref or read their subjects, as for
    an object the repository lacks, `nuc hook pre-push` exits 2. The hook contract of
-   [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) gives 2 for "cannot decide",
+   [API-hook-checks-without-runner](API-hook-checks-without-runner.md) gives 2 for "cannot decide",
    and the shim refuses on it (Q-1).
 
 **Out of scope:**
@@ -128,7 +127,7 @@ None.
 - **On without `nuc.toml`, as the other `hook/` rules** — one default for every `hook/` rule, but
   a repository that runs the shims without `nuc.toml` would refuse a push after an update of `nuc`
   alone, against Q-6.
-- **Only from v0.13.0 on** — what API-hook-refuses-fixups-for-main decided, so that a tree before
+- **Only from v0.13.0 on** — what an earlier record decided, so that a tree before
   v0.13.0 passed where its own checks never fail a fixup. But a hook decides no tree before v0.14.2
   any more, so the bound would hold for no tree.
 - **Refuse where `origin/main` and `main` are both missing, as not decided** — strict, but the
@@ -162,7 +161,7 @@ None.
 - Neutral: the hook scenarios write a `nuc.toml` that lists the `hook/` rules of
   `tests/parity/hooks.tsv`, which do not include `hook/push-fixups`, so the rule stays off on the
   tree of v0.11.1 and stands in no comparison.
-- Neutral: no `hook/` rule reads the README any more. The clauses of API-releases-from-v0-14-2 §11
+- Neutral: no `hook/` rule reads the README any more. The clauses of API-toml-rules-and-hooks §5
   on a README a hook cannot read cover no rule until one needs the release again.
 - Follow-ups: none.
 

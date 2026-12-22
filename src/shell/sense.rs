@@ -1,8 +1,8 @@
 //! `nuc sense <name>`: the report of a sensor of the template, as the bash sensor of the tree's
-//! release writes it (API-sensors-at-latest-known-release). The shell reads `nuc.toml` as `nuc
+//! release writes it (API-sensors-ported-by-git). The shell reads `nuc.toml` as `nuc
 //! check` does, the README's release line, and what the sensor needs from the tree and from git;
 //! the sensor decides; the shell writes the report on the standard output and exits 0, or ends the
-//! run not decided with the sensor's key (API-command-line-with-branch).
+//! run not decided with the sensor's key (API-command-line-and-exits).
 
 use std::env;
 use std::io::{self, Write};
@@ -73,7 +73,7 @@ pub(super) struct Sensed {
 
 /// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
 /// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
-/// through it (API-gate-runs-without-runner §4).
+/// through it (API-gate-runs-runner-lists §4).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let text = tree
@@ -1189,7 +1189,7 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
 }
 
 /// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
-/// asks (API-sensors-at-latest-known-release), each refusal keyed `git` for the sensor it answers.
+/// asks (API-sensors-ported-by-git), each refusal keyed `git` for the sensor it answers.
 /// Its diffs never run a textconv driver or an external diff of the repository (Q-7); they compare
 /// commits and read no working tree, so no filter runs. The diffstat keeps the colour the
 /// repository's configuration gives it, since review-binding shows it as the bash's git writes it.
@@ -1700,7 +1700,7 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
 /// the port refuses, the sensor exits 2 with its own key; it runs no script of the tree
-/// (API-sensors-at-latest-known-release). A file the bash counts as 0 words since it cannot read
+/// (API-sensors-ported-by-git). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
 fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {

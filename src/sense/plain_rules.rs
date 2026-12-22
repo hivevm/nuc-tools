@@ -71,7 +71,7 @@ pub enum At<'a> {
 /// What the sensor asks the shell of a project ADR the change touches whose
 /// text at the change has it not proposed. The bash reads it at the base and then at each commit
 /// of the range that touches it, and stops at the first that has it proposed, so no value read up
-/// front tells the shell what to read (API-sensors-at-latest-known-release). Only the shell
+/// front tells the shell what to read (API-sensors-ported-by-git). Only the shell
 /// implements it.
 pub trait History {
     /// The commits `git rev-list <base>..<head> -- <path>` lists, in its order.

@@ -46,7 +46,7 @@ We will keep an ADR identifier inside a copy of another record as the copied rec
 5. A test must write a foreign identifier through `src/testing.rs` or `tests/support/`, out of the
    reach of the map.
 
-**Out of scope:** which messages `nuc` copies, which TEST-parity-corpus-from-v0-11 and
+**Out of scope:** which messages `nuc` copies, which TEST-parity-corpus-pinned and
 TEST-hook-scenarios-on-bash-hooks decide; the form of a citation of this record, which the
 template's base decides.
 

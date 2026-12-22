@@ -15,7 +15,7 @@ each group of checks in a job of its own until it took up v0.13.3.
 
 Two kinds of its work do not fit one job on Linux:
 
-- **The parity comparison.** [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md) has
+- **The parity comparison.** [TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md) has
   it as a required job. It runs in six shards of 9 to 19 minutes each (CI run 50526055989), so one
   runner would need about 90 minutes a push.
 - **The platforms.** Q-4 asks for the full test suite on Linux arm64, macOS, and Windows too.
@@ -68,7 +68,7 @@ None.
 - **The old jobs kept, the rule `github/check-lists` left out** — no change of CI. But every later
   take-up would merge the workflow and the runner by hand again.
 - **The comparison nightly, not required** — the shortest wait. But a difference would reach `main`
-  first, which Q-2 and TEST-parity-corpus-from-v0-11 rule out.
+  first, which Q-2 and TEST-parity-corpus-pinned rule out.
 
 ## Sources / Prior art
 

@@ -1,5 +1,5 @@
 //! The rules whose bash check changed between the template's releases.
-//! Verifies: API-releases-from-v0-14-2
+//! Verifies: API-releases-nuc-knows
 //!
 //! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
 //! check changed, which the parity harness holds to the template's trees. A rule whose check
@@ -10,12 +10,12 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensors-at-latest-known-release
+//! Verifies: API-sensors-ported-by-git
 //!
 //! The unit tests of a rule and a sensor set only a release their code reads: one at which the
 //! row says the check changed and no reason covers it, the template release just before it, which
 //! `release >= X` tells apart, and then v0.14.2, which checks as the bash before the first change
-//! (API-releases-from-v0-14-2 §6). A module without a row, the hooks' among them, sets none;
+//! (API-releases-nuc-knows §2). A module without a row, the hooks' among them, sets none;
 //! `src/sense.rs` and `src/placement.rs` set those the sensors' refusal and the placement of a
 //! tree read.
 
@@ -257,7 +257,7 @@ fn a_rule_the_gate_names_for_no_script_reports_from_the_earliest_release() {
 }
 
 /// The rules know no release before v0.14.2, so a rule that reads the release reads it for a
-/// change from v0.14.2 on (API-releases-from-v0-14-2 §5, §6).
+/// change from v0.14.2 on (API-releases-nuc-knows §1, §2).
 #[test]
 fn the_rules_know_the_releases_from_v0_14_2_on_alone() {
     assert_eq!(rules::RELEASES.first(), Some(&Version(0, 14, 2)));
@@ -317,7 +317,7 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
         }
         for release in sensor.changes {
             // A change at or before the earliest release `nuc` decides shows on no tree it decides,
-            // and the sensor knows no behaviour before it (API-releases-from-v0-14-2 §5).
+            // and the sensor knows no behaviour before it (API-releases-nuc-knows §1).
             if *release <= rules::RELEASES[0] {
                 found.push(format!(
                     "{}: the sensor reports by v{release}, at or before v{}, the earliest release \
@@ -2031,10 +2031,10 @@ fn blob_releases(list: &str) -> std::collections::BTreeSet<Version> {
 /// `placement::KNOWN` is the one list of the template releases `nuc` knows, and every other list
 /// is held to it: the blob lists the catalogue reads and the lists `nuc` carries name only those
 /// releases, the gate's own list the earliest among them, since it may leave out a release that
-/// changes no ported script (API-gate-runs-without-runner §4); the copies of the fixture tables
+/// changes no ported script (API-gate-runs-runner-lists §4); the copies of the fixture tables
 /// are of the newest; and `rules::RELEASES`, the releases a check changed at, is among them from
 /// the first on.
-/// Verifies: API-releases-from-v0-14-2, API-gate-runs-without-runner
+/// Verifies: API-releases-nuc-knows, API-toml-rules-and-hooks, API-gate-runs-runner-lists
 #[test]
 fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
     use nuc::catalogue::{BLOBS, HOST_BLOBS, TEMPLATE};
@@ -2089,7 +2089,7 @@ fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
 /// A tree of a release newer than any `nuc` knows is compared at the newest by the one function
 /// every command asks, at the latest known at or before it otherwise, and nowhere before the
 /// first.
-/// Verifies: API-releases-from-v0-14-2, API-gate-runs-without-runner
+/// Verifies: API-releases-nuc-knows, API-gate-runs-runner-lists
 #[test]
 fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
     use nuc::placement::{KNOWN, compared, newest};

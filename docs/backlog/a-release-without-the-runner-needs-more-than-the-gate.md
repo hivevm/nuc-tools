@@ -10,7 +10,7 @@ spec left these out of scope, and each stands before a template release drops th
 - `github/check-lists` and the other rules that read the runner or the scripts, on a release that
   moves CI or drops the scripts; the template changes them first;
 - the `rule-load` sensor on a release without scripts. It refuses there, since
-  API-sensors-at-latest-known-release holds the tree's script to its blob; an ADR in its place comes
+  API-sensors-ported-by-git holds the tree's script to its blob; an ADR in its place comes
   before the list of a real release;
 - `nuc upgrade` across the release that drops the scripts;
 - this repository's CI, which stays on the bash runner until it takes up a template release that

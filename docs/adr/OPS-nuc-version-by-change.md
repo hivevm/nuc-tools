@@ -23,17 +23,16 @@ which nobody wrote down.
 
 What a project relies on is what decides the part. A project pins the Action and the Feature by the
 major tag `v0`, and its `nuc.toml` names a `minimum`
-([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)). Every release under
-`v0` therefore reaches every project through the moved tag and Dependabot. A project's CI reads the
-exit code and the findings on the standard output
-([API-command-line-with-branch](API-command-line-with-branch.md)). Each finding ends in its key, and
-a refusal of `nuc.toml` or of a shim ends in its key on the standard error
-([API-config-refusals-keyed](API-config-refusals-keyed.md),
-[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)). The wording around a key is not
-what a project matches.
+([API-toml-rules-and-hooks](API-toml-rules-and-hooks.md)). Every release under `v0` therefore
+reaches every project through the moved tag and Dependabot. A project's CI reads the exit code and
+the findings on the standard output ([API-command-line-and-exits](API-command-line-and-exits.md)).
+Each finding ends in its key, and a refusal of `nuc.toml` or of a shim ends in its key on the
+standard error ([API-config-refusals-keyed](API-config-refusals-keyed.md),
+[API-hook-checks-without-runner](API-hook-checks-without-runner.md)). The wording around a key is
+not what a project matches.
 
 A port that agrees with the bash where it did not is a fix. The bash checks of the template are the
-reference ([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). Such a fix can make a
+reference ([TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md)). Such a fix can make a
 rule report where it was silent and turn a project's CI red, but the project's tree was already red
 under the bash.
 

@@ -147,7 +147,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     // `--hand-off` is an argument the bash does not read.
     assert_eq!(parse(&["--hand-off", "h.md", "main", "work"]), None);
     assert_eq!(parse(&["--hand-off"]), None);
-    // `--root` anywhere, as API-sensors-at-latest-known-release refuses it.
+    // `--root` anywhere, as API-sensors-ported-by-git refuses it.
     assert_eq!(parse(&["--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.

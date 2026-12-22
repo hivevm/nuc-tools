@@ -108,7 +108,7 @@ pub fn find(name: &str) -> Option<&'static Command> {
 
 /// The release a subcommand acts as, where `placement::acted_as` places the tree; refused where
 /// that release is before the earliest whose script the subcommand acts as: every subcommand
-/// refuses below the earliest release `nuc` decides (API-releases-from-v0-14-2 §5).
+/// refuses below the earliest release `nuc` decides (API-releases-nuc-knows §1).
 pub fn release(command: &Command, placed: &Placed) -> Result<Version, Refusal> {
     let since = crate::rules::EARLIEST;
     placement::acted_as(placed, since).map_err(|release| Refusal {

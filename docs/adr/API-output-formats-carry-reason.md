@@ -8,11 +8,11 @@
 ## Context
 
 G-7 asks that a check run with `--format json` or `--format sarif` report the same findings as its
-text output. [API-command-line-with-branch](API-command-line-with-branch.md) decides the text: one
+text output. [API-command-line-and-exits](API-command-line-and-exits.md) decides the text: one
 finding per line on the standard output, ending in its key `[<rule ID>:<reason>]`, the summary and
 every refusal on the standard error, and exit 0, 1, or 2; it leaves the formats of G-7 out of scope.
 The text is made for a terminal, an editor, and the parity harness
-([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)), which reads it back by its
+([TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md)), which reads it back by its
 shape; a program that wants to count, filter, or annotate findings has to parse those lines, and a
 message may hold a colon. GitHub code scanning and other services read SARIF 2.1.0, the OASIS
 standard. Q-1 asks that nothing pass that could not decide; Q-3 counts every dependency against the
@@ -34,7 +34,7 @@ without a crate from the same findings as the text, and write nothing on the sta
 any format when the run cannot decide.
 
 - **Option:** `--format <name>` is given at most once, before or after `--repo <path>`; `text` is
-  the default and writes what API-command-line-with-branch decides, byte for byte. An unknown name
+  the default and writes what API-command-line-and-exits decides, byte for byte. An unknown name
   or a second `--format` is a usage error, exit 2. Only `nuc check` takes it.
 - **The same run:** the format changes only what the standard output holds. The rules run, the
   exit code, the summary and its notes, and every refusal on the standard error are those of the
@@ -72,7 +72,7 @@ any format when the run cannot decide.
 **Out of scope:** `--format` for `nuc hook` and `nuc explain`; a SARIF upload in the GitHub Action;
 JSON Lines and a published schema for the JSON; columns, fixes, and code flows in SARIF, which no
 rule produces; `partialFingerprints`, which an upload computes; the wording of the messages, which
-API-command-line-with-branch leaves free; a write to the standard output that fails, which ends the
+API-command-line-and-exits leaves free; a write to the standard output that fails, which ends the
 run as any failed write does.
 
 ## Alternatives considered

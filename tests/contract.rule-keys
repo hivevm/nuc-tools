@@ -1,9 +1,9 @@
 # Every key nuc has printed, '<rule ID>:<reason>', read by tests/contract.rs
-# (API-command-line-with-branch), every key a shim writes (API-hook-checks-without-runner), and
+# (API-command-line-and-exits), every key a shim writes (API-hook-checks-without-runner), and
 # every key a refusal of nuc.toml ends in (API-config-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensors-at-latest-known-release),
+# (API-sensors-ported-by-git),
 # and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-from-v0-14-2).
 

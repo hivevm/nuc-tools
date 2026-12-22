@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The comparison of nuc gate with the runner, scripts/check-all.sh
-# (API-gate-runs-without-runner §11), sourced by
+# (API-gate-runs-runner-lists §11), sourced by
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/gates.tsv names a scenario, the template trees of the corpus it runs on,
@@ -30,7 +30,7 @@
 # inside another holds no lock of the outer run's, which a run of its own would wait on. The option
 # '--ci' alone is a push, three empty values; '--ci <target>' is a pull request into the target,
 # its base and its head the commits the function tags 'base' and 'head'
-# (API-gate-runs-without-runner §14).
+# (API-gate-runs-runner-lists §14).
 #
 # The runner's list is its run lines, and in place of the host loop of the runners of v0.13.1 on,
 # its four lines exactly the template's, a check for each script the loop runs, labelled
@@ -199,7 +199,7 @@ gate_said() {
   esac
 }
 
-# The host loop of the runners of v0.13.1 on (API-gate-runs-without-runner §3), its four
+# The host loop of the runners of v0.13.1 on (API-gate-runs-runner-lists §3), its four
 # lines exactly so, one after the other.
 # shellcheck disable=SC2016 # the lines are the runner's, read as text
 GATE_LOOP=('while IFS= read -r script; do' '  host="${script#scripts/host/}"'

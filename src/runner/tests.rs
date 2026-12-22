@@ -52,7 +52,7 @@ fn the_range_words_are_no_argument_and_the_loop_keeps_its_place() {
 
 // With a range, each word passes what its array holds, at its place among the arguments, an empty
 // value included, and a host script takes none.
-// Verifies: API-gate-runs-without-runner
+// Verifies: API-gate-runs-runner-lists
 #[test]
 fn a_range_fills_each_range_word_at_its_place() {
     let text = closed(

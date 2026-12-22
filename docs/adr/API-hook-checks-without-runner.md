@@ -4,13 +4,12 @@
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc hook` command and its source, the reference shims under `shims/`, the `hook/` rule IDs, the files `nuc hook` writes in the git directory, and the merge driver of the ADR index, the keys and wording of the shims' own refusals and warnings, what a shim does without `nuc`, the command each shim runs as its check, and the `--only` option of `nuc gate`
-- **Supersedes:** [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)
 
 ## Context
 
 The template is to drop its bash scripts and its runner `scripts/check-all.sh`.
-[API-gate-runs-without-runner](API-gate-runs-without-runner.md) has `nuc gate` run a list of its own
-on a release without a runner. API-hook-contract-without-nuc had a hook answer 0 where the runner is
+[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) has `nuc gate` run a list of its own
+on a release without a runner. The hook contract first had a hook answer 0 where the runner is
 missing, as the bash hook does. On such a release every commit, merge, and push would then pass
 unchecked and without a word, against Q-1.
 
@@ -26,7 +25,7 @@ earlier release would see its hooks turn red by an update of `nuc` alone, though
 So a hook passes without its check only where the README names a release that ships a runner. A
 project that loses its release line keeps its check, and so does one whose release its `nuc` is too
 old to know. This ADR keeps every other clause of
-API-hook-contract-without-nuc.
+that first contract.
 
 G-2 has a hook pass exactly as the bash hook of the release does. A release without a runner has no
 such hook. The specification wins over this ADR, so a human has to change G-2 before this ADR is
@@ -66,7 +65,7 @@ corpus. So the shim names that line by its label.
 
 The command line gives every command the exit codes 0, 1, and 2 and keeps the standard output for
 findings, so "the checks run now" needs a code of its own, which
-[API-command-line-with-branch](API-command-line-with-branch.md) gives `nuc hook` alone.
+[API-command-line-and-exits](API-command-line-and-exits.md) gives `nuc hook` alone.
 Git hands a hook its standard input once, so a second call cannot read the refs again. The bash
 hook decides the green tree before it clears git's variables and runs the checks, and records that
 same tree afterwards. A tree computed after the checks could differ, because a check may touch the
@@ -81,7 +80,7 @@ on a released `nuc` ([SEC-gates-switch-per-check](SEC-gates-switch-per-check.md)
 Windows runs hooks with the sh it bundles, and Q-4 tests with no bash on the `PATH`.
 
 Every finding of `nuc hook` ends in its key
-([API-command-line-with-branch](API-command-line-with-branch.md)). A shim speaks on its own as well:
+([API-command-line-and-exits](API-command-line-and-exits.md)). A shim speaks on its own as well:
 without `nuc`, on a code it does not know, where git names no work tree, and where the check it runs
 is red. The template's self-test of the hooks asserts keys and exit codes, not wording. So each of
 those lines needs a key, the warnings included.
@@ -132,7 +131,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
 
   `nuc` knows a release to ship a runner where it is no newer than the newest one `nuc` knows, and
   its list's release ships one. The list's release is that of clause 13 of
-  [API-gate-runs-without-runner](API-gate-runs-without-runner.md). A README without a release line,
+  [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md). A README without a release line,
   or that says `unreleased`, names no release. This asks what the README names, not as which release
   the hook decides its other rules.
 
@@ -146,7 +145,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   hook does without the documentation check. So `pre-commit` answers 0 there in place of 4, and
   `pre-merge-commit` answers 0 in place of 3, where they do not refuse (G-2). A runner that is no
   file counts as missing, as the bash's `-f` finds it. A `nuc.toml` that is there and cannot be
-  read, a directory among them, is not decided, as API-releases-from-v0-14-2 says.
+  read, a directory among them, is not decided, as API-toml-rules-and-hooks says.
 
   A runner `nuc hook` cannot read counts as carrying the label. So does a runner whose list `nuc
   gate` cannot read, and one that leads outside the repository. The hook then answers the check,
@@ -217,7 +216,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - The shim ignores the exit status of `--record` and lets the push pass, as the bash ignores a
     failed write of the record. A lost record costs only a second run of the checks.
 - **Findings:** a refusal is a finding in the line form of
-  [API-command-line-with-branch](API-command-line-with-branch.md), its key included.
+  [API-command-line-and-exits](API-command-line-and-exits.md), its key included.
   - Its location for a hook is the ref it guards, such as `refs/heads/main`.
   - Its rule ID is in the area `hook/`.
   - The check a hook runs is a `hook/` rule as well. So a `nuc.toml` that turns it off keeps the
@@ -225,9 +224,9 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - Notices go to the standard error and decide nothing. They are no rule, and `nuc` writes them
     whatever `nuc.toml` lists.
 - **`nuc.toml` and the release:** the *Hooks* clause of
-  [API-releases-from-v0-14-2](API-releases-from-v0-14-2.md) decides how `nuc
+  [API-toml-rules-and-hooks](API-toml-rules-and-hooks.md) decides how `nuc
   hook` reads them, with and without `nuc.toml`. It is stated there only. The exit codes 3 and 4
-  and the ref as location are stated in API-command-line-with-branch.
+  and the ref as location are stated in API-command-line-and-exits.
 - **Merge driver:** `.gitattributes` names the driver `adr-index` for `docs/adr/README.md`. The git
   configuration `merge.adr-index.driver` names its shim.
   - Git calls the shim with the base, ours, theirs, and the three labels.
@@ -266,14 +265,14 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - `[shim/<hook>:outside]` where git names no work tree.
 
   The list of keys beside the contract's test holds them with the keys of `nuc`. They are no keys of
-  a finding, so this ADR decides them, not clause 6 of API-command-line-with-branch. A reason here
+  a finding, so this ADR decides them, not clause 6 of API-command-line-and-exits. A reason here
   may join words of lower-case letters by hyphens. `[shim/<hook>:missing]` is dropped, since no shim
   refuses for a missing `nuc` alone any more. Its name is not used again.
 
 **Out of scope:**
 - the names of the `hook/` rules, set where each hook was ported;
 - what `nuc gate` runs and how, which
-  [API-gate-runs-without-runner](API-gate-runs-without-runner.md) decides;
+  [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides;
 - the wording of the messages, beyond what the scenario harness compares;
 - this repository's and the template's take-up of the shims;
 - a name of the guarded branch other than `main`;
@@ -400,9 +399,9 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - a key goes, so the release is a minor
     ([OPS-nuc-version-by-change §3](OPS-nuc-version-by-change.md));
   - `nuc hook` has two exit codes more than every other command, as
-    [API-command-line-with-branch](API-command-line-with-branch.md) states;
+    [API-command-line-and-exits](API-command-line-and-exits.md) states;
   - the hooks read `nuc.toml` differently from `nuc check`, as
-    API-releases-from-v0-14-2 states;
+    API-toml-rules-and-hooks states;
   - the checks a hook runs stay bash until they are ported, and a new shim needs a `nuc` that
     knows `nuc gate`, which the `minimum` of `nuc.toml` names with the shims' release;
   - the shims name a check by its label, which the list of a release without a runner keeps. A tree

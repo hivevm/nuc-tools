@@ -12,7 +12,7 @@
 # Compared per scenario and tree: the exit status of the git command; the hook's lines, those that
 # start with the hook's name and a colon, each mapped by tests/parity/hooks.tsv to a hook/ rule ID
 # and the ref it guards, or to a notice/ ID and the fields it carries, and the findings nuc writes
-# in the line form of API-command-line-with-branch, as sets; the text of the stand-in checks,
+# in the line form of API-command-line-and-exits, as sets; the text of the stand-in checks,
 # from where it starts to the end of its line, verbatim, whether it stands alone, as the bash hook
 # prints a check it runs itself, or in a line of the runner or of nuc gate, which run the stand-ins
 # of a list; and the record of green trees the run leaves in the git directory, as a set of its
@@ -154,7 +154,7 @@ hp_lines() {
     elif [[ "$line" =~ ^([^\ :]+):\ (hook/[a-z0-9-]+):\ (.*)$ ]]; then
       local location="${BASH_REMATCH[1]}" rule="${BASH_REMATCH[2]}" message="${BASH_REMATCH[3]}"
       # The key the line ends in, '[<rule>:<reason>]', is no part of the bash's wording; a
-      # finding without it is a difference (API-command-line-with-branch).
+      # finding without it is a difference (API-command-line-and-exits).
       if [[ "$message" =~ \ \["$rule":[a-z]+\]$ ]]; then
         message="${message% \["$rule":*\]}"
       else

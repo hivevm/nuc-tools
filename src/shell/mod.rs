@@ -34,10 +34,10 @@ const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
 /// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
-/// (API-command-line-with-branch).
+/// (API-command-line-and-exits).
 const RUN_CHECK: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
-/// documentation check now (API-command-line-with-branch).
+/// documentation check now (API-command-line-and-exits).
 const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
@@ -47,7 +47,7 @@ const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif]
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
-/// and ends the process with exit 101, never a pass (API-command-line-with-branch, Q-1).
+/// and ends the process with exit 101, never a pass (API-command-line-and-exits, Q-1).
 pub fn main() -> ExitCode {
     panic::set_hook(Box::new(|info| {
         let at = info
@@ -206,7 +206,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // Where the README places the tree, read once, for every use of it: nowhere without a
     // README, before the earliest release, for a tag nuc cannot place, or for a line that names no
     // release unless the Template release rule fails the run on it, whatever rules are turned on
-    // (API-releases-from-v0-14-2 §5, §9).
+    // (API-releases-nuc-knows §1, §5).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let reported = selected
         .iter()
@@ -394,7 +394,7 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
-/// it at, the latest it knows at or before the tree's (API-releases-from-v0-14-2 §6, §7); none for
+/// it at, the latest it knows at or before the tree's (API-releases-nuc-knows §2, §3); none for
 /// `unreleased` and for a README that names no release.
 fn release_for_rules(checked: placement::Checked) -> Option<Version> {
     match checked {

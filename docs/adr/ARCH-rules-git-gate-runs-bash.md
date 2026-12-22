@@ -14,7 +14,7 @@ bash and the programs of the declared checks for `nuc gate` alone (*Constraints*
 Q-7 forbids every command of `nuc` but `nuc gate` to execute repository content. `nuc gate` runs
 the list of the runner the tree carries (G-11). It executes the scripts of that list it does not
 run in-process, and the checks `nuc.toml` declares
-([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md)). Q-4 asks the suite to pass
+([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md)). Q-4 asks the suite to pass
 with no bash on the `PATH` of the process under test. It makes one exception: the tests of the
 scripts `nuc gate` runs as bash.
 
@@ -49,12 +49,13 @@ to the bash.
    that needs such a process joins them.
 2. **Unknown to `nuc`.** A rule left to the bash has no rule ID in `nuc`.
    - `nuc` must refuse a `nuc.toml` that lists one as naming an unknown rule
-     ([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)).
+     ([API-toml-rules-and-hooks](API-toml-rules-and-hooks.md)).
    - The template keeps such rules in its bash, beside the checks it switches to `nuc`.
 3. **No approximation.** `nuc` must not read a script's text in place of running it, under the bash
    rule's name or another. Such a reading can decide otherwise than the bash (Q-2).
 4. **The tables.** Each case of a rule left to the bash must stand in `tests/tables.cases` as not
-   ported. Its reason names this ADR ([TEST-template-tables-alone](TEST-template-tables-alone.md)).
+   ported. Its reason names this ADR
+   ([TEST-template-tables-copied](TEST-template-tables-copied.md)).
 5. **Git alone for every port.** Where `nuc` decides a rule it ports, it decides it in-process.
    The shell then starts no process but git, and only `src/shell/git.rs` starts git.
 6. **The one exception.** The shell module of `nuc gate`, `src/shell/gate.rs`, is the one other
@@ -63,7 +64,7 @@ to the bash.
    - the program of each check `nuc.toml` declares.
 
    It must start only a program it resolved, as
-   [SEC-gate-runs-declared-commands §3](SEC-gate-runs-declared-commands.md) decides. A script that
+   [SEC-gate-judges-in-ci §3](SEC-gate-judges-in-ci.md) decides. A script that
    `nuc gate` runs whole as bash ports no rule, so the bash keeps deciding it.
 7. **No foreign function.** No module of `src/` may use `unsafe` or declare an `extern` block.
    A foreign `system`, `execve`, or `posix_spawn` would start a process past clauses 5 and 6.
@@ -75,7 +76,7 @@ to the bash.
 - which checks the template switches to `nuc`;
 - the checks of the project's own, which run in its bash;
 - what `nuc gate` executes, and the environment and the output of each process it starts, which
-  [SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) decides.
+  [SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md) decides.
 
 ## Latitude
 
@@ -96,11 +97,11 @@ None.
 - **ShellCheck spawned from a rule of `nuc`** — one tool for the whole check, but a process beside
   git that no rule of `nuc` may start. Its findings move with its version, which `nuc` does not pin.
   A project may still declare `shellcheck` as a check in `nuc.toml`
-  ([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md)). That runs it as a
+  ([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md)). That runs it as a
   check, not as a port.
 - **Leaving the gap unrecorded** — nothing to write, but a later session would port the rules,
   taking the gap for unfinished work.
-- **The exception and this decision in SEC-gate-runs-declared-commands** — one record less. But that
+- **The exception and this decision in SEC-gate-judges-in-ci** — one record less. But that
   ADR decides what `nuc gate` executes and how. Which rules `nuc` ports is a decision of its own.
 
 ## Sources / Prior art
@@ -138,5 +139,5 @@ None.
   `tests/tables.cases` as not ported (clause 4).
 - `tests/contract.rs` and `tests/functional_core.rs` cite this ADR with a `Verifies:` marker.
 - `tests/tables.rs` carries the `Verifies:` marker of
-  [TEST-template-tables-alone](TEST-template-tables-alone.md). It cites this ADR in prose alone, as
-  the reasons in `tests/tables.cases` do.
+  [TEST-template-tables-copied](TEST-template-tables-copied.md). It cites this ADR in prose alone,
+  as the reasons in `tests/tables.cases` do.

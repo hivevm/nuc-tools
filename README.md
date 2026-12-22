@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)):
+([API-toml-rules-and-hooks](docs/adr/API-toml-rules-and-hooks.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -127,7 +127,7 @@ its `Cargo.toml`, which the minimum holds like a release's.
 
 After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
 each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)):
+([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -142,7 +142,7 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 is a name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument
 holds ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a
 shell reads specially
-([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)). Every command
+([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
@@ -160,7 +160,7 @@ needs, or a key of the step, its job, or the workflow that is no plain lower-cas
 `"if":`; only `on` may be quoted. The job needs a POSIX shell: leave Windows out of a `runs-on:`
 that an expression decides, since the rule does not see it there. Any other `run` of `nuc gate`, and
 a step that runs it through the Action, counts for none
-([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)). `nuc gate` holds each declared
+([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)). `nuc gate` holds each declared
 check to it whatever `rules` turns on: one without its step fails with that finding and does not
 run.
 
@@ -182,14 +182,14 @@ run.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or
   `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)).
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)).
   It runs the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
   checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
   check's script of the tree's template release has, and the sensors of `nuc sense` with the
   line's arguments; it passes the fixups check in-process, as its bash passes without a pull
   request to judge
-  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)). It skips
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
@@ -202,7 +202,7 @@ run.
   `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
   absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no
   shell between
-  ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)); a script or a
+  ([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)); a script or a
   program it cannot start, as without bash, fails. On Windows with WSL installed, the first
   `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
   launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
@@ -219,7 +219,7 @@ run.
   does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)). The shims run
   the documentation check so. With `--ci <target> <base> <head>` it runs the list for a pull
   request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
-  ([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md)): each script and each
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)): each script and each
   sensor whose line names a range array of the runner gets the values the runner puts there, the
   base, the base and the head, or all three. Where `<target>` is `main`, the fixups check fails on
   each commit of the range whose subject starts with `fixup! `, `squash! `, or `amend! `, by a
@@ -234,7 +234,7 @@ run.
   notice says why. An empty `<target>`, as on a push, is no pull request: each check runs without a
   range, and every self-test still runs. A
   CI job may run `nuc gate --ci` as the gate of a change under these conditions alone
-  ([SEC-gate-may-judge-in-ci](docs/adr/SEC-gate-may-judge-in-ci.md)), since it executes what the
+  ([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)), since it executes what the
   change brings: the job runs a released `nuc`, verified against the checksums of its release,
   never one built from the change; it holds no secret and no token with write access; and on GitHub
   it does not run on `pull_request_target`. The findings stand on the standard output as `nuc
@@ -268,13 +268,13 @@ run.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)):
+  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)):
   `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). It
+  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). It
   exits 2 where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
@@ -344,7 +344,7 @@ run.
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
   `claim` exits 2 where its script exits 1
-  ([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)). A repository keeps
+  ([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)). A repository keeps
   the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-own-driver](docs/adr/SEC-branch-merges-through-own-driver.md)):
@@ -384,10 +384,10 @@ run.
 
 `nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
-([API-releases-from-v0-14-2](docs/adr/API-releases-from-v0-14-2.md)). `nuc gate` and `nuc sense
+([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)). `nuc gate` and `nuc sense
 rule-load` compare the scripts of a later release with those of v0.14.2 as well
-([API-gate-runs-without-runner](docs/adr/API-gate-runs-without-runner.md),
-[API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). A project
+([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
+[API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,

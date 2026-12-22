@@ -1,6 +1,6 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-from-v0-14-2). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
+//! (API-releases-nuc-knows). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
 //! without a runner each ask it and decide no release of their own. It reads no file: the shell
 //! reads the README and hands its text over.
 
@@ -31,7 +31,7 @@ pub enum Placed {
 }
 
 /// The template releases `nuc` knows, the earliest first: the floor, v0.14.2
-/// (API-releases-from-v0-14-2 §5), and each later one whose blobs or list of checks `nuc` carries.
+/// (API-releases-nuc-knows §1), and each later one whose blobs or list of checks `nuc` carries.
 /// Every other list of releases, in the source and in the data of the tests and the parity
 /// harness, is derived from it or held to it by a test.
 pub const KNOWN: &[Version] = &[Version(0, 14, 2)];
@@ -45,7 +45,7 @@ pub fn newest() -> Version {
 /// The release a tree of `release` is compared at among `known`: the latest at or before it, so
 /// the newest for a release newer than any of them; none before the first. `nuc check`, the
 /// catalogue of `nuc gate` and the rule-load sensor, and the lists of the hooks each compare by it
-/// (API-releases-from-v0-14-2 §7, API-gate-runs-without-runner §4).
+/// (API-releases-nuc-knows §3, §7).
 pub fn compared(known: impl IntoIterator<Item = Version>, release: Version) -> Option<Version> {
     known.into_iter().filter(|at| *at <= release).max()
 }
@@ -90,7 +90,7 @@ impl Checked {
 
 /// Where `nuc check` places a tree, `reported` where `docs/template-release` is among the rules
 /// it runs, or why nowhere, whatever rules are turned on: no README, a release before
-/// [`EARLIEST`] (API-releases-from-v0-14-2 §5), a tag it cannot place, and a line that
+/// [`EARLIEST`] (API-releases-nuc-knows §1), a tag it cannot place, and a line that
 /// names no release unless the rule `reported` fails the run on it (§9). A README that cannot be
 /// read is at the newest release, as `nuc gate` places it.
 pub fn checked_as(placed: &Placed, reported: bool) -> Result<Checked, String> {
@@ -185,7 +185,7 @@ mod tests {
     /// check` at a release, at `unreleased`, on every release, or nowhere; `nuc sense` and `nuc
     /// branch` at the release named or the newest, refused before the first. A hook places no
     /// tree.
-    /// Verifies: API-releases-from-v0-14-2
+    /// Verifies: API-releases-nuc-knows
     #[test]
     fn each_command_places_each_form() {
         let past = Version(newest().0 + 1, 0, 0);

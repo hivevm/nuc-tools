@@ -149,7 +149,7 @@ fn after(release: Version) -> Version {
 /// label but that of `shell/mode` is the last runner's, in its order, with the port of its script
 /// and the words of its line, and each check of the runner the list lacks is one of [`LEFT_OUT`]
 /// or a self-test.
-/// Verifies: API-gate-runs-without-runner
+/// Verifies: API-gate-runs-runner-lists
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -212,7 +212,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets
 /// a range; with one, each sensor gets the words of its line after its own arguments, and the
 /// fixups check all three, which it judges into `main` alone. `nuc sense` takes each.
-/// Verifies: API-gate-runs-without-runner
+/// Verifies: API-gate-runs-runner-lists
 #[test]
 fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
     let on = every_rule(&entries());
@@ -286,7 +286,7 @@ fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
 /// An entry runs the rules `nuc.toml` turns on and names the others; with none on it is skipped,
 /// for that. Where `nuc.toml` cannot be read, every entry of rules runs whole, so that it fails on
 /// the file.
-/// Verifies: API-gate-runs-without-runner, Q-1
+/// Verifies: API-gate-runs-runner-lists, Q-1
 #[test]
 fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     let mut on = every_rule(&entries());
@@ -344,7 +344,7 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 /// carries where it ships none. The runner missing from the one and lying in the other is not
 /// decided. For `unreleased` a runner is read, and without one the newest release counts; a README
 /// that names no release leaves the runner alone.
-/// Verifies: API-gate-runs-without-runner, Q-1
+/// Verifies: API-gate-runs-runner-lists, Q-1
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
@@ -432,7 +432,7 @@ fn the_release_decides_which_list_a_run_takes() {
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
-/// Verifies: API-gate-runs-without-runner
+/// Verifies: API-gate-runs-runner-lists
 #[test]
 fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     let entries = entries();

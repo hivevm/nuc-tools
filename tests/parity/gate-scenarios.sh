@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The edits the gate scenarios make (API-gate-runs-without-runner §11), sourced by
+# The edits the gate scenarios make (API-gate-runs-runner-lists §11), sourced by
 # scripts/lib/gate-parity.sh, one function per row of tests/parity/gates.tsv. Each gets the
 # checkout of a fixture of a template tree: the tree's files, its scripts stubbed but those nuc
 # gate runs in-process and the libraries, committed on main at a fixed date. GATE_TREE names the
@@ -126,7 +126,7 @@ gp_self_tests_fail() {
   done
 }
 
-# The scenarios of the host loop (API-gate-runs-without-runner §3): its
+# The scenarios of the host loop (API-gate-runs-runner-lists §3): its
 # scripts are those of the GitHub adapter, scripts/host/github/, each stubbed but those nuc gate
 # runs in-process, and labelled '<host>: <name>.sh'.
 
@@ -158,7 +158,7 @@ gate_host_sensor_found() {
     && rm -f "$sensor.edit" && gp_project_fails "$sensor"
 }
 
-# The scenarios of CI (API-gate-runs-without-runner §11, §14). Each pull request tags its base and
+# The scenarios of CI (API-gate-runs-runner-lists §11, §14). Each pull request tags its base and
 # its head, 'base' and 'head'.
 
 # The merge CI checks out: main moved past the base CI names by a change of a script, and the branch
