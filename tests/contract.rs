@@ -7910,6 +7910,70 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     }
 }
 
+/// One tree of a release newer than any `nuc` knows, through each lookup by release, against the
+/// same tree at the newest. `nuc check` reports alike and decides, and `nuc gate` runs the ported
+/// documentation check in-process alike: both compare the tree at the newest release. Without a
+/// runner, `nuc hook pre-commit` answers its check on the newer tree, since no release `nuc` knows
+/// is known to ship one there, and passes the tree at the newest, whose release ships one; `nuc
+/// gate` then reads the newer tree as the newest release, whose runner is missing. `nuc check`
+/// names no release in its findings, so the equality with the tree at the newest decides for it.
+/// The sensor rule-load has a test of its own, on a tree of its own.
+/// Verifies: API-releases-from-v0-14-2, API-gate-runs-without-runner
+/// Verifies: API-hook-checks-without-runner
+#[test]
+fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
+    let newest = format!("v{}", nuc::catalogue::newest());
+    let mut rules = docs_rules();
+    rules.push("hook/commit-docs");
+    let tree = |name: &str, release: &str| {
+        let fixture = gate_tree(
+            name,
+            release,
+            &rules,
+            &["run \"Documentation consistency\" scripts/check-docs.sh"],
+        );
+        fixture.write("docs/broken.md", "A [link](missing.md).\n");
+        fixture.commit("a link to no file");
+        fixture.git(&["switch", "-q", "-c", "feature"]);
+        fixture
+    };
+    let at_newest = tree("lookups-newest", &newest);
+    let newer = tree("lookups-newer", "v99.0.0");
+    let check = |fixture: &Fixture| {
+        let output = fixture.nuc(&["check"]);
+        (code(&output), stdout(&output))
+    };
+    let (decided, findings) = check(&newer);
+    assert_eq!(decided, Some(1), "{findings}");
+    assert!(findings.contains("docs/broken.md"), "{findings}");
+    assert_eq!((decided, findings), check(&at_newest));
+    let gated = |fixture: &Fixture| {
+        let output = gate(fixture, false, &[]);
+        (code(&output), untimed(&stderr(&output)))
+    };
+    let (failed, err) = gated(&newer);
+    assert_eq!(failed, Some(1), "{err}");
+    assert!(
+        err.contains("==> Documentation consistency") && err.contains("\nnuc check: "),
+        "{err}"
+    );
+    assert!(!err.contains("runs as bash"), "{err}");
+    assert_eq!((failed, err), gated(&at_newest));
+    for fixture in [&newer, &at_newest] {
+        std::fs::remove_file(fixture.root().join("scripts/check-all.sh")).expect("the runner goes");
+    }
+    let answer = |fixture: &Fixture| code(&fixture.nuc(&["hook", "pre-commit"]));
+    assert_eq!(answer(&newer), Some(4));
+    assert_eq!(answer(&at_newest), Some(0));
+    let output = gate(&newer, false, &[]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.contains(&format!("which nuc reads as {newest}")),
+        "{err}"
+    );
+}
+
 /// A script with one mapped rule turned off runs as bash, whichever check it is, and its self-test
 /// is not skipped: without bash on the `PATH`, both fail naming why.
 /// Verifies: API-gate-runs-without-runner, Q-6
