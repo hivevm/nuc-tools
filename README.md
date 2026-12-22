@@ -177,7 +177,7 @@ run.
   could not decide, as without a readable `nuc.toml`; then nothing is written on the standard
   output in any format. A refusal of `nuc.toml` ends in its key, `[config/toml:missing]`,
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
-  ([API-config-refusals-keyed](docs/adr/API-config-refusals-keyed.md)).
+  ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or
   `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its

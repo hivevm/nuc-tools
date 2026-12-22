@@ -80,11 +80,11 @@ pub fn is_plain(c: char) -> bool {
 }
 
 /// The ID in the key every refusal of `nuc.toml` ends in, `[config/toml:<reason>]`; it names no
-/// rule, so no `nuc.toml` turns it off (API-config-refusals-keyed).
+/// rule, so no `nuc.toml` turns it off (API-toml-refusals-keyed).
 pub const KEY: &str = "config/toml";
 
 /// The refusal of a `nuc.toml` that cannot be read at all, such as one that is no UTF-8 text or no
-/// file: `why` and the key of an unreadable file (API-config-refusals-keyed).
+/// file: `why` and the key of an unreadable file (API-toml-refusals-keyed).
 pub fn unreadable(why: String) -> String {
     format!("{why} [{KEY}:{}]", Refusal::REASONS[1])
 }

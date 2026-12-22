@@ -170,7 +170,7 @@ golden path and the test pattern an agent copies from are named here.
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-toml-rules-and-hooks](adr/API-toml-rules-and-hooks.md)), each refusal
   ending in its key `[config/toml:<reason>]`
-  ([API-config-refusals-keyed](adr/API-config-refusals-keyed.md)). It holds the
+  ([API-toml-refusals-keyed](adr/API-toml-refusals-keyed.md)). It holds the
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
   reason `nuc explain` gives for each, so `nuc check`, `nuc hook`, and `nuc explain` ask it alike.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,

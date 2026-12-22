@@ -237,8 +237,8 @@ pub const LAST_RUNNER: (&str, &str, &str) = (
 /// holds in place of each citation of an ADR this repository's record lacks or superseded, so that
 /// the rule `docs/adr-refs` passes on it, each with the category and the slug of the ADR it stands
 /// for: that of the keyed shims, which the pre-commit shim of release 0.2.2 cites. A test writes
-/// the foreign identifier through `tests/support/` (TEST-copies-keep-old-identifiers §5), and the
-/// pin holds the restored text.
+/// the foreign identifier through `tests/support/` (TEST-copies-keep-foreign-identifiers §5), and
+/// the pin holds the restored text.
 pub const MARKS: [(&str, &str, &str); 1] =
     [("@keyed-shims-adr@", "API", "hook-contract-keyed-shims")];
 

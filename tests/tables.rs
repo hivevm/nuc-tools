@@ -1743,7 +1743,7 @@ fn decided_pass(case: &Case, status: Option<&str>, code: Option<i32>, out: &str)
 
 /// The ADR by which `nuc` refuses a `nuc.toml` it cannot take, with exit 2 and a key
 /// `config/toml:<reason>` on the standard error.
-const REFUSED: &str = "API-config-refusals-keyed";
+const REFUSED: &str = "API-toml-refusals-keyed";
 
 /// What a case decided by [`REFUSED`] still holds `nuc` to: its line names the key of the refusal,
 /// and the run exits 2 with that key on the standard error. None where the run meets it, or the

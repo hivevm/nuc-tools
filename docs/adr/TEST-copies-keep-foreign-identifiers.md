@@ -1,6 +1,6 @@
 # TEST-copies-keep-foreign-identifiers: An ADR identifier inside a copy of a template release is not a citation of this record, and no map moves it
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the messages of `nuc` that copy a bash message of a template release, `tests/parity/`, the copies of the template's tables under `tests/tables/` and `tests/passes/`, `src/testing.rs`, `tests/support/`, and every map a normalization or a migration applies to this repository

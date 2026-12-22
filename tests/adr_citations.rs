@@ -7,9 +7,9 @@
 //! only where `adr_citations.template`, the list kept beside this test, names it by file. An
 //! identifier is `<CAT>-<slug>`, the form of the record's file names; an old number such as a
 //! message of `nuc` copies from the bash names an ADR of another record and is not read
-//! (TEST-copies-keep-old-identifiers). An entry of the list that names no citation fails too, so
-//! the list shrinks when a citation goes. A tracked symbolic link is not followed, and a hook the
-//! blob list of `.githooks/` pins is not read.
+//! (TEST-copies-keep-foreign-identifiers). An entry of the list that names no citation fails too,
+//! so the list shrinks when a citation goes. A tracked symbolic link is not followed, and a hook
+//! the blob list of `.githooks/` pins is not read.
 
 mod support;
 
