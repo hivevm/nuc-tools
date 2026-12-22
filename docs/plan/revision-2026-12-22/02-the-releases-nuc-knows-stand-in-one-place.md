@@ -42,12 +42,12 @@ Evidence:
   `scripts/lib/gate-parity.sh`, `tests/parity/`
 - API-releases-from-v0-14-2, API-sensors-at-latest-known-release, API-gate-runs-without-runner §4,
   TEST-parity-corpus-v0-14-2
-- docs/plan/revision-2026-12-22/06-one-adr-decides-the-releases-nuc-knows.md, which may decide the
-  shape first
 
 ## Blocked by
 
-- docs/plan/revision-2026-12-22/06-one-adr-decides-the-releases-nuc-knows.md
+- None (can start immediately). Ticket 06 was to decide the shape in one ADR first; the human
+  sent that consolidation to the next normalization (ticket 07), so this change moves no decision
+  and keeps `Input::Release`, `on_every_release`, and `Checked::OnEveryRelease`.
 
 ## Mode
 
