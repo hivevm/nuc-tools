@@ -778,6 +778,29 @@ mod tests {
         assert_eq!(step(action), ["a", "b"]);
     }
 
+    /// A declared check whose own words name `nuc gate` is run by a step of the same words, as
+    /// any declared check is; such a step runs no other. The rule reads no `on:`: a step of a
+    /// workflow that only `workflow_dispatch` triggers counts as well.
+    /// Verifies: SEC-gate-judges-in-ci
+    #[test]
+    fn a_declared_nuc_gate_matches_its_own_words_and_no_trigger_is_read() {
+        let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"g\"\nrun = [\"nuc\", \
+                    \"gate\", \"--changed\"]\n\n[[check]]\nlabel = \"b\"\nrun = [\"cargo\", \
+                    \"b\"]\n";
+        let config = crate::config::read(toml, crate::config::Version(0, 9, 0)).expect("read");
+        let unrun = |workflow: &str| -> Vec<String> {
+            unmatched(&config.checks, Some(workflow.as_bytes()))
+                .into_iter()
+                .map(|check| check.label.clone())
+                .collect()
+        };
+        let steps = "jobs:\n  a:\n    steps:\n      - run: nuc gate --changed\n";
+        assert_eq!(unrun(steps), ["b"]);
+        assert_eq!(unrun(&format!("on: workflow_dispatch\n{steps}")), ["b"]);
+        let gate = format!("on: workflow_dispatch\njobs:\n  a:\n    steps:\n      - run: {CI}\n");
+        assert!(unrun(&gate).is_empty());
+    }
+
     /// What may keep the step from running, from failing the job, or from running as `nuc` alone
     /// from the root keeps it from counting; a check beside it with a step of its own is judged by
     /// that step, an `if:` on it as before.
