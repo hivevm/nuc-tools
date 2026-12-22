@@ -30,11 +30,24 @@ pub enum Placed {
     Unreadable,
 }
 
-/// The newest release `nuc` knows, the newest of the blob lists `catalogue::TEMPLATE` reads, as
-/// `catalogue::newest` finds it: where a command places a tree of `unreleased`, and one whose
-/// README names no release it can place.
+/// The template releases `nuc` knows, the earliest first: the floor, v0.14.2
+/// (API-releases-from-v0-14-2 §5), and each later one whose blobs or list of checks `nuc` carries.
+/// Every other list of releases, in the source and in the data of the tests and the parity
+/// harness, is derived from it or held to it by a test.
+pub const KNOWN: &[Version] = &[Version(0, 14, 2)];
+
+/// The newest release `nuc` knows, the last of [`KNOWN`]: where a command places a tree of
+/// `unreleased`, and one whose README names no release it can place.
 pub fn newest() -> Version {
-    crate::catalogue::newest()
+    *KNOWN.last().expect("nuc knows a release")
+}
+
+/// The release a tree of `release` is compared at among `known`: the latest at or before it, so
+/// the newest for a release newer than any of them; none before the first. `nuc check`, the
+/// catalogue of `nuc gate` and the rule-load sensor, and the lists of the hooks each compare by it
+/// (API-releases-from-v0-14-2 §7, API-gate-runs-without-runner §4).
+pub fn compared(known: impl IntoIterator<Item = Version>, release: Version) -> Option<Version> {
+    known.into_iter().filter(|at| *at <= release).max()
 }
 
 /// The form of a README, by its text; none where there is no README.
@@ -66,7 +79,7 @@ pub enum Checked {
 
 impl Checked {
     /// The release whose scripts the placement compares against: the one it is at, the newest
-    /// otherwise.
+    /// otherwise. The catalogue compares it with the releases it carries.
     pub fn release(self) -> Version {
         match self {
             Checked::At(release) => release,

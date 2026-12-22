@@ -43,7 +43,14 @@ Consolidation candidates:
 - how a hook reads the README: API-releases-from-v0-14-2 §11, API-hook-checks-without-runner, and
   API-hook-fixups-v0-14-2 §6;
 - the options of `nuc gate`: `--only` in API-hook-checks-without-runner, the rest in
-  API-gate-runs-without-runner §7.
+  API-gate-runs-without-runner §7;
+- the releases `nuc` knows, which ticket 06 of this revision was to decide in one ADR: clauses 5
+  to 10 of API-releases-from-v0-14-2, API-sensors-at-latest-known-release,
+  API-gate-runs-without-runner §4, TEST-parity-corpus-v0-14-2 §1, and
+  TEST-template-tables-v0-14-2 §5. A successor supersedes whole ADRs and each of these decides
+  more, so the human chose on 2026-12-22 to consolidate them in the normalization. The human kept
+  `Input::Release`, `on_every_release`, and `Checked::OnEveryRelease`, which
+  API-releases-from-v0-14-2 §6, §7, and §9 keep for a next release whose check changes.
 
 Evidence: the review of the branch of #191 and the survey of this revision; the acceptances
 342e79d2, 5238926d, and 7a0cf56b moved citations outside `docs/adr/` only, as the skill asks.

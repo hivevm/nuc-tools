@@ -60,9 +60,7 @@ fn known(catalogue: &Catalogue<'_>, lists: &[List<'_>]) -> impl Iterator<Item = 
 /// The release a tree of `release` is read as: the latest `nuc` knows at or before it, none before
 /// the first.
 fn read_as(catalogue: &Catalogue<'_>, lists: &[List<'_>], release: Version) -> Option<Version> {
-    known(catalogue, lists)
-        .filter(|known| *known <= release)
-        .max()
+    crate::placement::compared(known(catalogue, lists), release)
 }
 
 /// The list of the release a tree of `release` is read as; none where that release ships a

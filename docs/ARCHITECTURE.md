@@ -94,7 +94,12 @@ golden path and the test pattern an agent copies from are named here.
   `placement::checked_as` places it for `nuc check`, or says why nowhere; `placement::acted_as`
   for a sensor and a subcommand of `nuc branch`. A hook places a tree only without a runner, where
   `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
-  functions and restates none.
+  functions and restates none. The releases `nuc` knows stand in one constant, `placement::KNOWN`,
+  and `tests/releases.rs` holds every other list of them to it: the blob lists, the lists `nuc`
+  carries, the copies of the fixture tables, and `rules::RELEASES`. One function,
+  `placement::compared`, names the release a tree is compared at, the latest known at or before its
+  own: `nuc check` for the release it hands the rules, the catalogue of the gate and of rule-load
+  through `Catalogue::compared`, and the hooks through `gate::lists`.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
   rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the

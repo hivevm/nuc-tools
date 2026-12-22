@@ -218,10 +218,9 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if needs(Input::Toml) {
         inputs.toml = Some(config);
     }
-    match checked {
-        placement::Checked::At(release) => inputs.release = Some(release),
-        placement::Checked::Unreleased => {}
-        placement::Checked::OnEveryRelease => unplaced = needs(Input::Release),
+    inputs.release = release_for_rules(checked);
+    if checked == placement::Checked::OnEveryRelease {
+        unplaced = needs(Input::Release);
     }
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
@@ -392,6 +391,18 @@ fn template_release(root: &Path) -> Result<Option<Carried>, String> {
 /// hook`, and `nuc sense` ask it alike; each decides what a refusal of the read means for it.
 fn placed(root: &Path) -> Result<Placed, String> {
     Ok(placement::of(readme(root)?.as_deref()))
+}
+
+/// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
+/// it at, the latest it knows at or before the tree's (API-releases-from-v0-14-2 §6, §7); none for
+/// `unreleased` and for a README that names no release.
+fn release_for_rules(checked: placement::Checked) -> Option<Version> {
+    match checked {
+        placement::Checked::At(release) => {
+            placement::compared(placement::KNOWN.iter().copied(), release)
+        }
+        placement::Checked::Unreleased | placement::Checked::OnEveryRelease => None,
+    }
 }
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
@@ -708,6 +719,21 @@ mod tests {
                 "docs/old"
             ]
         );
+    }
+
+    /// `nuc check` hands the rules the release it compares a tree at: a tree of a release newer
+    /// than any it knows as the newest, one it knows as itself.
+    #[test]
+    fn nuc_check_hands_the_rules_the_compared_release() {
+        use crate::placement::{Checked, newest};
+        let past = Version(newest().0 + 1, 0, 0);
+        assert_eq!(release_for_rules(Checked::At(past)), Some(newest()));
+        assert_eq!(
+            release_for_rules(Checked::At(rules::EARLIEST)),
+            Some(rules::EARLIEST)
+        );
+        assert_eq!(release_for_rules(Checked::Unreleased), None);
+        assert_eq!(release_for_rules(Checked::OnEveryRelease), None);
     }
 
     #[test]

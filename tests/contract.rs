@@ -7063,7 +7063,7 @@ fn gate_release(release: &str) -> nuc::config::Version {
     release
         .strip_prefix('v')
         .and_then(nuc::config::Version::parse)
-        .unwrap_or_else(nuc::catalogue::newest)
+        .unwrap_or_else(nuc::placement::newest)
 }
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
@@ -7596,7 +7596,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
-        if !ports_at(*port, nuc::catalogue::newest()) || script.starts_with("scripts/host/") {
+        if !ports_at(*port, nuc::placement::newest()) || script.starts_with("scripts/host/") {
             continue;
         }
         let name = script
@@ -7634,7 +7634,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let newest = format!("v{}", nuc::catalogue::newest());
+    let newest = format!("v{}", nuc::placement::newest());
     let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
@@ -7845,7 +7845,7 @@ fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
         }
         std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
         // Without a README, the tree's scripts compare with the newest release's.
-        template_script(&fixture, script, nuc::catalogue::newest());
+        template_script(&fixture, script, nuc::placement::newest());
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         if line.contains("check-traceability") {
@@ -7881,7 +7881,7 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
                 &format!("run \"Ported\" {script}"),
             ],
         );
-        assert!(template_script(&fixture, &script, nuc::catalogue::newest()));
+        assert!(template_script(&fixture, &script, nuc::placement::newest()));
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         assert!(!err.contains("runs as bash"), "{name}: {err}");
@@ -7898,7 +7898,7 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
                 format!(
                     "scripts/lib/root.sh, which {script} sources or runs, is not the template's \
                      library of release v{}, the one nuc compares a tree of v99.0.0 at, by its blob",
-                    nuc::catalogue::newest()
+                    nuc::placement::newest()
                 ),
             ),
             (
@@ -7906,7 +7906,7 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
                 format!(
                     "{script} is not the template's script of release v{}, the one nuc compares a tree \
                      of v99.0.0 at, by its blob",
-                    nuc::catalogue::newest()
+                    nuc::placement::newest()
                 ),
             ),
         ] {
@@ -7936,7 +7936,7 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
 /// Verifies: API-hook-checks-without-runner
 #[test]
 fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
-    let newest = format!("v{}", nuc::catalogue::newest());
+    let newest = format!("v{}", nuc::placement::newest());
     let mut rules = docs_rules();
     rules.push("hook/commit-docs");
     let tree = |name: &str, release: &str| {
@@ -9877,7 +9877,7 @@ fn newer_hint(release: &str) -> String {
     format!(
         "README.md names template release {release}, newer than v{}, the newest this nuc knows; a \
          newer nuc may read its runner: {}",
-        nuc::catalogue::newest(),
+        nuc::placement::newest(),
         nuc::config::INSTALL
     )
 }
@@ -9926,7 +9926,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-runs-without-runner
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
-    let newest = format!("v{}", nuc::catalogue::newest());
+    let newest = format!("v{}", nuc::placement::newest());
     for release in [newest.as_str(), "unreleased", "README.md a directory"] {
         let fixture = gate_tree(
             &format!("gate-known-release-{}", release.replace(' ', "-")),
@@ -9960,7 +9960,7 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-runs-without-runner
 #[test]
 fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
-    let newest = format!("v{}", nuc::catalogue::newest());
+    let newest = format!("v{}", nuc::placement::newest());
     let fixture = gate_tree(
         "gate-readme-unreadable",
         &newest,

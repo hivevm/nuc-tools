@@ -60,7 +60,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             "README.md",
             &format!(
                 "# Fixture\n\n## Template\n\n- **Template release:** v{}\n",
-                nuc::catalogue::newest()
+                nuc::placement::newest()
             ),
         )
         .write(
@@ -98,7 +98,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             ),
         )
         ;
-    template_script(&fixture, "scripts/check-docs.sh", nuc::catalogue::newest());
+    template_script(&fixture, "scripts/check-docs.sh", nuc::placement::newest());
     stub(&fixture, "test-check-docs");
     // The table `docs/check-tables` asks of a check with rule keys, named by its self-test.
     let test = fixture.root().join("scripts/test-check-docs.sh");
