@@ -12,7 +12,7 @@ pub const LIST: &str = "scripts/budget.txt";
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
 /// assembled so that this file cites none: a copied message's identifier is no citation of this
-/// record (TEST-copies-keep-old-identifiers §2).
+/// record (TEST-copies-keep-foreign-identifiers §2).
 pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 
 /// What the budget check reads: the list, and the items of the rule text the tree has.

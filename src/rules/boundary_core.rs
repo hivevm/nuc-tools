@@ -44,7 +44,7 @@ pub const RULE: Rule = Rule {
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
 /// assembled so that this file cites none: a copied message's identifier is no citation of this
-/// record (TEST-copies-keep-old-identifiers §2).
+/// record (TEST-copies-keep-foreign-identifiers §2).
 const ADR: &str = concat!("NUC-", "host-is-an-adapter");
 
 /// The adapter's directory and its slash, which the bash's `grep -F` looks for.

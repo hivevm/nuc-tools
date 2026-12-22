@@ -1203,7 +1203,7 @@ fn the_index_merges_as_text_without_nuc() {
     );
 }
 
-/// Verifies: API-hook-checks-without-runner, API-config-refusals-keyed, G-5
+/// Verifies: API-hook-checks-without-runner, API-toml-refusals-keyed, G-5
 #[test]
 fn every_shim_stops_with_a_nuc_too_old() {
     for hook in every_shim() {

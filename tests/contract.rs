@@ -63,7 +63,7 @@ fn what_this_nuc_cannot_read_refuses_with_the_install_hint() {
     }
 }
 
-/// Verifies: API-config-refusals-keyed, G-5
+/// Verifies: API-toml-refusals-keyed, G-5
 #[test]
 fn every_refusal_of_nuc_toml_ends_in_its_key() {
     let missing = Fixture::new("config-key-missing");
@@ -115,7 +115,54 @@ fn every_refusal_of_nuc_toml_ends_in_its_key() {
     }
 }
 
-/// Verifies: API-config-refusals-keyed
+/// `nuc sense` and `nuc branch` read `nuc.toml` as `nuc check` does, and each of the four
+/// refusals ends in its key there too, with exit 2 and nothing on the standard output.
+/// Verifies: API-toml-refusals-keyed
+#[test]
+fn the_sensors_and_the_branch_scripts_refuse_nuc_toml_in_its_key() {
+    let fixtures = |command: &str| {
+        let missing = Fixture::new(&format!("config-key-{command}-missing"));
+        missing.write("README.md", README);
+        let project = |reason: &str, toml: &str| {
+            let name = format!("config-key-{command}-{reason}");
+            Fixture::project(&name, toml, README)
+        };
+        [
+            (missing, "missing"),
+            (
+                project("unreadable", "minimum = \"0.0.0\"\n[rules]\n"),
+                "unreadable",
+            ),
+            (project("old", "minimum = \"99.0.0\"\nrules = []\n"), "old"),
+            (
+                project(
+                    "unknown",
+                    "minimum = \"0.0.0\"\nrules = [\"docs/no-such-rule\"]\n",
+                ),
+                "unknown",
+            ),
+        ]
+    };
+    for args in [["sense", "revision-due"], ["branch", "ready"]] {
+        for (fixture, reason) in fixtures(args[0]) {
+            let output = fixture.nuc(&args);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(2), "{args:?} {reason}: {err}");
+            assert!(
+                err.lines()
+                    .any(|line| line.ends_with(&format!(" [config/toml:{reason}]"))),
+                "{args:?} {reason}: the refusal ends in its key: {err}"
+            );
+            assert_eq!(
+                stdout(&output),
+                "",
+                "{args:?} {reason}: nothing on the standard output"
+            );
+        }
+    }
+}
+
+/// Verifies: API-toml-refusals-keyed
 #[test]
 fn a_nuc_toml_that_cannot_be_read_at_all_refuses_as_unreadable_in_its_key() {
     let text = Fixture::project("config-key-bytes", CONFIG, README);
@@ -391,7 +438,7 @@ fn shim_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-and-exits, API-hook-checks-without-runner, G-6
-/// Verifies: API-config-refusals-keyed, API-sensors-ported-by-git
+/// Verifies: API-toml-refusals-keyed, API-sensors-ported-by-git
 /// Verifies: API-upgrade-from-v0-14-2
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -5001,7 +5048,7 @@ fn recut() -> (Fixture, Fixture) {
         .write(&gone_file, &gone_text)
         .write(&kept_file, &kept_text)
         .write("scripts/cites.sh", &cites_gone)
-        // A copy of another record, which TEST-copies-keep-old-identifiers has left as it is.
+        // A copy of another record, which TEST-copies-keep-foreign-identifiers has left as it is.
         .write(
             "tests/parity/copied.sh",
             &format!("# The bash of v0.14.2 cites {gone}.\n"),
@@ -8021,7 +8068,7 @@ fn gate_runs_no_check_in_process_with_one_mapped_rule_turned_off() {
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor in-process with the
 /// refusal of `nuc.toml`, and the run exits 1: nothing runs as bash for it.
-/// Verifies: API-gate-runs-runner-lists, API-config-refusals-keyed
+/// Verifies: API-gate-runs-runner-lists, API-toml-refusals-keyed
 #[test]
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
@@ -10050,7 +10097,7 @@ fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-and-exits, API-config-refusals-keyed, Q-1
+/// Verifies: API-command-line-and-exits, API-toml-refusals-keyed, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
