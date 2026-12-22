@@ -251,7 +251,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
 /// one, none is turned on and none declared. Where it cannot be read, none is turned on, which each
 /// check in-process fails on, and why stands for the checks it declares, which fail in their
 /// place; a rule ID this `nuc` does not know leaves them declared. A refused `[[check]]` table is
-/// not decided, as every command refuses it (API-command-line-with-branch).
+/// not decided, as every command refuses it (API-command-line-and-exits).
 fn toml(tree: &Tree) -> Result<Toml, String> {
     let unread = |why: String| Toml {
         turned_on: None,

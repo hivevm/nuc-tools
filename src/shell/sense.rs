@@ -2,7 +2,7 @@
 //! release writes it (API-sensors-at-latest-known-release). The shell reads `nuc.toml` as `nuc
 //! check` does, the README's release line, and what the sensor needs from the tree and from git;
 //! the sensor decides; the shell writes the report on the standard output and exits 0, or ends the
-//! run not decided with the sensor's key (API-command-line-with-branch).
+//! run not decided with the sensor's key (API-command-line-and-exits).
 
 use std::env;
 use std::io::{self, Write};

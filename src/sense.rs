@@ -2,7 +2,7 @@
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
-//! and runs no process; the shell reads, prints, and exits (API-command-line-with-branch).
+//! and runs no process; the shell reads, prints, and exits (API-command-line-and-exits).
 
 pub mod action_refs;
 pub mod backlog;

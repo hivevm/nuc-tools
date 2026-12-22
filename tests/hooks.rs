@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-with-branch API-hook-checks-without-runner
+//! Verifies: API-command-line-and-exits API-hook-checks-without-runner
 //! Verifies: API-releases-from-v0-14-2
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!

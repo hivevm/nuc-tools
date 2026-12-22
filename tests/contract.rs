@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are compared with the bash sensors by the parity harness.
-//! Verifies: API-command-line-with-branch, API-sensors-at-latest-known-release, G-9
+//! Verifies: API-command-line-and-exits, API-sensors-at-latest-known-release, G-9
 
 mod support;
 
@@ -390,7 +390,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-with-branch, API-hook-checks-without-runner, G-6
+/// Verifies: API-command-line-and-exits, API-hook-checks-without-runner, G-6
 /// Verifies: API-config-refusals-keyed, API-sensors-at-latest-known-release
 /// Verifies: API-upgrade-from-v0-14-2
 #[test]
@@ -626,7 +626,7 @@ fn test_texts() -> Vec<String> {
         .collect()
 }
 
-/// Verifies: API-command-line-with-branch, NUC-decisions-cite-tests
+/// Verifies: API-command-line-and-exits, NUC-decisions-cite-tests
 #[test]
 fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     let root = support::sources::root();
@@ -658,7 +658,7 @@ fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
-/// Verifies: API-command-line-with-branch
+/// Verifies: API-command-line-and-exits
 #[test]
 fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     let keys = ["a/b:shown", "a/b:tabled", "a/b:untested", "c/d:one"];
@@ -688,7 +688,7 @@ fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     );
 }
 
-/// Verifies: API-command-line-with-branch
+/// Verifies: API-command-line-and-exits
 #[test]
 fn a_key_named_only_in_a_comment_is_not_shown() {
     let text = "/// Shows [a/b:doc].\n    // a/b:line\nlet _ = keys; // a/b:trailing\n\
@@ -705,7 +705,7 @@ fn a_key_named_only_in_a_comment_is_not_shown() {
     }
 }
 
-/// Verifies: API-command-line-with-branch
+/// Verifies: API-command-line-and-exits
 #[test]
 fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     let keys = ["a/b:shown", "a/b:gone"];
@@ -5186,7 +5186,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-with-branch §8
+/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-and-exits §8
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5821,7 +5821,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
 /// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-with-branch §8
+/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-and-exits §8
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -5868,7 +5868,7 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
 /// with a line that opens with `nuc:` and no `branch/` key, but a claim outside a git working
 /// tree, which exits 1 with its script's line.
 /// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
-/// Verifies: API-command-line-with-branch §8
+/// Verifies: API-command-line-and-exits §8
 #[test]
 fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
     let (checkout, _remote, _origin) = claim_fixture("branch-no-key");
@@ -9528,7 +9528,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-with-branch, Q-1
+/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-and-exits, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -9650,7 +9650,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-with-branch
+/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-and-exits
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -9705,7 +9705,7 @@ fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
 
 /// A declared check whose label is that of a line of the runner's list is not decided: `nuc gate`
 /// exits 2 before any check runs.
-/// Verifies: API-command-line-with-branch
+/// Verifies: API-command-line-and-exits
 #[test]
 fn gate_does_not_decide_a_declared_label_of_the_runner_s_list() {
     let fixture = declared_tree("gate-declared-clash", &table("Stub", &["record"]));
@@ -9886,7 +9886,7 @@ fn newer_hint(release: &str) -> String {
 /// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
 /// the full run of a merge's shim, and the documentation check the commit's shim runs, since
 /// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
-/// Verifies: API-gate-runs-without-runner, API-command-line-with-branch
+/// Verifies: API-gate-runs-without-runner, API-command-line-and-exits
 /// Verifies: API-releases-from-v0-14-2
 #[test]
 fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
@@ -10050,7 +10050,7 @@ fn gate_only_skips_a_self_test_the_branch_left_alone_under_changed() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-with-branch, API-config-refusals-keyed, Q-1
+/// Verifies: API-command-line-and-exits, API-config-refusals-keyed, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
@@ -10128,7 +10128,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
 /// a `$` matches no declared check, and neither does one in a block, one that goes on, one of a
 /// step with its own `shell:` or `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-with-branch
+/// Verifies: SEC-gate-may-judge-in-ci, API-command-line-and-exits
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -10246,7 +10246,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the runner's list run as before (Q-1).
-/// Verifies: API-gate-runs-without-runner, API-command-line-with-branch, Q-1
+/// Verifies: API-gate-runs-without-runner, API-command-line-and-exits, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");

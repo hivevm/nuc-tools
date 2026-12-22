@@ -323,7 +323,7 @@ pub struct Ran {
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
 /// (API-releases-from-v0-14-2 §7), the refusal names that release and how to get a `nuc`
-/// that may read its runner (API-command-line-with-branch). It stays not decided either way.
+/// that may read its runner (API-command-line-and-exits). It stays not decided either way.
 pub fn unread_list(why: String, placed: &Placed) -> String {
     match placed {
         Placed::At(release) if *release > newest() => format!(
@@ -531,7 +531,7 @@ pub fn plan(
 }
 
 /// The checks `nuc.toml` declares, as checks of the plan after the runner's list, in the order of
-/// the file, none of them a sensor (API-command-line-with-branch). A check no step of the
+/// the file, none of them a sensor (API-command-line-and-exits). A check no step of the
 /// workflow `checks.yml`, none where it is absent, runs, as [`checks_declared::unmatched`] decides,
 /// fails with the finding of the rule `checks/declared`, and does not run
 /// (SEC-gate-may-judge-in-ci §8).
@@ -633,7 +633,7 @@ pub const UNREAD: &str = "The checks nuc.toml declares";
 
 /// Whether the labels of the declared checks differ from those of the list: a label names one
 /// check, so a declared check that carries the label of a check of the list is not decided
-/// (API-command-line-with-branch).
+/// (API-command-line-and-exits).
 pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> {
     for check in checks {
         if let Some(listed) = list.iter().find(|listed| listed.label() == check.label) {

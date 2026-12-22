@@ -127,7 +127,7 @@ its `Cargo.toml`, which the minimum holds like a release's.
 
 After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
 each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)):
+([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -344,7 +344,7 @@ run.
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
   `claim` exits 2 where its script exits 1
-  ([API-command-line-with-branch](docs/adr/API-command-line-with-branch.md)). A repository keeps
+  ([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)). A repository keeps
   the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-own-driver](docs/adr/SEC-branch-merges-through-own-driver.md)):

@@ -176,7 +176,7 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
   and the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-with-branch, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-and-exits, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
