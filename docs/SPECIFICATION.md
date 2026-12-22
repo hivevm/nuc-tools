@@ -75,8 +75,9 @@ Only a normalization renumbers them
    a commit or a merge on `main` and a push to the remote's `main`, and pass everything else
    without running a check. Each refusal, and each pass but that of a ref update, names how to
    install it.
-6. **G-6** — When a check fails, its output names a stable rule ID and `file:line`, and
-   `nuc explain <id>` gives the reason.
+6. **G-6** — When a check fails, its output names a stable rule ID and its location, `file:line`,
+   the ref a hook guards, or the commit a pull request carries, and `nuc explain <id>` gives the
+   reason.
 7. **G-7** — When a check runs with `--format json` or `--format sarif`, it reports the same
    findings as its text output.
 8. **G-8** — When a maintainer hands off a change, `nuc measure` prints the tokens the harness's
@@ -95,7 +96,8 @@ Only a normalization renumbers them
     tree carries, and passes or fails on it as that runner does on the same tree, a self-test it
     leaves to CI aside; where the template release the tree carries ships no runner, it runs the
     list `nuc` carries for that release; it runs the checks `nuc.toml` declares too, and fails where
-    one of them fails; and it stops with exit 2 where it cannot decide.
+    one of them fails or where no step of the workflow runs it; and it stops with exit 2 where it
+    cannot decide.
 
 ## Quality Goals
 
