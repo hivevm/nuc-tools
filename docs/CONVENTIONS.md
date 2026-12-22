@@ -149,10 +149,6 @@ none. Few entries that hold beat many that are skimmed; which go is
   for the commits of its branch and gate scenarios. A repository in which `nuc` runs git, or that
   git pushes into, holds the setting in its own configuration as well, since `nuc`'s git clears
   those variables and git clears them for a repository it pushes into.
-- **A script reads a process's exit status from its output, not from a `wait` on `<(…)`** — bash 5.2
-  now and then answers a wait for a process substitution that succeeded with -1, under load, the
-  likely cause of a red run on `main` in the parity harness. The process prints its status as the
-  last record of its output, and the reader takes it from there.
 - **A skill points at the runner's sensor line** — a skill reads a sensor from its line in
   `scripts/check-all.sh --verbose`, and names its script only to pass another option, to run it on
   instruction, to read its report apart from the runner's, as the plain-rules sensor is

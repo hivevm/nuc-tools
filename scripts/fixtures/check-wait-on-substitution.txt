@@ -1,0 +1,60 @@
+# Cases of scripts/check-wait-on-substitution.sh, read by scripts/test-check-wait-on-substitution.sh.
+#
+# One case per line, four fields separated by ' | ':
+#
+#   <pass or fail> | <what the output holds, or -> | <name> | <tree>
+#
+# A run exits 0 for pass and 1 for fail. The second field is '<key>', then ' @ <subject>' for each
+# datum the line names, such as the file and line or a count. A line of the output ends in
+# '[<key>]', the rule and a reason word, and holds each subject, in that order and with no ASCII
+# letter, digit, hyphen, or underscore beside it; the rest of its wording is free. A line that
+# starts with '#' is a comment, not a case.
+#
+# The tree is a list of steps separated by '; ', or '-' for none, applied in order to a git
+# repository that passes the check, of four files:
+#
+#   README.md                 '- **Template release:** v0.11.0'
+#   scripts/tpl.sh            a file of the template: a shebang, 'mapfile -t a < <(ls)' at line 2,
+#                             and 'wait "$!"' at line 3
+#   scripts/template.blobs    '# Template release v0.11.0', then '<blob> scripts/tpl.sh', the
+#                             blob of scripts/tpl.sh as written
+#   scripts/own.sh            a file of the project: a shebang, 'sleep 1 &', and 'wait "$!"'
+#
+# The steps:
+#
+#   rm <path>                       the file removed
+#   write <path> <text>             the file written with exactly the text, each '\n' a line break
+#   blobs <path>...                 scripts/template.blobs written again, release kept, with the
+#                                   blob of each path as it stands
+#   release <version>               the README's Template release line names the version
+#   header <text>                   the first line of scripts/template.blobs replaced by the text
+
+pass | wait/check:passed @ 1 @ 1 | a wait for a job, a template file that waits on a substitution left out | -
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a wait on "$!" after an input substitution | write scripts/bad.sh mapfile -t a < <(ls)\nwait "$!"\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a wait on $! unquoted | write scripts/bad.sh mapfile -t a < <(ls)\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a wait on ${!} | write scripts/bad.sh mapfile -t a < <(ls)\nwait "${!}" || exit 1\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a wait after an output substitution | write scripts/bad.sh ls > >(cat)\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:1 @ 1 | a substitution and its wait on one line | write scripts/bad.sh cat <(ls);wait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:3 @ 2 | an indented wait in a function | write scripts/bad.sh f() {\n  diff <(ls) x\n  wait "$!"\n}\n
+fail | wait/substitution:waited @ tests/bad.sh:2 @ 1 | a script outside scripts/ is read | write tests/bad.sh mapfile -t a < <(ls)\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | '&&' starts no job | write scripts/bad.sh cat <(ls) && true\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a redirection with '&' starts no job | write scripts/bad.sh cat <(ls) 2>&1 &>/dev/null\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | a pipe of both streams starts no job | write scripts/bad.sh cat <(ls) |& cat\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:2 @ 1 | an input duplicated starts no job | write scripts/bad.sh cat <(ls) <&0\nwait $!\n
+fail | wait/substitution:waited @ scripts/bad.sh:4 @ 3 | a case's fall-through starts no job | write scripts/bad.sh case x in\n  x) ;&\n  y) cat <(ls) ;&\nesac;wait $!\n
+pass | wait/check:passed @ 2 @ 1 | a job started after the substitution is what the wait reads | write scripts/ok.sh mapfile -t a < <(ls)\nsleep 1 &\nwait $!\n
+pass | wait/check:passed @ 2 @ 1 | a job and its wait on one line after a substitution | write scripts/ok.sh mapfile -t a < <(ls)\nsleep 1 & wait $!\n
+pass | wait/check:passed @ 2 @ 1 | a wait without $! after a substitution | write scripts/ok.sh mapfile -t a < <(ls)\nwait\nwait -n\n
+pass | wait/check:passed @ 2 @ 1 | a comment is not read | write scripts/ok.sh mapfile -t a < <(ls)\n  # wait $!\n
+pass | wait/check:passed @ 2 @ 1 | a word that ends in wait is no wait | write scripts/ok.sh mapfile -t a < <(ls)\nawait $!\n
+pass | wait/check:passed @ 1 @ 1 | a file git ignores is not read | write .gitignore target/\n; write target/gen.sh cat <(ls);wait $!\n
+pass | wait/check:passed @ 1 @ 1 | a file that is no script is not read | write docs/notes.md cat <(ls);wait $!\n
+# Each finding of one file is reported, not only the first.
+fail | wait/substitution:waited @ scripts/bad.sh:4 @ 3 | a second finding after a first | write scripts/bad.sh cat <(ls)\nwait $!\ncat <(ls)\nwait $!\n
+fail | wait/substitution:waited @ scripts/tpl.sh:3 @ 2 | a template file the project changed is held | write scripts/tpl.sh #!/usr/bin/env bash\nmapfile -t a < <(ls)\nwait "$!"\necho changed\n
+fail | wait/substitution:waited @ scripts/tpl.sh:3 @ 2 | without the list, every file is held | rm scripts/template.blobs
+# The comment width check reports a list it cannot read; this check leaves the same files out.
+pass | wait/check:passed @ 1 @ 1 | a list of another release than the README is left to the comment width check | release v0.12.0
+pass | wait/check:passed @ 1 @ 1 | a list without its first line is left to the comment width check | header # Template list
+pass | wait/check:passed @ 0 @ 2 | a file of the template the list names as it stands | rm scripts/own.sh; write scripts/tpl2.sh cat <(ls);wait $!\n; blobs scripts/tpl.sh scripts/tpl2.sh
+fail | wait/substitution:waited @ scripts/ä.sh:2 @ 1 | a file with a name beyond ASCII is read | write scripts/ä.sh cat <(ls)\nwait $!\n

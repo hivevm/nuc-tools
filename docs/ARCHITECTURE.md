@@ -579,10 +579,12 @@ golden path and the test pattern an agent copies from are named here.
   fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on the other
   platforms of Q-4. Each of its jobs is a required check; the runner's parity line leaves the
   comparison to it where CI is set. Besides `scripts/check-build.sh` and `scripts/check-parity.sh`,
-  the parity harness above, nine checks are this project's own: `scripts/check-comment-width.sh`,
-  every comment of the project's code within 100 columns, the template's files by
-  `scripts/template.blobs` left out while unchanged; `scripts/check-compose.sh`, the development
-  stacks under `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
+  the parity harness above, ten checks are this project's own: `scripts/check-comment-width.sh`,
+  every comment of the project's code within 100 columns, and
+  `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, both
+  leaving the template's files by `scripts/template.blobs` out while unchanged
+  (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks under
+  `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; under `scripts/host/github/`,
   `check-action-refs.sh`, the actions pinned by SHA, `check-macos-floor.sh`, no macOS step that
   runs a script sourcing `lib/bash.sh`, and `check-workflows.sh`, the
