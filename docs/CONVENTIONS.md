@@ -141,6 +141,15 @@ none. Few entries that hold beat many that are skimmed; which go is
   or a process, since a case timed in seconds breaks on a loaded runner, as one of the runner's did
   ([hivevm/nuc#78](https://github.com/hivevm/nuc/issues/78)). A time bound only fails a run that
   hangs.
+- **A harness turns off git's background work for every git it starts** — a script that copies,
+  fetches into, or commits in fixtures sets `maintenance.auto=false` and `gc.auto=0` once, for each
+  git it runs, not on the commands where a race showed. A maintenance git starts after a fetch or a
+  commit rewrites the files a copy reads; the parity harness was fixed for its fetches first and
+  then, a second time, for the commits of its branch and gate scenarios.
+- **A script reads a process's exit status from its output, not from a `wait` on `<(…)`** — bash 5.2
+  now and then answers a wait for a process substitution that succeeded with -1, under load, the
+  likely cause of a red run on `main` in the parity harness. The process prints its status as the
+  last record of its output, and the reader takes it from there.
 - **A skill points at the runner's sensor line** — a skill reads a sensor from its line in
   `scripts/check-all.sh --verbose`, and names its script only to pass another option, to run it on
   instruction, to read its report apart from the runner's, as the plain-rules sensor is
