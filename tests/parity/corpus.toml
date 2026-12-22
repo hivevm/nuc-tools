@@ -38,7 +38,7 @@ cost = 8.65
 # The template at the commit of its release v0.14.4, whose docs/adr-refs fails a sentence of a
 # proposed ADR that names another ADR's status, and whose split check reads a line's last marker.
 # No run has measured it yet: its cost is that of the tree of v0.14.2, which it differs from in
-# four scripts, two self-tests, two fixtures, and the record.
+# 20 files, four of them scripts that check or sense.
 [[repository]]
 name = "nuc-v0-14-4"
 url = "https://github.com/hivevm/nuc.git"

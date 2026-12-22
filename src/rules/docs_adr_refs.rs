@@ -17,19 +17,19 @@ pub const RULE_ID: &str = "docs/adr-refs";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unmatched", "unlisted", "inactive", "status"],
-    explain: "Every '<CAT>-<slug>' reference of a category of the record in a text file names an \
-              ADR file that exists in docs/adr/. A follow-up that does not exist yet is described \
-              by topic, never by an identifier. A reference has no letter, digit, '-', or '_' \
-              beside it, and a code span of Markdown is not read. The template and superseded or \
-              rejected ADRs are not read: they describe a state that does not exist. Each rule key \
-              of scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
-              header lists, an old key included; a tree without the script has none. A citation of \
-              a superseded or rejected ADR outside docs/adr/ names on its line, outside a code \
-              span, the successor its status names; a rejected ADR has none, so its citation \
-              fails. docs/SPECIFICATION.md is no exception. A file .gitattributes marks \
-              'linguist-generated' is exempt. Each identifier fails at most once a line. From \
-              v0.14.4, a sentence of a proposed ADR that cites another ADR and holds 'proposed' or \
-              'accepted' fails.",
+    explain: "Every '<CAT>-<slug>' reference of a record category in a text file names an ADR file \
+              that exists in docs/adr/. A follow-up that does not exist yet is described by topic, \
+              never by an identifier. A reference has no letter, digit, '-', or '_' beside it, and \
+              a Markdown code span is not read. The template and superseded or rejected ADRs are \
+              not read: they describe a state that does not exist. Each rule key of \
+              scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
+              header lists, an old key included; a tree without the script has no header. A \
+              citation of a superseded or rejected ADR outside docs/adr/ names on its line, \
+              outside a code span, the successor its status names; a rejected ADR has none, so its \
+              citation fails. docs/SPECIFICATION.md is no exception; only a human lands its \
+              change. A file .gitattributes marks 'linguist-generated' is exempt. Each identifier \
+              fails at most once a line. From v0.14.4, a proposed ADR fails a sentence that cites \
+              another ADR and holds 'proposed' or 'accepted'.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
