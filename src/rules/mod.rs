@@ -128,9 +128,10 @@ pub use crate::bash::read_lines;
 /// release `nuc` decides, v0.14.2 (API-releases-from-v0-14-2 §5, §6).
 pub const RELEASES: &[Version] = &[Version(0, 14, 2)];
 
-/// The earliest release `nuc` decides, the first of [`RELEASES`]: the checks, the sensors, and
-/// the gate decide no tree before it (API-releases-from-v0-14-2 §5).
-pub const EARLIEST: Version = RELEASES[0];
+/// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
+/// and the gate decide no tree before it (API-releases-from-v0-14-2 §5). A test holds the first
+/// of [`RELEASES`] to it.
+pub const EARLIEST: Version = crate::placement::KNOWN[0];
 
 /// The template release a README names on its `Template release` line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

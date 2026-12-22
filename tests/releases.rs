@@ -1058,7 +1058,7 @@ fn resolve(
     let here = |item: &&Item| item.module == within && (tests || !item.tests || !path.is_empty());
     let mut values = Vec::new();
     let literal = re(r"^Version\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$");
-    let indexed = re(r"^(?:[a-z_][a-z0-9_]*::)*RELEASES\[(\d+)\]$");
+    let indexed = re(r"^(?:[a-z_][a-z0-9_]*::)*(RELEASES|KNOWN)\[(\d+)\]$");
     let named = re(r"^((?:[a-z_][a-z0-9_]*::)*)([A-Z][A-Z0-9_]*)$");
     for item in items.iter().filter(here).filter(|item| item.name == name) {
         match &item.kind {
@@ -1067,8 +1067,13 @@ fn resolve(
                     let part = |n: usize| caps[n].parse::<u64>().expect("a number");
                     add(&mut values, name, Some(Version(part(1), part(2), part(3))))?;
                 } else if let Some(caps) = indexed.captures(value) {
-                    let n = caps[1].parse::<usize>().expect("a number");
-                    add(&mut values, name, rules::RELEASES.get(n).copied())?;
+                    let n = caps[2].parse::<usize>().expect("a number");
+                    let list = if &caps[1] == "KNOWN" {
+                        nuc::placement::KNOWN
+                    } else {
+                        rules::RELEASES
+                    };
+                    add(&mut values, name, list.get(n).copied())?;
                 } else if let Some(caps) = named.captures(value) {
                     let (path, name) = (&caps[1], &caps[2]);
                     add(
@@ -1305,26 +1310,13 @@ fn set_releases(
     found
 }
 
-/// The blob list of the scripts `nuc gate` runs in-process, one line per template release and
-/// script, at v0.14.2 and at each later release it names. It may leave out a release that changes
-/// no ported script and no library of one (API-gate-runs-without-runner §4).
-const GATE_BLOBS: &str = include_str!("../src/gate.blobs");
-
-/// The template's releases from the earliest `nuc` decides on: those `src/gate.blobs` names, the
-/// crate's one list of the releases it tells apart. The corpus of the parity harness pins a tree
-/// of each, and `rules::RELEASES` names only those a rule changed at;
+/// The template's releases from the earliest `nuc` decides on: `placement::KNOWN`, the crate's
+/// one list of the releases it tells apart. The corpus of the parity harness pins a tree of each,
+/// and `rules::RELEASES` names only those a rule changed at;
 /// `the_template_releases_hold_every_release_the_crate_names` holds the list to both, to the
 /// table, and to the sensors.
 fn template() -> Vec<Version> {
-    let mut releases: Vec<Version> = GATE_BLOBS
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split(' ').next())
-        .filter_map(|release| release.strip_prefix('v').and_then(Version::parse))
-        .collect();
-    releases.sort();
-    releases.dedup();
-    releases
+    nuc::placement::KNOWN.to_vec()
 }
 
 /// The template release just before `release`, if one of [`template`] is.
@@ -2018,5 +2010,100 @@ fn a_constant_is_read_by_the_module_that_declares_or_uses_it() {
     assert_eq!(
         unread_among(&two, path, &glob),
         ["src/rules/docs_check_lists.rs:7: X names no one release the test can read"]
+    );
+}
+
+/// The releases of a blob list, `<release> <blob> <file>` a line, its comments and blank lines left
+/// out.
+fn blob_releases(list: &str) -> std::collections::BTreeSet<Version> {
+    list.lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let release = line.split(' ').next().unwrap_or_default();
+            release
+                .strip_prefix('v')
+                .and_then(Version::parse)
+                .unwrap_or_else(|| panic!("a blob line that names no release: {line}"))
+        })
+        .collect()
+}
+
+/// `placement::KNOWN` is the one list of the template releases `nuc` knows, and every other list
+/// is held to it: the blob lists the catalogue reads and the lists `nuc` carries name only those
+/// releases, the gate's own list the earliest among them, since it may leave out a release that
+/// changes no ported script (API-gate-runs-without-runner §4); the copies of the fixture tables
+/// are of the newest; and `rules::RELEASES`, the releases a check changed at, is among them from
+/// the first on.
+/// Verifies: API-releases-from-v0-14-2, API-gate-runs-without-runner
+#[test]
+fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
+    use nuc::catalogue::{BLOBS, HOST_BLOBS, TEMPLATE};
+    use nuc::gate::lists::LISTS;
+    use nuc::placement::{KNOWN, newest};
+    use std::collections::BTreeSet;
+
+    assert!(KNOWN.windows(2).all(|pair| pair[0] < pair[1]), "{KNOWN:?}");
+    assert_eq!(KNOWN.first(), Some(&rules::EARLIEST));
+    let known: BTreeSet<Version> = KNOWN.iter().copied().collect();
+    let listed: BTreeSet<Version> = LISTS.iter().map(|list| list.release).collect();
+    let carried: BTreeSet<Version> = TEMPLATE.lines().map(|(release, ..)| release).collect();
+    assert!(
+        (&carried | &listed).is_subset(&known),
+        "the catalogue and the lists against KNOWN"
+    );
+    assert!(
+        carried.is_disjoint(&listed),
+        "a release with a list ships no runner to compare"
+    );
+    let gate = blob_releases(BLOBS);
+    assert!(
+        gate.contains(&rules::EARLIEST),
+        "src/gate.blobs names the earliest release"
+    );
+    assert!(gate.is_subset(&known), "src/gate.blobs against KNOWN");
+    assert!(
+        blob_releases(HOST_BLOBS).is_subset(&known),
+        "src/gate.host.blobs"
+    );
+    let newest_only = BTreeSet::from([newest()]);
+    for (name, list) in [
+        ("tests/tables.blobs", include_str!("tables.blobs")),
+        ("tests/passes.blobs", include_str!("passes.blobs")),
+    ] {
+        assert_eq!(
+            blob_releases(list),
+            newest_only,
+            "{name} against the newest of KNOWN"
+        );
+    }
+    assert_eq!(rules::RELEASES.first(), KNOWN.first());
+    assert!(
+        rules::RELEASES
+            .iter()
+            .all(|release| known.contains(release)),
+        "rules::RELEASES {:?} against KNOWN",
+        rules::RELEASES
+    );
+}
+
+/// A tree of a release newer than any `nuc` knows is compared at the newest by the one function
+/// every command asks, at the latest known at or before it otherwise, and nowhere before the
+/// first.
+/// Verifies: API-releases-from-v0-14-2, API-gate-runs-without-runner
+#[test]
+fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
+    use nuc::placement::{KNOWN, compared, newest};
+
+    let past = Version(newest().0 + 1, 0, 0);
+    assert_eq!(compared(KNOWN.iter().copied(), past), Some(newest()));
+    for &release in KNOWN {
+        assert_eq!(compared(KNOWN.iter().copied(), release), Some(release));
+    }
+    let before = Version(0, 14, 1);
+    assert_eq!(compared(KNOWN.iter().copied(), before), None);
+    let between = [Version(0, 14, 2), Version(0, 16, 0)];
+    assert_eq!(
+        compared(between, Version(0, 15, 9)),
+        Some(Version(0, 14, 2))
     );
 }

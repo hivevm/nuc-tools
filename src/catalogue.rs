@@ -78,10 +78,7 @@ impl<'a> Catalogue<'a> {
     /// it, so the newest for a release newer than any it names; none before the first
     /// (API-gate-runs-without-runner §4).
     pub fn compared(&self, release: Version) -> Option<Version> {
-        self.lines()
-            .map(|(at, _, _, _)| at)
-            .filter(|at| *at <= release)
-            .max()
+        crate::placement::compared(self.lines().map(|(at, _, _, _)| at), release)
     }
 
     /// The files of `script` a tree of `release` is compared with, at the release
@@ -154,16 +151,6 @@ impl<'a> Catalogue<'a> {
         }
         Ok(())
     }
-}
-
-/// The newest template release `nuc` knows, the newest of the blob list: `placement::newest`, where
-/// every command places a tree that names `unreleased`, or no release it can place.
-pub fn newest() -> Version {
-    TEMPLATE
-        .lines()
-        .map(|(release, _, _, _)| release)
-        .max()
-        .expect("the blob list names a release")
 }
 
 /// The blob of `scripts/lib/host.sh` of each template release whose runner has the host loop
