@@ -18,7 +18,7 @@ standard output stands between two steps.
 [ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md) decides three kinds
 of pure decision in the library: rules, hooks, and commands that return a plan of files. Its shell
 gathers every input before the decision and carries out what the decision returns. It leaves the
-cores of `nuc sense` to [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md),
+cores of `nuc sense` to [API-sensors-ported-by-git](API-sensors-ported-by-git.md),
 whose cores may ask the shell through a trait where a value returned first cannot tell the shell
 what to read. A subcommand of `nuc branch` meets that condition and one more: it writes between its
 reads. No ADR decides where the decision of such a command stands.
@@ -89,7 +89,7 @@ None.
 
 - The catalogue entry
   [*Functional core, imperative shell*](../../.agents/skills/propose-adr/concepts/functional-core.md).
-- [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md), whose trait
+- [API-sensors-ported-by-git](API-sensors-ported-by-git.md), whose trait
   `review_binding::Repo` this copies, and its enforcement in `tests/functional_core.rs`.
 - Gary Bernhardt, *Boundaries* — <https://www.destroyallsoftware.com/talks/boundaries>.
 - The scripts `scripts/drop-merged-branch.sh` and `scripts/ready-for-main.sh`, and the claim script

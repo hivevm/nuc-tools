@@ -12,9 +12,9 @@ than the project's `nuc.toml` requires. `nuc` does: it reads `minimum` first and
 old, and it refuses a `nuc.toml` that is missing for `nuc check`, unreadable, or turns on a rule it
 does not know. Each refusal exits 2 and writes one line on the standard error.
 
-[API-command-line-with-branch](API-command-line-with-branch.md) gives every finding a key and says
+[API-command-line-and-exits](API-command-line-and-exits.md) gives every finding a key and says
 nothing of a key for a refusal. The shims end each refusal of their own in a key
-([API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)). Of the refusals a template
+([API-hook-checks-without-runner](API-hook-checks-without-runner.md)). Of the refusals a template
 release can cause in a hook, those of `nuc.toml` are the only ones without one.
 
 The template's hooks are the shims from v0.12.0 on, and its self-test of the hooks asserts each
@@ -30,7 +30,7 @@ We will end every refusal `nuc` reports while it reads `nuc.toml` in a space and
 - **The reasons:**
   - `missing`: `nuc check` finds no `nuc.toml` at the root of the repository;
   - `unreadable`: the file cannot be read as text, or it is not the subset of TOML that
-    [API-command-line-with-branch](API-command-line-with-branch.md) decides;
+    [API-command-line-and-exits](API-command-line-and-exits.md) decides;
   - `old`: its `minimum` is above the running version;
   - `unknown`: it turns on a rule this `nuc` does not know.
 - **The same line:** the refusal stays one line on the standard error, its message unchanged
@@ -56,12 +56,12 @@ We will end every refusal `nuc` reports while it reads `nuc.toml` in a space and
 - **Every refusal of `nuc` keyed.** It would key the refusals of I/O and git as well, whose
   causes have no fixed list yet. The refusals of `nuc.toml` are those a template release causes
   and a test asserts.
-- **A clause for the key in the contract of the command line, API-command-line-with-branch.** It
+- **A clause for the key in the contract of the command line, API-command-line-and-exits.** It
   would restate a large ADR for one clause that contradicts none of it.
 
 ## Sources / Prior art
 
-- [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md): the keys of the shims' own
+- [API-hook-checks-without-runner](API-hook-checks-without-runner.md): the keys of the shims' own
   refusals, `[shim/<hook>:<reason>]`, the form this one follows.
 - The template's plan of its hooks' switch, `docs/plan/hooks-run-nuc/` in `hivevm/nuc`, whose
   self-test asserts a hook with a `nuc` too old by its key.

@@ -33,9 +33,9 @@ release v0.13.3 runs the checks in one job, and
 repository follows.
 
 `nuc.toml` declares one check, `cargo fmt --all --check`, which `nuc gate` runs after the runner's
-list ([API-command-line-with-branch](API-command-line-with-branch.md)). The rule `checks/declared`
+list ([API-command-line-and-exits](API-command-line-and-exits.md)). The rule `checks/declared`
 holds it to a step of `checks.yml` with the same words
-([SEC-gate-runs-declared-commands §8](SEC-gate-runs-declared-commands.md)). `rustfmt` of another
+([SEC-gate-judges-in-ci §8](SEC-gate-judges-in-ci.md)). `rustfmt` of another
 version may format the same code otherwise. The rustup proxy `cargo` reads `rust-toolchain.toml`
 from the directory it runs in and its parents, so a step run from the root of the checkout uses the
 pinned toolchain.
@@ -132,8 +132,8 @@ a `run` line of `scripts/check-all.sh`, which the job `checks` of `checks.yml` c
   `rust-toolchain.toml` file.
 - `cargo fmt --help` of the toolchain 1.99.1: `--all` formats all packages and their local
   path-based dependencies, and `--check` runs rustfmt in check mode. Read on 2026-12-15.
-- [SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md) and
-  [API-command-line-with-branch](API-command-line-with-branch.md): the declared checks and their
+- [SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md) and
+  [API-command-line-and-exits](API-command-line-and-exits.md): the declared checks and their
   fourth list.
 
 ## Consequences

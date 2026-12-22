@@ -125,11 +125,11 @@ pub use crate::bash::read_lines;
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.14.2 (API-releases-floor-v0-14-2 §5, §6).
+/// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
 pub const RELEASES: &[Version] = &[Version(0, 14, 2)];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
-/// and the gate decide no tree before it (API-releases-floor-v0-14-2 §5). A test holds the first
+/// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first
 /// of [`RELEASES`] to it.
 pub const EARLIEST: Version = crate::placement::KNOWN[0];
 
@@ -220,7 +220,7 @@ pub struct Rule {
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-runs-v0-14-lists §4).
+    /// names it for a script of that release on (API-gate-runs-runner-lists §4).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }

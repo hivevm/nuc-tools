@@ -1,10 +1,9 @@
-# API-sensors-at-latest-known-release: `nuc sense <name>` ports each sensor of the template from the release at which it needs only git, the rule-load sensor among them, prints its report byte for byte as the bash does, exits as every `nuc` command does, and a sensor's core may ask the shell only where gathering its inputs up front would read more than its bash and no value it returns first could tell the shell what to read; the rule-load sensor tells the template's scripts by the blobs of the latest release `nuc` knows at or before the tree's
+# API-sensors-ported-by-git: `nuc sense <name>` ports each sensor of the template from the release at which it needs only git, the rule-load sensor among them, prints its report byte for byte as the bash does, exits as every `nuc` command does, and a sensor's core may ask the shell only where gathering its inputs up front would read more than its bash and no value it returns first could tell the shell what to read; the rule-load sensor tells the template's scripts by the blobs of the latest release `nuc` knows at or before the tree's
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** which sensors of the template `nuc` ports and from which release, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the comparison of the sensors in the parity harness, and the traits and callbacks through which a sensor's core asks the shell
-- **Supersedes:** [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md)
 
 ## Context
 
@@ -49,15 +48,14 @@ tree. The template's binding ADRs sensor fails on no tree that is a git reposito
 then reports a figure that `nuc` cannot tell. Where the tree's binding ADRs sensor is not the
 template's, `nuc` cannot tell the bash's figure either, so G-9 has it stop with exit 2. The
 maintainer decided so on 2026-12-16.
-[API-gate-blobs-of-latest-known](API-gate-blobs-of-latest-known.md) runs the rule-load
+[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) runs the rule-load
 sensor in-process only there, since it counts a script the template's script runs as a library.
 
-This ADR keeps API-sensors-ported-while-git-only but for the blobs of the rule-load sensor. That
-ADR compared them at the very release the tree carries. `nuc` 0.9.0 carries none for template
-release v0.14.3, which changes no script, so `nuc sense rule-load` exits 2 on every tree of it.
-[API-gate-blobs-of-latest-known §4](API-gate-blobs-of-latest-known.md) names the release the gate
-compares at. The sensor compares at the same one. Otherwise the gate would run it in-process where
-it refuses.
+The rule-load sensor first compared those blobs at the very release the tree carries. `nuc` 0.9.0
+carries none for template release v0.14.3, which changes no script, so `nuc sense rule-load` exited
+2 on every tree of it. [API-releases-nuc-knows §7](API-releases-nuc-knows.md) names the release
+the gate compares at. The sensor compares at the same one. Otherwise the gate would run it
+in-process where it refuses.
 
 ## Decision
 
@@ -90,7 +88,7 @@ only git.
     `scripts/sensor-binding-adrs.sh` is not the template's file of the compared release, by its
     blob. The same holds for each library under `scripts/lib/` that file sources.
   - The compared release and the blobs are those of
-    [API-gate-blobs-of-latest-known §4](API-gate-blobs-of-latest-known.md).
+    [API-releases-nuc-knows §7](API-releases-nuc-knows.md).
   - Where `nuc` carries no blob of the file at that release, or git cannot hash a file,
     `nuc sense rule-load` exits 2 the same way.
 - **Arguments:** `nuc sense` must take the arguments the bash sensor takes, `--require` and
@@ -133,18 +131,12 @@ only git.
     finder.
     binding-adrs takes as values the diffs of the paths `binding_adrs::checked_paths` names and
     the files of the ADRs `binding_adrs::superseded` names, which the shell reads first.
-- **Release:** `nuc sense` must report as the sensor of the release the tree carries, as the rules
-  do ([API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md)). Where the README
-  names no release, it must report as the newest release `nuc` knows.
-  - A tree whose release has no such sensor is not decided. `nuc sense` must exit 2 there, with
-    the key `[sense/<name>:release]`.
-  - `tests/parity/releases.tsv` must name the releases at which each sensor changed, in a row
-    `sense/<name>`, as it does for each rule. A change of the sensor's script, of a library it
-    sources, or of its path counts.
+- **Release:** `nuc sense` reports as the sensor of the release the tree carries, as
+  [API-releases-nuc-knows §6](API-releases-nuc-knows.md) decides.
 - **Configuration:** `nuc sense` must read `nuc.toml` as `nuc check` does and refuse where
   `nuc check` refuses, so that G-5 holds for it. It must not read the `rules` key for a choice of
   its own.
-- **Exit codes and keys:** [API-command-line-with-branch](API-command-line-with-branch.md) decides
+- **Exit codes and keys:** [API-command-line-and-exits](API-command-line-and-exits.md) decides
   them for `nuc sense`, and this ADR repeats none of them.
 - **Parity:** the parity harness must run each ported sensor and `nuc sense` on every tree and
   variant of the corpus where `nuc sense` decides the sensor.
@@ -170,7 +162,7 @@ one question, a trait for several.
 
 ## Alternatives considered
 
-- **The blobs of the carried release alone** — what API-sensors-ported-while-git-only decided. The
+- **The blobs of the carried release alone** — what an earlier record decided. The
   sensor then refuses every tree of a template release newer than `nuc`, where the bash reports.
 - **The four sensors left to the bash** — what this record decided on 2026-11-21, with every other
   clause of this one. Since v0.13.1 two of them read git alone, and `check-all.sh` runs them on
@@ -259,9 +251,9 @@ one question, a trait for several.
   Bernhardt, *Functional Core, Imperative Shell* and *Boundaries*, on the core of values, which this
   ADR keeps as the rule and leaves for a question only by an earlier answer.
 - [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md),
-  [API-command-line-with-branch](API-command-line-with-branch.md),
+  [API-command-line-and-exits](API-command-line-and-exits.md),
   [ARCH-rules-hooks-plans-with-findings](ARCH-rules-hooks-plans-with-findings.md), `src/measure.rs`,
-  and [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md), whose patterns this ADR
+  and [TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md), whose patterns this ADR
   carries over to the sensors.
 - The specification: *Problem*, *Strategy*, *Constraints*, *Non-Goals*, G-5, G-9, Q-2, Q-4, Q-7, and
   Q-11.
@@ -291,7 +283,7 @@ one question, a trait for several.
 
 ## Enforcement
 
-`tests/contract.rs` must cite this ADR with `Verifies: API-sensors-at-latest-known-release`. It must
+`tests/contract.rs` must cite this ADR with `Verifies: API-sensors-ported-by-git`. It must
 check the following:
 
 - `nuc sense` with `red-commits` or `repo-settings` exits 2, with the key `[sense/unknown:name]`.
@@ -313,8 +305,9 @@ check the following:
 - `nuc sense` with `--root` exits 2.
 - A sensor that cannot read its input exits 2, and a failed `--require` exits 1.
 
-`tests/releases.rs` must cite it the same way and hold each row `sense/<name>` to the template's
-trees, as it holds the rows of the rules. `tests/functional_core.rs` must cite it and hold the
+`tests/releases.rs` holds each row `sense/<name>` to the template's trees, as it holds the rows of
+the rules, under [API-releases-nuc-knows](API-releases-nuc-knows.md). `tests/functional_core.rs`
+must cite this ADR and hold the
 sensors' modules to no effect outside the shell. It must also check that each trait declared in
 `src/sense.rs` or under `src/sense/` is implemented only in `src/shell/` or in the core's test
 code.

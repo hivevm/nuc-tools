@@ -108,7 +108,7 @@ const FIELDS: &[(&[u8], &[u8])] = &[
 
 /// The field reads as the bash's `tr` and `awk` read it, and its lines stand as the bash writes
 /// them: empty, one line that says none, or each line indented.
-/// Verifies: API-sensors-at-latest-known-release
+/// Verifies: API-sensors-ported-by-git
 #[test]
 fn the_field_and_its_lines_read_as_the_bash_reads_them() {
     const SOURCE: &[u8] = b"from its merge message, since its branch has no hand-off commit";
@@ -147,7 +147,7 @@ fn the_field_and_its_lines_read_as_the_bash_reads_them() {
 }
 
 /// `--since` takes a tag, and an empty one reads as none; anything else is not the sensor's.
-/// Verifies: API-sensors-at-latest-known-release
+/// Verifies: API-sensors-ported-by-git
 #[test]
 fn since_takes_a_tag_and_nothing_else_is_read() {
     assert_eq!(parse(&[]), Some(None));
@@ -259,7 +259,7 @@ impl Fake {
 /// The report reads the merges since the tag given, else the newest tag `HEAD` holds, the field of
 /// each from the hand-off commit of its branch, else from its merge message, and counts them; it
 /// says so where there is no tag or no merge, and refuses a `--since` that names no tag.
-/// Verifies: API-sensors-at-latest-known-release
+/// Verifies: API-sensors-ported-by-git
 #[test]
 fn the_report_reads_each_merge_since_the_tag_from_its_hand_off_commit_or_its_message() {
     let mut fake = Fake {

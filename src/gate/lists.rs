@@ -1,6 +1,6 @@
 //! The lists of checks `nuc` carries, one for each template release it knows that ships no
 //! `scripts/check-all.sh`, and which list a run takes: the runner's of the tree, or one of these
-//! (API-gate-runs-v0-14-lists §1, §13). An entry runs in-process, without a script, a blob, or
+//! (API-gate-runs-runner-lists §1, §13). An entry runs in-process, without a script, a blob, or
 //! bash. The lists are a parameter of each function here; the binary hands over [`LISTS`] alone,
 //! and no option or variable names another, since a caller could then choose what the gate runs.
 
@@ -51,7 +51,7 @@ pub enum Source<'a, R> {
 }
 
 /// The releases `nuc` knows: each it carries blobs for, which ships a runner, and each it carries a
-/// list for, which ships none (API-gate-runs-v0-14-lists §13).
+/// list for, which ships none (API-gate-runs-runner-lists §13).
 fn known(catalogue: &Catalogue<'_>, lists: &[List<'_>]) -> impl Iterator<Item = Version> {
     let carried = catalogue.lines().map(|(release, _, _, _)| release);
     carried.chain(lists.iter().map(|list| list.release))
@@ -99,7 +99,7 @@ pub fn ships_runner(catalogue: &Catalogue<'_>, lists: &[List<'_>], placed: &Plac
 /// release counts. For a README that names no release, a runner in the tree is read as well. A
 /// tree whose runner is missing where its release ships one, or lies there where it ships none,
 /// is not decided, and neither is one without a runner that names no release
-/// (API-gate-runs-v0-14-lists §13).
+/// (API-gate-runs-runner-lists §13).
 pub fn source<'a, R>(
     catalogue: &Catalogue<'_>,
     lists: &[List<'a>],
@@ -164,7 +164,7 @@ impl List<'_> {
     /// be read, `turned_on` is none, and the entry runs whole and fails on the file. The `range`
     /// of a pull request fills the words of the sensors and the fixups check, as the runner's
     /// arrays do; one with an empty target is no pull request
-    /// (API-gate-runs-v0-14-lists §13, §14).
+    /// (API-gate-runs-runner-lists §13, §14).
     pub fn plan(&self, turned_on: Option<&[String]>, range: Option<&Range<'_>>) -> Vec<Check> {
         let range = range.filter(|range| range.is_pull_request());
         self.entries

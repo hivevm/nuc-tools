@@ -111,7 +111,7 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
 - which git commands `nuc` runs, and which of them fetch or push, which
   [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;
 - processes other than git, which `nuc gate` alone spawns
-  ([SEC-gate-runs-declared-commands](SEC-gate-runs-declared-commands.md));
+  ([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md));
 - the hooks and the configuration of a repository that a push over `file` reaches, which are the
   remote's, as
   [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;

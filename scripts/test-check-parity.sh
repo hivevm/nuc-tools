@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-corpus-v0-14-2 TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
-# Verifies: API-sensors-at-latest-known-release
+# Verifies: TEST-parity-corpus-pinned TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: API-sensors-ported-by-git
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-v0-14-lists OPS-parity-and-platforms-run-apart
+# Verifies: API-gate-runs-runner-lists OPS-parity-and-platforms-run-apart
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -31,7 +31,7 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-corpus-v0-14-2). The variant cases fail a variant that does not
+# without the entry (TEST-parity-corpus-pinned). The variant cases fail a variant that does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
@@ -119,7 +119,7 @@ HARNESS="$ROOT/scripts/check-parity.sh"
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
-# cases of the gate scenarios name their own (API-gate-runs-v0-14-lists).
+# cases of the gate scenarios name their own (API-gate-runs-runner-lists).
 echo '# None.' > "$work/gates-empty.tsv"
 export PARITY_GATE_TABLE="$work/gates-empty.tsv"
 
@@ -457,7 +457,7 @@ expect fail "a reason of nuc other than the bash's is a difference" "nuc gives t
   compare "$(bash_out keyed-other "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-other "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:line]")" 1
 
-# The sensors (API-sensors-at-latest-known-release): the standard output byte for byte, and an exit
+# The sensors (API-sensors-ported-by-git): the standard output byte for byte, and an exit
 # that differs only where tests/parity/sensor-exits.tsv lists it.
 # shellcheck disable=SC2317,SC2329 # run through expect
 sense() { bash "$HARNESS" --sense-compare "$@"; }
@@ -800,7 +800,7 @@ expect pass "a message quoting ': <rule ID>: ' keeps its text" "" \
 
 # --- cases: the gate scenarios ------------------------------------------------------------
 
-# nuc gate against the runner (API-gate-runs-v0-14-lists §11):
+# nuc gate against the runner (API-gate-runs-runner-lists §11):
 # the results of one run of each
 # compared through '--gate-compare', by the labels of the runner's list.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -856,7 +856,7 @@ expect pass "a sensor that fails on both sides agrees, its exit not compared" ""
 expect fail "a sensor nuc gate passes where the runner fails it is a difference" "'S': the runner failed, nuc gate passed" \
   gate_pair "$GR" "$S_FAILS" 1 "$PASSES" 1
 
-# The host loop of the runners of v0.13.1 on (API-gate-runs-v0-14-lists §3): in its
+# The host loop of the runners of v0.13.1 on (API-gate-runs-runner-lists §3): in its
 # place, a check for each script host_scripts of the library beside the runner lists under the
 # root above it, labelled '<host>: <name>.sh'. The library is a stand-in that lists the template's
 # way: each test-, check-, and sensor-*.sh of a host's directory, but a sensor whose header says
@@ -1371,7 +1371,7 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
     "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
   "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-tables-v0-14-2): a tree of the template,
+# The pins of the copied fixture tables (TEST-template-tables-copied): a tree of the template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
@@ -1461,7 +1461,7 @@ printf 'v9.9.9 %s host/gh/check-run.sh\n' "$(git -C "$src" rev-parse v9.9.9:scri
 expect pass "a pin of a host's table the template's tag bears out" "" pinned "$work/blobs-host" "$tables"
 expect fail "a pin of a host's table the template's tag does not bear out" \
   "h.txt is not the blob v9.9.9 holds at scripts/host/gh/fixtures/h.txt" pinned "$work/blobs-host-other" "$tables"
-# The pins of the tables of the scripts nuc gate passes (API-gate-runs-v0-14-lists), read
+# The pins of the tables of the scripts nuc gate passes (API-gate-runs-runner-lists), read
 # from the same tag at scripts/fixtures/.
 # passed <blobs> <corpus> — the harness on the corpus, the pins of those tables those of the file.
 # shellcheck disable=SC2317,SC2329 # run through expect
@@ -1470,7 +1470,7 @@ expect pass "a pin of a table of a script nuc gate passes that the template's ta
   passed "$work/blobs-good" "$tables"
 expect fail "a pin of a table of a script nuc gate passes that the template's tag does not bear out" \
   "t.txt is not the blob v9.9.9 holds at scripts/fixtures/t.txt" passed "$work/blobs-other" "$tables"
-# The pins of the scripts nuc gate runs in-process (API-gate-runs-v0-14-lists),
+# The pins of the scripts nuc gate runs in-process (API-gate-runs-runner-lists),
 # read from the
 # same tag at scripts/.
 printf 'v9.9.9 %s check-docs.sh\n' "$(git -C "$src" rev-parse v9.9.9:scripts/check-docs.sh)" > "$work/gate-good"
@@ -1520,7 +1520,7 @@ pin_of odd.sh > "$work/gate-sources-odd"
 expect fail "a script whose source line the harness cannot read" \
   "odd.sh of v9.9.9 has a source line the harness cannot read" gated "$work/gate-sources-odd" "$tables"
 # A script that runs another by bash counts it beside the libraries it sources
-# (API-gate-runs-v0-14-lists §4).
+# (API-gate-runs-runner-lists §4).
 { pin_of runner.sh lib/a.sh sourcing.sh; pin_of sourcing.sh lib/a.sh; pin_of lib/a.sh; } \
   > "$work/gate-runs"
 expect pass "a script whose line names the library it sources and the script it runs by bash" "" \
@@ -1555,7 +1555,7 @@ for i in $(seq 1 13); do
     "runner-odd-$i.sh of v9.9.9 has a line that runs bash the harness cannot read" \
     gated "$work/gate-runs-odd-$i" "$tables"
 done
-# The pins of the library of the host loop nuc gate reads (API-gate-runs-v0-14-lists),
+# The pins of the library of the host loop nuc gate reads (API-gate-runs-runner-lists),
 # read from the same tag at scripts/.
 # shellcheck disable=SC2317,SC2329 # run through expect
 host_pinned() { PARITY_GATE_HOST_BLOBS="$1" run "$2" "$(reactive_nuc)"; }
@@ -1651,7 +1651,7 @@ run_shard() {
     --cache "$work/cache" --nuc "$3" --variants "${4:-$DEFAULT}"
 }
 # A gate scenario that names a tree the corpus has no template tree of fails every shard, the
-# ones that run no scenario included (API-gate-runs-v0-14-lists).
+# ones that run no scenario included (API-gate-runs-runner-lists).
 printf 'x\tno-such-tree\t-\tgate_as_is\t-\t-\n' > "$work/gt-lacks-corpus.tsv"
 # shellcheck disable=SC2317,SC2329 # run through expect
 gate_shard() { PARITY_GATE_TABLE="$work/gt-lacks-corpus.tsv" run_shard "$@"; }
@@ -2208,14 +2208,14 @@ expect pass "a change at a release ahead of the corpus is not compared" "" \
   run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.15.0,v9.0.0)"
 # A release the table names between two trees of the template, of which the corpus pins none,
 # fails and is named: the later tree cannot tell its change from one of its own
-# (API-releases-floor-v0-14-2 §10).
+# (API-releases-nuc-knows §8).
 expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
   "r-between.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-between.tsv" v0.14.5)"
 expect fail "two releases that only the later of two trees would show fail, the one without a tree named" \
   "r-collapsed.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.14.5,v0.15.0)"
-# A sensor's row holds the libraries its script sources (API-sensors-at-latest-known-release).
+# A sensor's row holds the libraries its script sources (API-releases-nuc-knows §6).
 # sensor_repo <name> <release> <lines of git.sh>... — a tree of the template whose
 # scripts/sensor-x.sh sources scripts/lib/git.sh, which holds the lines.
 sensor_repo() {
@@ -2262,7 +2262,7 @@ expect pass "the libraries count for a sensor's row alone" "" \
 # A sensor that moved to a host adapter, as the action references sensor moved to
 # scripts/host/github/ at v0.13.1: a row that names both paths compares each tree's script where
 # it lies, and the move counts as a change, its body left as it was or not
-# (API-sensors-at-latest-known-release).
+# (API-sensors-ported-by-git).
 sensor_repo sens-moved v0.15.0 ': one'
 mkdir -p "$work/src-sens-moved/scripts/host/gh"
 git -C "$work/src-sens-moved" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
@@ -2546,7 +2546,7 @@ hooks_entry hentry v0.11.1
 hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
-# compares it, which would fail on its tree without check-docs.sh (TEST-parity-corpus-v0-14-2).
+# compares it, which would fail on its tree without check-docs.sh (TEST-parity-corpus-pinned).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))

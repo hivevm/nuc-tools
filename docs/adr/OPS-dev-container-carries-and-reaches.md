@@ -13,7 +13,7 @@ socket out of reach and leaves the base image, the Features, and the way to any 
 project. The toolchain is Rust, pinned in `rust-toolchain.toml`
 ([OPS-rust-through-the-runner](OPS-rust-through-the-runner.md)). The parity harness needs bash 4.4
 or later and the GNU tools, which the Debian base image carries
-([TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)). The tests need git and no other
+([TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md)). The tests need git and no other
 container ([TEST-fixtures-with-own-home](TEST-fixtures-with-own-home.md)).
 
 The local gate and CI decide the same way only where they run the same tools (Q-1 of

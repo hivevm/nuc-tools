@@ -4,26 +4,20 @@
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, the jobs of CI that run `nuc gate --ci`, and the canary tests of Q-7
-- **Supersedes:** [SEC-gate-may-judge-in-ci](SEC-gate-may-judge-in-ci.md)
 - **Extends:** [NUC-checks-are-bash §5](NUC-checks-are-bash.md)
 
 ## Context
 
-SEC-gate-may-judge-in-ci decided what follows. Its fourth list said that every other `run` that
-names `nuc gate` counts for no declared check. The code lets a declared check whose own words name
-`nuc gate` be run by a step of the same words, as every declared check is. It reads no `on:`, so a
-step of a workflow that only `workflow_dispatch` triggers counts as well. The review of the branch
-of #191 found both, and on 2026-12-22 the human decided that the record says what the code does.
-This record restates SEC-gate-may-judge-in-ci with those two points of clause 8 stated, and nothing
-else changed.
-
 The template is to drop its bash scripts, its runner `scripts/check-all.sh` among them. Its CI job
 then has to run `nuc gate --ci`, whose meaning
-[API-gate-runs-v0-14-lists](API-gate-runs-v0-14-lists.md) decides.
-SEC-gate-runs-declared-commands kept `nuc gate` out of CI: the bash runner did that work, and nobody
-needed the call. This ADR keeps every other clause of it, and changes who may call `nuc gate` and
-how a declared check reaches CI. The maintainer decided on 2026-12-21 that a step `nuc gate --ci`
-counts for every declared check, since it runs them all.
+[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides. The first record of the
+declared checks kept `nuc gate` out of CI: the bash runner did that work, and nobody needed the
+call. This ADR keeps every other clause of it, and changes who may call `nuc gate` and how a
+declared check reaches CI. The maintainer decided on 2026-12-21 that a step `nuc gate --ci` counts
+for every declared check, since it runs them all. The design revision of 2026-12-22 found that
+clause 8 said every other `run` that names `nuc gate` counts for no declared check, while the code
+lets a declared check whose own words name `nuc gate` be run by a step of the same words, and reads
+no `on:`. The human decided that day that the record says what the code does.
 
 The job that ran the bash runner executed the same content: every script the pull request brings,
 its own changes to them included. `nuc gate --ci` executes less of it. What holds such a job is what
@@ -39,7 +33,7 @@ alone, with command-running configuration neutralized
 [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) leaves each rule that runs a
 process to the bash for that reason.
 
-[API-gate-runs-v0-14-lists](API-gate-runs-v0-14-lists.md) has `nuc gate` run what
+[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) has `nuc gate` run what
 the hooks ran through `scripts/check-all.sh`. Part of it `nuc` runs in-process. The rest is a
 process: a script of the repository by bash, and a check the project declares. Each is repository
 content. The maintainer decided on 2026-12-13 that a project declares its own checks in `nuc.toml`,
@@ -156,7 +150,7 @@ a user, a shim, or a CI job.
 - the keys and the syntax that declare a check in `nuc.toml`, which
   [API-command-line-and-exits](API-command-line-and-exits.md) decides;
 - the range `--ci` hands `nuc gate`, which
-  [API-gate-runs-v0-14-lists](API-gate-runs-v0-14-lists.md) decides;
+  [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides;
 - the workflows of derived projects, which the template and their own ADRs decide;
 - a sandbox for a declared check, such as a namespace without network.
 
@@ -166,8 +160,8 @@ None.
 
 ## Alternatives considered
 
-- **Every other `run` that names `nuc gate` counts for no declared check** — what
-  SEC-gate-may-judge-in-ci said. A declared check `nuc gate --changed` would then have no step
+- **Every other `run` that names `nuc gate` counts for no declared check** — what was decided
+  until 2026-12-22. A declared check `nuc gate --changed` would then have no step
   that runs it but `nuc gate --ci`. The rule matches words and reads no shell, so a step of the
   same words runs what the check runs.
 - **Count a step only under a trigger of pull requests** — the rule would read `on:` and its
@@ -186,7 +180,7 @@ None.
   the argument of an interpreter the `PATH` names, where a reader sees it.
 - **Trust only checks under a path `nuc` pins, such as `scripts/`.** A path pins nothing: a branch
   that changes a declared check changes the script as easily.
-- **CI stays on the bash runner** — what SEC-gate-runs-declared-commands decided. A second program
+- **CI stays on the bash runner** — what an earlier record decided. A second program
   decides beside the port. But the template can then never drop its scripts.
 - **`nuc gate --ci` leaves the declared checks out, and each stays a step of its own.** A project
   can spread them over jobs with their toolchains. But each check then stands in two places, and the

@@ -80,12 +80,12 @@ golden path and the test pattern an agent copies from are named here.
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
   through `src/glob.rs`. Every rule checks each release `nuc` decides alike and reads no
   release, since no check has changed after v0.14.2, the earliest release `nuc` decides
-  (API-releases-floor-v0-14-2). A later release at which a check changes is a constant beside
+  (API-releases-nuc-knows). A later release at which a check changes is a constant beside
   `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
   checks as that release does, and its row in `tests/parity/releases.tsv` names the release. The
   three rules the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and
   `docs/no-draft-on-main`, read nothing and report nothing; their IDs stay known, since a
-  `nuc.toml` may still list them (API-releases-floor-v0-14-2). The releases the rules check by stand
+  `nuc.toml` may still list them (API-toml-rules-and-hooks). The releases the rules check by stand
   in `src/rules/mod.rs`, `rules::RELEASES`. No hook reads the release
   (API-hook-fixups-v0-14-2).
   Where a command places a tree is decided once, in `src/placement.rs`, from the form of its README
@@ -168,7 +168,7 @@ golden path and the test pattern an agent copies from are named here.
   the corpus that still has its function.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
-  ([API-releases-floor-v0-14-2](adr/API-releases-floor-v0-14-2.md)), each refusal
+  ([API-toml-rules-and-hooks](adr/API-toml-rules-and-hooks.md)), each refusal
   ending in its key `[config/toml:<reason>]`
   ([API-config-refusals-keyed](adr/API-config-refusals-keyed.md)). It holds the
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
@@ -263,7 +263,7 @@ golden path and the test pattern an agent copies from are named here.
   alone; its output read where git exits 0, none on any other exit; its output read whatever git
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md) allows that
+  [API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md) allows that
   where gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -299,14 +299,14 @@ golden path and the test pattern an agent copies from are named here.
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree before `rules::EARLIEST`, the earliest release `nuc` decides, is not
   decided; every sensor reports alike from it on
-  ([API-releases-floor-v0-14-2](adr/API-releases-floor-v0-14-2.md)). For rule-load,
+  ([API-releases-nuc-knows](adr/API-releases-nuc-knows.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
-  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)). The
+  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)).
+  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
@@ -353,11 +353,11 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)): its plan and
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)): its plan and
   its report, its unit tests in `src/gate/tests.rs`. Two modules beside it hold what others share
   with it, and neither calls the gate. `src/runner.rs` reads the runner, its range arrays filled
   from the `runner::Range` of `--ci`
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)), its unit tests in
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)), its unit tests in
   `src/runner/tests.rs`; `hook::lists_docs` reads the labels of the list through it.
   `src/catalogue.rs` holds the template's blobs: `catalogue::TEMPLATE` of the lists
   `src/gate.blobs` and `src/gate.host.blobs`, read one after the other by one parser, a
@@ -366,7 +366,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/lib/host.sh`, which `src/gate.blobs` names only among a script's libraries.
   `Catalogue::compared` names the release a tree is compared at, the latest one the list names at
   or before the tree's, so a tree of a release newer than any `nuc` knows compares with the newest
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)).
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)).
   `gate::plan` takes the catalogue it compares with, and the rule-load sensor compares with
   `catalogue::TEMPLATE`, each file hashed by `Tree::blobs_of`. The list, the `run` lines of
   `scripts/check-all.sh` read by `runner::read_runner` through `check_lists::run_line`, the reading
@@ -392,7 +392,7 @@ golden path and the test pattern an agent copies from are named here.
   in-process, and an entry of rules names those `nuc.toml` leaves off. `lists::LISTS`, what the
   binary carries, is empty until a template release ships without a runner; its unit tests in
   `src/gate/lists/tests.rs` hold a fixture list to the template's runner of v0.14.3
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)). The lists are a constant
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). The lists are a constant
   of the core, and no variable or option hands the gate one, since a caller could then choose what
   the gate runs. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
@@ -404,7 +404,7 @@ golden path and the test pattern an agent copies from are named here.
   a pull request into `main` that `git::subjects` lists, as it does for `hook/push-fixups`, each
   fixup a finding `history/fixups` that no `nuc.toml` lists, and to a pass that runs no process
   without one
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)), the table naming no release
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)), the table naming no release
   by a literal; and the report of a run on
   the standard error, worded as the runner words it, the skip of
   changed mode included. A check runs
@@ -429,7 +429,7 @@ golden path and the test pattern an agent copies from are named here.
   `--ci` and a target, it decides from the paths the pull request changed; one under `scripts/`,
   `.agents/skills/`, or `.githooks/` runs every self-test but one with a line `# Repeats the
   others:`, which runs by its inputs
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)). `shell::gate` reads the
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). `shell::gate` reads the
   runner and `nuc.toml` through the `Tree`, hashes each ported script and each library of the list
   by the bytes of the working tree, which bash would run, in one `git check-attr` and one `git
   hash-object`, and runs the checks of the plan side by side, as many at once as `gate::jobs` reads
@@ -477,7 +477,7 @@ golden path and the test pattern an agent copies from are named here.
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-corpus-v0-14-2](adr/TEST-parity-corpus-v0-14-2.md)). Across the
+  ([TEST-parity-corpus-pinned](adr/TEST-parity-corpus-pinned.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then
@@ -493,7 +493,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensors-at-latest-known-release](adr/API-sensors-at-latest-known-release.md)).
+  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
   `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
   remote built once for each of the template's trees whose release the subcommand acts as, and
@@ -517,9 +517,9 @@ golden path and the test pattern an agent copies from are named here.
   changed mode is read in the words of the runner of the tree's release alone. A scenario fails
   where the runner does not fail the labels its row names, where `nuc gate` does not leave to CI
   those the row names for it, or, with `--changed` or a pull request, where the runner skips nothing
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)). A row with `--ci`
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). A row with `--ci`
   hands both sides the range its function tags, and nothing may be left to CI there
-  ([API-gate-runs-v0-14-lists](adr/API-gate-runs-v0-14-lists.md)).
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)).
   The harness holds, before the comparisons, each pin of `tests/tables.blobs`,
   `tests/passes.blobs`, the fixture tables under `tests/passes/` of the checks `nuc gate` passes
   without a pull request, `src/gate.blobs`, and `src/gate.host.blobs` to the template's tag of its
@@ -549,7 +549,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor's table, and compares the exit and the keys and subjects each case expects; a case that
   does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-template-tables-v0-14-2](adr/TEST-template-tables-v0-14-2.md)).
+  ([TEST-template-tables-copied](adr/TEST-template-tables-copied.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a

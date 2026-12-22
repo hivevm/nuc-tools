@@ -82,7 +82,7 @@ pub struct HandOff {
 }
 
 /// What the finder of the hand-off commit asks git, which only the shell answers
-/// (API-sensors-at-latest-known-release). [`Merges`] extends it.
+/// (API-sensors-ported-by-git). [`Merges`] extends it.
 pub trait Log {
     /// `git log -1 --format=<format> <commit>`, as git writes it.
     fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal>;
@@ -92,7 +92,7 @@ pub trait Log {
 /// newest first, held to `merge`, what `git merge-base <head> <base>` writes, empty where it finds
 /// none, as `find_handoff` finds it. It asks `repo` for each commit in turn, as `find_handoff` asks
 /// `git log -1 --format=<format> <commit>`, and stops at the hand-off: through a trait, since each
-/// question waits on the answer before it (API-sensors-at-latest-known-release).
+/// question waits on the answer before it (API-sensors-ported-by-git).
 pub fn find_handoff(
     merge: &str,
     commits: &[Vec<u8>],
@@ -121,7 +121,7 @@ pub fn find_handoff(
 }
 
 /// What the finder of the hand-off commit of a range asks git beside [`Log`], which only the shell
-/// answers (API-sensors-at-latest-known-release). `review_binding::Repo`, `work_measures::History`,
+/// answers (API-sensors-ported-by-git). `review_binding::Repo`, `work_measures::History`,
 /// and `release_notes::History` extend it.
 pub trait Merges: Log {
     /// The commit `git merge-base <one> <other>` writes, none where it exits 1, finding none.
@@ -565,7 +565,7 @@ mod tests {
 
     /// The commit `find_handoff` of v0.13.1 finds in each case of the sensor's self-test of
     /// v0.13.1, on what git wrote there, its hashes replaced and the cases alike kept once.
-    /// Verifies: API-sensors-at-latest-known-release
+    /// Verifies: API-sensors-ported-by-git
     #[test]
     fn the_finder_finds_the_commit_find_handoff_finds_in_each_case_of_the_self_test() {
         check(SELF_TEST);
@@ -692,7 +692,7 @@ mod tests {
     /// it write: a base in any case, cut to its first line without spaces, backticks, and NUL
     /// bytes; a base of fewer or more digits than a hash, or of no hex digits, as no hash; values
     /// that are blanks alone as none; and no merge base, which every hash misses.
-    /// Verifies: API-sensors-at-latest-known-release
+    /// Verifies: API-sensors-ported-by-git
     #[test]
     fn the_finder_reads_each_trailer_as_find_handoff_reads_it() {
         check(EDGES);
@@ -747,7 +747,7 @@ mod tests {
     /// `<merge>^1..<merge>^2`, held to the merge base of the parents; one it passes over is none,
     /// and where the parents have no merge base, as for a merge of an unrelated history, every
     /// hand-off that names a hash is passed over and one that names none binds.
-    /// Verifies: API-sensors-at-latest-known-release
+    /// Verifies: API-sensors-ported-by-git
     #[test]
     fn a_merge_s_hand_off_is_found_in_its_branch_and_one_passed_over_is_none() {
         type Case<'a> = (
@@ -788,7 +788,7 @@ mod tests {
     /// A line of the merges splits at its first space, as `${entry%% *}` and `${entry#* }` split
     /// it; one with a NUL byte, which bash would cut there, or with no space, which git's
     /// `%H %s` never writes, is not decided.
-    /// Verifies: API-sensors-at-latest-known-release
+    /// Verifies: API-sensors-ported-by-git
     #[test]
     fn a_merge_s_line_splits_at_its_first_space_and_an_odd_one_is_not_decided() {
         assert_eq!(
@@ -806,7 +806,7 @@ mod tests {
     }
 
     /// A merge's name as `$(merge_name <subject>)` of v0.13.1 gives it.
-    /// Verifies: API-sensors-at-latest-known-release
+    /// Verifies: API-sensors-ported-by-git
     #[test]
     fn a_merge_is_named_as_merge_name_names_it() {
         for (subject, name) in [

@@ -9,7 +9,7 @@
 
 Q-2 asks for zero differences between `nuc` and the bash in findings and exit status, for every
 ported check, hook, and script, and G-2 and G-3 ask it for the hooks and the merge driver.
-[TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md) decides parity for checks:
+[TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md) decides parity for checks:
 findings on the pinned trees of a corpus and on edits of them. A hook decides from the git state,
 not from a tree:
 - the branch;
@@ -19,7 +19,7 @@ not from a tree:
 - `origin/main`;
 - the record of green trees.
 
-None of these is a tree's content, so TEST-parity-corpus-from-v0-11 cannot compare a hook. A
+None of these is a tree's content, so TEST-parity-corpus-pinned cannot compare a hook. A
 scenario harness was first decided for them, run with the `.githooks/` of each template tree the
 corpus pins. This ADR keeps that decision and changes it in three points.
 
@@ -32,15 +32,15 @@ The template pins what each hook refuses and passes in its hook self-test,
   substring of the message.
 
 The substrings are the bash wording. G-6 asks for rule IDs, and the wording of `nuc` is left free by
-[API-command-line-with-branch](API-command-line-with-branch.md), so a comparison maps messages, as
+[API-command-line-and-exits](API-command-line-and-exits.md), so a comparison maps messages, as
 the tree harness does. Some `expect` cases assert no hook decision but its aftermath, such as that a
 refused fast-forward leaves `main` where it was. A hook's standard error mixes its own lines with
 git's and with the output of the check it ran, which the self-test asserts as well.
 
 How a hook through `nuc` behaves is decided in
-[API-hook-contract-without-nuc](API-hook-contract-without-nuc.md): the shim, the exit codes, and the
-green tree. The defaults without `nuc.toml` are decided in
-[API-releases-decided-new-hooks-off](API-releases-decided-new-hooks-off.md).
+[API-hook-checks-without-runner](API-hook-checks-without-runner.md): the shim, the exit codes, and
+the green tree. The defaults without `nuc.toml` are decided in
+[API-toml-rules-and-hooks](API-toml-rules-and-hooks.md).
 
 What changed since that first decision:
 - **Shims as the template's hooks.** From template release v0.12.0 on, `.githooks/` holds the
@@ -83,7 +83,7 @@ harness fails on any difference, on an uncovered self-test case, and when no tre
    For each tree it leaves out, the harness must:
    - name the tree and the reason on standard output;
    - leave the tree's self-test cases out of the coverage;
-   - still compare the tree's checks as any tree's, under TEST-parity-corpus-from-v0-11.
+   - still compare the tree's checks as any tree's, under TEST-parity-corpus-pinned.
 
    A tree whose README names no release and pins no hook is compared. It fails where its hooks are
    not ported.
@@ -145,26 +145,26 @@ None.
   hook would then be compared with hooks `nuc` has not ported, or pass on a self-test whose new
   cases nobody covers. The bound also names the last bash hooks in one place.
 - **Pass when no tree is left.** A moved pin could then drop every hook comparison unseen, which Q-1
-  and TEST-parity-corpus-from-v0-11's rule against silent drops refuse.
+  and TEST-parity-corpus-pinned's rule against silent drops refuse.
 - **Run the scenario of the defaults against the newest pinned tree, shims included.** That tree
   has no bash, so the scenario would hold `nuc`'s defaults against `nuc`.
 - **Retire the harness.** The trees of v0.11.0 and v0.11.1 still carry bash hooks, and Q-2 asks for
   their comparison.
 - **The template's self-test reused, with the shims in place of `.githooks/`.** The cheapest, and
   the cases are the oracle verbatim. But `nuc` would have to match the bash's substrings word for
-  word, which API-command-line-with-branch leaves free. The rule IDs would never be compared. A
+  word, which API-command-line-and-exits leaves free. The rule IDs would never be compared. A
   message the self-test does not assert could differ unseen.
 - **Rust tests only, no bash side.** No harness to maintain, but nothing compares, and Q-2 asks
   for a comparison of every ported hook.
 - **Scenarios on every tree of the corpus.** A hook reads the git state, not the tree, and the
   derived trees carry the template's hooks of their release. The template's trees cover every
   release a hook could differ at.
-- **Hooks folded into TEST-parity-corpus-from-v0-11's variants.** One harness, but a variant edits a
+- **Hooks folded into TEST-parity-corpus-pinned's variants.** One harness, but a variant edits a
   tree and has no way to express a push, a merge in progress, or a reference transaction.
 
 ## Sources / Prior art
 
-- [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md), its rule that a pin cannot
+- [TEST-parity-corpus-pinned](TEST-parity-corpus-pinned.md), its rule that a pin cannot
   silently drop a comparison.
 - The template's `scripts/test-git-hooks.sh` at v0.5.0 through v0.8.1: 58 `expect` cases, the same
   names in each. The template's `.githooks/` at v0.8.1, the same as at v0.7.0. The template's

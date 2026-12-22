@@ -1,4 +1,4 @@
-# The gate scenarios (API-gate-runs-v0-14-lists §11),
+# The gate scenarios (API-gate-runs-runner-lists §11),
 # read by scripts/lib/gate-parity.sh. One
 # row per scenario, six fields separated by tabs: its name; the template trees of the corpus it
 # runs on, by name, separated by commas, or '-' for every one; the option both the runner and nuc
@@ -37,7 +37,7 @@ host-check-red	nuc-v0-14-2	-	gate_host_check_fails	github: check-github.sh	-
 host-self-test-unchanged	nuc-v0-14-2	--changed	gate_host_self_test_unchanged_on_branch	-	-
 host-sensor-on-instruction	nuc-v0-14-2	-	gate_host_sensor_on_instruction	-	-
 host-sensor-found	nuc-v0-14-2	-	gate_host_sensor_found	github: sensor-repo-settings.sh	-
-# The run of CI (API-gate-runs-v0-14-lists): the merge CI checks out, whose base lags; a fixup in a
+# The run of CI (API-gate-runs-runner-lists): the merge CI checks out, whose base lags; a fixup in a
 # pull request into main; a push, which runs the self-test of a ported script; and a pull request
 # that changes a script, which runs every self-test but the one that repeats the others.
 ci-merge	nuc-v0-14-2	--ci main	gate_ci_merge	-	-

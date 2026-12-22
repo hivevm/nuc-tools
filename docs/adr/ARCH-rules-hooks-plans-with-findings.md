@@ -35,7 +35,7 @@ finding ([NUC-decisions-cite-tests §5](NUC-decisions-cite-tests.md)). With find
 return, the shell would call these rules by name for both.
 
 `nuc upgrade` returns a third
-([API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md)):
+([API-upgrade-from-v0-14-2](API-upgrade-from-v0-14-2.md)):
 - its three rules, `upgrade/file`, `upgrade/citation`, and `upgrade/notes`, are constants in one
   module, `src/upgrade.rs`, listed in `upgrade::ALL` with their reasons, outside `src/rules/`;
 - no `nuc.toml` turns them on or off: a take-up lists every judgment, and `config` would refuse a
@@ -58,7 +58,7 @@ command would put a plan into every rule or every hook. The design revision of 2
 shape undecided: the structural test's rule of one module per rule ID does not reach `upgrade/`,
 and the record named no third kind.
 
-[API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md) has `nuc hook pre-push`
+[API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md) has `nuc hook pre-push`
 refuse with one finding per fixup a branch bound for `main` carries. Until then, a hook refused with
 one finding, and the shell printed the finding of a refusal. Now a hook refuses with one or more
 findings, and the shell prints the findings of a refusal.
@@ -91,7 +91,7 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
   - Pure functions over the bytes of its sides decide the merge driver. One finds the prose git
     merges. The other decides whether the union stands over the prose merged on its own. The shell
     has git merge and writes the union or git's conflict into ours. It exits 0 or 1 by that
-    decision, as [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md) decides.
+    decision, as [API-hook-checks-without-runner](API-hook-checks-without-runner.md) decides.
 - **Commands that write a plan:** such a command decides, from trees it reads, which files of the
   working tree to write and to delete. It has one module of the library outside `src/rules/`, named
   for the command; `nuc upgrade` has `src/upgrade.rs`. The merge driver is no such command.
@@ -129,13 +129,13 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
 - the module layout inside the core beyond one module per rule, one module for the hooks, and one
   module per command that writes a plan;
 - the sensors of `nuc sense`, whose cores may ask the shell, which
-  [API-sensors-ported-while-git-only](API-sensors-ported-while-git-only.md) decides, and `nuc
-  measure`, which [API-reads-outside-names-skills](API-reads-outside-names-skills.md) decides;
+  [API-sensors-ported-by-git](API-sensors-ported-by-git.md) decides, and `nuc
+  measure`, which [API-reads-outside-measure-alone](API-reads-outside-measure-alone.md) decides;
 - the output formats;
-- what each hook decides, which [API-hook-contract-without-nuc](API-hook-contract-without-nuc.md)
+- what each hook decides, which [API-hook-checks-without-runner](API-hook-checks-without-runner.md)
   decides;
 - what `nuc upgrade` decides, which
-  [API-upgrade-by-blob-toml-optional](API-upgrade-by-blob-toml-optional.md) decides.
+  [API-upgrade-from-v0-14-2](API-upgrade-from-v0-14-2.md) decides.
 
 ## Latitude
 
@@ -145,10 +145,10 @@ None.
 
 - **Keep one finding, and refuse at the first fixup** — what this record decided first. But the
   contributor learns of each fixup by one push each, against clause 5 of
-  API-hook-refuses-fixups-for-main.
+  [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md).
 - **One finding that lists every fixup in its message** — one finding per refusal stays, but the
   fixups would stand on one line at one location, and the line contract of
-  [API-command-line-with-branch](API-command-line-with-branch.md) gives each finding a line of its
+  [API-command-line-and-exits](API-command-line-and-exits.md) gives each finding a line of its
   own.
 - **A second answer for a refusal with several findings** — the single refusal stays as it was, but
   the shell carries out two refusals alike, and every reader of an answer tells them apart.
@@ -184,7 +184,7 @@ None.
   carries all, and a rule that forgets to wire its refusal passes on what it cannot decide.
 - **A refusal as a finding of its own kind** — keeps one list, but every reader of findings must
   then tell the two apart, and a refusal printed as a finding breaks the line contract of
-  [API-command-line-with-branch](API-command-line-with-branch.md).
+  [API-command-line-and-exits](API-command-line-and-exits.md).
 - **Library and thin binary, nothing more prescribed** — the effects could spread into the
   decision modules, and the parts the threats aim at would no longer be one module the maintainer
   reviews.
@@ -202,7 +202,7 @@ None.
 - Gary Bernhardt, *Functional Core, Imperative Shell* —
   <https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell>.
 - Gary Bernhardt, *Boundaries* — <https://www.destroyallsoftware.com/talks/boundaries>.
-- [API-hook-refuses-fixups-for-main](API-hook-refuses-fixups-for-main.md), which asks for one
+- [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md), which asks for one
   finding per fixup.
 - The design revision of 2026-10-31, tickets *Decide where a rule's own refusals live* and *Decide
   how a rule reports what is not a finding*, and that of 2026-11-06, which found the shape of the

@@ -10,7 +10,7 @@
 The decision before this one had every clause below but the first. Its first clause held the
 narrowing of [NUC-checks-are-bash §1](NUC-checks-are-bash.md) back until a released `nuc` reaches
 parity for every check the gates run.
-[API-gate-reads-closed-runner-forms](API-gate-reads-closed-runner-forms.md) takes the ported checks
+[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) takes the ported checks
 over one by one, in the hooks, through `nuc gate`. The specification now says the same: the hooks
 switch check by check, through `nuc gate`, and the bash scripts stay in the template until `nuc`
 reaches parity with them (*Constraints*, G-11). A check whose port waits for every other one keeps a
@@ -57,10 +57,10 @@ We will run this repository's hooks on a released `nuc`, installed in CI from ch
 under `release/gate/`, and never run a gate on the `nuc` being built.
 
 1. **Checks.** The checks are the template's bash scripts, as NUC-checks-are-bash §1 decides, but
-   where API-gate-reads-closed-runner-forms narrows that clause.
+   where API-gate-runs-runner-lists narrows that clause.
    - In the hooks, `nuc gate` runs a check in-process once a released `nuc` reaches parity for
      that check. The parity harness holds that parity.
-   - Two things flip a check, as clause 4 of API-gate-reads-closed-runner-forms decides. The
+   - Two things flip a check, as clause 4 of API-gate-runs-runner-lists decides. The
      released `nuc` maps the check in its table for the carried release. `nuc.toml` turns on every
      rule the table names for it. A sensor flips with the table alone, without `nuc.toml`.
    - Every other check stays a bash script, in the hooks as in CI.

@@ -105,7 +105,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-releases-floor-v0-14-2](docs/adr/API-releases-floor-v0-14-2.md)):
+([API-toml-rules-and-hooks](docs/adr/API-toml-rules-and-hooks.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -182,14 +182,14 @@ run.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or
   `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its
   `run` lines in their order
-  ([API-gate-runs-v0-14-lists](docs/adr/API-gate-runs-v0-14-lists.md)).
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)).
   It runs the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
   checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
   check's script of the tree's template release has, and the sensors of `nuc sense` with the
   line's arguments; it passes the fixups check in-process, as its bash passes without a pull
   request to judge
-  ([API-gate-runs-v0-14-lists](docs/adr/API-gate-runs-v0-14-lists.md)). It skips
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). It skips
   the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
   other line runs as bash, its script with the line's arguments, from the root, with git's local
   variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
@@ -219,7 +219,7 @@ run.
   does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)). The shims run
   the documentation check so. With `--ci <target> <base> <head>` it runs the list for a pull
   request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
-  ([API-gate-runs-v0-14-lists](docs/adr/API-gate-runs-v0-14-lists.md)): each script and each
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)): each script and each
   sensor whose line names a range array of the runner gets the values the runner puts there, the
   base, the base and the head, or all three. Where `<target>` is `main`, the fixups check fails on
   each commit of the range whose subject starts with `fixup! `, `squash! `, or `amend! `, by a
@@ -268,13 +268,13 @@ run.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)):
+  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)):
   `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). It
+  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). It
   exits 2 where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
@@ -384,10 +384,10 @@ run.
 
 `nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
 later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
-([API-releases-floor-v0-14-2](docs/adr/API-releases-floor-v0-14-2.md)). `nuc gate` and `nuc sense
+([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)). `nuc gate` and `nuc sense
 rule-load` compare the scripts of a later release with those of v0.14.2 as well
-([API-gate-runs-v0-14-lists](docs/adr/API-gate-runs-v0-14-lists.md),
-[API-sensors-at-latest-known-release](docs/adr/API-sensors-at-latest-known-release.md)). A project
+([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
+[API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,

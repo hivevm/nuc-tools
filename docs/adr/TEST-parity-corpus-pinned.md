@@ -1,10 +1,9 @@
-# TEST-parity-corpus-v0-14-2: A parity harness compares `nuc` with the bash scripts on the pinned trees of a corpus of releases v0.14.2 and later, with the template at v0.11.1 kept for the hook scenarios alone, and on variants derived from those trees, each on the trees it is for, as a required check that fails on any difference
+# TEST-parity-corpus-pinned: A parity harness compares `nuc` with the bash scripts on the pinned trees of a corpus of releases v0.14.2 and later, with the template at v0.11.1 kept for the hook scenarios alone, and on variants derived from those trees, each on the trees it is for, as a required check that fails on any difference
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** `tests/parity/`, its manifest `tests/parity/corpus.toml`, the variants kept beside it, `scripts/check-parity.sh`, its job in `.github/workflows/parity-and-platforms.yml`, and the map from bash messages to rule IDs
-- **Supersedes:** [TEST-parity-corpus-from-v0-11](TEST-parity-corpus-from-v0-11.md)
 
 ## Context
 
@@ -26,7 +25,7 @@ every tree those checks could bring no variant at all.
 
 All of this was first decided with a corpus of template releases v0.5.0 and later, then from
 v0.11.0 on. Now the corpus starts at template release v0.14.2, the floor of
-[API-releases-from-v0-14-2](API-releases-from-v0-14-2.md). The maintainer decided
+[API-releases-nuc-knows](API-releases-nuc-knows.md). The maintainer decided
 it on 2026-12-20:
 
 - Each project that runs `nuc` carried v0.14.2 on its `main` that day. A project on an earlier
@@ -61,11 +60,9 @@ outside CI.
    - It pins the template at the commit of a release tag, and derived repositories at fixed
      commits of their `main`.
    - A pull request moves a pin.
-   - Each pinned tree must carry template release v0.14.2 or later, but for one entry: the
-     template at v0.11.1, whose table in `tests/parity/corpus.toml` carries the key
+   - [API-releases-nuc-knows §8](API-releases-nuc-knows.md) decides the release each pinned tree
+     must carry. It keeps one entry for the hooks: the template at v0.11.1, with the key
      `hooks = true`.
-   - The harness must refuse every other entry whose tree names an earlier release or none, and must
-     never compare it.
    - The harness runs only the hook scenarios on the hooks' entry. It compares no check, sensor,
      variant, gate scenario, take-up, or branch command on it. It fails on an entry with that key
      at another release, and on a second entry with that key.
@@ -101,8 +98,8 @@ outside CI.
 - the format of the variants beyond the trees an edit names;
 - which derived repositories of v0.14.2 or later form the corpus, moved by pull requests;
 - when the harness is retired, once the bash leaves the template;
-- the release before which `nuc` itself refuses a tree, which
-  API-releases-from-v0-14-2 decides.
+- the release before which `nuc` itself refuses a tree, and the release each pinned tree carries,
+  which [API-releases-nuc-knows](API-releases-nuc-knows.md) decides.
 
 ## Latitude
 

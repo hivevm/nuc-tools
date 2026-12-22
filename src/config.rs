@@ -1,5 +1,5 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
-//! (API-releases-floor-v0-14-2), and the checks it declares for `nuc gate`
+//! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
 //! (API-command-line-and-exits, SEC-gate-judges-in-ci).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the two keys
@@ -159,7 +159,7 @@ impl fmt::Display for Refusal {
 
 /// The rules of `all` that the configuration in `text` turns on, in the order of `all`, for a `nuc`
 /// of version `running`; a rule not listed stays off. It refuses as [`load`] and then [`known`]
-/// refuse, so no caller turns on less than the file names (API-releases-floor-v0-14-2).
+/// refuse, so no caller turns on less than the file names (API-toml-rules-and-hooks).
 pub fn turned_on<'a, R: Named>(
     text: &str,
     running: Version,
@@ -571,7 +571,7 @@ pub fn explanation(id: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// The first rule ID the configuration names that this `nuc` does not know, which `nuc check`
-/// and `nuc hook` refuse alike (API-releases-floor-v0-14-2).
+/// and `nuc hook` refuse alike (API-toml-rules-and-hooks).
 pub fn known(config: &Config) -> Result<(), Refusal> {
     match config.rules.iter().find(|id| explanation(id).is_none()) {
         Some(unknown) => Err(Refusal::UnknownRule(unknown.clone())),
