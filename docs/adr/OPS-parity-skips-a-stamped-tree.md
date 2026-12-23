@@ -1,6 +1,6 @@
 # OPS-parity-skips-a-stamped-tree: CI runs `scripts/check-all.sh` in the one job of `checks.yml`, and the parity shards and the platforms of Q-4 as required jobs of a second workflow; outside CI, the parity line leaves out a comparison whose inputs equal those of the last full comparison that passed on the machine
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
 - **Applies to:** `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the `# Not a gate:` lines of `scripts/check-all.sh`, the parity line of `scripts/check-all.sh` where CI is set and outside it, the stamp of the last full comparison under `.scratch/`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
