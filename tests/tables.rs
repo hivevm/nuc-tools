@@ -1189,7 +1189,7 @@ const HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// The `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the copies, v0.14.2,
+/// The `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the copies, v0.14.4,
 /// and a stand-in for the release the list names: one older than the running `nuc`, so that a
 /// case's newer minimum is not above it, which `nuc` refuses.
 const HOOKS_RELEASE: &str = "0.2.2";
@@ -1525,7 +1525,7 @@ fn rules_of(case: &Case) -> Vec<String> {
 const STAND_IN_README: &str = "# Fixture\n\n- **Template release:** unreleased\n";
 
 /// The rule keys of the header of the template's `scripts/check-docs.sh` at the release of the
-/// copies, v0.14.2, which the bash reads from its own script and `docs/adr-refs` reads from the
+/// copies, v0.14.4, which the bash reads from its own script and `docs/adr-refs` reads from the
 /// tree's: the record table's tree holds them as a stand-in script.
 const STAND_IN_HEADER: &str = "#!/usr/bin/env bash\n\
 #   docs/adr-index\n#   docs/adr-identifiers (was: docs/adr-numbering)\n#   docs/links\n\

@@ -1493,7 +1493,7 @@ fn the_blob_of_the_host_library_stands_once() {
             .iter()
             .map(|(release, _)| *release)
             .collect::<Vec<_>>(),
-        [EARLIEST]
+        crate::placement::KNOWN
     );
     for (release, blob) in hosts {
         assert_eq!(TEMPLATE.blob(release, library), Some(blob), "v{release}");

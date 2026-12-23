@@ -1980,9 +1980,9 @@ fn a_release_before_v0_14_2_is_decided_as_v0_14_2() {
 }
 
 /// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
-/// of v0.14.2, the floor and the newest release, and of none, passes with green checks and says
-/// nothing of drafts, as the bash hooks of v0.11.0 and later do (API-releases-nuc-knows
-/// §11). The harness compared it as the hook scenario push-drafts on the trees of v0.11.x.
+/// of v0.14.2, the floor, and of none, passes with green checks and says nothing of drafts, as the
+/// bash hooks of v0.11.0 and later do (API-releases-nuc-knows §11). The harness compared it as the
+/// hook scenario push-drafts on the trees of v0.11.x.
 #[test]
 fn a_push_of_drafts_gives_no_notice_on_any_release() {
     for release in ["v0.14.2", "unreleased"] {

@@ -35,6 +35,16 @@ url = "https://github.com/hivevm/nuc.git"
 commit = "fe3382f0793388ff677a93ffa378ce9a3ecb13fb"
 cost = 8.65
 
+# The template at the commit of its release v0.14.4, whose docs/adr-refs fails a sentence of a
+# proposed ADR that names another ADR's status, and whose split check reads a line's last marker.
+# No run has measured it yet: its cost is that of the tree of v0.14.2, which it differs from in
+# 20 files, four of them scripts that check or sense.
+[[repository]]
+name = "nuc-v0-14-4"
+url = "https://github.com/hivevm/nuc.git"
+commit = "a050432319534db5b09cfff7e578114f8a12b420"
+cost = 8.65
+
 # This repository at the commit of its main that merged the floor proposal, on template release
 # v0.14.2: a derived tree whose hooks the blob list pins.
 [[repository]]

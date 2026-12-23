@@ -231,3 +231,8 @@ links-fence-v14	docs/links	docs/parity-variant.md	write	# Variant\n\n````md\n```
 prose-width-fence-v14	docs/prose-width	docs/parity-variant.md	write	# Variant\n\n> ```\n> a\n\nword word word word word word word word word word word word word word word word word word word word word word \n\n```a`b\nmore more more more more more more more more more more more more more more more more more more more more more \n```\n```\n```\nlast last last last last last last last last last last last last last last last last last last last last last 	nuc-v0-14-2
 section-refs-fence-v14	docs/section-refs	docs/parity-variant.md	write	# Variant\n\n````md\n```sh\nSee §3 in it.\n```\n````\n\n```text\n~~~\n```\n\nSee §4 after it.	nuc-v0-14-2
 coverage-outside-enforcement-v14	traceability/coverage	docs/adr/VAR-parity-outside.md	write	# VAR\x2dparity\x2doutside: X\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-01-01\n- **Deciders:** x\n- **Applies to:** x\n\n## Enforcement\n\nx\n\n## Notes\n\n**Not mechanically decidable:** review only.	nuc-v0-14-2
+# docs/adr-refs from v0.14.4: a proposed ADR whose sentence names another ADR's status, and
+# traceability/citations from v0.14.4: a second marker of a line split over two lines. The
+# identifiers are written with \x2d for their hyphens and the markers with \x3a for the colon.
+adr-refs-status-v14-4	docs/adr-refs	docs/adr/VAR-parity-status.md	write	# VAR\x2dparity\x2dstatus: A\n\n- **Status:** 🟡 proposed\n\n## Context\n\nIt builds on NUC\x2dchecks\x2dare\x2dbash, which is accepted.\n	nuc-v0-14-4
+citations-split-last-v14-4	traceability/citations	parity-split.sh	write	# Verifies\x3a G\x2d1. Verifies\x3a G\x2d1,\n# NUC\x2dchecks\x2dare\x2dbash	nuc-v0-14-4

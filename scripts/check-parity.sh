@@ -1071,6 +1071,7 @@ gate_check_trees "${template_names[@]}" || failed=1
 if ((${#template_trees[@]})); then
   SENSOR_NEWEST_TREE="$(printf '%s\n' "${template_trees[@]}" | sort -V -k1,1 | tail -n 1)"
   SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE#* }"
+  SENSOR_TEMPLATE_TREES=("${template_trees[@]}")
 fi
 
 # resolved <path> — the path with each '.' and each '<dir>/..' taken out, as a host script's

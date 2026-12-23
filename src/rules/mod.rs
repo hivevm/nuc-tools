@@ -123,10 +123,26 @@ pub struct Inputs {
 
 pub use crate::bash::read_lines;
 
+impl Inputs {
+    /// Whether the tree is checked as the bash check of `release` or of a later one: `unreleased`
+    /// is checked as the newest.
+    pub fn carries_at_least(&self, release: Version) -> bool {
+        self.release.is_none_or(|carried| carried >= release)
+    }
+}
+
+/// v0.14.4: `docs/adr-refs` fails a sentence of a proposed ADR that cites another and holds the
+/// word proposed or accepted.
+pub const STATUS_WORDS: Version = Version(0, 14, 4);
+
+/// v0.14.4, the release of [`STATUS_WORDS`]: the split check of `traceability/citations` reads the
+/// rest of a line after its last marker, no longer after its first.
+pub const LAST_MARKER: Version = STATUS_WORDS;
+
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
-pub const RELEASES: &[Version] = &[Version(0, 14, 2)];
+pub const RELEASES: &[Version] = &[Version(0, 14, 2), STATUS_WORDS];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
 /// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first

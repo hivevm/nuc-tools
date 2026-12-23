@@ -150,7 +150,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     let report = match (sensor.name, args) {
         ("work-measures", []) => {
             let mut repo = SensorGit::new(&tree, work_measures::SENSOR.name);
-            work_measures::report(&mut repo)
+            work_measures::report(&mut repo, release)
         }
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),

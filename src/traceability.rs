@@ -208,15 +208,21 @@ fn spaces(text: &[u8]) -> usize {
 }
 
 /// The lines whose marker is split, by file and line, as part 3 of the bash reads them: the rest
-/// of the line after its first `Verifies:` is identifiers that end in a comma or `and`, a
-/// comment's closing mark or none after them; and the next line, one carriage return at its end
-/// dropped, is identifiers only, behind a comment mark or none.
-pub fn split(markers: &BTreeMap<String, Vec<u8>>) -> Vec<(String, usize)> {
+/// of the line after its first `Verifies:`, or from v0.14.4 its last where `last` says so, is
+/// identifiers that end in a comma or `and`, a comment's closing mark or none after them; and the
+/// next line, one carriage return at its end dropped, is identifiers only, behind a comment mark or
+/// none.
+pub fn split(markers: &BTreeMap<String, Vec<u8>>, last: bool) -> Vec<(String, usize)> {
     let mut found = Vec::new();
     for (file, bytes) in markers {
         let lines = bash::awk_lines(bytes);
         for (i, line) in lines.iter().enumerate() {
-            let Some(at) = bash::find(line, MARKER) else {
+            let at = if last {
+                line.windows(MARKER.len()).rposition(|w| w == MARKER)
+            } else {
+                bash::find(line, MARKER)
+            };
+            let Some(at) = at else {
                 continue;
             };
             let continued = lines.get(i + 1).is_some_and(|next| {
@@ -424,14 +430,35 @@ mod tests {
     }
 
     fn split_lines(text: &str) -> Vec<usize> {
+        split_lines_at(text, true)
+    }
+
+    fn split_lines_at(text: &str, last: bool) -> Vec<usize> {
         split(
             &[("f".to_owned(), text.as_bytes().to_vec())]
                 .into_iter()
                 .collect(),
+            last,
         )
         .into_iter()
         .map(|(_, line)| line)
         .collect()
+    }
+
+    // A line's second marker split over two lines is read from v0.14.4 on, which reads the rest
+    // after the last marker; up to v0.14.3, the rest after the first passes it.
+    #[test]
+    fn a_second_marker_split_is_read_from_the_last_marker_on() {
+        let v = verifies();
+        let id = crate::testing::cat_id("SEC", "a-rule");
+        let text = format!("# {v} G-1. {v} G-1,\n# {id}\n");
+        assert_eq!(split_lines_at(&text, true), [1]);
+        assert_eq!(split_lines_at(&text, false), Vec::<usize>::new());
+        let none = format!("# {v} none, {v} G-1,\n# {id}\n");
+        assert_eq!(split_lines_at(&none, true), [1]);
+        assert_eq!(split_lines_at(&none, false), Vec::<usize>::new());
+        let one = format!("# {v} G-1,\n# {id}\n");
+        assert_eq!(split_lines_at(&one, false), [1]);
     }
 
     // A marker is split where its line ends in a comma or `and` after its identifiers, a comment's
@@ -475,7 +502,6 @@ mod tests {
             (format!("# {v} G-1,"), format!("check_it {id}")),
             (format!("# {v} G-1,,"), format!("# {id}")),
             (format!("# {v} G-1, x"), format!("# {id}")),
-            (format!("# {v} none, {v} G-1,"), format!("# {id}")),
             (format!("# {v} G-1,"), String::new()),
             (format!("# {v} G-1 andx"), format!("# {id}")),
         ] {

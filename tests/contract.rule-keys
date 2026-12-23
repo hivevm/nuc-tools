@@ -65,6 +65,7 @@ docs/adr-numbering:form
 docs/adr-numbering:gap
 docs/adr-numbering:heading
 docs/adr-refs:inactive
+docs/adr-refs:status
 docs/adr-refs:unlisted
 docs/adr-refs:unmatched
 docs/adr-supersessions:base

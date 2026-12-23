@@ -3,7 +3,7 @@
 //! `docs/SPECIFICATION.md` (ADR-0002). `and` joins the identifiers of a marker, and a marker split
 //! over two lines fails (NUC-decisions-cite-tests §2).
 
-use super::{EARLIEST, Input, Inputs, Outcome, Rule};
+use super::{EARLIEST, Input, Inputs, LAST_MARKER, Outcome, Rule};
 use crate::adr;
 use crate::bash;
 use crate::finding::Finding;
@@ -22,8 +22,15 @@ pub const RULE: Rule = Rule {
               still asks for. An ADR is cited by its identifier of category and slug, and a cited \
               word of another form is malformed. A marker joins its identifiers by spaces, commas, or 'and', and stands on one line: one that \
               ends in a comma or 'and', with a line of identifiers only after it, behind a comment \
-              mark or none, fails as split, since that line cites nothing.",
-    reads: &[Input::Markers, Input::Adr, Input::Specification],
+              mark or none, fails as split, since that line cites nothing. Up to template release \
+              v0.14.3 the rest of a line after its first marker is read for the split; from \
+              v0.14.4, the rest after its last.",
+    reads: &[
+        Input::Markers,
+        Input::Adr,
+        Input::Specification,
+        Input::Release,
+    ],
     since: EARLIEST,
     check: |inputs| match traceability::unspaced(&inputs.markers) {
         Some(refusal) => Outcome {
@@ -43,16 +50,17 @@ const SPLIT: &str = "a marker split over two lines, whose next line's identifier
 
 /// The findings in the bash's order: by file and line, a split marker before what its line cites.
 fn check(inputs: &Inputs) -> Vec<Finding> {
-    let mut found: Vec<Finding> = traceability::split(&inputs.markers)
-        .into_iter()
-        .map(|(file, line)| Finding {
-            rule: RULE_ID,
-            reason: "split",
-            file,
-            line: Some(line),
-            message: SPLIT.to_owned(),
-        })
-        .collect();
+    let mut found: Vec<Finding> =
+        traceability::split(&inputs.markers, inputs.carries_at_least(LAST_MARKER))
+            .into_iter()
+            .map(|(file, line)| Finding {
+                rule: RULE_ID,
+                reason: "split",
+                file,
+                line: Some(line),
+                message: SPLIT.to_owned(),
+            })
+            .collect();
     found.extend(cited(inputs));
     found.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     found

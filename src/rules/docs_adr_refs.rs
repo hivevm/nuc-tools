@@ -4,8 +4,10 @@
 //! rejected ADRs are not read. A citation of a superseded or rejected ADR outside `docs/adr/` names
 //! on its line, outside a code span, the successor its status names; a file `.gitattributes` marks
 //! `linguist-generated` is exempt. An identifier no file matches fails at most once a line too.
+//! From v0.14.4, a sentence of a proposed ADR that cites another ADR and holds the word proposed or
+//! accepted fails as well.
 
-use super::{EARLIEST, Input, Inputs, Rule};
+use super::{EARLIEST, Input, Inputs, Rule, STATUS_WORDS};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -14,24 +16,26 @@ pub const RULE_ID: &str = "docs/adr-refs";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
-    reasons: &["unmatched", "unlisted", "inactive"],
-    explain: "Every '<CAT>-<slug>' reference of a category of the record in a text file names an \
-              ADR file that exists in docs/adr/. A follow-up that does not exist yet is described \
-              by topic, never by an identifier. A reference has no letter, digit, '-', or '_' \
-              beside it, and a code span of Markdown is not read. The template and superseded or \
-              rejected ADRs are not read: they describe a state of the repository that does not \
-              exist. Each rule key of scripts/check-docs.sh the Applies to of an ADR in force \
-              names is one the script's header lists, an old key included; a tree without the \
-              script has no header to hold it to. A citation of a superseded or rejected ADR outside docs/adr/ names on its line, outside a code \
-              span, the successor its status names; a rejected ADR has none, so its citation \
-              fails. docs/SPECIFICATION.md is no exception, and only a human lands its change. A \
-              file .gitattributes marks 'linguist-generated' is exempt. Each identifier fails at \
-              most once a line.",
+    reasons: &["unmatched", "unlisted", "inactive", "status"],
+    explain: "Every '<CAT>-<slug>' reference of a record category in a text file names an ADR file \
+              that exists in docs/adr/. A follow-up that does not exist yet is described by topic, \
+              never by an identifier. A reference has no letter, digit, '-', or '_' beside it, and \
+              a Markdown code span is not read. The template and superseded or rejected ADRs are \
+              not read: they describe a state that does not exist. Each rule key of \
+              scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
+              header lists, an old key included; a tree without the script has no header. A \
+              citation of a superseded or rejected ADR outside docs/adr/ names on its line, \
+              outside a code span, the successor its status names; a rejected ADR has none, so its \
+              citation fails. docs/SPECIFICATION.md is no exception; only a human lands its \
+              change. A file .gitattributes marks 'linguist-generated' is exempt. Each identifier \
+              fails at most once a line. From v0.14.4, a proposed ADR fails a sentence that cites \
+              another ADR and holds 'proposed' or 'accepted'.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
         Input::RuleKeys,
         Input::Generated,
+        Input::Release,
     ],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -179,8 +183,195 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             }
         }
     }
+    if inputs.carries_at_least(STATUS_WORDS) {
+        found.extend(status_words(inputs, &categories));
+    }
     found.extend(unlisted_keys(inputs));
     found
+}
+
+/// Each sentence below the header of a proposed ADR that cites another ADR and holds the word
+/// `proposed` or `accepted`, as `status_words` of the bash finds it, by the line the sentence
+/// starts on and the first other ADR it cites (NUC-adrs-are-named-by-category §6).
+fn status_words(inputs: &Inputs, categories: &[String]) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for (name, header) in adr::named_headers(&inputs.adr) {
+        if !header
+            .field("Status")
+            .is_some_and(|status| bash::contains(status, "🟡".as_bytes()))
+        {
+            continue;
+        }
+        let own = name.strip_suffix(".md").unwrap_or(name);
+        for (line, other) in sentences_naming_status(&inputs.adr[name], own, categories) {
+            found.push(Finding {
+                rule: RULE_ID,
+                reason: "status",
+                file: format!("docs/adr/{name}"),
+                line: Some(line),
+                message: format!(
+                    "cites {other} in a sentence that holds 'proposed' or 'accepted', a status \
+                     that moves while accepted text does not — cite it by its identifier alone, \
+                     and move the word to another sentence (NUC-adrs-are-named-by-category §6)"
+                ),
+            });
+        }
+    }
+    found
+}
+
+/// The runs of prose of an ADR below its header, each with the line it starts on, as the awk of
+/// `status_words` gathers them: a paragraph, a list item, a heading, a table row, and fenced code
+/// end a run, and the header ends at the first `## ` line.
+fn prose_runs(text: &[u8]) -> Vec<(usize, Vec<u8>)> {
+    let mut runs = Vec::new();
+    let mut fence = crate::markdown::Fence::default();
+    let mut buf: Option<(usize, Vec<u8>)> = None;
+    let mut head = true;
+    for (n, line) in bash::awk_lines(text).into_iter().enumerate() {
+        let fenced = fence.fenced(line) != 0;
+        if head && !line.starts_with(b"## ") {
+            continue;
+        }
+        head = false;
+        let rest = &line[line.iter().take_while(|&&b| bash::is_space(b)).count()..];
+        if fenced || line.starts_with(b"#") || rest.starts_with(b"|") || rest.is_empty() {
+            runs.extend(buf.take());
+            continue;
+        }
+        if list_item(rest) {
+            runs.extend(buf.take());
+        }
+        match &mut buf {
+            Some((_, text)) => {
+                text.push(b'\n');
+                text.extend_from_slice(line);
+            }
+            None => buf = Some((n + 1, line.to_vec())),
+        }
+    }
+    runs.extend(buf);
+    runs
+}
+
+/// Whether the line, its leading blanks taken off, opens a list item: `-`, `*`, `+`, or digits and
+/// `.`, then a blank.
+fn list_item(rest: &[u8]) -> bool {
+    let mark = match rest.first() {
+        Some(b'-' | b'*' | b'+') => 1,
+        _ => {
+            let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+            if digits == 0 || rest.get(digits) != Some(&b'.') {
+                return false;
+            }
+            digits + 1
+        }
+    };
+    rest.get(mark).is_some_and(|&b| bash::is_space(b))
+}
+
+/// The sentences of a run, each with its offset in lines from the run's first: a sentence ends
+/// after `.`, `!`, or `?`, any closing `)`, `"`, or `'`, and a blank or a line break.
+fn sentences(run: &[u8]) -> Vec<(usize, &[u8])> {
+    let mut out = Vec::new();
+    let (mut rest, mut at) = (run, 0);
+    while !rest.is_empty() {
+        let end = (0..rest.len())
+            .find_map(|i| {
+                if !matches!(rest[i], b'.' | b'!' | b'?') {
+                    return None;
+                }
+                let close = rest[i + 1..]
+                    .iter()
+                    .take_while(|b| matches!(b, b')' | b'"' | b'\''))
+                    .count();
+                matches!(rest.get(i + 1 + close), Some(b' ' | b'\n')).then_some(i + close + 2)
+            })
+            .unwrap_or(rest.len());
+        let (sentence, tail) = rest.split_at(end);
+        out.push((at, sentence));
+        at += sentence.iter().filter(|&&b| b == b'\n').count();
+        rest = tail;
+    }
+    out
+}
+
+/// The sentence with each code span, two backticks and what stands between, put as a blank, and
+/// each link target `](…)` as `]`, as the two `gsub` of `judge` do.
+fn stripped(sentence: &[u8]) -> Vec<u8> {
+    let mut spans = Vec::new();
+    let mut rest = sentence;
+    while let Some(open) = rest.iter().position(|&b| b == b'`') {
+        let Some(close) = rest[open + 1..].iter().position(|&b| b == b'`') else {
+            break;
+        };
+        spans.extend_from_slice(&rest[..open]);
+        spans.push(b' ');
+        rest = &rest[open + 1 + close + 1..];
+    }
+    spans.extend_from_slice(rest);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < spans.len() {
+        if spans[i..].starts_with(b"](")
+            && let Some(close) = spans[i + 2..].iter().position(|&b| b == b')')
+        {
+            out.push(b']');
+            i += 2 + close + 1;
+            continue;
+        }
+        out.push(spans[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Each sentence of the ADR's prose that cites an ADR other than `own` and holds the word
+/// `proposed` or `accepted` outside the identifiers, by its line and the first other ADR it cites.
+fn sentences_naming_status(text: &[u8], own: &str, categories: &[String]) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (start, run) in prose_runs(text) {
+        for (offset, sentence) in sentences(&run) {
+            let s = stripped(sentence);
+            let references = adr::named_references(&s, categories);
+            let Some(other) = references
+                .iter()
+                .map(|r| show(r))
+                .find(|reference| reference != own)
+            else {
+                continue;
+            };
+            // The words of the sentence with each identifier put as a blank, in lower case.
+            let mut words = Vec::new();
+            let mut at = 0;
+            for reference in &references {
+                let begin = reference.as_ptr() as usize - s.as_ptr() as usize;
+                words.extend_from_slice(&s[at..begin]);
+                words.push(b' ');
+                at = begin + reference.len();
+            }
+            words.extend_from_slice(&s[at..]);
+            words.make_ascii_lowercase();
+            if [&b"proposed"[..], b"accepted"]
+                .iter()
+                .any(|w| holds_word(&words, w))
+            {
+                found.push((start + offset, other));
+            }
+        }
+    }
+    found
+}
+
+/// Whether the word stands in the text with no ASCII letter beside it.
+fn holds_word(text: &[u8], word: &[u8]) -> bool {
+    (0..=text.len().saturating_sub(word.len())).any(|i| {
+        text[i..].starts_with(word)
+            && (i == 0 || !text[i - 1].is_ascii_lowercase())
+            && text
+                .get(i + word.len())
+                .is_none_or(|b| !b.is_ascii_lowercase())
+    })
 }
 
 #[cfg(test)]
@@ -358,5 +549,80 @@ mod tests {
         assert!(run(None).is_empty());
         assert_eq!(run(Some(&["docs/links"])), [missing.as_str()]);
         assert!(run(Some(&["docs/links", "docs/no-such-key"])).is_empty());
+    }
+
+    /// The sentences the bash `status_words` of v0.14.4 names in an ADR, by its line and the
+    /// first other ADR it cites, as the bash printed them for the same text: the header above the
+    /// first `## ` is skipped; a heading, a table row, a blank line, a line of `\r` alone, and
+    /// fenced code end a run; a list item starts one; a sentence ends after `.`, `!`, or `?` and
+    /// any closing `)`, `"`, or `'`; a code span and a link target are not read, an unclosed one
+    /// is; the own identifier and a word that holds `accepted` inside it do not count.
+    #[test]
+    fn a_status_word_in_a_sentence_citing_another_adr_is_named_as_the_bash_names_it() {
+        let text = "# SEC:own-rule: x\n\nThis header line cites OPS:a-rule, which is accepted.\n\n\
+                    ## Context\n\nOPS:b-rule is accepted! Fine here. OPS:c-rule (is \"proposed\".)\n\
+                    Next sentence.\n# heading cites OPS:d-rule proposed\n\
+                    | table OPS:e-rule accepted |\nRun of OPS:f-rule\n12. a list item proposed\n\
+                    and `OPS:g-rule accepted` is code. See [x](OPS:h-rule.md) accepted?\n\
+                    An unclosed `OPS:i-rule accepted.\nLink ](OPS:j-rule accepted.\r\n\r\n\
+                    OPS:k-rule\r\nis accepted.\r\nSEC:own-rule is accepted. unaccepted OPS:l-rule.\n\
+                    ```\nOPS:m-rule accepted.\n```\nOPS:n-rule-accepted proposed.\n"
+            .replace("OPS:", "OPS-")
+            .replace("SEC:", "SEC-");
+        let categories: Vec<String> = ["NUC", "SEC", "OPS", "API"].map(String::from).to_vec();
+        let found = sentences_naming_status(
+            text.as_bytes(),
+            &crate::testing::cat_id("SEC", "own-rule"),
+            &categories,
+        );
+        let want: Vec<(usize, String)> = [
+            (7, "b-rule"),
+            (7, "c-rule"),
+            (14, "i-rule"),
+            (15, "j-rule"),
+            (17, "k-rule"),
+            (23, "n-rule-accepted"),
+        ]
+        .into_iter()
+        .map(|(line, slug)| (line, crate::testing::cat_id("OPS", slug)))
+        .collect();
+        assert_eq!(found, want);
+    }
+
+    /// The status sentences fail at v0.14.4, and on a tree that says `unreleased`; a tree of
+    /// v0.14.2 gets none, as its bash has no such check.
+    #[test]
+    fn a_status_word_fails_from_v0_14_4_and_not_before() {
+        use crate::config::Version;
+        use crate::testing::cat_id;
+        let (own, other) = (cat_id("SEC", "own-rule"), cat_id("SEC", "other-rule"));
+        let mut inputs = Inputs::default();
+        for (id, status, body) in [
+            (
+                &own,
+                "🟡 proposed",
+                format!("## Context\n\nIt follows {other}, which is accepted.\n"),
+            ),
+            (&other, "🟢 accepted", String::new()),
+        ] {
+            let text = format!("# {id}: x\n\n- **Status:** {status}\n\n{body}");
+            inputs
+                .adr
+                .insert(format!("{id}.md"), text.clone().into_bytes());
+            inputs
+                .text_files
+                .insert(format!("docs/adr/{id}.md"), text.into_bytes());
+        }
+        let mut status = |release: Option<Version>| {
+            inputs.release = release;
+            check(&inputs)
+                .into_iter()
+                .map(|f| (f.reason, f.file, f.line))
+                .collect::<Vec<_>>()
+        };
+        let finding = vec![("status", format!("docs/adr/{own}.md"), Some(7))];
+        assert_eq!(status(None), finding);
+        assert_eq!(status(Some(STATUS_WORDS)), finding);
+        assert!(status(Some(EARLIEST)).is_empty());
     }
 }

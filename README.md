@@ -248,7 +248,7 @@ run.
   a `run` line, an `--only` label that no check or two checks carry, or one while `nuc.toml` cannot
   be read, which hides the labels it declares, or a job count that is no number from 1 up; each
   before any check runs. A list it cannot read, in a tree whose README names a template release
-  newer than any this `nuc` knows, after v0.14.2, names that release and where to update `nuc`, and
+  newer than any this `nuc` knows, after v0.14.4, names that release and where to update `nuc`, and
   so does the refusal of such a tree without a runner. Where `nuc.toml` cannot be read otherwise,
   one check under the label `The checks nuc.toml declares` fails in place of the checks it declares.
   It runs as many
@@ -321,8 +321,9 @@ run.
   repository as they do
   ([API-branch-commands-keep-remote-hooks](docs/adr/API-branch-commands-keep-remote-hooks.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
-  fixup or a merge commit `origin/main` lacks, rebases the branch onto `origin/main`, and names the
-  push and the step that marks the pull request ready. `drop` ports
+  fixup or a merge commit `origin/main` lacks, and from v0.14.4 one whose head is no hand-off
+  commit with a Measures line in form, rebases the branch onto `origin/main`, from v0.14.4 on git's
+  merge backend, and names the push and the step that marks the pull request ready. `drop` ports
   `scripts/drop-merged-branch.sh`: it fetches `origin`, refuses unless `origin/main` has the
   branch's head, switches to `main`, fast-forwards it to `origin/main`, deletes the branch, and
   names the deletion of the remote's. `claim` ports the work-tickets skill's `claim.sh`: it claims
@@ -382,10 +383,11 @@ run.
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template release v0.14.2, the newest it knows, and checks a tree that names a
-later one, or `unreleased`, as v0.14.2; it refuses a tree of an earlier one
-([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)). `nuc gate` and `nuc sense
-rule-load` compare the scripts of a later release with those of v0.14.2 as well
+`nuc` decides the template releases v0.14.2 and v0.14.4, the newest it knows. It checks a tree
+of v0.14.3 as v0.14.2, and one that names a later release, or `unreleased`, as v0.14.4; it refuses
+a tree of an earlier one ([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)). `nuc
+gate` and `nuc sense rule-load` compare the scripts of a later release with those of v0.14.4 as
+well
 ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
 [API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
@@ -465,7 +467,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.14.3 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.14.4 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

@@ -78,9 +78,10 @@ golden path and the test pattern an agent copies from are named here.
   rules of the area `traceability` share one reading of the criteria of the specification and of the
   identifiers the `Verifies:` markers cite in `src/traceability.rs`, beside `src/adr.rs`, so that no
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
-  through `src/glob.rs`. Every rule checks each release `nuc` decides alike and reads no
-  release, since no check has changed after v0.14.2, the earliest release `nuc` decides
-  (API-releases-nuc-knows). A later release at which a check changes is a constant beside
+  through `src/glob.rs`. A rule whose check has not changed after v0.14.2, the earliest release
+  `nuc` decides, checks each release alike and reads none (API-releases-nuc-knows). At v0.14.4
+  `docs/adr-refs` and `traceability/citations` changed, and read the release. A later release at
+  which a check changes is a constant beside
   `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
   checks as that release does, and its row in `tests/parity/releases.tsv` names the release. The
   three rules the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and

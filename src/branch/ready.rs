@@ -1,11 +1,22 @@
 //! `nuc branch ready`: prepares a branch for its pull request into `main`, as the template's
 //! `scripts/ready-for-main.sh` does. It fetches `origin`, refuses a branch that carries a fixup or
-//! a merge commit `origin/main` lacks, rebases the branch onto `origin/main` unless it contains it
-//! already, and names the push and the step that marks the pull request ready on the host. The core
+//! a merge commit `origin/main` lacks, and from v0.14.4 one whose head is no hand-off commit with a
+//! Measures line in form, rebases the branch onto `origin/main` unless it contains it already, and
+//! names the push and the step that marks the pull request ready on the host. The core
 //! asks and acts through [`Repo`], which the shell answers with git, in the order the script asks
 //! (ARCH-branch-cores-act-through-shell).
 
 use super::{Command, ENVIRONMENT, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
+use crate::bash;
+use crate::config::Version;
+
+/// v0.14.4: the script refuses a branch whose head is no hand-off commit, or whose hand-off breaks
+/// the form of its Measures line, and rebases on git's merge backend whatever the clone sets.
+pub const HAND_OFF: Version = Version(0, 14, 4);
+
+/// The form of the Measures line, as the script names it in its refusals.
+const FORM: &str =
+    "- Measures: checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached";
 
 /// The label that opens each line the script prints.
 const LABEL: &str = "ready-for-main";
@@ -87,16 +98,24 @@ pub trait Repo {
     /// The step `git fetch -q origin`. A transport the repository's own configuration directs, or
     /// one nuc does not allow, is a refusal (SEC-git-transport-on-users-route).
     fn fetch(&mut self) -> Result<bool, Refusal>;
+    /// Whether `git log -1 --format='%(trailers:key=Reviewed-tree,valueonly)' HEAD` prints more
+    /// than line breaks.
+    fn reviewed(&mut self) -> Result<bool, Refusal>;
+    /// Whether `git diff --quiet HEAD~1 HEAD` exits 0: the head commit changes nothing.
+    fn empty_head(&mut self) -> Result<bool, Refusal>;
+    /// The message of the head commit, `git log -1 --format=%B HEAD`.
+    fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
     /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
-    /// attributes read from `onto`, no filter driver run, and no directory rename followed.
-    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal>;
+    /// attributes read from `onto`, no filter driver run, and no directory rename followed; on
+    /// git's merge backend where `merge_backend` says so, whatever the clone sets.
+    fn rebase(&mut self, onto: &str, merge_backend: bool) -> Result<bool, Refusal>;
 }
 
-/// The run, as the script takes it: the lines it prints and how it ends, a refusal of `nuc`'s own
-/// before the step it guards among the ends.
-pub fn run(repo: &mut impl Repo) -> Outcome {
+/// The run, as the script of `release` takes it: the lines it prints and how it ends, a refusal of
+/// `nuc`'s own before the step it guards among the ends.
+pub fn run(repo: &mut impl Repo, release: Version) -> Outcome {
     let mut lines = Vec::new();
-    let end = steps(repo, &mut lines).unwrap_or_else(End::NotDecided);
+    let end = steps(repo, &mut lines, release).unwrap_or_else(End::NotDecided);
     Outcome { lines, end }
 }
 
@@ -121,7 +140,7 @@ fn listed(headline: String, commits: &[String]) -> End {
 }
 
 /// The steps of the run, the lines they print pushed onto `lines`.
-fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> {
+fn steps(repo: &mut impl Repo, lines: &mut Vec<String>, release: Version) -> Result<End, Refusal> {
     let refused = |message: &str| Ok(End::Refused(message.to_owned()));
     // A stopped rebase detaches HEAD, so it is named before the detached HEAD.
     if repo.rebasing()? {
@@ -181,13 +200,21 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
         return Ok(end);
     }
 
-    // 2. The remote's main, taken up.
+    // 2. From v0.14.4, the hand-off at the head, and its Measures line in the form the sensor
+    // reads.
+    let hand_off = release >= HAND_OFF;
+    if hand_off && let Some(end) = unhanded(repo)? {
+        return Ok(end);
+    }
+
+    // 3. The remote's main, taken up; from v0.14.4 on the merge backend, which keeps the empty
+    // hand-off commit where the apply backend stops at it.
     let mut review = "";
     if repo.is_ancestor("origin/main", "HEAD")? {
         lines.push(format!("{LABEL}: {branch} already contains origin/main."));
     } else {
         guard(repo)?;
-        if !repo.rebase("origin/main")? {
+        if !repo.rebase("origin/main", hand_off)? {
             return refused(
                 "the rebase onto origin/main stopped; resolve, git add, and git rebase --continue, \
                  or git rebase --abort, then run this again",
@@ -279,6 +306,90 @@ fn unfolded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
         )));
     }
     Ok(None)
+}
+
+/// The refusal of a branch whose head is no hand-off commit, a commit with a `Reviewed-tree:`
+/// trailer and an empty diff, or whose hand-off does not carry one Measures line in the form of
+/// review/handoff.md with fewer repeats than rounds, or none; none where the hand-off is in form.
+fn unhanded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
+    let refused = |message: String| Ok(Some(End::Refused(message)));
+    if !repo.reviewed()? || !repo.empty_head()? {
+        return refused(
+            "the head of the branch is no hand-off commit; append it as review/after-review.md \
+             says (NUC-main-only-via-pr §8)"
+                .to_owned(),
+        );
+    }
+    let message = repo.head_message()?;
+    let measures = measures_lines(&message);
+    if measures.len() != 1 {
+        return refused(format!(
+            "the hand-off carries {} Measures: lines, not one: '{FORM}' (review/handoff.md; \
+             NUC-main-only-via-pr §8)",
+            measures.len()
+        ));
+    }
+    let line = measures[0];
+    let Some((rounds, repeats)) = in_form(line.strip_suffix(b"\r").unwrap_or(line)) else {
+        return refused(format!(
+            "the hand-off's '{}' breaks the form '{FORM}', or 'tokens -' (review/handoff.md; \
+             NUC-main-only-via-pr §8)",
+            String::from_utf8_lossy(line)
+        ));
+    };
+    let (n_repeats, n_rounds) = (bash::decimal(repeats), bash::decimal(rounds));
+    if n_repeats != 0 && n_repeats >= n_rounds {
+        return refused(format!(
+            "the hand-off names {} repeats of {} rounds of review; the first round is no repeat \
+             (review/after-review.md)",
+            String::from_utf8_lossy(repeats),
+            String::from_utf8_lossy(rounds)
+        ));
+    }
+    Ok(None)
+}
+
+/// The lines of the message that `grep -E '^[-*+][[:space:]]+Measures:'` prints: a list mark, one
+/// blank or more, and `Measures:`.
+fn measures_lines(message: &[u8]) -> Vec<&[u8]> {
+    crate::bash::awk_lines(message)
+        .into_iter()
+        .filter(|line| {
+            let Some((mark, rest)) = line.split_first() else {
+                return false;
+            };
+            let blanks = rest
+                .iter()
+                .take_while(|&&b| crate::bash::is_space(b))
+                .count();
+            matches!(mark, b'-' | b'*' | b'+')
+                && blanks > 0
+                && rest[blanks..].starts_with(b"Measures:")
+        })
+        .collect()
+}
+
+/// The rounds and the repeats of a Measures line in the form the script's pattern matches:
+/// `- Measures: checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached`, or
+/// `tokens -`, each `<n>` one digit or more; none where the line breaks it.
+fn in_form(line: &[u8]) -> Option<(&[u8], &[u8])> {
+    let rest = line.strip_prefix(b"- Measures: checks ")?;
+    let rest = rest[number(rest)?..].strip_prefix(b" s | review rounds ")?;
+    let (rounds, rest) = rest.split_at(number(rest)?);
+    let rest = rest.strip_prefix(b" | repeats ")?;
+    let (repeats, rest) = rest.split_at(number(rest)?);
+    let rest = rest.strip_prefix(b" | tokens ")?;
+    if rest == b"-" {
+        return Some((rounds, repeats));
+    }
+    let rest = rest[number(rest)?..].strip_prefix(b" + ")?;
+    (&rest[number(rest)?..] == b" cached").then_some((rounds, repeats))
+}
+
+/// The length of the run of ASCII digits the text starts with, none where it starts with none.
+fn number(text: &[u8]) -> Option<usize> {
+    let n = text.iter().take_while(|b| b.is_ascii_digit()).count();
+    (n > 0).then_some(n)
 }
 
 /// A refusal of the subcommand for the reason.
