@@ -3451,17 +3451,36 @@ fn through_the_shims(fixture: &Fixture) -> [Output; 3] {
 }
 
 /// Without a runner, on a tree with a `nuc.toml` that turns the rules on, a commit, a merge, and a
-/// push run their checks where the README names no release `nuc` knows to ship a runner. `nuc gate`
-/// has no list there, so the shims refuse red. Where it names the newest release `nuc` knows or an
-/// earlier one, where `nuc.toml` is missing, and where it turns the rules off, each passes.
+/// push run their checks where the README names no release `nuc` knows to ship a runner. Where it
+/// names v0.15.0, a release after it, or `unreleased`, `nuc gate` runs the list `nuc` carries for
+/// v0.15.0. Where it names no release, `nuc gate` has no list, so the shims refuse red. Where it
+/// names the newest release `nuc` knows to ship a runner or an earlier one, where `nuc.toml` is
+/// missing, and where it turns the rules off, each passes.
 /// Verifies: API-hook-checks-without-runner, G-2, Q-1
 #[test]
 fn without_a_runner_a_hook_checks_where_no_known_release_ships_one() {
     let newest = format!("v{}", nuc::placement::newest());
+    let carried = nuc::catalogue::TEMPLATE
+        .lines()
+        .map(|(release, ..)| release);
+    let runner = format!("v{}", carried.max().expect("nuc carries blobs"));
     let named = |release: &str| Some(carrying(release));
     for (case, readme) in [
+        ("listed", named(&newest)),
         ("newer", named("v99.0.0")),
         ("unreleased", named("unreleased")),
+    ] {
+        let name = format!("hooks-runnerless-{case}");
+        let fixture = runnerless(&name, readme.as_deref(), Some(CHECKS_ON));
+        assert_eq!(docs_answers(&fixture), (Some(4), Some(3)), "{case}");
+        let fixture = runnerless(&format!("{name}-shims"), readme.as_deref(), Some(CHECKS_ON));
+        for output in through_the_shims(&fixture) {
+            let said = both(&output);
+            assert!(said.contains("Documentation consistency"), "{case}: {said}");
+            assert!(!said.contains("scripts/check-all.sh"), "{case}: {said}");
+        }
+    }
+    for (case, readme) in [
         ("no-line", Some("# X\n".to_owned())),
         ("no-tag", named("none")),
         ("no-readme", None),
@@ -3486,7 +3505,7 @@ fn without_a_runner_a_hook_checks_where_no_known_release_ships_one() {
     }
     let rules_off = "minimum = \"0.0.0\"\nrules = [\"hook/commit-on-main\"]\n";
     for (case, readme, toml) in [
-        ("newest", named(&newest), Some(CHECKS_ON)),
+        ("newest", named(&runner), Some(CHECKS_ON)),
         ("before", named("v0.13.2"), Some(CHECKS_ON)),
         ("no-toml", named("v99.0.0"), None),
         ("rules-off", named("v99.0.0"), Some(rules_off)),

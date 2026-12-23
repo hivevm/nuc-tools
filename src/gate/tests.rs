@@ -200,6 +200,13 @@ fn docs_on() -> Vec<String> {
 
 const NEWEST: Placed = Placed::At(EARLIEST);
 
+/// The releases `nuc` knows that ship a runner: each but those it carries a list for.
+fn runner_releases() -> Vec<Version> {
+    let listed = |known: &Version| lists::LISTS.iter().any(|list| list.release == *known);
+    let known = crate::placement::KNOWN.iter().copied();
+    known.filter(|known| !listed(known)).collect()
+}
+
 /// The template's blob of every ported script at `release`, and of each library it sources,
 /// as a tree that carries each unchanged; none for a script that release lacks.
 fn kept(release: Version) -> Blobs {
@@ -1398,7 +1405,8 @@ fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
         assert!(
             matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
                 "scripts/sensor-plain-rules.sh is not the template's script of release v{}, \
-                 by its blob",
+                 the one nuc compares a tree of v{} at, by its blob",
+                TEMPLATE.compared(newest()).expect("a carried release"),
                 newest()
             )),
             "{placed:?}: {:?}",
@@ -1493,7 +1501,7 @@ fn the_blob_of_the_host_library_stands_once() {
             .iter()
             .map(|(release, _)| *release)
             .collect::<Vec<_>>(),
-        crate::placement::KNOWN
+        runner_releases()
     );
     for (release, blob) in hosts {
         assert_eq!(TEMPLATE.blob(release, library), Some(blob), "v{release}");

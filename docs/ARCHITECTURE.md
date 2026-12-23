@@ -392,9 +392,11 @@ golden path and the test pattern an agent copies from are named here.
   and neither is a tree without a runner whose README names no release `nuc` can place, `unreleased`
   excepted. An entry of such a list is a label and a port of the table, `List::plan` plans each
   in-process, and an entry of rules names those `nuc.toml` leaves off. `lists::LISTS`, what the
-  binary carries, is empty until a template release ships without a runner; its unit tests in
-  `src/gate/lists/tests.rs` hold a fixture list to the template's runner of v0.14.3
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). The lists are a constant
+  binary carries, holds the list of v0.15.0, the first release without `scripts/`; its unit tests
+  in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit the parity
+  corpus pins ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md),
+  [TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)).
+  The lists are a constant
   of the core, and no variable or option hands the gate one, since a caller could then choose what
   the gate runs. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
@@ -677,7 +679,7 @@ golden path and the test pattern an agent copies from are named here.
   writes a template's script of a release, and each library it sources, from this repository's
   `scripts/`, from a copy under `tests/gate/` whose blob `nuc` carries, or from one under
   `tests/runners/`, and the template's runner of v0.13.2 with the libraries it sources from the
-  copies under `tests/runners/`, each held to its blob, as is the runner of v0.14.3 beside them. A
+  copies under `tests/runners/`, each held to its blob, as is the last runner beside them. A
   copy holds a mark in place of each citation of an ADR this repository's record lacks or
   superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`

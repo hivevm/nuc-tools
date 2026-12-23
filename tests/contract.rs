@@ -6,7 +6,9 @@
 
 mod support;
 
-use support::gate::{copy_name, docs_rules, gate_fixture, stub, table_rules, template_script};
+use support::gate::{
+    copy_name, docs_rules, gate_fixture, newest_runner, stub, table_rules, template_script,
+};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
 
@@ -1100,7 +1102,7 @@ fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
              template's library of release v{}, the one nuc compares a tree of v99.0.0 at, by \
              its blob",
-            nuc::placement::newest()
+            newest_runner()
         )),
         "{shown}"
     );
@@ -7205,7 +7207,21 @@ fn gate_release(release: &str) -> nuc::config::Version {
     release
         .strip_prefix('v')
         .and_then(nuc::config::Version::parse)
-        .unwrap_or_else(nuc::placement::newest)
+        .unwrap_or_else(newest_runner)
+}
+
+/// A release `nuc` does not know, after the newest that ships a runner and before the first it
+/// carries a list for: a tree of it with a runner is compared at the newest that ships one.
+fn between() -> String {
+    let after = newest_runner();
+    let between = nuc::config::Version(after.0, after.1, after.2 + 1);
+    let first_list = nuc::gate::lists::LISTS
+        .iter()
+        .map(|list| list.release)
+        .min();
+    assert!(first_list.is_none_or(|first| between < first));
+    assert!(!nuc::placement::KNOWN.contains(&between));
+    format!("v{between}")
 }
 
 /// The copies under `tests/gate/` are each a blob `nuc` carries for its script or library, its
@@ -7535,20 +7551,38 @@ fn gate_without_a_runner_or_with_an_unreadable_run_line_is_not_decided() {
     assert_eq!(ran(&fixture), Vec::<String>::new());
 }
 
-/// Without a runner, `nuc gate` names the release the README carries, or that it names none: the
-/// binary carries no list yet, so none of them is decided, `unreleased` and a release newer than
-/// any `nuc` knows among them. A runner that is a directory is not decided either.
+/// Without a runner, `nuc gate` names the release the README carries, or that it names none, where
+/// that release ships a runner: none of them is decided. A tree of v0.15.0, of a release past it,
+/// or of `unreleased` takes the list `nuc` carries for v0.15.0 and runs each of its entries. A
+/// runner that is a directory is not decided either.
 /// Verifies: API-gate-runs-runner-lists, Q-1
 #[test]
 fn gate_without_a_runner_names_the_release_of_the_tree() {
     let fixture = gate_fixture("gate-no-runner", "");
     let runner = fixture.root().join("scripts/check-all.sh");
     std::fs::remove_file(&runner).expect("the runner is removed");
+    for release in ["v0.15.0", "v99.0.0", "unreleased"] {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {release}\n"),
+        );
+        let output = gate(&fixture, false, &[]);
+        let err = stderr(&output);
+        assert!(
+            !err.contains("nuc: scripts/check-all.sh"),
+            "{release}: {err}"
+        );
+        for entry in nuc::gate::lists::LISTS[0].entries {
+            assert!(
+                err.contains(entry.label),
+                "{release}: {}: {err}",
+                entry.label
+            );
+        }
+    }
     for (release, named) in [
         ("v0.14.3", "names template release v0.14.3"),
         ("v0.13.2", "names template release v0.13.2"),
-        ("v99.0.0", "update to a nuc that carries its list"),
-        ("unreleased", "names 'unreleased', which nuc reads as v"),
         ("none", "names no template release"),
     ] {
         fixture.write(
@@ -7738,7 +7772,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
     let mut in_process = Vec::new();
     let mut skipped = Vec::new();
     for (script, port) in nuc::gate::PORTED {
-        if !ports_at(*port, nuc::placement::newest()) || script.starts_with("scripts/host/") {
+        if !ports_at(*port, newest_runner()) || script.starts_with("scripts/host/") {
             continue;
         }
         let name = script
@@ -7776,7 +7810,7 @@ fn gate_runs_every_ported_script_in_process_and_leaves_each_self_test_to_ci() {
         ));
     }
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let newest = format!("v{}", nuc::placement::newest());
+    let newest = format!("v{}", newest_runner());
     let fixture = gate_tree("gate-every", &newest, &every_mapped_rule(), &lines);
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
@@ -7987,7 +8021,7 @@ fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
         }
         std::fs::remove_file(fixture.root().join("README.md")).expect("removed");
         // Without a README, the tree's scripts compare with the newest release's.
-        template_script(&fixture, script, nuc::placement::newest());
+        template_script(&fixture, script, newest_runner());
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         if line.contains("check-traceability") {
@@ -8006,24 +8040,25 @@ fn gate_on_a_tree_of_v0_14_1_runs_neither_a_check_nor_a_sensor_in_process() {
     }
 }
 
-/// On a tree of a release newer than any `nuc` knows, a check and a sensor whose scripts are the
-/// newest known release's run in-process, and their self-tests are left to CI. Where the script or
-/// a library of it differs, it runs as bash with its self-test.
+/// On a tree of a release `nuc` does not know, after the newest that ships a runner, a check and a
+/// sensor whose scripts are that release's run in-process, and their self-tests are left to CI.
+/// Where the script or a library of it differs, it runs as bash with its self-test.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
-fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
+fn gate_compares_a_tree_of_an_unknown_release_at_the_latest_before_it() {
+    let between = between();
     for name in ["check-traceability", "sensor-backlog"] {
         let script = format!("scripts/{name}.sh");
         let fixture = gate_tree(
             "gate-newer-same",
-            "v99.0.0",
+            &between,
             &table_rules("scripts/check-traceability.sh"),
             &[
                 &format!("run \"Self-test\" scripts/test-{name}.sh"),
                 &format!("run \"Ported\" {script}"),
             ],
         );
-        assert!(template_script(&fixture, &script, nuc::placement::newest()));
+        assert!(template_script(&fixture, &script, newest_runner()));
         let output = gate(&fixture, false, &[]);
         let err = untimed(&stderr(&output));
         assert!(!err.contains("runs as bash"), "{name}: {err}");
@@ -8039,16 +8074,16 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
                 "scripts/lib/root.sh".to_owned(),
                 format!(
                     "scripts/lib/root.sh, which {script} sources or runs, is not the template's \
-                     library of release v{}, the one nuc compares a tree of v99.0.0 at, by its blob",
-                    nuc::placement::newest()
+                     library of release v{}, the one nuc compares a tree of {between} at, by its blob",
+                    newest_runner()
                 ),
             ),
             (
                 script.clone(),
                 format!(
                     "{script} is not the template's script of release v{}, the one nuc compares a tree \
-                     of v99.0.0 at, by its blob",
-                    nuc::placement::newest()
+                     of {between} at, by its blob",
+                    newest_runner()
                 ),
             ),
         ] {
@@ -8067,13 +8102,12 @@ fn gate_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
 }
 
 /// One tree of a release newer than any `nuc` knows, through each lookup by release, against the
-/// same tree at the newest. `nuc check` reports alike and decides, and `nuc gate` runs the ported
-/// documentation check in-process alike: both compare the tree at the newest release. Without a
-/// runner, `nuc hook pre-commit` answers its check on the newer tree, since no release `nuc` knows
-/// is known to ship one there, and passes the tree at the newest, whose release ships one; `nuc
-/// gate` then reads the newer tree as the newest release, whose runner is missing. `nuc check`
-/// names no release in its findings, so the equality with the tree at the newest decides for it.
-/// The sensor rule-load has a test of its own, on a tree of its own.
+/// same tree at the newest, v0.15.0, which ships no runner. `nuc check` reports alike and decides.
+/// With a runner, `nuc gate` refuses both alike, since the release they are read as ships none.
+/// Without it, `nuc hook pre-commit` answers its check on both, and `nuc gate` runs the list `nuc`
+/// carries for v0.15.0 on both alike. `nuc check` names no release in its findings, so the
+/// equality with the tree at the newest decides for it. The sensor rule-load has a test of its
+/// own, on a tree of its own.
 /// Verifies: API-releases-nuc-knows, API-gate-runs-runner-lists
 /// Verifies: API-hook-checks-without-runner
 #[test]
@@ -8103,31 +8137,47 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     assert_eq!(decided, Some(1), "{findings}");
     assert!(findings.contains("docs/broken.md"), "{findings}");
     assert_eq!((decided, findings), check(&at_newest));
+    // Each tree has commits of its own, which the sensors name by their short hash.
+    let unhashed = |text: &str| {
+        let words = text.split_inclusive(|c: char| !c.is_ascii_alphanumeric());
+        let hash = |word: &str| {
+            let word = word.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
+            word.len() == 7 && word.bytes().all(|b| b.is_ascii_hexdigit())
+        };
+        let masked = words.map(|word| {
+            if hash(word) {
+                word.replacen(&word[..7], "<sha>", 1)
+            } else {
+                word.to_owned()
+            }
+        });
+        masked.collect::<String>()
+    };
     let gated = |fixture: &Fixture| {
         let output = gate(fixture, false, &[]);
-        (code(&output), untimed(&stderr(&output)))
+        let err = untimed(&stderr(&output)).replace("v99.0.0, which nuc reads as ", "");
+        (code(&output), unhashed(&err))
     };
-    let (failed, err) = gated(&newer);
-    assert_eq!(failed, Some(1), "{err}");
+    let (refused, err) = gated(&newer);
+    assert_eq!(refused, Some(2), "{err}");
     assert!(
-        err.contains("==> Documentation consistency") && err.contains("\nnuc check: "),
+        err.contains(&format!(
+            "names template release {newest}, a release that ships none"
+        )),
         "{err}"
     );
-    assert!(!err.contains("runs as bash"), "{err}");
-    assert_eq!((failed, err), gated(&at_newest));
+    assert_eq!((refused, err), gated(&at_newest));
     for fixture in [&newer, &at_newest] {
         std::fs::remove_file(fixture.root().join("scripts/check-all.sh")).expect("the runner goes");
+        fixture.commit("no runner");
     }
     let answer = |fixture: &Fixture| code(&fixture.nuc(&["hook", "pre-commit"]));
     assert_eq!(answer(&newer), Some(4));
-    assert_eq!(answer(&at_newest), Some(0));
-    let output = gate(&newer, false, &[]);
-    let err = stderr(&output);
-    assert_eq!(code(&output), Some(2), "{err}");
-    assert!(
-        err.contains(&format!("which nuc reads as {newest}")),
-        "{err}"
-    );
+    assert_eq!(answer(&at_newest), Some(4));
+    let (listed, err) = gated(&newer);
+    assert!(err.contains("==> Documentation consistency"), "{err}");
+    assert!(err.contains("Script modes"), "{err}");
+    assert_eq!((listed, err), gated(&at_newest));
 }
 
 /// A script with one mapped rule turned off runs as bash, whichever check it is, and its self-test
@@ -10013,25 +10063,14 @@ fn gate_only_does_not_decide_a_label_no_check_or_two_checks_carry() {
 const V013_LINE: &str =
     "run \"Tests-kept sensor\" scripts/sensor-tests-kept.sh \"${range_other[@]}\"";
 
-/// What `nuc gate` adds to its refusal of a list it cannot read where the README names `release`,
-/// newer than any `nuc` knows: the release, and how to get a `nuc` that may read the list.
-fn newer_hint(release: &str) -> String {
-    format!(
-        "README.md names template release {release}, newer than v{}, the newest this nuc knows; a \
-         newer nuc may read its runner: {}",
-        nuc::placement::newest(),
-        nuc::config::INSTALL
-    )
-}
-
-/// A runner whose list `nuc gate` cannot read, in a tree whose README names a release newer than
-/// any `nuc` knows, is not decided, and the refusal names the release and how to update `nuc`:
-/// the full run of a merge's shim, and the documentation check the commit's shim runs, since
-/// `nuc hook pre-commit` counts such a list as carrying its label. Nothing runs.
+/// A runner in a tree whose README names a release newer than any `nuc` knows is not decided
+/// before its list is read, since `nuc` reads that release as v0.15.0, which ships none; the
+/// refusal names no newer `nuc`, which would refuse it the same: the full run of a merge's shim,
+/// and the documentation check the commit's shim runs. Nothing runs.
 /// Verifies: API-gate-runs-runner-lists, API-command-line-and-exits
 /// Verifies: API-releases-nuc-knows
 #[test]
-fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
+fn gate_refuses_the_runner_of_a_newer_release_before_it_reads_it() {
     let fixture = gate_tree(
         "gate-newer-release",
         "v99.0.0",
@@ -10045,10 +10084,10 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
     let output = fixture.nuc(&["hook", "pre-commit"]);
     assert_eq!(code(&output), Some(4), "{}", stderr(&output));
     let refusal = format!(
-        "nuc: scripts/check-all.sh:3: cannot read '{V013_LINE}' as 'run \"<label>\" <script> \
-         [<argument>...]' with plain words or a range array alone, as the bash would run it — not \
-         decided; {}\n",
-        newer_hint("v99.0.0")
+        "nuc: scripts/check-all.sh: README.md names template release v99.0.0, which nuc reads as \
+         v{}, a release that ships none, and nuc gate drops no check of a runner unseen; declare \
+         the checks of the project's own in nuc.toml and remove it — not decided\n",
+        nuc::placement::newest()
     );
     for args in [
         &["--only", "Documentation consistency", "--verbose"][..],
@@ -10068,7 +10107,7 @@ fn gate_names_a_newer_nuc_where_a_newer_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
-    let newest = format!("v{}", nuc::placement::newest());
+    let newest = format!("v{}", newest_runner());
     for release in [newest.as_str(), "unreleased", "README.md a directory"] {
         let fixture = gate_tree(
             &format!("gate-known-release-{}", release.replace(' ', "-")),
@@ -10102,7 +10141,7 @@ fn gate_names_no_newer_nuc_where_a_known_release_s_list_cannot_be_read() {
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn gate_places_a_readme_it_cannot_read_at_the_newest_release() {
-    let newest = format!("v{}", nuc::placement::newest());
+    let newest = format!("v{}", newest_runner());
     let fixture = gate_tree(
         "gate-readme-unreadable",
         &newest,
@@ -10776,9 +10815,14 @@ fn gate_runs_the_fixups_check_as_bash_with_its_self_test_where_it_does_not_pass_
             let err = stderr(&output);
             assert_eq!(code(&output), Some(1), "{release}{argument}: {err}");
             // With `main`, the argument is the first reason, as for the template's script.
-            // A tree of v0.14.2 is compared at it, one of `unreleased` at the newest release.
+            // A tree of v0.14.2 is compared at it. One of `unreleased` is placed at the newest
+            // release, and compared at the newest that ships a runner.
             let at = if release == "unreleased" {
-                nuc::placement::newest().to_string()
+                format!(
+                    "{}, the one nuc compares a tree of v{} at",
+                    newest_runner(),
+                    nuc::placement::newest()
+                )
             } else {
                 release.trim_start_matches('v').to_owned()
             };

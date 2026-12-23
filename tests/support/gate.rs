@@ -20,6 +20,15 @@ pub fn docs_rules() -> Vec<&'static str> {
     table_rules("scripts/check-docs.sh")
 }
 
+/// The newest release whose blobs `nuc` carries: the newest that ships a runner, which a tree of
+/// `nuc gate` with the template's scripts names.
+pub fn newest_runner() -> nuc::config::Version {
+    let carried = nuc::catalogue::TEMPLATE
+        .lines()
+        .map(|(release, ..)| release);
+    carried.max().expect("nuc carries blobs")
+}
+
 /// A tree of the newest release of the blob list every `docs/` rule passes, whose runner lists the
 /// documentation check, the template's script of that release, and its self-test, a stub that would
 /// write the canary `canary-<script>` at the root if it ran and that names the check's table of
@@ -60,7 +69,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             "README.md",
             &format!(
                 "# Fixture\n\n## Template\n\n- **Template release:** v{}\n",
-                nuc::placement::newest()
+                newest_runner()
             ),
         )
         .write(
@@ -98,7 +107,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
             ),
         )
         ;
-    template_script(&fixture, "scripts/check-docs.sh", nuc::placement::newest());
+    template_script(&fixture, "scripts/check-docs.sh", newest_runner());
     stub(&fixture, "test-check-docs");
     // The table `docs/check-tables` asks of a check with rule keys, named by its self-test.
     let test = fixture.root().join("scripts/test-check-docs.sh");
@@ -225,12 +234,13 @@ pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
     ),
 ];
 
-/// The template's runner of v0.14.3, the last whose list is known, in the form of [`RUNNER_FILES`]:
-/// the unit tests of the lists `nuc gate` carries cut theirs from it.
+/// The last runner of the template, in the form of [`RUNNER_FILES`]: the one of its `main` at the
+/// commit the parity corpus pins for v0.15.0, the first release without `scripts/`. The list
+/// `nuc gate` carries for that release is cut from it (TEST-parity-corpus-pins-last-runner).
 pub const LAST_RUNNER: (&str, &str, &str) = (
-    "check-all.v0-14-3",
+    "check-all.v0-15-0",
     "scripts/check-all.sh",
-    "93e1ea59c36ff55be3fa62c6824a3edd3b0bd699",
+    "06868dbba875272994fc1ab06bca5d7869d36583",
 );
 
 /// What a copy of another record's file under `tests/gate/`, `tests/runners/`, or `tests/shims/`

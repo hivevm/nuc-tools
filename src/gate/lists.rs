@@ -4,7 +4,7 @@
 //! bash. The lists are a parameter of each function here; the binary hands over [`LISTS`] alone,
 //! and no option or variable names another, since a caller could then choose what the gate runs.
 
-use super::{Check, How, Labelled, NO_PULL_REQUEST, Port, Verdict, judged};
+use super::{Check, How, Labelled, NO_PULL_REQUEST, Port, Verdict, judged, port_of};
 use crate::catalogue::Catalogue;
 use crate::config::{self, Version};
 use crate::placement::Placed;
@@ -38,8 +38,89 @@ pub struct List<'a> {
     pub entries: &'a [Entry],
 }
 
-/// The lists this `nuc` carries: none yet, since each release it knows ships a runner.
-pub const LISTS: &[List<'static>] = &[];
+/// The lists this `nuc` carries, one for each release it knows that ships no runner.
+pub const LISTS: &[List<'static>] = &[List {
+    release: Version(0, 15, 0),
+    entries: V0_15_0,
+}];
+
+/// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
+pub const MODES: &str = "Script modes";
+
+/// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
+const fn entry(label: &'static str, script: &str) -> Entry {
+    Entry {
+        label,
+        port: port_of(script),
+        args: &[],
+        range: None,
+    }
+}
+
+/// The entry of `script` under `label` whose line ends in the range word `word`.
+const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
+    Entry {
+        range: Some(word),
+        ..entry(label, script)
+    }
+}
+
+/// The list of template release v0.15.0, the first that ships no `scripts/`: the checks of the
+/// last runner, the one of the template's `main` at the commit the parity corpus pins, each under
+/// that runner's label and in its order, and `shell/mode` in an entry of its own
+/// (API-gate-runs-runner-lists §13, TEST-parity-corpus-pins-last-runner).
+const V0_15_0: &[Entry] = &[
+    entry("Documentation consistency", "scripts/check-docs.sh"),
+    entry("Budget check", "scripts/check-budget.sh"),
+    entry("Boundary check", "scripts/check-boundary.sh"),
+    entry("Traceability", "scripts/check-traceability.sh"),
+    entry("Dev Container", "scripts/check-devcontainer.sh"),
+    ranged(
+        "Tests-kept sensor",
+        "scripts/sensor-tests-kept.sh",
+        Word::Base,
+    ),
+    ranged(
+        "Binding ADRs sensor",
+        "scripts/sensor-binding-adrs.sh",
+        Word::Base,
+    ),
+    Entry {
+        args: &["--require"],
+        ..ranged(
+            "Plain rules check",
+            "scripts/sensor-plain-rules.sh",
+            Word::Base,
+        )
+    },
+    ranged("Fixups check", "scripts/check-fixups.sh", Word::Fixups),
+    entry("Revision-due sensor", "scripts/sensor-revision-due.sh"),
+    entry("Plan frontier sensor", "scripts/sensor-plan-frontier.sh"),
+    entry("Backlog sensor", "scripts/sensor-backlog.sh"),
+    ranged(
+        "Review binding sensor",
+        "scripts/sensor-review-binding.sh",
+        Word::Review,
+    ),
+    entry("Work measures sensor", "scripts/sensor-work-measures.sh"),
+    entry("Release notes sensor", "scripts/sensor-release-notes.sh"),
+    entry("Rule load sensor", "scripts/sensor-rule-load.sh"),
+    entry("Hooks pin", "scripts/check-hooks.sh"),
+    Entry {
+        label: MODES,
+        port: Port::Rules(&["shell/mode"]),
+        args: &[],
+        range: None,
+    },
+    entry(
+        "github: check-github.sh",
+        "scripts/host/github/check-github.sh",
+    ),
+    entry(
+        "github: sensor-action-refs.sh",
+        "scripts/host/github/sensor-action-refs.sh",
+    ),
+];
 
 /// Where a run takes its list from.
 #[derive(Debug, PartialEq, Eq)]

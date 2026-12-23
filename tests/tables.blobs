@@ -1,15 +1,17 @@
 # The blob of each copy under tests/tables/ at the tag of the template release it was copied
 # from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-copied):
+# For a release without scripts/, the tag is the commit of its last runner, which
+# tests/parity/corpus.toml pins with the key last-runner.
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/, or
 # a host adapter's table as 'host/<host>/fixtures/<file>', its path under the template's scripts/,
 # whose copy is named by <file>.
 
-v0.14.5 a4b11e6c0abb5d4a52b226e6a9406972de0487ce check-docs-record.txt
-v0.14.5 1d738de349d0373c92bc348e68c926b05aca0f4d check-shell.txt
-v0.14.5 721ac6eb176aa89cfea0426624e96181d8c09a8c check-traceability.txt
-v0.14.5 e6299c8ebeecf91e29345a7cc2717f45044317ef check-devcontainer.txt
-v0.14.5 1c518381fe06a936396db2210c0d0cdbeefb73a5 plain-rules.txt
-v0.14.5 969abdd109929106f13a2fa358bd64c34c86754e check-hooks.txt
-v0.14.5 ee57ececcc3d86f3f6389d086d7873cf45b1ba1c check-budget.txt
-v0.14.5 d2b3ee6e99630e3988c7475a9eac7b170cc5fc19 check-boundary.txt
-v0.14.5 c0258e3840fa212ae3626e54beb2d4d1c405ab81 host/github/fixtures/check-github.txt
+v0.15.0 a4b11e6c0abb5d4a52b226e6a9406972de0487ce check-docs-record.txt
+v0.15.0 1d738de349d0373c92bc348e68c926b05aca0f4d check-shell.txt
+v0.15.0 721ac6eb176aa89cfea0426624e96181d8c09a8c check-traceability.txt
+v0.15.0 e6299c8ebeecf91e29345a7cc2717f45044317ef check-devcontainer.txt
+v0.15.0 1c518381fe06a936396db2210c0d0cdbeefb73a5 plain-rules.txt
+v0.15.0 969abdd109929106f13a2fa358bd64c34c86754e check-hooks.txt
+v0.15.0 ee57ececcc3d86f3f6389d086d7873cf45b1ba1c check-budget.txt
+v0.15.0 d2b3ee6e99630e3988c7475a9eac7b170cc5fc19 check-boundary.txt
+v0.15.0 fe42982602f3117b4133e2d34806aa99fdaeae24 host/github/fixtures/check-github.txt

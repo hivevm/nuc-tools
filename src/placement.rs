@@ -34,7 +34,12 @@ pub enum Placed {
 /// (API-releases-nuc-knows §1), and each later one whose blobs or list of checks `nuc` carries.
 /// Every other list of releases, in the source and in the data of the tests and the parity
 /// harness, is derived from it or held to it by a test.
-pub const KNOWN: &[Version] = &[Version(0, 14, 2), Version(0, 14, 4), Version(0, 14, 5)];
+pub const KNOWN: &[Version] = &[
+    Version(0, 14, 2),
+    Version(0, 14, 4),
+    Version(0, 14, 5),
+    Version(0, 15, 0),
+];
 
 /// The newest release `nuc` knows, the last of [`KNOWN`]: where a command places a tree of
 /// `unreleased`, and one whose README names no release it can place.

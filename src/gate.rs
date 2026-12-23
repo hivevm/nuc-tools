@@ -344,6 +344,34 @@ fn ported(script: &str) -> Option<Port> {
         .map(|(_, port)| *port)
 }
 
+/// How `nuc gate` ports `script`, for a constant: a script [`PORTED`] lacks fails the build.
+const fn port_of(script: &str) -> Port {
+    let mut at = 0;
+    while at < PORTED.len() {
+        if same(PORTED[at].0, script) {
+            return PORTED[at].1;
+        }
+        at += 1;
+    }
+    panic!("a script nuc gate does not port");
+}
+
+/// Whether two strings are the same, byte for byte, for a constant.
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut at = 0;
+    while at < a.len() {
+        if a[at] != b[at] {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}
+
 /// The rules of `table` named for a script of `release`, each by the release it reports from: those
 /// from that release or an earlier one, in the table's order. An ID no rule of `nuc` has stays
 /// named, so that `nuc.toml`, which turns no such rule on, sends the script to bash with the ID in
