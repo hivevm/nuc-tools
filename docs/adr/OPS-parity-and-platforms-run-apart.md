@@ -1,7 +1,7 @@
 # OPS-parity-and-platforms-run-apart: CI runs `scripts/check-all.sh` in the one job of `checks.yml`, and the parity shards and the platforms of Q-4 as required jobs of a second workflow
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-19
+- **Status:** ⚪ superseded by OPS-parity-skips-a-stamped-tree
+- **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
 - **Applies to:** `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the `# Not a gate:` lines of `scripts/check-all.sh`, the parity line of `scripts/check-all.sh` where CI is set, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
 - **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-are-bash §5](NUC-checks-are-bash.md)
