@@ -18,8 +18,8 @@
 #      '(', '$(', or a backquote; or after 'env' with its options and assignments, 'exec',
 #      'command', 'time', or 'xargs'. The hooks .githooks/nuc.blobs pins are not read for it: they
 #      are the template's shims, which run the released 'nuc' on the PATH (scripts/lib/pin.sh).
-#      Nor is the one line of scripts/test-git-hooks.sh that asks 'nuc --version', nor a 'run:'
-#      right after a single quote, the step a message names.
+#      Nor is the one line of scripts/test-git-hooks.sh that asks 'nuc --version', nor is a 'run:'
+#      right after a single quote, the step a message names, read as a 'run:' value.
 #
 # It also fails where CI would run a hook on a 'nuc' it did not install (clause 3):
 #
