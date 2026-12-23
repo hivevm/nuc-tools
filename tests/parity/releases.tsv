@@ -62,7 +62,7 @@ devcontainer/git-settings	scripts/check-devcontainer.sh	-	-
 budget/list	scripts/check-budget.sh	-	-
 budget/size	scripts/check-budget.sh	-	-
 boundary/core	scripts/check-boundary.sh	-	-
-github/check-lists	scripts/host/github/check-github.sh	check_check_lists	v0.14.5
+github/check-lists	scripts/host/github/check-github.sh	check_check_lists	v0.14.5,v0.15.0	v0.15.0	nuc checks v0.15.0 as v0.14.5 until docs/plan/release-without-scripts/03-github-check-lists-takes-up-main.md takes up the reasons of hivevm/nuc#148
 github/template-identity	scripts/host/github/check-github.sh	check_template_identity	-
 github/opens-no-issue	scripts/host/github/check-github.sh	check_opens_no_issue	-
 sense/revision-due	scripts/sensor-revision-due.sh	-	-

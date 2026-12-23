@@ -8,7 +8,11 @@
 # cache that cannot be filled fails the harness, never skips the repository (Q-1). A tree whose
 # README names a template release before v0.14.2, or none, is refused and never compared, but for
 # the one entry with the key 'hooks = true', the template at v0.11.1, on which the hook scenarios
-# alone run: an entry with the key at another release fails, and so does a second one.
+# alone run: an entry with the key at another release fails, and so does a second one. An entry
+# with the key 'last-runner' pins the template's commit whose runner a release without scripts/
+# is cut from: its copy's README names that release before any comparison, and the pins of that
+# release are read at the commit (TEST-parity-corpus-pins-last-runner); a second entry of the same
+# release fails.
 #
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
@@ -458,6 +462,20 @@ release_of() {
   [[ "$value" =~ $re ]] && echo "${BASH_REMATCH[1]}"
 }
 
+# name_release <README> <release> — the README's first 'Template release' line, its release the
+# one given, as the copy of a last runner's tree names the release it serves
+# (TEST-parity-corpus-pins-last-runner); 1 where it has none that release_of reads.
+name_release() {
+  local old
+  old="$(release_of "$1")"
+  [[ -n "$old" ]] || return 1
+  awk -v old="$old" -v new="$2" '
+    !done && /^[[:space:]]*([-*] )?\*\*Template release:\*\*/ { i = index($0, old); if (i) { $0 = substr($0, 1, i - 1) new substr($0, i + length(old)); done = 1 } }
+    { print }
+  ' "$1" > "$1.named" && mv "$1.named" "$1" || return 1
+  [[ "$(release_of "$1")" == "$2" ]]
+}
+
 # The environment of a pull request into main marked ready, in which both run, so that a check
 # that reads where a change lands (check 16) speaks as it does in CI.
 CI_ENV=(GITHUB_BASE_REF=main PULL_REQUEST_DRAFT=false)
@@ -702,11 +720,12 @@ load_gate_tables || exit 2
 take_up_load || exit 2
 
 # The corpus, one 'name url commit' line per repository, and the cost of one comparison of each
-# tree, its key 'cost' or '-' where it has none. The entry with the key 'hooks = true' is kept
-# apart, in hooks_entry: the hook scenarios alone run on it.
+# tree, its key 'cost' or '-' where it has none, and the release of its key 'last-runner' or '-'.
+# The entry with the key 'hooks = true' is kept apart, in hooks_entry: the hook scenarios alone run
+# on it.
 mapfile -t entries < <(awk '
   /^[[:space:]]*(#|$)/ { next }
-  /^\[\[repository\]\]$/ { if (n++) print name, url, commit, cost, hooks; name = url = commit = ""; cost = "-"; hooks = 0; costed = 0; hooked = 0; next }
+  /^\[\[repository\]\]$/ { if (n++) print name, url, commit, cost, hooks, last; name = url = commit = ""; cost = last = "-"; hooks = 0; costed = 0; hooked = 0; lasted = 0; next }
   match($0, /^(name|url|commit) = "[^"]*"$/) {
     value = $0; sub(/^[a-z]+ = "/, "", value); sub(/"$/, "", value)
     if ($1 == "name") name = value; else if ($1 == "url") url = value; else commit = value
@@ -714,15 +733,27 @@ mapfile -t entries < <(awk '
   }
   n && /^cost = [^ ]+$/ && !costed++ { cost = $3; next }
   n && /^hooks = true$/ && !hooked++ { hooks = 1; next }
+  n && /^last-runner = "[^" ]+"$/ && !lasted++ { last = $3; gsub(/"/, "", last); next }
   { print "malformed: " $0; exit }
-  END { if (n) print name, url, commit, cost, hooks }
+  END { if (n) print name, url, commit, cost, hooks, last }
 ' "$corpus" 2>/dev/null) || die "$corpus: unreadable"
 seen_names=() costs=() repositories=() hooks_entry=""
+# The release of each last runner the corpus pins, by its entry's name, and the commit it pins, by
+# the release (TEST-parity-corpus-pins-last-runner).
+declare -A last_runner_of=() last_runner_at=()
 for entry in "${entries[@]}"; do
-  read -r name url commit cost hooked extra <<< "$entry"
+  read -r name url commit cost hooked last extra <<< "$entry"
   [[ "$hooked" == [01] ]] || extra="$hooked"
   [[ "$name" =~ ^[a-z0-9-]+$ && -n "$url" && "$commit" =~ ^[0-9a-f]{40}$ && -z "$extra" ]] \
     || die "$corpus: an entry needs a name of [a-z0-9-], a url, and a 40-hex commit: '$entry'"
+  if [[ "$last" != - ]]; then
+    [[ "$last" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+      || die "$corpus: the repository '$name' has the last runner '$last', not a release v<major>.<minor>.<patch>"
+    [[ "$hooked" == 0 ]] || die "$corpus: the repository '$name' carries both 'hooks = true' and 'last-runner'"
+    [[ -z "${last_runner_at[$last]:-}" ]] \
+      || die "$corpus: two entries carry 'last-runner = \"$last\"'; one entry alone may"
+    last_runner_of["$name"]="$last" last_runner_at["$last"]="$commit"
+  fi
   [[ "$cost" == - || ( "$cost" =~ ^[0-9]+(\.[0-9]+)?$ && "$cost" =~ [1-9] ) ]] \
     || die "$corpus: the repository '$name' has the cost '$cost', not a number of seconds above 0"
   # A name is the directory of its tree in the cache and the files of its comparisons.
@@ -1090,6 +1121,11 @@ for entry in "${repositories[@]}"; do
   dir="$cache/$name"
   trees+=("$name $commit $dir")
   fill_cache "$name" "$url" "$commit" || { failed=1; continue; }
+  if [[ -n "${last_runner_of[$name]:-}" ]] && ! name_release "$dir/README.md" "${last_runner_of[$name]}"; then
+    echo "Parity check: $name — its README has no 'Template release' line to name ${last_runner_of[$name]} on" >&2
+    failed=1
+    continue
+  fi
   release="$(release_of "$dir/README.md")"
   if ! at_least_floor "$release"; then
     echo "Parity check: $name — its tree carries template release '${release:-none}', not $FLOOR or later; the corpus holds none earlier but the hooks' entry" >&2
@@ -1187,6 +1223,7 @@ resolved() {
 # (API-gate-runs-runner-lists).
 check_blobs() {
   local list="$1" dir="$2" sources="${3:-}" line release blob file extra at tags="$cache/.tables"
+  local ref held pin
   local form='^[A-Za-z0-9._-]+$' libs='^$' text src got name rest left
   local sourced='(source|\.)[[:space:]]+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*)"'
   local starts='(^[[:space:]]*|[;&|({`!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif|while|until|builtin|command)[[:space:]]+)(source|\.)[[:space:]]'
@@ -1222,16 +1259,26 @@ check_blobs() {
       failed=1
       return
     fi
-    if ! cgit "$tags" rev-parse -q --verify "refs/tags/$release" > /dev/null 2>&1 \
-      && ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
-        && cgit "$tags" fetch -q --depth 1 "$template_url" "refs/tags/$release:refs/tags/$release"; } 2> /dev/null; then
-      echo "Parity check: $list — the tag $release cannot be read from $template_url" >&2
-      failed=1
-      continue
+    # A release whose last runner the corpus pins is read at that commit, in place of its tag
+    # (TEST-tables-copied-from-last-runner §2).
+    ref="refs/tags/$release" held="the tag $release" pin="${last_runner_at[$release]:-}"
+    [[ -n "$pin" ]] && ref="refs/last-runner/$release" held="the last runner of $release, $pin,"
+    at="$(cgit "$tags" rev-parse -q --verify "$ref^{commit}" 2> /dev/null)"
+    if [[ -z "$at" || ( -n "$pin" && "$at" != "$pin" ) ]]; then
+      if ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
+        && cgit "$tags" fetch -q --depth 1 "$template_url" "${pin:-$ref}:$ref"; } 2> /dev/null; then
+        echo "Parity check: $list — $held cannot be read from $template_url" >&2
+        failed=1
+        continue
+      fi
     fi
-    at="$(cgit "$tags" rev-parse -q --verify "refs/tags/$release:$where" 2> /dev/null)"
+    at="$(cgit "$tags" rev-parse -q --verify "$ref:$where" 2> /dev/null)"
     if [[ "$at" != "$blob" ]]; then
-      echo "Parity check: $list — $file is not the blob $release holds at $where (${at:-none there})" >&2
+      if [[ -n "$pin" ]]; then
+        echo "Parity check: $list — $file is not the blob the last runner of $release, $pin, holds at $where (${at:-none there})" >&2
+      else
+        echo "Parity check: $list — $file is not the blob $release holds at $where (${at:-none there})" >&2
+      fi
       failed=1
       continue
     fi
@@ -1308,7 +1355,7 @@ if ((whole)); then
   check_blobs "$PASS_BLOBS" scripts/fixtures
   check_blobs "$GATE_BLOBS" scripts sources
   check_blobs "$GATE_HOST_BLOBS" scripts sources
-  ((failed)) || echo "Parity check: the pins of the blob lists — $pins pin(s), each the blob the tag of its release holds ($((SECONDS - start)) s)."
+  ((failed)) || echo "Parity check: the pins of the blob lists — $pins pin(s), each the blob the tag of its release, or the commit of its last runner, holds ($((SECONDS - start)) s)."
   failed=$((failed | before))
 fi
 

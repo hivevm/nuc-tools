@@ -1508,6 +1508,56 @@ expect fail "a pin the template's tag does not bear out" "t.txt is not the blob 
 expect fail "a pin whose tag cannot be read" "the tag v9.9.8 cannot be read" pinned "$work/blobs-no-tag" "$tables"
 expect fail "a pin without a tree of the template in the corpus" "no tree of the template in the corpus" \
   pinned "$work/blobs-good" "$c"
+# The last runner of a release without scripts/: the corpus pins it with the key 'last-runner',
+# the harness names that release in the copy's README before any comparison, and reads the pins of
+# the tables at that commit, in place of the release's tag, which does not exist
+# (TEST-parity-corpus-pins-last-runner, TEST-tables-copied-from-last-runner).
+# last_runner <file> <release> <name>... — the corpus of the names, each entry the last runner of
+# the release.
+last_runner() {
+  local f="$1" release="$2"; shift 2
+  corpus "$f" "$@" > /dev/null
+  awk -v key="last-runner = \"$release\"" '/^commit = / { print; print key; next } { print }' "$f" > "$f.keyed"
+  mv "$f.keyed" "$f"
+  echo "$f"
+}
+# A nuc that passes a tree whose README names v9.9.7, and on any other reports a finding the stub's
+# bash does not, so that the two agree only where the harness named that release.
+named_nuc() {
+  local f="$work/nuc-named"
+  # shellcheck disable=SC2016 # the script is the stand-in's
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'grep -q "^- \*\*Template release:\*\* v9\.9\.7" "$3/README.md" && exit 0' \
+    'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && { echo "README.md: docs/template-release: another release [docs/template-release:other]"; exit 1; }' \
+    "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" > "$f"
+  chmod +x "$f"
+  echo "$f"
+}
+last="$(last_runner "$work/last.toml" v9.9.7 tables)"
+expect pass "an entry with 'last-runner' is compared with its README naming that release" "" \
+  run "$last" "$(named_nuc)"
+expect fail "an entry without the key is compared with the release its README names" \
+  "only nuc reports: docs/template-release README.md  another release" run "$tables" "$(named_nuc)"
+sed 's/^v9.9.9/v9.9.7/' "$work/blobs-good" > "$work/blobs-last"
+sed 's/^v9.9.9/v9.9.7/' "$work/blobs-other" > "$work/blobs-last-other"
+expect pass "a pin of a release without scripts/ that the commit of its last runner bears out" "" \
+  pinned "$work/blobs-last" "$last"
+expect fail "a pin of a release without scripts/ that the commit of its last runner does not bear out" \
+  "t.txt is not the blob the last runner of v9.9.7, $(cat "$work/src-tables.commit"), holds at scripts/fixtures/t.txt" \
+  pinned "$work/blobs-last-other" "$last"
+expect fail "a pin of a release without scripts/ whose last runner the corpus lacks reads its tag" \
+  "the tag v9.9.7 cannot be read" pinned "$work/blobs-last" "$tables"
+source_repo late > /dev/null
+run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)" > /dev/null 2>&1; rc=$?
+if ((rc == 2)); then
+  passed=$((passed + 1))
+else
+  failed=$((failed + 1))
+  echo "FAIL: a second entry with 'last-runner' of the same release exits 2 (exit $rc)" >&2
+fi
+expect fail "a second entry with 'last-runner' of the same release is named" \
+  "two entries carry 'last-runner = \"v9.9.7\"'" \
+  run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)"
 # A host adapter's table is pinned by its path under scripts/, in this list alone.
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/fixtures/h.txt)" > "$work/blobs-host"
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/blobs-host-other"
