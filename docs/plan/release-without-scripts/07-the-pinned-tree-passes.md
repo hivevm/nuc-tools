@@ -7,6 +7,13 @@ The done-when of #203 holds on the binary: on the pinned tree without `scripts/`
 `nuc.toml` declares. The ADRs of this plan flip to accepted as the maintainer decides, and the
 architecture overview states the list.
 
+The parity harness gains the variant without `scripts/` on the entry of the last runner, and the
+check of the tag v0.15.0, as TEST-parity-corpus-pins-last-runner decides; ticket 02 left both here,
+since the entries of tickets 03 to 05 differ from the runner until those land. The pin is the
+template's commit that replaces the links into `scripts/` and keeps the scripts, which the
+maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` finds 58 links into
+`scripts/`.
+
 ## Acceptance criteria
 
 - [ ] Given the pinned tree without `scripts/` and no bash on the `PATH`, when `nuc gate` and
@@ -19,12 +26,23 @@ architecture overview states the list.
   the list, or as not ported with its reason.
 - [ ] Given the maintainer's acceptance of an ADR, when it flips, then the commit changes its header
   line only.
+- [ ] Given the template's commit that replaces the links into `scripts/`, when the corpus pins it
+  as the last runner, then the runner's copy and the copies of the tables are that commit's, and
+  the harness passes.
+- [ ] Given the entry of the last runner, when the harness runs, then it builds the variant
+  without `scripts/` and runs `nuc gate` there, and each entry's verdict agrees with the runner's
+  line of the same label on the entry's tree; no bash runs on that variant.
+- [ ] Given the tag v0.15.0, when it exists, then the harness fails unless its one parent is the
+  pin and its tree is the variant without `scripts/`; a self-test case holds each.
 
 ## Read first
 
-- Touches: `tests/contract.rs`, `tests/hooks.rs`, `docs/ARCHITECTURE.md`, `docs/adr/`
+- Touches: `tests/contract.rs`, `tests/hooks.rs`, `docs/ARCHITECTURE.md`, `docs/adr/`,
+  `scripts/check-parity.sh`, `scripts/test-check-parity.sh`, `tests/parity/corpus.toml`,
+  `tests/runners/`, `tests/tables/`, `tests/tables.blobs`, `tests/passes.blobs`
 - Issue #203, *Done when*
-- API-hook-checks-without-runner; SEC-gate-judges-in-ci
+- API-hook-checks-without-runner; SEC-gate-judges-in-ci; TEST-parity-corpus-pins-last-runner;
+  TEST-tables-copied-from-last-runner
 - The seam: the contract tests and the hook tests on the built binary
 
 ## Blocked by
