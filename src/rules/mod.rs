@@ -139,10 +139,14 @@ pub const STATUS_WORDS: Version = Version(0, 14, 4);
 /// rest of a line after its last marker, no longer after its first.
 pub const LAST_MARKER: Version = STATUS_WORDS;
 
+/// v0.14.5: `github/check-lists` counts a one-line `run: nuc gate --ci` step with three variables
+/// in double quotes as a gate job's run of the runner's list.
+pub const GATE_CI_STEP: Version = Version(0, 14, 5);
+
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
-pub const RELEASES: &[Version] = &[Version(0, 14, 2), STATUS_WORDS];
+pub const RELEASES: &[Version] = &[Version(0, 14, 2), STATUS_WORDS, GATE_CI_STEP];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
 /// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first

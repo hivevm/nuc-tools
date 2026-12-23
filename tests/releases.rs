@@ -1608,7 +1608,8 @@ fn the_template_releases_hold_every_release_the_crate_names() {
     }
     assert_eq!(template.first(), Some(&rules::EARLIEST));
     assert_eq!(before(Version(0, 14, 4)), Some(rules::EARLIEST));
-    assert_eq!(before(Version(0, 15, 0)), Some(Version(0, 14, 4)));
+    assert_eq!(before(Version(0, 14, 5)), Some(Version(0, 14, 4)));
+    assert_eq!(before(Version(0, 15, 0)), Some(Version(0, 14, 5)));
     assert_eq!(before(rules::EARLIEST), None);
 }
 

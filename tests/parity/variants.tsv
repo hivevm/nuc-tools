@@ -236,3 +236,8 @@ coverage-outside-enforcement-v14	traceability/coverage	docs/adr/VAR-parity-outsi
 # identifiers are written with \x2d for their hyphens and the markers with \x3a for the colon.
 adr-refs-status-v14-4	docs/adr-refs	docs/adr/VAR-parity-status.md	write	# VAR\x2dparity\x2dstatus: A\n\n- **Status:** 🟡 proposed\n\n## Context\n\nIt builds on NUC\x2dchecks\x2dare\x2dbash, which is accepted.\n	nuc-v0-14-4
 citations-split-last-v14-4	traceability/citations	parity-split.sh	write	# Verifies\x3a G\x2d1. Verifies\x3a G\x2d1,\n# NUC\x2dchecks\x2dare\x2dbash	nuc-v0-14-4
+# github/check-lists from v0.14.5: a job that runs the runner's list by nuc gate --ci with
+# --verbose at the end and tabs between its words, one with two values, one with an unquoted value,
+# one without --ci, and a script the gate job runs beside the list. On v0.14.4 each such job is
+# inline; on v0.14.5 the first passes.
+github-check-lists-gate-ci-v14-5	github/check-lists	.github/workflows/checks.yml	sed	$s/$/\n  gate-ci:\n    steps:\n      - run:\tnuc gate --ci "$A" "$B"\t"$C_1" --verbose\n  two:\n    steps:\n      - run: nuc gate --ci "$A" "$B"\n  bare:\n    steps:\n      - run: nuc gate --ci main "$B" "$C"\n  no-ci:\n    steps:\n      - run: nuc gate --verbose\n      - run: bash scripts\/check-docs.sh/	nuc-v0-14-4,nuc-v0-14-5

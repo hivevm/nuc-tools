@@ -204,8 +204,10 @@
 # which come first; the key of a bash message chooses its row.
 ^[^:]+: not found — the check lists cannot be compared$	github/check-lists	-
 ^scripts/check-all\.sh: '# Not a gate: .*' names (the workflow of the required checks|no workflow of this repository)$	github/check-lists	-
-^[^:]+: job '[^']*' does not call scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh' step — the local gate cannot run what it does$	github/check-lists	-
-^[^:]+: job '[^']*' runs .* itself — a gate job calls scripts/check-all\.sh, which runs it$	github/check-lists	-
+# The inline and direct findings: the first wording up to v0.14.4, the second from v0.14.5,
+# which counts a 'run: nuc gate --ci' step too.
+^[^:]+: job '[^']*' does not (call scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh'|run the list of scripts/check-all\.sh on a one-line 'run: bash scripts/check-all\.sh' or 'run: nuc gate --ci') step — the local gate cannot run what it does$	github/check-lists	-
+^[^:]+: job '[^']*' runs .* itself — a gate job (calls|runs the list of) scripts/check-all\.sh, which runs it$	github/check-lists	-
 ^\.github/workflows/checks\.yml: no jobs found under 'jobs:'	github/check-lists	-
 ^scripts/check-all\.sh: does not run '.*', which a workflow that is no gate runs — CI and the local gate disagree$	github/check-lists	-
 ^CONTRIBUTING\.md: no job names between the 'required-checks' markers	github/check-lists	-

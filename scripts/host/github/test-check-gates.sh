@@ -200,6 +200,18 @@ nuc check
 ' > "$d/scripts/test-git-hooks.sh"
 expect fail "another line of the hooks' self-test that runs nuc" "$d" "scripts/test-git-hooks.sh:3: 'nuc' run by a gate"
 
+d="$(gates quoted-step)"
+# shellcheck disable=SC2016 # the variables are the message's
+printf '#!/usr/bin/env bash
+add_error "job $job does not run the list on a one-line '"'"'run: nuc gate --ci'"'"' step"
+' > "$d/scripts/check-x.sh"
+expect pass "a message that names a step 'run: nuc' in single quotes" "$d"
+# shellcheck disable=SC2016 # the variables are the message's
+printf '#!/usr/bin/env bash
+echo '"'"'run: nuc gate --ci'"'"'; nuc check
+' > "$d/scripts/check-x.sh"
+expect fail "a quoted step beside a call of nuc" "$d" "scripts/check-x.sh:2: 'nuc' run by a gate"
+
 d="$(gates installer)"
 mkdir -p "$d/release"
 # shellcheck disable=SC2016 # the parameter is the installer's

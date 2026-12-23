@@ -18,7 +18,8 @@
 #      '(', '$(', or a backquote; or after 'env' with its options and assignments, 'exec',
 #      'command', 'time', or 'xargs'. The hooks .githooks/nuc.blobs pins are not read for it: they
 #      are the template's shims, which run the released 'nuc' on the PATH (scripts/lib/pin.sh).
-#      Nor is the one line of scripts/test-git-hooks.sh that asks 'nuc --version'.
+#      Nor is the one line of scripts/test-git-hooks.sh that asks 'nuc --version', nor is a 'run:'
+#      right after a single quote, the step a message names, read as a 'run:' value.
 #
 # It also fails where CI would run a hook on a 'nuc' it did not install (clause 3):
 #
@@ -114,7 +115,9 @@ for gate in "${gates[@]}"; do
     [[ "$text" =~ $CARGO_RUN ]] && add_error "$rel:$n: 'cargo run' runs the working tree's build"
     [[ "$text" =~ $CARGO_INSTALL ]] && add_error "$rel:$n: 'cargo install --path' installs the working tree's build"
     [[ "$text" =~ $TARGET ]] && add_error "$rel:$n: a path under a target directory is the working tree's build"
-    if [[ "$text" =~ $NUC && ! -v pinned["$rel"] ]] \
+    # A 'run:' after a single quote is a step a message names, such as one of the template's
+    # check-github.sh, and runs nothing.
+    if [[ "${text//\'run:/\'run-}" =~ $NUC && ! -v pinned["$rel"] ]] \
        && ! [[ "$rel" == scripts/test-git-hooks.sh && "$text" =~ ^have=\"\$\(nuc\ --version\  ]]; then
       add_error "$rel:$n: 'nuc' run by a gate outside the hooks, which run a released nuc"
     fi

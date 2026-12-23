@@ -1,11 +1,11 @@
-# Template release v0.14.4
+# Template release v0.14.5
 # The code files of the template at that release, by blob. scripts/lib/template-blobs.sh reads it
 # for the checks that leave out a file while it is unchanged, and its header says how a take-up
 # writes this list anew.
 303761d4f13ba761e7d99a3f86b4e110ce584544 .agents/skills/normalize/remap.sh
 80265856886d776aa4d199ba87d2fbc76a0cf531 .agents/skills/work-tickets/claim.sh
 eee14f7b19e3ba2fc70fac686d5c611ea6ff7bed .github/dependabot.yml
-f96fd8b6f5f2422d0f3326b6f15efa7572f26854 .github/workflows/checks.yml
+4ce303894e4047322cc0d9d846a5617af50c309d .github/workflows/checks.yml
 93e1ea59c36ff55be3fa62c6824a3edd3b0bd699 scripts/check-all.sh
 3e44693e774e439b821caf97feb7baf43e5deda5 scripts/check-boundary.sh
 151cc0cd7d16244fedb6f242673552936b8c4ddb scripts/check-budget.sh
@@ -16,7 +16,7 @@ f9639efd345da5fa4eb24036624539e27efaeb2f scripts/check-hooks.sh
 4fc06e16b5167ebdcbb742ebf331192905e12d1f scripts/check-shell.sh
 05bc7a0d74b6a2175abd8e20f6f0b2f41c7a52f9 scripts/check-traceability.sh
 62768ef8699d6ed94ac5659882a234dbe04f6229 scripts/drop-merged-branch.sh
-8c55decde268b373fa706128b9532ef47d15e138 scripts/host/github/check-github.sh
+e3d6dcb282cfa7630e8ef76441e49b6abfb558c5 scripts/host/github/check-github.sh
 1b51b1edffdd035d726e390678ead6885674bcef scripts/host/github/sensor-action-refs.sh
 e8eba8b33983161b762e7651889c83d1b46331d8 scripts/host/github/sensor-repo-settings.sh
 c39f091b9a180886df245f122af945ec3623e305 scripts/host/github/test-check-github.sh
@@ -70,4 +70,4 @@ f9a34ef8d5d0a5e5098c37951f97d99c024789aa scripts/test-sensor-review-binding.sh
 9493ee77a765b05f6a6d6ab679d7ac6390e7372a scripts/test-sensor-rule-load.sh
 79b85ac72dac8699f2ae67955242f8b9a38da699 scripts/test-sensor-tests-kept.sh
 00bc4deb2bfd4b8ac31448ebf6d824f01c5ac5a4 scripts/test-sensor-work-measures.sh
-80d5d5ae6f69ec524c7ffa57fcdebec1fc0fa539 scripts/test-template-setup.sh
+2d6d7dd06e7bf5d0444cc1e7c66f32f73496c05f scripts/test-template-setup.sh

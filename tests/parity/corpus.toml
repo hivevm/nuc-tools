@@ -45,6 +45,16 @@ url = "https://github.com/hivevm/nuc.git"
 commit = "a050432319534db5b09cfff7e578114f8a12b420"
 cost = 8.65
 
+# The template at the commit of its release v0.14.5, whose github/check-lists counts a one-line
+# 'run: nuc gate --ci' step with three variables in double quotes as a run of the runner's list,
+# and whose checks.yml has such a step. No run has measured it yet: its cost is that of the tree of
+# v0.14.4, which it differs from in one script, one fixture, the hooks, the workflow, and the record.
+[[repository]]
+name = "nuc-v0-14-5"
+url = "https://github.com/hivevm/nuc.git"
+commit = "785c3a32c4e42746a40a14b7432dbd27179c6f80"
+cost = 8.65
+
 # This repository at the commit of its main that merged the floor proposal, on template release
 # v0.14.2: a derived tree whose hooks the blob list pins.
 [[repository]]
