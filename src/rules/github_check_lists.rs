@@ -472,8 +472,8 @@ mod tests {
     }
 
     /// From v0.14.5, and on a tree of `unreleased`, a one-line `nuc gate --ci` step runs the
-    /// runner's list for its job, and the findings name both steps; before v0.14.5 the job does
-    /// not call the runner, in the words of the bash of v0.14.4.
+    /// runner's list for its job, and the findings name both steps; at v0.14.4, the release just
+    /// before, and at v0.14.2 the job does not call the runner, in the words of their bash.
     /// Verifies: API-releases-nuc-knows
     #[test]
     fn a_gate_ci_step_runs_the_list_from_v0_14_5_and_not_before() {
@@ -484,14 +484,18 @@ mod tests {
             tree.checks = Some(gate.to_owned());
             assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
         }
-        let mut tree = Tree::new();
-        tree.checks = Some(gate.to_owned());
-        assert_eq!(
-            tree.messages(),
-            [
-                ".github/workflows/checks.yml: job 'docs' does not call scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the local gate cannot run what it does [github/check-lists:inline]"
-            ]
-        );
+        for release in [crate::config::Version(0, 14, 4), EARLIEST] {
+            let mut tree = Tree::new();
+            tree.release = Some(release);
+            tree.checks = Some(gate.to_owned());
+            assert_eq!(
+                tree.messages(),
+                [
+                    ".github/workflows/checks.yml: job 'docs' does not call scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the local gate cannot run what it does [github/check-lists:inline]"
+                ],
+                "v{release}"
+            );
+        }
     }
 
     /// From v0.14.5 a step of two values, a job of another script, and a step without `--ci`
