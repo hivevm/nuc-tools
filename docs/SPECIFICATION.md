@@ -58,7 +58,7 @@ Only a normalization renumbers them
 1. **G-1** — When a derived project runs `nuc check`, it reports the same findings as the bash
    checks of the template release the project carries report on the same tree, from v0.14.2 on,
    or refuses a tree the bash would read otherwise than by its bytes, or a tree of an earlier
-   release (Q-1).
+   release (Q-1); a release that ships no bash is held as Q-2 says.
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
    which refuses or passes exactly as the bash hook of that release does, and as that of v0.14.2
    on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
@@ -86,7 +86,8 @@ Only a normalization renumbers them
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
    git, it prints the report the bash sensor of the release the project carries prints on the
    same tree, byte for byte, from v0.14.2 on, or stops with exit 2 where it cannot decide or the
-   release is earlier, configuration of the caller's environment that names no command aside.
+   release is earlier, configuration of the caller's environment that names no command aside; a
+   release that ships no bash is held as Q-2 says.
 10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
     `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
     tree, the remote's refs, and the standard output as the template's script of the release the
@@ -116,8 +117,8 @@ from the threats below.
   release each repository carries, on the template and on every repository of the corpus, for
   every ported check, hook, and script, except an exit of a sensor that an accepted ADR lists with
   its cause, and a self-test `nuc gate` leaves to CI, which agrees where the runner's run of it
-  passes. A release that ships no bash is held to the last release that did, but where a later
-  release changes a check.
+  passes. A release that ships no bash is held to the last release that did, but where an
+  accepted ADR of this repository changes a check.
 - **Q-3** — Supply chain: every release artifact carries a SHA-256 checksum and a
   build-provenance attestation that `gh attestation verify` accepts; a rebuild of the tag in CI
   yields the published checksum for each target; `cargo deny check` and `cargo audit` pass on
@@ -175,7 +176,9 @@ What this project explicitly does not try to do.
 
 - **No rules in the tool.** `AGENTS.md`, the ADRs, and the skills of the template stay the
   source of every rule; `nuc` decides only what is mechanical and makes no judgment — no
-  review, no design revision, no ADR content.
+  review, no design revision, no ADR content. From the first template release that ships no bash,
+  an ADR of this repository decides how a check decides its rule; the template's `NUC-` clause
+  states the duty and names the rule's key.
 - **No agent- or editor-specific mechanism.** Enforcement runs through git hooks and CI only,
   so it holds for every agent and every human alike. An LSP or MCP front end is a later
   option, never the enforcement path. `nuc measure` reads one harness's transcripts to report a
