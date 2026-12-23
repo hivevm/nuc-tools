@@ -318,6 +318,9 @@ pub struct Job<'a> {
     pub matrix: bool,
     /// The script each of its steps runs, in order.
     pub scripts: Vec<&'a [u8]>,
+    /// Whether a step of it runs the runner's list by [`gate_ci_step`], which the template's bash
+    /// counts from v0.14.5 on.
+    pub gate_ci: bool,
 }
 
 /// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
@@ -347,6 +350,7 @@ pub fn walk(text: &[u8]) -> Walk<'_> {
                 name,
                 matrix: false,
                 scripts: Vec::new(),
+                gate_ci: false,
             });
             key = None;
             continue;
@@ -359,6 +363,13 @@ pub fn walk(text: &[u8]) -> Walk<'_> {
         {
             job.matrix = true;
         }
+        if gate_ci_step(line) {
+            // The bash goes on to the next line, and in no job counts for none.
+            if let Some(job) = walk.jobs.last_mut() {
+                job.gate_ci = true;
+            }
+            continue;
+        }
         if let Some(script) = step_script(line) {
             match walk.jobs.last_mut() {
                 Some(job) => job.scripts.push(script),
@@ -367,6 +378,61 @@ pub fn walk(text: &[u8]) -> Walk<'_> {
         }
     }
     walk
+}
+
+/// Whether the line is a one-line step that runs the runner's list by `nuc gate --ci`, as the
+/// template's bash of v0.14.5 matches it:
+/// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
+/// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`.
+pub fn gate_ci_step(line: &[u8]) -> bool {
+    let mut s = skip_spaces(line);
+    if let Some(rest) = s.strip_prefix(b"-") {
+        match spaces_then(rest) {
+            Some(rest) => s = rest,
+            None => return false,
+        }
+    }
+    let Some(mut s) = s
+        .strip_prefix(b"run:")
+        .and_then(|s| space_then(s, b"nuc"))
+        .and_then(|s| space_then(s, b"gate"))
+    else {
+        return false;
+    };
+    if let Some(rest) = space_then(s, b"--verbose") {
+        s = rest;
+    }
+    let Some(mut s) = space_then(s, b"--ci") else {
+        return false;
+    };
+    for _ in 0..3 {
+        let Some(rest) = spaces_then(s).and_then(|s| s.strip_prefix(b"\"$")) else {
+            return false;
+        };
+        let name = rest
+            .iter()
+            .take_while(|&&b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+            .count();
+        let Some(rest) = rest[name..].strip_prefix(b"\"").filter(|_| name > 0) else {
+            return false;
+        };
+        s = rest;
+    }
+    if let Some(rest) = space_then(s, b"--verbose") {
+        s = rest;
+    }
+    skip_spaces(s).is_empty()
+}
+
+/// The text after its leading spaces.
+fn skip_spaces(s: &[u8]) -> &[u8] {
+    &s[s.iter().take_while(|&&b| is_space(b)).count()..]
+}
+
+/// The text after one or more spaces.
+fn spaces_then(s: &[u8]) -> Option<&[u8]> {
+    let rest = skip_spaces(s);
+    (rest.len() < s.len()).then_some(rest)
 }
 
 /// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`, the
@@ -480,7 +546,86 @@ mod tests {
             name: name.as_bytes(),
             matrix,
             scripts: scripts.iter().map(|s| s.as_bytes()).collect(),
+            gate_ci: false,
         }
+    }
+
+    /// A step runs the runner's list by `nuc gate --ci` where the template's bash of v0.14.5
+    /// matches it: each line decided as `[[ $line =~ $gate_ci ]]` of `check-github.sh` decides it
+    /// under `LC_ALL=C`.
+    #[test]
+    fn a_gate_ci_step_is_the_line_the_bash_of_v0_14_5_matches() {
+        for (line, is) in [
+            (
+                "      - run: nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"",
+                true,
+            ),
+            (
+                "      - run: nuc gate --verbose --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"",
+                true,
+            ),
+            (
+                "      - run: nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\" --verbose",
+                true,
+            ),
+            (
+                "      - run: nuc gate --verbose --ci \"$A\" \"$B\" \"$C\" --verbose",
+                true,
+            ),
+            ("        run: nuc gate --ci \"$1\" \"$_\" \"$A_2\"  ", true),
+            ("run:\tnuc\tgate\t--ci\t\"$A\"\t\"$B\"\t\"$C\"", true),
+            ("-\trun: nuc gate --ci \"$A\" \"$B\" \"$C\"", true),
+            ("      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\r", true),
+            ("      - run: nuc gate --ci \"$A\" \"$B\"", false),
+            ("      - run: nuc gate --ci main \"$B\" \"$C\"", false),
+            (
+                "      - run: nuc gate --only docs --ci \"$A\" \"$B\" \"$C\"",
+                false,
+            ),
+            ("      - run: nuc gate --verbose", false),
+            ("      - run: nuc gate --ci \"$a\" \"$B\" \"$C\"", false),
+            ("      - run: nuc gate --ci \"$\" \"$B\" \"$C\"", false),
+            ("      - run: nuc gate --ci \"${A}\" \"$B\" \"$C\"", false),
+            (
+                "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\" \"$D\"",
+                false,
+            ),
+            (
+                "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\" # all",
+                false,
+            ),
+            ("      - run: nuc gate --ci \"$A\"\"$B\" \"$C\"", false),
+            ("      - run:nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
+            ("      -run: nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
+            (
+                "      - run: nuc  gate --ci \"$A\" \"$B\" \"$C\" --verbose --verbose",
+                false,
+            ),
+            (
+                "      - run: nuc gate --ci --verbose \"$A\" \"$B\" \"$C\"",
+                false,
+            ),
+            (
+                "      - run: bash scripts/check-all.sh --ci \"$A\" \"$B\" \"$C\"",
+                false,
+            ),
+            ("      - - run: nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
+        ] {
+            assert_eq!(gate_ci_step(line.as_bytes()), is, "{line:?}");
+        }
+    }
+
+    /// A `nuc gate --ci` step marks its job, and before the first job it marks none.
+    #[test]
+    fn a_gate_ci_step_marks_its_job() {
+        let text = b"jobs:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n  a:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n  b:\n      - run: make\n";
+        let jobs = walk(text).jobs;
+        assert_eq!(
+            jobs.iter()
+                .map(|job| (job.name, job.gate_ci, job.scripts.len()))
+                .collect::<Vec<_>>(),
+            [(&b"a"[..], true, 0), (&b"b"[..], false, 0)]
+        );
     }
 
     /// What stands before `jobs:` is no job; a step before the first job runs its script in none;

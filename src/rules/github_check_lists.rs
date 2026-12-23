@@ -1,16 +1,17 @@
 //! The rule `github/check-lists` of the template's `scripts/host/github/check-github.sh`: every job
-//! of a workflow under `.github/workflows/` calls the runner `scripts/check-all.sh` on a one-line
-//! `run: bash scripts/check-all.sh` step and runs no other script itself, and the required checks
-//! `CONTRIBUTING.md` names between its markers name the jobs of `checks.yml`, a job with a matrix
-//! by its check runs. A workflow the runner names on a `# Not a gate:` line is exempt, while each
-//! script it runs must be one the runner runs, by a `run` line or as a script the host loop finds.
+//! of a workflow under `.github/workflows/` runs the list of the runner `scripts/check-all.sh` on a
+//! one-line `run: bash scripts/check-all.sh` step, or from v0.14.5 on a one-line `run: nuc gate
+//! --ci` step with three variables in double quotes, and runs no other script itself; and the
+//! required checks `CONTRIBUTING.md` names between its markers name the jobs of `checks.yml`, a job
+//! with a matrix by its check runs. A workflow the runner names on a `# Not a gate:` line is
+//! exempt, while each script it runs must be one the runner runs, by a `run` line or as a script
+//! the host loop finds.
 //!
 //! The reading of the `# Not a gate:` lines, the walk of the jobs, their matrices, and their steps'
 //! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
 //! `docs/check-lists` shares; the rule decides from them what its
 //! bash decides, as it counts the runner's calls.
-
-use super::{EARLIEST, Input, Inputs, Rule, read_lines};
+use super::{EARLIEST, GATE_CI_STEP, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::check_lists::{
     CHECK_ALL, CHECKS, Walk, compared, finding_of, not_gate, required_checks, run_line_script, walk,
@@ -35,17 +36,19 @@ pub const RULE: Rule = Rule {
         "nomatrix",
         "ungated",
     ],
-    explain: "Every job of a workflow under .github/workflows/ calls the local runner \
-              scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step and runs no \
-              other script itself: a script a job runs beside the runner is a second list that \
-              drifts from the first, and a job that does not call the runner does work CI does and \
+    explain: "Every job of a workflow under .github/workflows/ runs the list of the local runner \
+              scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, from \
+              template release v0.14.5, on a one-line 'run: nuc gate --ci' step with three \
+              variables in double quotes, '--verbose' before '--ci' or at the end; it runs no other \
+              script itself: a script a job runs beside the runner is a second list that drifts \
+              from the first, and a job that does not run the runner's list does work CI does and \
               the local gate cannot. The required checks named between the 'required-checks' \
               markers of CONTRIBUTING.md name the jobs of checks.yml, a job with a matrix by its \
               check runs. A workflow the runner names on a '# Not a gate:' line publishes rather \
               than checks and may run its own commands, while each script it runs must be one the \
               runner runs. A job is seen by any name of letters, digits, '-', and '_', and the jobs \
               end at the next key of the top level.",
-    reads: &[Input::Contributing, Input::CheckLists],
+    reads: &[Input::Contributing, Input::CheckLists, Input::Release],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -62,7 +65,10 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     };
     let mut found = Vec::new();
     let not_gate = not_gate(RULE_ID, all, lists, &mut found);
-    let mut workflows = Workflows::default();
+    let mut workflows = Workflows {
+        gate_ci: inputs.carries_at_least(GATE_CI_STEP),
+        ..Workflows::default()
+    };
     for (rel, text) in &lists.workflows {
         let is_checks = rel == CHECKS;
         let text = if is_checks { checks } else { text };
@@ -117,9 +123,12 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 }
 
 /// What the workflows say: the jobs of `checks.yml`, those with a matrix, and every script a step
-/// of a workflow that is no gate runs, in order.
+/// of a workflow that is no gate runs, in order; and whether the tree is checked as the bash of
+/// v0.14.5 or later, which counts a `nuc gate --ci` step as a run of the runner's list and words
+/// its findings so.
 #[derive(Default)]
 struct Workflows {
+    gate_ci: bool,
     jobs: Vec<Vec<u8>>,
     matrix_jobs: Vec<Vec<u8>>,
     published: Vec<Vec<u8>>,
@@ -141,7 +150,7 @@ impl Workflows {
             self.step(rel, b"", script, is_gate, found);
         }
         for job in walk.jobs {
-            let mut runner = 0;
+            let mut runner = usize::from(self.gate_ci && job.gate_ci);
             for &script in &job.scripts {
                 if self.step(rel, job.name, script, is_gate, found) {
                     runner += 1;
@@ -154,12 +163,19 @@ impl Workflows {
                 }
             }
             if is_gate && runner == 0 {
+                let step = if self.gate_ci {
+                    format!(
+                        "does not run the list of {CHECK_ALL} on a one-line 'run: bash \
+                         {CHECK_ALL}' or 'run: nuc gate --ci' step"
+                    )
+                } else {
+                    format!("does not call {CHECK_ALL} on a one-line 'run: bash {CHECK_ALL}' step")
+                };
                 found.push(finding(
                     "inline",
                     rel,
                     format!(
-                        "job '{}' does not call {CHECK_ALL} on a one-line 'run: bash {CHECK_ALL}' \
-                         step — the local gate cannot run what it does",
+                        "job '{}' {step} — the local gate cannot run what it does",
                         show(job.name)
                     ),
                 ));
@@ -185,9 +201,14 @@ impl Workflows {
                 "direct",
                 rel,
                 format!(
-                    "job '{}' runs {} itself — a gate job calls {CHECK_ALL}, which runs it",
+                    "job '{}' runs {} itself — a gate job {} {CHECK_ALL}, which runs it",
                     show(job),
-                    show(script)
+                    show(script),
+                    if self.gate_ci {
+                        "runs the list of"
+                    } else {
+                        "calls"
+                    }
                 ),
             ));
         } else {
@@ -207,8 +228,10 @@ mod tests {
         "#!/usr/bin/env bash\nrun \"Documentation consistency\" scripts/check-docs.sh\n";
     const GUIDE_TEXT: &str = "# Contributing\n\n## Repository settings\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n";
 
-    /// The base tree of the template's table `check-github.txt`, and what a case adds to it.
+    /// The base tree of the template's table `check-github.txt`, and what a case adds to it, and
+    /// the release it is checked as: v0.14.2 unless a test sets another.
     struct Tree {
+        release: Option<crate::config::Version>,
         checks: Option<String>,
         all: Option<String>,
         contributing: Option<String>,
@@ -219,6 +242,7 @@ mod tests {
     impl Tree {
         fn new() -> Self {
             Self {
+                release: Some(EARLIEST),
                 checks: Some(CHECKS_YML.to_owned()),
                 all: Some(ALL.to_owned()),
                 contributing: Some(GUIDE_TEXT.to_owned()),
@@ -240,6 +264,7 @@ mod tests {
             );
             workflows.sort();
             let inputs = Inputs {
+                release: self.release,
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
@@ -442,6 +467,51 @@ mod tests {
             tree.messages(),
             [
                 "scripts/check-all.sh: does not run 'scripts/sign.sh', which a workflow that is no gate runs — CI and the local gate disagree [github/check-lists:unrun]"
+            ]
+        );
+    }
+
+    /// From v0.14.5, and on a tree of `unreleased`, a one-line `nuc gate --ci` step runs the
+    /// runner's list for its job, and the findings name both steps; before v0.14.5 the job does
+    /// not call the runner, in the words of the bash of v0.14.4.
+    /// Verifies: API-releases-nuc-knows
+    #[test]
+    fn a_gate_ci_step_runs_the_list_from_v0_14_5_and_not_before() {
+        let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --verbose --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"\n";
+        for release in [Some(GATE_CI_STEP), None] {
+            let mut tree = Tree::new();
+            tree.release = release;
+            tree.checks = Some(gate.to_owned());
+            assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
+        }
+        let mut tree = Tree::new();
+        tree.checks = Some(gate.to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' does not call scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step — the local gate cannot run what it does [github/check-lists:inline]"
+            ]
+        );
+    }
+
+    /// From v0.14.5 a step of two values, a job of another script, and a step without `--ci`
+    /// fail in the words of the bash of v0.14.5.
+    /// Verifies: API-releases-nuc-knows
+    #[test]
+    fn from_v0_14_5_an_inline_and_a_direct_job_fail_as_the_bash_words_them() {
+        let mut tree = Tree::new();
+        tree.release = Some(GATE_CI_STEP);
+        tree.checks = Some(
+            "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\"\n      - run: bash scripts/check-docs.sh\n  build:\n    steps:\n      - run: nuc gate --verbose\n"
+                .to_owned(),
+        );
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `build`"));
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-docs.sh itself — a gate job runs the list of scripts/check-all.sh, which runs it [github/check-lists:direct]",
+                ".github/workflows/checks.yml: job 'docs' does not run the list of scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' or 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
+                ".github/workflows/checks.yml: job 'build' does not run the list of scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' or 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
             ]
         );
     }

@@ -248,7 +248,7 @@ run.
   a `run` line, an `--only` label that no check or two checks carry, or one while `nuc.toml` cannot
   be read, which hides the labels it declares, or a job count that is no number from 1 up; each
   before any check runs. A list it cannot read, in a tree whose README names a template release
-  newer than any this `nuc` knows, after v0.14.4, names that release and where to update `nuc`, and
+  newer than any this `nuc` knows, after v0.14.5, names that release and where to update `nuc`, and
   so does the refusal of such a tree without a runner. Where `nuc.toml` cannot be read otherwise,
   one check under the label `The checks nuc.toml declares` fails in place of the checks it declares.
   It runs as many
@@ -383,11 +383,11 @@ run.
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.14.2 and v0.14.4, the newest it knows. It checks a tree
-of v0.14.3 as v0.14.2, and one that names a later release, or `unreleased`, as v0.14.4; it refuses
-a tree of an earlier one ([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)). `nuc
-gate` and `nuc sense rule-load` compare the scripts of a later release with those of v0.14.4 as
-well
+`nuc` decides the template releases v0.14.2, v0.14.4, and v0.14.5, the newest it knows. It checks
+a tree of v0.14.3 as v0.14.2, and one that names a later release, or `unreleased`, as v0.14.5; it
+refuses a tree of an earlier one ([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)).
+`nuc gate` and `nuc sense rule-load` compare the scripts of a later release with those of v0.14.5
+as well
 ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
 [API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
@@ -413,7 +413,9 @@ rule the list names. The rules of the area
 `check-boundary.sh`, and `github/check-lists`, `github/template-identity`, and
 `github/opens-no-issue` port the GitHub adapter's `scripts/host/github/check-github.sh`.
 `github/check-lists` sees a job by any name GitHub allows, with a capital or an underscore too,
-and ends the jobs of a workflow at its next key of the top level.
+and ends the jobs of a workflow at its next key of the top level. From v0.14.5 it counts a
+one-line `run: nuc gate --ci` step with three variables in double quotes, `--verbose` before
+`--ci` or at the end, as a run of the runner's list, as the template's script does.
 `docs/links`, `docs/adr-link-targets`, `docs/section-refs`, and `docs/prose-width` read fenced code
 as Markdown does, and `traceability/coverage` reads an exemption in the section *Enforcement*
 alone.

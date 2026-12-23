@@ -1206,8 +1206,8 @@ fn explain_gives_the_reason_of_the_github_rules() {
     for (rule, start) in [
         (
             "github/check-lists",
-            "github/check-lists: Every job of a workflow under .github/workflows/ calls the local \
-             runner scripts/check-all.sh",
+            "github/check-lists: Every job of a workflow under .github/workflows/ runs the list of \
+             the local runner scripts/check-all.sh",
         ),
         (
             "github/template-identity",

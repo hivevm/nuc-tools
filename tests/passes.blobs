@@ -4,4 +4,4 @@
 # without arguments, whose cases without a pull request hold that its bash passes so.
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
 
-v0.14.4 7a78d529ff4bcb5f65565164b266babcb88443e1 check-fixups.txt
+v0.14.5 7a78d529ff4bcb5f65565164b266babcb88443e1 check-fixups.txt
