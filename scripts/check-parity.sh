@@ -202,7 +202,7 @@ LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/root.sh
 source "$LIB/root.sh"
 # The usage is one line, as enter_root reads which options take a value from it.
-usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>... | --gate-compare <runner> <runner output> <runner exit> <gate output> <gate exit> | --gate-scenarios <nuc> <template tree>..."
+usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --inputs | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>... | --gate-compare <runner> <runner output> <runner exit> <gate output> <gate exit> | --gate-scenarios <nuc> <template tree>..."
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 set -- "${ARGS[@]}"
 TABLE="${PARITY_TABLE:-$ROOT/tests/parity/normalize.tsv}"
@@ -585,6 +585,51 @@ docs_only() {
   DOCS_ONLY="${#paths[@]}"
 }
 
+# parity_inputs — the inputs of the comparison as its stamp names them, on the standard output
+# (OPS-parity-skips-a-stamped-tree §6): the versions of bash and git, and a hash of each file the
+# comparison reads from this repository by its blob, tracked or untracked and not ignored. A file is
+# read unless docs_only would let it pass, and nothing under .scratch/ is. A tracked file gone from
+# the working tree counts by the word 'gone', a directory, such as a submodule, by the word 'dir'.
+# Fails where git fails, and on a path that holds a line feed, which the list cannot carry, so
+# that the comparison runs.
+parity_inputs() {
+  local path list
+  local -a paths kept=() files=()
+  mapfile -d '' -t paths < <(git ls-files -z -co --exclude-standard; printf '%s\0' "$?")
+  ((${#paths[@]})) && [[ "${paths[-1]}" == 0 ]] || return 1
+  unset 'paths[-1]'
+  for path in "${paths[@]}"; do
+    [[ "$path" != *$'\n'* ]] || return 1
+    case "$path" in
+      .scratch/*) continue ;;
+      docs/adr/* | docs/GLOSSARY.md | AGENTS.md | README.md) ;;
+      docs/*) continue ;;
+      */*) ;;
+      *.md) continue ;;
+    esac
+    kept+=("$path")
+    [[ -f "$path" ]] && files+=("$path")
+  done
+  list="$(
+    paste -d ' ' \
+      <(((${#files[@]})) && printf '%s\n' "${files[@]}" | git hash-object --no-filters --stdin-paths) \
+      <(((${#files[@]})) && printf '%s\n' "${files[@]}")
+    for path in "${kept[@]}"; do
+      [[ -f "$path" ]] && continue
+      [[ -d "$path" ]] && echo "dir $path" || echo "gone $path"
+    done
+  )" || return 1
+  echo "bash $BASH_VERSION"
+  git --version || return 1
+  echo "files ${#kept[@]} $(printf '%s\n' "$list" | LC_ALL=C sort | git hash-object --stdin)" || return 1
+}
+
+if [[ "${1:-}" == "--inputs" ]]; then
+  (($# == 1)) || die "--inputs takes no argument"
+  parity_inputs || die "the inputs of the comparison cannot be listed"
+  exit 0
+fi
+
 # The run scripts/check-all.sh makes, the harness given no option but --root, outside CI: the
 # comparison reads the nuc built from src/, the harness, its tables and pins under tests/, the
 # corpus by URL and commit, and of this repository's documentation the ADRs, the glossary, and
@@ -598,6 +643,22 @@ fi
 if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; then
   echo "Parity: skipped — the change is documentation the comparison does not read, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it, and so does PARITY_ALWAYS=1 here"
   exit 0
+fi
+# The stamp of the last full comparison that passed outside CI (OPS-parity-skips-a-stamped-tree
+# §6). A run without options outside CI whose inputs equal it leaves the comparison out, but with
+# PARITY_ALWAYS. Every other such run removes it first, so that one that fails or stops leaves
+# none, and writes it anew where it passes and its inputs did not move while it ran. A run with an
+# option, a shard among them, or under CI neither reads nor writes it.
+STAMP="$ROOT/.scratch/parity.stamp"
+stamping=0 inputs=""
+if (($# == 0)) && [[ -z "${CI:-}" ]]; then
+  stamping=1
+  inputs="$(parity_inputs)" || inputs=""
+  if [[ -n "$inputs" && -z "${PARITY_ALWAYS:-}" && -f "$STAMP" && "$(cat "$STAMP")" == "$inputs" ]]; then
+    echo "Parity: skipped — its inputs are those of the last full comparison that passed here, as ${STAMP#"$ROOT/"} names them; CI runs it, and so does PARITY_ALWAYS=1 here"
+    exit 0
+  fi
+  rm -f "$STAMP"
 fi
 
 corpus="$ROOT/tests/parity/corpus.toml" cache="$ROOT/.scratch/parity" nuc=""
@@ -1547,3 +1608,6 @@ fi
 slice=""
 ((shard_n > 1)) && slice=", shard $shard: ${#mine[@]} of the $count comparisons"
 echo "Parity check passed (${#repositories[@]} repositories$slice, ${#variant_names[@]} variants, rules: ${ported:-none}; $SECONDS s)."
+if ((stamping)) && [[ -n "$inputs" && "$(parity_inputs)" == "$inputs" ]]; then
+  mkdir -p "${STAMP%/*}" && printf '%s\n' "$inputs" > "$STAMP"
+fi

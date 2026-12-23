@@ -5,6 +5,7 @@
 # Verifies: API-sensors-ported-by-git
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-parity-and-platforms-run-apart
+# Verifies: OPS-parity-skips-a-stamped-tree
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -14,7 +15,10 @@
 # tests/parity/, tests/tables.blobs, the harness, its libraries, the Cargo files, README.md, a *.md
 # below the top outside docs/, docs/adr/, docs/GLOSSARY.md, AGENTS.md, each path the harness reads
 # from this repository as '$ROOT/<path>', or a file removed under src/, the run goes on to read its
-# table. The guard of those reads fails on a read under docs/ the run would leave out.
+# table. The guard of those reads fails on a read under docs/ the run would leave out. A stamp of
+# the inputs as they stand leaves the comparison out, an edit of documentation it does not read
+# too; a new or edited input, another bash or git, and PARITY_ALWAYS run it and remove the stamp; an
+# option runs it and leaves the stamp; under CI no stamp is read.
 #
 # The comparison cases feed the harness pairs of outputs through '--compare': pairs that differ in
 # one finding, in one exit status, by one bash message the table does not know, or by a line nuc
@@ -279,6 +283,57 @@ git -C "$d" update-ref refs/remotes/origin/main main
 git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -am docs
 echo again >> "$d/docs/a.md"
 check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
+
+# --- cases: the stamp of the last full comparison that passed (OPS-parity-skips-a-stamped-tree) -
+
+# stamp <dir> — the stamp of the repository's inputs as they stand, as a run that passed writes it.
+stamp() { mkdir -p "$1/.scratch" && local_run "$1" --inputs > "$1/.scratch/parity.stamp"; }
+# stamp_skips <dir> [args...] — the run passes and names the stamp as why it left the comparison
+# out.
+# shellcheck disable=SC2317,SC2329 # run through check
+stamp_skips() {
+  local out
+  out="$(local_run "$@" 2>&1)" \
+    && [[ "$out" == "Parity: skipped — its inputs are those of the last full comparison that passed here, as .scratch/parity.stamp names them; CI runs it"* ]]
+}
+# compares_unstamped <dir> — the run goes on to the comparison, and the stamp is gone after it.
+# shellcheck disable=SC2317,SC2329 # run through check
+compares_unstamped() { compares "$@" && [[ ! -e "$1/.scratch/parity.stamp" ]]; }
+# compares_stamped <dir> [args...] — the run goes on to the comparison, and the stamp stays.
+# shellcheck disable=SC2317,SC2329 # run through check
+compares_stamped() { compares "$@" && [[ -s "$1/.scratch/parity.stamp" ]]; }
+
+st="$(local_repo stamp)"
+echo changed >> "$st/src/lib.rs"
+stamp "$st"
+check "a stamp of the inputs as they stand leaves the comparison out" stamp_skips "$st"
+echo changed >> "$st/docs/a.md"; echo n > "$st/NOTES.md"
+check "an edit of documentation the comparison does not read leaves it out by the stamp" \
+  stamp_skips "$st"
+echo n > "$st/src/new.rs"
+check "a new untracked input runs the comparison and removes the stamp" compares_unstamped "$st"
+stamp "$st"; echo again >> "$st/src/lib.rs"
+check "an edit of a tracked input runs the comparison and removes the stamp" compares_unstamped "$st"
+stamp "$st"
+{ echo 'bash 0.0(1)-release'; tail -n +2 "$st/.scratch/parity.stamp"; } > "$st/.scratch/stamp.tmp" \
+  && cat "$st/.scratch/stamp.tmp" > "$st/.scratch/parity.stamp" && rm "$st/.scratch/stamp.tmp"
+check "a stamp of another version of bash runs the comparison" compares_unstamped "$st"
+mkdir -p "$work/git-version"
+# shellcheck disable=SC2016 # the script is the stand-in's
+printf '%s\n' '#!/usr/bin/env bash' '[[ "$1" == --version ]] && { echo "git version 0.0"; exit 0; }' \
+  "exec $(printf %q "$(command -v git)") \"\$@\"" > "$work/git-version/git"
+chmod +x "$work/git-version/git"
+stamp "$st"
+WITH="PATH=$work/git-version:$PATH" check "another version of git runs the comparison" \
+  compares_unstamped "$st"
+stamp "$st"
+WITH=PARITY_ALWAYS=1 check "PARITY_ALWAYS runs the comparison whatever the stamp says" \
+  compares_unstamped "$st"
+stamp "$st"
+check "a run with an option, as a shard, neither reads nor removes the stamp" \
+  compares_stamped "$st" --no-hooks
+WITH=CI=true check "under CI, the run reads no stamp and leaves the comparison to the shards" \
+  leaves_to_shards "$st"
 
 for path in src/lib.rs src/new.rs tests/parity/corpus.toml tests/tables.blobs \
   scripts/check-parity.sh scripts/lib/git.sh Cargo.toml Cargo.lock README.md tests/parity/x.md \
