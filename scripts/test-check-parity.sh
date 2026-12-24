@@ -1435,6 +1435,12 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
+# A Project Layout whose entry of scripts/ the variant without scripts/ of a last runner drops.
+printf '%s\n' '# Contributing' '' '```text' 'docs/      # the docs' \
+  'scripts/   # the runner and its checks;' '           # they leave with the release' \
+  'nuc.toml   # the rules' '```' > "$src/CONTRIBUTING.md"
+# A nuc.toml whose minimum the release commit of a release without scripts/ raises.
+printf '%s\n' 'minimum = "0.3.0"' 'rules = []' > "$src/nuc.toml"
 # A runner whose list is two lines, which it prints as passed, for the variant without scripts/ of
 # a last runner.
 # shellcheck disable=SC2016 # the runner is the fixture's
@@ -1533,12 +1539,14 @@ last_runner() {
 }
 # A nuc that passes a tree whose README names v9.9.7, and on any other reports a finding the stub's
 # bash does not, so that the two agree only where the harness named that release. Its gate prints
-# the lines of gate-says and exits with gate-exit, whatever the tree; its first line names bash by
-# its path, since the harness runs the gate with git alone on the PATH.
+# the lines of gate-says and exits with gate-exit, but fails Docs on a tree whose CONTRIBUTING.md
+# keeps a layout line of scripts/; its first line names bash by its path, since the harness runs
+# the gate with git alone on the PATH, and it reads the file with builtins alone.
 named_nuc() {
   local f="$work/nuc-named"
   # shellcheck disable=SC2016 # the script is the stand-in's
   printf '%s\n' "#!$(command -v bash)" \
+    '[[ "$1" == gate && -f CONTRIBUTING.md ]] && while IFS= read -r l; do [[ "$l" == scripts/* ]] && { printf "FAILED:\n  - Docs\n"; exit 1; }; done < CONTRIBUTING.md' \
     "[[ \"\$1\" == gate ]] && { while IFS= read -r l; do printf '%s\\n' \"\$l\"; done < $(printf %q "$work/gate-says"); exit \"\$(< $(printf %q "$work/gate-exit"))\"; }" \
     'grep -q "^- \*\*Template release:\*\* v9\.9\.7" "$3/README.md" && exit 0' \
     'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && { echo "README.md: docs/template-release: another release [docs/template-release:other]"; exit 1; }' \
@@ -1558,6 +1566,11 @@ expect pass "a pin of a release without scripts/ that the commit of its last run
 expect fail "a pin of a release without scripts/ that the commit of its last runner does not bear out" \
   "t.txt is not the blob the last runner of v9.9.7, $(cat "$work/src-tables.commit"), holds at scripts/fixtures/t.txt" \
   pinned "$work/blobs-last-other" "$last"
+# A pin that moves after a run: the cache holds the last runner's ref at another commit.
+git -C "$work/cache/.tables" update-ref refs/last-runner/v9.9.7 \
+  "$(git -C "$work/cache/.tables" commit-tree "$(git -C "$work/cache/.tables" mktree < /dev/null)" -m other)"
+expect pass "a pin of a release without scripts/ moved since the cache read its last runner" "" \
+  pinned "$work/blobs-last" "$last"
 expect fail "a pin of a release without scripts/ whose last runner the corpus lacks reads its tag" \
   "the tag v9.9.7 cannot be read" pinned "$work/blobs-last" "$tables"
 source_repo late > /dev/null
@@ -1575,8 +1588,9 @@ expect fail "a second entry with 'last-runner' of the same release is named" \
 # parent, and its tree is the last runner's without scripts/, the README naming the release; a
 # release without its tag yet passes (TEST-parity-corpus-pins-last-runner).
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
-# kind: 'good', 'kept' (scripts/ kept), 'orphan' (no parent), or 'moved' (a file of scripts/ at its
-# new path, as PARITY_MOVES names it).
+# kind: 'good', 'kept' (scripts/ kept), 'orphan' (no parent), 'moved' (a file of scripts/ at its
+# new path, as PARITY_MOVES names it), 'layout' (CONTRIBUTING.md keeps the entry of scripts/), or
+# 'raised' (nuc.toml's minimum 9.9.9, as PARITY_MINIMUM names it).
 release_tag() {
   local src="$work/src-tables" pin idx tree blob commit parent
   pin="$(cat "$work/src-tables.commit")" idx="$work/release-tag.index"
@@ -1586,6 +1600,14 @@ release_tag() {
   if [[ "$1" == moved ]]; then
     GIT_INDEX_FILE="$idx" git -C "$src" update-index --add \
       --cacheinfo "100644,$(git -C "$src" rev-parse "$pin:scripts/fixtures/t.txt"),docs/t.txt"
+  fi
+  if [[ "$1" != layout ]]; then
+    blob="$(git -C "$src" show "$pin:CONTRIBUTING.md" | sed '/^scripts\//,/^nuc/{/^nuc/!d}' | git -C "$src" hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,CONTRIBUTING.md"
+  fi
+  if [[ "$1" == raised ]]; then
+    blob="$(git -C "$src" show "$pin:nuc.toml" | sed 's/0\.3\.0/9.9.9/' | git -C "$src" hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,nuc.toml"
   fi
   blob="$(git -C "$src" show "$pin:README.md" | sed 's/v0\.14\.2/v9.9.7/' | git -C "$src" hash-object -w --stdin)"
   GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,README.md"
@@ -1606,6 +1628,9 @@ release_tag kept
 expect fail "a tag whose tree keeps scripts/" \
   "the tag v9.9.7 — its tree is not the variant without scripts/ of $(cat "$work/src-tables.commit"); it differs at: scripts/" \
   run "$last" "$(named_nuc)"
+release_tag layout
+expect fail "a tag whose CONTRIBUTING.md keeps the layout entry of scripts/" \
+  "it differs at: CONTRIBUTING.md" run "$last" "$(named_nuc)"
 release_tag orphan
 expect fail "a tag whose commit has another parent than the last runner" \
   "the tag v9.9.7 — its commit has the parent(s)" run "$last" "$(named_nuc)"
@@ -1615,6 +1640,16 @@ expect fail "a tag with a file at a path the release does not move it to" \
 # shellcheck disable=SC2317,SC2329 # run through expect
 moving() { PARITY_MOVES="v9.9.7 scripts/fixtures/t.txt docs/t.txt" run "$@"; }
 expect pass "a tag with each file the release moves at its new path" "" moving "$last" "$(named_nuc)"
+# shellcheck disable=SC2317,SC2329 # run through expect
+raising() { PARITY_MINIMUM="v9.9.7 9.9.9" run "$@"; }
+release_tag good
+expect fail "a tag whose nuc.toml keeps the minimum the release raises" \
+  "it differs at: nuc.toml" raising "$last" "$(named_nuc)"
+release_tag raised
+expect pass "a tag whose nuc.toml names the minimum the release raises it to" "" \
+  raising "$last" "$(named_nuc)"
+expect fail "a tag whose nuc.toml raises a minimum the release does not" \
+  "it differs at: nuc.toml" run "$last" "$(named_nuc)"
 git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
 # The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
 # compared with the runner on the tree, label by label (TEST-parity-corpus-pins-last-runner).

@@ -10,9 +10,9 @@ architecture overview states the list.
 The parity harness gains the variant without `scripts/` on the entry of the last runner, and the
 check of the tag v0.15.0, as TEST-parity-corpus-pins-last-runner decides; ticket 02 left both here,
 since the entries of tickets 03 to 05 differ from the runner until those land. The pin is the
-template's commit that replaces the links into `scripts/` and keeps the scripts, which the
-maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` finds 58 links into
-`scripts/`.
+template's commit that replaces the links into `scripts/` and keeps the scripts: 8eaa992b, the
+merge of hivevm/nuc#160, which the maintainer named on 2026-12-24. Its variant drops the Project
+Layout's entry of `scripts/`, as the release commit will.
 
 ## Acceptance criteria
 

@@ -534,8 +534,11 @@ gate_repo_of() {
 # the last runner of the release, the tree of the entry: nuc gate there, with git alone on the PATH,
 # so that no bash runs, against the runner on the entry's tree, each with the harness's nuc.toml,
 # the README naming the release, and --changed, in a repository of its own of one commit on main,
-# never in the cache. Each label nuc gate shows is compared by whether it failed with the runner's
-# line of that label (TEST-parity-corpus-pins-last-runner); a label the runner's list lacks, or
+# never in the cache; the variant's CONTRIBUTING.md lacks the layout entry of scripts/, as in
+# without_scripts. Its minimum stays the tree's, since the nuc under test may not yet bear the
+# version of the release that carries the list. Each label nuc gate shows is compared by whether
+# it failed with the runner's line of that label (TEST-parity-corpus-pins-last-runner); a label
+# the runner's list lacks, or
 # one it shows twice, is a difference. A line of the runner the list leaves out is no difference
 # here: the unit tests of src/gate/lists/tests.rs hold the list to each check of the last runner.
 # Returns 1 on any difference.
@@ -549,6 +552,7 @@ gate_without_scripts() {
     && name_release "$entry/README.md" "$release" \
     && cp -a "$entry" "$variant" \
     && rm -rf "$variant/scripts" \
+    && { [[ ! -f "$variant/CONTRIBUTING.md" ]] || drop_layout_entry "$variant/CONTRIBUTING.md"; } \
     && gate_repo_of "$entry"; } > /dev/null 2> "$dir/build.err"; then
     echo "Parity check: $name without scripts/ — the copies could not be built" >&2
     sed 's/^/    /' "$dir/build.err" >&2

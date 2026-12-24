@@ -481,6 +481,14 @@ name_release() {
   [[ "$(release_of "$1")" == "$2" ]]
 }
 
+# drop_layout_entry <file> — the file without the entry of scripts/ in a Project Layout: its line
+# 'scripts/ … # …' and the comment lines that continue it, which the release commit of a release
+# without scripts/ drops with the directory (TEST-parity-corpus-pins-last-runner).
+drop_layout_entry() {
+  awk 'dropping && /^[[:space:]]+#/ { next } { dropping = 0 } /^scripts\/[[:space:]]+#/ { dropping = 1; next } { print }' \
+    "$1" > "$1.dropped" && mv "$1.dropped" "$1"
+}
+
 # The environment of a pull request into main marked ready, in which both run, so that a check
 # that reads where a change lands (check 16) speaks as it does in CI.
 CI_ENV=(GITHUB_BASE_REF=main PULL_REQUEST_DRAFT=false)
@@ -1271,7 +1279,7 @@ check_blobs() {
     at="$(cgit "$tags" rev-parse -q --verify "$ref^{commit}" 2> /dev/null)"
     if [[ -z "$at" || ( -n "$pin" && "$at" != "$pin" ) ]]; then
       if ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
-        && cgit "$tags" fetch -q --depth 1 "$template_url" "${pin:-$ref}:$ref"; } 2> /dev/null; then
+        && cgit "$tags" fetch -q --depth 1 "$template_url" "+${pin:-$ref}:$ref"; } 2> /dev/null; then
         echo "Parity check: $list — $held cannot be read from $template_url" >&2
         failed=1
         continue
@@ -1370,13 +1378,20 @@ fi
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MOVES <<< "${PARITY_MOVES:-v0.15.0 scripts/budget.txt docs/budget.txt}"
 
+# The minimum nuc a release without scripts/ names in its nuc.toml, '<release> <minimum>' each:
+# the first release of nuc that carries its list. The variant of the tag's check names it
+# (TEST-parity-corpus-pins-last-runner). PARITY_MINIMUM names others, for
+# scripts/test-check-parity.sh.
+read -r -a LAST_RUNNER_MINIMUM <<< "${PARITY_MINIMUM-v0.15.0 0.12.0}"
+
 # without_scripts <repo> <release> <commit> — the tree object of the variant without scripts/ of
 # the commit, the last runner of the release, written into the repository: its tree without
-# scripts/, each file the release moves at its new path, and the README's 'Template release' line
-# naming the release; nothing where one of them cannot be made.
+# scripts/, each file the release moves at its new path, CONTRIBUTING.md without the layout entry
+# of scripts/, nuc.toml's minimum the one the release names, and the README's 'Template release'
+# line naming the release; nothing where one of them cannot be made.
 without_scripts() {
-  local repo="$1" release="$2" commit="$3" index readme mode blob i tree=""
-  index="$(mktemp)" readme="$(mktemp)"
+  local repo="$1" release="$2" commit="$3" index readme layout config mode blob i tree=""
+  index="$(mktemp)" readme="$(mktemp)" layout="$(mktemp)" config="$(mktemp)"
   # shellcheck disable=SC2329 # run below
   made() {
     local at
@@ -1390,6 +1405,27 @@ without_scripts() {
       GIT_INDEX_FILE="$index" cgit "$repo" update-index --add \
         --cacheinfo "$mode,$blob,${LAST_RUNNER_MOVES[i + 2]}" || return 1
     done
+    mode="" blob=""
+    read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- CONTRIBUTING.md)
+    if [[ -n "$blob" ]]; then
+      cgit "$repo" cat-file blob "$blob" > "$layout" && drop_layout_entry "$layout" || return 1
+      blob="$(cgit "$repo" hash-object -w -- "$layout")" || return 1
+      GIT_INDEX_FILE="$index" cgit "$repo" update-index --cacheinfo "$mode,$blob,CONTRIBUTING.md" || return 1
+    fi
+    for ((i = 0; i + 1 < ${#LAST_RUNNER_MINIMUM[@]}; i += 2)); do
+      [[ "${LAST_RUNNER_MINIMUM[i]}" == "$release" ]] || continue
+      mode="" blob=""
+      read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- nuc.toml)
+      [[ -n "$blob" ]] && cgit "$repo" cat-file blob "$blob" > "$config" || return 1
+      grep -qE '^minimum = "[^"]*"' "$config" || return 1
+      awk -v to="minimum = \"${LAST_RUNNER_MINIMUM[i + 1]}\"" \
+        '!done && /^minimum = "[^"]*"/ { sub(/^minimum = "[^"]*"/, to); done = 1 } { print }' \
+        "$config" > "$config.raised" \
+        && mv "$config.raised" "$config" || return 1
+      blob="$(cgit "$repo" hash-object -w -- "$config")" || return 1
+      GIT_INDEX_FILE="$index" cgit "$repo" update-index --cacheinfo "$mode,$blob,nuc.toml" || return 1
+    done
+    mode="" blob=""
     read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- README.md)
     [[ -n "${blob:-}" ]] && cgit "$repo" cat-file blob "$blob" > "$readme" || return 1
     name_release "$readme" "$release" || return 1
@@ -1398,7 +1434,7 @@ without_scripts() {
     tree="$(GIT_INDEX_FILE="$index" cgit "$repo" write-tree)"
   }
   made > /dev/null 2>&1 || tree=""
-  rm -f "$index" "$readme" "$readme.named"
+  rm -f "$index" "$readme" "$readme.named" "$layout" "$layout.dropped" "$config" "$config.raised"
   [[ -n "$tree" ]] && echo "$tree"
 }
 
