@@ -103,8 +103,12 @@ then takes up template release v0.15.0 with `nuc upgrade`.
 - `nuc upgrade` across the cut moves a project's own `run` line into `nuc.toml` where it can, and
   names each it cannot. It drops no line in silence.
 - Out of the list, not ported: the shell lint, `sensor-repo-settings.sh`, the map script of the
-  normalization, and `scripts/lib/`. They stay in the template, outside the list. A project
-  declares ShellCheck in `nuc.toml` for scripts of its own.
+  normalization, and `scripts/lib/`. v0.15.0 removes `scripts/` whole (decided 2026-12-24): what
+  the template keeps of them moves out of `scripts/` before the tag, such as under
+  `.agents/skills/`, or is dropped. A project declares ShellCheck in `nuc.toml` for scripts of
+  its own.
+- The close of a project's setup moves into a script of the template's `setup-project` skill;
+  `nuc` 0.12.0 brings no command for it (decided 2026-12-24).
 - The tickets gather on one `feat/` branch, worked one after another, which reaches `main` with the
   last ticket. An ADR flips to accepted there, as the maintainer decides then.
 
