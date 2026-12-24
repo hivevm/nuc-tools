@@ -514,3 +514,102 @@ gate_scenarios() {
   ((rc)) || echo "Parity check: the gate scenarios — $n run(s), the same results from the runner and nuc gate ($((SECONDS - start)) s)."
   return "$rc"
 }
+
+# The entries a list nuc carries cuts from a part of a runner's line, each '<entry>' then '<line>':
+# the entry is compared with that line, as 'Script modes', the rule shell/mode, with 'Shell lint',
+# which ran it in the last runner (TEST-parity-corpus-pins-last-runner).
+GATE_CUT_FROM=("Script modes" "Shell lint")
+
+# gate_repo_of <dir> — the directory a repository of one commit on main, the harness's nuc.toml in
+# place of its own, at the fixed date and identity, for gate_without_scripts.
+gate_repo_of() {
+  tree_config "$1" > "$1/nuc.toml.harness" && mv "$1/nuc.toml.harness" "$1/nuc.toml" \
+    && git -C "$1" init -q -b main && git -C "$1" add -A \
+    && GIT_AUTHOR_DATE="$GATE_DATE" GIT_COMMITTER_DATE="$GATE_DATE" git -C "$1" \
+      -c user.name=Parity -c user.email=parity@example.invalid -c core.hooksPath=/dev/null \
+      commit -q -m "the tree"
+}
+
+# gate_without_scripts <nuc> <work dir> <name> <tree> <release> — the variant without scripts/ of
+# the last runner of the release, the tree of the entry: nuc gate there, with git alone on the PATH,
+# so that no bash runs, against the runner on the entry's tree, each with the harness's nuc.toml,
+# the README naming the release, and --changed, in a repository of its own of one commit on main,
+# never in the cache. Each label nuc gate shows is compared by whether it failed with the runner's
+# line of that label (TEST-parity-corpus-pins-last-runner); a label the runner's list lacks, or
+# one it shows twice, is a difference. A line of the runner the list leaves out is no difference
+# here: the unit tests of src/gate/lists/tests.rs hold the list to each check of the last runner.
+# Returns 1 on any difference.
+gate_without_scripts() {
+  local nuc="$1" work="$2" name="$3" tree="$4" release="$5" dir entry variant i rc=0
+  local label want got bin git_path grc shown=0
+  dir="$work/without-scripts/$name" entry="$dir/entry" variant="$dir/variant" bin="$dir/bin"
+  rm -rf "$dir" && mkdir -p "$entry" "$bin" || return 1
+  if ! { cgit "$tree" archive HEAD | tar -x -C "$entry" \
+    && cp "$tree/README.md" "$entry/README.md" \
+    && name_release "$entry/README.md" "$release" \
+    && cp -a "$entry" "$variant" \
+    && rm -rf "$variant/scripts" \
+    && gate_repo_of "$entry"; } > /dev/null 2> "$dir/build.err"; then
+    echo "Parity check: $name without scripts/ — the copies could not be built" >&2
+    sed 's/^/    /' "$dir/build.err" >&2
+    return 1
+  fi
+  for ((i = 0; i + 2 < ${#LAST_RUNNER_MOVES[@]}; i += 3)); do
+    [[ "${LAST_RUNNER_MOVES[i]}" == "$release" && -f "$entry/${LAST_RUNNER_MOVES[i + 1]}" ]] || continue
+    mkdir -p "$(dirname "$variant/${LAST_RUNNER_MOVES[i + 2]}")" \
+      && cp "$entry/${LAST_RUNNER_MOVES[i + 1]}" "$variant/${LAST_RUNNER_MOVES[i + 2]}" || return 1
+  done
+  gate_repo_of "$variant" > /dev/null 2>&1 || { echo "Parity check: $name without scripts/ — the variant could not be committed" >&2; return 1; }
+  git_path="$(command -v git)" && ln -s "$git_path" "$bin/git" || return 1
+  (cd "$entry" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" \
+    CHECK_ALL_JOBS=1 CHECK_ALL_LOCK="$dir/runner.lock" bash scripts/check-all.sh --changed) \
+    > "$dir/runner.out" 2>&1 < /dev/null
+  (cd "$variant" && exec env -i "${GIT_ENV[@]}" PATH="$bin" HOME="$HOME" LC_ALL=C "${CI_ENV[@]}" \
+    NUC_GATE_JOBS=1 NUC_GATE_LOCK="$dir/gate.lock" "$nuc" gate --changed) \
+    > "$dir/gate.out" 2>&1 < /dev/null
+  grc=$?
+  if ((grc > 1)); then
+    echo "Parity check: $name without scripts/ — nuc gate exits $grc" >&2
+    sed 's/^/    /' "$dir/gate.out" >&2
+    return 1
+  fi
+  if ! gate_labels "$entry/scripts/check-all.sh" > "$dir/labels" 2> "$dir/labels.err"; then
+    echo "Parity check: $name without scripts/ — the runner's list cannot be read" >&2
+    sed 's/^/    /' "$dir/labels.err" >&2
+    return 1
+  fi
+  gate_results "$dir/labels" "$dir/runner.out" > "$dir/runner.results"
+  cp "$dir/labels" "$dir/gate.labels"
+  for ((i = 0; i + 1 < ${#GATE_CUT_FROM[@]}; i += 2)); do
+    printf '%s\t-\n' "${GATE_CUT_FROM[i]}" >> "$dir/gate.labels"
+  done
+  gate_results "$dir/gate.labels" "$dir/gate.out" > "$dir/gate.results"
+  while IFS=$'\t' read -r label got; do
+    if [[ "$label" == "?" ]]; then
+      echo "Parity check: $name without scripts/ — nuc gate shows '$got', which names no line of the runner" >&2
+      rc=1
+      continue
+    fi
+    [[ "$got" == none ]] && continue
+    want="$(awk -F'\t' -v l="$label" '$1 == l { print $2 }' "$dir/runner.results")"
+    for ((i = 0; i + 1 < ${#GATE_CUT_FROM[@]}; i += 2)); do
+      [[ -z "$want" && "${GATE_CUT_FROM[i]}" == "$label" ]] || continue
+      want="$(awk -F'\t' -v l="${GATE_CUT_FROM[i + 1]}" '$1 == l { print $2 }' "$dir/runner.results")"
+    done
+    want="${want:-none}"
+    if [[ "$got" == twice || "$want" == twice || "$want" == none ]]; then
+      echo "Parity check: $name without scripts/ — '$label': the runner $(gate_said "$want"), nuc gate $(gate_said "$got")" >&2
+      rc=1
+    elif [[ "$got" == failed && "$want" != failed || "$got" != failed && "$want" == failed ]]; then
+      echo "Parity check: $name without scripts/ — '$label': the runner $(gate_said "$want"), nuc gate $(gate_said "$got")" >&2
+      rc=1
+    fi
+    shown=$((shown + 1))
+  done < "$dir/gate.results"
+  if ((shown == 0)); then
+    echo "Parity check: $name without scripts/ — nuc gate shows no line of the runner's list" >&2
+    rc=1
+  fi
+  ((rc)) || echo "Parity check: $name without scripts/ — nuc gate agrees with the runner on each of its $shown entries."
+  return "$rc"
+}

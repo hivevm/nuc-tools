@@ -14,7 +14,10 @@
 # release are read at the commit (TEST-parity-corpus-pins-last-runner); a second entry of the same
 # release fails. Once the template has the release's tag, the harness fails unless the tag's commit
 # has the pin as its one parent and its tree is the pin's without scripts/, each file the release
-# moves at its new path and the README naming the release (release_tags).
+# moves at its new path and the README naming the release (release_tags). The last shard also
+# builds that variant of each last runner and runs nuc gate there with git alone on the PATH,
+# against the runner on the entry's tree, label by label (gate_without_scripts of
+# scripts/lib/gate-parity.sh).
 #
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
@@ -1723,6 +1726,14 @@ fi
 # The gate scenarios, on the template's trees of the corpus (API-gate-runs-runner-lists).
 if ((whole)); then
   GATE_JOBS="$jobs_max" gate_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
+fi
+
+# The variant without scripts/ of each last runner: nuc gate there against the runner on its tree,
+# label by label (TEST-parity-corpus-pins-last-runner).
+if ((whole)); then
+  for name in "${!last_runner_of[@]}"; do
+    gate_without_scripts "$nuc" "$work" "$name" "$cache/$name" "${last_runner_of[$name]}" || failed=1
+  done
 fi
 
 # The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,

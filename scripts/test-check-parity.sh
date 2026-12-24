@@ -1160,12 +1160,17 @@ corpus() {
   echo "$f"
 }
 
+# What the gate of a stand-in prints, and its exit, for the variant without scripts/ of a last
+# runner.
+printf 'ok: Docs (0 s) — fine\n' > "$work/gate-says"
+echo 0 > "$work/gate-exit"
 # reactive_nuc — a nuc that reports the missing release line of the tree given by --repo, as the
-# stub's check-docs.sh does.
+# stub's check-docs.sh does; its gate answers as named_nuc's does.
 reactive_nuc() {
   local f="$work/nuc-reactive"
   # shellcheck disable=SC2016 # the script is the stand-in's
-  printf '%s\n' '#!/usr/bin/env bash' \
+  printf '%s\n' "#!$(command -v bash)" \
+    "[[ \"\$1\" == gate ]] && { while IFS= read -r l; do printf '%s\\n' \"\$l\"; done < $(printf %q "$work/gate-says"); exit \"\$(< $(printf %q "$work/gate-exit"))\"; }" \
     'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && exit 0' \
     "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" > "$f"
   chmod +x "$f"
@@ -1430,6 +1435,11 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
+# A runner whose list is two lines, which it prints as passed, for the variant without scripts/ of
+# a last runner.
+# shellcheck disable=SC2016 # the runner is the fixture's
+printf '%s\n' '#!/usr/bin/env bash' 'run() { echo "ok: $1 (0 s) — fine"; }' \
+  'run "Docs" scripts/check-docs.sh' 'run "Shell lint" scripts/check-shell.sh' > "$src/scripts/check-all.sh"
 # A script that sources a library, and one whose source line the harness cannot read.
 mkdir -p "$src/scripts/lib" && echo ': a library' > "$src/scripts/lib/a.sh"
 # The library of the host loop, which sources none.
@@ -1522,11 +1532,14 @@ last_runner() {
   echo "$f"
 }
 # A nuc that passes a tree whose README names v9.9.7, and on any other reports a finding the stub's
-# bash does not, so that the two agree only where the harness named that release.
+# bash does not, so that the two agree only where the harness named that release. Its gate prints
+# the lines of gate-says and exits with gate-exit, whatever the tree; its first line names bash by
+# its path, since the harness runs the gate with git alone on the PATH.
 named_nuc() {
   local f="$work/nuc-named"
   # shellcheck disable=SC2016 # the script is the stand-in's
-  printf '%s\n' '#!/usr/bin/env bash' \
+  printf '%s\n' "#!$(command -v bash)" \
+    "[[ \"\$1\" == gate ]] && { while IFS= read -r l; do printf '%s\\n' \"\$l\"; done < $(printf %q "$work/gate-says"); exit \"\$(< $(printf %q "$work/gate-exit"))\"; }" \
     'grep -q "^- \*\*Template release:\*\* v9\.9\.7" "$3/README.md" && exit 0' \
     'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && { echo "README.md: docs/template-release: another release [docs/template-release:other]"; exit 1; }' \
     "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" > "$f"
@@ -1603,6 +1616,30 @@ expect fail "a tag with a file at a path the release does not move it to" \
 moving() { PARITY_MOVES="v9.9.7 scripts/fixtures/t.txt docs/t.txt" run "$@"; }
 expect pass "a tag with each file the release moves at its new path" "" moving "$last" "$(named_nuc)"
 git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
+# The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
+# compared with the runner on the tree, label by label (TEST-parity-corpus-pins-last-runner).
+check "the variant without scripts/ names the entries nuc gate agrees on" \
+  bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'without scripts/ — nuc gate agrees with the runner on each of its 1 entries' > /dev/null"
+printf 'FAILED:\n  - Docs\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
+expect fail "nuc gate fails an entry the runner passes on the variant without scripts/" \
+  "'Docs': the runner passed, nuc gate failed" run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nok: Other (0 s) — fine\n' > "$work/gate-says" && echo 0 > "$work/gate-exit"
+expect fail "nuc gate shows an entry the runner's list lacks" \
+  "nuc gate shows 'ok: Other (0 s) — fine', which names no line of the runner" run "$last" "$(named_nuc)"
+printf 'nuc: no list — not decided\n' > "$work/gate-says" && echo 2 > "$work/gate-exit"
+expect fail "nuc gate that cannot decide the variant without scripts/" "nuc gate exits 2" \
+  run "$last" "$(named_nuc)"
+: > "$work/gate-says" && echo 0 > "$work/gate-exit"
+expect fail "nuc gate that shows no entry on the variant without scripts/" \
+  "nuc gate shows no line of the runner's list" run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nok: Script modes (0 s) — fine\n' > "$work/gate-says"
+expect pass "an entry the list cuts from a runner's line is compared with that line" "" \
+  run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nFAILED:\n  - Script modes\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
+expect fail "an entry the list cuts from a runner's line that fails where the line passes" \
+  "'Script modes': the runner passed, nuc gate failed" run "$last" "$(named_nuc)"
+echo 0 > "$work/gate-exit"
+printf 'ok: Docs (0 s) — fine\n' > "$work/gate-says"
 # A host adapter's table is pinned by its path under scripts/, in this list alone.
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/fixtures/h.txt)" > "$work/blobs-host"
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/blobs-host-other"

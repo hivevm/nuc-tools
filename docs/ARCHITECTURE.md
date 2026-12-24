@@ -492,7 +492,8 @@ golden path and the test pattern an agent copies from are named here.
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
   `check-hooks.sh` reads as well. Once the template has the tag of a release whose last runner the
   corpus pins, `release_tags` holds its commit to that pin as its one parent and its tree to the
-  pin's without `scripts/`
+  pin's without `scripts/`, and `gate_without_scripts` runs `nuc gate` on that variant with git
+  alone on the `PATH`, against the runner on the pin, label by label
   ([TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)). A variant
   edits, deletes, or writes paths inside a copy of the
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
