@@ -10,6 +10,10 @@ use crate::bash::{awk_lines, byte_words, is_space};
 /// The list of the counts, under the root.
 pub const LIST: &str = "scripts/budget.txt";
 
+/// The list of the counts on a tree held to the list `nuc` carries, from template release
+/// v0.15.0, which ships no `scripts/` (API-rules-read-list-without-scripts §4).
+pub const MOVED_LIST: &str = "docs/budget.txt";
+
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
 /// assembled so that this file cites none: a copied message's identifier is no citation of this
 /// record (TEST-copies-keep-foreign-identifiers §2).
@@ -18,13 +22,22 @@ pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 /// What the budget check reads: the list, and the items of the rule text the tree has.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Budget {
-    /// The bytes of `scripts/budget.txt` where it is a file, as `-f` finds it.
+    /// The bytes of the list where it is a file, as `-f` finds it.
     pub list: Option<Vec<u8>>,
+    /// Whether the list is read at [`MOVED_LIST`] in place of [`LIST`].
+    pub moved: bool,
     /// Each item of the rule text the tree has, by its path as a line names it: `AGENTS.md` where
     /// it is a file, `.agents/skills/<name>/` for each directory there whose name starts with no
     /// `.`, and `docs/adr/NUC-<slug>.md` for each file there; with the bytes the bash hands
     /// `wc -w` where it counts the item, the ADR's file whole, and none where it does not.
     pub items: BTreeMap<String, Option<Vec<u8>>>,
+}
+
+impl Budget {
+    /// The path of the list the tree is held to.
+    pub fn path(&self) -> &'static str {
+        if self.moved { MOVED_LIST } else { LIST }
+    }
 }
 
 /// A line of the list that is no comment and not blank, by its number from 1.

@@ -740,14 +740,17 @@ fn explain_gives_the_reason_of_the_budget_rules() {
     assert_eq!(code(&output), Some(0));
     assert!(
         stdout(&output).starts_with(
-            "budget/size: Each item of the template's rule text that a line of scripts/budget.txt \
-             names has the count of words the line records: AGENTS.md"
+            "budget/size: Each item of the template's rule text that a line of the list names \
+             has the count of words the line records: AGENTS.md"
         ),
         "{}",
         stdout(&output)
     );
     let output = fixture.nuc(&["explain", "budget/list"]);
-    assert!(stdout(&output).starts_with("budget/list: The list scripts/budget.txt holds one line"));
+    assert!(stdout(&output).starts_with(
+        "budget/list: The list scripts/budget.txt, and from template release v0.15.0 on a tree \
+         without scripts/check-all.sh docs/budget.txt, holds one line"
+    ));
 }
 
 /// The boundary rule turned on.
@@ -3939,5 +3942,47 @@ fn vs_code_settings_that_link_outside_the_repository_are_not_decided() {
         stderr(&output).contains(".vscode/settings.json: resolves outside the repository"),
         "{}",
         stderr(&output)
+    );
+}
+
+/// On a tree of v0.15.0 without `scripts/check-all.sh`, the budget is read at `docs/budget.txt`, a
+/// `scripts/budget.txt` left behind counts for nothing, and `docs/check-lists` reports nothing;
+/// on a tree of v0.14.5 without the runner, `docs/check-lists` reports it `absent`, and the
+/// budget is read at `scripts/budget.txt` as before.
+/// Verifies: API-rules-read-list-without-scripts
+#[test]
+fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
+    let config =
+        "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\", \"docs/check-lists\"]\n";
+    let readme = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project("list-without-scripts", config, &readme("v0.15.0"));
+    fixture
+        .write("AGENTS.md", "a b\n")
+        .write("scripts/budget.txt", "2 AGENTS.md\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per item of \
+         the rule text (NUC-rule-text-is-budgeted) [budget/list:absent]\n"
+    );
+    fixture.write("docs/budget.txt", "3 AGENTS.md\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "AGENTS.md: budget/size: 2 words under its line of 3 — record the cut: lower the line in \
+         docs/budget.txt to 2 [budget/size:under]\n"
+    );
+    fixture.write("docs/budget.txt", "2 AGENTS.md\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    fixture.write("README.md", &readme("v0.14.5"));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "scripts/check-all.sh: docs/check-lists: not found — the check lists cannot be compared \
+         [docs/check-lists:absent]\n"
     );
 }

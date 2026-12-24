@@ -15,7 +15,11 @@
 //! The unit tests of a rule and a sensor set only a release their code reads: one at which the
 //! row says the check changed and no reason covers it, the template release just before it, which
 //! `release >= X` tells apart, and then v0.14.2, which checks as the bash before the first change
-//! (API-releases-nuc-knows §2). A module without a row, the hooks' among them, sets none;
+//! (API-releases-nuc-knows §2). A rule that reads the list `nuc` carries on a tree without the
+//! runner may also set the release of that list, the one just before it, and v0.14.2.
+//! Verifies: API-rules-read-list-without-scripts
+//!
+//! A module without a row, the hooks' among them, sets none;
 //! `src/sense.rs` and `src/placement.rs` set those the sensors' refusal and the placement of a
 //! tree read.
 
@@ -1417,7 +1421,19 @@ fn unread_releases(
     table: &str,
     releases: &[Version],
 ) -> Vec<String> {
-    let held = held(sources[0].path, table, releases);
+    let mut held = held(sources[0].path, table, releases);
+    // A rule that reads the list `nuc` carries reads the release of that list, whatever its bash
+    // did there: its tests may set that release, the one just before it, and v0.14.2
+    // (API-rules-read-list-without-scripts §1).
+    let reads_list = sources
+        .iter()
+        .any(|source| !source.tests_alone && code_of(source.text).contains("held_to_list()"));
+    if let (true, Held::Row(_, allowed)) = (reads_list, &mut held) {
+        allowed.extend([rules::EARLIEST, rules::WITHOUT_SCRIPTS]);
+        allowed.extend(before_in(releases, rules::WITHOUT_SCRIPTS));
+        allowed.sort();
+        allowed.dedup();
+    }
     // The placement places a tree that names no release at the newest of the blob list.
     let placed_newest = *releases.last().expect("the blob list names a release");
     let mut firsts: Vec<Version> = sense::ALL.iter().map(|sensor| sensor.since).collect();
@@ -2108,4 +2124,40 @@ fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
         compared(between, Version(0, 15, 9)),
         Some(Version(0, 14, 2))
     );
+}
+
+/// The set of `NUC-` ADRs `nuc` carries for each release whose list it carries is the set the
+/// `Verifies:` markers of this repository's files under `src/` and `tests/` cite, Markdown left
+/// out, as the traceability check reads them: no identifier stands in the set that no marker
+/// cites, and none a marker cites stands outside it.
+/// Verifies: API-rules-read-list-without-scripts
+#[test]
+fn the_nuc_adrs_nuc_carries_as_cited_are_those_its_tests_cite() {
+    let root = support::sources::root();
+    let listed = std::process::Command::new("git")
+        .args(["ls-files", "-z", "--", "src", "tests"])
+        .current_dir(root)
+        .output()
+        .expect("git lists the files");
+    let markers: std::collections::BTreeMap<String, Vec<u8>> = listed
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .filter(|path| !path.ends_with(".md"))
+        .filter_map(|path| {
+            let bytes = std::fs::read(root.join(&path)).ok()?;
+            nuc::bash::contains(&bytes, b"Verifies:").then_some((path, bytes))
+        })
+        .collect();
+    let cited: std::collections::BTreeSet<String> = nuc::traceability::citations(&markers)
+        .into_iter()
+        .map(|citation| citation.id)
+        .filter(|id| id.starts_with("NUC-"))
+        .collect();
+    for (release, set) in rules::traceability_coverage::CITED_BY_NUC {
+        let carried: std::collections::BTreeSet<String> =
+            set.iter().map(|id| (*id).to_owned()).collect();
+        assert_eq!(carried, cited, "v{release}");
+    }
 }

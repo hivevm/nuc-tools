@@ -71,6 +71,9 @@ pub struct Inputs {
     /// The template release the tree carries, for a rule whose bash check changed between
     /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
     pub release: Option<Version>,
+    /// Whether the tree has no `scripts/check-all.sh` as a file, as `-f` finds it. The shell always
+    /// gives it.
+    pub without_runner: bool,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,
     /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
@@ -128,6 +131,18 @@ impl Inputs {
     /// is checked as the newest.
     pub fn carries_at_least(&self, release: Version) -> bool {
         self.release.is_none_or(|carried| carried >= release)
+    }
+
+    /// Whether a rule that read the runner or the scripts reads what takes their place: on a tree
+    /// without the runner that names a release read as one whose list `nuc` carries
+    /// (API-rules-read-list-without-scripts §1). A tree with the runner is read as its bash reads
+    /// it, and so is a tree of `unreleased`, which names no release: the tables' copies of the last
+    /// runner check such trees.
+    pub fn held_to_list(&self) -> bool {
+        self.without_runner
+            && self
+                .release
+                .is_some_and(|carried| carried >= WITHOUT_SCRIPTS)
     }
 }
 

@@ -81,7 +81,12 @@ golden path and the test pattern an agent copies from are named here.
   through `src/glob.rs`. A rule whose check has not changed after v0.14.2, the earliest release
   `nuc` decides, checks each release alike and reads none (API-releases-nuc-knows). At v0.14.4
   `docs/adr-refs` and `traceability/citations` changed, and at v0.14.5 and v0.15.0
-  `github/check-lists`; each reads the release. A later release at
+  `github/check-lists`; each reads the release. A tree without `scripts/check-all.sh` that names
+  v0.15.0 or later is held to the list `nuc` carries, as `Inputs::held_to_list` decides:
+  `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage` read
+  what takes the scripts' place there
+  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A later
+  release at
   which a check changes is a constant beside
   `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
   checks as that release does, and its row in `tests/parity/releases.tsv` names the release. The

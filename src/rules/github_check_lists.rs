@@ -71,8 +71,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
     // Without the runner, a tree of a release whose list nuc carries is held to that list
     // (API-rules-read-list-without-scripts §3).
-    let list = (lists.check_all.is_none() && inputs.carries_at_least(WITHOUT_SCRIPTS))
-        .then_some(WITHOUT_SCRIPTS);
+    let list = inputs.held_to_list().then_some(WITHOUT_SCRIPTS);
     let (checks, all, text) = match (list, &lists.checks, inputs.contributing.as_deref()) {
         (Some(_), Some(checks), Some(text)) => (checks.as_slice(), &[][..], text),
         (Some(_), checks, _) => {
@@ -583,6 +582,7 @@ mod tests {
             workflows.sort();
             let inputs = Inputs {
                 release: self.release,
+                without_runner: self.all.is_none(),
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
@@ -929,32 +929,31 @@ mod tests {
         );
     }
 
-    /// On a tree of v0.15.0 and of `unreleased` without the runner, the workflows are held to the
-    /// list `nuc` carries: a `nuc gate --ci` step runs it and nothing is `absent`, while a step of
-    /// the runner is a script run beside it, and a job without a `nuc gate --ci` step is `inline`.
-    /// A tree of v0.14.5 without the runner reports `absent` as before, and so does one of
-    /// v0.15.0 without `checks.yml` or the guide.
+    /// On a tree of v0.15.0 without the runner, the workflows are held to the list `nuc` carries: a
+    /// `nuc gate --ci` step runs it and nothing is `absent`, while a step of the runner is a script
+    /// run beside it, and a job without a `nuc gate --ci` step is `inline`. A tree of v0.14.5 or of
+    /// `unreleased` without the runner reports `absent` as before, and so does one of v0.15.0
+    /// without `checks.yml` or the guide.
     /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
     #[test]
     fn without_the_runner_a_tree_of_v0_15_0_is_held_to_the_list_nuc_carries() {
         assert_eq!(WITHOUT_SCRIPTS, crate::gate::lists::LISTS[0].release);
         let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
-        for release in [Some(WITHOUT_SCRIPTS), None] {
-            let mut tree = Tree::new();
-            tree.release = release;
-            tree.all = None;
-            tree.checks = Some(gate.to_owned());
-            assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
-            tree.checks = Some(CHECKS_YML.to_owned());
-            assert_eq!(
-                tree.messages(),
-                [
-                    ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
-                    ".github/workflows/checks.yml: job 'docs' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
-                ],
-                "{release:?}"
-            );
-        }
+        let release = Some(WITHOUT_SCRIPTS);
+        let mut tree = Tree::new();
+        tree.release = release;
+        tree.all = None;
+        tree.checks = Some(gate.to_owned());
+        assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
+        tree.checks = Some(CHECKS_YML.to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
+                ".github/workflows/checks.yml: job 'docs' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
+            ],
+            "{release:?}"
+        );
         let absent = |file: &str| {
             format!(
                 "{file}: not found — the check lists cannot be compared [github/check-lists:absent]"
@@ -963,6 +962,8 @@ mod tests {
         let mut tree = Tree::new();
         tree.release = Some(GATE_CI_STEP);
         tree.all = None;
+        assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
+        tree.release = None;
         assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
         tree.release = Some(WITHOUT_SCRIPTS);
         tree.contributing = None;

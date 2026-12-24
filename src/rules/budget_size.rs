@@ -3,7 +3,7 @@
 //! bytes, the count read as bash's arithmetic reads it.
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, LIST, Line, item, lines, words};
+use crate::budget::{ADR, Line, item, lines, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/size";
@@ -11,13 +11,15 @@ pub const RULE_ID: &str = "budget/size";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["over", "under"],
-    explain: "Each item of the template's rule text that a line of scripts/budget.txt names has \
+    explain: "Each item of the template's rule text that a line of the list names has \
               the count of words the line records: AGENTS.md, each skill under .agents/skills/ \
               with all its Markdown files together, and the Decision and Enforcement of each NUC- \
               ADR without their headings. A word is a run of bytes between ASCII white \
               space. A rise \
               waits for the human to accept it, and a cut lowers its line in the change that \
-              makes it, so the rule text grows only on purpose.",
+              makes it, so the rule text grows only on purpose. The list is scripts/budget.txt, \
+              and from template release v0.15.0, on a tree without scripts/check-all.sh, \
+              docs/budget.txt.",
     reads: &[Input::Budget],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,
@@ -39,6 +41,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(list) = &budget.list else {
         return Outcome::default();
     };
+    let at = budget.path();
     let mut findings = Vec::new();
     for line in lines(list) {
         let Line::Entry {
@@ -71,7 +74,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 name,
                 format!(
                     "{got} words over its line of {want} — a rise is the human's to accept: raise \
-                     the line in {LIST} and name it in the hand-off ({ADR})"
+                     the line in {at} and name it in the hand-off ({ADR})"
                 ),
             ));
         } else if got_value < value {
@@ -80,7 +83,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 name,
                 format!(
                     "{got} words under its line of {want} — record the cut: lower the line in \
-                     {LIST} to {got}"
+                     {at} to {got}"
                 ),
             ));
         }
@@ -101,6 +104,7 @@ mod tests {
                     .iter()
                     .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
                     .collect(),
+                moved: false,
             },
             ..Inputs::default()
         }
@@ -169,5 +173,20 @@ mod tests {
         let items = [("AGENTS.md", "a\u{a0}b voilàx")];
         let newest = inputs("2 AGENTS.md\n", &items);
         assert!(keys(&newest).is_empty());
+    }
+
+    /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`, and the findings
+    /// name it.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_moved_list_is_named_by_its_path() {
+        let mut inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
+        inputs.budget.moved = true;
+        assert_eq!(
+            keys(&inputs),
+            [
+                "AGENTS.md under 1 words under its line of 2 — record the cut: lower the line in docs/budget.txt to 1"
+            ]
+        );
     }
 }
