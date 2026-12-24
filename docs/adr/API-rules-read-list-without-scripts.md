@@ -59,6 +59,10 @@ template release whose list `nuc` carries.
    - On a tree without `TEMPLATE-SETUP.md`, `budget/size` counts only the items of the base:
      `AGENTS.md` and each `NUC-` ADR. It skips a line that names another item, such as a skill.
      `budget/list` holds the form of the list alone there, as before.
+   - A project in its setup still has `TEMPLATE-SETUP.md`. Both rules read it as the template until
+     the setup removes the file, as its bash reads it. Its own skill is then
+     `budget/list:missing`, and a skill of the template it changed counts in full. The case is
+     accepted, since the setup ends it.
 5. **The citations of `nuc`.** `nuc` must carry, for each such release, the set of `NUC-` ADRs that
    a `Verifies:` marker in this repository's tests cites.
    - `traceability/coverage` counts an accepted `NUC-` ADR of the tree as cited where two things
@@ -145,5 +149,7 @@ repository's `Verifies:` markers under `src/` and `tests/`.
 The unit tests of `docs/check-lists`, `github/check-lists`, `budget/list`, and `budget/size` must
 cite it. They must check each rule on a tree of a release with a list, with and without the
 scripts. The unit tests of `budget/size` must check such a tree without `TEMPLATE-SETUP.md`. There
-a line of a skill is skipped, and a line of the base still counts. The unit
+a line of a skill is skipped, and a line of the base still counts. The unit tests of both rules
+must pin a project in its setup. It has a skill of its own and a changed skill of the template. The
+unit
 tests of the review-binding sensor must check that it reads `docs/budget.txt` there.
