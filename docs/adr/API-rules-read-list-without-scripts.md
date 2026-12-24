@@ -29,6 +29,11 @@ an ADR of this repository decide them. The maintainer decided each on 2026-12-23
 - the tests of `nuc` cite the `NUC-` ADRs whose decisions they verify. A project's coverage counts
   them where its `NUC-` ADR is the template's.
 
+The drop list in issue #203 of 2026-12-24 holds `budget/list` to serve the template alone. A
+derived project adds no `NUC-` file. The maintainer decided the same day that `nuc.toml` keeps the
+rule to the template: only the template's file turns it on. So `nuc` needs no test of whether a
+tree is the template.
+
 ## Decision
 
 We will have each rule that read the runner or the scripts read what takes their place on a

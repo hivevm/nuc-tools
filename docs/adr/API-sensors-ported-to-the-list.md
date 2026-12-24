@@ -1,15 +1,15 @@
-# API-sensors-ported-to-the-list: `nuc sense <name>` ports each sensor of the template from the release at which it needs only git, the rule-load and red-commits sensors among them, prints its report byte for byte as the bash does, exits as every `nuc` command does, and a sensor's core may ask the shell only where gathering its inputs up front would read more than its bash and no value it returns first could tell the shell what to read; the rule-load sensor tells the template's scripts by the blobs of the latest release `nuc` knows at or before the tree's, and compares none on a release whose list `nuc` carries; red-commits runs that list in-process on each commit, in a worktree inside the git directory
+# API-sensors-ported-to-the-list: `nuc sense <name>` ports each sensor of the template from the release at which it needs only git, red-commits and repo-settings aside, prints its report byte for byte as the bash does, exits as every `nuc` command does, and a sensor's core may ask the shell only where gathering its inputs up front would read more than its bash and no value it returns first could tell the shell what to read; the rule-load sensor tells the template's scripts by the blobs of the latest release `nuc` knows at or before the tree's, and compares none on a release whose list `nuc` carries
 
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
-- **Applies to:** which sensors of the template `nuc` ports and from which release, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the comparison of the sensors in the parity harness, the traits and callbacks through which a sensor's core asks the shell, and the worktrees `nuc sense red-commits` adds and removes inside the git directory
+- **Applies to:** which sensors of the template `nuc` ports and from which release, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the comparison of the sensors in the parity harness, and the traits and callbacks through which a sensor's core asks the shell
 - **Supersedes:** [API-sensors-ported-by-git](API-sensors-ported-by-git.md)
 
 ## Context
 
-This ADR carries every clause of API-sensors-ported-by-git and changes three: the port of
-`red-commits`, the rule-load sensor on a template release without scripts, and the tests of both.
+This ADR carries every clause of API-sensors-ported-by-git and changes two: the rule-load sensor
+on a template release without scripts, and its tests.
 
 Template release v0.15.0 ships no `scripts/` (issue #203). Two sensors meet the cut:
 
@@ -19,13 +19,16 @@ Template release v0.15.0 ships no `scripts/` (issue #203). Two sensors meet the 
   sensor, and nothing is left to compare.
 - `red-commits` ran `scripts/check-all.sh` of each commit in a temporary worktree. No release
   without scripts has a runner to run. API-sensors-ported-by-git left it unported, and rejected a
-  port that runs the runner, against Q-7. The maintainer decided on 2026-12-23 to port it as a run
-  of the list `nuc gate` plans, in-process, in a worktree inside the git directory, which Q-8
-  allows. Then it runs no content of the repository, and starts no bash.
+  port that runs the runner, against Q-7.
 
-`nuc`'s rules read the working tree, not git's objects. So each commit needs a checkout. A
-worktree inside the git directory gives one without a write outside the repository. `git worktree
-add` runs the `post-checkout` hook of the repository, so the port must run no hook.
+The drop list in issue #203 of 2026-12-24 reads the histories, CI runs, and hand-offs of three
+derived projects. It found one catch and one defect for `red-commits`, and none of either for the
+rule-load sensor. CI on `main` already shows a red merge. The maintainer decided on 2026-12-24 to
+leave `red-commits` unported in `nuc` 0.12.0, which replaces a port of 2026-12-23.
+
+The list also holds the rule-load figure to serve the template's budget alone. The sensor reports
+and fails no gate. So a derived project loses nothing where it runs, and `nuc` needs no test of
+whether a tree is the template.
 
 The rest of this section is the context of API-sensors-ported-by-git, as it stood.
 
@@ -87,16 +90,15 @@ only git.
 - **Names:** `<name>` is the part of the script's name after `sensor-` and before `.sh`, such as
   `revision-due`, wherever the script lies under `scripts/`.
   - `nuc sense` knows `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`,
-    `red-commits`, `release-notes`, `review-binding`, `revision-due`, `rule-load`, `tests-kept`,
-    and `work-measures`.
-- **Not ported:** `repo-settings`, which asks the host. `nuc sense` must refuse it as an unknown
-  sensor, with exit 2. The template keeps it in its bash.
+    `release-notes`, `review-binding`, `revision-due`, `rule-load`, `tests-kept`, and
+    `work-measures`.
+- **Not ported:** `repo-settings`, which asks the host, and `red-commits`, which runs the checks of
+  each commit it reads. `nuc sense` must refuse each as an unknown sensor, with exit 2. The template
+  keeps `repo-settings` in its bash.
 - **From the release that needs only git:** a release whose sensor asks the host's CLI or the
   network is not decided for it. Such a sensor needs more than git, in the words of G-9.
   - `release-notes` and `work-measures` report from v0.13.1 on.
   - `rule-load` reports from v0.13.2 on, the release that brings it.
-  - `red-commits` reports from v0.14.2 on, the earliest release `nuc` decides. It needs only git
-    there, since it runs the list in-process.
   - Before such a release, `nuc sense` must exit 2 with the key `[sense/<name>:release]`.
 - **The rule-load sensor:** its core must take the report of the binding ADRs sensor as a value.
   - The shell computes that report with `nuc`'s own port, as
@@ -118,24 +120,6 @@ only git.
     (API-gate-runs-runner-lists §13), `nuc sense rule-load` compares no blob. It reports with
     `nuc`'s port of the binding ADRs sensor, whether or not the tree has
     `scripts/sensor-binding-adrs.sh`.
-- **The red-commits sensor:** `nuc sense red-commits` reads the merges the bash reads. It judges
-  each commit of each merge's branch as the bash does, by a run of the checks of that commit.
-  - It reads the newest ten first-parent merges of `origin/main`, or of `main` where the remote
-    has none. For each merge, it reads the commits of `merge^1..merge^2` that are no merge.
-  - For each commit, it adds a worktree inside the git directory, at the commit, detached. It
-    removes the worktree before it reads the next commit, and on every exit.
-  - The worktree is added under the guards of SEC-git-transport-on-users-route and
-    SEC-repository-commands-neutralized-in-submodules. No hook of the repository runs.
-  - In the worktree, it runs the list `nuc gate` plans for the commit's tree, in-process, as
-    API-gate-runs-runner-lists decides. It runs no declared check, no script, and no bash.
-  - A commit is red alone where an entry of that list fails.
-  - A commit is not decided where its tree cannot be decided. It is not decided either where no
-    entry fails, but an entry is a script of a runner that `nuc` does not run in-process.
-  - A commit whose worktree cannot be added is not run.
-  - Its report takes the bash's lines and its exit codes, byte for byte where the bash decides a
-    commit the same way. A declared check of a commit is named once, as not run.
-  - The parity harness compares it with the bash in scenarios of its own. Each builds a
-    repository with merges whose runners have a port for every script they run.
 - **Arguments:** `nuc sense` must take the arguments the bash sensor takes, `--require` and
   `--since` among them, with the same meaning. It must take `--repo <path>` in place of
   `--root <dir>`, as every `nuc` command does, and must refuse `--root`.
@@ -243,15 +227,13 @@ one question, a trait for several.
 - **`red-commits` with a run of `check-all.sh`** — the bash's behaviour, but `nuc` would execute
   repository content, against Q-7, as
   [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) rejects for the rules.
-- **`red-commits` left unported** — what API-sensors-ported-by-git decided. But the template drops
-  its bash at v0.15.0, and the sensor would be lost to every project.
-- **`red-commits` reads each commit from git's objects** — no write at all. But every rule reads
-  the working tree through the shell's `Tree`, and a second source of files is a larger change
-  than a worktree inside the git directory, which Q-8 allows.
-- **`red-commits` with a worktree in the system's temporary directory, as the bash does** — the
-  bash's place, but a write outside the repository and its git directory, against Q-8.
-- **`red-commits` runs the declared checks too** — the commit's full gate, but it would run
-  content of each commit, a past one among them, against Q-7.
+- **`red-commits` as a run of the list `nuc gate` plans, in a worktree inside the git directory**
+  — what the maintainer decided on 2026-12-23. It runs no content of the repository, and Q-8
+  allows the write. But the drop list of issue #203 found one catch in three projects, against a
+  port, its worktrees, and parity scenarios of its own. A later port may come without the parity
+  harness.
+- **The rule-load sensor for the template alone, by a test of whether a tree is the template** —
+  what the drop list proposes. But `nuc` has no such test, and the sensor fails no gate anywhere.
 - **The rule-load sensor still compares the blob on a release without scripts** — no new clause,
   but it would exit 2 on every tree of such a release, where no script is left to differ.
 - **Exit codes as the bash's** — strict parity, but `nuc sense` would answer 1 for "cannot decide"
@@ -335,27 +317,20 @@ one question, a trait for several.
   release is a change of `nuc`.
 - Negative: the parity of the sensors needs scenarios with arguments and git state and an exit
   table, and a core that asks needs fakes in its unit tests.
-- Positive: on a release without scripts, `nuc sense rule-load` reports, and `red-commits`
-  survives the cut without bash (Q-4).
-- Negative: `nuc sense red-commits` writes worktrees inside the git directory. A run that is
-  killed may leave one, which `git worktree prune` removes.
-- Negative: `red-commits` judges a commit whose runner has a script without a port as not
-  decided, where the bash judged it.
-- Follow-ups: a port of a host's sensor, should the constraint on runtime dependencies move.
+- Positive: on a release without scripts, `nuc sense rule-load` reports (Q-4).
+- Negative: from v0.15.0 on, no project has a sensor of the commits that were red alone. CI on
+  `main` shows a red merge, but not which commit of its branch was red.
+- Follow-ups: a port of a host's sensor, should the constraint on runtime dependencies move; a
+  port of `red-commits`, should a project miss it.
 
 ## Enforcement
 
 `tests/contract.rs` must cite this ADR with `Verifies: API-sensors-ported-to-the-list`. It must
 check the following:
 
-- `nuc sense` with `repo-settings` exits 2, with the key `[sense/unknown:name]`.
-- `nuc sense red-commits` names a commit that fails the list alone as red alone. It names a
-  commit whose worktree cannot be added as not run.
-- A canary script in the runner of a commit stays unrun. A canary `post-checkout` hook stays
-  unrun. No file outside the repository and its git directory is written. No worktree is left
-  after the run.
-- `nuc sense rule-load` reports on a tree of a release whose list `nuc` carries, without
-  `scripts/sensor-binding-adrs.sh`.
+- `nuc sense` with `repo-settings` or `red-commits` exits 2, with the key `[sense/unknown:name]`.
+- `nuc sense rule-load` reports on a tree of a release whose list `nuc` carries, with a changed
+  `scripts/sensor-binding-adrs.sh` and without one, and runs neither.
 - `nuc sense release-notes` and `nuc sense work-measures` on a tree of v0.13.0 exit 2, with the
   key `[sense/<name>:release]`. So does `nuc sense rule-load` on a tree of v0.13.1.
 - `nuc sense rule-load` runs no script of the tree: a canary script in place of the tree's binding
