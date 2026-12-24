@@ -26,7 +26,7 @@ this plan pins: its `main` without `scripts/`. On that tree, with no bash starte
 
 - `nuc gate`, `nuc gate --ci <target> <base> <head>`, and every hook pass;
 - every rule decides what it decided with the scripts, or reports nothing where an ADR says so;
-- `nuc sense` runs every sensor of the list, and `nuc sense red-commits` runs the list per commit;
+- `nuc sense` runs every sensor of the list; `red-commits` stays unported (drop list of #203);
 - `nuc upgrade` from v0.14.5 reaches that tree, or names each line of a project it cannot move.
 
 From then on, an ADR of this repository decides how a check changes. The template's `NUC-` clauses
@@ -64,7 +64,7 @@ then takes up template release v0.15.0 with `nuc upgrade`.
   longer ships.
 - Q-2: the list keeps the parity with the last runner, and a later change is decided by an ADR.
 - Q-4: on that release, the gate needs no bash.
-- Q-7: `nuc sense red-commits` runs no content of the repository.
+- Q-7: `nuc sense` runs no content of the repository.
 
 ## User stories
 
@@ -99,8 +99,7 @@ then takes up template release v0.15.0 with `nuc upgrade`.
   test holds the list's blobs to the pinned tree.
 - `github/check-lists` takes up the gate step of the template's `main` (#202) before the list is
   cut, since the list keeps the last runner's verdicts.
-- `nuc sense red-commits` runs the list in-process on each commit. It runs no declared check and
-  no file of the repository.
+- `nuc sense red-commits` stays unknown, as the drop list of #203 decided on 2026-12-24.
 - `nuc upgrade` across the cut moves a project's own `run` line into `nuc.toml` where it can, and
   names each it cannot. It drops no line in silence.
 - Out of the list, not ported: the shell lint, `sensor-repo-settings.sh`, the map script of the
@@ -137,8 +136,8 @@ The first tickets propose these ADRs, each handed to the maintainer before work 
   change, and the spec moves with it;
 - the rules that read the runner or the scripts, on a release with a list: `docs/check-lists`,
   `github/check-lists`, `budget/list`, and `traceability/coverage`;
-- the `rule-load` sensor on a release without scripts, and the port of `red-commits`, both in place
-  of clauses of API-sensors-ported-by-git;
+- the `rule-load` sensor on a release without scripts, in place of a clause of
+  API-sensors-ported-by-git, with `red-commits` left unported;
 - `nuc upgrade` across the cut, beside API-upgrade-from-v0-14-2.
 
 These bind the work as well: API-gate-runs-runner-lists (clause 13), API-releases-nuc-knows,

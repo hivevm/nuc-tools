@@ -47,7 +47,6 @@ maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` fi
 
 ## Blocked by
 
-- docs/plan/release-without-scripts/05-the-sensors-without-the-scripts.md
 - docs/plan/release-without-scripts/06-upgrade-across-the-cut.md
 
 ## Mode
