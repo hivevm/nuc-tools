@@ -26,6 +26,10 @@ maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` fi
   the list, or as not ported with its reason.
 - [ ] Given the maintainer's acceptance of an ADR, when it flips, then the commit changes its header
   line only.
+- [ ] Given the acceptance of API-rules-read-list-without-scripts, when the table test runs, then
+  the case `no local runner` of `check-github` stands as decided by it, no longer as pending: on a
+  tree of `unreleased` without the runner, `github/check-lists` holds the workflows to the list of
+  v0.15.0 in place of reporting `absent`.
 - [ ] Given the template's commit that replaces the links into `scripts/`, when the corpus pins it
   as the last runner, then the runner's copy and the copies of the tables are that commit's, and
   the harness passes.
@@ -47,7 +51,6 @@ maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` fi
 
 ## Blocked by
 
-- docs/plan/release-without-scripts/03-github-check-lists-takes-up-main.md
 - docs/plan/release-without-scripts/04-rules-without-the-scripts.md
 - docs/plan/release-without-scripts/05-the-sensors-without-the-scripts.md
 - docs/plan/release-without-scripts/06-upgrade-across-the-cut.md
