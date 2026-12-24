@@ -209,4 +209,28 @@ mod tests {
             ["docs/budget.txt:1 malformed '3' is no line '<count> <item>'"]
         );
     }
+
+    /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
+    /// setup removes it, as its bash reads it: its own skill without a line is missing, with the
+    /// list at docs/budget.txt too, since the rule reads no release. A pin.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_project_in_its_setup_is_read_as_the_template() {
+        let tree = budget(
+            Some("1 AGENTS.md\n2 .agents/skills/s/\n"),
+            &[
+                ("AGENTS.md", "a"),
+                (".agents/skills/s/", "changed by the project"),
+                (".agents/skills/own/", "the project's own"),
+            ],
+        );
+        let mut held = inputs(tree, true);
+        held.budget.moved = true;
+        let found = keys(&held);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with(".agents/skills/own/ missing no line in docs/budget.txt"),
+            "{found:?}"
+        );
+    }
 }

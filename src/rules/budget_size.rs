@@ -218,4 +218,27 @@ mod tests {
             ]
         );
     }
+
+    /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
+    /// setup removes it: a skill of the template it changed counts in full, on a tree held to the
+    /// list too. A pin.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_project_in_its_setup_counts_every_line() {
+        let items = [
+            ("AGENTS.md", "a"),
+            (".agents/skills/s/", "changed by the project"),
+            (".agents/skills/own/", "the project's own"),
+        ];
+        let mut held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
+        held.release = Some(crate::rules::WITHOUT_SCRIPTS);
+        held.without_runner = true;
+        held.setup_file = true;
+        let found = keys(&held);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with(".agents/skills/s/ over 4 words"),
+            "{found:?}"
+        );
+    }
 }
