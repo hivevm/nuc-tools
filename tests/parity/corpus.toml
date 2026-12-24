@@ -57,15 +57,17 @@ commit = "785c3a32c4e42746a40a14b7432dbd27179c6f80"
 cost = 8.65
 
 # The template's main at the commit its maintainer named as the last runner of v0.15.0, the first
-# release that ships no scripts/: the merge of hivevm/nuc#160, which writes the links into scripts/
-# as code text and turns on the list's rules in nuc.toml, on top of the merge of hivevm/nuc#148,
+# release that ships no scripts/: the merge of hivevm/nuc#161, which moves what the template keeps
+# of scripts/ under .agents/ and .github/scripts/ and declares its checks in nuc.toml, on top of
+# hivevm/nuc#160, which writes the links into scripts/ as code text and turns on the list's rules
+# in nuc.toml, and of the merge of hivevm/nuc#148,
 # whose github/check-lists reads a gate step as an item of its job's steps. The harness names
 # v0.15.0 in the copy's README, and reads the copies of the tables there
 # (TEST-parity-corpus-pins-last-runner). Its cost is that of the tree of v0.14.5.
 [[repository]]
 name = "nuc-last-runner-v0-15-0"
 url = "https://github.com/hivevm/nuc.git"
-commit = "8eaa992b91c2adb80d57941296b404030688acb0"
+commit = "ebf7c7a73bb98650d65cf1ec2305e3c093188226"
 cost = 8.65
 last-runner = "v0.15.0"
 
