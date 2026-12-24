@@ -1441,11 +1441,13 @@ without_scripts() {
 }
 
 # release_tags — for each release whose last runner the corpus pins, its tag, once the template
-# has it: the tag's commit has the pin as its one parent, and its tree is the variant without
-# scripts/ of the pin. A release without its tag yet passes. The tag and the pin are read into the
-# repository of the copies of the tables in the cache (TEST-parity-corpus-pins-last-runner).
+# has it: the tag's commit merges the pin, its first parent, and one commit whose one parent is the
+# pin, and the tree of the tag's commit and of that second parent is the variant without scripts/
+# of the pin (TEST-parity-tag-merges-last-runner). A release without its tag yet passes. The tag
+# and the pin are read into the repository of the copies of the tables in the cache
+# (TEST-parity-corpus-pins-last-runner).
 release_tags() {
-  local release pin tags="$cache/.tables" listed parents want got
+  local release pin tags="$cache/.tables" listed parents first second extra inner want got second_tree
   for release in "${!last_runner_at[@]}"; do
     pin="${last_runner_at[$release]}" tagged=$((tagged + 1))
     if [[ -z "$template_url" ]]; then
@@ -1460,15 +1462,23 @@ release_tags() {
       continue
     fi
     [[ -z "$listed" ]] && continue
-    if ! { cgit "$tags" fetch -q --depth 2 "$template_url" "+refs/tags/$release:refs/release-tag/$release" \
+    if ! { cgit "$tags" fetch -q --depth 3 "$template_url" "+refs/tags/$release:refs/release-tag/$release" \
       && cgit "$tags" fetch -q --depth 1 "$template_url" "+$pin:refs/last-runner/$release"; } 2> /dev/null; then
       echo "Parity check: the tag $release — it, or the last runner $pin, cannot be read from $template_url" >&2
       failed=1
       continue
     fi
     parents="$(cgit "$tags" rev-list --parents -n 1 "refs/release-tag/$release^{commit}" 2> /dev/null)"
-    if [[ "${parents#* }" != "$pin" ]]; then
-      echo "Parity check: the tag $release — its commit has the parent(s) '${parents#* }', not the last runner $pin alone" >&2
+    first="" second="" extra=""
+    read -r _ first second extra <<< "$parents"
+    if [[ "$first" != "$pin" || -z "$second" || -n "$extra" ]]; then
+      echo "Parity check: the tag $release — its commit has the parent(s) '${parents#* }', not a merge of the last runner $pin and one commit on it" >&2
+      failed=1
+      continue
+    fi
+    inner="$(cgit "$tags" rev-list --parents -n 1 "$second" 2> /dev/null)"
+    if [[ "${inner#* }" != "$pin" ]]; then
+      echo "Parity check: the tag $release — its second parent $second has the parent(s) '${inner#* }', not the last runner $pin alone" >&2
       failed=1
       continue
     fi
@@ -1480,13 +1490,16 @@ release_tags() {
     elif [[ "$got" != "$want" ]]; then
       echo "Parity check: the tag $release — its tree is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$got" | paste -sd ' ')" >&2
       failed=1
+    elif second_tree="$(cgit "$tags" rev-parse -q --verify "$second^{tree}" 2> /dev/null)"; [[ "$second_tree" != "$want" ]]; then
+      echo "Parity check: the tag $release — the tree of its second parent $second is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$second_tree" | paste -sd ' ')" >&2
+      failed=1
     fi
   done
 }
 if ((whole)); then
   start="$SECONDS" before="$failed" failed=0 tagged=0
   release_tags
-  ((failed)) || echo "Parity check: the tags of the releases without scripts/ — $tagged release(s), each without its tag yet, or its tag the variant without scripts/ on its last runner ($((SECONDS - start)) s)."
+  ((failed)) || echo "Parity check: the tags of the releases without scripts/ — $tagged release(s), each without its tag yet, or its tag a merge of its last runner and the variant without scripts/ on it ($((SECONDS - start)) s)."
   failed=$((failed | before))
 fi
 

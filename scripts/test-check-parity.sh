@@ -1586,15 +1586,24 @@ fi
 expect fail "a second entry with 'last-runner' of the same release is named" \
   "two entries carry 'last-runner = \"v9.9.7\"'" \
   run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)"
-# The tag of a release without scripts/, once it exists: its commit has the last runner as its one
-# parent, and its tree is the last runner's without scripts/, the README naming the release; a
-# release without its tag yet passes (TEST-parity-corpus-pins-last-runner).
+# The tag of a release without scripts/, once it exists: its commit merges the last runner, its
+# first parent, and one commit whose one parent is the last runner; the tree of both is the last
+# runner's without scripts/, the README naming the release; a release without its tag yet passes
+# (TEST-parity-tag-merges-last-runner).
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
-# kind: 'good', 'kept' (scripts/ kept), 'orphan' (no parent), 'moved' (a file of scripts/ at its
+# kind: 'good', 'single' (the one commit tagged, not its merge), 'orphan' (a first parent other
+# than the last runner), 'deep' (a release branch of two commits), 'split' (the second parent keeps
+# scripts/), 'kept' (scripts/ kept), 'moved' (a file of scripts/ at its
 # new path, as PARITY_MOVES names it), 'layout' (CONTRIBUTING.md keeps the entry of scripts/), or
 # 'raised' (nuc.toml's minimum 9.9.9, as PARITY_MINIMUM names it).
+# made <tree> <commit-tree args>... — a commit of the tree in the source repository of the tables,
+# by a fixed identity.
+made() {
+  GIT_AUTHOR_NAME=F GIT_AUTHOR_EMAIL=f@example.invalid GIT_COMMITTER_NAME=F \
+    GIT_COMMITTER_EMAIL=f@example.invalid git -C "$work/src-tables" commit-tree "$@"
+}
 release_tag() {
-  local src="$work/src-tables" pin idx tree blob commit parent
+  local src="$work/src-tables" pin idx tree blob commit base inner first
   pin="$(cat "$work/src-tables.commit")" idx="$work/release-tag.index"
   rm -f "$idx"
   GIT_INDEX_FILE="$idx" git -C "$src" read-tree "$pin^{tree}"
@@ -1614,18 +1623,31 @@ release_tag() {
   blob="$(git -C "$src" show "$pin:README.md" | sed 's/v0\.14\.2/v9.9.7/' | git -C "$src" hash-object -w --stdin)"
   GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,README.md"
   tree="$(GIT_INDEX_FILE="$idx" git -C "$src" write-tree)"
-  parent=(-p "$pin")
-  [[ "$1" == orphan ]] && parent=()
-  commit="$(GIT_AUTHOR_NAME=F GIT_AUTHOR_EMAIL=f@example.invalid GIT_COMMITTER_NAME=F \
-    GIT_COMMITTER_EMAIL=f@example.invalid git -C "$src" commit-tree "$tree" "${parent[@]}" -m "release $1")"
+  base="$pin"
+  [[ "$1" == deep ]] && base="$(made "$pin^{tree}" -p "$pin" -m "a first step")"
+  inner="$tree"
+  [[ "$1" == split ]] && inner="$pin^{tree}"
+  commit="$(made "$inner" -p "$base" -m "release $1")"
+  first="$pin"
+  [[ "$1" == orphan ]] && first="$(made "$pin^{tree}" -m "another main")"
+  [[ "$1" == single ]] || commit="$(made "$tree" -p "$first" -p "$commit" -m "merge release $1")"
   git -C "$src" -c user.name=F -c user.email=f@example.invalid tag -f -a -m "NUC v9.9.7" v9.9.7 "$commit" > /dev/null
 }
 last="$(last_runner "$work/last.toml" v9.9.7 tables)"
 check "a release without its tag yet passes the check of its tag" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'the tags of the releases without scripts/ — 1 release(s)' > /dev/null"
 release_tag good
-expect pass "a tag whose commit has the last runner as its one parent and its tree without scripts/" "" \
+expect pass "a tag whose commit merges the last runner and one commit on it, its tree without scripts/" "" \
   run "$last" "$(named_nuc)"
+release_tag single
+expect fail "a tag on the commit of the release branch, not on its merge" \
+  "not a merge of the last runner" run "$last" "$(named_nuc)"
+release_tag deep
+expect fail "a tag on the merge of a release branch of two commits" \
+  "its second parent" run "$last" "$(named_nuc)"
+release_tag split
+expect fail "a tag on a merge whose second parent keeps scripts/" \
+  "the tree of its second parent" run "$last" "$(named_nuc)"
 release_tag kept
 expect fail "a tag whose tree keeps scripts/" \
   "the tag v9.9.7 — its tree is not the variant without scripts/ of $(cat "$work/src-tables.commit"); it differs at: scripts/" \
@@ -1634,8 +1656,8 @@ release_tag layout
 expect fail "a tag whose CONTRIBUTING.md keeps the layout entry of scripts/" \
   "it differs at: CONTRIBUTING.md" run "$last" "$(named_nuc)"
 release_tag orphan
-expect fail "a tag whose commit has another parent than the last runner" \
-  "the tag v9.9.7 — its commit has the parent(s)" run "$last" "$(named_nuc)"
+expect fail "a tag on a merge whose first parent is not the last runner" \
+  "not a merge of the last runner" run "$last" "$(named_nuc)"
 release_tag moved
 expect fail "a tag with a file at a path the release does not move it to" \
   "it differs at: docs/t.txt" run "$last" "$(named_nuc)"
