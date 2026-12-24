@@ -183,3 +183,26 @@ fn across_the_cut_the_plan_deletes_the_runner_and_keeps_the_project_s_scripts() 
     assert_eq!(both.judgments.len(), 1);
     assert_eq!(both.judgments[0].reason, super::super::BOTH);
 }
+
+/// A line of the project's own that is no UTF-8, or holds a control character, is listed but
+/// stands in nuc.toml as no comment, which would break the file.
+/// Verifies: API-upgrade-across-the-cut
+#[test]
+fn a_line_that_would_break_nuc_toml_is_listed_alone() {
+    let project = [
+        OLD,
+        b"echo \x1b[1m\nrun \"Caf\xe9\" scripts/c.sh\necho\tok\n",
+    ]
+    .concat();
+    let moved = moved_with(&project, Some(TOML));
+    assert_eq!(
+        reasons(&moved),
+        vec![(UNMOVED, Some(4)), (UNMOVED, Some(5)), (UNMOVED, Some(6))]
+    );
+    let text = String::from_utf8(moved.toml.expect("a file")).expect("UTF-8");
+    assert!(config::read(&text, RUNNING).is_ok(), "{text}");
+    assert!(
+        text.ends_with("did not move; declare each as a [[check]] or drop it.\n# echo\tok\n"),
+        "{text}"
+    );
+}

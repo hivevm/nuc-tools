@@ -218,6 +218,11 @@ fn unmoved_judgment(n: usize, why: &str) -> Finding {
     )
 }
 
+/// Whether the line stands as a comment in `nuc.toml`: UTF-8 without a control character but a tab.
+fn commentable(line: &[u8]) -> bool {
+    std::str::from_utf8(line).is_ok_and(|text| !text.chars().any(|c| c.is_control() && c != '\t'))
+}
+
 /// `nuc.toml` with the checks and then the comments added at its end, under a comment that names
 /// the runner. A file that does not end in a line feed gets one first; where there is no file, the
 /// new one names the minimum that reads its tables, and turns no rule on.
@@ -257,7 +262,9 @@ fn added(
             )
             .as_bytes(),
         );
-        for line in unmoved {
+        // A line that is no UTF-8, or holds a control character but a tab, would break the file:
+        // it is listed alone.
+        for line in unmoved.iter().filter(|line| commentable(line)) {
             out.extend_from_slice(b"# ");
             out.extend_from_slice(line);
             out.push(b'\n');
