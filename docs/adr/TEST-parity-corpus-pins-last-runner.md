@@ -12,9 +12,14 @@ This ADR carries every clause of TEST-parity-corpus-pinned and changes one: wher
 the template for a release that ships no scripts.
 
 Template release v0.15.0 ships no `scripts/` (issue #203). `nuc` carries its list, held to the last
-runner (API-gate-runs-runner-lists §13). That last runner is the template's `main` at e3be5dd2, the
-commit the maintainer froze on 2026-12-23. The commit that tags v0.15.0 removes `scripts/` on top of
-it, and moves `scripts/budget.txt` to `docs/budget.txt`. So the last runner stands at no tag:
+runner (API-gate-runs-runner-lists §13). That last runner is the template's `main` at 8eaa992b, the
+commit the maintainer named on 2026-12-24. It merges the template's preparation of the tree
+without scripts on top of e3be5dd2, the commit frozen on 2026-12-23. The commit that tags v0.15.0
+removes `scripts/` on top of it, and moves `scripts/budget.txt` to `docs/budget.txt`. It also drops
+the entry of `scripts/` from the Project Layout of `CONTRIBUTING.md`. It raises the `minimum` of
+`nuc.toml` to 0.12.0, the first `nuc` that carries the list; the maintainer decided so on
+2026-12-24. So the last runner stands at
+no tag:
 
 - the tag v0.14.5 lacks the changes of hivevm/nuc#148 to the GitHub adapter;
 - the tag v0.15.0 has no scripts at all.
@@ -90,17 +95,21 @@ outside CI.
    - Before the release's tag exists, the pin is the commit of the template's `main` the maintainer
      names. Once the tag exists, the harness must fail unless the tag's commit has that pin as its
      one parent. It must also fail where the tag's tree differs from the variant without scripts
-     below. It reads the tag from the template's repository in its cache, as the copies of the
-     tables are read.
+     below. For that comparison, the variant's `nuc.toml` names as its `minimum` the first `nuc`
+     that carries the release's list. It reads the tag from the template's repository in its
+     cache, as the copies of the tables are read.
    - On the entry of a last runner, the harness compares the checks, the sensors, and the variants
      with the README's `Template release` line naming that release. It writes the line into its
      copy before any comparison, as an edit of a variant does.
    - The entry of a last runner brings one variant more: the tree without `scripts/`, as the
-     release removes it. Each file the release moves stands at its new path. On that variant, the
-     harness runs `nuc gate`. It compares the verdict of each entry with the verdict of the
-     runner's line of the same label on the entry's tree. An entry the list cuts from a part of a
-     runner's line, such as `Script modes` from `Shell lint`, is compared with that line. It fails
-     on any difference. It runs no bash on that variant.
+     release removes it. Each file the release moves stands at its new path. The Project Layout of
+     `CONTRIBUTING.md` lacks the entry of `scripts/` and the comment lines that continue it.
+     `docs/project-layout` would fail a line that names a directory the tree lacks. On that
+     variant, the harness runs `nuc gate`, with the tree's own `minimum`. The `nuc` under test may
+     not bear the version of its release yet. It compares the verdict of each entry with the verdict
+     of the runner's line of the same label on the entry's tree. An entry the list cuts from a part
+     of a runner's line, such as `Script modes` from `Shell lint`, is compared with that line. It
+     fails on any difference. It runs no bash on that variant.
    - A pull request moves a pin.
    - [API-releases-nuc-knows §8](API-releases-nuc-knows.md) decides the release each pinned tree
      must carry. It keeps one entry for the hooks: the template at v0.11.1, with the key
