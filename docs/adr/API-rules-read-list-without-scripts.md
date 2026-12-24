@@ -30,9 +30,15 @@ an ADR of this repository decide them. The maintainer decided each on 2026-12-23
   them where its `NUC-` ADR is the template's.
 
 The drop list in issue #203 of 2026-12-24 holds `budget/list` to serve the template alone. A
-derived project adds no `NUC-` file. The maintainer decided the same day that `nuc.toml` keeps the
-rule to the template: only the template's file turns it on. So `nuc` needs no test of whether a
-tree is the template.
+derived project adds no `NUC-` file. A second comment of that day shows that `nuc.toml` cannot keep
+the rule to the template. A take-up hands the template's `nuc.toml` to each project that left its
+file, and the budget rules with it.
+
+`budget/list` tells the template already, by `TEMPLATE-SETUP.md`, as its bash does. In a project
+it holds the form of the list alone. `budget/size` counts each item a line names, in a project too.
+A skill of the template that the project changed then fails it. The base is the template's in every
+project (NUC-base-is-fixed). So the maintainer decided on 2026-12-24 that `budget/size` counts only
+the base in a project.
 
 ## Decision
 
@@ -50,6 +56,9 @@ template release whose list `nuc` carries.
    - The format, the findings, and their keys stay.
    - A tree that still has `scripts/budget.txt` and no `docs/budget.txt` gets `budget/list` with
      the reason `absent`, as a tree without the file does today.
+   - On a tree without `TEMPLATE-SETUP.md`, `budget/size` counts only the items of the base:
+     `AGENTS.md` and each `NUC-` ADR. It skips a line that names another item, such as a skill.
+     `budget/list` holds the form of the list alone there, as before.
 5. **The citations of `nuc`.** `nuc` must carry, for each such release, the set of `NUC-` ADRs that
    a `Verifies:` marker in this repository's tests cites.
    - `traceability/coverage` counts an accepted `NUC-` ADR of the tree as cited where two things
@@ -83,6 +92,14 @@ None.
   stands behind a base ADR, and the exemption would hold for a project that changed one.
 - **The template ships a file of markers without a test** — no change in `nuc`, but each marker
   would cite no test, against the sense of NUC-decisions-cite-tests.
+- **`nuc.toml` keeps the budget rules to the template** — no test in `nuc`, but a take-up hands the
+  template's file to each project that left its own, and the rules with it.
+- **`nuc upgrade` leaves the budget rules out of a project's `nuc.toml`** — one fixed exception in
+  the take-up. But a project's own edit of the file could still turn them on.
+- **A part of the template's `nuc.toml` that a take-up leaves out** — more general, but a new form
+  of the file for one rule.
+- **The notes of v0.15.0 ask each project to turn the rules off** — no change in `nuc`, but a step
+  by hand in every take-up.
 - **`nuc` carries the budget baseline per release** — no file to move, but the template itself has
   to edit the baseline when its rule text changes. So the file must stay in a tree.
 
@@ -107,6 +124,9 @@ None.
   fails a project of that release.
 - Negative: four rules and a sensor read the release, and each needs a test on a tree with and
   without the scripts.
+- Positive: a project that takes up the template's `nuc.toml` keeps the budget rules green, since
+  its base is the template's.
+- Negative: in a project, a change of a skill of the template goes uncounted.
 - Follow-ups: how the template's `NUC-` texts name the tests of `nuc`, decided in the template.
 
 ## Enforcement
@@ -124,5 +144,6 @@ repository's `Verifies:` markers under `src/` and `tests/`.
 
 The unit tests of `docs/check-lists`, `github/check-lists`, `budget/list`, and `budget/size` must
 cite it. They must check each rule on a tree of a release with a list, with and without the
-scripts. The unit tests of the review-binding sensor must check that it reads `docs/budget.txt`
-there.
+scripts. The unit tests of `budget/size` must check such a tree without `TEMPLATE-SETUP.md`. There
+a line of a skill is skipped, and a line of the base still counts. The unit
+tests of the review-binding sensor must check that it reads `docs/budget.txt` there.
