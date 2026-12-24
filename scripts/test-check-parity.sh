@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-corpus-pinned TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
-# Verifies: API-sensors-ported-by-git
+# Verifies: TEST-parity-tag-merges-last-runner TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-parity-skips-a-stamped-tree
 #
@@ -34,7 +34,8 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-corpus-pinned). The variant cases fail a variant that does not
+# without the entry (TEST-parity-tag-merges-last-runner). The variant cases fail a variant that
+# does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
@@ -118,7 +119,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
-# of the replay name their own (API-upgrade-from-v0-14-2).
+# of the replay name their own (API-upgrade-across-the-cut).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
@@ -511,7 +512,7 @@ expect fail "a reason of nuc other than the bash's is a difference" "nuc gives t
   compare "$(bash_out keyed-other "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-other "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:line]")" 1
 
-# The sensors (API-sensors-ported-by-git): the standard output byte for byte, and an exit
+# The sensors (API-sensors-ported-to-the-list): the standard output byte for byte, and an exit
 # that differs only where tests/parity/sensor-exits.tsv lists it.
 # shellcheck disable=SC2317,SC2329 # run through expect
 sense() { bash "$HARNESS" --sense-compare "$@"; }
@@ -1160,12 +1161,17 @@ corpus() {
   echo "$f"
 }
 
+# What the gate of a stand-in prints, and its exit, for the variant without scripts/ of a last
+# runner.
+printf 'ok: Docs (0 s) — fine\n' > "$work/gate-says"
+echo 0 > "$work/gate-exit"
 # reactive_nuc — a nuc that reports the missing release line of the tree given by --repo, as the
-# stub's check-docs.sh does.
+# stub's check-docs.sh does; its gate answers as named_nuc's does.
 reactive_nuc() {
   local f="$work/nuc-reactive"
   # shellcheck disable=SC2016 # the script is the stand-in's
-  printf '%s\n' '#!/usr/bin/env bash' \
+  printf '%s\n' "#!$(command -v bash)" \
+    "[[ \"\$1\" == gate ]] && { while IFS= read -r l; do printf '%s\\n' \"\$l\"; done < $(printf %q "$work/gate-says"); exit \"\$(< $(printf %q "$work/gate-exit"))\"; }" \
     'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && exit 0' \
     "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" > "$f"
   chmod +x "$f"
@@ -1425,11 +1431,23 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
     "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
   "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-tables-copied): a tree of the template,
+# The pins of the copied fixture tables (TEST-tables-copied-from-last-runner): a tree of the
+# template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
 echo "# Template setup" > "$src/TEMPLATE-SETUP.md"
+# A Project Layout whose entry of scripts/ the variant without scripts/ of a last runner drops.
+printf '%s\n' '# Contributing' '' '```text' 'docs/      # the docs' \
+  'scripts/   # the runner and its checks;' '           # they leave with the release' \
+  'nuc.toml   # the rules' '```' > "$src/CONTRIBUTING.md"
+# A nuc.toml whose minimum the release commit of a release without scripts/ raises.
+printf '%s\n' 'minimum = "0.3.0"' 'rules = []' > "$src/nuc.toml"
+# A runner whose list is two lines, which it prints as passed, for the variant without scripts/ of
+# a last runner.
+# shellcheck disable=SC2016 # the runner is the fixture's
+printf '%s\n' '#!/usr/bin/env bash' 'run() { echo "ok: $1 (0 s) — fine"; }' \
+  'run "Docs" scripts/check-docs.sh' 'run "Shell lint" scripts/check-shell.sh' > "$src/scripts/check-all.sh"
 # A script that sources a library, and one whose source line the harness cannot read.
 mkdir -p "$src/scripts/lib" && echo ': a library' > "$src/scripts/lib/a.sh"
 # The library of the host loop, which sources none.
@@ -1508,6 +1526,179 @@ expect fail "a pin the template's tag does not bear out" "t.txt is not the blob 
 expect fail "a pin whose tag cannot be read" "the tag v9.9.8 cannot be read" pinned "$work/blobs-no-tag" "$tables"
 expect fail "a pin without a tree of the template in the corpus" "no tree of the template in the corpus" \
   pinned "$work/blobs-good" "$c"
+# The last runner of a release without scripts/: the corpus pins it with the key 'last-runner',
+# the harness names that release in the copy's README before any comparison, and reads the pins of
+# the tables at that commit, in place of the release's tag, which does not exist
+# (TEST-parity-tag-merges-last-runner, TEST-tables-copied-from-last-runner).
+# last_runner <file> <release> <name>... — the corpus of the names, each entry the last runner of
+# the release.
+last_runner() {
+  local f="$1" release="$2"; shift 2
+  corpus "$f" "$@" > /dev/null
+  awk -v key="last-runner = \"$release\"" '/^commit = / { print; print key; next } { print }' "$f" > "$f.keyed"
+  mv "$f.keyed" "$f"
+  echo "$f"
+}
+# A nuc that passes a tree whose README names v9.9.7, and on any other reports a finding the stub's
+# bash does not, so that the two agree only where the harness named that release. Its gate prints
+# the lines of gate-says and exits with gate-exit, but fails Docs on a tree whose CONTRIBUTING.md
+# keeps a layout line of scripts/; its first line names bash by its path, since the harness runs
+# the gate with git alone on the PATH, and it reads the file with builtins alone.
+named_nuc() {
+  local f="$work/nuc-named"
+  # shellcheck disable=SC2016 # the script is the stand-in's
+  printf '%s\n' "#!$(command -v bash)" \
+    '[[ "$1" == gate && -f CONTRIBUTING.md ]] && while IFS= read -r l; do [[ "$l" == scripts/* ]] && { printf "FAILED:\n  - Docs\n"; exit 1; }; done < CONTRIBUTING.md' \
+    "[[ \"\$1\" == gate ]] && { while IFS= read -r l; do printf '%s\\n' \"\$l\"; done < $(printf %q "$work/gate-says"); exit \"\$(< $(printf %q "$work/gate-exit"))\"; }" \
+    'grep -q "^- \*\*Template release:\*\* v9\.9\.7" "$3/README.md" && exit 0' \
+    'grep -q "^- \*\*Template release:\*\* v" "$3/README.md" && { echo "README.md: docs/template-release: another release [docs/template-release:other]"; exit 1; }' \
+    "echo $(printf %q "README.md: docs/template-release: $MISSING_TEXT [docs/template-release:line]"); exit 1" > "$f"
+  chmod +x "$f"
+  echo "$f"
+}
+last="$(last_runner "$work/last.toml" v9.9.7 tables)"
+expect pass "an entry with 'last-runner' is compared with its README naming that release" "" \
+  run "$last" "$(named_nuc)"
+expect fail "an entry without the key is compared with the release its README names" \
+  "only nuc reports: docs/template-release README.md  another release" run "$tables" "$(named_nuc)"
+sed 's/^v9.9.9/v9.9.7/' "$work/blobs-good" > "$work/blobs-last"
+sed 's/^v9.9.9/v9.9.7/' "$work/blobs-other" > "$work/blobs-last-other"
+expect pass "a pin of a release without scripts/ that the commit of its last runner bears out" "" \
+  pinned "$work/blobs-last" "$last"
+expect fail "a pin of a release without scripts/ that the commit of its last runner does not bear out" \
+  "t.txt is not the blob the last runner of v9.9.7, $(cat "$work/src-tables.commit"), holds at scripts/fixtures/t.txt" \
+  pinned "$work/blobs-last-other" "$last"
+# A pin that moves after a run: the cache holds the last runner's ref at another commit.
+git -C "$work/cache/.tables" update-ref refs/last-runner/v9.9.7 \
+  "$(git -C "$work/cache/.tables" commit-tree "$(git -C "$work/cache/.tables" mktree < /dev/null)" -m other)"
+expect pass "a pin of a release without scripts/ moved since the cache read its last runner" "" \
+  pinned "$work/blobs-last" "$last"
+expect fail "a pin of a release without scripts/ whose last runner the corpus lacks reads its tag" \
+  "the tag v9.9.7 cannot be read" pinned "$work/blobs-last" "$tables"
+source_repo late > /dev/null
+run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)" > /dev/null 2>&1; rc=$?
+if ((rc == 2)); then
+  passed=$((passed + 1))
+else
+  failed=$((failed + 1))
+  echo "FAIL: a second entry with 'last-runner' of the same release exits 2 (exit $rc)" >&2
+fi
+expect fail "a second entry with 'last-runner' of the same release is named" \
+  "two entries carry 'last-runner = \"v9.9.7\"'" \
+  run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)"
+# The tag of a release without scripts/, once it exists: its commit merges the last runner, its
+# first parent, and one commit whose one parent is the last runner; the tree of both is the last
+# runner's without scripts/, the README naming the release; a release without its tag yet passes
+# (TEST-parity-tag-merges-last-runner).
+# release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
+# kind: 'good', 'single' (the one commit tagged, not its merge), 'orphan' (a first parent other
+# than the last runner), 'deep' (a release branch of two commits), 'split' (the second parent keeps
+# scripts/), 'kept' (scripts/ kept), 'moved' (a file of scripts/ at its
+# new path, as PARITY_MOVES names it), 'layout' (CONTRIBUTING.md keeps the entry of scripts/), or
+# 'raised' (nuc.toml's minimum 9.9.9, as PARITY_MINIMUM names it).
+# made <tree> <commit-tree args>... — a commit of the tree in the source repository of the tables,
+# by a fixed identity.
+made() {
+  GIT_AUTHOR_NAME=F GIT_AUTHOR_EMAIL=f@example.invalid GIT_COMMITTER_NAME=F \
+    GIT_COMMITTER_EMAIL=f@example.invalid git -C "$work/src-tables" commit-tree "$@"
+}
+release_tag() {
+  local src="$work/src-tables" pin idx tree blob commit base inner first
+  pin="$(cat "$work/src-tables.commit")" idx="$work/release-tag.index"
+  rm -f "$idx"
+  GIT_INDEX_FILE="$idx" git -C "$src" read-tree "$pin^{tree}"
+  [[ "$1" == kept ]] || GIT_INDEX_FILE="$idx" git -C "$src" rm -q -r --cached -- scripts
+  if [[ "$1" == moved ]]; then
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --add \
+      --cacheinfo "100644,$(git -C "$src" rev-parse "$pin:scripts/fixtures/t.txt"),docs/t.txt"
+  fi
+  if [[ "$1" != layout ]]; then
+    blob="$(git -C "$src" show "$pin:CONTRIBUTING.md" | sed '/^scripts\//,/^nuc/{/^nuc/!d}' | git -C "$src" hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,CONTRIBUTING.md"
+  fi
+  if [[ "$1" == raised ]]; then
+    blob="$(git -C "$src" show "$pin:nuc.toml" | sed 's/0\.3\.0/9.9.9/' | git -C "$src" hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,nuc.toml"
+  fi
+  blob="$(git -C "$src" show "$pin:README.md" | sed 's/v0\.14\.2/v9.9.7/' | git -C "$src" hash-object -w --stdin)"
+  GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,README.md"
+  tree="$(GIT_INDEX_FILE="$idx" git -C "$src" write-tree)"
+  base="$pin"
+  [[ "$1" == deep ]] && base="$(made "$pin^{tree}" -p "$pin" -m "a first step")"
+  inner="$tree"
+  [[ "$1" == split ]] && inner="$pin^{tree}"
+  commit="$(made "$inner" -p "$base" -m "release $1")"
+  first="$pin"
+  [[ "$1" == orphan ]] && first="$(made "$pin^{tree}" -m "another main")"
+  [[ "$1" == single ]] || commit="$(made "$tree" -p "$first" -p "$commit" -m "merge release $1")"
+  git -C "$src" -c user.name=F -c user.email=f@example.invalid tag -f -a -m "NUC v9.9.7" v9.9.7 "$commit" > /dev/null
+}
+last="$(last_runner "$work/last.toml" v9.9.7 tables)"
+check "a release without its tag yet passes the check of its tag" \
+  bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'the tags of the releases without scripts/ — 1 release(s)' > /dev/null"
+release_tag good
+expect pass "a tag whose commit merges the last runner and one commit on it, its tree without scripts/" "" \
+  run "$last" "$(named_nuc)"
+release_tag single
+expect fail "a tag on the commit of the release branch, not on its merge" \
+  "not a merge of the last runner" run "$last" "$(named_nuc)"
+release_tag deep
+expect fail "a tag on the merge of a release branch of two commits" \
+  "its second parent" run "$last" "$(named_nuc)"
+release_tag split
+expect fail "a tag on a merge whose second parent keeps scripts/" \
+  "the tree of its second parent" run "$last" "$(named_nuc)"
+release_tag kept
+expect fail "a tag whose tree keeps scripts/" \
+  "the tag v9.9.7 — its tree is not the variant without scripts/ of $(cat "$work/src-tables.commit"); it differs at: scripts/" \
+  run "$last" "$(named_nuc)"
+release_tag layout
+expect fail "a tag whose CONTRIBUTING.md keeps the layout entry of scripts/" \
+  "it differs at: CONTRIBUTING.md" run "$last" "$(named_nuc)"
+release_tag orphan
+expect fail "a tag on a merge whose first parent is not the last runner" \
+  "not a merge of the last runner" run "$last" "$(named_nuc)"
+release_tag moved
+expect fail "a tag with a file at a path the release does not move it to" \
+  "it differs at: docs/t.txt" run "$last" "$(named_nuc)"
+# shellcheck disable=SC2317,SC2329 # run through expect
+moving() { PARITY_MOVES="v9.9.7 scripts/fixtures/t.txt docs/t.txt" run "$@"; }
+expect pass "a tag with each file the release moves at its new path" "" moving "$last" "$(named_nuc)"
+# shellcheck disable=SC2317,SC2329 # run through expect
+raising() { PARITY_MINIMUM="v9.9.7 9.9.9" run "$@"; }
+release_tag good
+expect fail "a tag whose nuc.toml keeps the minimum the release raises" \
+  "it differs at: nuc.toml" raising "$last" "$(named_nuc)"
+release_tag raised
+expect pass "a tag whose nuc.toml names the minimum the release raises it to" "" \
+  raising "$last" "$(named_nuc)"
+expect fail "a tag whose nuc.toml raises a minimum the release does not" \
+  "it differs at: nuc.toml" run "$last" "$(named_nuc)"
+git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
+# The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
+# compared with the runner on the tree, label by label (TEST-parity-tag-merges-last-runner).
+check "the variant without scripts/ names the entries nuc gate agrees on" \
+  bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'without scripts/ — nuc gate agrees with the runner on each of its 1 entries' > /dev/null"
+printf 'FAILED:\n  - Docs\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
+expect fail "nuc gate fails an entry the runner passes on the variant without scripts/" \
+  "'Docs': the runner passed, nuc gate failed" run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nok: Other (0 s) — fine\n' > "$work/gate-says" && echo 0 > "$work/gate-exit"
+expect fail "nuc gate shows an entry the runner's list lacks" \
+  "nuc gate shows 'ok: Other (0 s) — fine', which names no line of the runner" run "$last" "$(named_nuc)"
+printf 'nuc: no list — not decided\n' > "$work/gate-says" && echo 2 > "$work/gate-exit"
+expect fail "nuc gate that cannot decide the variant without scripts/" "nuc gate exits 2" \
+  run "$last" "$(named_nuc)"
+: > "$work/gate-says" && echo 0 > "$work/gate-exit"
+expect fail "nuc gate that shows no entry on the variant without scripts/" \
+  "nuc gate shows no line of the runner's list" run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nok: Script modes (0 s) — fine\n' > "$work/gate-says"
+expect pass "an entry the list cuts from a runner's line is compared with that line" "" \
+  run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nFAILED:\n  - Script modes\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
+expect fail "an entry the list cuts from a runner's line that fails where the line passes" \
+  "'Script modes': the runner passed, nuc gate failed" run "$last" "$(named_nuc)"
+echo 0 > "$work/gate-exit"
+printf 'ok: Docs (0 s) — fine\n' > "$work/gate-says"
 # A host adapter's table is pinned by its path under scripts/, in this list alone.
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/fixtures/h.txt)" > "$work/blobs-host"
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/blobs-host-other"
@@ -2316,7 +2507,7 @@ expect pass "the libraries count for a sensor's row alone" "" \
 # A sensor that moved to a host adapter, as the action references sensor moved to
 # scripts/host/github/ at v0.13.1: a row that names both paths compares each tree's script where
 # it lies, and the move counts as a change, its body left as it was or not
-# (API-sensors-ported-by-git).
+# (API-sensors-ported-to-the-list).
 sensor_repo sens-moved v0.15.0 ': one'
 mkdir -p "$work/src-sens-moved/scripts/host/gh"
 git -C "$work/src-sens-moved" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
@@ -2600,7 +2791,8 @@ hooks_entry hentry v0.11.1
 hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
-# compares it, which would fail on its tree without check-docs.sh (TEST-parity-corpus-pinned).
+# compares it, which would fail on its tree without check-docs.sh
+# (TEST-parity-tag-merges-last-runner).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))
@@ -2625,7 +2817,7 @@ expect fail "a run with its hook scenarios on fails on a corpus without the hook
 
 # A template with the tags v0.9.0 and v0.10.0, and a project whose take-up of v0.10.0 is the commit
 # after the one it starts from; the stand-ins of nuc write as each case needs, in the directory the
-# replay runs them in (API-upgrade-from-v0-14-2).
+# replay runs them in (API-upgrade-across-the-cut).
 tu_git() { git -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@x.invalid -C "$@"; }
 tu_template="$work/tu-template" tu_project="$work/tu-project"
 mkdir -p "$tu_template" "$tu_project"

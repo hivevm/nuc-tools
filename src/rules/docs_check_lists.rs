@@ -36,7 +36,9 @@ pub const RULE: Rule = Rule {
     explain: "scripts/check-all.sh runs every script under scripts/: by a 'run' line, a host's \
               script found by its name unless its header says '# On instruction:', or one named \
               on an '# On instruction:' line of check-all.sh. A script the runner does not run is \
-              a check nobody runs. The workflows and the required checks are the host adapter's.",
+              a check nobody runs. The workflows and the required checks are the host adapter's. \
+              From template release v0.15.0, which ships no runner, a tree without it is run by \
+              the list nuc carries, and the rule reports nothing there.",
     reads: &[Input::CheckLists],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -49,6 +51,11 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 /// `check-all.sh` runs every script under `scripts/`, by a `run` line, by the host loop, or on an
 /// `# On instruction:` line.
 fn check(inputs: &Inputs) -> Vec<Finding> {
+    // Without the runner, the list nuc carries runs the checks, and nothing is left to compare
+    // (API-rules-read-list-without-scripts §2).
+    if inputs.held_to_list() {
+        return Vec::new();
+    }
     let lists = &inputs.check_lists;
     let Some(all) = &lists.check_all else {
         return vec![finding(
@@ -111,6 +118,7 @@ mod tests {
     const ALL: &str = "#!/usr/bin/env bash\nrun \"Docs\" scripts/check-docs.sh\n";
 
     struct Tree {
+        release: Option<crate::config::Version>,
         hosts: Vec<crate::host::Script>,
         all: Option<String>,
         scripts: Vec<String>,
@@ -119,6 +127,7 @@ mod tests {
     impl Tree {
         fn new() -> Self {
             Self {
+                release: Some(EARLIEST),
                 hosts: Vec::new(),
                 all: Some(ALL.to_owned()),
                 scripts: vec!["check-all.sh".to_owned(), "check-docs.sh".to_owned()],
@@ -127,6 +136,8 @@ mod tests {
 
         fn messages(&self) -> Vec<String> {
             let inputs = Inputs {
+                release: self.release,
+                without_runner: self.all.is_none(),
                 check_lists: CheckLists {
                     check_all: self.all.clone().map(String::into_bytes),
                     scripts: self.scripts.clone(),
@@ -199,5 +210,34 @@ mod tests {
                 "scripts/host/a/deploy.sh: scripts/check-all.sh does not find it — name it test-, check-, or sensor-*.sh, or say in its header '# On instruction: <why>'"
             ]
         );
+    }
+
+    /// On a tree of v0.15.0 without the runner, the rule reports nothing, a script no list runs
+    /// included; with the runner it reads the runner as before, and on a tree of v0.14.5 or of
+    /// `unreleased` without it, the runner is `absent`.
+    /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
+    #[test]
+    fn without_the_runner_a_tree_of_v0_15_0_reports_nothing() {
+        let absent = ["scripts/check-all.sh: not found — the check lists cannot be compared"];
+        let release = Some(crate::rules::WITHOUT_SCRIPTS);
+        let mut tree = Tree::new();
+        tree.release = release;
+        tree.all = None;
+        tree.scripts = vec!["sensor-x.sh".to_owned()];
+        assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
+        tree.all = Some(ALL.to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                "scripts/sensor-x.sh: scripts/check-all.sh does not run it — add a 'run' line, or name it on an '# On instruction:' line of scripts/check-all.sh"
+            ],
+            "{release:?}"
+        );
+        for release in [Some(crate::rules::GATE_CI_STEP), None] {
+            let mut tree = Tree::new();
+            tree.release = release;
+            tree.all = None;
+            assert_eq!(tree.messages(), absent, "{release:?}");
+        }
     }
 }

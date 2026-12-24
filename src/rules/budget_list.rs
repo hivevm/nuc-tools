@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, LIST, Line, item, lines, words};
+use crate::budget::{ADR, Line, item, lines, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/list";
@@ -14,7 +14,8 @@ pub const RULE_ID: &str = "budget/list";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["absent", "malformed", "gone", "missing"],
-    explain: "The list scripts/budget.txt holds one line '<count> <item>' per item of the \
+    explain: "The list scripts/budget.txt, and from template release v0.15.0 on a tree without \
+              scripts/check-all.sh docs/budget.txt, holds one line '<count> <item>' per item of the \
               template's rule text: AGENTS.md, each skill under .agents/skills/ with all its \
               Markdown files, and the Decision and Enforcement of each NUC- ADR. A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
@@ -37,10 +38,11 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 
 fn check(inputs: &Inputs) -> Outcome {
     let budget = &inputs.budget;
+    let at = budget.path();
     let Some(list) = &budget.list else {
         return vec![finding(
             "absent",
-            LIST,
+            at,
             None,
             format!(
                 "not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
@@ -55,7 +57,7 @@ fn check(inputs: &Inputs) -> Outcome {
         match line {
             Line::Malformed { number, line } => findings.push(finding(
                 "malformed",
-                LIST,
+                at,
                 Some(number),
                 format!(
                     "'{}' is no line '<count> <item>'",
@@ -67,7 +69,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 if template && self::item(budget, item).is_none() {
                     findings.push(finding(
                         "gone",
-                        LIST,
+                        at,
                         Some(number),
                         format!(
                             "names {}, which is no item of the rule text — remove the line",
@@ -96,7 +98,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 "missing",
                 name,
                 None,
-                format!("no line in {LIST} — add '{count} {name}', and name it in the hand-off"),
+                format!("no line in {at} — add '{count} {name}', and name it in the hand-off"),
             ));
         }
     }
@@ -116,6 +118,7 @@ mod tests {
                 .iter()
                 .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
                 .collect(),
+            moved: false,
         }
     }
 
@@ -185,5 +188,49 @@ mod tests {
         tree.items.insert("AGENTS.md".to_owned(), None);
         let outcome = check(&inputs(tree, true));
         assert!(outcome.refusal.is_some_and(|r| r.contains("did not read")));
+    }
+
+    /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`: without it the
+    /// rule reports it `absent`, and each finding of a list names it.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
+        let mut tree = budget(None, &[("AGENTS.md", "a")]);
+        tree.moved = true;
+        assert_eq!(
+            keys(&inputs(tree.clone(), false)),
+            [format!(
+                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
+            )]
+        );
+        tree.list = Some(b"3\n".to_vec());
+        assert_eq!(
+            keys(&inputs(tree, false)),
+            ["docs/budget.txt:1 malformed '3' is no line '<count> <item>'"]
+        );
+    }
+
+    /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
+    /// setup removes it, as its bash reads it: its own skill without a line is missing, with the
+    /// list at docs/budget.txt too, since the rule reads no release. A pin.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_project_in_its_setup_is_read_as_the_template() {
+        let tree = budget(
+            Some("1 AGENTS.md\n2 .agents/skills/s/\n"),
+            &[
+                ("AGENTS.md", "a"),
+                (".agents/skills/s/", "changed by the project"),
+                (".agents/skills/own/", "the project's own"),
+            ],
+        );
+        let mut held = inputs(tree, true);
+        held.budget.moved = true;
+        let found = keys(&held);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with(".agents/skills/own/ missing no line in docs/budget.txt"),
+            "{found:?}"
+        );
     }
 }

@@ -147,7 +147,19 @@ fn the_host_library_is_the_template_s_by_its_blob() {
         "a line that is not '<release> <blob> lib/host.sh'"
     );
     let releases: Vec<Version> = host_blobs().map(|(release, _)| release).collect();
-    assert_eq!(releases, crate::placement::KNOWN);
+    let runners: Vec<Version> = crate::placement::KNOWN
+        .iter()
+        .copied()
+        .filter(|known| {
+            !crate::gate::lists::LISTS
+                .iter()
+                .any(|list| list.release == *known)
+        })
+        .collect();
+    assert_eq!(
+        releases, runners,
+        "the releases nuc knows that ship a runner"
+    );
     let (_, blob) = host_blobs().next().expect("a blob");
     assert!(host_library(Ok(blob)).is_ok());
     let other = host_library(Ok("0000000000000000000000000000000000000000"));

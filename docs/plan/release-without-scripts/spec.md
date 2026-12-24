@@ -26,7 +26,7 @@ this plan pins: its `main` without `scripts/`. On that tree, with no bash starte
 
 - `nuc gate`, `nuc gate --ci <target> <base> <head>`, and every hook pass;
 - every rule decides what it decided with the scripts, or reports nothing where an ADR says so;
-- `nuc sense` runs every sensor of the list, and `nuc sense red-commits` runs the list per commit;
+- `nuc sense` runs every sensor of the list; `red-commits` stays unported (drop list of #203);
 - `nuc upgrade` from v0.14.5 reaches that tree, or names each line of a project it cannot move.
 
 From then on, an ADR of this repository decides how a check changes. The template's `NUC-` clauses
@@ -64,7 +64,7 @@ then takes up template release v0.15.0 with `nuc upgrade`.
   longer ships.
 - Q-2: the list keeps the parity with the last runner, and a later change is decided by an ADR.
 - Q-4: on that release, the gate needs no bash.
-- Q-7: `nuc sense red-commits` runs no content of the repository.
+- Q-7: `nuc sense` runs no content of the repository.
 
 ## User stories
 
@@ -99,13 +99,16 @@ then takes up template release v0.15.0 with `nuc upgrade`.
   test holds the list's blobs to the pinned tree.
 - `github/check-lists` takes up the gate step of the template's `main` (#202) before the list is
   cut, since the list keeps the last runner's verdicts.
-- `nuc sense red-commits` runs the list in-process on each commit. It runs no declared check and
-  no file of the repository.
+- `nuc sense red-commits` stays unknown, as the drop list of #203 decided on 2026-12-24.
 - `nuc upgrade` across the cut moves a project's own `run` line into `nuc.toml` where it can, and
   names each it cannot. It drops no line in silence.
 - Out of the list, not ported: the shell lint, `sensor-repo-settings.sh`, the map script of the
-  normalization, and `scripts/lib/`. They stay in the template, outside the list. A project
-  declares ShellCheck in `nuc.toml` for scripts of its own.
+  normalization, and `scripts/lib/`. v0.15.0 removes `scripts/` whole (decided 2026-12-24): what
+  the template keeps of them moves out of `scripts/` before the tag, such as under
+  `.agents/skills/`, or is dropped. A project declares ShellCheck in `nuc.toml` for scripts of
+  its own.
+- The close of a project's setup moves into a script of the template's `setup-project` skill;
+  `nuc` 0.12.0 brings no command for it (decided 2026-12-24).
 - The tickets gather on one `feat/` branch, worked one after another, which reaches `main` with the
   last ticket. An ADR flips to accepted there, as the maintainer decides then.
 
@@ -137,12 +140,13 @@ The first tickets propose these ADRs, each handed to the maintainer before work 
   change, and the spec moves with it;
 - the rules that read the runner or the scripts, on a release with a list: `docs/check-lists`,
   `github/check-lists`, `budget/list`, and `traceability/coverage`;
-- the `rule-load` sensor on a release without scripts, and the port of `red-commits`, both in place
-  of clauses of API-sensors-ported-by-git;
-- `nuc upgrade` across the cut, beside API-upgrade-from-v0-14-2.
+- the `rule-load` sensor on a release without scripts, in place of a clause of
+  API-sensors-ported-by-git, now API-sensors-ported-to-the-list, with `red-commits` left unported;
+- `nuc upgrade` across the cut, beside API-upgrade-from-v0-14-2, now API-upgrade-across-the-cut.
 
 These bind the work as well: API-gate-runs-runner-lists (clause 13), API-releases-nuc-knows,
 API-hook-checks-without-runner, API-toml-rules-and-hooks, SEC-gate-judges-in-ci,
-SEC-gates-switch-per-check, TEST-template-tables-copied, TEST-parity-corpus-pinned,
+SEC-gates-switch-per-check, TEST-tables-copied-from-last-runner,
+TEST-parity-tag-merges-last-runner,
 NUC-checks-are-bash, OPS-nuc-version-by-change, ARCH-rules-git-gate-runs-bash, and
 ARCH-rules-hooks-plans-with-findings.

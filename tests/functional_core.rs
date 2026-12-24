@@ -1,5 +1,5 @@
 //! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-plans-with-findings
-//! Verifies: API-sensors-ported-by-git
+//! Verifies: API-sensors-ported-to-the-list
 //! Verifies: ARCH-branch-cores-act-through-shell
 //!
 //! The library outside `src/shell/` names nothing of `functional_core.forbidden`, the list kept
@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -678,7 +678,7 @@ fn implemented_traits(code: &str) -> Vec<String> {
 /// Each trait the sensors' core declares, in `src/sense.rs` or under `src/sense/`, is implemented
 /// only in `src/shell/` or in the core's test code, a `tests.rs` or a `#[cfg(test)]` module: a core
 /// that asks the shell is found by its implementation there.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn a_trait_of_the_sensors_core_is_implemented_only_by_the_shell() {
     implemented_only_by_the_shell("sense");
@@ -916,7 +916,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-from-v0-14-2
+/// Verifies: Q-8, API-upgrade-across-the-cut
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(

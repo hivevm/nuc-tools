@@ -80,8 +80,14 @@ golden path and the test pattern an agent copies from are named here.
   rule module calls another. The shell matches path patterns as bash's pathname expansion does
   through `src/glob.rs`. A rule whose check has not changed after v0.14.2, the earliest release
   `nuc` decides, checks each release alike and reads none (API-releases-nuc-knows). At v0.14.4
-  `docs/adr-refs` and `traceability/citations` changed, and at v0.14.5 `github/check-lists`; each
-  reads the release. A later release at
+  `docs/adr-refs` and `traceability/citations` changed, and at v0.14.5 and v0.15.0
+  `github/check-lists`; each reads the release. A tree without `scripts/check-all.sh` that names
+  v0.15.0 or later is held to the list `nuc` carries, as `Inputs::held_to_list` decides:
+  `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage` read
+  what takes the scripts' place there, and `budget/size` counts only the base where
+  `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
+  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A later
+  release at
   which a check changes is a constant beside
   `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
   checks as that release does, and its row in `tests/parity/releases.tsv` names the release. The
@@ -265,7 +271,7 @@ golden path and the test pattern an agent copies from are named here.
   alone; its output read where git exits 0, none on any other exit; its output read whatever git
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md) allows that
+  [API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md) allows that
   where gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -306,11 +312,14 @@ golden path and the test pattern an agent copies from are named here.
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)). The
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). On a tree that names
+  v0.15.0
+  or later, `rule_load::compares_no_blob` holds, and it compares none
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
+  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -320,7 +329,12 @@ golden path and the test pattern an agent copies from are named here.
   spliced into, the project's or the new release's where the plan writes it, or a refusal where the
   plan deletes it; the paths the summary counts, each once; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. `shell::upgrade` reads the trees and the blobs through
+  and whether the take-up skips a release. Across the cut, where the old release has
+  `scripts/check-all.sh` and the new one none, `src/upgrade/across.rs` decides the runner: the plan
+  deletes it, and `across::moved` adds each `run` line of the project's own to `nuc.toml` as a
+  check, or as a comment with a finding of `upgrade/runner`
+  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)); the shell splices that
+  `nuc.toml` after the plan, as the README. `shell::upgrade` reads the trees and the blobs through
   git, refuses before the first write, and writes the plan in `write_plan`, the one writer of the
   working tree, naming what it wrote where a write fails after the first. The rules and the plan of
   `src/upgrade.rs` are the third kind of decision beside the rules and the hooks
@@ -392,9 +406,11 @@ golden path and the test pattern an agent copies from are named here.
   and neither is a tree without a runner whose README names no release `nuc` can place, `unreleased`
   excepted. An entry of such a list is a label and a port of the table, `List::plan` plans each
   in-process, and an entry of rules names those `nuc.toml` leaves off. `lists::LISTS`, what the
-  binary carries, is empty until a template release ships without a runner; its unit tests in
-  `src/gate/lists/tests.rs` hold a fixture list to the template's runner of v0.14.3
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). The lists are a constant
+  binary carries, holds the list of v0.15.0, the first release without `scripts/`; its unit tests
+  in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit the parity
+  corpus pins ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md),
+  [TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)).
+  The lists are a constant
   of the core, and no variable or option hands the gate one, since a caller could then choose what
   the gate runs. The kind
   of a script, self-test or sensor, is told by the name of its file. Its plan, from the table
@@ -475,11 +491,16 @@ golden path and the test pattern an agent copies from are named here.
   as a pull request into `main` marked ready, and compares their findings, normalized by
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
-  `check-hooks.sh` reads as well. A variant edits, deletes, or writes paths inside a copy of the
+  `check-hooks.sh` reads as well. Once the template has the tag of a release whose last runner the
+  corpus pins, `release_tags` holds its commit to that pin as its one parent and its tree to the
+  pin's without `scripts/`, and `gate_without_scripts` runs `nuc gate` on that variant with git
+  alone on the `PATH`, against the runner on the pin, label by label
+  ([TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)). A variant
+  edits, deletes, or writes paths inside a copy of the
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-corpus-pinned](adr/TEST-parity-corpus-pinned.md)). Across the
+  ([TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then
@@ -495,7 +516,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
   `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
   remote built once for each of the template's trees whose release the subcommand acts as, and
@@ -551,7 +572,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor's table, and compares the exit and the keys and subjects each case expects; a case that
   does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-template-tables-copied](adr/TEST-template-tables-copied.md)).
+  ([TEST-tables-copied-from-last-runner](adr/TEST-tables-copied-from-last-runner.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a
@@ -677,7 +698,7 @@ golden path and the test pattern an agent copies from are named here.
   writes a template's script of a release, and each library it sources, from this repository's
   `scripts/`, from a copy under `tests/gate/` whose blob `nuc` carries, or from one under
   `tests/runners/`, and the template's runner of v0.13.2 with the libraries it sources from the
-  copies under `tests/runners/`, each held to its blob, as is the runner of v0.14.3 beside them. A
+  copies under `tests/runners/`, each held to its blob, as is the last runner beside them. A
   copy holds a mark in place of each citation of an ADR this repository's record lacks or
   superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`

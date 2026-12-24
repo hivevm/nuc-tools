@@ -11,11 +11,17 @@
 //! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
 //! `docs/check-lists` shares; the rule decides from them what its
 //! bash decides, as it counts the runner's calls.
-use super::{EARLIEST, GATE_CI_STEP, Input, Inputs, Rule, read_lines};
-use crate::adr::show;
-use crate::check_lists::{
-    CHECK_ALL, CHECKS, Walk, compared, finding_of, not_gate, required_checks, run_line_script, walk,
+use super::{
+    EARLIEST, GATE_CI_STEP, GATE_STEP_KEYS, Input, Inputs, Rule, WITHOUT_SCRIPTS, read_lines,
 };
+use crate::adr::show;
+use crate::bash::{find, is_space};
+use crate::check_lists::{
+    CHECK_ALL, CHECKS, GUIDE, Walk, compared, finding_of, gate_ci_step, indented_key, job_line,
+    key_at, key_line, line_script, not_gate, required_checks, run_line_script, skip_spaces,
+    strategy_matrix, walk,
+};
+use crate::config::Version;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "github/check-lists";
@@ -35,19 +41,23 @@ pub const RULE: Rule = Rule {
         "matrix",
         "nomatrix",
         "ungated",
+        "optional",
+        "shell",
+        "operator",
     ],
     explain: "Every job of a workflow under .github/workflows/ runs the list of the local runner \
               scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, from \
-              template release v0.14.5, on a one-line 'run: nuc gate --ci' step with three \
-              variables in double quotes, '--verbose' before '--ci' or at the end; it runs no other \
-              script itself: a script a job runs beside the runner is a second list that drifts \
-              from the first, and a job that does not run the runner's list does work CI does and \
-              the local gate cannot. The required checks named between the 'required-checks' \
-              markers of CONTRIBUTING.md name the jobs of checks.yml, a job with a matrix by its \
-              check runs. A workflow the runner names on a '# Not a gate:' line publishes rather \
-              than checks and may run its own commands, while each script it runs must be one the \
-              runner runs. A job is seen by any name of letters, digits, '-', and '_', and the jobs \
-              end at the next key of the top level.",
+              template release v0.14.5, on a one-line 'run: nuc gate --ci' step, and runs no \
+              other script itself: a second list drifts from the first, and a job that does not \
+              run the list does work the local gate cannot. From v0.15.0, that step has no 'if:', \
+              'continue-on-error:', 'shell:', or 'working-directory:', its job no 'if:', \
+              'continue-on-error:', or 'needs:', and nothing follows the runner's arguments: a \
+              gate that is skipped, or fails and still passes, decides nothing. Without the \
+              runner, such a tree runs the list nuc carries on a 'nuc gate --ci' step. The \
+              required checks between the 'required-checks' markers of CONTRIBUTING.md name the \
+              jobs of checks.yml, a job with a matrix by its check runs. A workflow the runner \
+              names on a '# Not a gate:' line may run its own commands, while each script it runs \
+              must be one the runner runs.",
     reads: &[Input::Contributing, Input::CheckLists, Input::Release],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -59,21 +69,41 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
-    let (checks, all, text) = match compared(RULE_ID, lists, inputs.contributing.as_deref()) {
-        Ok(files) => files,
-        Err(absent) => return vec![absent],
+    // Without the runner, a tree of a release whose list nuc carries is held to that list
+    // (API-rules-read-list-without-scripts §3).
+    let list = inputs.held_to_list().then_some(WITHOUT_SCRIPTS);
+    let (checks, all, text) = match (list, &lists.checks, inputs.contributing.as_deref()) {
+        (Some(_), Some(checks), Some(text)) => (checks.as_slice(), &[][..], text),
+        (Some(_), checks, _) => {
+            let file = if checks.is_none() { CHECKS } else { GUIDE };
+            return vec![finding(
+                "absent",
+                file,
+                "not found — the check lists cannot be compared".to_owned(),
+            )];
+        }
+        (None, ..) => match compared(RULE_ID, lists, inputs.contributing.as_deref()) {
+            Ok(files) => files,
+            Err(absent) => return vec![absent],
+        },
     };
     let mut found = Vec::new();
     let not_gate = not_gate(RULE_ID, all, lists, &mut found);
     let mut workflows = Workflows {
         gate_ci: inputs.carries_at_least(GATE_CI_STEP),
+        list,
         ..Workflows::default()
     };
+    let from_v0_15_0 = inputs.carries_at_least(GATE_STEP_KEYS);
     for (rel, text) in &lists.workflows {
         let is_checks = rel == CHECKS;
         let text = if is_checks { checks } else { text };
         let is_gate = !not_gate.iter().any(|name| name == rel);
-        workflows.read_one(rel, walk(text), is_checks, is_gate, &mut found);
+        if from_v0_15_0 {
+            workflows.read_from_v0_15_0(rel, text, is_checks, is_gate, &mut found);
+        } else {
+            workflows.read_one(rel, walk(text), is_checks, is_gate, &mut found);
+        }
     }
     if workflows.jobs.is_empty() {
         found.push(finding(
@@ -123,12 +153,14 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 }
 
 /// What the workflows say: the jobs of `checks.yml`, those with a matrix, and every script a step
-/// of a workflow that is no gate runs, in order; and whether the tree is checked as the bash of
+/// of a workflow that is no gate runs, in order; whether the tree is checked as the bash of
 /// v0.14.5 or later, which counts a `nuc gate --ci` step as a run of the runner's list and words
-/// its findings so.
+/// its findings so; and the release whose list `nuc` carries, on a tree without the runner that
+/// is held to it.
 #[derive(Default)]
 struct Workflows {
     gate_ci: bool,
+    list: Option<Version>,
     jobs: Vec<Vec<u8>>,
     matrix_jobs: Vec<Vec<u8>>,
     published: Vec<Vec<u8>>,
@@ -218,6 +250,291 @@ impl Workflows {
     }
 }
 
+// The reading of a workflow by the template's bash of v0.15.0, `check_check_lists` at the last
+// runner of that release (hivevm/nuc#148), line by line as its loop reads it. A gate step that may
+// be skipped or fail green is `optional`, one with its own shell or directory is `shell`, and a
+// run of the runner whose words go on after its arguments or on a deeper line is `operator`. A
+// step is an item of the job's `steps:` list at the indentation of its first item, its keys two
+// columns further in, the first on the item's line; a key of the workflow, such as `defaults:`, is
+// no key of the step. A step runs a script only where its line opens with the `run:`. On a tree
+// without the runner that is held to the list `nuc` carries, only a `nuc gate --ci` step runs it,
+// every workflow is a gate, and a `bash scripts/check-all.sh` step is a script run beside it
+// (API-rules-read-list-without-scripts §3).
+
+/// The job keys that keep a gate job from deciding.
+const JOB_KEYS: [&[u8]; 3] = [b"if", b"continue-on-error", b"needs"];
+
+/// The state of the bash's loop over one workflow.
+struct Reading<'a, 'w> {
+    rel: &'a str,
+    is_gate: bool,
+    workflows: &'w mut Workflows,
+    found: &'w mut Vec<Finding>,
+    job: &'a [u8],
+    runner: usize,
+    job_keys: Vec<&'a [u8]>,
+    step_ind: Option<usize>,
+    in_step: bool,
+    step_gate: bool,
+    step_keys: Vec<&'a [u8]>,
+    run_col: Option<usize>,
+}
+
+impl Workflows {
+    /// One workflow as the bash of v0.15.0 reads it, each finding in the order it adds them.
+    fn read_from_v0_15_0<'a>(
+        &mut self,
+        rel: &'a str,
+        text: &'a [u8],
+        is_checks: bool,
+        is_gate: bool,
+        found: &mut Vec<Finding>,
+    ) {
+        let mut r = Reading {
+            rel,
+            is_gate,
+            workflows: self,
+            found,
+            job: b"",
+            runner: 0,
+            job_keys: Vec::new(),
+            step_ind: None,
+            in_step: false,
+            step_gate: false,
+            step_keys: Vec::new(),
+            run_col: None,
+        };
+        let mut in_jobs = false;
+        let mut key: Option<&[u8]> = None;
+        for line in read_lines(text) {
+            if line.starts_with(b"jobs:") {
+                in_jobs = true;
+                continue;
+            }
+            if line.first().is_some_and(|&b| !is_space(b) && b != b'#') {
+                in_jobs = false;
+            }
+            if !in_jobs {
+                continue;
+            }
+            r.continued(line);
+            if let Some(name) = job_line(line) {
+                r.job_done();
+                r.job = name;
+                r.runner = 0;
+                if is_checks {
+                    r.workflows.jobs.push(name.to_vec());
+                }
+                key = None;
+                continue;
+            }
+            if let Some(k) = key_line(line) {
+                key = Some(k);
+                r.step_done();
+                r.step_ind = None;
+                if !r.job.is_empty() && JOB_KEYS.contains(&k) {
+                    r.job_keys.push(k);
+                }
+            }
+            r.step_line(key, line);
+            if is_checks
+                && !r.job.is_empty()
+                && strategy_matrix(key, line)
+                && !r.workflows.matrix_jobs.iter().any(|j| j == r.job)
+            {
+                r.workflows.matrix_jobs.push(r.job.to_vec());
+            }
+            if gate_ci_step(line) {
+                r.ran(line);
+                continue;
+            }
+            let Some((script, rest)) = line_script(line) else {
+                continue;
+            };
+            r.script(script, rest, line);
+        }
+        r.job_done();
+    }
+}
+
+impl<'a> Reading<'a, '_> {
+    fn add(&mut self, reason: &'static str, message: String) {
+        self.found.push(finding(reason, self.rel, message));
+    }
+
+    /// The name of the list a gate job runs, in the findings that name it.
+    fn list(&self) -> String {
+        self.workflows.list.map_or_else(
+            || CHECK_ALL.to_owned(),
+            |release| format!("template release v{release}"),
+        )
+    }
+
+    /// The line after a run of the list: one indented deeper than its `run:` carries the run's
+    /// value on, as YAML folds a plain scalar. A blank line or a comment waits for the next.
+    fn continued(&mut self, line: &[u8]) {
+        let Some(col) = self.run_col else {
+            return;
+        };
+        let rest = skip_spaces(line);
+        if rest.is_empty() || rest[0] == b'#' {
+            return;
+        }
+        self.run_col = None;
+        let spaces = line.iter().take_while(|&&b| b == b' ').count();
+        if spaces > col && self.is_gate {
+            let message = format!(
+                "job '{}' runs the list on a 'run:' that goes on on the next line — the step's \
+                 words end on its line, or a red gate may pass (NUC-host-is-an-adapter §4)",
+                show(self.job)
+            );
+            self.add("operator", message);
+        }
+    }
+
+    /// A step of the job opens on an item of its `steps:` at the indentation of the first, and
+    /// gathers the keys two columns in from its `- `.
+    fn step_line(&mut self, key: Option<&[u8]>, line: &'a [u8]) {
+        if !self.job.is_empty()
+            && key == Some(b"steps")
+            && let Some((ind, rest)) = item(line)
+            && self.step_ind.is_none_or(|at| at == ind)
+        {
+            self.step_ind = Some(ind);
+            self.step_done();
+            self.in_step = true;
+            if let Some(k) = key_at(rest) {
+                self.step_keys.push(k);
+            }
+        } else if self.in_step
+            && let Some(at) = self.step_ind
+            && let Some(k) = indented_key(line, at + 2)
+        {
+            self.step_keys.push(k);
+        }
+    }
+
+    /// A run of the list on the line: the job runs it, the step is a gate step, and the next line
+    /// must not carry it on deeper than its `run:`.
+    fn ran(&mut self, line: &[u8]) {
+        self.runner += 1;
+        self.step_gate = true;
+        self.run_col = find(line, b"run:");
+    }
+
+    /// A step that runs a script: the runner, where the tree has one, or a script beside it.
+    fn script(&mut self, script: &[u8], rest: &[u8], line: &[u8]) {
+        if self.workflows.list.is_none() && script == CHECK_ALL.as_bytes() {
+            self.ran(line);
+            if self.is_gate
+                && let Some(at) = rest.iter().position(|b| b"|&;#<>`()\\".contains(b))
+            {
+                let message = format!(
+                    "job '{}' runs {CHECK_ALL} with '{}' after its arguments — the step's words \
+                     end there, or a red gate may pass (NUC-host-is-an-adapter §4)",
+                    show(self.job),
+                    show(&rest[at..])
+                );
+                self.add("operator", message);
+            }
+        } else if self.is_gate {
+            let runs = match self.workflows.list {
+                None => format!("runs the list of {CHECK_ALL}, which runs it"),
+                Some(_) => format!(
+                    "runs the list of {} on a one-line 'run: nuc gate --ci' step",
+                    self.list()
+                ),
+            };
+            let message = format!(
+                "job '{}' runs {} itself — a gate job {runs}",
+                show(self.job),
+                show(script)
+            );
+            self.add("direct", message);
+        } else {
+            self.workflows.published.push(script.to_vec());
+        }
+    }
+
+    /// The step just read, reported by each of its keys that keeps a gate step from deciding.
+    fn step_done(&mut self) {
+        if self.in_step && self.step_gate && self.is_gate {
+            for k in std::mem::take(&mut self.step_keys) {
+                let job = show(self.job);
+                let key = show(k);
+                match k {
+                    b"if" | b"continue-on-error" => self.add(
+                        "optional",
+                        format!(
+                            "job '{job}' runs the list on a step with its own '{key}:' — a gate \
+                             that is skipped, or that fails and still passes, decides nothing \
+                             (NUC-host-is-an-adapter §4)"
+                        ),
+                    ),
+                    b"shell" | b"working-directory" => self.add(
+                        "shell",
+                        format!(
+                            "job '{job}' runs the list on a step with its own '{key}:' — a gate \
+                             step runs the list in the shell and the directory the local gate \
+                             runs it in (NUC-host-is-an-adapter §4)"
+                        ),
+                    ),
+                    _ => {}
+                }
+            }
+        }
+        self.in_step = false;
+        self.step_gate = false;
+        self.step_keys.clear();
+    }
+
+    /// The job just read: `inline` where no step ran the list, and `optional` by each of its keys
+    /// that keeps it from deciding where one did.
+    fn job_done(&mut self) {
+        self.step_done();
+        if !self.job.is_empty() && self.is_gate {
+            let job = show(self.job);
+            if self.runner == 0 {
+                let step = match self.workflows.list {
+                    None => format!("'run: bash {CHECK_ALL}' or 'run: nuc gate --ci'"),
+                    Some(_) => "'run: nuc gate --ci'".to_owned(),
+                };
+                let message = format!(
+                    "job '{job}' does not run the list of {} on a one-line {step} step — the \
+                     local gate cannot run what it does",
+                    self.list()
+                );
+                self.add("inline", message);
+            } else {
+                for k in std::mem::take(&mut self.job_keys) {
+                    let message = format!(
+                        "job '{job}' runs the list with '{}:' on the job — a gate that is \
+                         skipped, or that fails and still passes, decides nothing \
+                         (NUC-host-is-an-adapter §4)",
+                        show(k)
+                    );
+                    self.add("optional", message);
+                }
+            }
+        }
+        self.job = b"";
+        self.job_keys.clear();
+        self.step_ind = None;
+    }
+}
+
+/// An item of a list, `^( +)-[[:space:]]+(.*)$`: the spaces before its `-`, at least one, and the
+/// text after the spaces that follow it.
+fn item(line: &[u8]) -> Option<(usize, &[u8])> {
+    let ind = line.iter().take_while(|&&b| b == b' ').count();
+    if ind == 0 {
+        return None;
+    }
+    let after = line[ind..].strip_prefix(b"-")?;
+    let rest = skip_spaces(after);
+    (rest.len() < after.len()).then_some((ind, rest))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,6 +582,7 @@ mod tests {
             workflows.sort();
             let inputs = Inputs {
                 release: self.release,
+                without_runner: self.all.is_none(),
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
@@ -518,5 +836,139 @@ mod tests {
                 ".github/workflows/checks.yml: job 'build' does not run the list of scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' or 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
             ]
         );
+    }
+
+    /// From v0.15.0 a gate step's own `if:` or `continue-on-error:` and its job's `if:`,
+    /// `continue-on-error:`, or `needs:` are `optional`, its own `shell:` or `working-directory:`
+    /// is `shell`, each once per key; at v0.14.5, the release just before, none of them is
+    /// reported, in the words of their bash.
+    /// Verifies: API-releases-nuc-knows
+    #[test]
+    fn from_v0_15_0_a_gate_step_or_job_that_may_be_skipped_is_optional() {
+        let checks = "jobs:\n  docs:\n    needs: build\n    if: always()\n    continue-on-error: true\n    steps:\n      - uses: actions/checkout@v4\n      - if: always()\n        continue-on-error: true\n        shell: bash\n        working-directory: x\n        run: bash scripts/check-all.sh\n";
+        let mut tree = Tree::new();
+        tree.checks = Some(checks.to_owned());
+        tree.release = Some(GATE_STEP_KEYS);
+        let step = |key: &str, reason: &str, why: &str| {
+            format!(
+                ".github/workflows/checks.yml: job 'docs' runs the list on a step with its own \
+                 '{key}:' — {why} (NUC-host-is-an-adapter §4) [github/check-lists:{reason}]"
+            )
+        };
+        let skipped = "a gate that is skipped, or that fails and still passes, decides nothing";
+        let shell =
+            "a gate step runs the list in the shell and the directory the local gate runs it in";
+        let job = |key: &str| {
+            format!(
+                ".github/workflows/checks.yml: job 'docs' runs the list with '{key}:' on the job \
+                 — {skipped} (NUC-host-is-an-adapter §4) [github/check-lists:optional]"
+            )
+        };
+        assert_eq!(
+            tree.messages(),
+            [
+                step("if", "optional", skipped),
+                step("continue-on-error", "optional", skipped),
+                step("shell", "shell", shell),
+                step("working-directory", "shell", shell),
+                job("needs"),
+                job("if"),
+                job("continue-on-error"),
+            ]
+        );
+        tree.release = Some(GATE_CI_STEP);
+        assert_eq!(tree.messages(), Vec::<String>::new());
+    }
+
+    /// From v0.15.0 a `shell:` under `defaults:` of the job or of the workflow is no key of the
+    /// step, nor a key of a step that does not run the list, and a deeper item is no step.
+    /// Verifies: API-releases-nuc-knows
+    #[test]
+    fn from_v0_15_0_a_shell_of_the_defaults_or_another_step_passes() {
+        let mut tree = Tree::new();
+        tree.release = Some(GATE_STEP_KEYS);
+        tree.checks = Some(
+            "defaults:\n  run:\n    shell: bash\njobs:\n  docs:\n    defaults:\n      run:\n        shell: bash\n        working-directory: x\n    steps:\n      - name: setup\n        if: always()\n        shell: bash\n        run: make\n      - run: bash scripts/check-all.sh\n        with:\n          - if: x\n"
+                .to_owned(),
+        );
+        assert_eq!(tree.messages(), Vec::<String>::new());
+    }
+
+    /// From v0.15.0 a run of the runner with an operator or a comment after its arguments, and a
+    /// run of the list whose value goes on on a deeper line, are `operator`; a comment or a blank
+    /// line between waits for the next line, and one no deeper than the `run:` passes. A step of
+    /// the runner whose line does not open with its `run:` runs no script; at v0.14.5 it does.
+    /// Verifies: API-releases-nuc-knows
+    #[test]
+    fn from_v0_15_0_an_operator_after_the_runner_or_on_a_deeper_line_fails() {
+        let mut tree = Tree::new();
+        tree.release = Some(GATE_STEP_KEYS);
+        tree.checks = Some(
+            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh || true\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n\n# c\n          || true\n      - run: bash scripts/check-all.sh\n      - run: make\n"
+                .to_owned(),
+        );
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh with '|| true' after its arguments — the step's words end there, or a red gate may pass (NUC-host-is-an-adapter §4) [github/check-lists:operator]",
+                ".github/workflows/checks.yml: job 'docs' runs the list on a 'run:' that goes on on the next line — the step's words end on its line, or a red gate may pass (NUC-host-is-an-adapter §4) [github/check-lists:operator]",
+            ]
+        );
+        let prefixed =
+            "jobs:\n  docs:\n    steps:\n      - name: x; run: bash scripts/check-all.sh\n";
+        let mut tree = Tree::new();
+        tree.checks = Some(prefixed.to_owned());
+        tree.release = Some(GATE_CI_STEP);
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.release = Some(GATE_STEP_KEYS);
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' does not run the list of scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' or 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]"
+            ]
+        );
+    }
+
+    /// On a tree of v0.15.0 without the runner, the workflows are held to the list `nuc` carries: a
+    /// `nuc gate --ci` step runs it and nothing is `absent`, while a step of the runner is a script
+    /// run beside it, and a job without a `nuc gate --ci` step is `inline`. A tree of v0.14.5 or of
+    /// `unreleased` without the runner reports `absent` as before, and so does one of v0.15.0
+    /// without `checks.yml` or the guide.
+    /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
+    #[test]
+    fn without_the_runner_a_tree_of_v0_15_0_is_held_to_the_list_nuc_carries() {
+        assert_eq!(WITHOUT_SCRIPTS, crate::gate::lists::LISTS[0].release);
+        let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
+        let release = Some(WITHOUT_SCRIPTS);
+        let mut tree = Tree::new();
+        tree.release = release;
+        tree.all = None;
+        tree.checks = Some(gate.to_owned());
+        assert_eq!(tree.messages(), Vec::<String>::new(), "{release:?}");
+        tree.checks = Some(CHECKS_YML.to_owned());
+        assert_eq!(
+            tree.messages(),
+            [
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
+                ".github/workflows/checks.yml: job 'docs' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
+            ],
+            "{release:?}"
+        );
+        let absent = |file: &str| {
+            format!(
+                "{file}: not found — the check lists cannot be compared [github/check-lists:absent]"
+            )
+        };
+        let mut tree = Tree::new();
+        tree.release = Some(GATE_CI_STEP);
+        tree.all = None;
+        assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
+        tree.release = None;
+        assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
+        tree.release = Some(WITHOUT_SCRIPTS);
+        tree.contributing = None;
+        assert_eq!(tree.messages(), [absent(GUIDE)]);
+        tree.checks = None;
+        assert_eq!(tree.messages(), [absent(CHECKS)]);
     }
 }

@@ -1,4 +1,4 @@
-# The corpus of the parity harness (TEST-parity-corpus-pinned), read by
+# The corpus of the parity harness (TEST-parity-tag-merges-last-runner), read by
 # scripts/check-parity.sh: each repository by URL and commit, on template release v0.14.2 or
 # later, run with the bash checks it carries and with nuc. A pull request moves a pin. The format
 # is one '[[repository]]' table per entry with the three keys below, each a string on a line of
@@ -7,7 +7,8 @@
 # cut the comparisons into slices of about equal cost by it; a tree without it is dealt at the
 # largest cost of the corpus. One entry alone may carry the key 'hooks = true' in place of the
 # cost: the template at v0.11.1, whose bash hooks the hook scenarios run on, compared in no other
-# way.
+# way. An entry that pins the last runner of a release without scripts/ carries the key
+# 'last-runner', a string that names that release, one entry per release.
 #
 # The costs were measured on 2026-12-19 on ubuntu-latest, the runner of CI, whose four processors
 # run four comparisons at once. They come from the runs 50514948513, 50516711735, and 50516728292
@@ -54,6 +55,21 @@ name = "nuc-v0-14-5"
 url = "https://github.com/hivevm/nuc.git"
 commit = "785c3a32c4e42746a40a14b7432dbd27179c6f80"
 cost = 8.65
+
+# The template's main at the commit its maintainer named as the last runner of v0.15.0, the first
+# release that ships no scripts/: the merge of hivevm/nuc#161, which moves what the template keeps
+# of scripts/ under .agents/ and .github/scripts/ and declares its checks in nuc.toml, on top of
+# hivevm/nuc#160, which writes the links into scripts/ as code text and turns on the list's rules
+# in nuc.toml, and of the merge of hivevm/nuc#148,
+# whose github/check-lists reads a gate step as an item of its job's steps. The harness names
+# v0.15.0 in the copy's README, and reads the copies of the tables there
+# (TEST-parity-tag-merges-last-runner). Its cost is that of the tree of v0.14.5.
+[[repository]]
+name = "nuc-last-runner-v0-15-0"
+url = "https://github.com/hivevm/nuc.git"
+commit = "ebf7c7a73bb98650d65cf1ec2305e3c093188226"
+cost = 8.65
+last-runner = "v0.15.0"
 
 # This repository at the commit of its main that merged the floor proposal, on template release
 # v0.14.2: a derived tree whose hooks the blob list pins.

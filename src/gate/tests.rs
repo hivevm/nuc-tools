@@ -200,6 +200,13 @@ fn docs_on() -> Vec<String> {
 
 const NEWEST: Placed = Placed::At(EARLIEST);
 
+/// The releases `nuc` knows that ship a runner: each but those it carries a list for.
+fn runner_releases() -> Vec<Version> {
+    let listed = |known: &Version| lists::LISTS.iter().any(|list| list.release == *known);
+    let known = crate::placement::KNOWN.iter().copied();
+    known.filter(|known| !listed(known)).collect()
+}
+
 /// The template's blob of every ported script at `release`, and of each library it sources,
 /// as a tree that carries each unchanged; none for a script that release lacks.
 fn kept(release: Version) -> Blobs {
@@ -722,7 +729,7 @@ fn a_sensor_runs_in_process_with_the_arguments_nuc_sense_takes() {
 
 /// Each sensor of the table runs in-process at the earliest release `nuc` decides, on the
 /// template's script of that release.
-/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-by-git
+/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-to-the-list
 #[test]
 fn each_sensor_runs_in_process_at_the_earliest_release() {
     for (script, port) in PORTED {
@@ -1003,13 +1010,20 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     }
 }
 
-/// The check of one entry asks a blob of its script at every release: the list `nuc` carries
-/// passes for every entry, and a list without the fixups check's line fails.
+/// The check of one entry asks a blob of its script at every release the rules know that ships a
+/// runner: the list `nuc` carries passes for every entry, and a list without the fixups check's
+/// line fails. A release whose list `nuc` carries ships no script to hold a blob of.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn the_check_of_one_entry_asks_a_blob_at_every_release() {
+    let runners = runner_releases();
+    let releases: Vec<Version> = RELEASES
+        .iter()
+        .copied()
+        .filter(|release| runners.contains(release))
+        .collect();
     for (script, _) in PORTED {
-        assert_eq!(entry_blobs(BLOBS, RELEASES, script), Ok(()), "{script}");
+        assert_eq!(entry_blobs(BLOBS, &releases, script), Ok(()), "{script}");
     }
     let lacking: &'static str = Box::leak(
         BLOBS
@@ -1020,7 +1034,7 @@ fn the_check_of_one_entry_asks_a_blob_at_every_release() {
             .into_boxed_str(),
     );
     assert_eq!(
-        entry_blobs(lacking, RELEASES, FIXUPS_SCRIPT),
+        entry_blobs(lacking, &releases, FIXUPS_SCRIPT),
         Err(format!(
             "v{EARLIEST} scripts/check-fixups.sh: no blob, where it has one"
         ))
@@ -1398,7 +1412,8 @@ fn a_sensor_of_a_tree_without_a_placeable_release_runs_as_the_newest_release() {
         assert!(
             matches!(&plan[1].how, How::Bash { why, .. } if why == &format!(
                 "scripts/sensor-plain-rules.sh is not the template's script of release v{}, \
-                 by its blob",
+                 the one nuc compares a tree of v{} at, by its blob",
+                TEMPLATE.compared(newest()).expect("a carried release"),
                 newest()
             )),
             "{placed:?}: {:?}",
@@ -1493,7 +1508,7 @@ fn the_blob_of_the_host_library_stands_once() {
             .iter()
             .map(|(release, _)| *release)
             .collect::<Vec<_>>(),
-        crate::placement::KNOWN
+        runner_releases()
     );
     for (release, blob) in hosts {
         assert_eq!(TEMPLATE.blob(release, library), Some(blob), "v{release}");

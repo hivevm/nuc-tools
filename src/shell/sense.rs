@@ -1,5 +1,5 @@
 //! `nuc sense <name>`: the report of a sensor of the template, as the bash sensor of the tree's
-//! release writes it (API-sensors-ported-by-git). The shell reads `nuc.toml` as `nuc
+//! release writes it (API-sensors-ported-to-the-list). The shell reads `nuc.toml` as `nuc
 //! check` does, the README's release line, and what the sensor needs from the tree and from git;
 //! the sensor decides; the shell writes the report on the standard output and exits 0, or ends the
 //! run not decided with the sensor's key (API-command-line-and-exits).
@@ -155,7 +155,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree),
-        ("rule-load", []) => rule_load(&tree, release),
+        ("rule-load", []) => rule_load(&tree, release, &placed),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
             tests_kept(&tree, change)
@@ -1189,7 +1189,7 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
 }
 
 /// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
-/// asks (API-sensors-ported-by-git), each refusal keyed `git` for the sensor it answers.
+/// asks (API-sensors-ported-to-the-list), each refusal keyed `git` for the sensor it answers.
 /// Its diffs never run a textconv driver or an external diff of the repository (Q-7); they compare
 /// commits and read no working tree, so no filter runs. The diffstat keeps the colour the
 /// repository's configuration gives it, since review-binding shows it as the bash's git writes it.
@@ -1695,27 +1695,23 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
-/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names: `AGENTS.md`
+/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names, or on a
+/// tree whose list `nuc` carries without a comparison (API-sensors-ported-to-the-list): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
 /// the port refuses, the sensor exits 2 with its own key; it runs no script of the tree
-/// (API-sensors-ported-by-git). A file the bash counts as 0 words since it cannot read
+/// (API-sensors-ported-to-the-list). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
-fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
-    let script = rule_load::BINDING_SCRIPT;
-    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
-    let names: Vec<String> = catalogue::TEMPLATE
-        .files(release, script)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(file, _)| file)
-        .collect();
-    let blobs = tree.blobs_of(&names);
-    catalogue::TEMPLATE
-        .the_template_s(release, script, &blobs)
-        .map_err(|why| rule_load::blob_refused(&why))?;
+fn rule_load(
+    tree: &Tree,
+    release: config::Version,
+    placed: &crate::placement::Placed,
+) -> Result<Vec<u8>, Refusal> {
+    if !rule_load::compares_no_blob(placed) {
+        compare_binding_script(tree, release)?;
+    }
     let refused = |message: String| Refusal {
         sensor: rule_load::SENSOR.name,
         reason: "file",
@@ -1748,6 +1744,23 @@ fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> 
         }
     }
     rule_load::report(agents.as_deref(), &binding, &skills)
+}
+
+/// Whether the tree's binding ADRs sensor and each library it sources are the template's of the
+/// release `Catalogue::compared` names, by the blobs `nuc` carries; the sensor's refusal where not.
+fn compare_binding_script(tree: &Tree, release: config::Version) -> Result<(), Refusal> {
+    let script = rule_load::BINDING_SCRIPT;
+    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
+    let names: Vec<String> = catalogue::TEMPLATE
+        .files(release, script)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    let blobs = tree.blobs_of(&names);
+    catalogue::TEMPLATE
+        .the_template_s(release, script, &blobs)
+        .map_err(|why| rule_load::blob_refused(&why))
 }
 
 /// Whether the path under the root is a file, as the bash's `-f` tests it: it follows a symbolic

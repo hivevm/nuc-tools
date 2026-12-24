@@ -251,7 +251,7 @@ fn check_name_at(s: &[u8]) -> Option<usize> {
 
 /// A job line, `^  <name>:[[:space:]]*$`: its name. A comment may follow the colon after a space,
 /// `[[:space:]]+#.*`.
-fn job_line(line: &[u8]) -> Option<&[u8]> {
+pub fn job_line(line: &[u8]) -> Option<&[u8]> {
     let rest = line.strip_prefix(b"  ")?;
     let length = job_name(rest)?;
     let after = rest[length..].strip_prefix(b":")?;
@@ -261,21 +261,34 @@ fn job_line(line: &[u8]) -> Option<&[u8]> {
 }
 
 /// A key of the job, `^ {4}([a-z][a-z-]*):`: its name.
-fn key_line(line: &[u8]) -> Option<&[u8]> {
-    let rest = line.strip_prefix(b"    ")?;
-    if !rest.first()?.is_ascii_lowercase() {
+pub fn key_line(line: &[u8]) -> Option<&[u8]> {
+    indented_key(line, 4)
+}
+
+/// A key at `n` spaces, `^ {n}([a-z][a-z-]*):`: its name.
+pub fn indented_key(line: &[u8], n: usize) -> Option<&[u8]> {
+    let spaces = line.get(..n)?;
+    if !spaces.iter().all(|&b| b == b' ') {
         return None;
     }
-    let length = rest
+    key_at(&line[n..])
+}
+
+/// A key at the start of the text, `^([a-z][a-z-]*):`: its name.
+pub fn key_at(s: &[u8]) -> Option<&[u8]> {
+    if !s.first()?.is_ascii_lowercase() {
+        return None;
+    }
+    let length = s
         .iter()
         .take_while(|&&b| b.is_ascii_lowercase() || b == b'-')
         .count();
-    rest[length..].starts_with(b":").then_some(&rest[..length])
+    s[length..].starts_with(b":").then_some(&s[..length])
 }
 
 /// Whether the line opens the matrix of the job's strategy, in block style under its key
 /// `strategy:` or in flow style on that line; a `matrix` elsewhere is no strategy of the job.
-fn strategy_matrix(key: Option<&[u8]>, line: &[u8]) -> bool {
+pub fn strategy_matrix(key: Option<&[u8]>, line: &[u8]) -> bool {
     (key == Some(b"strategy") && indented(line, 6, b"matrix:")) || flow_matrix(line)
 }
 
@@ -425,7 +438,7 @@ pub fn gate_ci_step(line: &[u8]) -> bool {
 }
 
 /// The text after its leading spaces.
-fn skip_spaces(s: &[u8]) -> &[u8] {
+pub fn skip_spaces(s: &[u8]) -> &[u8] {
     &s[s.iter().take_while(|&&b| is_space(b)).count()..]
 }
 
@@ -449,6 +462,23 @@ fn step_script(line: &[u8]) -> Option<&[u8]> {
         let s = &rest[spaces..];
         host_script_at(s).or_else(|| script_at(s, false))
     })
+}
+
+/// A step that runs a script, as the template's bash of v0.15.0 matches it from the start of the
+/// line, `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+bash[[:space:]]+`
+/// `(scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh)([[:space:]].*)?$`: the script, and the
+/// bytes after it, empty or opening with a space.
+pub fn line_script(line: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut s = skip_spaces(line);
+    if let Some(rest) = s.strip_prefix(b"-") {
+        s = spaces_then(rest)?;
+    }
+    let s = space_then(s.strip_prefix(b"run:")?, b"bash")?;
+    let s = spaces_then(s)?;
+    let word = s.iter().take_while(|&&b| !is_space(b)).count();
+    let (word, rest) = s.split_at(word);
+    let script = host_script_at(word).or_else(|| script_at(word, false))?;
+    (script.len() == word.len()).then_some((script, rest))
 }
 
 /// The script of a host's subdirectory at the start of `s`,
@@ -711,6 +741,40 @@ mod tests {
                 script.map(str::as_bytes),
                 "{line}"
             );
+        }
+    }
+
+    /// From v0.15.0 a step runs a script only where its line opens with the `run:`, and the
+    /// script ends at a space or the end of the line, as the bash of v0.15.0 matches it.
+    #[test]
+    fn a_step_s_script_of_v0_15_0_stands_at_the_start_of_its_line() {
+        for (line, read) in [
+            (
+                "      - run: bash scripts/check-all.sh",
+                Some(("scripts/check-all.sh", "")),
+            ),
+            (
+                "run:\tbash\tscripts/a.sh\t|| true",
+                Some(("scripts/a.sh", "\t|| true")),
+            ),
+            (
+                "  -  run: bash scripts/host/g/a.sh.sh x",
+                Some(("scripts/host/g/a.sh.sh", " x")),
+            ),
+            (
+                "      - run: bash scripts/check-all.sh\r",
+                Some(("scripts/check-all.sh", "\r")),
+            ),
+            ("      - run: bash scripts/check-all.sh;true", None),
+            ("      - run: bash scripts/check-all.shx", None),
+            ("      - name: x run: bash scripts/a.sh", None),
+            ("      -run: bash scripts/a.sh", None),
+            ("      - run: bash scripts/host//a.sh", None),
+            ("      - run: bashscripts/a.sh", None),
+        ] {
+            let read =
+                read.map(|(script, rest): (&str, &str)| (script.as_bytes(), rest.as_bytes()));
+            assert_eq!(line_script(line.as_bytes()), read, "{line:?}");
         }
     }
 }

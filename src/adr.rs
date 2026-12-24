@@ -773,6 +773,26 @@ pub fn rule_path_bytes(applies: &[u8]) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
     found
 }
 
+/// The lines of the blob list of the base, `docs/adr/NUC.blobs`, as `while read -r blob name` reads
+/// them: each line a line break ends, a last one without it dropped as `read` drops it; the first
+/// field the blob, and the rest the name, space and tab trimmed from both, and a carriage return
+/// kept as part of the name.
+pub fn base_list(list: &[u8]) -> std::collections::BTreeMap<String, String> {
+    let text = String::from_utf8_lossy(list);
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    lines.pop();
+    let mut want = std::collections::BTreeMap::new();
+    for line in lines {
+        let line = line.trim_matches([' ', '\t']);
+        let (blob, name) = line.split_once([' ', '\t']).unwrap_or((line, ""));
+        let name = name.trim_matches([' ', '\t']);
+        if !name.is_empty() {
+            want.insert(name.to_owned(), blob.to_owned());
+        }
+    }
+    want
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

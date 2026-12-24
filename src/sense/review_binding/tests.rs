@@ -67,7 +67,7 @@ impl Repo for Fake {
     fn patch(&mut self, commit: &str, pathspecs: &[&str]) -> Result<Vec<u8>, Refusal> {
         assert!(!pathspecs.is_empty());
         let key = match pathspecs {
-            [BUDGET] => format!("{commit} {BUDGET}"),
+            [budget @ (BUDGET | MOVED_BUDGET)] => format!("{commit} {budget}"),
             _ => commit.to_owned(),
         };
         Ok(self
@@ -147,7 +147,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     // `--hand-off` is an argument the bash does not read.
     assert_eq!(parse(&["--hand-off", "h.md", "main", "work"]), None);
     assert_eq!(parse(&["--hand-off"]), None);
-    // `--root` anywhere, as API-sensors-ported-by-git refuses it.
+    // `--root` anywhere, as API-sensors-ported-to-the-list refuses it.
     assert_eq!(parse(&["--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.
@@ -456,4 +456,39 @@ fn a_hand_off_commit_without_a_parent_changes_files() {
          ccccccc; 1 finding below.\n  - the hand-off commit ccccccc changes files; a hand-off \
          commit has an empty diff — the review is bound to nothing\n"
     );
+}
+
+/// From v0.15.0 on, the template's correction changes its lines of the budget at
+/// `docs/budget.txt`, in a commit without the runner, and mixes nothing; with the runner, that path
+/// is one beside the record, as before.
+/// Verifies: API-rules-read-list-without-scripts
+#[test]
+fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
+    const ADR: &str = "docs/adr/NUC-a.md";
+    const ACCEPTED: &str = "# T\n\n- **Status:** 🟢 accepted\n";
+    let mut fake = branch();
+    fake.patches.insert(
+        MID.to_owned(),
+        format!("diff --git a/{ADR} b/{ADR}\n@@ -9 +9 @@\n-old\n+new\n"),
+    );
+    fake.patches.insert(
+        format!("{MID} docs/budget.txt"),
+        "diff --git a/x b/x\n@@ -1 +1 @@\n-1 docs/adr/NUC-a.md\n+22 docs/adr/NUC-a.md\n".to_owned(),
+    );
+    fake.outside
+        .insert(MID.to_owned(), vec!["docs/budget.txt".to_owned()]);
+    fake.objects.insert(format!("{MID}:TEMPLATE-SETUP.md"));
+    for rev in [format!("{MID}~1"), MID.to_owned()] {
+        fake.files
+            .insert((rev, ADR.to_owned()), ACCEPTED.to_owned());
+    }
+    let listed = |fake: &mut Fake| {
+        let out = report(fake, BASE, "HEAD").expect("a report");
+        String::from_utf8(out)
+            .expect("a report is text")
+            .contains("mixing ADR text")
+    };
+    assert!(!listed(&mut fake));
+    fake.objects.insert(format!("{MID}:scripts/check-all.sh"));
+    assert!(listed(&mut fake));
 }

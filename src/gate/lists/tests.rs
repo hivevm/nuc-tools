@@ -1,5 +1,5 @@
-//! The unit tests of the lists `nuc` carries, on a fixture list, since no template release ships
-//! without a runner yet: the checks of the runner of v0.14.3, as [`LAST_RUNNER`] holds them.
+//! The unit tests of the lists `nuc` carries: the list of v0.15.0, held to the last runner, the
+//! template's at the commit the parity corpus pins, and the decisions of a run on it.
 
 use super::*;
 use crate::catalogue::TEMPLATE;
@@ -9,26 +9,26 @@ use crate::hook::{
     runnerless,
 };
 use crate::host::{file_name, is_self_test};
-use crate::placement::newest;
 use crate::rules;
 use crate::runner::{Line, read_runner};
 use crate::sense;
 
-/// The template's runner of v0.14.3, whose lines the fixture list is cut from.
-const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-14-3");
+/// The last runner, the template's `scripts/check-all.sh` at the commit the parity corpus pins for
+/// v0.15.0, which the list of that release is cut from (TEST-parity-tag-merges-last-runner).
+const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at
-/// v0.14.3, `sensor-repo-settings.sh` runs on instruction.
+/// that commit, `sensor-repo-settings.sh` runs on instruction.
 const LAST_HOSTS: [&str; 2] = [
     "scripts/host/github/check-github.sh",
     "scripts/host/github/sensor-action-refs.sh",
 ];
 
-/// The release of the fixture list, later than any the catalogue names.
-const RELEASE: Version = Version(97, 1, 0);
+/// The release of the list the tests read, the one `nuc` carries.
+const RELEASE: Version = Version(0, 15, 0);
 
-/// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
-const MODES: &str = "Script modes";
+/// The release of the lists the tests of the decisions build, later than any `nuc` knows.
+const LATER: Version = Version(97, 1, 0);
 
 /// The checks of the last runner that the list leaves out, but its self-tests, each with why.
 const LEFT_OUT: [(&str, &str); 1] = [(
@@ -43,73 +43,12 @@ const SILENT: [&str; 3] = [
     "docs/no-draft-on-main",
 ];
 
-/// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
-fn entry(label: &'static str, script: &str) -> Entry {
-    Entry {
-        label,
-        port: ported(script).expect("a ported script"),
-        args: &[],
-        range: None,
-    }
-}
-
-/// The fixture list.
+/// The entries of the list of v0.15.0.
 fn entries() -> Vec<Entry> {
-    let ranged = |entry: Entry, word| Entry {
-        range: Some(word),
-        ..entry
-    };
-    vec![
-        entry("Documentation consistency", "scripts/check-docs.sh"),
-        entry("Budget check", "scripts/check-budget.sh"),
-        entry("Boundary check", "scripts/check-boundary.sh"),
-        entry("Traceability", "scripts/check-traceability.sh"),
-        entry("Dev Container", "scripts/check-devcontainer.sh"),
-        ranged(
-            entry("Tests-kept sensor", "scripts/sensor-tests-kept.sh"),
-            Word::Base,
-        ),
-        ranged(
-            entry("Binding ADRs sensor", "scripts/sensor-binding-adrs.sh"),
-            Word::Base,
-        ),
-        Entry {
-            args: &["--require"],
-            ..ranged(
-                entry("Plain rules check", "scripts/sensor-plain-rules.sh"),
-                Word::Base,
-            )
-        },
-        ranged(
-            entry("Fixups check", "scripts/check-fixups.sh"),
-            Word::Fixups,
-        ),
-        entry("Revision-due sensor", "scripts/sensor-revision-due.sh"),
-        entry("Plan frontier sensor", "scripts/sensor-plan-frontier.sh"),
-        entry("Backlog sensor", "scripts/sensor-backlog.sh"),
-        ranged(
-            entry("Review binding sensor", "scripts/sensor-review-binding.sh"),
-            Word::Review,
-        ),
-        entry("Work measures sensor", "scripts/sensor-work-measures.sh"),
-        entry("Release notes sensor", "scripts/sensor-release-notes.sh"),
-        entry("Rule load sensor", "scripts/sensor-rule-load.sh"),
-        entry("Hooks pin", "scripts/check-hooks.sh"),
-        Entry {
-            label: MODES,
-            port: Port::Rules(&["shell/mode"]),
-            args: &[],
-            range: None,
-        },
-        entry(
-            "github: check-github.sh",
-            "scripts/host/github/check-github.sh",
-        ),
-        entry(
-            "github: sensor-action-refs.sh",
-            "scripts/host/github/sensor-action-refs.sh",
-        ),
-    ]
+    let list = LISTS.iter().find(|list| list.release == RELEASE);
+    list.expect("nuc carries the list of v0.15.0")
+        .entries
+        .to_vec()
 }
 
 /// Every rule the entries name, which a `nuc.toml` that leaves none off turns on.
@@ -142,6 +81,12 @@ fn how(plan: &[Check], label: &str) -> How {
 
 fn after(release: Version) -> Version {
     Version(release.0 + 1, 0, 0)
+}
+
+/// The newest release whose blobs `nuc` carries, the newest it knows to ship a runner.
+fn newest_runner() -> Version {
+    let carried = TEMPLATE.lines().map(|(release, ..)| release);
+    carried.max().expect("nuc carries blobs")
 }
 
 /// The fixture list holds each rule that reports at its release in one entry, but
@@ -349,17 +294,17 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
     let list = List {
-        release: RELEASE,
+        release: LATER,
         entries: &entries,
     };
     let older = List {
-        release: Version(RELEASE.0, 0, 0),
+        release: Version(LATER.0, 0, 0),
         entries: &entries[..1],
     };
     let lists = [older, list];
     let of = |placed: &Placed, runner: Option<()>| source(&TEMPLATE, &lists, placed, runner);
-    let past = after(RELEASE);
-    for (release, want) in [(older.release, older), (RELEASE, list), (past, list)] {
+    let past = after(LATER);
+    for (release, want) in [(older.release, older), (LATER, list), (past, list)] {
         let placed = Placed::At(release);
         assert_eq!(of(&placed, None), Ok(Source::Own(want)), "{release}");
         let refusal = of(&placed, Some(())).expect_err("a runner where none ships");
@@ -370,15 +315,15 @@ fn the_release_decides_which_list_a_run_takes() {
             "{refusal}"
         );
         assert_eq!(
-            refusal.contains(&format!("which nuc reads as v{RELEASE}")),
+            refusal.contains(&format!("which nuc reads as v{LATER}")),
             release == past,
             "{refusal}"
         );
     }
-    let between = after(newest());
+    let between = after(newest_runner());
     for placed in [
         Placed::Before(Version(0, 13, 2)),
-        Placed::At(newest()),
+        Placed::At(newest_runner()),
         Placed::At(between),
     ] {
         assert_eq!(of(&placed, Some(())), Ok(Source::Runner(())), "{placed:?}");
@@ -410,24 +355,35 @@ fn the_release_decides_which_list_a_run_takes() {
             "{refusal}"
         );
     }
-    // The newest release `nuc` knows is no newer one, so the hint to update stands for none before
-    // it either.
-    let refusal = source(&TEMPLATE, LISTS, &Placed::At(newest()), None::<()>).expect_err("no list");
-    assert!(!refusal.contains("update to a nuc"), "{refusal}");
-    // The binary carries no list: a release past every one it knows, and `unreleased`, are read as
-    // the newest, whose runner is missing.
-    for (placed, newer) in [(Placed::At(RELEASE), true), (Placed::Unreleased, false)] {
-        let refusal = source(&TEMPLATE, LISTS, &placed, None::<()>).expect_err("no list");
-        assert!(
-            refusal.contains(&format!("which nuc reads as v{}", newest())),
-            "{refusal}"
-        );
-        assert_eq!(
-            refusal.contains("update to a nuc that carries its list"),
-            newer,
-            "{refusal}"
-        );
+    // The binary carries the list of v0.15.0: a tree of that release, one past it, and
+    // `unreleased` take it without a runner; the first two refuse one, which `unreleased` reads. A
+    // tree of the newest release that ships a runner reads it, and is not decided without it, with
+    // no hint to update.
+    let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
+    let carried = carried.expect("the list of v0.15.0");
+    for placed in [
+        Placed::At(RELEASE),
+        Placed::At(after(RELEASE)),
+        Placed::Unreleased,
+    ] {
+        let own = source(&TEMPLATE, LISTS, &placed, None::<()>);
+        assert_eq!(own, Ok(Source::Own(carried)), "{placed:?}");
+        let with = source(&TEMPLATE, LISTS, &placed, Some(()));
+        match placed {
+            Placed::Unreleased => assert_eq!(with, Ok(Source::Runner(()))),
+            _ => assert!(
+                with.is_err_and(|refusal| refusal.contains("a release that ships none")),
+                "{placed:?}"
+            ),
+        }
     }
+    let runner = Placed::At(newest_runner());
+    assert_eq!(
+        source(&TEMPLATE, LISTS, &runner, Some(())),
+        Ok(Source::Runner(()))
+    );
+    let refusal = source(&TEMPLATE, LISTS, &runner, None::<()>).expect_err("no list");
+    assert!(!refusal.contains("update to a nuc"), "{refusal}");
 }
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
@@ -460,7 +416,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
     let all = |_: &HookRule| true;
     let lists = [List {
-        release: RELEASE,
+        release: LATER,
         entries: &[],
     }];
     let bare = |merging| Commit {
@@ -512,14 +468,14 @@ fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
             Answer::RunCheck
         ]
     );
-    let (past, between) = (after(RELEASE), after(newest()));
+    let (past, between) = (after(LATER), after(newest_runner()));
     for (placed, lists, checks) in [
-        (Placed::At(RELEASE), &lists[..], true),
+        (Placed::At(LATER), &lists[..], true),
         (Placed::At(past), &lists[..], true),
         (Placed::At(between), &lists[..], false),
-        (Placed::At(newest()), &lists[..], false),
+        (Placed::At(newest_runner()), &lists[..], false),
         (Placed::Before(Version(0, 13, 2)), &lists[..], false),
-        (Placed::At(newest()), &[], false),
+        (Placed::At(newest_runner()), &[], false),
         (Placed::Before(Version(0, 13, 2)), &[], false),
         (Placed::At(between), &[], true),
         (Placed::Unreleased, &[], true),

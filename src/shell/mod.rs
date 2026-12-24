@@ -219,6 +219,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.toml = Some(config);
     }
     inputs.release = release_for_rules(checked);
+    inputs.without_runner = !tree.root.join(crate::check_lists::CHECK_ALL).is_file();
     if checked == placement::Checked::OnEveryRelease {
         unplaced = needs(Input::Release);
     }
@@ -249,7 +250,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
     // The bash holds the rule text to its budget, the template's every item.
     if needs(Input::Budget) {
-        inputs.budget = tree.read_budget(setup_file)?;
+        inputs.budget = tree.read_budget(setup_file, inputs.held_to_list())?;
     }
     if needs(Input::CoreScripts) {
         inputs.core_scripts = tree.read_core_scripts()?;

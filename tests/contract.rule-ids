@@ -55,10 +55,11 @@ traceability/criteria
 traceability/sensor-tests
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-from-v0-14-2).
+# (API-upgrade-across-the-cut).
 upgrade/file
 upgrade/citation
 upgrade/notes
+upgrade/runner
 
 # The finding of nuc gate --ci on a fixup in a pull request into main, which no nuc.toml names
 # (API-gate-runs-runner-lists).

@@ -71,6 +71,9 @@ pub struct Inputs {
     /// The template release the tree carries, for a rule whose bash check changed between
     /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
     pub release: Option<Version>,
+    /// Whether the tree has no `scripts/check-all.sh` as a file, as `-f` finds it. The shell always
+    /// gives it.
+    pub without_runner: bool,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,
     /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
@@ -129,6 +132,18 @@ impl Inputs {
     pub fn carries_at_least(&self, release: Version) -> bool {
         self.release.is_none_or(|carried| carried >= release)
     }
+
+    /// Whether a rule that read the runner or the scripts reads what takes their place: on a tree
+    /// without the runner that names a release read as one whose list `nuc` carries
+    /// (API-rules-read-list-without-scripts §1). A tree with the runner is read as its bash reads
+    /// it, and so is a tree of `unreleased`, which names no release: the tables' copies of the last
+    /// runner check such trees.
+    pub fn held_to_list(&self) -> bool {
+        self.without_runner
+            && self
+                .release
+                .is_some_and(|carried| carried >= WITHOUT_SCRIPTS)
+    }
 }
 
 /// v0.14.4: `docs/adr-refs` fails a sentence of a proposed ADR that cites another and holds the
@@ -143,10 +158,24 @@ pub const LAST_MARKER: Version = STATUS_WORDS;
 /// in double quotes as a gate job's run of the runner's list.
 pub const GATE_CI_STEP: Version = Version(0, 14, 5);
 
+/// v0.15.0: `github/check-lists` refuses a gate step that may be skipped or fail green, and reads
+/// a step's script from the start of its line (hivevm/nuc#148).
+pub const GATE_STEP_KEYS: Version = Version(0, 15, 0);
+
+/// v0.15.0, the first release that ships no `scripts/` and whose list `nuc` carries: a rule that
+/// read the runner reads that list on a tree without it (API-rules-read-list-without-scripts). A
+/// test holds it to the first release of `gate::lists::LISTS`.
+pub const WITHOUT_SCRIPTS: Version = GATE_STEP_KEYS;
+
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
-pub const RELEASES: &[Version] = &[Version(0, 14, 2), STATUS_WORDS, GATE_CI_STEP];
+pub const RELEASES: &[Version] = &[
+    Version(0, 14, 2),
+    STATUS_WORDS,
+    GATE_CI_STEP,
+    GATE_STEP_KEYS,
+];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
 /// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first

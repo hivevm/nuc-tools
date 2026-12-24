@@ -1,5 +1,5 @@
 # The cases of the copies under tests/tables/ that do not agree with nuc, read by tests/tables.rs
-# (TEST-template-tables-copied): '<table> | <case name> | <rule> | <status>' a line, the table without
+# (TEST-tables-copied-from-last-runner): '<table> | <case name> | <rule> | <status>' a line, the table without
 # '.txt', the status 'pending <ticket>', the ticket under docs/plan/ that ports the case, 'not
 # ported <reason>', for a rule nuc leaves to the bash (ARCH-rules-git-gate-runs-bash), or 'decided
 # by <ADR> <reason>', for a case an ADR in force decides otherwise for nuc.

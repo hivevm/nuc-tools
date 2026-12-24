@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The replay of the take-ups, sourced by scripts/check-parity.sh.
-# Verifies: API-upgrade-from-v0-14-2, G-4
+# Verifies: API-upgrade-across-the-cut, G-4
 #
 # Each row of tests/parity/take-ups.tsv names a take-up a human committed: the repository by URL,
 # the commit before the take-up and the commit that ends it, each by its 40-hex name, and the URL

@@ -32,7 +32,7 @@ measure.rs entries read_dir
 measure.rs read fs::read
 # Lists the entries below a directory of the working tree at a path nuc upgrade writes, that
 # directory and each above it read as a directory and no link, without following a link below
-# (API-upgrade-from-v0-14-2).
+# (API-upgrade-across-the-cut).
 upgrade.rs list_below read_dir
 # Opens the lock of nuc gate, a file in its directory in the common git directory, or where
 # NUC_GATE_LOCK names, the user's own choice (SEC-gate-judges-in-ci §6); the lock holds

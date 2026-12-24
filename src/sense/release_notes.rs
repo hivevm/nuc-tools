@@ -2,7 +2,7 @@
 //! last release tag, the oldest first, the field `A derived project acts on` and where it came
 //! from, the hand-off commit of the merge's branch or the merge message, as the template's
 //! `scripts/sensor-release-notes.sh` reports it, reading git alone
-//! (API-sensors-ported-by-git). The core asks git through [`History`], since the hand-off
+//! (API-sensors-ported-to-the-list). The core asks git through [`History`], since the hand-off
 //! commit of each merge is found commit by commit ([`change::merged_handoff`]).
 
 use super::change::{self, Merges};
@@ -24,7 +24,7 @@ pub const LABEL: &str = "Release notes sensor";
 pub const FIELD: &[u8] = b"- A derived project acts on:";
 
 /// What the sensor asks git beyond the branch of a merge, which only the shell answers
-/// (API-sensors-ported-by-git).
+/// (API-sensors-ported-to-the-list).
 pub trait History: Merges {
     /// Whether `git rev-parse -q --verify refs/tags/<name>` exits 0.
     fn is_tag(&mut self, name: &str) -> Result<bool, Refusal>;
