@@ -1558,6 +1558,51 @@ fi
 expect fail "a second entry with 'last-runner' of the same release is named" \
   "two entries carry 'last-runner = \"v9.9.7\"'" \
   run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)"
+# The tag of a release without scripts/, once it exists: its commit has the last runner as its one
+# parent, and its tree is the last runner's without scripts/, the README naming the release; a
+# release without its tag yet passes (TEST-parity-corpus-pins-last-runner).
+# release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
+# kind: 'good', 'kept' (scripts/ kept), 'orphan' (no parent), or 'moved' (a file of scripts/ at its
+# new path, as PARITY_MOVES names it).
+release_tag() {
+  local src="$work/src-tables" pin idx tree blob commit parent
+  pin="$(cat "$work/src-tables.commit")" idx="$work/release-tag.index"
+  rm -f "$idx"
+  GIT_INDEX_FILE="$idx" git -C "$src" read-tree "$pin^{tree}"
+  [[ "$1" == kept ]] || GIT_INDEX_FILE="$idx" git -C "$src" rm -q -r --cached -- scripts
+  if [[ "$1" == moved ]]; then
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --add \
+      --cacheinfo "100644,$(git -C "$src" rev-parse "$pin:scripts/fixtures/t.txt"),docs/t.txt"
+  fi
+  blob="$(git -C "$src" show "$pin:README.md" | sed 's/v0\.14\.2/v9.9.7/' | git -C "$src" hash-object -w --stdin)"
+  GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,README.md"
+  tree="$(GIT_INDEX_FILE="$idx" git -C "$src" write-tree)"
+  parent=(-p "$pin")
+  [[ "$1" == orphan ]] && parent=()
+  commit="$(GIT_AUTHOR_NAME=F GIT_AUTHOR_EMAIL=f@example.invalid GIT_COMMITTER_NAME=F \
+    GIT_COMMITTER_EMAIL=f@example.invalid git -C "$src" commit-tree "$tree" "${parent[@]}" -m "release $1")"
+  git -C "$src" -c user.name=F -c user.email=f@example.invalid tag -f -a -m "NUC v9.9.7" v9.9.7 "$commit" > /dev/null
+}
+last="$(last_runner "$work/last.toml" v9.9.7 tables)"
+check "a release without its tag yet passes the check of its tag" \
+  bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'the tags of the releases without scripts/ — 1 release(s)' > /dev/null"
+release_tag good
+expect pass "a tag whose commit has the last runner as its one parent and its tree without scripts/" "" \
+  run "$last" "$(named_nuc)"
+release_tag kept
+expect fail "a tag whose tree keeps scripts/" \
+  "the tag v9.9.7 — its tree is not the variant without scripts/ of $(cat "$work/src-tables.commit"); it differs at: scripts/" \
+  run "$last" "$(named_nuc)"
+release_tag orphan
+expect fail "a tag whose commit has another parent than the last runner" \
+  "the tag v9.9.7 — its commit has the parent(s)" run "$last" "$(named_nuc)"
+release_tag moved
+expect fail "a tag with a file at a path the release does not move it to" \
+  "it differs at: docs/t.txt" run "$last" "$(named_nuc)"
+# shellcheck disable=SC2317,SC2329 # run through expect
+moving() { PARITY_MOVES="v9.9.7 scripts/fixtures/t.txt docs/t.txt" run "$@"; }
+expect pass "a tag with each file the release moves at its new path" "" moving "$last" "$(named_nuc)"
+git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
 # A host adapter's table is pinned by its path under scripts/, in this list alone.
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(git -C "$src" rev-parse v9.9.9:scripts/host/gh/fixtures/h.txt)" > "$work/blobs-host"
 printf 'v9.9.9 %s host/gh/fixtures/h.txt\n' "$(printf 'other\n' | git hash-object --stdin)" > "$work/blobs-host-other"

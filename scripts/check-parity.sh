@@ -12,7 +12,9 @@
 # with the key 'last-runner' pins the template's commit whose runner a release without scripts/
 # is cut from: its copy's README names that release before any comparison, and the pins of that
 # release are read at the commit (TEST-parity-corpus-pins-last-runner); a second entry of the same
-# release fails.
+# release fails. Once the template has the release's tag, the harness fails unless the tag's commit
+# has the pin as its one parent and its tree is the pin's without scripts/, each file the release
+# moves at its new path and the README naming the release (release_tags).
 #
 # Each tree is compared as pinned and on each variant of tests/parity/variants.tsv that is for it:
 # an edit that makes a ported rule fire, applied to a copy in a directory of the harness's own,
@@ -1356,6 +1358,94 @@ if ((whole)); then
   check_blobs "$GATE_BLOBS" scripts sources
   check_blobs "$GATE_HOST_BLOBS" scripts sources
   ((failed)) || echo "Parity check: the pins of the blob lists — $pins pin(s), each the blob the tag of its release, or the commit of its last runner, holds ($((SECONDS - start)) s)."
+  failed=$((failed | before))
+fi
+
+# The files a release without scripts/ moves, '<release> <old path> <new path>' each: the variant
+# without scripts/ of its last runner has each at its new path
+# (TEST-parity-corpus-pins-last-runner). PARITY_MOVES names others, for
+# scripts/test-check-parity.sh.
+read -r -a LAST_RUNNER_MOVES <<< "${PARITY_MOVES:-v0.15.0 scripts/budget.txt docs/budget.txt}"
+
+# without_scripts <repo> <release> <commit> — the tree object of the variant without scripts/ of
+# the commit, the last runner of the release, written into the repository: its tree without
+# scripts/, each file the release moves at its new path, and the README's 'Template release' line
+# naming the release; nothing where one of them cannot be made.
+without_scripts() {
+  local repo="$1" release="$2" commit="$3" index readme mode blob i tree=""
+  index="$(mktemp)" readme="$(mktemp)"
+  # shellcheck disable=SC2329 # run below
+  made() {
+    local at
+    GIT_INDEX_FILE="$index" cgit "$repo" read-tree "$commit^{tree}" || return 1
+    GIT_INDEX_FILE="$index" cgit "$repo" rm -q -r --cached --ignore-unmatch -- scripts || return 1
+    for ((i = 0; i + 2 < ${#LAST_RUNNER_MOVES[@]}; i += 3)); do
+      [[ "${LAST_RUNNER_MOVES[i]}" == "$release" ]] || continue
+      at="$(cgit "$repo" ls-tree "$commit" -- "${LAST_RUNNER_MOVES[i + 1]}")" || return 1
+      [[ -n "$at" ]] || continue
+      read -r mode _ blob _ <<< "$at"
+      GIT_INDEX_FILE="$index" cgit "$repo" update-index --add \
+        --cacheinfo "$mode,$blob,${LAST_RUNNER_MOVES[i + 2]}" || return 1
+    done
+    read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- README.md)
+    [[ -n "${blob:-}" ]] && cgit "$repo" cat-file blob "$blob" > "$readme" || return 1
+    name_release "$readme" "$release" || return 1
+    blob="$(cgit "$repo" hash-object -w -- "$readme")" || return 1
+    GIT_INDEX_FILE="$index" cgit "$repo" update-index --cacheinfo "$mode,$blob,README.md" || return 1
+    tree="$(GIT_INDEX_FILE="$index" cgit "$repo" write-tree)"
+  }
+  made > /dev/null 2>&1 || tree=""
+  rm -f "$index" "$readme" "$readme.named"
+  [[ -n "$tree" ]] && echo "$tree"
+}
+
+# release_tags — for each release whose last runner the corpus pins, its tag, once the template
+# has it: the tag's commit has the pin as its one parent, and its tree is the variant without
+# scripts/ of the pin. A release without its tag yet passes. The tag and the pin are read into the
+# repository of the copies of the tables in the cache (TEST-parity-corpus-pins-last-runner).
+release_tags() {
+  local release pin tags="$cache/.tables" listed parents want got
+  for release in "${!last_runner_at[@]}"; do
+    pin="${last_runner_at[$release]}" tagged=$((tagged + 1))
+    if [[ -z "$template_url" ]]; then
+      echo "Parity check: the tag $release — no tree of the template in the corpus to read it from" >&2
+      failed=1
+      continue
+    fi
+    if ! { { [[ -d "$tags/.git" ]] || { mkdir -p "$tags" && cgit "$tags" init -q; }; } \
+      && listed="$(cgit "$tags" ls-remote --tags "$template_url" "refs/tags/$release")"; } 2> /dev/null; then
+      echo "Parity check: the tag $release — the tags of $template_url cannot be read" >&2
+      failed=1
+      continue
+    fi
+    [[ -z "$listed" ]] && continue
+    if ! { cgit "$tags" fetch -q --depth 2 "$template_url" "+refs/tags/$release:refs/release-tag/$release" \
+      && cgit "$tags" fetch -q --depth 1 "$template_url" "+$pin:refs/last-runner/$release"; } 2> /dev/null; then
+      echo "Parity check: the tag $release — it, or the last runner $pin, cannot be read from $template_url" >&2
+      failed=1
+      continue
+    fi
+    parents="$(cgit "$tags" rev-list --parents -n 1 "refs/release-tag/$release^{commit}" 2> /dev/null)"
+    if [[ "${parents#* }" != "$pin" ]]; then
+      echo "Parity check: the tag $release — its commit has the parent(s) '${parents#* }', not the last runner $pin alone" >&2
+      failed=1
+      continue
+    fi
+    want="$(without_scripts "$tags" "$release" "$pin")"
+    got="$(cgit "$tags" rev-parse -q --verify "refs/release-tag/$release^{tree}" 2> /dev/null)"
+    if [[ -z "$want" ]]; then
+      echo "Parity check: the tag $release — the variant without scripts/ of $pin cannot be made" >&2
+      failed=1
+    elif [[ "$got" != "$want" ]]; then
+      echo "Parity check: the tag $release — its tree is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$got" | paste -sd ' ')" >&2
+      failed=1
+    fi
+  done
+}
+if ((whole)); then
+  start="$SECONDS" before="$failed" failed=0 tagged=0
+  release_tags
+  ((failed)) || echo "Parity check: the tags of the releases without scripts/ — $tagged release(s), each without its tag yet, or its tag the variant without scripts/ on its last runner ($((SECONDS - start)) s)."
   failed=$((failed | before))
 fi
 
