@@ -96,6 +96,15 @@ pub fn listed(list: &[u8]) -> BTreeSet<Vec<u8>> {
         .collect()
 }
 
+/// Whether the item is one of the base, which every project keeps as the template's
+/// (NUC-base-is-fixed): `AGENTS.md`, or a `NUC-` ADR.
+pub fn is_base_item(name: &str) -> bool {
+    name == "AGENTS.md"
+        || name
+            .strip_prefix("docs/adr/NUC-")
+            .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
+}
+
 /// The item of the tree the bytes name, if they name one.
 pub fn item<'a>(budget: &'a Budget, name: &[u8]) -> Option<(&'a str, Option<&'a [u8]>)> {
     let name = std::str::from_utf8(name).ok()?;

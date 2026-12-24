@@ -5270,6 +5270,73 @@ fn upgrade_across_the_cut_lists_a_line_it_cannot_move_and_a_line_the_project_dro
     );
 }
 
+/// Across the cut, a project that left its `nuc.toml` takes up the template's, which turns on the
+/// budget rules; with a skill of the template it changed, `nuc check` stays green there, since a
+/// project counts only the base.
+/// Verifies: API-rules-read-list-without-scripts, API-upgrade-across-the-cut
+#[test]
+fn a_project_that_takes_up_the_budget_rules_across_the_cut_stays_green() {
+    use support::upgrade::{CUT_RUNNER, UPGRADE_TOML, fetch_release, template};
+    let toml = "minimum = \"0.3.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
+    let readme = "# NUC\n\n- **Template release:** v0.14.5 — this release.\n";
+    let template = template(&[
+        (
+            "v0.14.5",
+            &[
+                ("README.md", Some(readme)),
+                ("AGENTS.md", Some("# Agents\n")),
+                ("nuc.toml", Some(UPGRADE_TOML)),
+                (".agents/skills/s/SKILL.md", Some("one two\n")),
+                ("scripts/check-all.sh", Some(CUT_RUNNER)),
+            ],
+        ),
+        (
+            "v0.15.0",
+            &[
+                ("nuc.toml", Some(toml)),
+                (
+                    "docs/budget.txt",
+                    Some("2 AGENTS.md\n2 .agents/skills/s/\n"),
+                ),
+                ("scripts/check-all.sh", None),
+            ],
+        ),
+    ]);
+    let project = Fixture::project(
+        "upgrade-cut-budget",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.14.5 — the release of NUC.\n",
+    );
+    project
+        .write("AGENTS.md", "# Agents\n")
+        .write(".agents/skills/s/SKILL.md", "one two three four\n")
+        .write("scripts/check-all.sh", CUT_RUNNER)
+        .commit("Take up v0.14.5");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.14.5");
+    fetch_release(&project, &template, "v0.15.0");
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(read(&project, "nuc.toml"), toml);
+    let output = project.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    // The template itself counts the skill.
+    project.write("TEMPLATE-SETUP.md", "# Setup\n");
+    let output = project.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("[budget/size:over]"),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// The lines `nuc branch drop` prints for a branch dropped, its remote branch named for deletion.
 const DROPPED: &str = "drop-merged-branch: main took up origin/main.\n\
                        drop-merged-branch: deleted the local feat/work.\n\

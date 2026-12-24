@@ -84,7 +84,8 @@ golden path and the test pattern an agent copies from are named here.
   `github/check-lists`; each reads the release. A tree without `scripts/check-all.sh` that names
   v0.15.0 or later is held to the list `nuc` carries, as `Inputs::held_to_list` decides:
   `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage` read
-  what takes the scripts' place there
+  what takes the scripts' place there, and `budget/size` counts only the base where
+  `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
   ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A later
   release at
   which a check changes is a constant beside

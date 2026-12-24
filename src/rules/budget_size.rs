@@ -3,7 +3,7 @@
 //! bytes, the count read as bash's arithmetic reads it.
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, item, lines, words};
+use crate::budget::{ADR, Line, is_base_item, item, lines, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/size";
@@ -19,8 +19,9 @@ pub const RULE: Rule = Rule {
               waits for the human to accept it, and a cut lowers its line in the change that \
               makes it, so the rule text grows only on purpose. The list is scripts/budget.txt, \
               and from template release v0.15.0, on a tree without scripts/check-all.sh, \
-              docs/budget.txt.",
-    reads: &[Input::Budget],
+              docs/budget.txt; there, in a project without TEMPLATE-SETUP.md, only the base \
+              counts, AGENTS.md and the NUC- ADRs.",
+    reads: &[Input::Budget, Input::SetupFile],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,
     check,
@@ -42,6 +43,9 @@ fn check(inputs: &Inputs) -> Outcome {
         return Outcome::default();
     };
     let at = budget.path();
+    // A project held to the list counts only the base, the template's in every project
+    // (API-rules-read-list-without-scripts).
+    let base_only = inputs.held_to_list() && !inputs.setup_file;
     let mut findings = Vec::new();
     for line in lines(list) {
         let Line::Entry {
@@ -53,6 +57,9 @@ fn check(inputs: &Inputs) -> Outcome {
         let Some((name, text)) = item(budget, name) else {
             continue;
         };
+        if base_only && !is_base_item(name) {
+            continue;
+        }
         let got = match words(name, text) {
             Ok(got) => got,
             Err(refusal) => {
@@ -173,6 +180,28 @@ mod tests {
         let items = [("AGENTS.md", "a\u{a0}b voilàx")];
         let newest = inputs("2 AGENTS.md\n", &items);
         assert!(keys(&newest).is_empty());
+    }
+
+    /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
+    /// skipped and a line of the base still counts; in the template, and on v0.14.5, each counts.
+    /// Verifies: API-rules-read-list-without-scripts
+    #[test]
+    fn a_project_held_to_the_list_counts_only_the_base() {
+        let items = [("AGENTS.md", "a"), (".agents/skills/a/", "w w w")];
+        let list = "2 AGENTS.md
+1 .agents/skills/a/
+";
+        let mut held = inputs(list, &items);
+        held.release = Some(crate::rules::WITHOUT_SCRIPTS);
+        held.without_runner = true;
+        let found = keys(&held);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].starts_with("AGENTS.md under"), "{found:?}");
+        held.setup_file = true;
+        assert_eq!(keys(&held).len(), 2);
+        held.setup_file = false;
+        held.release = Some(crate::rules::EARLIEST);
+        assert_eq!(keys(&held).len(), 2);
     }
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`, and the findings
