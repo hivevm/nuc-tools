@@ -311,7 +311,9 @@ golden path and the test pattern an agent copies from are named here.
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)). The
+  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)). On a tree that names v0.15.0
+  or later, `rule_load::compares_no_blob` holds, and it compares none
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release

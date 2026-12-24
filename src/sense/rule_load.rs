@@ -7,6 +7,7 @@
 
 use super::{Refusal, Sensor};
 use crate::bash;
+use crate::placement::Placed;
 
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
@@ -35,6 +36,15 @@ pub const BLOB: &str = "blob";
 
 /// The script of the tree the bash runs for the start, whose blob `nuc` compares.
 pub const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
+
+/// Whether the tree names a release whose list `nuc` carries, v0.15.0 or later: there no blob is
+/// compared, and the sensor reports with `nuc`'s port of the binding ADRs sensor, whether or not
+/// the tree has [`BINDING_SCRIPT`] (API-sensors-ported-to-the-list). A tree of `unreleased` is
+/// compared as before, as the rules read it (API-rules-read-list-without-scripts).
+pub fn compares_no_blob(placed: &Placed) -> bool {
+    matches!(placed, Placed::At(release) | Placed::Before(release)
+        if *release >= crate::rules::WITHOUT_SCRIPTS)
+}
 
 /// The path the bash names to the binding ADRs sensor, which no ADR names.
 pub const NO_SUCH_PATH: &str = ".rule-load-no-such-path";

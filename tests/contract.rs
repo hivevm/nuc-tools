@@ -1082,9 +1082,9 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
     );
 }
 
-/// On a tree of a release newer than any `nuc` knows, the sensor reports as on one of the newest
-/// where the binding ADRs sensor and its libraries are that release's, and refuses where one
-/// differs.
+/// On a tree of a release newer than any `nuc` knows to ship a runner, and before the first that
+/// ships none, the sensor reports as on one of the newest where the binding ADRs sensor and its
+/// libraries are that release's, and refuses where one differs.
 /// Verifies: API-sensors-ported-by-git
 #[test]
 fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
@@ -1092,7 +1092,7 @@ fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     let known = rule_load(&fixture).expect("a report");
     fixture.write(
         "README.md",
-        "# Fixture\n\n- **Template release:** v99.0.0\n",
+        "# Fixture\n\n- **Template release:** v0.14.9\n",
     );
     assert_eq!(rule_load(&fixture).expect("a report"), known);
     fixture.write("scripts/lib/adr.sh", "# Another adr.sh.\n");
@@ -1100,12 +1100,54 @@ fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     assert!(
         shown.contains(&format!(
             "scripts/lib/adr.sh, which scripts/sensor-binding-adrs.sh sources or runs, is not the \
-             template's library of release v{}, the one nuc compares a tree of v99.0.0 at, by \
+             template's library of release v{}, the one nuc compares a tree of v0.14.9 at, by \
              its blob",
             newest_runner()
         )),
         "{shown}"
     );
+}
+
+/// On a tree of v0.15.0 or later, whose list `nuc` carries, the sensor compares no blob: it
+/// reports as on v0.14.2 with `nuc`'s port, whether the binding ADRs sensor is another file or
+/// none, and runs neither. On v0.14.5 a changed one still refuses.
+/// Verifies: API-sensors-ported-to-the-list
+#[test]
+fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
+    let fixture = rule_load_fixture("rule-load-list");
+    let known = rule_load(&fixture).expect("a report");
+    let canary = fixture.root().join("canary-ran");
+    fixture.write(
+        BINDING_SCRIPT,
+        &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
+    );
+    for readme in ["v0.15.0", "v99.0.0"] {
+        fixture.write(
+            "README.md",
+            &format!("# Fixture\n\n- **Template release:** {readme}\n"),
+        );
+        assert_eq!(
+            rule_load(&fixture).as_deref(),
+            Ok(known.as_str()),
+            "{readme}"
+        );
+    }
+    std::fs::remove_dir_all(fixture.root().join("scripts")).expect("removed");
+    assert_eq!(
+        rule_load(&fixture).as_deref(),
+        Ok(known.as_str()),
+        "without scripts/"
+    );
+    assert!(!canary.exists(), "the canary ran");
+    fixture.write(
+        BINDING_SCRIPT,
+        &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
+    );
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.14.5\n",
+    );
+    rule_load_refused(rule_load(&fixture), "[sense/rule-load:blob]");
 }
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,

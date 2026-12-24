@@ -155,7 +155,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree),
-        ("rule-load", []) => rule_load(&tree, release),
+        ("rule-load", []) => rule_load(&tree, release, &placed),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
             tests_kept(&tree, change)
@@ -1695,7 +1695,8 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
-/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names: `AGENTS.md`
+/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names, or on a
+/// tree whose list `nuc` carries without a comparison (API-sensors-ported-to-the-list): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
@@ -1703,19 +1704,14 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 /// (API-sensors-ported-by-git). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
-fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> {
-    let script = rule_load::BINDING_SCRIPT;
-    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
-    let names: Vec<String> = catalogue::TEMPLATE
-        .files(release, script)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(file, _)| file)
-        .collect();
-    let blobs = tree.blobs_of(&names);
-    catalogue::TEMPLATE
-        .the_template_s(release, script, &blobs)
-        .map_err(|why| rule_load::blob_refused(&why))?;
+fn rule_load(
+    tree: &Tree,
+    release: config::Version,
+    placed: &crate::placement::Placed,
+) -> Result<Vec<u8>, Refusal> {
+    if !rule_load::compares_no_blob(placed) {
+        compare_binding_script(tree, release)?;
+    }
     let refused = |message: String| Refusal {
         sensor: rule_load::SENSOR.name,
         reason: "file",
@@ -1748,6 +1744,23 @@ fn rule_load(tree: &Tree, release: config::Version) -> Result<Vec<u8>, Refusal> 
         }
     }
     rule_load::report(agents.as_deref(), &binding, &skills)
+}
+
+/// Whether the tree's binding ADRs sensor and each library it sources are the template's of the
+/// release `Catalogue::compared` names, by the blobs `nuc` carries; the sensor's refusal where not.
+fn compare_binding_script(tree: &Tree, release: config::Version) -> Result<(), Refusal> {
+    let script = rule_load::BINDING_SCRIPT;
+    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
+    let names: Vec<String> = catalogue::TEMPLATE
+        .files(release, script)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    let blobs = tree.blobs_of(&names);
+    catalogue::TEMPLATE
+        .the_template_s(release, script, &blobs)
+        .map_err(|why| rule_load::blob_refused(&why))
 }
 
 /// Whether the path under the root is a file, as the bash's `-f` tests it: it follows a symbolic
