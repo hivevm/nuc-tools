@@ -98,8 +98,9 @@ outside CI.
    - The entry of a last runner brings one variant more: the tree without `scripts/`, as the
      release removes it. Each file the release moves stands at its new path. On that variant, the
      harness runs `nuc gate`. It compares the verdict of each entry with the verdict of the
-     runner's line of the same label on the entry's tree. It fails on any difference. It runs no
-     bash on that variant.
+     runner's line of the same label on the entry's tree. An entry the list cuts from a part of a
+     runner's line, such as `Script modes` from `Shell lint`, is compared with that line. It fails
+     on any difference. It runs no bash on that variant.
    - A pull request moves a pin.
    - [API-releases-nuc-knows §8](API-releases-nuc-knows.md) decides the release each pinned tree
      must carry. It keeps one entry for the hooks: the template at v0.11.1, with the key
