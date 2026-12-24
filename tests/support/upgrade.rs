@@ -160,3 +160,57 @@ pub fn three_way_project(template: &Fixture) -> Fixture {
     fetch_release(&project, template, "v0.15.0");
     project
 }
+
+/// The runner of v0.14.5 of the template `across_the_cut` cuts.
+pub const CUT_RUNNER: &str = "#!/usr/bin/env bash\nrun() { \"$@\"; }\nrun \"Documentation consistency\" \
+                              scripts/check-docs.sh\nrun \"Hooks pin\" scripts/check-hooks.sh\n";
+
+/// The `nuc.toml` of v0.15.0 of that template, which reads the tables.
+pub const CUT_TOML: &str = "minimum = \"0.3.0\"\nrules = []\n";
+
+/// v0.14.5 and v0.15.0 of a template across the cut: v0.14.5 ships the runner and two scripts,
+/// v0.15.0 none of them and a `nuc.toml` that reads the tables (API-upgrade-across-the-cut).
+pub fn across_the_cut() -> Fixture {
+    let readme = "# NUC\n\n- **Template release:** v0.14.5 — this release.\n";
+    template(&[
+        (
+            "v0.14.5",
+            &[
+                ("README.md", Some(readme)),
+                ("AGENTS.md", Some("# Agents\n")),
+                ("nuc.toml", Some(UPGRADE_TOML)),
+                ("scripts/check-all.sh", Some(CUT_RUNNER)),
+                ("scripts/check-docs.sh", Some("echo docs\n")),
+                ("scripts/check-hooks.sh", Some("echo hooks\n")),
+            ],
+        ),
+        (
+            "v0.15.0",
+            &[
+                ("nuc.toml", Some(CUT_TOML)),
+                ("scripts/check-all.sh", None),
+                ("scripts/check-docs.sh", None),
+                ("scripts/check-hooks.sh", None),
+            ],
+        ),
+    ])
+}
+
+/// A project derived from v0.14.5 of `across_the_cut`, with `runner` in place of the template's
+/// and a script of its own, on a branch of its own with both tags fetched.
+pub fn across_the_cut_project(template: &Fixture, runner: &str) -> Fixture {
+    let readme = "# Project\n\n- **Template release:** v0.14.5 — the release of NUC this project \
+                  carries.\n";
+    let project = Fixture::project("upgrade-cut", UPGRADE_TOML, readme);
+    project
+        .write("AGENTS.md", "# Agents\n")
+        .write("scripts/check-all.sh", runner)
+        .write("scripts/check-docs.sh", "echo docs\n")
+        .write("scripts/check-hooks.sh", "echo hooks\n")
+        .write("scripts/own.sh", "echo own\n")
+        .commit("Take up v0.14.5");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, template, "v0.14.5");
+    fetch_release(&project, template, "v0.15.0");
+    project
+}

@@ -327,7 +327,12 @@ golden path and the test pattern an agent copies from are named here.
   spliced into, the project's or the new release's where the plan writes it, or a refusal where the
   plan deletes it; the paths the summary counts, each once; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. `shell::upgrade` reads the trees and the blobs through
+  and whether the take-up skips a release. Across the cut, where the old release has
+  `scripts/check-all.sh` and the new one none, `src/upgrade/across.rs` decides the runner: the plan
+  deletes it, and `across::moved` adds each `run` line of the project's own to `nuc.toml` as a
+  check, or as a comment with a finding of `upgrade/runner`
+  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)); the shell splices that
+  `nuc.toml` after the plan, as the README. `shell::upgrade` reads the trees and the blobs through
   git, refuses before the first write, and writes the plan in `write_plan`, the one writer of the
   working tree, naming what it wrote where a write fails after the first. The rules and the plan of
   `src/upgrade.rs` are the third kind of decision beside the rules and the hooks

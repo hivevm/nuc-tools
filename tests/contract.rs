@@ -5188,6 +5188,88 @@ fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     );
 }
 
+/// Across the cut, an unchanged runner and the template's scripts are gone, the project's own
+/// script stays, and the take-up exits 0.
+/// Verifies: API-upgrade-across-the-cut, G-4
+#[test]
+fn upgrade_across_the_cut_deletes_an_unchanged_runner_and_keeps_the_project_s_scripts() {
+    use support::upgrade::{CUT_RUNNER, CUT_TOML, across_the_cut, across_the_cut_project};
+    let template = across_the_cut();
+    let project = across_the_cut_project(&template, CUT_RUNNER);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    for gone in [
+        "scripts/check-all.sh",
+        "scripts/check-docs.sh",
+        "scripts/check-hooks.sh",
+    ] {
+        assert!(!project.root().join(gone).exists(), "{gone}");
+    }
+    assert_eq!(read(&project, "scripts/own.sh"), "echo own\n");
+    assert_eq!(read(&project, "nuc.toml"), CUT_TOML);
+}
+
+/// Across the cut, a `run` line of the project's own becomes a check of `nuc.toml` with its label,
+/// and no runner is left.
+/// Verifies: API-upgrade-across-the-cut, G-4
+#[test]
+fn upgrade_across_the_cut_moves_a_run_line_of_the_project_s_own_into_nuc_toml() {
+    use support::upgrade::{CUT_RUNNER, CUT_TOML, across_the_cut, across_the_cut_project};
+    let template = across_the_cut();
+    let runner = format!("{CUT_RUNNER}run \"Own check\" scripts/own.sh --strict\n");
+    let project = across_the_cut_project(&template, &runner);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(!project.root().join("scripts/check-all.sh").exists());
+    let toml = read(&project, "nuc.toml");
+    assert!(toml.starts_with(CUT_TOML), "{toml}");
+    assert!(
+        toml.ends_with(
+            "[[check]]\nlabel = \"Own check\"\nrun = [\"bash\", \"scripts/own.sh\", \"--strict\"]\n"
+        ),
+        "{toml}"
+    );
+    assert!(
+        stderr(&output).contains("nuc upgrade v0.14.5 -> v0.15.0: 2 written, 3 deleted, 0 listed"),
+        "{}",
+        stderr(&output)
+    );
+    let config = nuc::config::read(&toml, nuc::config::Version(0, 12, 0)).expect("readable");
+    assert_eq!(config.checks.len(), 1);
+    assert_eq!(config.checks[0].label, "Own check");
+}
+
+/// Across the cut, a line with an operator is `upgrade/runner:unmoved`, exits 1, and stands as a
+/// comment in `nuc.toml`; a `run` line of the old runner the project dropped is
+/// `upgrade/runner:dropped`.
+/// Verifies: API-upgrade-across-the-cut, G-4
+#[test]
+fn upgrade_across_the_cut_lists_a_line_it_cannot_move_and_a_line_the_project_dropped() {
+    use support::upgrade::{CUT_RUNNER, across_the_cut, across_the_cut_project};
+    let template = across_the_cut();
+    let runner = CUT_RUNNER.replace("run \"Hooks pin\" scripts/check-hooks.sh\n", "")
+        + "run \"Piped\" scripts/own.sh | tee log\n";
+    let project = across_the_cut_project(&template, &runner);
+    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.contains("scripts/check-all.sh:4: ") && out.contains("[upgrade/runner:unmoved]"),
+        "{out}"
+    );
+    assert!(
+        out.contains("Hooks pin") && out.contains("[upgrade/runner:dropped]"),
+        "{out}"
+    );
+    assert!(!project.root().join("scripts/check-all.sh").exists());
+    let toml = read(&project, "nuc.toml");
+    assert!(
+        toml.ends_with("\n# run \"Piped\" scripts/own.sh | tee log\n"),
+        "{toml}"
+    );
+}
+
 /// The lines `nuc branch drop` prints for a branch dropped, its remote branch named for deletion.
 const DROPPED: &str = "drop-merged-branch: main took up origin/main.\n\
                        drop-merged-branch: deleted the local feat/work.\n\

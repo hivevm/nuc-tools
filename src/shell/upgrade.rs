@@ -67,14 +67,24 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, &now, new)?;
     judgments.extend(upgrade::skipped(old, new));
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
-    write_plan(&root, &plan, &blobs, readme.as_deref())?;
+    let moved = runner_moved(&root, &plan, (&was, &now, &head), (old, new))?;
+    judgments.extend(moved.judgments);
+    let mut spliced: Vec<(&str, &[u8])> = Vec::new();
+    if let Some(readme) = readme.as_deref() {
+        spliced.push(("README.md", readme));
+    }
+    if let Some(toml) = moved.toml.as_deref() {
+        spliced.push(("nuc.toml", toml));
+    }
+    write_plan(&root, &plan, &blobs, &spliced)?;
     plan.judgments.extend(judgments);
     plan.judgments
         .sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     for judgment in &plan.judgments {
         println!("{judgment}");
     }
-    let summary = upgrade::summary(&plan, readme.as_deref());
+    let paths: Vec<&str> = spliced.iter().map(|(path, _)| *path).collect();
+    let summary = upgrade::summary(&plan, &paths);
     eprintln!(
         "nuc upgrade {} -> {}: {} written, {} deleted, {} listed; read the notes of {}: git \
          cat-file tag {new_ref}.",
@@ -90,6 +100,55 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     } else {
         FOUND
     })
+}
+
+/// The runner across the cut, where the take-up crosses it: `nuc.toml` with the project's own
+/// `run` lines added as it leaves the plan, and the judgments (API-upgrade-across-the-cut). The
+/// blobs are read before the first write; a `nuc.toml` that is no regular file in `HEAD` or the
+/// working tree refuses the run with `path`, since the checks are written into it.
+fn runner_moved(
+    root: &Path,
+    plan: &Plan,
+    (was, now, head): (&Tree, &Tree, &Tree),
+    releases: (config::Version, config::Version),
+) -> Result<upgrade::across::Moved, String> {
+    if !upgrade::across::crosses(was, now) {
+        return Ok(upgrade::across::Moved::default());
+    }
+    let regular = |entry: &&Entry| entry.kind.regular();
+    let toml = match plan.changes.get("nuc.toml") {
+        Some(Change::Write(entry)) => Some(entry),
+        Some(Change::Delete) => None,
+        None => match head.get("nuc.toml") {
+            Some(entry) if !regular(&entry) => {
+                return Err(refusal(
+                    "path",
+                    "nuc.toml: no regular file in HEAD, and the checks of the runner are written \
+                     into it",
+                ));
+            }
+            entry => entry,
+        },
+    };
+    if !matches!(found(root, "nuc.toml"), Found::Nothing | Found::Regular) {
+        return Err(refusal(
+            "path",
+            "nuc.toml: no regular file in the working tree, and the checks of the runner are \
+             written into it",
+        ));
+    }
+    let old = &was[crate::runner::RUNNER];
+    let project = head.get(crate::runner::RUNNER).filter(regular);
+    let mut objects: BTreeSet<&str> = BTreeSet::from([old.object.as_str()]);
+    objects.extend(project.map(|entry| entry.object.as_str()));
+    objects.extend(toml.map(|entry| entry.object.as_str()));
+    let blobs = read_blobs(root, &objects)?;
+    let runners = upgrade::across::Runners {
+        old: &blobs[&old.object],
+        project: project.map(|entry| blobs[&entry.object].as_slice()),
+        toml: toml.map(|entry| blobs[&entry.object].as_slice()),
+    };
+    Ok(upgrade::across::moved(&runners, releases, super::running()))
 }
 
 /// The README's bytes as they are, which the release line is spliced into, every other byte kept;
@@ -352,13 +411,14 @@ fn read_blobs(root: &Path, objects: &BTreeSet<&str>) -> Result<Blobs, String> {
 
 /// The plan written into the working tree at `root`, and nowhere else: the deletions first, then
 /// each directory they leave empty, then each file with the blob's bytes as git stores them, its
-/// missing directories made, then the README with the release line moved. A write that fails
+/// missing directories made, then the files spliced after the plan, the README with the release
+/// line moved and `nuc.toml` with the runner's checks, each keeping its mode. A write that fails
 /// after the first refuses the run, `write`, naming what was written.
 fn write_plan(
     root: &Path,
     plan: &Plan,
     blobs: &BTreeMap<String, Vec<u8>>,
-    readme: Option<&[u8]>,
+    spliced: &[(&str, &[u8])],
 ) -> Result<(), String> {
     let mut done: Vec<&str> = Vec::new();
     let failed = |path: &str, e: std::io::Error, done: &[&str]| {
@@ -422,14 +482,18 @@ fn write_plan(
         }
         done.push(path);
     }
-    if let Some(readme) = readme {
-        let file = root.join("README.md");
+    for &(path, bytes) in spliced {
+        let file = root.join(path);
         let mode = fs::symlink_metadata(&file).map(|meta| meta.permissions());
-        fs::remove_file(&file).map_err(|e| failed("README.md", e, &done))?;
-        fs::write(&file, readme).map_err(|e| failed("README.md", e, &done))?;
-        if let Ok(mode) = mode {
-            fs::set_permissions(&file, mode).map_err(|e| failed("README.md", e, &done))?;
+        match fs::remove_file(&file) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(failed(path, e, &done)),
+            _ => {}
         }
+        fs::write(&file, bytes).map_err(|e| failed(path, e, &done))?;
+        if let Ok(mode) = mode {
+            fs::set_permissions(&file, mode).map_err(|e| failed(path, e, &done))?;
+        }
+        done.push(path);
     }
     Ok(())
 }

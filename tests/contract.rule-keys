@@ -311,3 +311,5 @@ upgrade/run:release
 upgrade/run:usage
 upgrade/run:version
 upgrade/run:write
+upgrade/runner:dropped
+upgrade/runner:unmoved

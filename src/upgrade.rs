@@ -12,6 +12,8 @@ use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
+pub mod across;
+
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
 #[derive(Debug)]
@@ -73,8 +75,20 @@ pub const NOTES: Rule = Rule {
               the maintainer reads each (API-upgrade-from-v0-14-2).",
 };
 
+/// The lines of the project's runner across the cut that do not move into `nuc.toml`, and the
+/// lines of the old runner the project dropped.
+pub const RUNNER_RULE: Rule = Rule {
+    id: "upgrade/runner",
+    reasons: &[across::DROPPED, across::UNMOVED],
+    explain: "across the cut, the release without scripts/check-all.sh, nuc upgrade deletes the \
+              runner and moves each run line of the project's own into nuc.toml as a check; a \
+              line it cannot move stands there as a comment for the maintainer to declare or drop, \
+              and a run line of the old runner the project dropped is listed, since the new \
+              release's list runs that check (API-upgrade-across-the-cut).",
+};
+
 /// Every rule of `nuc upgrade`.
-pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES];
+pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES, &RUNNER_RULE];
 
 /// The rule a refusal of `nuc upgrade` is keyed under, `[upgrade/run:<reason>]`.
 pub const RUN: &str = "upgrade/run";
@@ -202,6 +216,11 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Whether the entry is a regular file, executable or not.
+    pub fn regular(self) -> bool {
+        matches!(self, Self::File | Self::Executable)
+    }
+
     /// The kind a mode of `git ls-tree` names; none for a mode git writes for no entry of a tree
     /// it lists recursively.
     pub fn of_mode(mode: &str) -> Option<Self> {
@@ -280,9 +299,13 @@ pub fn plan(
     let mut plan = Plan::default();
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
+    let cut = across::crosses(old, new);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
-        if now == have || (now == was && !is_base(path)) {
+        // Across the cut the runner is deleted, whatever the project's file holds
+        // (API-upgrade-across-the-cut).
+        let runner = cut && path == crate::runner::RUNNER;
+        if now == have || (now == was && !is_base(path) && !runner) {
             continue;
         }
         let linked = [was, now, have]
@@ -299,7 +322,7 @@ pub fn plan(
             ));
             continue;
         }
-        if !is_base(path) && have != was {
+        if !is_base(path) && !runner && have != was {
             let diff = format!("git diff refs/template/{from} refs/template/{to} -- {path}");
             let (reason, message) = match (was, now, have) {
                 (Some(_), Some(_), Some(_)) => (
@@ -772,8 +795,9 @@ pub struct Summary {
     pub listed: usize,
 }
 
-/// The summary of the plan once written, with `readme` the README `readme` returned.
-pub fn summary(plan: &Plan, readme: Option<&[u8]>) -> Summary {
+/// The summary of the plan once written, with `spliced` the paths written after it: the README
+/// `readme` returned, and `nuc.toml` with the checks of the runner across the cut.
+pub fn summary(plan: &Plan, spliced: &[&str]) -> Summary {
     let (written, deleted) = plan
         .changes
         .values()
@@ -782,7 +806,11 @@ pub fn summary(plan: &Plan, readme: Option<&[u8]>) -> Summary {
             Change::Delete => (w, d + 1),
         });
     Summary {
-        written: written + usize::from(readme.is_some() && !plan.changes.contains_key("README.md")),
+        written: written
+            + spliced
+                .iter()
+                .filter(|path| !plan.changes.contains_key(**path))
+                .count(),
         deleted,
         listed: plan
             .judgments
@@ -1406,20 +1434,19 @@ mod tests {
                 judgment("d.sh", "kept", String::new()),
             ],
         };
-        let line = b"moved".as_slice();
         // Two findings at c.sh count once; a README whose line alone moved counts as written.
         let want = |written| Summary {
             written,
             deleted: 1,
             listed: 2,
         };
-        assert_eq!(summary(&plan, None), want(1));
-        assert_eq!(summary(&plan, Some(line)), want(2));
+        assert_eq!(summary(&plan, &[]), want(1));
+        assert_eq!(summary(&plan, &["README.md"]), want(2));
         // A README the plan writes counts once, its line moved or not.
         plan.changes
             .insert("README.md".to_owned(), Change::Write(file("r1")));
-        assert_eq!(summary(&plan, Some(line)), want(2));
-        assert_eq!(summary(&plan, None), want(2));
+        assert_eq!(summary(&plan, &["README.md"]), want(2));
+        assert_eq!(summary(&plan, &[]), want(2));
     }
 
     #[test]
