@@ -1,6 +1,6 @@
 # DEV-checks-change-here-after-bash: From the first template release without bash, an ADR of this repository decides each change of a check
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
 - **Applies to:** every change of a rule, a sensor, a hook, or an entry of a list `nuc` carries that decides a template release which ships no bash, the parity of such a release, and how a change of this repository's checks reaches the template's `NUC-` texts

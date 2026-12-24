@@ -1,6 +1,6 @@
 # API-upgrade-across-the-cut: `nuc upgrade <tag>` takes up a template release from v0.14.2 on, replaces the base, takes up each other file the project left as its release had it, moves the release line, writes only the working tree, lists every other change as a finding, judges a `nuc.toml` only where there is one, and across the cut to a release without a runner moves the project's own `run` lines into `nuc.toml`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-24
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, its `upgrade/` rules and keys, and its refusals, and the `nuc.toml` it writes across the cut

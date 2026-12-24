@@ -1,6 +1,6 @@
 # API-rules-read-list-without-scripts: On a template release without scripts, each rule that read the runner or the scripts reads what takes their place
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `docs/check-lists`, `github/check-lists`, `budget/list`, `budget/size`, and `traceability/coverage` on a template release whose list `nuc` carries, the review-binding sensor's reading of the budget list there, the list of `NUC-` ADRs `nuc` carries per such release as cited by its own tests, and the test that holds that list to this repository's markers

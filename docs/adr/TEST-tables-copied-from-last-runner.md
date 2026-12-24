@@ -1,6 +1,6 @@
 # TEST-tables-copied-from-last-runner: The rules are tested against copies of the template's fixture tables of the newest release `nuc` ports, each pinned by its blob at that release's tag or, for a release without scripts, at the commit of its last runner, with every case that does not agree listed as pending on a ticket, as not ported, or as decided by an ADR in force, and no copy of a self-test of a release before v0.14.2
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-23
 - **Deciders:** Markus Brigl
 - **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the check of the blobs in `scripts/check-parity.sh`, and the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`
