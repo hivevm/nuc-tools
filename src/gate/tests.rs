@@ -1010,13 +1010,20 @@ fn the_fixups_line_passes_in_process_only_bare_and_as_the_template_s_script() {
     }
 }
 
-/// The check of one entry asks a blob of its script at every release: the list `nuc` carries
-/// passes for every entry, and a list without the fixups check's line fails.
+/// The check of one entry asks a blob of its script at every release the rules know that ships a
+/// runner: the list `nuc` carries passes for every entry, and a list without the fixups check's
+/// line fails. A release whose list `nuc` carries ships no script to hold a blob of.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn the_check_of_one_entry_asks_a_blob_at_every_release() {
+    let runners = runner_releases();
+    let releases: Vec<Version> = RELEASES
+        .iter()
+        .copied()
+        .filter(|release| runners.contains(release))
+        .collect();
     for (script, _) in PORTED {
-        assert_eq!(entry_blobs(BLOBS, RELEASES, script), Ok(()), "{script}");
+        assert_eq!(entry_blobs(BLOBS, &releases, script), Ok(()), "{script}");
     }
     let lacking: &'static str = Box::leak(
         BLOBS
@@ -1027,7 +1034,7 @@ fn the_check_of_one_entry_asks_a_blob_at_every_release() {
             .into_boxed_str(),
     );
     assert_eq!(
-        entry_blobs(lacking, RELEASES, FIXUPS_SCRIPT),
+        entry_blobs(lacking, &releases, FIXUPS_SCRIPT),
         Err(format!(
             "v{EARLIEST} scripts/check-fixups.sh: no blob, where it has one"
         ))

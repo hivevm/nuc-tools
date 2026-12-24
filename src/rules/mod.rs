@@ -143,10 +143,24 @@ pub const LAST_MARKER: Version = STATUS_WORDS;
 /// in double quotes as a gate job's run of the runner's list.
 pub const GATE_CI_STEP: Version = Version(0, 14, 5);
 
+/// v0.15.0: `github/check-lists` refuses a gate step that may be skipped or fail green, and reads
+/// a step's script from the start of its line (hivevm/nuc#148).
+pub const GATE_STEP_KEYS: Version = Version(0, 15, 0);
+
+/// v0.15.0, the first release that ships no `scripts/` and whose list `nuc` carries: a rule that
+/// read the runner reads that list on a tree without it (API-rules-read-list-without-scripts). A
+/// test holds it to the first release of `gate::lists::LISTS`.
+pub const WITHOUT_SCRIPTS: Version = GATE_STEP_KEYS;
+
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
 /// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
-pub const RELEASES: &[Version] = &[Version(0, 14, 2), STATUS_WORDS, GATE_CI_STEP];
+pub const RELEASES: &[Version] = &[
+    Version(0, 14, 2),
+    STATUS_WORDS,
+    GATE_CI_STEP,
+    GATE_STEP_KEYS,
+];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
 /// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first
