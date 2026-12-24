@@ -86,7 +86,10 @@ golden path and the test pattern an agent copies from are named here.
   `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage` read
   what takes the scripts' place there, and `budget/size` counts only the base where
   `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
-  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A later
+  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A tree of
+  `unreleased` without the runner is not held, while `nuc gate` runs the newest list on it; the
+  sensors rule-load and review-binding and `nuc upgrade` restate the predicate in their own form.
+  A later
   release at
   which a check changes is a constant beside
   `rules::RELEASES`, named for what changed there; the rule reads the release the tree carries and
@@ -104,14 +107,17 @@ golden path and the test pattern an agent copies from are named here.
   `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
   functions and restates none. The releases `nuc` knows stand in one constant, `placement::KNOWN`,
   and `tests/releases.rs` holds every other list of them to it: the blob lists, the lists `nuc`
-  carries, the copies of the fixture tables, and `rules::RELEASES`. One function,
+  carries, the copies of the fixture tables, and `rules::RELEASES`. `rules::WITHOUT_SCRIPTS` is
+  held to the first release of `gate::lists::LISTS` by a unit test of `github/check-lists`, and
+  `traceability_coverage::CITED_BY_NUC` to the markers of the tests. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, the catalogue of the gate and of rule-load
   through `Catalogue::compared`, and the hooks through `gate::lists`.
   The rules of `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the
   blob list of the hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The
   rules of `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the
-  list `scripts/budget.txt` and of the words of the rule text in `src/budget.rs`.
+  list `scripts/budget.txt`, or `docs/budget.txt` (`budget::MOVED_LIST`) on a tree held to the
+  list, and of the words of the rule text in `src/budget.rs`.
   The rules of the GitHub adapter's check, `github/check-lists`, `github/template-identity`, and
   `github/opens-no-issue`, read the GitHub side of what the documentation rules
   `docs/check-lists`, `docs/template-identity`, and `docs/opens-no-issue` read, and share each
@@ -120,9 +126,10 @@ golden path and the test pattern an agent copies from are named here.
   walk of a workflow's jobs, which hands each rule the scripts of the steps before the first job
   apart and each job, its matrix, and its steps' scripts, a host's among them,
   the runner's lines, and the required checks in `src/check_lists.rs`, while each rule decides only
-  which findings, from which release; the code owners and the issue template of findings in
-  `src/identity.rs`; and the forms of a command that opens an issue in `src/issue.rs`, beside the
-  template's `issue.sh`.
+  which findings, from which release. From v0.15.0, `github/check-lists` walks a workflow once
+  more in its own `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public; the
+  code owners and the issue template of findings in `src/identity.rs`; and the forms of a command
+  that opens an issue in `src/issue.rs`, beside the template's `issue.sh`.
   The rules `docs/check-lists` and `github/check-lists` share with `nuc gate` the reading of which
   scripts of a host's subdirectory of `scripts/` the runner finds, by their names and a sensor's
   header, in `src/host.rs`, beside `host_scripts` of the template's `host.sh`. The rules
@@ -492,9 +499,10 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/normalize.tsv`, and their exit status. The `nuc.toml` it writes for `nuc` turns on
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
   `check-hooks.sh` reads as well. Once the template has the tag of a release whose last runner the
-  corpus pins, `release_tags` holds its commit to that pin as its one parent and its tree to the
-  pin's without `scripts/`, and `gate_without_scripts` runs `nuc gate` on that variant with git
-  alone on the `PATH`, against the runner on the pin, label by label
+  corpus pins, `release_tags` holds its commit to a merge whose first parent is that pin and whose
+  second is one commit on it, both trees the pin's without `scripts/`. `gate_without_scripts` runs
+  `nuc gate` on that variant with git alone on the `PATH`, against the runner on the pin, label by
+  label, `Script modes` with the runner's `Shell lint` line (`GATE_CUT_FROM`)
   ([TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)). A variant
   edits, deletes, or writes paths inside a copy of the
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
