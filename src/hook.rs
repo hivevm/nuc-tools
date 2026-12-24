@@ -61,9 +61,10 @@ pub const COMMIT_DOCS: HookRule = HookRule {
     id: "hook/commit-docs",
     reasons: &[],
     explain: "the checks pass before a commit, so the pre-commit hook has nuc gate --only \
-              \"Documentation consistency\" run the documentation check, scripts/check-docs.sh \
-              or on a release that ships none its entry in the list nuc carries, on every commit off main that concludes no merge, and refuses it while the \
-              documentation check is red; it reads the working tree.",
+              \"Documentation consistency\" run the documentation check, scripts/check-docs.sh, \
+              or on a release that ships none its entry in the list nuc carries, on every commit \
+              off main that concludes no merge, and refuses it while the documentation check is \
+              red; it reads the working tree.",
     ports_bash: true,
 };
 
