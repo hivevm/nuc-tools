@@ -153,14 +153,41 @@ fn mixed_entry(subject: &[u8], texts: &[Vec<u8>], others: &[Vec<u8>]) -> Vec<u8>
     out
 }
 
-/// The list of the budget, whose lines a correction of the template's ADRs may change.
-const BUDGET: &str = "scripts/budget.txt";
+/// The list of the budget, whose lines a correction of the template's ADRs may change; from
+/// v0.15.0 on, in a commit without the runner, the moved list
+/// (API-rules-read-list-without-scripts).
+const BUDGET: &str = crate::budget::LIST;
+const MOVED_BUDGET: &str = crate::budget::MOVED_LIST;
+
+/// The list of the budget the commit changes alone beside the record: `scripts/budget.txt`, or
+/// `docs/budget.txt` where the commit has no `scripts/check-all.sh`; none otherwise.
+fn budget_of(
+    repo: &mut dyn Repo,
+    commit: &str,
+    others: &[Vec<u8>],
+) -> Result<Option<&'static str>, Refusal> {
+    Ok(match others {
+        [one] if one == BUDGET.as_bytes() => Some(BUDGET),
+        [one]
+            if one == MOVED_BUDGET.as_bytes()
+                && !repo.exists(&format!("{commit}:{}", crate::runner::RUNNER))? =>
+        {
+            Some(MOVED_BUDGET)
+        }
+        _ => None,
+    })
+}
 
 /// Whether the commit is the template repository's correction of the ADRs `texts`, as
 /// `is_correction` of the bash decides it: its tree holds
 /// `TEMPLATE-SETUP.md`, each ADR is a `NUC-` ADR accepted before the commit and after it, and the
 /// lines of the budget it changes are theirs.
-fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result<bool, Refusal> {
+fn is_correction(
+    repo: &mut dyn Repo,
+    commit: &str,
+    texts: &[Vec<u8>],
+    budget: &str,
+) -> Result<bool, Refusal> {
     if !repo.exists(&format!("{commit}:TEMPLATE-SETUP.md"))? {
         return Ok(false);
     }
@@ -183,7 +210,7 @@ fn is_correction(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result
         }
         theirs.push(path);
     }
-    let patch = repo.patch(commit, &[BUDGET])?;
+    let patch = repo.patch(commit, &[budget])?;
     let mut hunk = false;
     for line in bash::awk_lines(&patch) {
         if line.starts_with(b"@@ ") {
@@ -236,7 +263,9 @@ fn mixed(repo: &mut dyn Repo, range: &str) -> Result<Vec<Vec<u8>>, Refusal> {
         if others.is_empty() {
             continue;
         }
-        if others == [BUDGET.as_bytes()] && is_correction(repo, &commit, &texts)? {
+        if let Some(budget) = budget_of(repo, &commit, &others)?
+            && is_correction(repo, &commit, &texts, budget)?
+        {
             continue;
         }
         entries.push(mixed_entry(&repo.subject(&commit)?, &texts, &others));
