@@ -12,12 +12,13 @@ This ADR carries every clause of TEST-template-tables-copied and changes one: wh
 table is pinned for a release that ships no scripts.
 
 Template release v0.15.0 ships no `scripts/` (issue #203), so no table of its checks lies at its
-tag. Its last runner, the template's `main` at 8eaa992b, carries the tables `nuc` must decide
+tag. Its last runner, the template's `main` at ebf7c7a7, carries the tables `nuc` must decide
 v0.15.0 by (DEV-checks-change-here-after-bash). Among them is the table of the GitHub adapter with
 the cases of hivevm/nuc#148, which no tag will ever hold. TEST-parity-corpus-pins-last-runner pins
 that commit in the corpus. The copies are pinned at the same commit. The maintainer decided so on
-2026-12-23, and named 8eaa992b on 2026-12-24. That commit changes no file under `scripts/`
-from e3be5dd2, so the copies stand as they were taken there.
+2026-12-23. On 2026-12-24 the pin moved to the template's two commits that prepare the tree without
+scripts, 8eaa992b and then ebf7c7a7. They change no table and no file a copy is taken from, so the
+copies stand as they were taken at e3be5dd2.
 
 The rest of this section is the context of TEST-template-tables-copied, as it stood.
 

@@ -12,14 +12,13 @@ This ADR carries every clause of TEST-parity-corpus-pinned and changes one: wher
 the template for a release that ships no scripts.
 
 Template release v0.15.0 ships no `scripts/` (issue #203). `nuc` carries its list, held to the last
-runner (API-gate-runs-runner-lists §13). That last runner is the template's `main` at 8eaa992b, the
-commit the maintainer named on 2026-12-24. It merges the template's preparation of the tree
-without scripts on top of e3be5dd2, the commit frozen on 2026-12-23. The commit that tags v0.15.0
-removes `scripts/` on top of it, and moves `scripts/budget.txt` to `docs/budget.txt`. It also drops
-the entry of `scripts/` from the Project Layout of `CONTRIBUTING.md`. It raises the `minimum` of
-`nuc.toml` to 0.12.0, the first `nuc` that carries the list; the maintainer decided so on
-2026-12-24. So the last runner stands at
-no tag:
+runner (API-gate-runs-runner-lists §13). That last runner is the template's `main` at ebf7c7a7, the
+merge of hivevm/nuc#161 on 2026-12-24. It and its parent 8eaa992b, the merge of hivevm/nuc#160,
+prepare the tree without scripts on top of e3be5dd2, the commit frozen on 2026-12-23. The commit
+that tags v0.15.0 removes `scripts/` on top of it, and moves `scripts/budget.txt` to
+`docs/budget.txt`. It also drops the entry of `scripts/` from the Project Layout of
+`CONTRIBUTING.md`. It raises the `minimum` of `nuc.toml` to 0.12.0, the first `nuc` that carries the
+list; the maintainer decided so on 2026-12-24. So the last runner stands at no tag:
 
 - the tag v0.14.5 lacks the changes of hivevm/nuc#148 to the GitHub adapter;
 - the tag v0.15.0 has no scripts at all.
