@@ -44,7 +44,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **variant** — An edit to a copy of a corpus tree, or several in their order, listed in
   `tests/parity/variants.tsv` with the trees it is for, that makes a ported rule fire, so that the
   parity harness compares bash and `nuc` on a finding and not only on a clean tree
-  ([TEST-parity-corpus-pinned](adr/TEST-parity-corpus-pinned.md)).
+  ([TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
   ([NUC-base-is-fixed §2](adr/NUC-base-is-fixed.md)). Not the base of a diff or a rebase in git,
@@ -52,7 +52,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)).
+  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.

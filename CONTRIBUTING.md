@@ -135,7 +135,7 @@ script `scripts/*.sh` or `.agents/skills/<name>/*.sh` whose mode in the index is
 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)).
 
 The parity harness replays this repository's take-ups of template releases with `nuc upgrade`
-([API-upgrade-from-v0-14-2](docs/adr/API-upgrade-from-v0-14-2.md)). After a
+([API-upgrade-across-the-cut](docs/adr/API-upgrade-across-the-cut.md)). After a
 take-up lands, add a row to `tests/parity/take-ups.tsv`: the repository's URL, the commit before
 the take-up and the commit that ends it, each by its 40-hex name, and the template's URL,
 separated by tabs. Run `scripts/check-parity.sh --take-ups`. A path `nuc upgrade` writes otherwise

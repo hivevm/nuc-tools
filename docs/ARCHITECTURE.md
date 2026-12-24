@@ -271,7 +271,7 @@ golden path and the test pattern an agent copies from are named here.
   alone; its output read where git exits 0, none on any other exit; its output read whatever git
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md) allows that
+  [API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md) allows that
   where gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -312,13 +312,14 @@ golden path and the test pattern an agent copies from are named here.
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
   asks as `nuc gate` does and through no function of the gate
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)). On a tree that names v0.15.0
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). On a tree that names
+  v0.15.0
   or later, `rule_load::compares_no_blob` holds, and it compares none
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-from-v0-14-2](adr/API-upgrade-from-v0-14-2.md)): from the README
+  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -499,7 +500,7 @@ golden path and the test pattern an agent copies from are named here.
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-corpus-pinned](adr/TEST-parity-corpus-pinned.md)). Across the
+  ([TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then
@@ -515,7 +516,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/parity/sensor-scenarios.sh` built for each of the template's trees, both sides run in
   the tree or the fixture, and compares the standard output byte for byte and the exit status; an
   exit that differs stands in `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensors-ported-by-git](adr/API-sensors-ported-by-git.md)).
+  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
   `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
   it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
   remote built once for each of the template's trees whose release the subcommand acts as, and
@@ -571,7 +572,7 @@ golden path and the test pattern an agent copies from are named here.
   sensor's table, and compares the exit and the keys and subjects each case expects; a case that
   does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-template-tables-copied](adr/TEST-template-tables-copied.md)).
+  ([TEST-tables-copied-from-last-runner](adr/TEST-tables-copied-from-last-runner.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a

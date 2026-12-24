@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are compared with the bash sensors by the parity harness.
-//! Verifies: API-command-line-and-exits, API-sensors-ported-by-git, G-9
+//! Verifies: API-command-line-and-exits, API-sensors-ported-to-the-list, G-9
 
 mod support;
 
@@ -440,8 +440,8 @@ fn shim_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-and-exits, API-hook-checks-without-runner, G-6
-/// Verifies: API-toml-refusals-keyed, API-sensors-ported-by-git
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     let listed: Vec<&str> = RULE_KEYS
@@ -909,7 +909,7 @@ const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 /// `unreleased`, a canary in place of the binding ADRs sensor stays unrun, and the command exits 2
 /// with `[sense/rule-load:blob]`. The tests below copy the template's binding ADRs sensor, and hold
 /// the report to the bash's.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_runs_no_script_of_the_tree() {
     let fixture = project("sense-rule-load", RELEASE_LINE, LINE);
@@ -984,7 +984,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1027,7 +1027,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1045,7 +1045,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 ///
 /// Each case runs `nuc sense rule-load` on the template's scripts of the release, whose blobs `nuc`
 /// carries, with one file changed or gone.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s() {
     let fixture = rule_load_fixture("rule-load-canary");
@@ -1085,7 +1085,7 @@ fn rule_load_refuses_a_binding_adrs_sensor_or_library_other_than_the_template_s(
 /// On a tree of a release newer than any `nuc` knows to ship a runner, and before the first that
 /// ships none, the sensor reports as on one of the newest where the binding ADRs sensor and its
 /// libraries are that release's, and refuses where one differs.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_compares_a_tree_of_a_newer_release_at_the_newest_nuc_knows() {
     let fixture = rule_load_fixture("rule-load-newer");
@@ -1152,7 +1152,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1183,7 +1183,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1193,7 +1193,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1238,7 +1238,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1267,7 +1267,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1288,7 +1288,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-by-git, Q-1
+/// Verifies: API-sensors-ported-to-the-list, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1304,7 +1304,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1320,7 +1320,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1547,7 +1547,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.14.2, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.14.2", "unreleased"] {
@@ -1569,7 +1569,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.14.2");
@@ -1618,7 +1618,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1661,7 +1661,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1694,7 +1694,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-by-git
+/// Verifies: API-sensors-ported-to-the-list
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.14.2");
@@ -3957,7 +3957,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-by-git ports
+/// The eleven sensors API-sensors-ported-to-the-list ports
 /// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
 /// refused as unknown by
 /// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4531,7 +4531,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-by-git, Q-12
+/// Verifies: API-sensors-ported-to-the-list, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -4564,7 +4564,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-from-v0-14-2, G-4
+/// Verifies: API-upgrade-across-the-cut, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -4614,7 +4614,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2, G-4
+/// Verifies: API-upgrade-across-the-cut, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4670,7 +4670,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4703,7 +4703,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4733,7 +4733,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -4761,7 +4761,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -4868,7 +4868,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A project on v0.14.2 whose template ships no `nuc.toml` takes up v0.15.0, the first release
 /// that ships one, whose minimum this `nuc` meets: the release's `nuc.toml` is judged and taken up
 /// as a file the template adds.
-/// Verifies: API-upgrade-from-v0-14-2, G-4, G-5
+/// Verifies: API-upgrade-across-the-cut, G-4, G-5
 #[test]
 fn upgrade_takes_up_the_first_release_with_a_nuc_toml_into_a_project_without_one() {
     use support::upgrade::template;
@@ -4914,7 +4914,7 @@ fn upgrade_takes_up_the_first_release_with_a_nuc_toml_into_a_project_without_one
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -4945,7 +4945,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2, G-5
+/// Verifies: API-upgrade-across-the-cut, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -4996,7 +4996,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// A project of v0.14.1, before v0.14.2, the earliest release `nuc` takes up from, is refused with
 /// the reason `old`, exit 2, and the step it takes first named, whatever release it asks for;
 /// nothing is written.
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_refuses_a_project_of_v0_14_1_as_old() {
     let template = two_releases();
@@ -5028,7 +5028,7 @@ fn upgrade_refuses_a_project_of_v0_14_1_as_old() {
     }
 }
 
-/// Verifies: API-upgrade-from-v0-14-2, G-5
+/// Verifies: API-upgrade-across-the-cut, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5112,7 +5112,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5144,7 +5144,7 @@ fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     assert!(!project.root().join(format!("docs/adr/{gone}.md")).exists());
 }
 
-/// Verifies: API-upgrade-from-v0-14-2
+/// Verifies: API-upgrade-across-the-cut
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -5165,7 +5165,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-from-v0-14-2, G-6
+/// Verifies: API-upgrade-across-the-cut, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -8131,7 +8131,7 @@ fn gate_fails_a_required_sensor_and_shows_a_sensor_by_its_headline() {
 
 /// The runner's line of the review-binding sensor passes no hand-off: `nuc gate` shows the report
 /// `nuc sense review-binding` gives without one, which is the bash's.
-/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-by-git
+/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-to-the-list
 #[test]
 fn gate_shows_the_review_binding_report_without_a_hand_off() {
     let fixture = gate_tree(
@@ -8470,7 +8470,7 @@ fn gate_never_runs_the_shell_lint_in_process() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-by-git
+/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-to-the-list
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);

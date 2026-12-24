@@ -956,7 +956,7 @@ mod stand_in {
     /// otherwise than by finding none, which the bash would read as no merge base, nor where
     /// `git rev-list` or `git log -1` fails, which the bash would read as nothing: each exits 2
     /// with its key `:git`, and writes nothing.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn the_merge_sensors_refuse_a_git_that_fails_where_the_bash_reads_on() {
         let fixture = Fixture::project("stand-in-merges", CONFIG, README);
@@ -990,7 +990,7 @@ mod stand_in {
     /// The two sensors that read the merges of main read `git merge-base` as finding none only
     /// where it exits 1 without output: where it exits 1 after it wrote a commit, each exits 2 with
     /// its key `:git`, and writes nothing.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn the_merge_sensors_refuse_a_merge_base_that_exits_1_after_its_output() {
         let fixture = Fixture::project("stand-in-merge-base", CONFIG, README);
@@ -1023,7 +1023,7 @@ mod stand_in {
     /// review-binding reads the Status of an ADR from the commit of a correction and from the one
     /// before it: the template's correction of an accepted ADR with its line of the budget is not
     /// listed, and the same change to an ADR that was only proposed is.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn review_binding_reads_the_status_of_a_corrected_adr_from_the_commits() {
         for (status, listed) in [("🟢 accepted", false), ("🟡 proposed", true)] {
@@ -1058,7 +1058,7 @@ mod stand_in {
     /// review-binding reads `git rev-parse <commit>~1^{tree}` as naming nothing where it exits
     /// other than 0, whatever it wrote: a hand-off commit whose parent's tree git writes and then
     /// fails on is read as one that changes files, and binds nothing.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn review_binding_reads_a_parent_tree_git_fails_on_as_none() {
         let fixture = Fixture::project("stand-in-parent-tree", CONFIG, README);
@@ -1102,7 +1102,7 @@ mod stand_in {
 
     /// revision-due passes its pathspecs to git after `--`, as its bash does: a git that refuses a
     /// call with the pathspec `:(exclude)docs` and no `--` before it leaves the report as it is.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn revision_due_sets_its_pathspecs_off_by_a_double_dash() {
         let fixture = Fixture::project("stand-in-pathspecs", CONFIG, README);
@@ -1129,7 +1129,7 @@ mod stand_in {
     /// fails on a question of its core, which the shell asks of git nowhere else: exit 2, with its
     /// own key `:git`, and nothing written. So does each sensor whose shell asks git, where git
     /// fails on the call its report is read by.
-    /// Verifies: API-sensors-ported-by-git
+    /// Verifies: API-sensors-ported-to-the-list
     #[test]
     fn each_sensor_that_asks_git_names_itself_where_its_git_fails() {
         let revision = Fixture::project("stand-in-revision", CONFIG, README);

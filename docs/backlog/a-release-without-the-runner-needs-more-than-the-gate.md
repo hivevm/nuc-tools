@@ -9,9 +9,9 @@ spec left these out of scope, and each stands before a template release drops th
   `lists::LISTS` is empty until then;
 - `github/check-lists` and the other rules that read the runner or the scripts, on a release that
   moves CI or drops the scripts; the template changes them first;
-- the `rule-load` sensor on a release without scripts. It refuses there, since
-  API-sensors-ported-by-git holds the tree's script to its blob; an ADR in its place comes
-  before the list of a real release;
+- the `rule-load` sensor on a release without scripts. It refused there, since it
+  held the tree's script to its blob; API-sensors-ported-to-the-list now compares no blob on a
+  release whose list nuc carries;
 - `nuc upgrade` across the release that drops the scripts;
 - this repository's CI, which stays on the bash runner until it takes up a template release that
   moves (SEC-gates-switch-per-check);

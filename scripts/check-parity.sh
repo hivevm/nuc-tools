@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Parity harness (TEST-parity-corpus-pinned). Verifies: Q-1 Q-2
+# Parity harness (TEST-parity-corpus-pins-last-runner). Verifies: Q-1 Q-2
 #
 # Runs the bash checks a repository of the corpus carries and nuc on the same tree, and fails on
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
@@ -90,7 +90,8 @@
 # template's fixture tables under tests/tables/, is held to the blob the template's tag of its
 # release has at scripts/fixtures/, or a host adapter's at its path under scripts/, fetched from
 # the corpus's template into the cache
-# (TEST-template-tables-copied), and so is each blob of tests/passes.blobs, the pins of the copies
+# (TEST-tables-copied-from-last-runner), and so is each blob of tests/passes.blobs, the pins of the
+# copies
 # under tests/passes/ of the tables of the scripts nuc gate passes without arguments
 # (API-gate-runs-runner-lists). So is each blob of src/gate.blobs, the template's scripts
 # that nuc gate runs in-process, to the blob its release's tag has at scripts/
@@ -102,7 +103,7 @@
 #
 # Each comparison also runs the sensors nuc ports on the tree or variant, and the last shard runs
 # the sensor scenarios on the template's trees, through scripts/lib/sensor-parity.sh
-# (API-sensors-ported-by-git). The last shard also runs the branch scenarios through
+# (API-sensors-ported-to-the-list). The last shard also runs the branch scenarios through
 # scripts/lib/branch-parity.sh (API-branch-commands-keep-remote-hooks): each subcommand of
 # nuc branch and the script it ports on fixture repositories with a local bare remote, compared on
 # the state each leaves.
@@ -124,7 +125,7 @@
 # and nuc, compared as that file says. A corpus without that entry has no tree for them and fails.
 #
 # Last, the last shard replays the take-ups of tests/parity/take-ups.tsv through
-# scripts/lib/take-up-parity.sh (API-upgrade-from-v0-14-2): 'nuc upgrade' on the commit
+# scripts/lib/take-up-parity.sh (API-upgrade-across-the-cut): 'nuc upgrade' on the commit
 # before each take-up, compared with the take-up a human committed. Every shard reads its tables
 # before any comparison runs, so that a malformed table fails each. --take-ups runs the replay
 # alone.
@@ -702,7 +703,7 @@ hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
 # The earliest template release a tree of the corpus may carry, and the release of the one entry
-# that carries the key 'hooks = true', below it (TEST-parity-corpus-pinned).
+# that carries the key 'hooks = true', below it (TEST-parity-corpus-pins-last-runner).
 FLOOR=v0.14.2
 HOOKS_RELEASE=v0.11.1
 while (($#)); do
@@ -847,7 +848,7 @@ trap 'stop_jobs; rm -rf "$work"' EXIT
 # which can fail the next fetch.
 cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$@"; }
 
-# --take-ups: the replay of the take-ups alone (API-upgrade-from-v0-14-2).
+# --take-ups: the replay of the take-ups alone (API-upgrade-across-the-cut).
 if ((take_ups_only)); then
   take_up_replays "$nuc" "$work" "$cache"
   rc=$?
@@ -887,7 +888,7 @@ check_body() {
 
 # sourced_libs <script> — the libraries under scripts/lib/ that the script sources, as its lines
 # that are no comment name them with 'source' or '.', each once
-# (API-sensors-ported-by-git: a
+# (API-sensors-ported-to-the-list: a
 # change of a library a sensor sources counts); a host script's '../../lib/<file>' names
 # scripts/lib/<file> too. What a library sources in turn is not followed: no
 # sensor of the template sources a library that does.
@@ -1152,7 +1153,7 @@ for entry in "${repositories[@]}"; do
   ready["$name"]=1
 done
 # The hooks' entry, the template at v0.11.1: no comparison but the hook scenarios runs on it, and
-# at another release it fails (TEST-parity-corpus-pinned).
+# at another release it fails (TEST-parity-corpus-pins-last-runner).
 hooks_dirs=()
 if [[ -n "$hooks_entry" ]]; then
   read -r name url commit <<< "$hooks_entry"
@@ -1228,7 +1229,8 @@ resolved() {
 # scripts write none so.
 # TABLE_BLOBS pins the copies of the template's fixture tables under scripts/fixtures/, and with
 # tables also a host adapter's, named 'host/<host>/fixtures/<file>' and read at scripts/<that path>
-# (TEST-template-tables-copied), PASS_BLOBS those of the tables of the scripts nuc gate passes,
+# (TEST-tables-copied-from-last-runner), PASS_BLOBS those of the tables of the scripts nuc gate
+# passes,
 # GATE_BLOBS, with sources, the template's scripts that nuc gate
 # runs in-process under scripts/ and the libraries they source
 # (API-gate-runs-runner-lists), and
@@ -1748,7 +1750,7 @@ fi
 tree_dirs=()
 for tree in "${template_trees[@]}"; do tree_dirs+=("${tree#* }"); done
 
-# The sensor scenarios, on the template's trees of the corpus (API-sensors-ported-by-git).
+# The sensor scenarios, on the template's trees of the corpus (API-sensors-ported-to-the-list).
 if ((whole)); then
   SENSOR_JOBS="$jobs_max" sensor_scenarios "$nuc" "$work" "${tree_dirs[@]}" || failed=1
 fi
@@ -1773,13 +1775,13 @@ if ((whole)); then
 fi
 
 # The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
-# TEST-parity-corpus-pinned).
+# TEST-parity-corpus-pins-last-runner).
 if ((hooks && whole)); then
   hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac
 fi
 
-# The replay of the take-ups (API-upgrade-from-v0-14-2).
+# The replay of the take-ups (API-upgrade-across-the-cut).
 if ((whole)); then
   take_up_replays "$nuc" "$work" "$cache"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

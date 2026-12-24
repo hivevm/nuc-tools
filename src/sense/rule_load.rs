@@ -3,7 +3,7 @@
 //! binding ADRs sensor prints with `--sections` for a path no ADR names, then the words of each
 //! skill's `SKILL.md`. A word is what `wc -w` counts ([`bash::wc_words`]). The core takes the
 //! report of the binding ADRs sensor as a value, which the shell computes with `nuc`'s own port of
-//! that sensor; it runs no script of the tree (API-sensors-ported-by-git).
+//! that sensor; it runs no script of the tree (API-sensors-ported-to-the-list).
 
 use super::{Refusal, Sensor};
 use crate::bash;
@@ -31,7 +31,7 @@ pub const BINDING: &str = "binding";
 
 /// The reason of a run where the tree's binding ADRs sensor, or a library it sources, is not the
 /// template's file, by its blob, of the latest release `nuc` knows at or before the one the tree
-/// carries (API-sensors-ported-by-git).
+/// carries (API-sensors-ported-to-the-list).
 pub const BLOB: &str = "blob";
 
 /// The script of the tree the bash runs for the start, whose blob `nuc` compares.

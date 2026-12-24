@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-corpus-pinned TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
-# Verifies: API-sensors-ported-by-git
+# Verifies: TEST-parity-corpus-pins-last-runner TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-parity-skips-a-stamped-tree
 #
@@ -34,7 +34,8 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-corpus-pinned). The variant cases fail a variant that does not
+# without the entry (TEST-parity-corpus-pins-last-runner). The variant cases fail a variant that
+# does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
 # outside the tree, a sed expression that runs a command or writes a file, a name used twice, and a
@@ -118,7 +119,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
-# of the replay name their own (API-upgrade-from-v0-14-2).
+# of the replay name their own (API-upgrade-across-the-cut).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
@@ -511,7 +512,7 @@ expect fail "a reason of nuc other than the bash's is a difference" "nuc gives t
   compare "$(bash_out keyed-other "$MALFORMED [docs/template-release:version]")" 1 \
   "$(nuc_out keyed-other "README.md:5: docs/template-release: $MALFORMED_TEXT [docs/template-release:line]")" 1
 
-# The sensors (API-sensors-ported-by-git): the standard output byte for byte, and an exit
+# The sensors (API-sensors-ported-to-the-list): the standard output byte for byte, and an exit
 # that differs only where tests/parity/sensor-exits.tsv lists it.
 # shellcheck disable=SC2317,SC2329 # run through expect
 sense() { bash "$HARNESS" --sense-compare "$@"; }
@@ -1430,7 +1431,8 @@ expect fail "both checks' alike message is a difference where nuc reports one ru
     "scripts/check-all.sh: $ABSENT_TEXT [github/check-lists:absent]")" 1 \
   "$(raw_nuc_out one-absent "scripts/check-all.sh: docs/check-lists: $ABSENT_TEXT [docs/check-lists:absent]")" 1
 
-# The pins of the copied fixture tables (TEST-template-tables-copied): a tree of the template,
+# The pins of the copied fixture tables (TEST-tables-copied-from-last-runner): a tree of the
+# template,
 # TEMPLATE-SETUP.md in it, whose tag v9.9.9 the harness fetches from its source through file://.
 src="$(source_repo tables)"
 mkdir -p "$src/scripts/fixtures" && echo "a case" > "$src/scripts/fixtures/t.txt"
@@ -2483,7 +2485,7 @@ expect pass "the libraries count for a sensor's row alone" "" \
 # A sensor that moved to a host adapter, as the action references sensor moved to
 # scripts/host/github/ at v0.13.1: a row that names both paths compares each tree's script where
 # it lies, and the move counts as a change, its body left as it was or not
-# (API-sensors-ported-by-git).
+# (API-sensors-ported-to-the-list).
 sensor_repo sens-moved v0.15.0 ': one'
 mkdir -p "$work/src-sens-moved/scripts/host/gh"
 git -C "$work/src-sens-moved" mv scripts/sensor-x.sh scripts/host/gh/sensor-x.sh
@@ -2767,7 +2769,8 @@ hooks_entry hentry v0.11.1
 hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
-# compares it, which would fail on its tree without check-docs.sh (TEST-parity-corpus-pinned).
+# compares it, which would fail on its tree without check-docs.sh
+# (TEST-parity-corpus-pins-last-runner).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))
@@ -2792,7 +2795,7 @@ expect fail "a run with its hook scenarios on fails on a corpus without the hook
 
 # A template with the tags v0.9.0 and v0.10.0, and a project whose take-up of v0.10.0 is the commit
 # after the one it starts from; the stand-ins of nuc write as each case needs, in the directory the
-# replay runs them in (API-upgrade-from-v0-14-2).
+# replay runs them in (API-upgrade-across-the-cut).
 tu_git() { git -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@x.invalid -C "$@"; }
 tu_template="$work/tu-template" tu_project="$work/tu-project"
 mkdir -p "$tu_template" "$tu_project"

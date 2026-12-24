@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-from-v0-14-2). Every function here is
+//! working tree once no refusal stands (API-upgrade-across-the-cut). Every function here is
 //! pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -49,7 +49,7 @@ pub const FILE: Rule = Rule {
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it lists each other path for the \
               maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-from-v0-14-2).",
+              (API-upgrade-across-the-cut).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -61,7 +61,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-from-v0-14-2).",
+              (API-upgrade-across-the-cut).",
 };
 
 /// A take-up past a release whose notes were not read.
@@ -72,7 +72,7 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-from-v0-14-2).",
+              the maintainer reads each (API-upgrade-across-the-cut).",
 };
 
 /// The lines of the project's runner across the cut that do not move into `nuc.toml`, and the
@@ -99,7 +99,7 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-from-v0-14-2): a project before it takes up v0.14.2 with `nuc` 0.8.0 first.
+/// (API-upgrade-across-the-cut): a project before it takes up v0.14.2 with `nuc` 0.8.0 first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The rule of that ID, if `nuc upgrade` has it.
@@ -871,7 +871,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-from-v0-14-2
+    /// Verifies: API-upgrade-across-the-cut
     #[test]
     fn a_release_before_v0_14_2_is_refused() {
         let readme = "- **Template release:** v0.14.1\n";

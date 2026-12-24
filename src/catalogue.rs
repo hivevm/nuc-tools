@@ -2,7 +2,7 @@
 //! each script `nuc gate` runs in-process, and of each library such a script sources or runs by
 //! bash, at v0.14.2 and at each later template release the list names, and the blob of the host
 //! loop's library. `nuc gate` and the rule-load sensor of `nuc sense` hold a tree's scripts to it
-//! (API-sensors-ported-by-git); the newest release it names is the one every command
+//! (API-sensors-ported-to-the-list); the newest release it names is the one every command
 //! places a tree at that names none it can place.
 
 use std::collections::BTreeMap;
@@ -86,7 +86,7 @@ impl<'a> Catalogue<'a> {
     /// sources, directly or through another library, once. None where the list names no blob of
     /// one of them at that release. A script another runs by bash counts as its library, so the
     /// files of the rule-load sensor take in the binding ADRs sensor's
-    /// (API-sensors-ported-by-git).
+    /// (API-sensors-ported-to-the-list).
     pub fn files(&self, release: Version, script: &str) -> Option<Vec<(String, &'a str)>> {
         let compared = self.compared(release)?;
         let mut files = vec![script.to_owned()];

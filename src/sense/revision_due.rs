@@ -11,7 +11,7 @@
 //! The count leaves out the changes a closed spec covers and the fixups, and the report says how
 //! many and of which specs. Which changes a spec covers, the bash finds by reading git
 //! spec by spec, each read named by the answer before: the core asks the shell through
-//! [`History`] (API-sensors-ported-by-git).
+//! [`History`] (API-sensors-ported-to-the-list).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -229,7 +229,7 @@ const SPEC_FILES: &str = "docs/plan/*/spec.md";
 /// The bash reads it spec by spec, and what it reads next is named by the answer before: the
 /// commit that bounds a spec's changes, the merge that closes it, and the branch that merge
 /// brings in. No value read up front tells the shell what to read
-/// (API-sensors-ported-by-git). Only the shell implements it.
+/// (API-sensors-ported-to-the-list). Only the shell implements it.
 pub trait History {
     /// The lines of `git rev-list <options> <range> [-- <pathspecs>]`, each as `read -r` reads it.
     fn rev_list(

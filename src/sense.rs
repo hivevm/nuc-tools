@@ -1,4 +1,4 @@
-//! The sensors `nuc sense` ports from the template (API-sensors-ported-by-git): each a
+//! The sensors `nuc sense` ports from the template (API-sensors-ported-to-the-list): each a
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
@@ -25,7 +25,7 @@ use crate::placement::{self, Placed};
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
 /// (API-releases-nuc-knows §1), or a later one where the bash before it needs more than
-/// git (API-sensors-ported-by-git); the releases after v0.14.2 from which it reports as
+/// git (API-sensors-ported-to-the-list); the releases after v0.14.2 from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
 /// template's trees, a later first release among them; and the reasons of its refusals, each the
 /// end of a key `sense/<name>:<reason>`.
@@ -37,7 +37,7 @@ pub struct Sensor {
 }
 
 /// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
-/// the network, are none of them (API-sensors-ported-by-git).
+/// the network, are none of them (API-sensors-ported-to-the-list).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
@@ -83,7 +83,7 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 
 /// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
 /// the sensor's first release, the earliest `nuc` decides (API-releases-nuc-knows §1)
-/// or the one from which its bash needs only git (API-sensors-ported-by-git).
+/// or the one from which its bash needs only git (API-sensors-ported-to-the-list).
 pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
     let since = sensor.since;
     placement::acted_as(placed, since).map_err(|release| Refusal {
@@ -100,7 +100,7 @@ pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
 /// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
 /// a head refuses an argument that reads as an option, wherever it stands, and an argument past
-/// `most`, as the bash refuses them (API-sensors-ported-by-git).
+/// `most`, as the bash refuses them (API-sensors-ported-to-the-list).
 pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
     if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;

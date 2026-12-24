@@ -1,5 +1,5 @@
 # The blob of each copy under tests/tables/ at the tag of the template release it was copied
-# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-template-tables-copied):
+# from, read by tests/tables.rs and scripts/check-parity.sh (TEST-tables-copied-from-last-runner):
 # For a release without scripts/, the tag is the commit of its last runner, which
 # tests/parity/corpus.toml pins with the key last-runner.
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/, or

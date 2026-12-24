@@ -729,7 +729,7 @@ fn a_sensor_runs_in_process_with_the_arguments_nuc_sense_takes() {
 
 /// Each sensor of the table runs in-process at the earliest release `nuc` decides, on the
 /// template's script of that release.
-/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-by-git
+/// Verifies: API-gate-runs-runner-lists, API-sensors-ported-to-the-list
 #[test]
 fn each_sensor_runs_in_process_at_the_earliest_release() {
     for (script, port) in PORTED {

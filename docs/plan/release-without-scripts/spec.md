@@ -141,11 +141,12 @@ The first tickets propose these ADRs, each handed to the maintainer before work 
 - the rules that read the runner or the scripts, on a release with a list: `docs/check-lists`,
   `github/check-lists`, `budget/list`, and `traceability/coverage`;
 - the `rule-load` sensor on a release without scripts, in place of a clause of
-  API-sensors-ported-by-git, with `red-commits` left unported;
-- `nuc upgrade` across the cut, beside API-upgrade-from-v0-14-2.
+  API-sensors-ported-by-git, now API-sensors-ported-to-the-list, with `red-commits` left unported;
+- `nuc upgrade` across the cut, beside API-upgrade-from-v0-14-2, now API-upgrade-across-the-cut.
 
 These bind the work as well: API-gate-runs-runner-lists (clause 13), API-releases-nuc-knows,
 API-hook-checks-without-runner, API-toml-rules-and-hooks, SEC-gate-judges-in-ci,
-SEC-gates-switch-per-check, TEST-template-tables-copied, TEST-parity-corpus-pinned,
+SEC-gates-switch-per-check, TEST-tables-copied-from-last-runner,
+TEST-parity-corpus-pins-last-runner,
 NUC-checks-are-bash, OPS-nuc-version-by-change, ARCH-rules-git-gate-runs-bash, and
 ARCH-rules-hooks-plans-with-findings.

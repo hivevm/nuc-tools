@@ -268,13 +268,13 @@ run.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)):
+  ([API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)):
   `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). It
+  ([API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)). It
   exits 2 where it cannot decide, and on a tree before v0.14.2, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
@@ -368,7 +368,7 @@ run.
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-from-v0-14-2](docs/adr/API-upgrade-from-v0-14-2.md)). On a branch
+  ([API-upgrade-across-the-cut](docs/adr/API-upgrade-across-the-cut.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -389,7 +389,7 @@ refuses a tree of an earlier one ([API-releases-nuc-knows](docs/adr/API-releases
 `nuc gate` and `nuc sense rule-load` compare the scripts of a later release with those of v0.14.5
 as well
 ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
-[API-sensors-ported-by-git](docs/adr/API-sensors-ported-by-git.md)). A project
+[API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
