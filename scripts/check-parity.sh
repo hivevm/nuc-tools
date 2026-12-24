@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Parity harness (TEST-parity-corpus-pins-last-runner). Verifies: Q-1 Q-2
+# Parity harness (TEST-parity-tag-merges-last-runner). Verifies: Q-1 Q-2
 #
 # Runs the bash checks a repository of the corpus carries and nuc on the same tree, and fails on
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
@@ -11,7 +11,7 @@
 # alone run: an entry with the key at another release fails, and so does a second one. An entry
 # with the key 'last-runner' pins the template's commit whose runner a release without scripts/
 # is cut from: its copy's README names that release before any comparison, and the pins of that
-# release are read at the commit (TEST-parity-corpus-pins-last-runner); a second entry of the same
+# release are read at the commit (TEST-parity-tag-merges-last-runner); a second entry of the same
 # release fails. Once the template has the release's tag, the harness fails unless the tag's commit
 # has the pin as its one parent and its tree is the pin's without scripts/, each file the release
 # moves at its new path and the README naming the release (release_tags). The last shard also
@@ -470,7 +470,7 @@ release_of() {
 
 # name_release <README> <release> — the README's first 'Template release' line, its release the
 # one given, as the copy of a last runner's tree names the release it serves
-# (TEST-parity-corpus-pins-last-runner); 1 where it has none that release_of reads.
+# (TEST-parity-tag-merges-last-runner); 1 where it has none that release_of reads.
 name_release() {
   local old
   old="$(release_of "$1")"
@@ -484,7 +484,7 @@ name_release() {
 
 # drop_layout_entry <file> — the file without the entry of scripts/ in a Project Layout: its line
 # 'scripts/ … # …' and the comment lines that continue it, which the release commit of a release
-# without scripts/ drops with the directory (TEST-parity-corpus-pins-last-runner).
+# without scripts/ drops with the directory (TEST-parity-tag-merges-last-runner).
 drop_layout_entry() {
   awk 'dropping && /^[[:space:]]+#/ { next } { dropping = 0 } /^scripts\/[[:space:]]+#/ { dropping = 1; next } { print }' \
     "$1" > "$1.dropped" && mv "$1.dropped" "$1"
@@ -703,7 +703,7 @@ hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
 # The earliest template release a tree of the corpus may carry, and the release of the one entry
-# that carries the key 'hooks = true', below it (TEST-parity-corpus-pins-last-runner).
+# that carries the key 'hooks = true', below it (TEST-parity-tag-merges-last-runner).
 FLOOR=v0.14.2
 HOOKS_RELEASE=v0.11.1
 while (($#)); do
@@ -753,7 +753,7 @@ mapfile -t entries < <(awk '
 ' "$corpus" 2>/dev/null) || die "$corpus: unreadable"
 seen_names=() costs=() repositories=() hooks_entry=""
 # The release of each last runner the corpus pins, by its entry's name, and the commit it pins, by
-# the release (TEST-parity-corpus-pins-last-runner).
+# the release (TEST-parity-tag-merges-last-runner).
 declare -A last_runner_of=() last_runner_at=()
 for entry in "${entries[@]}"; do
   read -r name url commit cost hooked last extra <<< "$entry"
@@ -1153,7 +1153,7 @@ for entry in "${repositories[@]}"; do
   ready["$name"]=1
 done
 # The hooks' entry, the template at v0.11.1: no comparison but the hook scenarios runs on it, and
-# at another release it fails (TEST-parity-corpus-pins-last-runner).
+# at another release it fails (TEST-parity-tag-merges-last-runner).
 hooks_dirs=()
 if [[ -n "$hooks_entry" ]]; then
   read -r name url commit <<< "$hooks_entry"
@@ -1376,13 +1376,13 @@ fi
 
 # The files a release without scripts/ moves, '<release> <old path> <new path>' each: the variant
 # without scripts/ of its last runner has each at its new path
-# (TEST-parity-corpus-pins-last-runner). PARITY_MOVES names others, for
+# (TEST-parity-tag-merges-last-runner). PARITY_MOVES names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MOVES <<< "${PARITY_MOVES:-v0.15.0 scripts/budget.txt docs/budget.txt}"
 
 # The minimum nuc a release without scripts/ names in its nuc.toml, '<release> <minimum>' each:
 # the first release of nuc that carries its list. The variant of the tag's check names it
-# (TEST-parity-corpus-pins-last-runner). PARITY_MINIMUM names others, for
+# (TEST-parity-tag-merges-last-runner). PARITY_MINIMUM names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MINIMUM <<< "${PARITY_MINIMUM-v0.15.0 0.12.0}"
 
@@ -1445,7 +1445,7 @@ without_scripts() {
 # pin, and the tree of the tag's commit and of that second parent is the variant without scripts/
 # of the pin (TEST-parity-tag-merges-last-runner). A release without its tag yet passes. The tag
 # and the pin are read into the repository of the copies of the tables in the cache
-# (TEST-parity-corpus-pins-last-runner).
+# (TEST-parity-tag-merges-last-runner).
 release_tags() {
   local release pin tags="$cache/.tables" listed parents first second extra inner want got second_tree
   for release in "${!last_runner_at[@]}"; do
@@ -1780,7 +1780,7 @@ if ((whole)); then
 fi
 
 # The variant without scripts/ of each last runner: nuc gate there against the runner on its tree,
-# label by label (TEST-parity-corpus-pins-last-runner).
+# label by label (TEST-parity-tag-merges-last-runner).
 if ((whole)); then
   for name in "${!last_runner_of[@]}"; do
     gate_without_scripts "$nuc" "$work" "$name" "$cache/$name" "${last_runner_of[$name]}" || failed=1
@@ -1788,7 +1788,7 @@ if ((whole)); then
 fi
 
 # The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
-# TEST-parity-corpus-pins-last-runner).
+# TEST-parity-tag-merges-last-runner).
 if ((hooks && whole)); then
   hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

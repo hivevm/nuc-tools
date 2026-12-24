@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: bash scripts/check-build.sh
 
-  # The parity harness (TEST-parity-corpus-pins-last-runner, Q-2): the bash checks of each
+  # The parity harness (TEST-parity-tag-merges-last-runner, Q-2): the bash checks of each
   # repository of
   # the corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds
   # nuc with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the

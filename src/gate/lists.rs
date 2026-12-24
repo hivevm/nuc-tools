@@ -68,7 +68,7 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// The list of template release v0.15.0, the first that ships no `scripts/`: the checks of the
 /// last runner, the one of the template's `main` at the commit the parity corpus pins, each under
 /// that runner's label and in its order, and `shell/mode` in an entry of its own
-/// (API-gate-runs-runner-lists §13, TEST-parity-corpus-pins-last-runner).
+/// (API-gate-runs-runner-lists §13, TEST-parity-tag-merges-last-runner).
 const V0_15_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),

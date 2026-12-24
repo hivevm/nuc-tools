@@ -409,7 +409,7 @@ golden path and the test pattern an agent copies from are named here.
   binary carries, holds the list of v0.15.0, the first release without `scripts/`; its unit tests
   in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit the parity
   corpus pins ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md),
-  [TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)).
+  [TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)).
   The lists are a constant
   of the core, and no variable or option hands the gate one, since a caller could then choose what
   the gate runs. The kind
@@ -495,12 +495,12 @@ golden path and the test pattern an agent copies from are named here.
   corpus pins, `release_tags` holds its commit to that pin as its one parent and its tree to the
   pin's without `scripts/`, and `gate_without_scripts` runs `nuc gate` on that variant with git
   alone on the `PATH`, against the runner on the pin, label by label
-  ([TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)). A variant
+  ([TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)). A variant
   edits, deletes, or writes paths inside a copy of the
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-corpus-pins-last-runner](adr/TEST-parity-corpus-pins-last-runner.md)). Across the
+  ([TEST-parity-tag-merges-last-runner](adr/TEST-parity-tag-merges-last-runner.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then

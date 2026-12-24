@@ -14,7 +14,7 @@ use crate::runner::{Line, read_runner};
 use crate::sense;
 
 /// The last runner, the template's `scripts/check-all.sh` at the commit the parity corpus pins for
-/// v0.15.0, which the list of that release is cut from (TEST-parity-corpus-pins-last-runner).
+/// v0.15.0, which the list of that release is cut from (TEST-parity-tag-merges-last-runner).
 const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at
