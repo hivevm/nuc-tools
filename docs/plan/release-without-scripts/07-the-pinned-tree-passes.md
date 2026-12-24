@@ -47,7 +47,7 @@ maintainer lands before the cut; on e3be5dd2 without `scripts/`, `docs/links` fi
 
 ## Blocked by
 
-- docs/plan/release-without-scripts/06-upgrade-across-the-cut.md
+- None (can start immediately)
 
 ## Mode
 
