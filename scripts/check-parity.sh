@@ -13,8 +13,10 @@
 # is cut from: its copy's README names that release before any comparison, and the pins of that
 # release are read at the commit (TEST-parity-tag-merges-hand-off); a second entry of the same
 # release fails. Once the template has the release's tag, the harness fails unless the tag's commit
-# has the pin as its one parent and its tree is the pin's without scripts/, each file the release
-# moves at its new path and the README naming the release (release_tags). The last shard also
+# merges the pin, its first parent, and a hand-off whose one parent is the release commit, whose one
+# parent is the pin. The three trees are the variant without scripts/ of the pin: each file the
+# release moves at its new path, nuc.toml's minimum and the Dev Container lock's entry of the
+# Feature of nuc moved, and the README naming the release (release_tags). The last shard also
 # builds that variant of each last runner and runs nuc gate there with git alone on the PATH,
 # against the runner on the entry's tree, label by label (gate_without_scripts of
 # scripts/lib/gate-parity.sh).
@@ -1395,17 +1397,18 @@ LOCK_FILE=.devcontainer/devcontainer-lock.json
 LOCK_ENTRY=ghcr.io/hivevm/features/nuc:0
 
 # move_lock <file> <version> <digest> — the entry LOCK_ENTRY of the Dev Container lock in the file
-# names the version, and the digest in its 'resolved' and 'integrity'; every other line stays. It
-# fails where the entry, or one of its three values, is missing.
+# names the version, and the digest in its 'resolved' and 'integrity'; every other line stays. The
+# entry opens on a line of its own and ends at the next line with a '}'. It fails where the entry
+# is missing, stands on one line, or lacks one of its three values or holds one twice.
 move_lock() {
   awk -v key="\"$LOCK_ENTRY\": {" -v version="$2" -v digest="$3" -v image="${LOCK_ENTRY%:*}" '
-    index($0, key) { inside = 1; found = 1 }
-    inside && /"version": "[^"]*"/ { sub(/"version": "[^"]*"/, "\"version\": \"" version "\""); n++ }
-    inside && /"resolved": "[^"]*"/ { sub(/"resolved": "[^"]*"/, "\"resolved\": \"" image "@" digest "\""); n++ }
-    inside && /"integrity": "[^"]*"/ { sub(/"integrity": "[^"]*"/, "\"integrity\": \"" digest "\""); n++ }
-    inside && /^[[:space:]]*}/ { inside = 0 }
+    index($0, key) { found++; inside = 1; if (index(substr($0, index($0, key) + length(key)), "}")) odd = 1; print; next }
+    inside && /"version": "[^"]*"/ { sub(/"version": "[^"]*"/, "\"version\": \"" version "\""); v++ }
+    inside && /"resolved": "[^"]*"/ { sub(/"resolved": "[^"]*"/, "\"resolved\": \"" image "@" digest "\""); r++ }
+    inside && /"integrity": "[^"]*"/ { sub(/"integrity": "[^"]*"/, "\"integrity\": \"" digest "\""); i++ }
+    inside && /}/ { inside = 0 }
     { print }
-    END { exit !(found && n == 3) }
+    END { exit !(found == 1 && !odd && v == 1 && r == 1 && i == 1) }
   ' "$1" > "$1.moved" && mv "$1.moved" "$1"
 }
 

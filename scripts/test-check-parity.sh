@@ -1598,7 +1598,9 @@ expect fail "a second entry with 'last-runner' of the same release is named" \
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
 # kind: 'good', 'single' (the release commit tagged, not the merge), 'bare' (a merge of the
 # release commit, without its hand-off), 'orphan' (a first parent other than the last runner),
-# 'deep' (a release commit on another commit on the last runner), 'split' (the release commit
+# 'deep' (a release commit on another commit on the last runner), 'merged' (a hand-off that also
+# merges the last runner), 'twofold' (a release commit that also merges another commit on the last
+# runner), 'split' (the release commit
 # keeps scripts/, its hand-off not), 'handed' (the hand-off brings scripts/ back), 'kept'
 # (scripts/ kept), 'moved' (a file of scripts/ at its new path, as PARITY_MOVES names it),
 # 'layout' (CONTRIBUTING.md keeps the entry of scripts/), 'raised' (nuc.toml's minimum 9.9.9, as
@@ -1641,8 +1643,17 @@ release_tag() {
   inner="$tree" outer="$tree"
   [[ "$1" == split ]] && inner="$pin^{tree}"
   [[ "$1" == handed ]] && outer="$pin^{tree}"
-  commit="$(made "$inner" -p "$base" -m "release $1")"
-  [[ "$1" == single || "$1" == bare ]] || commit="$(made "$outer" -p "$commit" -m "hand-off $1")"
+  if [[ "$1" == twofold ]]; then
+    commit="$(made "$inner" -p "$base" -p "$(made "$pin^{tree}" -p "$pin" -m "a side step")" -m "release $1")"
+  else
+    commit="$(made "$inner" -p "$base" -m "release $1")"
+  fi
+  deep_release="$commit"
+  if [[ "$1" == merged ]]; then
+    commit="$(made "$outer" -p "$commit" -p "$pin" -m "hand-off $1")"
+  elif [[ "$1" != single && "$1" != bare ]]; then
+    commit="$(made "$outer" -p "$commit" -m "hand-off $1")"
+  fi
   first="$pin"
   [[ "$1" == orphan ]] && first="$(made "$pin^{tree}" -m "another main")"
   [[ "$1" == single ]] || commit="$(made "$tree" -p "$first" -p "$commit" -m "merge release $1")"
@@ -1662,7 +1673,14 @@ expect fail "a tag on the merge of a release commit without its hand-off" \
   "its release commit $(cat "$work/src-tables.commit") has the parent(s)" run "$last" "$(named_nuc)"
 release_tag deep
 expect fail "a tag on the merge of a release commit on another commit" \
-  "not the last runner $(cat "$work/src-tables.commit") alone" run "$last" "$(named_nuc)"
+  "its release commit $deep_release has the parent(s)" run "$last" "$(named_nuc)"
+release_tag merged
+expect fail "a tag on the merge of a hand-off that also merges the last runner" \
+  "not one release commit" run "$last" "$(named_nuc)"
+release_tag twofold
+expect fail "a tag on the merge of a release commit of two parents" \
+  "its release commit $deep_release has the parent(s) '$(cat "$work/src-tables.commit") " \
+  run "$last" "$(named_nuc)"
 release_tag split
 expect fail "a tag on a merge whose release commit keeps scripts/" \
   "the tree of its release commit" run "$last" "$(named_nuc)"

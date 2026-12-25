@@ -500,9 +500,9 @@ golden path and the test pattern an agent copies from are named here.
   every rule the table maps to, and keeps the minimum and the `hook/` rules of the tree's own, which
   `check-hooks.sh` reads as well. Once the template has the tag of a release whose last runner the
   corpus pins, `release_tags` holds its commit to a merge whose first parent is that pin and whose
-  second is a hand-off with an empty diff on one release commit on the pin, all three trees the
-  pin's without `scripts/`, its Dev Container lock naming the Feature of the `nuc` that carries the
-  list (`LAST_RUNNER_LOCK`). `gate_without_scripts` runs
+  second is a hand-off with an empty diff on one release commit on the pin. All three trees are the
+  variant without `scripts/` of the pin, whose Dev Container lock names the Feature of the first
+  `nuc` that carries the list (`LAST_RUNNER_LOCK`). `gate_without_scripts` runs
   `nuc gate` on that variant with git alone on the `PATH`, against the runner on the pin, label by
   label, `Script modes` with the runner's `Shell lint` line (`GATE_CUT_FROM`)
   ([TEST-parity-tag-merges-hand-off](adr/TEST-parity-tag-merges-hand-off.md)). A variant
