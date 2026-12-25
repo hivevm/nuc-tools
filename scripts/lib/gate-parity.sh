@@ -517,7 +517,7 @@ gate_scenarios() {
 
 # The entries a list nuc carries cuts from a part of a runner's line, each '<entry>' then '<line>':
 # the entry is compared with that line, as 'Script modes', the rule shell/mode, with 'Shell lint',
-# which ran it in the last runner (TEST-parity-tag-merges-last-runner).
+# which ran it in the last runner (TEST-parity-tag-merges-hand-off).
 GATE_CUT_FROM=("Script modes" "Shell lint")
 
 # gate_repo_of <dir> — the directory a repository of one commit on main, the harness's nuc.toml in
@@ -537,7 +537,7 @@ gate_repo_of() {
 # never in the cache; the variant's CONTRIBUTING.md lacks the layout entry of scripts/, as in
 # without_scripts. Its minimum stays the tree's, since the nuc under test may not yet bear the
 # version of the release that carries the list. Each label nuc gate shows is compared by whether
-# it failed with the runner's line of that label (TEST-parity-tag-merges-last-runner); a label
+# it failed with the runner's line of that label (TEST-parity-tag-merges-hand-off); a label
 # the runner's list lacks, or
 # one it shows twice, is a difference. A line of the runner the list leaves out is no difference
 # here: the unit tests of src/gate/lists/tests.rs hold the list to each check of the last runner.
