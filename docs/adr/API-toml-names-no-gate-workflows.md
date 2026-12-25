@@ -1,6 +1,6 @@
 # API-toml-names-no-gate-workflows: On a tree without the runner, `nuc.toml` names the workflows that are no gate
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** the key `not_gates` of `nuc.toml` and how `nuc` reads it, and the rule `github/check-lists` on a tree held to the list `nuc` carries
