@@ -54,6 +54,13 @@ jobs:
         if: runner.os != 'macOS'
         shell: bash
         run: bash scripts/test-release.sh
+      # The test suite on macOS, before its binary is built (OPS-macos-tests-before-a-release §7):
+      # no pull request waits for a macOS runner, so a release does. scripts/check-build.sh sources
+      # no bash floor, so the bash 3.2 of macOS runs it.
+      - name: Format, lint, build, and test on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash scripts/check-build.sh
       - name: Build the release binary
         shell: bash
         run: bash release/build.sh "$TARGET" "$RUNNER_TEMP/release/v0.0.0"

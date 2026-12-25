@@ -618,11 +618,13 @@ golden path and the test pattern an agent copies from are named here.
   it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
   under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
   which its lock pins. A second workflow, `parity-and-platforms.yml`, runs beside it what does not
-  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on the other
-  platforms of Q-4. Each of its jobs is a required check; the runner's parity line leaves the
-  comparison to it where CI is set. Besides `scripts/check-build.sh` and `scripts/check-parity.sh`,
-  the parity harness above, ten checks are this project's own: `scripts/check-comment-width.sh`,
-  every comment of the project's code within 100 columns, and
+  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on Linux
+  arm64 and Windows. Each of its jobs is a required check; the runner's parity line leaves the
+  comparison to it where CI is set. On macOS, the build job of the release workflow and of
+  `release-test.yml` runs `scripts/check-build.sh` before it builds the binary. Besides
+  `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, ten checks are
+  this project's own: `scripts/check-comment-width.sh`, every comment of the project's code within
+  100 columns, and
   `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, both
   leaving the template's files by `scripts/template.blobs` out while unchanged
   (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks under

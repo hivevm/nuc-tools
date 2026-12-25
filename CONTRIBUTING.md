@@ -474,11 +474,11 @@ for the settings of its own host:
   <!-- required-checks end -->
   job of the **Checks** workflow as a required status check (rulesets list checks as they report:
   a job by its name, a job with a matrix by one check run per entry, such as
-  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the nine
+  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the eight
   check runs of the **Parity and platforms** workflow: `parity (1/6)`, `parity (2/6)`,
   `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
-  `portability (macos-latest)`, and `portability (windows-latest)`, which no check compares with
-  its matrices
+  and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
+  required check: it runs in the build of a release and of its test
   ([OPS-macos-tests-before-a-release](docs/adr/OPS-macos-tests-before-a-release.md)); requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
