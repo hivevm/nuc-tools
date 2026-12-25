@@ -118,10 +118,11 @@ adds under `src/`.
 3. **Where it runs:** the `review` skill names it as a step. The implementer runs it before the
    hand-off. Its report is among the reviewer's inputs, beside the output of
    `nuc gate --verbose`. A review that sees fixes is handed a new run.
-4. **Not in the gate:** no table `[[check]]` of `nuc.toml` declares the sensor, and its header
-   says `# On instruction:`. No job of `checks.yml` runs it. Its self-test
-   `scripts/test-sensor-surviving-mutants.sh` is a check `nuc.toml` declares, which the hooks and
-   CI run ([NUC-checks-are-bash §5](NUC-checks-are-bash.md)).
+4. **Not in the gate:** no table `[[check]]` of `nuc.toml` declares the sensor, so it runs on
+   instruction ([API-toml-names-no-gate-workflows §4](API-toml-names-no-gate-workflows.md)). No job
+   of `checks.yml` runs it. Its self-test `scripts/test-sensor-surviving-mutants.sh` is a check
+   `nuc.toml` declares, which the hooks and CI run
+   ([NUC-checks-are-bash §5](NUC-checks-are-bash.md)).
 5. **The extension of [NUC-checks-are-bash §7](NUC-checks-are-bash.md):** a fourth kind of script
    runs outside the gate and `checks.yml`. It is a sensor whose run grows with the
    change and which the `review` skill names. This ADR names one such sensor, the one of clause 1.
@@ -226,13 +227,12 @@ None.
 
 ## Enforcement
 
-`scripts/test-sensor-surviving-mutants.sh` cites this ADR's identifier and NUC-checks-are-bash.
-It runs the sensor with a stand-in of `cargo` on `PATH` that reports one caught mutant and one
-that survives. It fails unless the sensor names the second alone and exits 0. It fails unless
-`.agents/skills/review/SKILL.md` names `scripts/sensor-surviving-mutants.sh`, and unless the
-sensor's header says `# On instruction:`. The stand-in records
-its arguments. The self-test fails unless they carry `--in-diff`, `--copy-vcs true`, an output
-under `target/mutants`, one job, and the `env.TMPDIR` configuration. It also runs the sensor with a
+`scripts/test-sensor-surviving-mutants.sh` cites this ADR's identifier and NUC-checks-are-bash. It
+runs the sensor with a stand-in of `cargo` on `PATH` that reports one caught mutant and one that
+survives. It fails unless the sensor names the second alone and exits 0. It fails unless
+`.agents/skills/review/SKILL.md` names `scripts/sensor-surviving-mutants.sh`. The stand-in records
+its arguments. The self-test fails unless they carry `--in-diff`, `--copy-vcs true`, an output under
+`target/mutants`, one job, and the `env.TMPDIR` configuration. It also runs the sensor with a
 stand-in that lacks `mutants`, and one whose baseline fails. It fails unless each ends with exit 2.
 
 `scripts/test-install-cargo-mutants.sh` cites this ADR. It fails on an archive whose SHA-256 is not
