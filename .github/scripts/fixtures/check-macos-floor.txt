@@ -1,5 +1,5 @@
-# Cases of scripts/host/github/check-macos-floor.sh, read by
-# scripts/host/github/test-check-macos-floor.sh.
+# Cases of .github/scripts/check-macos-floor.sh, read by
+# .github/scripts/test-check-macos-floor.sh.
 #
 # One case per line, four fields separated by ' | ':
 #

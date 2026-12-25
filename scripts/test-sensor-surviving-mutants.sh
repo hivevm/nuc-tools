@@ -120,7 +120,7 @@ diff_lacks() { ! grep -qF -- "$1" "$work/diff"; }
 
 dir="$(repo worktree)"
 change "$dir"
-# Joined, not written as one path: scripts/host/github/check-gates.sh reads a path under the
+# Joined, not written as one path: .github/scripts/check-gates.sh reads a path under the
 # build directory as one a gate runs.
 build="$dir/target"
 out="$build/mutants"
@@ -206,7 +206,7 @@ check "the lock goes as the message says" rmdir_clears
 
 # interrupt <signal> <second> — start the sensor, signal it alone once its cargo runs, send the
 # second signal while it waits for that cargo to end, and wait for the sensor; sets status. bash
-# cannot trap a signal ignored when it started, as INT is in what check-all.sh runs in the
+# cannot trap a signal ignored when it started, as INT is in what a shell runs in the
 # background, so env starts the sensor with each signal as a terminal's command has it.
 interrupt() {
   local sensor i

@@ -6,8 +6,8 @@
 # clippy with every warning an error, the build, and the tests, each with the lock file as it
 # stands. It stops at the first that fails. The toolchain is the one rust-toolchain.toml pins,
 # which rustup installs on the first call; without cargo on PATH the check fails, it never skips.
-# Cargo writes only under target/, which git ignores and no other check reads, so check-all.sh runs
-# it beside the others.
+# Cargo writes only under target/, which git ignores and no other check reads, so nuc gate runs it
+# beside the others.
 #
 # Usage:
 #     scripts/check-build.sh [--root <dir>]        (or: bash scripts/check-build.sh)

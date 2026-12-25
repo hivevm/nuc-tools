@@ -571,7 +571,7 @@ golden path and the test pattern an agent copies from are named here.
   every shard deals the same, a refused or unfetched tree included. Every shard reports such a tree,
   a variant that names a tree the corpus lacks, and a gate scenario that names one the corpus has no
   template tree of, and fails on it. CI runs six shards, one required check run each, since the
-  comparisons are bound by the processor. Run as `scripts/check-all.sh` runs it, outside CI, it
+  comparisons are bound by the processor. Run as `nuc gate` runs it, outside CI, it
   leaves the comparison out where the change against `main` is documentation it does not read, and
   says so: each path is under `docs/` or a `*.md` at the top, and none is under `docs/adr/`,
   `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the sensor scenarios
@@ -597,46 +597,44 @@ golden path and the test pattern an agent copies from are named here.
   `release-test.yml` builds every target on a pull request that changes it, and publishes nothing.
 - **Action** — `action.yml` installs the `nuc` of the release its release commit carries and runs it
   with its input `args`; at any other commit the installation fails and nothing runs.
-- **Gates** — this repository's own gates are the bash checks under `scripts/`, the template's and
-  its own, which `scripts/check-all.sh` runs, and the hooks under `.githooks/`. The hooks are the
-  reference shims of the release that `.githooks/nuc.blobs` pins, and the template's
-  `scripts/check-hooks.sh` fails on a hook that differs from its blob. The hooks run a released
-  `nuc`, never the one being built
-  ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and without one they only
-  guard `main`. They run `nuc gate`, which runs a check of the list in-process where
-  `nuc.toml` turns on every rule its table names, and a sensor and the fixups check where
-  `nuc sense` and `nuc check` place the tree, each only where the script and the libraries it
-  sources are the template's, by their blobs, of the latest release `nuc` knows at or before the
-  one the tree carries. It runs every other script as bash. Here the budget, boundary, and GitHub
-  adapter's checks run as bash, since `nuc.toml` turns on none of their rules, and
-  `scripts/check-devcontainer.sh` although its rules are on: it adds the project's own
-  `devcontainer/git-settings:split`, so its blob differs. After the
-  list it runs the check `nuc.toml` declares, `Rust formatting`, whose
-  step stands in the job `checks` of `checks.yml`
-  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md)). CI runs
-  `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs
-  it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
-  under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
-  which its lock pins. A second workflow, `parity-and-platforms.yml`, runs beside it what does not
-  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on Linux
-  arm64 and Windows. Each of its jobs is a required check; the runner's parity line leaves the
-  comparison to it where CI is set. On macOS, the build job of the release workflow and of
-  `release-test.yml` runs `scripts/check-build.sh` before it builds the binary. Besides
-  `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, ten checks are
-  this project's own: `scripts/check-comment-width.sh`, every comment of the project's code within
-  100 columns, and
-  `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, both
-  leaving the template's files by `scripts/template.blobs` out while unchanged
-  (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks under
-  `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
-  `scripts/check-deps.sh`, cargo-deny and cargo-audit; under `scripts/host/github/`,
-  `check-action-refs.sh`, the actions pinned by SHA, `check-macos-floor.sh`, no macOS step that
-  runs a script sourcing `lib/bash.sh`, and `check-workflows.sh`, the
-  workflows' credentials; and these two:
-  - `scripts/host/github/check-gates.sh` fails on each of these:
-    - a line of a gate that would run a build of the working tree;
-    - `nuc` run outside the hooks;
-    - a job of `checks.yml` or `parity-and-platforms.yml` that runs a hook without first
+- **Gates** — this repository's own gates are `nuc gate` and the hooks under `.githooks/`. The
+  hooks are the reference shims of the release that `.githooks/nuc.blobs` pins, and the rule
+  `hooks/pin` fails on a hook that differs from its blob. The hooks run a released `nuc`, never the
+  one being built ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and
+  without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
+  template release v0.15.0: the rules `nuc.toml` turns on, in-process, and the checks its
+  `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold the
+  template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/` with
+  their self-tests, and this project's own, each under the label its line of the runner had
+  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md)). CI
+  runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
+  counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
+  and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
+  the Feature `ghcr.io/hivevm/features/nuc`, which its lock pins. The four workflows that are no
+  gate stand under `not_gates` of `nuc.toml`. One of them, `parity-and-platforms.yml`, runs
+  beside the job what does not fit one job on Linux: the shards of the parity harness, and
+  `scripts/check-build.sh` on Linux arm64 and Windows. Each of its jobs is a required check; the
+  declared parity check leaves the comparison to it where CI is set. On macOS, the build job of
+  the release workflow and of `release-test.yml` runs `scripts/check-build.sh` before it builds
+  the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
+  `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
+  Besides `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, these
+  checks are this project's own: `scripts/check-comment-width.sh`, every comment of the project's
+  code within 100 columns, and `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of
+  a process substitution, both leaving the template's files by `scripts/template.blobs` out while
+  unchanged (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks
+  under `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
+  `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
+  `scripts/check-deps.sh`, cargo-deny and cargo-audit; `scripts/check-own-shell.sh`, ShellCheck on
+  every shell script, hook, and shim of the repository; under `.github/scripts/`, beside the
+  template's host scripts, `check-action-refs.sh`, the actions pinned by SHA through
+  `nuc sense action-refs`, `check-macos-floor.sh`, no macOS step that runs a script sourcing
+  `lib/bash.sh`, and `check-workflows.sh`, the workflows' credentials; and these two:
+  - `.github/scripts/check-gates.sh` fails on each of these:
+    - a line of a gate, or a `run` of a table of `nuc.toml`, that would run a build of the
+      working tree;
+    - `nuc` run outside the hooks, a workflow's step `nuc gate`, and `nuc sense <name>`;
+    - a job of `checks.yml` or `parity-and-platforms.yml` that runs `nuc gate` without first
       installing `nuc` from `release/gate/`;
     - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
     - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version

@@ -148,7 +148,7 @@
 # 'cargo build --locked'; the harness is a test of the build, as scripts/check-build.sh is
 # (SEC-gates-run-a-released-nuc).
 #
-# Run as scripts/check-all.sh runs it, with no option but --root, and outside CI, the harness
+# Run as nuc gate runs its declared check, with no option but --root, and outside CI, the harness
 # leaves the comparison out where the change against the merge base with main is documentation
 # it does not read: each path that differs in the working tree, or that git does not track, is
 # under docs/ or a file *.md at the top, but none is under docs/adr/, docs/GLOSSARY.md, AGENTS.md,
@@ -581,7 +581,7 @@ fi
 
 # docs_only — whether the change is documentation the comparison does not read: the paths that
 # differ between the merge base of HEAD with origin/main, else main, and the working tree, and
-# those git does not track and does not ignore, read as scripts/check-all.sh reads them for
+# those git does not track and does not ignore, read as nuc gate reads them for
 # --changed, are at least one, and each is under docs/ or a file *.md at the top, but none is one
 # the harness reads from this repository. Sets DOCS_ONLY to their number. Fails without a merge
 # base, where git fails, and on main at its merge base, so that the comparison runs: there the
@@ -667,7 +667,7 @@ if [[ "${1:-}" == "--inputs" ]]; then
   exit 0
 fi
 
-# The run scripts/check-all.sh makes, the harness given no option but --root, outside CI: the
+# The run nuc gate makes, the harness given no option but --root, outside CI: the
 # comparison reads the nuc built from src/, the harness, its tables and pins under tests/, the
 # corpus by URL and commit, and of this repository's documentation the ADRs, the glossary, and
 # AGENTS.md alone. A change to other documentation cannot move its result, so the run leaves the

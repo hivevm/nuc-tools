@@ -6,7 +6,7 @@
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-declared-for-gate
 #
-# The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
+# The local cases run the harness as nuc gate runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
 # no ASCII among them, committed or not, on a branch or on a main ahead of origin/main, leaves the
 # comparison out, names why, and passes; under CI, with PARITY_ALWAYS, with an option, on main at
@@ -198,7 +198,7 @@ else
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
 fi
 
-# --- cases: the run of scripts/check-all.sh on a change that is documentation alone ---------
+# --- cases: the run of nuc gate on a change that is documentation alone ---------------------
 
 # local_repo <name> — a repository whose main holds docs/a.md, src/lib.rs, and README.md, on a
 # branch 'work' off main, printed as its path.
@@ -212,7 +212,7 @@ local_repo() {
   git -C "$dir" switch -q -c work
   echo "$dir"
 }
-# local_run <dir> [args...] — the harness on the repository, as scripts/check-all.sh runs it
+# local_run <dir> [args...] — the harness on the repository, as nuc gate runs it
 # outside CI, with the assignments of WITH, such as CI=true, in its environment.
 # shellcheck disable=SC2086,SC2317,SC2329 # WITH holds one assignment per word; run through check
 local_run() { local dir="$1"; shift; env -u CI -u PARITY_ALWAYS ${WITH:-} bash "$HARNESS" --root "$dir" "$@"; }

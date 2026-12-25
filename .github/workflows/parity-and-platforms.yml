@@ -2,15 +2,14 @@ name: Parity and platforms
 
 # The two kinds of work that do not fit the one job of checks.yml, each check run a required check
 # of its own in CONTRIBUTING.md: the parity harness, whose comparisons take hours on one runner and
-# so run in shards, and the build on Linux arm64 and Windows, where scripts/check-all.sh does not
-# run, since the template's scripts are not written for Windows. macOS, the last platform of Q-4,
+# so run in shards, and the build on Linux arm64 and Windows, where nuc gate does not run, since
+# the checks it runs are bash, not written for Windows. macOS, the last platform of Q-4,
 # runs in the build of a release and of its test instead
 # (OPS-toolchain-checks-declared-for-gate §7).
 #
-# Each job runs its script itself, which the rule github/check-lists of
-# scripts/host/github/check-github.sh forbids a job of a gate: scripts/check-all.sh names this
-# workflow on a '# Not a gate:' line, by which the rule holds each script it runs to a line of the
-# runner. The jobs gate all the same. Nothing compares the required checks of this workflow with its
+# Each job runs its script itself, which the rule github/check-lists forbids a job of a gate:
+# not_gates of nuc.toml names this workflow, so the rule does not read it. The jobs gate all the
+# same. Nothing compares the required checks of this workflow with its
 # jobs, so whoever changes a matrix here changes CONTRIBUTING.md and the ruleset on main with it.
 
 on:

@@ -24,8 +24,8 @@
 #   - any line of a step that names a script counts, its name included.
 # A flow mapping, a job that calls a reusable workflow, a job-level 'if:', and a script that runs
 # another through bash, not by sourcing it, are not read. A script is known to source the floor by
-# a line that is no comment and starts with 'source' or '.', as the rule shell/bash-floor of
-# scripts/check-shell.sh holds it by running the script.
+# a line that is no comment and starts with 'source' or '.', as the rule shell/bash-floor of the
+# template's scripts/check-shell.sh up to v0.14.5 held it by running the script.
 #
 # Pure bash + coreutils/grep/awk. Usage:
 #     .github/scripts/check-macos-floor.sh [--root <dir>]

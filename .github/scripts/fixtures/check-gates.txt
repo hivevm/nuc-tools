@@ -1,5 +1,5 @@
-# Cases of the comparison scripts/host/github/check-gates.sh makes between the Feature nuc the Dev
-# Container locks and the minimum of nuc.toml, read by scripts/host/github/test-check-gates.sh. The
+# Cases of the comparison .github/scripts/check-gates.sh makes between the Feature nuc the Dev
+# Container locks and the minimum of nuc.toml, read by .github/scripts/test-check-gates.sh. The
 # other cases of the check stand in its self-test.
 #
 # One case per line, four fields separated by ' | ':

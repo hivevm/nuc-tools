@@ -299,7 +299,7 @@ warning, as in `[shim/pre-commit:absent]`, and leave the checks to CI on the pul
 ([NUC-hooks-run-nuc §7](docs/adr/NUC-hooks-run-nuc.md)). A newer release
 replaces the hooks and the blob list from its `shims/` in one change, and the `minimum` with them,
 together with the Feature's entry in `.devcontainer/devcontainer-lock.json`, as rule 7 of
-`scripts/host/github/check-gates.sh` holds; so a `minimum` rises only once the Feature of that
+`.github/scripts/check-gates.sh` holds; so a `minimum` rises only once the Feature of that
 `nuc` is published.
 
 `merge.ff false` makes every merge a merge commit, so that any merge on `main` is a merge commit
