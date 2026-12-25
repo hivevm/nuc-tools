@@ -1,6 +1,6 @@
 # SEC-workflows-hold-no-secret: The workflows use no stored secret, only `GITHUB_TOKEN` and OIDC with permissions set per job, held by a check that `nuc gate` runs
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** every workflow under `.github/workflows/`, its `permissions`, and every reference to `secrets.` in them

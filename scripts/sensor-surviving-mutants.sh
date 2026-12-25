@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sensor: surviving mutants (DEV-review-reads-surviving-mutants).
+# Sensor: surviving mutants (DEV-review-reads-mutants-outside-gate).
 #
 # Names each mutant of the lines a change adds under src/ that survives the tests, as
 # cargo-mutants names it, and counts them. It reports and never fails on what it names: some
@@ -50,7 +50,7 @@ base="$CHANGE_BASE"
 change="$(git rev-parse --short "$base")..working tree"
 
 if ! cargo mutants --version >/dev/null 2>&1; then
-  echo "$name: cargo-mutants is not installed, so no mutant is decided — on Linux, install it with .devcontainer/install-cargo-mutants.sh <dir>; elsewhere, with 'cargo install --locked' at the version its '--version' prints (DEV-review-reads-surviving-mutants)." >&2
+  echo "$name: cargo-mutants is not installed, so no mutant is decided — on Linux, install it with .devcontainer/install-cargo-mutants.sh <dir>; elsewhere, with 'cargo install --locked' at the version its '--version' prints (DEV-review-reads-mutants-outside-gate)." >&2
   exit 2
 fi
 
@@ -96,7 +96,7 @@ fi
 
 # scripts/host/github/check-gates.sh refuses a path written under the build directory, and
 # does not see this one, which is joined from a variable. The rule it holds is that no gate
-# runs a build of the working tree (SEC-gates-switch-per-check §5). This sensor is no gate, and it
+# runs a build of the working tree (SEC-gates-run-a-released-nuc §5). This sensor is no gate, and it
 # runs nothing from there itself. cargo-mutants builds its copies there and runs their tests, for a
 # report that passes or refuses no change.
 build="$ROOT/target"

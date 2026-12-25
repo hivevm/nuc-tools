@@ -420,7 +420,7 @@ golden path and the test pattern an agent copies from are named here.
   binary carries, holds the list of v0.15.0, the first release without `scripts/`; its unit tests
   in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit the parity
   corpus pins ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md),
-  [TEST-parity-tag-merges-hand-off](adr/TEST-parity-tag-merges-hand-off.md)).
+  [TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)).
   The lists are a constant
   of the core, and no variable or option hands the gate one, since a caller could then choose what
   the gate runs. The kind
@@ -509,12 +509,12 @@ golden path and the test pattern an agent copies from are named here.
   `nuc` that carries the list (`LAST_RUNNER_LOCK`). `gate_without_scripts` runs
   `nuc gate` on that variant with git alone on the `PATH`, against the runner on the pin, label by
   label, `Script modes` with the runner's `Shell lint` line (`GATE_CUT_FROM`)
-  ([TEST-parity-tag-merges-hand-off](adr/TEST-parity-tag-merges-hand-off.md)). A variant
+  ([TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)). A variant
   edits, deletes, or writes paths inside a copy of the
   tree, one per row in their order, and edits no path under its `.git`. It may create the branch
   `main` at the copy's `HEAD`, so that its other edits are a change against the merge base with
   `main`
-  ([TEST-parity-tag-merges-hand-off](adr/TEST-parity-tag-merges-hand-off.md)). Across the
+  ([TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)). Across the
   template's trees of the corpus it holds to `tests/parity/releases.tsv` each rule's bash function,
   or each of several its row names, and each sensor's script together with the libraries it sources;
   a change to a helper no row names shows in no row. Then
@@ -602,7 +602,7 @@ golden path and the test pattern an agent copies from are named here.
   reference shims of the release that `.githooks/nuc.blobs` pins, and the template's
   `scripts/check-hooks.sh` fails on a hook that differs from its blob. The hooks run a released
   `nuc`, never the one being built
-  ([SEC-gates-switch-per-check](adr/SEC-gates-switch-per-check.md)), and without one they only
+  ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and without one they only
   guard `main`. They run `nuc gate`, which runs a check of the list in-process where
   `nuc.toml` turns on every rule its table names, and a sensor and the fixups check where
   `nuc sense` and `nuc check` place the tree, each only where the script and the libraries it
@@ -613,7 +613,7 @@ golden path and the test pattern an agent copies from are named here.
   `devcontainer/git-settings:split`, so its blob differs. After the
   list it runs the check `nuc.toml` declares, `Rust formatting`, whose
   step stands in the job `checks` of `checks.yml`
-  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)). CI runs
+  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md)). CI runs
   `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs
   it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
   under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
@@ -653,12 +653,13 @@ golden path and the test pattern an agent copies from are named here.
 
   Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
-  of them ([OPS-coverage-names-unrun-lines](adr/OPS-coverage-names-unrun-lines.md)). The Dev
+  of them ([OPS-unrun-lines-as-declared-check](adr/OPS-unrun-lines-as-declared-check.md)). The Dev
   Container and the job `checks` install the cargo-llvm-cov it runs by
   `.devcontainer/install-cargo-llvm-cov.sh`, which pins it by checksum.
   `scripts/sensor-surviving-mutants.sh` runs cargo-mutants over the same change and names each
   mutant that survives the tests
-  ([DEV-review-reads-surviving-mutants](adr/DEV-review-reads-surviving-mutants.md)). It costs a run
+  ([DEV-review-reads-mutants-outside-gate](adr/DEV-review-reads-mutants-outside-gate.md)).
+  It costs a run
   of the tests per mutant, so the `review` skill names it as a step, and no gate runs it. Its
   copies, build, and output stand under `target/mutants/`. The Dev Container alone installs its
   tool, by `.devcontainer/install-cargo-mutants.sh`.
@@ -683,11 +684,12 @@ golden path and the test pattern an agent copies from are named here.
   `tests/support/`, whose `Fixture::new` turns `core.autocrlf`, background maintenance, and the
   file-system monitor off in the repository's own configuration, `nuc` run on it as a process under
   a cleared environment whose `HOME` is an empty directory of the test process's own
-  ([TEST-fixtures-with-own-home](adr/TEST-fixtures-with-own-home.md)), and its exit code and output
+  ([TEST-fixtures-keep-own-home](adr/TEST-fixtures-keep-own-home.md)), and its exit code and output
   asserted. Of the parent's variables it passes `PATH` and `SystemRoot`, and in a build with
   `cfg(coverage)` `LLVM_PROFILE_FILE` as well, so that the `nuc` a test runs writes its profile
   where cargo-llvm-cov reads it, not into the fixture
-  ([OPS-coverage-names-unrun-lines](adr/OPS-coverage-names-unrun-lines.md)); an ADR identifier, a
+  ([OPS-unrun-lines-as-declared-check](adr/OPS-unrun-lines-as-declared-check.md));
+  an ADR identifier, a
   marker, or a section reference a test writes but does not mean
   comes from `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
   that reads this repository's own tree takes its root from `tests/support/sources.rs`, which fails
@@ -719,7 +721,8 @@ golden path and the test pattern an agent copies from are named here.
   superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)); it reads
+  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md));
+  it reads
   the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

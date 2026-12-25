@@ -1,6 +1,6 @@
 # OPS-unrun-lines-as-declared-check: A sensor that `nuc.toml` declares as a check names the lines of `src/` a change adds that no test runs, over cargo-llvm-cov pinned in the Dev Container
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor of the lines no test runs under `scripts/` and its self-test, their tables `[[check]]` in `nuc.toml` and their run in the job `checks` of `checks.yml`, the installer of cargo-llvm-cov under `.devcontainer/` and its line in `devcontainer.json`, the `check-cfg` of `cfg(coverage)` in `Cargo.toml`, and the cleared environment of the test fixtures in `tests/support/`

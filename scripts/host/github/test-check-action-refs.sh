@@ -5,7 +5,7 @@
 # any directory, and refuses an argument it does not read. The forms themselves are the cases of
 # the sensor's self-test, test-sensor-action-refs.sh.
 #
-# Verifies: SEC-actions-pinned-by-sha
+# Verifies: SEC-action-shas-checked-by-nuc
 # Inputs: scripts/host/github/check-action-refs.sh scripts/host/github/sensor-action-refs.sh scripts/lib/
 #
 # Usage:

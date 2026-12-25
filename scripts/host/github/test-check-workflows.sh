@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Self-test of scripts/host/github/check-workflows.sh. Verifies: SEC-no-stored-secrets
+# Self-test of scripts/host/github/check-workflows.sh. Verifies: SEC-workflows-hold-no-secret
 #
 # Each case builds a fixture under a temporary directory — one workflow whose two jobs each set
 # their permissions and use only secrets.GITHUB_TOKEN — runs the check against it, and asserts the

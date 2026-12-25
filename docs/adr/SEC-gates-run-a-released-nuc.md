@@ -1,6 +1,6 @@
 # SEC-gates-run-a-released-nuc: This repository's gates never run the `nuc` being built: the hooks and CI run `nuc gate` of a released `nuc`, which CI installs from checksums committed here, and it runs the template's checks in-process and the project's own as the checks `nuc.toml` declares
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** the `[[check]]` tables of `nuc.toml`, the hooks under `.githooks/`, the jobs of `.github/workflows/checks.yml` and `.github/workflows/parity-and-platforms.yml`, the checksums and the version under `release/gate/`, `release/install-nuc.sh` as a gate runs it, `.devcontainer/devcontainer.json` and `.devcontainer/devcontainer-lock.json` where they install `nuc`, the `minimum` of `nuc.toml`, the checks `nuc gate` runs in-process, and every place they name the tool that runs a check

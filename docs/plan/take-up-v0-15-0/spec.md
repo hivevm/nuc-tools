@@ -113,10 +113,9 @@ and moves the rest by hand.
 - Binding: NUC-releases-are-semver-tags §6, NUC-base-is-fixed, NUC-host-is-an-adapter,
   NUC-checks-are-bash, API-toml-names-no-gate-workflows, SEC-bash-defaults-keep-the-step,
   SEC-gate-judges-in-ci.
-- Before the implementation, one successor is proposed for each own ADR whose decision names the
-  runner or a path that moves: SEC-gates-switch-per-check, OPS-macos-tests-before-a-release,
-  OPS-coverage-names-unrun-lines, DEV-review-reads-surviving-mutants,
-  OPS-dev-container-carries-and-reaches, OPS-crates-pass-deny-and-audit, and
-  SEC-actions-pinned-by-sha. The first ticket checks that list against the tree.
+- Before the implementation, a successor replaces each own ADR whose decision names the runner, a
+  template script, or a path that moves. The first ticket found nine, and the maintainer accepted
+  them on 2026-12-25; the commit that accepts them carries their map. OPS-crates-pass-deny-and-audit
+  needs none, since the script it names is the project's own and stays.
 - The ADRs that decide what nuc does in a derived project, such as API-gate-runs-runner-lists,
   name the runner of such a project and stay.

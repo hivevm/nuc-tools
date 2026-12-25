@@ -11,9 +11,10 @@ nuc 0.14.0, each with the step it concerns.
 
 Two more findings of ticket 01 go to the backlog, each an entry of its own:
 
-- the sentence of SEC-gate-judges-in-ci §7 on this repository's CI. It says that clause 1 of
-  SEC-gates-switch-per-check keeps the bash runner there, which the take-up ends. The maintainer
-  decided on 2026-12-25 that it gets no successor, and that a later normalization restates it;
+- the sentence of SEC-gate-judges-in-ci §7 on this repository's CI. It says that clause 1 of the ADR
+  SEC-gates-run-a-released-nuc superseded keeps the bash runner there, which the take-up ends. The
+  maintainer decided on 2026-12-25 that it gets no successor, and that a later normalization
+  restates it;
 - `nuc gate` shows a declared check never as a sensor, so the sensor of unrun lines reports as a
   check. That one is for nuc 0.14.0.
 

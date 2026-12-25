@@ -19,7 +19,7 @@ use support::{CONFIG, Fixture, README, snapshot, stderr, stdout};
 
 /// `nuc check` in the fixture, with the parent's environment and the decoy variables set, as an
 /// inherited environment would carry them, and the tests' `HOME` over the parent's
-/// (TEST-fixtures-with-own-home).
+/// (TEST-fixtures-keep-own-home).
 fn check_with_decoy(fixture: &Fixture, decoy: &Fixture) -> Output {
     let git_dir = decoy.root().join(".git");
     support::nuc_with_parent_env()

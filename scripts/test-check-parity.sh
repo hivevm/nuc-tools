@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-tag-merges-hand-off TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-runs-as-declared-check TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-runner-lists OPS-macos-tests-before-a-release
+# Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-declared-for-gate
 #
 # The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -34,7 +34,7 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-tag-merges-hand-off). The variant cases fail a variant that
+# without the entry (TEST-parity-runs-as-declared-check). The variant cases fail a variant that
 # does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
@@ -284,7 +284,7 @@ git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/de
 echo again >> "$d/docs/a.md"
 check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
 
-# --- cases: the stamp of the last full comparison that passed (OPS-macos-tests-before-a-release) -
+# --- cases: the stamp of the last full comparison that passed (OPS-toolchain-checks-declared-for-gate) -
 
 # stamp <dir> — the stamp of the repository's inputs as they stand, as a run that passed writes it.
 stamp() { mkdir -p "$1/.scratch" && local_run "$1" --inputs > "$1/.scratch/parity.stamp"; }
@@ -1534,7 +1534,7 @@ expect fail "a pin without a tree of the template in the corpus" "no tree of the
 # The last runner of a release without scripts/: the corpus pins it with the key 'last-runner',
 # the harness names that release in the copy's README before any comparison, and reads the pins of
 # the tables at that commit, in place of the release's tag, which does not exist
-# (TEST-parity-tag-merges-hand-off, TEST-tables-copied-from-last-runner).
+# (TEST-parity-runs-as-declared-check, TEST-tables-copied-from-last-runner).
 # last_runner <file> <release> <name>... — the corpus of the names, each entry the last runner of
 # the release.
 last_runner() {
@@ -1594,7 +1594,7 @@ expect fail "a second entry with 'last-runner' of the same release is named" \
 # The tag of a release without scripts/, once it exists: its commit merges the last runner, its
 # first parent, and a hand-off, whose one parent is the release commit, whose one parent is the
 # last runner; the tree of all three is the last runner's without scripts/, the README naming the
-# release; a release without its tag yet passes (TEST-parity-tag-merges-hand-off).
+# release; a release without its tag yet passes (TEST-parity-runs-as-declared-check).
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
 # kind: 'good', 'single' (the release commit tagged, not the merge), 'bare' (a merge of the
 # release commit, without its hand-off), 'orphan' (a first parent other than the last runner),
@@ -1725,7 +1725,7 @@ expect fail "a tag whose Dev Container lock moves a Feature the release does not
   "it differs at: .devcontainer/devcontainer-lock.json" run "$last" "$(named_nuc)"
 git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
 # The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
-# compared with the runner on the tree, label by label (TEST-parity-tag-merges-hand-off).
+# compared with the runner on the tree, label by label (TEST-parity-runs-as-declared-check).
 check "the variant without scripts/ names the entries nuc gate agrees on" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'without scripts/ — nuc gate agrees with the runner on each of its 1 entries' > /dev/null"
 printf 'FAILED:\n  - Docs\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
@@ -2841,7 +2841,7 @@ hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
 # compares it, which would fail on its tree without check-docs.sh
-# (TEST-parity-tag-merges-hand-off).
+# (TEST-parity-runs-as-declared-check).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))

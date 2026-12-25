@@ -33,7 +33,7 @@ leave out the template's files of the new release.
 - Touches: `scripts/`, `scripts/fixtures/`, `nuc.toml`, `scripts/template.blobs`,
   `scripts/lib/template-blobs.sh`, `.devcontainer/devcontainer.json`, `shims/`
 - The diff of the four scripts between template v0.14.5 and this tree's main before the take-up.
-- OPS-dev-container-carries-and-reaches, or its successor, for the git settings.
+- OPS-dev-container-pins-and-reaches, for the git settings.
 - The golden path: a small own check with its table and self-test, such as the compose check.
 
 ## Blocked by

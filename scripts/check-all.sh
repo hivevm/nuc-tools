@@ -370,7 +370,7 @@ run "Rule load sensor" scripts/sensor-rule-load.sh
 # On instruction: scripts/sensor-red-commits.sh
 run "Red commits sensor self-test" scripts/test-sensor-red-commits.sh
 # The surviving mutants sensor runs the tests once per mutant of the change, as a step the review
-# skill names (DEV-review-reads-surviving-mutants); its self-test runs here.
+# skill names (DEV-review-reads-mutants-outside-gate); its self-test runs here.
 # On instruction: scripts/sensor-surviving-mutants.sh
 run "Surviving mutants sensor self-test" scripts/test-sensor-surviving-mutants.sh
 run "Check runner self-test" scripts/test-check-all.sh
@@ -392,7 +392,7 @@ run "Parity harness self-test" scripts/test-check-parity.sh
 # Not a gate: .github/workflows/parity-and-platforms.yml
 run "Parity" scripts/check-parity.sh
 # The benchmark of Q-5, tests/bench/hook-latency.sh, runs in benchmark.yml on a schedule, where
-# the timing of a runner gates no push (OPS-macos-tests-before-a-release); its self-test, which
+# the timing of a runner gates no push (OPS-toolchain-checks-declared-for-gate); its self-test, which
 # no timing decides, runs here.
 # Not a gate: .github/workflows/benchmark.yml
 run "Hook latency benchmark self-test" scripts/test-bench-hook-latency.sh

@@ -1,6 +1,6 @@
 # SEC-action-shas-checked-by-nuc: The workflows reference every action by full commit SHA with a version comment, kept current by Dependabot and held by `nuc sense action-refs --require sha`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, and the run of `nuc sense action-refs --require sha` by `.github/scripts/check-action-refs.sh`, which `nuc.toml` declares as a check

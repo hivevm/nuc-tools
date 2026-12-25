@@ -3,7 +3,7 @@
 # The decided form of the action references, a commit SHA with its version comment, as a check:
 # scripts/host/github/sensor-action-refs.sh beside it, with '--require sha'. The sensor's own line
 # in scripts/check-all.sh reports and fails nothing; this one fails on another form.
-# Verifies: SEC-actions-pinned-by-sha
+# Verifies: SEC-action-shas-checked-by-nuc
 #
 # scripts/check-all.sh finds it by its name. Usage:
 #     scripts/host/github/check-action-refs.sh [--root <dir>]

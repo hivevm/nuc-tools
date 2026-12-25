@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/host/github/check-gates.sh.
-# Verifies: SEC-gates-switch-per-check
+# Verifies: SEC-gates-run-a-released-nuc
 #
 # Each case builds a fixture under a temporary directory — a check-all.sh, a hook, and a
 # checks.yml that run the bash checks and scripts/check-build.sh — runs the check against it, and
@@ -176,7 +176,7 @@ printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n' > "$d/sc
 printf '#!/usr/bin/env bash\n"$ROOT/target/debug/nuc" check\n' > "$d/scripts/check-parity.sh"
 expect pass "the two tests of the build run the build" "$d"
 
-# The hooks on a released nuc (SEC-gates-switch-per-check §2, §3).
+# The hooks on a released nuc (SEC-gates-run-a-released-nuc §2, §3).
 zero="$(printf '0%.0s' {1..40})"
 d="$(gates pinned-hook)"
 echo 'nuc hook pre-push "$@"' >> "$d/.githooks/pre-push"

@@ -1,7 +1,7 @@
 # SEC-actions-pinned-by-sha: The workflows reference every action by full commit SHA with a version comment, kept current by Dependabot
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-10-31
+- **Status:** ⚪ superseded by SEC-action-shas-checked-by-nuc
+- **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, and the run of `scripts/host/github/sensor-action-refs.sh` by `scripts/host/github/check-action-refs.sh`, which `scripts/check-all.sh` runs
 

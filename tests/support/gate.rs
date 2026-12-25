@@ -236,7 +236,7 @@ pub const RUNNER_FILES: [(&str, &str, &str); 4] = [
 
 /// The last runner of the template, in the form of [`RUNNER_FILES`]: the one of its `main` at the
 /// commit the parity corpus pins for v0.15.0, the first release without `scripts/`. The list
-/// `nuc gate` carries for that release is cut from it (TEST-parity-tag-merges-hand-off).
+/// `nuc gate` carries for that release is cut from it (TEST-parity-runs-as-declared-check).
 pub const LAST_RUNNER: (&str, &str, &str) = (
     "check-all.v0-15-0",
     "scripts/check-all.sh",

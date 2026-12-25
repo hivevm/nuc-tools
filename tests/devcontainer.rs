@@ -1,4 +1,4 @@
-//! The test of the Dev Container's definition. Verifies: OPS-dev-container-carries-and-reaches
+//! The test of the Dev Container's definition. Verifies: OPS-dev-container-pins-and-reaches
 //!
 //! `.devcontainer/devcontainer.json` names the template's Debian base image and the Rust Feature,
 //! and neither Compose nor a Feature that brings a container engine (clauses 1 and 4). Each

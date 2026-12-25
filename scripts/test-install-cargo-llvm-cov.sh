@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-cargo-llvm-cov.sh, the one cargo-llvm-cov of the Dev Container
-# and of the job checks of CI. Verifies: OPS-coverage-names-unrun-lines
+# and of the job checks of CI. Verifies: OPS-unrun-lines-as-declared-check
 #
 # Each case serves a fake release archive from a directory under $work through
 # CARGO_LLVM_COV_BASE_URL, and puts a stand-in of rustup first on PATH, so no case reaches the

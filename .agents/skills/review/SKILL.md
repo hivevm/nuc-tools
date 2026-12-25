@@ -40,7 +40,7 @@ The reviewer runs in a context that did not write the change and is handed only:
   [`scripts/sensor-surviving-mutants.sh`](../../../scripts/sensor-surviving-mutants.sh) on the
   change, which names each mutant of the lines it adds under `src/` that the tests let pass. The
   implementer runs it before the hand-off, since `check-all.sh` does not
-  ([DEV-review-reads-surviving-mutants](../../../docs/adr/DEV-review-reads-surviving-mutants.md));
+  ([DEV-review-reads-mutants-outside-gate](../../../docs/adr/DEV-review-reads-mutants-outside-gate.md));
 - the report of [`scripts/sensor-plain-rules.sh`](../../../scripts/sensor-plain-rules.sh) on the
   change's commits, run by itself: `check-all.sh` passes a long sentence outside a proposed
   project ADR, and its report stands among a long output;

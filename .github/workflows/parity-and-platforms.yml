@@ -4,7 +4,7 @@ name: Parity and platforms
 # of its own in CONTRIBUTING.md: the parity harness, whose comparisons take hours on one runner and
 # so run in shards, and the build on Linux arm64 and Windows, where scripts/check-all.sh does not
 # run, since the template's scripts are not written for Windows. macOS, the last platform of Q-4,
-# runs in the build of a release and of its test instead (OPS-macos-tests-before-a-release §7).
+# runs in the build of a release and of its test instead (OPS-toolchain-checks-declared-for-gate §7).
 #
 # Each job runs its script itself, which the rule github/check-lists of
 # scripts/host/github/check-github.sh forbids a job of a gate: scripts/check-all.sh names this
@@ -27,7 +27,7 @@ on:
   schedule:
     - cron: "17 5 * * 1"
 
-# Each job names the permissions it needs; the workflow grants none (SEC-no-stored-secrets).
+# Each job names the permissions it needs; the workflow grants none (SEC-workflows-hold-no-secret).
 permissions: {}
 
 # Cancel a pull request's superseded runs: a new push makes the previous run's verdict irrelevant,
@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   # The build of scripts/check-build.sh on Linux arm64 and Windows, one required check run per
-  # entry of the matrix (OPS-macos-tests-before-a-release §6); fail-fast is off so that one red
+  # entry of the matrix (OPS-toolchain-checks-declared-for-gate §6); fail-fast is off so that one red
   # platform does not hide another. The runner images ship rustup, which installs the toolchain
   # rust-toolchain.toml pins; on Windows the script runs in the Git Bash the image ships.
   portability:
@@ -65,7 +65,7 @@ jobs:
         shell: bash
         run: bash scripts/check-build.sh
 
-  # The parity harness (TEST-parity-tag-merges-hand-off, Q-2): the bash checks of each
+  # The parity harness (TEST-parity-runs-as-declared-check, Q-2): the bash checks of each
   # repository of
   # the corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds
   # nuc with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the

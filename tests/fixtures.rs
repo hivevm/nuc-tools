@@ -1,5 +1,5 @@
 //! The fixture helpers under an inherited decoy and an inherited `HOME`.
-//! Verifies: TEST-fixtures-with-own-home
+//! Verifies: TEST-fixtures-keep-own-home
 //!
 //! The test runs itself again as a child process with `GIT_DIR`, `GIT_WORK_TREE`, and
 //! `GIT_CONFIG_PARAMETERS` set to a decoy repository, and the child builds a fixture through the
@@ -9,7 +9,7 @@
 //! system's configuration sets, and whatever line endings the parent's global configuration asks
 //! for, which reaches no fixture. Built without coverage, the cleared environment passes `PATH` and
 //! `SystemRoot` from the parent and nothing else, `LLVM_PROFILE_FILE` included.
-//! Verifies: OPS-coverage-names-unrun-lines
+//! Verifies: OPS-unrun-lines-as-declared-check
 
 mod support;
 

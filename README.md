@@ -53,7 +53,7 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 - **Lint:** `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings`
 - **Run:** `cargo run --locked -- <command>`, such as `cargo run --locked -- check`; for
   development only, since the gates never run the build
-  ([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md))
+  ([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md))
 
 [`scripts/check-build.sh`](scripts/check-build.sh) runs the lint, the build, and the tests;
 [`scripts/check-deps.sh`](scripts/check-deps.sh) audits the dependencies.

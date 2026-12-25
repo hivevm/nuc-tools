@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Parity harness (TEST-parity-tag-merges-hand-off). Verifies: Q-1 Q-2
+# Parity harness (TEST-parity-runs-as-declared-check). Verifies: Q-1 Q-2
 #
 # Runs the bash checks a repository of the corpus carries and nuc on the same tree, and fails on
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
@@ -11,7 +11,7 @@
 # alone run: an entry with the key at another release fails, and so does a second one. An entry
 # with the key 'last-runner' pins the template's commit whose runner a release without scripts/
 # is cut from: its copy's README names that release before any comparison, and the pins of that
-# release are read at the commit (TEST-parity-tag-merges-hand-off); a second entry of the same
+# release are read at the commit (TEST-parity-runs-as-declared-check); a second entry of the same
 # release fails. Once the template has the release's tag, the harness fails unless the tag's commit
 # merges the pin, its first parent, and a hand-off whose one parent is the release commit, whose one
 # parent is the pin. The three trees are the variant without scripts/ of the pin: each file the
@@ -146,7 +146,7 @@
 # The tree of the corpus runs its own bash scripts: the corpus is pinned by commit, and a pull
 # request that moves a pin is reviewed like code. nuc is built from the working tree by
 # 'cargo build --locked'; the harness is a test of the build, as scripts/check-build.sh is
-# (SEC-gates-switch-per-check).
+# (SEC-gates-run-a-released-nuc).
 #
 # Run as scripts/check-all.sh runs it, with no option but --root, and outside CI, the harness
 # leaves the comparison out where the change against the merge base with main is documentation
@@ -472,7 +472,7 @@ release_of() {
 
 # name_release <README> <release> — the README's first 'Template release' line, its release the
 # one given, as the copy of a last runner's tree names the release it serves
-# (TEST-parity-tag-merges-hand-off); 1 where it has none that release_of reads.
+# (TEST-parity-runs-as-declared-check); 1 where it has none that release_of reads.
 name_release() {
   local old
   old="$(release_of "$1")"
@@ -486,7 +486,7 @@ name_release() {
 
 # drop_layout_entry <file> — the file without the entry of scripts/ in a Project Layout: its line
 # 'scripts/ … # …' and the comment lines that continue it, which the release commit of a release
-# without scripts/ drops with the directory (TEST-parity-tag-merges-hand-off).
+# without scripts/ drops with the directory (TEST-parity-runs-as-declared-check).
 drop_layout_entry() {
   awk 'dropping && /^[[:space:]]+#/ { next } { dropping = 0 } /^scripts\/[[:space:]]+#/ { dropping = 1; next } { print }' \
     "$1" > "$1.dropped" && mv "$1.dropped" "$1"
@@ -620,7 +620,7 @@ docs_only() {
 }
 
 # parity_inputs — the inputs of the comparison as its stamp names them, on the standard output
-# (OPS-macos-tests-before-a-release §11): the versions of bash and git, and a hash of each file the
+# (OPS-toolchain-checks-declared-for-gate §11): the versions of bash and git, and a hash of each file the
 # comparison reads from this repository by its blob, tracked or untracked and not ignored. A file is
 # read unless docs_only would let it pass, and nothing under .scratch/ is. A tracked file gone from
 # the working tree counts by the word 'gone', a directory, such as a submodule, by the word 'dir'.
@@ -679,7 +679,7 @@ if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; th
   exit 0
 fi
 # The stamp of the last full comparison that passed outside CI
-# (OPS-macos-tests-before-a-release §11). A run without options outside CI whose inputs equal it
+# (OPS-toolchain-checks-declared-for-gate §11). A run without options outside CI whose inputs equal it
 # leaves the comparison out, but with PARITY_ALWAYS. Every other such run removes it first, so
 # that one that fails or stops leaves none, and writes it anew where it passes and its inputs did
 # not move while it ran. A run with an option, a shard among them, or under CI neither reads nor
@@ -706,7 +706,7 @@ hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
 # The earliest template release a tree of the corpus may carry, and the release of the one entry
-# that carries the key 'hooks = true', below it (TEST-parity-tag-merges-hand-off).
+# that carries the key 'hooks = true', below it (TEST-parity-runs-as-declared-check).
 FLOOR=v0.14.2
 HOOKS_RELEASE=v0.11.1
 while (($#)); do
@@ -756,7 +756,7 @@ mapfile -t entries < <(awk '
 ' "$corpus" 2>/dev/null) || die "$corpus: unreadable"
 seen_names=() costs=() repositories=() hooks_entry=""
 # The release of each last runner the corpus pins, by its entry's name, and the commit it pins, by
-# the release (TEST-parity-tag-merges-hand-off).
+# the release (TEST-parity-runs-as-declared-check).
 declare -A last_runner_of=() last_runner_at=()
 for entry in "${entries[@]}"; do
   read -r name url commit cost hooked last extra <<< "$entry"
@@ -1156,7 +1156,7 @@ for entry in "${repositories[@]}"; do
   ready["$name"]=1
 done
 # The hooks' entry, the template at v0.11.1: no comparison but the hook scenarios runs on it, and
-# at another release it fails (TEST-parity-tag-merges-hand-off).
+# at another release it fails (TEST-parity-runs-as-declared-check).
 hooks_dirs=()
 if [[ -n "$hooks_entry" ]]; then
   read -r name url commit <<< "$hooks_entry"
@@ -1379,20 +1379,20 @@ fi
 
 # The files a release without scripts/ moves, '<release> <old path> <new path>' each: the variant
 # without scripts/ of its last runner has each at its new path
-# (TEST-parity-tag-merges-hand-off). PARITY_MOVES names others, for
+# (TEST-parity-runs-as-declared-check). PARITY_MOVES names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MOVES <<< "${PARITY_MOVES:-v0.15.0 scripts/budget.txt docs/budget.txt}"
 
 # The minimum nuc a release without scripts/ names in its nuc.toml, '<release> <minimum>' each:
 # the first release of nuc that carries its list. The variant of the tag's check names it
-# (TEST-parity-tag-merges-hand-off). PARITY_MINIMUM names others, for
+# (TEST-parity-runs-as-declared-check). PARITY_MINIMUM names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MINIMUM <<< "${PARITY_MINIMUM-v0.15.0 0.12.0}"
 
 # The Feature of nuc a release without scripts/ pins in its Dev Container lock, '<release>
 # <version> <digest>' each: the Feature of the first nuc that carries its list, as hivevm/features
 # published it. The variant of the tag's check names it in the entry of LOCK_ENTRY
-# (TEST-parity-tag-merges-hand-off). PARITY_LOCK names others, for scripts/test-check-parity.sh.
+# (TEST-parity-runs-as-declared-check). PARITY_LOCK names others, for scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_LOCK <<< "${PARITY_LOCK-v0.15.0 0.12.0 sha256:843237263e02687be8911e8ef846b934d3151a634156c4cf35982f74273bee16}"
 LOCK_FILE=.devcontainer/devcontainer-lock.json
 LOCK_ENTRY=ghcr.io/hivevm/features/nuc:0
@@ -1481,9 +1481,9 @@ without_scripts() {
 # release_tags — for each release whose last runner the corpus pins, its tag, once the template
 # has it: the tag's commit merges the pin, its first parent, and a hand-off, whose one parent is
 # the release commit, whose one parent is the pin. The tree of each of the three is the variant
-# without scripts/ of the pin, so the hand-off's diff is empty (TEST-parity-tag-merges-hand-off).
+# without scripts/ of the pin, so the hand-off's diff is empty (TEST-parity-runs-as-declared-check).
 # A release without its tag yet passes. The tag and the pin are read into the repository of the
-# copies of the tables in the cache (TEST-parity-tag-merges-hand-off).
+# copies of the tables in the cache (TEST-parity-runs-as-declared-check).
 release_tags() {
   local release pin tags="$cache/.tables" listed parents first second extra inner want got
   local commit tree name release_commit
@@ -1834,7 +1834,7 @@ if ((whole)); then
 fi
 
 # The variant without scripts/ of each last runner: nuc gate there against the runner on its tree,
-# label by label (TEST-parity-tag-merges-hand-off).
+# label by label (TEST-parity-runs-as-declared-check).
 if ((whole)); then
   for name in "${!last_runner_of[@]}"; do
     gate_without_scripts "$nuc" "$work" "$name" "$cache/$name" "${last_runner_of[$name]}" || failed=1
@@ -1842,7 +1842,7 @@ if ((whole)); then
 fi
 
 # The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
-# TEST-parity-tag-merges-hand-off).
+# TEST-parity-runs-as-declared-check).
 if ((hooks && whole)); then
   hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

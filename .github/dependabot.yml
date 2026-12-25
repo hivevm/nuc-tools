@@ -1,4 +1,4 @@
-# Keeps the dependencies current as pull requests (SEC-actions-pinned-by-sha): the
+# Keeps the dependencies current as pull requests (SEC-action-shas-checked-by-nuc): the
 # GitHub Actions under .github/workflows/, pinned by commit SHA, get a pull request that moves the
 # pin and its version comment; the crates of Cargo.lock get one that scripts/check-deps.sh audits.
 #

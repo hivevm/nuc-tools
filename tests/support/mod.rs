@@ -1,4 +1,4 @@
-//! The fixture repositories of the tests (TEST-fixtures-with-own-home): each a fresh directory of
+//! The fixture repositories of the tests (TEST-fixtures-keep-own-home): each a fresh directory of
 //! its own under the system's temporary directory, outside this repository, so that no git command
 //! of a test can reach it, built through the real git CLI. git and `nuc` run under a cleared
 //! environment with the allowlist the shell passes, `HOME` an empty directory of the test process's
@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(coverage))]
 const PASSED: &[&str] = &["PATH", "SystemRoot"];
 /// Built for coverage, also `LLVM_PROFILE_FILE`, so that the `nuc` a test runs writes its profile
-/// where cargo-llvm-cov reads it, not into the fixture (OPS-coverage-names-unrun-lines).
+/// where cargo-llvm-cov reads it, not into the fixture (OPS-unrun-lines-as-declared-check).
 #[cfg(coverage)]
 const PASSED: &[&str] = &["PATH", "SystemRoot", "LLVM_PROFILE_FILE"];
 

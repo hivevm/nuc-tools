@@ -13,7 +13,7 @@ name: Checks
 #
 # The git hooks hand their work to nuc, and the runner runs the self-test of the hooks, so the job
 # installs the released nuc first, by the checksums under release/gate/ and not by this repository's
-# Action (SEC-gates-switch-per-check §3). It installs the pinned ShellCheck and cargo-llvm-cov by
+# Action (SEC-gates-run-a-released-nuc §3). It installs the pinned ShellCheck and cargo-llvm-cov by
 # the scripts the Dev Container uses, and cargo-deny and cargo-audit. The runner image ships rustup,
 # which installs the toolchain rust-toolchain.toml pins on the first cargo call.
 #
@@ -48,7 +48,7 @@ on:
   schedule:
     - cron: "17 5 * * 1"
 
-# Each job names the permissions it needs; the workflow grants none (SEC-no-stored-secrets).
+# Each job names the permissions it needs; the workflow grants none (SEC-workflows-hold-no-secret).
 permissions: {}
 
 # Cancel a pull request's superseded runs: a new push makes the previous run's verdict irrelevant,
@@ -102,7 +102,7 @@ jobs:
       - name: Allow the network namespace of the test without network
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The check nuc.toml declares, run by its own words, as the rule checks/declared holds it;
-      # cargo reads the toolchain rust-toolchain.toml pins (OPS-macos-tests-before-a-release).
+      # cargo reads the toolchain rust-toolchain.toml pins (OPS-toolchain-checks-declared-for-gate).
       - name: Rust formatting
         run: cargo fmt --all --check
       # The checkout of a pull request is the merge of its head into the target, which the

@@ -1,7 +1,7 @@
 # The nuc the git hooks hand their work to (NUC-hooks-run-nuc §3): the minimum release, at least
 # the one the shims under .githooks/ come from, and every hook/ rule of it, none of which a
 # project removes. The rules of the table of nuc gate turn on the checks it runs in-process
-# (API-gate-runs-runner-lists §4, SEC-gates-switch-per-check §1),
+# (API-gate-runs-runner-lists §4, SEC-gates-run-a-released-nuc §1),
 # where the script is also the
 # template's by its blob. scripts/check-devcontainer.sh is not, since it adds the project's own
 # reason devcontainer/git-settings:split, so nuc gate runs it as bash. checks/declared holds each
@@ -58,7 +58,7 @@ rules = [
 
 # The format of the code, the example of a declared check: nuc gate runs it after the list of
 # scripts/check-all.sh, and the job checks of checks.yml runs it as its own step
-# (OPS-macos-tests-before-a-release).
+# (OPS-toolchain-checks-declared-for-gate).
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]

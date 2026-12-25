@@ -7,7 +7,7 @@
 # first on PATH. The stand-in records its arguments and the diff it was handed, and writes the
 # lists cargo-mutants writes; so no case builds, mutates, or tests a crate.
 #
-# Verifies: DEV-review-reads-surviving-mutants NUC-checks-are-bash
+# Verifies: DEV-review-reads-mutants-outside-gate NUC-checks-are-bash
 # Inputs: scripts/sensor-surviving-mutants.sh scripts/lib/ .agents/skills/review/SKILL.md
 #
 # Usage:

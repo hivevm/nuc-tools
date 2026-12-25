@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-cargo-mutants.sh, the one cargo-mutants of the Dev Container,
-# and of its entry in devcontainer.json. Verifies: DEV-review-reads-surviving-mutants
+# and of its entry in devcontainer.json. Verifies: DEV-review-reads-mutants-outside-gate
 #
 # Each case serves a fake release archive from a directory under $work through
 # CARGO_MUTANTS_BASE_URL, and puts stand-ins of uname and cargo first on PATH, so no case reaches

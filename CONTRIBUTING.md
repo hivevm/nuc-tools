@@ -300,7 +300,8 @@ whose `rules` turn on every `hook/` rule; a project removes none of them. The De
 `nuc` by its Feature. CI installs it by `release/install-nuc.sh` from the `SHA256SUMS` and
 `VERSION` committed under `release/gate/`, not by this repository's Action, whose SHA pin would
 move to a source commit
-([SEC-gates-switch-per-check](docs/adr/SEC-gates-switch-per-check.md)). Outside the Dev Container,
+([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md)).
+Outside the Dev Container,
 install a release from the [releases](https://github.com/hivevm/nuc-tools/releases), never a build
 of this tree. A hook runs the `nuc` that comes first on the `PATH`.
 With one too old, every hook that asks it refuses in a key, such as `[config/toml:old]`. Without
@@ -479,7 +480,8 @@ for the settings of its own host:
   `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
   and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-macos-tests-before-a-release](docs/adr/OPS-macos-tests-before-a-release.md)); requires
+  ([OPS-toolchain-checks-declared-for-gate](docs/adr/OPS-toolchain-checks-declared-for-gate.md));
+  requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
   proposed in parallel under one identifier, and blocks force pushes and branch deletion;
