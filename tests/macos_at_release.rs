@@ -4,7 +4,8 @@
 //! No pull request waits for a macOS runner: the matrix of the job `portability` of
 //! `.github/workflows/parity-and-platforms.yml` names none. The build job of the release workflow
 //! and of `.github/workflows/release-test.yml` runs `scripts/check-build.sh` in a step that only
-//! macOS runs, before the step that builds the binary, so a red macOS publishes nothing.
+//! macOS runs, before the step that builds the binary and without `continue-on-error:`. The job
+//! `publish` of the release workflow needs the build, so a red macOS publishes nothing.
 //!
 //! The workflows are read by lines, as the rule `checks/declared` reads them: a job is a key two
 //! columns in under `jobs:`, and a step runs from its `- ` to the next `- ` at its column.
@@ -66,13 +67,15 @@ fn steps<'a>(job: &[&'a str]) -> Vec<Vec<&'a str>> {
     steps
 }
 
-/// Where the step that tests on macOS stands among the steps of the build job, and where the step
-/// that builds the binary stands.
-fn places(name: &str) -> (Option<usize>, Option<usize>) {
+/// The step that tests on macOS in the build job, and where it and the step that builds the binary
+/// stand among the steps.
+fn places(name: &str) -> (Option<(usize, Vec<String>)>, Option<usize>) {
     let text = workflow(name);
     let steps = steps(&job(&text, "build"));
-    let macos = steps.iter().position(|step| {
-        step.contains(&ON_MACOS) && step.iter().any(|line| line.trim_end() == BUILD)
+    let macos = steps.iter().enumerate().find_map(|(at, step)| {
+        let tests = step.iter().any(|line| line.trim_end() == ON_MACOS)
+            && step.iter().any(|line| line.trim_end() == BUILD);
+        tests.then(|| (at, step.iter().map(|line| (*line).to_owned()).collect()))
     });
     let build = steps
         .iter()
@@ -84,13 +87,14 @@ fn places(name: &str) -> (Option<usize>, Option<usize>) {
 fn no_pull_request_waits_for_macos_and_each_release_build_tests_on_it_first() {
     let platforms = workflow("parity-and-platforms.yml");
     let portability = job(&platforms, "portability");
-    let os = portability
-        .iter()
-        .find(|line| line.trim_start().starts_with("os:"))
-        .expect("the job 'portability' has a matrix 'os'");
+    let named = portability.iter().find(|line| {
+        let text = line.trim_start();
+        !text.starts_with('#') && text.to_ascii_lowercase().contains("macos")
+    });
     assert!(
-        !os.to_ascii_lowercase().contains("macos"),
-        "the matrix of 'portability' names a macOS runner: {os}"
+        named.is_none(),
+        "the job 'portability' names a macOS runner: {}",
+        named.map_or("", |line| line.trim())
     );
     assert!(
         portability.iter().any(|line| line.trim() == BUILD),
@@ -98,7 +102,7 @@ fn no_pull_request_waits_for_macos_and_each_release_build_tests_on_it_first() {
     );
     for name in ["release.yml", "release-test.yml"] {
         let (macos, build) = places(name);
-        let macos = macos.unwrap_or_else(|| {
+        let (macos, step) = macos.unwrap_or_else(|| {
             panic!("the build job of {name} has no step '{ON_MACOS}' that runs '{BUILD}'")
         });
         let build = build.unwrap_or_else(|| panic!("the build job of {name} builds no binary"));
@@ -106,7 +110,20 @@ fn no_pull_request_waits_for_macos_and_each_release_build_tests_on_it_first() {
             macos < build,
             "the build job of {name} tests on macOS only after it builds the binary"
         );
+        assert!(
+            !step
+                .iter()
+                .any(|line| line.starts_with("continue-on-error:")),
+            "the macOS test of {name} goes on after it fails"
+        );
     }
+    let release = workflow("release.yml");
+    assert!(
+        job(&release, "publish")
+            .iter()
+            .any(|line| line.trim() == "needs: build"),
+        "the job 'publish' of release.yml does not wait for the build"
+    );
 }
 
 #[test]

@@ -43,8 +43,8 @@ none. Few entries that hold beat many that are skimmed; which go is
 - **A test's names hold on every file system of Q-4** — a test names no ref, tag, or path that a
   case-insensitive file system folds into another, as a tag `head` folds into `.git/HEAD`, nor one
   of no UTF-8, which APFS refuses, unless it keeps the name where git holds it as data, as in
-  `packed-refs`. The suite runs locally on Linux, which holds both, so only CI's macOS and Windows
-  jobs see such a name.
+  `packed-refs`. The suite runs locally on Linux, which holds both, so only CI's Windows job and
+  the macOS test in the build of a release and of its test see such a name.
 - **Prose names the constant, not its value** — a comment, a doc comment, the overview, or an ADR
   names the constant or the list that holds a figure the next change moves, such as the newest
   release `nuc` knows, the number of sensors, or the kinds of a table, or leaves the figure out.
