@@ -1,6 +1,6 @@
 # SEC-bash-defaults-keep-the-step: A `defaults:` that only sets the shell to `bash` keeps a step standing for its declared checks
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `checks/declared` and how it reads a `defaults:` of a workflow or of a job in `.github/workflows/checks.yml`, and the same reading in `nuc gate`
