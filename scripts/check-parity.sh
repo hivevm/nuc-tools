@@ -620,7 +620,7 @@ docs_only() {
 }
 
 # parity_inputs — the inputs of the comparison as its stamp names them, on the standard output
-# (OPS-parity-skips-a-stamped-tree §6): the versions of bash and git, and a hash of each file the
+# (OPS-macos-tests-before-a-release §11): the versions of bash and git, and a hash of each file the
 # comparison reads from this repository by its blob, tracked or untracked and not ignored. A file is
 # read unless docs_only would let it pass, and nothing under .scratch/ is. A tracked file gone from
 # the working tree counts by the word 'gone', a directory, such as a submodule, by the word 'dir'.
@@ -678,11 +678,12 @@ if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; th
   echo "Parity: skipped — the change is documentation the comparison does not read, $DOCS_ONLY path(s) under docs/ or *.md at the top, none under docs/adr/, docs/GLOSSARY.md, AGENTS.md, or README.md; CI runs it, and so does PARITY_ALWAYS=1 here"
   exit 0
 fi
-# The stamp of the last full comparison that passed outside CI (OPS-parity-skips-a-stamped-tree
-# §6). A run without options outside CI whose inputs equal it leaves the comparison out, but with
-# PARITY_ALWAYS. Every other such run removes it first, so that one that fails or stops leaves
-# none, and writes it anew where it passes and its inputs did not move while it ran. A run with an
-# option, a shard among them, or under CI neither reads nor writes it.
+# The stamp of the last full comparison that passed outside CI
+# (OPS-macos-tests-before-a-release §11). A run without options outside CI whose inputs equal it
+# leaves the comparison out, but with PARITY_ALWAYS. Every other such run removes it first, so
+# that one that fails or stops leaves none, and writes it anew where it passes and its inputs did
+# not move while it ran. A run with an option, a shard among them, or under CI neither reads nor
+# writes it.
 STAMP="$ROOT/.scratch/parity.stamp"
 stamping=0 inputs=""
 if (($# == 0)) && [[ -z "${CI:-}" ]]; then

@@ -1,6 +1,6 @@
 # OPS-macos-tests-before-a-release: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh`, CI's checks in the one job of `checks.yml`, the parity shards and the platforms Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release and of its test; outside CI, the parity line skips a stamped tree
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their lines in `scripts/check-all.sh`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `# Not a gate:` lines of `scripts/check-all.sh`, the parity line of `scripts/check-all.sh` where CI is set and outside it, the stamp of the last full comparison under `.scratch/`, the checks `nuc.toml` declares whose program is `cargo` and their steps in `.github/workflows/checks.yml`, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`

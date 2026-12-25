@@ -1,5 +1,5 @@
 //! The steps of this repository's declared checks that run cargo.
-//! Verifies: OPS-rust-through-the-runner
+//! Verifies: OPS-macos-tests-before-a-release
 //!
 //! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. Its step in
 //! `.github/workflows/checks.yml` stands in the job `checks`, which runs `scripts/check-all.sh` and

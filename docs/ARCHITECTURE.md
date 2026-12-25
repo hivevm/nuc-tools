@@ -613,7 +613,7 @@ golden path and the test pattern an agent copies from are named here.
   `devcontainer/git-settings:split`, so its blob differs. After the
   list it runs the check `nuc.toml` declares, `Rust formatting`, whose
   step stands in the job `checks` of `checks.yml`
-  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)). CI runs
+  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)). CI runs
   `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs
   it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
   under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
@@ -717,7 +717,7 @@ golden path and the test pattern an agent copies from are named here.
   superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)); it reads
+  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)); it reads
   the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

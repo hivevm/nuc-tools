@@ -479,7 +479,7 @@ for the settings of its own host:
   `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
   `portability (macos-latest)`, and `portability (windows-latest)`, which no check compares with
   its matrices
-  ([OPS-parity-skips-a-stamped-tree](docs/adr/OPS-parity-skips-a-stamped-tree.md)); requires
+  ([OPS-macos-tests-before-a-release](docs/adr/OPS-macos-tests-before-a-release.md)); requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
   proposed in parallel under one identifier, and blocks force pushes and branch deletion;

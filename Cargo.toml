@@ -18,7 +18,7 @@ path = "src/lib.rs"
 name = "nuc"
 path = "src/main.rs"
 
-# Maintainability sensors of the toolchain (OPS-rust-through-the-runner): clippy's size and
+# Maintainability sensors of the toolchain (OPS-macos-tests-before-a-release): clippy's size and
 # complexity lints are errors, and every warning, rustc's dead_code among them, fails under -D
 # warnings.
 [lints.clippy]

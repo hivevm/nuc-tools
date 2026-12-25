@@ -1,7 +1,7 @@
 # OPS-rust-through-the-runner: Rust stable pinned in `rust-toolchain.toml`, cargo's build, test, fmt, and clippy behind `scripts/check-build.sh` on every platform of Q-4, the dependency audit behind `scripts/check-deps.sh`, and a check `nuc.toml` declares free to run cargo as a step of the job `checks`
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-19
+- **Status:** ⚪ superseded by OPS-macos-tests-before-a-release
+- **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their lines in `scripts/check-all.sh`, the `portability` job of `.github/workflows/parity-and-platforms.yml`, the checks `nuc.toml` declares whose program is `cargo` and their steps in `.github/workflows/checks.yml`, the benchmark workflow, and the Build, Test & Run section of `README.md`
 - **Role:** toolchain
