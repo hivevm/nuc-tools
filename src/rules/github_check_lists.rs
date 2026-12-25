@@ -287,8 +287,9 @@ impl Workflows {
 // columns further in, the first on the item's line; a key of the workflow, such as `defaults:`, is
 // no key of the step. A step runs a script only where its line opens with the `run:`. On a tree
 // without the runner that is held to the list `nuc` carries, only a `nuc gate --ci` step runs it,
-// every workflow is a gate, and a `bash scripts/check-all.sh` step is a script run beside it
-// (API-rules-read-list-without-scripts §3).
+// every workflow that `not_gates` of `nuc.toml` does not name is a gate, and a
+// `bash scripts/check-all.sh` step is a script run beside it (API-rules-read-list-without-scripts
+// §3, API-toml-names-no-gate-workflows §2).
 
 /// The job keys that keep a gate job from deciding.
 const JOB_KEYS: [&[u8]; 3] = [b"if", b"continue-on-error", b"needs"];

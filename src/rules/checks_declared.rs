@@ -48,9 +48,9 @@ pub const RULE: Rule = Rule {
               a gate that holds locally and nowhere in CI. Only a step's own run key counts, \
               never a line inside a block scalar, a with:, or an env:. A run that goes on, on a \
               deeper line, or holds a character a shell reads specially matches nothing; nor \
-              does a step with its own shell: or working-directory:, of a job with defaults: or \
-              with a runs-on: that names Windows or has its value on deeper lines, or of a \
-              workflow with defaults:, but one that only sets run: shell: bash. \
+              does a step with its own shell: or working-directory:, of a job with a runs-on: \
+              that names Windows or has its value on deeper lines, or of a job or a workflow \
+              with a defaults: other than one that only sets run: shell: bash. \
               One step stands for every check: nuc gate --ci with three \
               variables in double quotes, such as \"$BASE\", and --verbose before --ci or at the \
               end, where neither the step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
@@ -151,6 +151,8 @@ pub struct Key {
     name: String,
     /// The text after the first colon, as written; none for a line without one.
     value: Option<String>,
+    /// Whether its line is a list item, its `- ` dropped from the name.
+    item: bool,
     /// The lines indented deeper than the key that follow it, each with the deeper lines that
     /// follow it, up to the first line not so deep.
     below: Vec<Key>,
@@ -165,6 +167,7 @@ impl Key {
         Key {
             name: name.to_owned(),
             value,
+            item: false,
             below,
         }
     }
@@ -215,8 +218,12 @@ fn below(lines: &[(usize, &str)]) -> Vec<Key> {
             .iter()
             .position(|(next, _)| next <= column)
             .unwrap_or(after.len());
+        let item = text.starts_with("- ");
         let text = text.trim_start_matches("- ").trim_start_matches(' ');
-        keys.push(Key::new(text, below(&after[..end])));
+        keys.push(Key {
+            item,
+            ..Key::new(text, below(&after[..end]))
+        });
         rest = &after[end..];
     }
     keys
@@ -517,7 +524,9 @@ fn moves_off_root(key: &Key) -> bool {
         let [below] = key.below.as_slice() else {
             return None;
         };
-        (key.value.as_deref()?.trim_matches(' ').is_empty() && below.is(name)).then_some(below)
+        // A list item is no key of a mapping.
+        (key.value.as_deref()?.trim_matches(' ').is_empty() && !below.item && below.is(name))
+            .then_some(below)
     }
     let bash = only(key, "run")
         .and_then(|run| only(run, "shell"))
@@ -645,6 +654,12 @@ mod tests {
             // The gate's words hold quotes and `$`, so they match no declared check's words.
             step_runs(text.as_bytes()) == [vec!["cargo", "fmt"]] && runs_the_gate(&workflow, &steps)
         };
+        // Whether either step counts: the declared check's words, or `nuc gate --ci`.
+        let counts = |text: &str| {
+            let workflow = read(text.as_bytes());
+            let steps = steps_at_root(&workflow);
+            !step_runs(text.as_bytes()).is_empty() || runs_the_gate(&workflow, &steps)
+        };
         for value in ["bash", "'bash'", "\"bash\"", "bash  "] {
             let defaults = format!("defaults:\n  run:\n    shell: {value}\n");
             for top in [true, false] {
@@ -666,20 +681,29 @@ mod tests {
             "defaults:\n  run:\n    shell:\n      bash\n",
             "defaults:\n  run: { shell: bash }\n",
             "defaults: # x\n  run:\n    shell: bash\n",
+            "defaults:\n  run: # x\n    shell: bash\n",
+            "defaults:\n  - run:\n      shell: bash\n",
+            "defaults:\n  run:\n    - shell: bash\n",
             "defaults:\n",
         ] {
             for top in [true, false] {
                 let text = at(defaults, top);
-                assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
+                assert!(!counts(&text), "counted in: {text}");
             }
         }
         // Windows, and a step's own shell, still keep the step from counting.
-        let text = "jobs:\n  a:\n    runs-on: windows-latest\n    defaults:\n      run:\n        \
-                    shell: bash\n    steps:\n      - run: cargo fmt\n";
-        assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
-        let text = "defaults:\n  run:\n    shell: bash\njobs:\n  a:\n    steps:\n      \
-                    - run: cargo fmt\n        shell: bash\n";
-        assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
+        let text = format!(
+            "jobs:\n  a:\n    runs-on: windows-latest\n    defaults:\n      run:\n        \
+             shell: bash\n    steps:\n      - run: cargo fmt\n      - run: {gate}\n"
+        );
+        assert!(!counts(&text), "counted in: {text}");
+        for step in ["cargo fmt", gate] {
+            let text = format!(
+                "defaults:\n  run:\n    shell: bash\njobs:\n  a:\n    steps:\n      \
+                 - run: {step}\n        shell: bash\n"
+            );
+            assert!(!counts(&text), "counted in: {text}");
+        }
     }
 
     fn job<'a>(workflow: &'a Workflow, name: &str) -> &'a Job {
@@ -785,16 +809,18 @@ mod tests {
         let key = |name: &str, value: Option<&str>, below: Vec<Key>| Key {
             name: name.to_owned(),
             value: value.map(str::to_owned),
+            item: false,
             below,
         };
+        let item = |key: Key| Key { item: true, ..key };
         let include = key(
             "include",
             Some(""),
-            vec![key(
+            vec![item(key(
                 "working-directory",
                 Some(" y"),
                 vec![key("env", Some(" z"), vec![])],
-            )],
+            ))],
         );
         let matrix = key(
             "matrix",
@@ -806,7 +832,7 @@ mod tests {
             Some(""),
             vec![matrix, key("fail-fast", Some(" false"), vec![])],
         );
-        let needs = key("needs", Some(""), vec![key("docs", None, vec![])]);
+        let needs = key("needs", Some(""), vec![item(key("docs", None, vec![]))]);
         assert_eq!(read(text.as_bytes()).jobs[0].keys, [strategy, needs]);
     }
 
