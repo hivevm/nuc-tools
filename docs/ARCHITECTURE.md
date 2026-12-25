@@ -49,8 +49,8 @@ runs as a hook, or CI. What crosses its boundary:
   nothing here writes.
 
 The host crosses the boundary through its adapter alone: what the host reads and the scripts
-that call it, on GitHub `.github/` and `scripts/host/github/`. The core of the template, its
-scripts and their library, the git hooks, and the scripts of the skills, needs git and bash alone
+that call it, on GitHub under `.github/`. The core of the template, its checks, the git hooks, and
+the scripts of the skills with their library, needs git and bash alone
 ([NUC-host-is-an-adapter](adr/NUC-host-is-an-adapter.md)). Its hooks hand their work to `nuc`
 where it is installed ([NUC-hooks-run-nuc](adr/NUC-hooks-run-nuc.md)).
 

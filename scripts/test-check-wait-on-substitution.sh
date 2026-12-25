@@ -9,7 +9,7 @@
 # scripts/fixtures/check-wait-on-substitution.txt, which says its format. The table is read twice,
 # the second time against a copy of the check that rewords its messages.
 #
-# Inputs: scripts/check-wait-on-substitution.sh scripts/lib/ scripts/fixtures/check-wait-on-substitution.txt
+# Inputs: scripts/check-wait-on-substitution.sh scripts/lib/ .agents/lib/ scripts/fixtures/check-wait-on-substitution.txt
 #
 # Usage:
 #     scripts/test-check-wait-on-substitution.sh
@@ -17,8 +17,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 CHECK="$ROOT/scripts/check-wait-on-substitution.sh"
 TABLE="$ROOT/scripts/fixtures/check-wait-on-substitution.txt"
 
@@ -85,6 +85,7 @@ table_cases table
 copy="$work/reworded/scripts"
 mkdir -p "$copy"
 cp -R "$ROOT/scripts/lib" "$copy/"
+mkdir -p "$copy/../.agents" && cp -R "$ROOT/.agents/lib" "$copy/../.agents/"
 sed -E '/\[wait\//s/ (a|its|the|of) / reworded /g' "$CHECK" > "$copy/check-wait-on-substitution.sh"
 keyed="$(grep -c '\[wait/' "$CHECK")"
 check "a copy of the check rewords each message with a key" \

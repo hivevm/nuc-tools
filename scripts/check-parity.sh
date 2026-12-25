@@ -202,17 +202,19 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/bash.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/bash.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/bash.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/bash.sh"
 
 # The harness reads the bash output byte by byte, as the checks write it under LC_ALL=C: in a
 # UTF-8 locale a byte that is no UTF-8 would keep a table row from matching its message.
 export LC_ALL=C
 
 # The libraries are this script's own, wherever --root points; enter_root changes the directory.
+# Its own stand under scripts/lib/, the template's under .agents/lib/.
 LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
-# shellcheck source-path=SCRIPTDIR source=lib/root.sh
-source "$LIB/root.sh"
+AGENTS_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib" && pwd)"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/root.sh
+source "$AGENTS_LIB/root.sh"
 # The usage is one line, as enter_root reads which options take a value from it.
 usage="scripts/check-parity.sh [--root <dir>] [--corpus <file>] [--cache <dir>] [--nuc <binary>] [--variants <file>] [--no-hooks] [--shard <k>/<n>] [--hooks <template tree>...] [--take-ups] | --inputs | --compare <bash output> <bash exit> <nuc output> <nuc exit> | --sense-compare <sensor> <release> <bash output> <bash exit> <nuc output> <nuc exit> | --branch-compare <bash state> <nuc state> | --branch-scenarios <nuc> <template tree>... | --gate-compare <runner> <runner output> <runner exit> <gate output> <gate exit> | --gate-scenarios <nuc> <template tree>..."
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
@@ -226,8 +228,8 @@ RELEASES="${PARITY_RELEASES:-$ROOT/tests/parity/releases.tsv}"
 
 # shellcheck source-path=SCRIPTDIR source=lib/check.sh
 source "$LIB/check.sh"
-# shellcheck source-path=SCRIPTDIR source=lib/pin.sh
-source "$LIB/pin.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/pin.sh
+source "$AGENTS_LIB/pin.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/hook-parity.sh
 source "$LIB/hook-parity.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/take-up-parity.sh

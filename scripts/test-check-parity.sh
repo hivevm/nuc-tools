@@ -107,7 +107,7 @@
 # the scenarios and their coverage, and a run with no other tree fails. The bound of the hooks nuc
 # ports is v0.11.1 by default, and the scenario of the defaults runs on the newest tree left in.
 #
-# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/ scripts/drop-merged-branch.sh scripts/check-all.sh
+# Inputs: scripts/check-parity.sh tests/parity/ tests/runners/ scripts/lib/ .agents/lib/ shims/
 #
 # Usage:
 #     scripts/test-check-parity.sh
@@ -115,8 +115,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
 # of the replay name their own (API-upgrade-across-the-cut).
@@ -543,9 +543,11 @@ expect pass "a branch state the same from both passes" "" \
   branch_pair "$work/branch.a" "$work/branch.same"
 expect fail "a branch state that differs in one line is a difference" "the state differs" \
   branch_pair "$work/branch.a" "$work/branch.other"
-mkdir -p "$work/bt-tree/scripts"
-cp -R "$ROOT/scripts/lib" "$work/bt-tree/scripts/lib"
-cp "$ROOT/scripts/drop-merged-branch.sh" "$work/bt-tree/scripts/"
+# The template's script of v0.14.5, which v0.15.0 no longer ships, from its copy under
+# tests/parity/, beside the libraries it sources.
+mkdir -p "$work/bt-tree/scripts/lib"
+cp "$ROOT/.agents/lib/bash.sh" "$ROOT/.agents/lib/root.sh" "$work/bt-tree/scripts/lib/"
+cp "$ROOT/tests/parity/drop-merged-branch.v0-14-5" "$work/bt-tree/scripts/drop-merged-branch.sh"
 printf '# Tree\n\n- **Template release:** v0.12.0\n' > "$work/bt-tree/README.md"
 printf 'drop\tdrop_merged\t-\ndrop\tdrop_dirty\t-\ndrop\tdrop_merged\t--bogus\n' > "$work/bt-table.tsv"
 # A nuc that runs the script itself, and one that does nothing.
@@ -991,19 +993,22 @@ check "a runner that cannot be read is a difference that says so" \
 check "a runner that cannot be read names no library" \
   test "$(grep -c 'lib/host.sh' <<< "$out")" -eq 0
 
-# The scenarios run on a tree with this repository's runner, its list cut to three lines of the
-# template's output format, through '--gate-scenarios' with a stand-in nuc: one that runs the
-# runner, its streams swapped as nuc gate prints its report on the standard error, agrees; one
-# that passes every line of the list does not. No script is the template's, so every one is
-# stubbed.
+# The scenarios run on a tree with the template's last runner and the libraries it sources, the
+# copies under tests/runners/, its list cut to three lines of the template's output format,
+# through '--gate-scenarios' with a stand-in nuc: one that runs the runner, its streams swapped as
+# nuc gate prints its report on the standard error, agrees; one that passes every line of the
+# list does not. No script is the template's, so every one is stubbed.
 gt="$work/gt-tree"
-mkdir -p "$gt/scripts"
-cp -R "$ROOT/scripts/lib" "$gt/scripts/lib"
+mkdir -p "$gt/scripts/lib"
+cp "$ROOT/tests/runners/lib-bash.v0-13-2" "$gt/scripts/lib/bash.sh"
+cp "$ROOT/tests/runners/lib-git.v0-13-2" "$gt/scripts/lib/git.sh"
+cp "$ROOT/tests/runners/lib-host.v0-13-1" "$gt/scripts/lib/host.sh"
+runner="$ROOT/tests/runners/check-all.v0-15-0"
 {
-  sed '/^run "/,$d' "$ROOT/scripts/check-all.sh"
+  sed '/^run "/,$d' "$runner"
   printf '%s\n' 'run "Docs self-test" scripts/test-check-docs.sh' 'run "Docs" scripts/check-docs.sh' \
     'run "Lint" scripts/check-shell.sh'
-  sed -n '/^# The rest, in the order of the list/,$p' "$ROOT/scripts/check-all.sh"
+  sed -n '/^# The rest, in the order of the list/,$p' "$runner"
 } > "$gt/scripts/check-all.sh"
 for s in test-check-docs check-docs check-shell; do
   printf '#!/usr/bin/env bash\n#\n# %s of the fixture.\n# Inputs: scripts/%s.sh\n\necho "it ran"\nexit 1\n' \

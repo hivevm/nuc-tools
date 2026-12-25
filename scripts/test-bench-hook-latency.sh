@@ -9,7 +9,7 @@
 # times the noise of a runner.
 #
 # Verifies: Q-5
-# Inputs: tests/bench/hook-latency.sh shims/reference-transaction scripts/lib/
+# Inputs: tests/bench/hook-latency.sh shims/reference-transaction scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-bench-hook-latency.sh
@@ -17,8 +17,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 BENCH="$ROOT/tests/bench/hook-latency.sh"
 
 # stand_in <name> <shell code> — a nuc that runs the code, printed as its path.

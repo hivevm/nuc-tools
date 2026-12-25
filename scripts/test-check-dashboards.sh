@@ -7,7 +7,7 @@
 # against it, and asserts the exit code and, for a failing case, the message that names the
 # violation. The baseline passes; every other case leaves out a filter or anchors one less.
 #
-# Inputs: scripts/check-dashboards.sh scripts/lib/
+# Inputs: scripts/check-dashboards.sh scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-check-dashboards.sh
@@ -15,8 +15,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 CHECK="$ROOT/scripts/check-dashboards.sh"
 
 # shellcheck disable=SC2016  # the variables are Grafana's, not the shell's

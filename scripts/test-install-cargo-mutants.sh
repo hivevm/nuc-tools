@@ -9,7 +9,7 @@
 # installs it; the script itself refuses it. No job of CI runs the download of the real archive or
 # the build: the creation of the Dev Container does.
 #
-# Inputs: .devcontainer/install-cargo-mutants.sh .devcontainer/devcontainer.json scripts/lib/
+# Inputs: .devcontainer/install-cargo-mutants.sh .devcontainer/devcontainer.json scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-install-cargo-mutants.sh
@@ -19,8 +19,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 
 SCRIPT="$ROOT/.devcontainer/install-cargo-mutants.sh"
 CONFIG="$ROOT/.devcontainer/devcontainer.json"

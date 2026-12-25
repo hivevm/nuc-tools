@@ -8,7 +8,7 @@
 # lists cargo-mutants writes; so no case builds, mutates, or tests a crate.
 #
 # Verifies: DEV-review-reads-mutants-outside-gate NUC-checks-are-bash
-# Inputs: scripts/sensor-surviving-mutants.sh scripts/lib/ .agents/skills/review/SKILL.md
+# Inputs: scripts/sensor-surviving-mutants.sh scripts/lib/ .agents/lib/ .agents/skills/review/SKILL.md
 #
 # Usage:
 #     scripts/test-sensor-surviving-mutants.sh
@@ -18,8 +18,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 SENSOR="$ROOT/scripts/sensor-surviving-mutants.sh"
 REVIEW="$ROOT/.agents/skills/review/SKILL.md"
 SURVIVOR="src/lib.rs:5:8: replace && with || in b"

@@ -7,7 +7,7 @@
 # forwarding by the Dev Containers extension itself is not tested: it exists only in a window
 # connected to a container.
 #
-# Inputs: .devcontainer/gh-host-login.sh .devcontainer/devcontainer.json scripts/lib/
+# Inputs: .devcontainer/gh-host-login.sh .devcontainer/devcontainer.json scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-gh-host-login.sh
@@ -17,8 +17,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 
 WRAPPER="$ROOT/.devcontainer/gh-host-login.sh"
 CONFIG="$ROOT/.devcontainer/devcontainer.json"
