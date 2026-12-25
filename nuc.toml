@@ -140,6 +140,14 @@ label = "Compose"
 run = ["bash", "scripts/check-compose.sh"]
 
 [[check]]
+label = "Git settings self-test"
+run = ["bash", "scripts/test-check-git-settings.sh"]
+
+[[check]]
+label = "Git settings"
+run = ["bash", "scripts/check-git-settings.sh"]
+
+[[check]]
 label = "Surviving mutants sensor self-test"
 run = ["bash", "scripts/test-sensor-surviving-mutants.sh"]
 
