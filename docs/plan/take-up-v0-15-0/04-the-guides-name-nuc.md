@@ -9,12 +9,20 @@ directories. Text the template ships and still names its scripts stays as the re
 until v0.15.1. The findings of the take-up about `nuc upgrade` go to the backlog as entries for
 nuc 0.14.0, each with the step it concerns.
 
+Two more findings of ticket 01 go to the backlog, each an entry of its own:
+
+- the sentence of SEC-gate-judges-in-ci §7 on this repository's CI. It says that clause 1 of
+  SEC-gates-switch-per-check keeps the bash runner there, which the take-up ends. The maintainer
+  decided on 2026-12-25 that it gets no successor, and that a later normalization restates it;
+- `nuc gate` shows a declared check never as a sensor, so the sensor of unrun lines reports as a
+  check. That one is for nuc 0.14.0.
+
 ## Acceptance criteria
 
 - [ ] Given the project's own text, when it is searched for the runner and the template's scripts,
       then each hit is text the template ships, history, or a fixture, and the hand-off says which.
 - [ ] Given the findings of ticket 02, when the backlog is listed, then each finding about
-      `nuc upgrade` is one entry.
+      `nuc upgrade` is one entry, and so is each of the two findings of ticket 01.
 - [ ] Given the branch, when `nuc gate` runs, then it passes.
 
 ## Read first
