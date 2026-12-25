@@ -657,10 +657,9 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/sensor-surviving-mutants.sh` runs cargo-mutants over the same change and names each
   mutant that survives the tests
   ([DEV-review-reads-mutants-outside-gate](adr/DEV-review-reads-mutants-outside-gate.md)).
-  It costs a run
-  of the tests per mutant, so the `review` skill names it as a step, and no gate runs it. Its
-  copies, build, and output stand under `target/mutants/`. The Dev Container alone installs its
-  tool, by `.devcontainer/install-cargo-mutants.sh`.
+  It costs a run of the tests per mutant, so the `review` skill names it as a step, and no gate
+  runs it. Its copies, build, and output stand under `target/mutants/`. The Dev Container alone
+  installs its tool, by `.devcontainer/install-cargo-mutants.sh`.
 - **The golden path** — the rule `docs/template-release` of the template's `check-docs.sh`, and
   the pieces it takes through every layer. A new rule copies it:
   1. a module under `src/rules/` with its `RULE_ID`, an `area/name`, and its `RULE`, listed in
@@ -687,9 +686,8 @@ golden path and the test pattern an agent copies from are named here.
   `cfg(coverage)` `LLVM_PROFILE_FILE` as well, so that the `nuc` a test runs writes its profile
   where cargo-llvm-cov reads it, not into the fixture
   ([OPS-unrun-lines-as-declared-check](adr/OPS-unrun-lines-as-declared-check.md));
-  an ADR identifier, a
-  marker, or a section reference a test writes but does not mean
-  comes from `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
+  an ADR identifier, a marker, or a section reference a test writes but does not mean comes from
+  `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
   that reads this repository's own tree takes its root from `tests/support/sources.rs`, which fails
   where the test binary was built from another checkout than the one it runs in. The structural test
   `tests/functional_core.rs` holds the shape, and inside the shell lets only the functions
@@ -717,11 +715,11 @@ golden path and the test pattern an agent copies from are named here.
   copies under `tests/runners/`, each held to its blob, as is the last runner beside them. A
   copy holds a mark in place of each citation of an ADR this repository's record lacks or
   superseded, which `tests/support/gate.rs` restores.
-  `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
-  of `checks.yml`, on the pinned toolchain
+  `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
+  that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
+  the pinned toolchain
   ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md));
-  it reads
-  the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
+  it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.
 

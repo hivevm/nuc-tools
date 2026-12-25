@@ -623,12 +623,11 @@ docs_only() {
 
 # parity_inputs — the inputs of the comparison as its stamp names them, on the standard output
 # (OPS-toolchain-checks-declared-for-gate §11): the versions of bash and git, and a hash of each
-# file the
-# comparison reads from this repository by its blob, tracked or untracked and not ignored. A file is
-# read unless docs_only would let it pass, and nothing under .scratch/ is. A tracked file gone from
-# the working tree counts by the word 'gone', a directory, such as a submodule, by the word 'dir'.
-# Fails where git fails, and on a path that holds a line feed, which the list cannot carry, so
-# that the comparison runs.
+# file the comparison reads from this repository by its blob, tracked or untracked and not ignored.
+# A file is read unless docs_only would let it pass, and nothing under .scratch/ is. A tracked file
+# gone from the working tree counts by the word 'gone', a directory, such as a submodule, by the
+# word 'dir'. Fails where git fails, and on a path that holds a line feed, which the list cannot
+# carry, so that the comparison runs.
 parity_inputs() {
   local path list
   local -a paths kept=() files=()
@@ -683,8 +682,7 @@ if (($# == 0)) && [[ -z "${CI:-}" && -z "${PARITY_ALWAYS:-}" ]] && docs_only; th
 fi
 # The stamp of the last full comparison that passed outside CI
 # (OPS-toolchain-checks-declared-for-gate §11). A run without options outside CI whose inputs equal
-# it
-# leaves the comparison out, but with PARITY_ALWAYS. Every other such run removes it first, so
+# it leaves the comparison out, but with PARITY_ALWAYS. Every other such run removes it first, so
 # that one that fails or stops leaves none, and writes it anew where it passes and its inputs did
 # not move while it ran. A run with an option, a shard among them, or under CI neither reads nor
 # writes it.

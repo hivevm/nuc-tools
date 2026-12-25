@@ -284,8 +284,7 @@ git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/de
 echo again >> "$d/docs/a.md"
 check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
 
-# --- cases: the stamp of the last full comparison that passed
-# (OPS-toolchain-checks-declared-for-gate) -
+# --- cases: the stamp of the last full comparison (OPS-toolchain-checks-declared-for-gate) ---
 
 # stamp <dir> — the stamp of the repository's inputs as they stand, as a run that passed writes it.
 stamp() { mkdir -p "$1/.scratch" && local_run "$1" --inputs > "$1/.scratch/parity.stamp"; }
