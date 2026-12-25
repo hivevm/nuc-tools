@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Parity harness (TEST-parity-tag-merges-last-runner). Verifies: Q-1 Q-2
+# Parity harness (TEST-parity-tag-merges-hand-off). Verifies: Q-1 Q-2
 #
 # Runs the bash checks a repository of the corpus carries and nuc on the same tree, and fails on
 # any difference in their findings or their exit status. The corpus is tests/parity/corpus.toml:
@@ -11,10 +11,12 @@
 # alone run: an entry with the key at another release fails, and so does a second one. An entry
 # with the key 'last-runner' pins the template's commit whose runner a release without scripts/
 # is cut from: its copy's README names that release before any comparison, and the pins of that
-# release are read at the commit (TEST-parity-tag-merges-last-runner); a second entry of the same
+# release are read at the commit (TEST-parity-tag-merges-hand-off); a second entry of the same
 # release fails. Once the template has the release's tag, the harness fails unless the tag's commit
-# has the pin as its one parent and its tree is the pin's without scripts/, each file the release
-# moves at its new path and the README naming the release (release_tags). The last shard also
+# merges the pin, its first parent, and a hand-off whose one parent is the release commit, whose one
+# parent is the pin. The three trees are the variant without scripts/ of the pin: each file the
+# release moves at its new path, nuc.toml's minimum and the Dev Container lock's entry of the
+# Feature of nuc moved, and the README naming the release (release_tags). The last shard also
 # builds that variant of each last runner and runs nuc gate there with git alone on the PATH,
 # against the runner on the entry's tree, label by label (gate_without_scripts of
 # scripts/lib/gate-parity.sh).
@@ -470,7 +472,7 @@ release_of() {
 
 # name_release <README> <release> — the README's first 'Template release' line, its release the
 # one given, as the copy of a last runner's tree names the release it serves
-# (TEST-parity-tag-merges-last-runner); 1 where it has none that release_of reads.
+# (TEST-parity-tag-merges-hand-off); 1 where it has none that release_of reads.
 name_release() {
   local old
   old="$(release_of "$1")"
@@ -484,7 +486,7 @@ name_release() {
 
 # drop_layout_entry <file> — the file without the entry of scripts/ in a Project Layout: its line
 # 'scripts/ … # …' and the comment lines that continue it, which the release commit of a release
-# without scripts/ drops with the directory (TEST-parity-tag-merges-last-runner).
+# without scripts/ drops with the directory (TEST-parity-tag-merges-hand-off).
 drop_layout_entry() {
   awk 'dropping && /^[[:space:]]+#/ { next } { dropping = 0 } /^scripts\/[[:space:]]+#/ { dropping = 1; next } { print }' \
     "$1" > "$1.dropped" && mv "$1.dropped" "$1"
@@ -703,7 +705,7 @@ hook_trees=()
 # The share of the comparisons this run makes, k of n; 1/1 is all of them.
 shard=1/1
 # The earliest template release a tree of the corpus may carry, and the release of the one entry
-# that carries the key 'hooks = true', below it (TEST-parity-tag-merges-last-runner).
+# that carries the key 'hooks = true', below it (TEST-parity-tag-merges-hand-off).
 FLOOR=v0.14.2
 HOOKS_RELEASE=v0.11.1
 while (($#)); do
@@ -753,7 +755,7 @@ mapfile -t entries < <(awk '
 ' "$corpus" 2>/dev/null) || die "$corpus: unreadable"
 seen_names=() costs=() repositories=() hooks_entry=""
 # The release of each last runner the corpus pins, by its entry's name, and the commit it pins, by
-# the release (TEST-parity-tag-merges-last-runner).
+# the release (TEST-parity-tag-merges-hand-off).
 declare -A last_runner_of=() last_runner_at=()
 for entry in "${entries[@]}"; do
   read -r name url commit cost hooked last extra <<< "$entry"
@@ -1153,7 +1155,7 @@ for entry in "${repositories[@]}"; do
   ready["$name"]=1
 done
 # The hooks' entry, the template at v0.11.1: no comparison but the hook scenarios runs on it, and
-# at another release it fails (TEST-parity-tag-merges-last-runner).
+# at another release it fails (TEST-parity-tag-merges-hand-off).
 hooks_dirs=()
 if [[ -n "$hooks_entry" ]]; then
   read -r name url commit <<< "$hooks_entry"
@@ -1376,24 +1378,49 @@ fi
 
 # The files a release without scripts/ moves, '<release> <old path> <new path>' each: the variant
 # without scripts/ of its last runner has each at its new path
-# (TEST-parity-tag-merges-last-runner). PARITY_MOVES names others, for
+# (TEST-parity-tag-merges-hand-off). PARITY_MOVES names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MOVES <<< "${PARITY_MOVES:-v0.15.0 scripts/budget.txt docs/budget.txt}"
 
 # The minimum nuc a release without scripts/ names in its nuc.toml, '<release> <minimum>' each:
 # the first release of nuc that carries its list. The variant of the tag's check names it
-# (TEST-parity-tag-merges-last-runner). PARITY_MINIMUM names others, for
+# (TEST-parity-tag-merges-hand-off). PARITY_MINIMUM names others, for
 # scripts/test-check-parity.sh.
 read -r -a LAST_RUNNER_MINIMUM <<< "${PARITY_MINIMUM-v0.15.0 0.12.0}"
+
+# The Feature of nuc a release without scripts/ pins in its Dev Container lock, '<release>
+# <version> <digest>' each: the Feature of the first nuc that carries its list, as hivevm/features
+# published it. The variant of the tag's check names it in the entry of LOCK_ENTRY
+# (TEST-parity-tag-merges-hand-off). PARITY_LOCK names others, for scripts/test-check-parity.sh.
+read -r -a LAST_RUNNER_LOCK <<< "${PARITY_LOCK-v0.15.0 0.12.0 sha256:843237263e02687be8911e8ef846b934d3151a634156c4cf35982f74273bee16}"
+LOCK_FILE=.devcontainer/devcontainer-lock.json
+LOCK_ENTRY=ghcr.io/hivevm/features/nuc:0
+
+# move_lock <file> <version> <digest> — the entry LOCK_ENTRY of the Dev Container lock in the file
+# names the version, and the digest in its 'resolved' and 'integrity'; every other line stays. The
+# entry opens on a line of its own and ends at the next line with a '}'. It fails where the entry
+# is missing, stands on one line, or lacks one of its three values or holds one twice.
+move_lock() {
+  awk -v key="\"$LOCK_ENTRY\": {" -v version="$2" -v digest="$3" -v image="${LOCK_ENTRY%:*}" '
+    index($0, key) { found++; inside = 1; if (index(substr($0, index($0, key) + length(key)), "}")) odd = 1; print; next }
+    inside && /"version": "[^"]*"/ { sub(/"version": "[^"]*"/, "\"version\": \"" version "\""); v++ }
+    inside && /"resolved": "[^"]*"/ { sub(/"resolved": "[^"]*"/, "\"resolved\": \"" image "@" digest "\""); r++ }
+    inside && /"integrity": "[^"]*"/ { sub(/"integrity": "[^"]*"/, "\"integrity\": \"" digest "\""); i++ }
+    inside && /}/ { inside = 0 }
+    { print }
+    END { exit !(found == 1 && !odd && v == 1 && r == 1 && i == 1) }
+  ' "$1" > "$1.moved" && mv "$1.moved" "$1"
+}
 
 # without_scripts <repo> <release> <commit> — the tree object of the variant without scripts/ of
 # the commit, the last runner of the release, written into the repository: its tree without
 # scripts/, each file the release moves at its new path, CONTRIBUTING.md without the layout entry
-# of scripts/, nuc.toml's minimum the one the release names, and the README's 'Template release'
-# line naming the release; nothing where one of them cannot be made.
+# of scripts/, nuc.toml's minimum the one the release names, the Dev Container lock's entry of the
+# Feature of nuc at the one it names, and the README's 'Template release' line naming the release;
+# nothing where one of them cannot be made.
 without_scripts() {
-  local repo="$1" release="$2" commit="$3" index readme layout config mode blob i tree=""
-  index="$(mktemp)" readme="$(mktemp)" layout="$(mktemp)" config="$(mktemp)"
+  local repo="$1" release="$2" commit="$3" index readme layout config lock mode blob i tree=""
+  index="$(mktemp)" readme="$(mktemp)" layout="$(mktemp)" config="$(mktemp)" lock="$(mktemp)"
   # shellcheck disable=SC2329 # run below
   made() {
     local at
@@ -1427,6 +1454,15 @@ without_scripts() {
       blob="$(cgit "$repo" hash-object -w -- "$config")" || return 1
       GIT_INDEX_FILE="$index" cgit "$repo" update-index --cacheinfo "$mode,$blob,nuc.toml" || return 1
     done
+    for ((i = 0; i + 2 < ${#LAST_RUNNER_LOCK[@]}; i += 3)); do
+      [[ "${LAST_RUNNER_LOCK[i]}" == "$release" ]] || continue
+      mode="" blob=""
+      read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- "$LOCK_FILE")
+      [[ -n "$blob" ]] && cgit "$repo" cat-file blob "$blob" > "$lock" || return 1
+      move_lock "$lock" "${LAST_RUNNER_LOCK[i + 1]}" "${LAST_RUNNER_LOCK[i + 2]}" || return 1
+      blob="$(cgit "$repo" hash-object -w -- "$lock")" || return 1
+      GIT_INDEX_FILE="$index" cgit "$repo" update-index --cacheinfo "$mode,$blob,$LOCK_FILE" || return 1
+    done
     mode="" blob=""
     read -r mode _ blob _ < <(cgit "$repo" ls-tree "$commit" -- README.md)
     [[ -n "${blob:-}" ]] && cgit "$repo" cat-file blob "$blob" > "$readme" || return 1
@@ -1436,18 +1472,20 @@ without_scripts() {
     tree="$(GIT_INDEX_FILE="$index" cgit "$repo" write-tree)"
   }
   made > /dev/null 2>&1 || tree=""
-  rm -f "$index" "$readme" "$readme.named" "$layout" "$layout.dropped" "$config" "$config.raised"
+  rm -f "$index" "$readme" "$readme.named" "$layout" "$layout.dropped" "$config" "$config.raised" \
+    "$lock" "$lock.moved"
   [[ -n "$tree" ]] && echo "$tree"
 }
 
 # release_tags — for each release whose last runner the corpus pins, its tag, once the template
-# has it: the tag's commit merges the pin, its first parent, and one commit whose one parent is the
-# pin, and the tree of the tag's commit and of that second parent is the variant without scripts/
-# of the pin (TEST-parity-tag-merges-last-runner). A release without its tag yet passes. The tag
-# and the pin are read into the repository of the copies of the tables in the cache
-# (TEST-parity-tag-merges-last-runner).
+# has it: the tag's commit merges the pin, its first parent, and a hand-off, whose one parent is
+# the release commit, whose one parent is the pin. The tree of each of the three is the variant
+# without scripts/ of the pin, so the hand-off's diff is empty (TEST-parity-tag-merges-hand-off).
+# A release without its tag yet passes. The tag and the pin are read into the repository of the
+# copies of the tables in the cache (TEST-parity-tag-merges-hand-off).
 release_tags() {
-  local release pin tags="$cache/.tables" listed parents first second extra inner want got second_tree
+  local release pin tags="$cache/.tables" listed parents first second extra inner want got
+  local commit tree name release_commit
   for release in "${!last_runner_at[@]}"; do
     pin="${last_runner_at[$release]}" tagged=$((tagged + 1))
     if [[ -z "$template_url" ]]; then
@@ -1462,7 +1500,7 @@ release_tags() {
       continue
     fi
     [[ -z "$listed" ]] && continue
-    if ! { cgit "$tags" fetch -q --depth 3 "$template_url" "+refs/tags/$release:refs/release-tag/$release" \
+    if ! { cgit "$tags" fetch -q --depth 4 "$template_url" "+refs/tags/$release:refs/release-tag/$release" \
       && cgit "$tags" fetch -q --depth 1 "$template_url" "+$pin:refs/last-runner/$release"; } 2> /dev/null; then
       echo "Parity check: the tag $release — it, or the last runner $pin, cannot be read from $template_url" >&2
       failed=1
@@ -1472,13 +1510,21 @@ release_tags() {
     first="" second="" extra=""
     read -r _ first second extra <<< "$parents"
     if [[ "$first" != "$pin" || -z "$second" || -n "$extra" ]]; then
-      echo "Parity check: the tag $release — its commit has the parent(s) '${parents#* }', not a merge of the last runner $pin and one commit on it" >&2
+      echo "Parity check: the tag $release — its commit has the parent(s) '${parents#* }', not a merge of the last runner $pin and a hand-off on its release commit" >&2
       failed=1
       continue
     fi
-    inner="$(cgit "$tags" rev-list --parents -n 1 "$second" 2> /dev/null)"
-    if [[ "${inner#* }" != "$pin" ]]; then
-      echo "Parity check: the tag $release — its second parent $second has the parent(s) '${inner#* }', not the last runner $pin alone" >&2
+    release_commit="" extra=""
+    read -r _ release_commit extra < <(cgit "$tags" rev-list --parents -n 1 "$second" 2> /dev/null)
+    if [[ -z "$release_commit" || -n "$extra" ]]; then
+      echo "Parity check: the tag $release — its second parent $second has the parent(s) '$release_commit${extra:+ $extra}', not one release commit" >&2
+      failed=1
+      continue
+    fi
+    inner="" extra=""
+    read -r _ inner extra < <(cgit "$tags" rev-list --parents -n 1 "$release_commit" 2> /dev/null)
+    if [[ "$inner" != "$pin" || -n "$extra" ]]; then
+      echo "Parity check: the tag $release — its release commit $release_commit has the parent(s) '$inner${extra:+ $extra}', not the last runner $pin alone" >&2
       failed=1
       continue
     fi
@@ -1487,19 +1533,26 @@ release_tags() {
     if [[ -z "$want" ]]; then
       echo "Parity check: the tag $release — the variant without scripts/ of $pin cannot be made" >&2
       failed=1
-    elif [[ "$got" != "$want" ]]; then
-      echo "Parity check: the tag $release — its tree is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$got" | paste -sd ' ')" >&2
-      failed=1
-    elif second_tree="$(cgit "$tags" rev-parse -q --verify "$second^{tree}" 2> /dev/null)"; [[ "$second_tree" != "$want" ]]; then
-      echo "Parity check: the tag $release — the tree of its second parent $second is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$second_tree" | paste -sd ' ')" >&2
-      failed=1
+    else
+      for commit in "refs/release-tag/$release" "$second" "$release_commit"; do
+        case "$commit" in
+          refs/*) name="its tree" ;;
+          "$second") name="the tree of its hand-off $second" ;;
+          *) name="the tree of its release commit $release_commit" ;;
+        esac
+        tree="$(cgit "$tags" rev-parse -q --verify "$commit^{tree}" 2> /dev/null)"
+        [[ "$tree" == "$want" ]] && continue
+        echo "Parity check: the tag $release — $name is not the variant without scripts/ of $pin; it differs at: $(cgit "$tags" diff-tree -r --name-only "$want" "$tree" | paste -sd ' ')" >&2
+        failed=1
+        break
+      done
     fi
   done
 }
 if ((whole)); then
   start="$SECONDS" before="$failed" failed=0 tagged=0
   release_tags
-  ((failed)) || echo "Parity check: the tags of the releases without scripts/ — $tagged release(s), each without its tag yet, or its tag a merge of its last runner and the variant without scripts/ on it ($((SECONDS - start)) s)."
+  ((failed)) || echo "Parity check: the tags of the releases without scripts/ — $tagged release(s), each without its tag yet, or its tag a merge of its last runner and the variant without scripts/ on it with its hand-off ($((SECONDS - start)) s)."
   failed=$((failed | before))
 fi
 
@@ -1780,7 +1833,7 @@ if ((whole)); then
 fi
 
 # The variant without scripts/ of each last runner: nuc gate there against the runner on its tree,
-# label by label (TEST-parity-tag-merges-last-runner).
+# label by label (TEST-parity-tag-merges-hand-off).
 if ((whole)); then
   for name in "${!last_runner_of[@]}"; do
     gate_without_scripts "$nuc" "$work" "$name" "$cache/$name" "${last_runner_of[$name]}" || failed=1
@@ -1788,7 +1841,7 @@ if ((whole)); then
 fi
 
 # The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
-# TEST-parity-tag-merges-last-runner).
+# TEST-parity-tag-merges-hand-off).
 if ((hooks && whole)); then
   hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-tag-merges-last-runner TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-tag-merges-hand-off TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-parity-skips-a-stamped-tree
@@ -34,7 +34,7 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-tag-merges-last-runner). The variant cases fail a variant that
+# without the entry (TEST-parity-tag-merges-hand-off). The variant cases fail a variant that
 # does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
@@ -1443,6 +1443,11 @@ printf '%s\n' '# Contributing' '' '```text' 'docs/      # the docs' \
   'nuc.toml   # the rules' '```' > "$src/CONTRIBUTING.md"
 # A nuc.toml whose minimum the release commit of a release without scripts/ raises.
 printf '%s\n' 'minimum = "0.3.0"' 'rules = []' > "$src/nuc.toml"
+# A Dev Container lock whose entry of the Feature of nuc the release commit moves.
+mkdir -p "$src/.devcontainer"
+printf '%s\n' '{' '  "features": {' '    "ghcr.io/hivevm/features/nuc:0": {' '      "version": "0.3.0",' \
+  '      "resolved": "ghcr.io/hivevm/features/nuc@sha256:old",' '      "integrity": "sha256:old"' \
+  '    }' '  }' '}' > "$src/.devcontainer/devcontainer-lock.json"
 # A runner whose list is two lines, which it prints as passed, for the variant without scripts/ of
 # a last runner.
 # shellcheck disable=SC2016 # the runner is the fixture's
@@ -1529,7 +1534,7 @@ expect fail "a pin without a tree of the template in the corpus" "no tree of the
 # The last runner of a release without scripts/: the corpus pins it with the key 'last-runner',
 # the harness names that release in the copy's README before any comparison, and reads the pins of
 # the tables at that commit, in place of the release's tag, which does not exist
-# (TEST-parity-tag-merges-last-runner, TEST-tables-copied-from-last-runner).
+# (TEST-parity-tag-merges-hand-off, TEST-tables-copied-from-last-runner).
 # last_runner <file> <release> <name>... — the corpus of the names, each entry the last runner of
 # the release.
 last_runner() {
@@ -1587,15 +1592,20 @@ expect fail "a second entry with 'last-runner' of the same release is named" \
   "two entries carry 'last-runner = \"v9.9.7\"'" \
   run "$(last_runner "$work/last-twice.toml" v9.9.7 tables late)" "$(reactive_nuc)"
 # The tag of a release without scripts/, once it exists: its commit merges the last runner, its
-# first parent, and one commit whose one parent is the last runner; the tree of both is the last
-# runner's without scripts/, the README naming the release; a release without its tag yet passes
-# (TEST-parity-tag-merges-last-runner).
+# first parent, and a hand-off, whose one parent is the release commit, whose one parent is the
+# last runner; the tree of all three is the last runner's without scripts/, the README naming the
+# release; a release without its tag yet passes (TEST-parity-tag-merges-hand-off).
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
-# kind: 'good', 'single' (the one commit tagged, not its merge), 'orphan' (a first parent other
-# than the last runner), 'deep' (a release branch of two commits), 'split' (the second parent keeps
-# scripts/), 'kept' (scripts/ kept), 'moved' (a file of scripts/ at its
-# new path, as PARITY_MOVES names it), 'layout' (CONTRIBUTING.md keeps the entry of scripts/), or
-# 'raised' (nuc.toml's minimum 9.9.9, as PARITY_MINIMUM names it).
+# kind: 'good', 'single' (the release commit tagged, not the merge), 'bare' (a merge of the
+# release commit, without its hand-off), 'orphan' (a first parent other than the last runner),
+# 'deep' (a release commit on another commit on the last runner), 'merged' (a hand-off that also
+# merges the last runner), 'twofold' (a release commit that also merges another commit on the last
+# runner), 'split' (the release commit
+# keeps scripts/, its hand-off not), 'handed' (the hand-off brings scripts/ back), 'kept'
+# (scripts/ kept), 'moved' (a file of scripts/ at its new path, as PARITY_MOVES names it),
+# 'layout' (CONTRIBUTING.md keeps the entry of scripts/), 'raised' (nuc.toml's minimum 9.9.9, as
+# PARITY_MINIMUM names it), or 'locked' (the lock's entry of the Feature of nuc at 9.9.9, as
+# PARITY_LOCK names it).
 # made <tree> <commit-tree args>... — a commit of the tree in the source repository of the tables,
 # by a fixed identity.
 made() {
@@ -1603,8 +1613,9 @@ made() {
     GIT_COMMITTER_EMAIL=f@example.invalid git -C "$work/src-tables" commit-tree "$@"
 }
 release_tag() {
-  local src="$work/src-tables" pin idx tree blob commit base inner first
+  local src="$work/src-tables" pin idx tree blob commit base inner outer first lock
   pin="$(cat "$work/src-tables.commit")" idx="$work/release-tag.index"
+  lock=.devcontainer/devcontainer-lock.json
   rm -f "$idx"
   GIT_INDEX_FILE="$idx" git -C "$src" read-tree "$pin^{tree}"
   [[ "$1" == kept ]] || GIT_INDEX_FILE="$idx" git -C "$src" rm -q -r --cached -- scripts
@@ -1620,14 +1631,29 @@ release_tag() {
     blob="$(git -C "$src" show "$pin:nuc.toml" | sed 's/0\.3\.0/9.9.9/' | git -C "$src" hash-object -w --stdin)"
     GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,nuc.toml"
   fi
+  if [[ "$1" == locked ]]; then
+    blob="$(git -C "$src" show "$pin:$lock" | sed 's/"0\.3\.0"/"9.9.9"/; s/sha256:old/sha256:new/' | git -C "$src" hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,$lock"
+  fi
   blob="$(git -C "$src" show "$pin:README.md" | sed 's/v0\.14\.2/v9.9.7/' | git -C "$src" hash-object -w --stdin)"
   GIT_INDEX_FILE="$idx" git -C "$src" update-index --cacheinfo "100644,$blob,README.md"
   tree="$(GIT_INDEX_FILE="$idx" git -C "$src" write-tree)"
   base="$pin"
   [[ "$1" == deep ]] && base="$(made "$pin^{tree}" -p "$pin" -m "a first step")"
-  inner="$tree"
+  inner="$tree" outer="$tree"
   [[ "$1" == split ]] && inner="$pin^{tree}"
-  commit="$(made "$inner" -p "$base" -m "release $1")"
+  [[ "$1" == handed ]] && outer="$pin^{tree}"
+  if [[ "$1" == twofold ]]; then
+    commit="$(made "$inner" -p "$base" -p "$(made "$pin^{tree}" -p "$pin" -m "a side step")" -m "release $1")"
+  else
+    commit="$(made "$inner" -p "$base" -m "release $1")"
+  fi
+  deep_release="$commit"
+  if [[ "$1" == merged ]]; then
+    commit="$(made "$outer" -p "$commit" -p "$pin" -m "hand-off $1")"
+  elif [[ "$1" != single && "$1" != bare ]]; then
+    commit="$(made "$outer" -p "$commit" -m "hand-off $1")"
+  fi
   first="$pin"
   [[ "$1" == orphan ]] && first="$(made "$pin^{tree}" -m "another main")"
   [[ "$1" == single ]] || commit="$(made "$tree" -p "$first" -p "$commit" -m "merge release $1")"
@@ -1637,17 +1663,30 @@ last="$(last_runner "$work/last.toml" v9.9.7 tables)"
 check "a release without its tag yet passes the check of its tag" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'the tags of the releases without scripts/ — 1 release(s)' > /dev/null"
 release_tag good
-expect pass "a tag whose commit merges the last runner and one commit on it, its tree without scripts/" "" \
+expect pass "a tag whose commit merges the last runner and a hand-off on its release commit, each tree without scripts/" "" \
   run "$last" "$(named_nuc)"
 release_tag single
-expect fail "a tag on the commit of the release branch, not on its merge" \
+expect fail "a tag on the release commit, not on its merge" \
   "not a merge of the last runner" run "$last" "$(named_nuc)"
+release_tag bare
+expect fail "a tag on the merge of a release commit without its hand-off" \
+  "its release commit $(cat "$work/src-tables.commit") has the parent(s)" run "$last" "$(named_nuc)"
 release_tag deep
-expect fail "a tag on the merge of a release branch of two commits" \
-  "its second parent" run "$last" "$(named_nuc)"
+expect fail "a tag on the merge of a release commit on another commit" \
+  "its release commit $deep_release has the parent(s)" run "$last" "$(named_nuc)"
+release_tag merged
+expect fail "a tag on the merge of a hand-off that also merges the last runner" \
+  "not one release commit" run "$last" "$(named_nuc)"
+release_tag twofold
+expect fail "a tag on the merge of a release commit of two parents" \
+  "its release commit $deep_release has the parent(s) '$(cat "$work/src-tables.commit") " \
+  run "$last" "$(named_nuc)"
 release_tag split
-expect fail "a tag on a merge whose second parent keeps scripts/" \
-  "the tree of its second parent" run "$last" "$(named_nuc)"
+expect fail "a tag on a merge whose release commit keeps scripts/" \
+  "the tree of its release commit" run "$last" "$(named_nuc)"
+release_tag handed
+expect fail "a tag on a merge whose hand-off brings scripts/ back" \
+  "the tree of its hand-off" run "$last" "$(named_nuc)"
 release_tag kept
 expect fail "a tag whose tree keeps scripts/" \
   "the tag v9.9.7 — its tree is not the variant without scripts/ of $(cat "$work/src-tables.commit"); it differs at: scripts/" \
@@ -1674,9 +1713,19 @@ expect pass "a tag whose nuc.toml names the minimum the release raises it to" ""
   raising "$last" "$(named_nuc)"
 expect fail "a tag whose nuc.toml raises a minimum the release does not" \
   "it differs at: nuc.toml" run "$last" "$(named_nuc)"
+# shellcheck disable=SC2317,SC2329 # run through expect
+locking() { PARITY_LOCK="v9.9.7 9.9.9 sha256:new" run "$@"; }
+release_tag good
+expect fail "a tag whose Dev Container lock keeps the Feature of nuc the release moves" \
+  "it differs at: .devcontainer/devcontainer-lock.json" locking "$last" "$(named_nuc)"
+release_tag locked
+expect pass "a tag whose Dev Container lock names the Feature of nuc the release moves it to" "" \
+  locking "$last" "$(named_nuc)"
+expect fail "a tag whose Dev Container lock moves a Feature the release does not" \
+  "it differs at: .devcontainer/devcontainer-lock.json" run "$last" "$(named_nuc)"
 git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
 # The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
-# compared with the runner on the tree, label by label (TEST-parity-tag-merges-last-runner).
+# compared with the runner on the tree, label by label (TEST-parity-tag-merges-hand-off).
 check "the variant without scripts/ names the entries nuc gate agrees on" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'without scripts/ — nuc gate agrees with the runner on each of its 1 entries' > /dev/null"
 printf 'FAILED:\n  - Docs\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
@@ -2792,7 +2841,7 @@ hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
 # compares it, which would fail on its tree without check-docs.sh
-# (TEST-parity-tag-merges-last-runner).
+# (TEST-parity-tag-merges-hand-off).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))

@@ -1,4 +1,4 @@
-# The corpus of the parity harness (TEST-parity-tag-merges-last-runner), read by
+# The corpus of the parity harness (TEST-parity-tag-merges-hand-off), read by
 # scripts/check-parity.sh: each repository by URL and commit, on template release v0.14.2 or
 # later, run with the bash checks it carries and with nuc. A pull request moves a pin. The format
 # is one '[[repository]]' table per entry with the three keys below, each a string on a line of
@@ -63,7 +63,7 @@ cost = 8.65
 # in nuc.toml, and of the merge of hivevm/nuc#148,
 # whose github/check-lists reads a gate step as an item of its job's steps. The harness names
 # v0.15.0 in the copy's README, and reads the copies of the tables there
-# (TEST-parity-tag-merges-last-runner). Its cost is that of the tree of v0.14.5.
+# (TEST-parity-tag-merges-hand-off). Its cost is that of the tree of v0.14.5.
 [[repository]]
 name = "nuc-last-runner-v0-15-0"
 url = "https://github.com/hivevm/nuc.git"
