@@ -28,10 +28,11 @@ branches by mutants, by hand.
 A report of the lines a change adds that no test runs shows these branches before the review. The
 cause is in the project's own checks, not in the template's.
 
-[OPS-macos-tests-before-a-release](OPS-macos-tests-before-a-release.md) holds the toolchain. Its
-toolchain holds the components `rustfmt` and `clippy` alone. The Dev Container installs ShellCheck
-by a script that pins its version and checksums (`.devcontainer/install-shellcheck.sh`). It
-installs cargo-deny and cargo-audit by `cargo install --locked` at fixed versions
+[OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md) holds the
+toolchain. Its toolchain holds the components `rustfmt` and `clippy` alone. The Dev Container
+installs ShellCheck by a script that pins its version and checksums
+(`.devcontainer/install-shellcheck.sh`). It installs cargo-deny and cargo-audit by
+`cargo install --locked` at fixed versions
 ([OPS-dev-container-pins-and-reaches](OPS-dev-container-pins-and-reaches.md)).
 
 cargo-llvm-cov wraps the instrumentation of rustc (`-C instrument-coverage`) and `llvm-cov`. It
@@ -94,7 +95,7 @@ change adds that no test runs.
 - coverage of the bash under `scripts/`, and of what the parity harness runs outside `cargo test`;
 - a threshold or a gate;
 - mutation testing, which
-  [DEV-review-reads-surviving-mutants](DEV-review-reads-surviving-mutants.md) decides.
+  [DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) decides.
 
 ## Latitude
 
@@ -114,7 +115,7 @@ None.
 - **Mutation testing of the diff, as cargo-mutants `--in-diff`** — decides what coverage does not:
   a line a test runs and does not assert on. The de-duplication of the citations in the work on
   `nuc upgrade` was such a line. It tests the suite once per mutant, minutes where coverage takes
-  one test run. DEV-review-reads-surviving-mutants has the review read it.
+  one test run. DEV-review-reads-mutants-outside-gate has the review read it.
 - **`llvm-tools-preview` in `rust-toolchain.toml`** — one place for the toolchain. But every job of
   CI would install a component only the job `checks` runs.
 - **`LLVM_PROFILE_FILE` passed always** — simpler, but the fixtures' environment would widen in

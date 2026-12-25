@@ -24,13 +24,13 @@ running `nuc` in CI: CI is the gate a change cannot pass with a build of itself.
 
 Template release v0.15.0 has no `scripts/` and no runner. `nuc` 0.12.0 carries the list of that
 release and runs every check, sensor, and self-test of it as its own port
-([API-gate-runs-runner-lists](API-gate-runs-runner-lists.md)). The parity harness holds each port
-to the bash of the last runner
-([TEST-parity-tag-merges-hand-off](TEST-parity-tag-merges-hand-off.md)). A project's own checks
-are the tables `[[check]]` of `nuc.toml`, which `nuc gate` spawns as argument vectors. The job of
-CI runs `nuc gate --ci` in place of the runner
-([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md)). So with the take-up, CI has nothing left to
-run but `nuc`.
+([API-gate-runs-runner-lists](API-gate-runs-runner-lists.md)). The parity harness holds each port to
+the bash of the last runner
+([TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md)). A project's own
+checks are the tables `[[check]]` of `nuc.toml`, which `nuc gate` spawns as argument vectors. The
+job of CI runs `nuc gate --ci` in place of the runner
+([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md)). So with the take-up, CI has nothing left to run
+but `nuc`.
 
 The reason CI stayed bash still holds where CI runs a release. The `nuc` of CI comes from the
 checksums under `release/gate/`, which a pull request moves. It is a release that was reviewed

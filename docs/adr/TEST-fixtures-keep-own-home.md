@@ -114,7 +114,7 @@ The test's processes run under a cleared environment. Their `HOME` is an empty d
 
 ## Enforcement
 
-A test cited with `Verifies: TEST-fixtures-with-own-home` runs the fixture helpers with `GIT_DIR`,
+A test cited with `Verifies: TEST-fixtures-keep-own-home` runs the fixture helpers with `GIT_DIR`,
 `GIT_WORK_TREE`, and `GIT_CONFIG_PARAMETERS` set to a decoy. It checks that the decoy is untouched
 and the fixture is built where the helper said. Tests cited the same way run the helpers in a child
 whose parent `HOME` holds a global configuration. That configuration sets

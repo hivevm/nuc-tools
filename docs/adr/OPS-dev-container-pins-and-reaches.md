@@ -20,15 +20,15 @@ The work runs in the Dev Container the template ships, under
 [NUC-container-hides-host-daemon](NUC-container-hides-host-daemon.md). That ADR keeps the host's
 socket out of reach and leaves the base image, the Features, and the way to any container to the
 project. The toolchain is Rust, pinned in `rust-toolchain.toml`
-([OPS-macos-tests-before-a-release](OPS-macos-tests-before-a-release.md)). The parity harness
-needs bash 4.4 or later and the GNU tools, which the Debian base image carries
-([TEST-parity-tag-merges-hand-off](TEST-parity-tag-merges-hand-off.md)). The tests need git and
-no other container ([TEST-fixtures-keep-own-home](TEST-fixtures-keep-own-home.md)).
+([OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md)). The parity
+harness needs bash 4.4 or later and the GNU tools, which the Debian base image carries
+([TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md)). The tests need git
+and no other container ([TEST-fixtures-keep-own-home](TEST-fixtures-keep-own-home.md)).
 
 The local gate and CI decide the same way only where they run the same tools (Q-1 of
 [`docs/SPECIFICATION.md`](../SPECIFICATION.md)). Three kinds of tool the checks run come from
 neither the base image nor a Feature. cargo-llvm-cov, the third, is pinned by
-[OPS-coverage-names-unrun-lines](OPS-coverage-names-unrun-lines.md). The other two are:
+[OPS-unrun-lines-as-declared-check](OPS-unrun-lines-as-declared-check.md). The other two are:
 
 - **ShellCheck.** The checks `nuc.toml` declares lint the bash scripts with it. The container once
   took it from the base image's Debian archive and CI from the runner image. The two reported one

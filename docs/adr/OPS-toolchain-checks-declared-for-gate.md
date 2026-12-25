@@ -74,7 +74,7 @@ The catalogue entry *Toolchain* offers three forms:
   does.
 
 A design revision has since called for mutation testing, which
-[DEV-review-reads-surviving-mutants](DEV-review-reads-surviving-mutants.md) decides. None has
+[DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) decides. None has
 called for a duplication tool.
 
 `cargo deny check` and `cargo audit` both fetch the RustSec advisory database, so the script that
@@ -96,9 +96,10 @@ repository ran each group of checks in a job of its own until it took up v0.13.3
 
 Two kinds of its work do not fit one job on Linux:
 
-- **The parity comparison.** [TEST-parity-tag-merges-hand-off](TEST-parity-tag-merges-hand-off.md)
-  has it as a required job. It runs in six shards of 9 to 19 minutes each (CI run 50526055989). One
-  runner would need about 90 minutes a push.
+- **The parity comparison.**
+  [TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md) has it as a required
+  job. It runs in six shards of 9 to 19 minutes each (CI run 50526055989). One runner would need
+  about 90 minutes a push.
 - **The platforms.** Q-4 asks for the full test suite on Linux arm64, macOS, and Windows too. macOS
   ships bash 3.2, below the bash 4.4 that the project's scripts need. The template does not write
   its scripts for Windows. A matrix of the one job would fail there.
@@ -190,7 +191,7 @@ the clauses below say.
 - the number of shards and how the comparisons are dealt to them;
 - what the release workflow publishes, and how, beyond the step of clause 7;
 - the workflows that publish or measure, which are no gates, beyond clauses 7, 9, and 13;
-- mutation testing, which DEV-review-reads-surviving-mutants decides;
+- mutation testing, which DEV-review-reads-mutants-outside-gate decides;
 - a duplication tool;
 - the test layout and harness, a decision of its own.
 
@@ -218,7 +219,7 @@ None.
 - **The old jobs kept, the rule `github/check-lists` left out** — no change of CI. But every later
   take-up would merge the workflow and the runner by hand again.
 - **The comparison nightly, not required** — the shortest wait. But a difference would reach `main`
-  first, which Q-2 and TEST-parity-tag-merges-hand-off rule out.
+  first, which Q-2 and TEST-parity-runs-as-declared-check rule out.
 - **The hooks leave the comparison to CI** — every push would save the comparison. But it needs a
   new feature of `nuc gate`, works only from a later release of `nuc` on
   (SEC-gates-run-a-released-nuc), and moves a difference from the push to CI.

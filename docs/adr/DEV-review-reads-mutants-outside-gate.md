@@ -80,9 +80,10 @@ a full run of the checks or more. This one costs less on a small change and more
 the clause as written keeps it in the gate on a small change. This ADR extends the clause by a
 fourth kind, narrowed to this one sensor.
 
-[OPS-macos-tests-before-a-release](OPS-macos-tests-before-a-release.md), the toolchain ADR, leaves
-mutation testing to this ADR. A design revision called for it. The `review` skill already hands the
-reviewer the output of the sensors the toolchain ADR names under *Sensors, by kind*.
+[OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md), the toolchain
+ADR, leaves mutation testing to this ADR. A design revision called for it. The `review` skill
+already hands the reviewer the output of the sensors the toolchain ADR names under *Sensors, by
+kind*.
 
 [OPS-dev-container-pins-and-reaches §2](OPS-dev-container-pins-and-reaches.md) pins a tool
 the checks run the same in the container and in CI. No job of CI runs this sensor, so that clause

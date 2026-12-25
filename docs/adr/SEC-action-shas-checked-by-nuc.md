@@ -40,7 +40,7 @@ current by Dependabot and gated by `nuc sense action-refs`.
 - **Updates:** `.github/dependabot.yml` keeps the `github-actions` ecosystem, which updates a pin
   with its comment. It adds the `devcontainers` ecosystem for the Features and the `cargo`
   ecosystem. So the crates arrive as pull requests that `scripts/check-deps.sh` audits
-  ([OPS-macos-tests-before-a-release](OPS-macos-tests-before-a-release.md)).
+  ([OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md)).
 - **Gate:** `.github/scripts/check-action-refs.sh` runs `nuc sense action-refs --require sha`.
   `nuc.toml` declares it as a check, and `nuc gate` runs it, locally and in the job `checks`.
 
