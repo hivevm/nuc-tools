@@ -613,16 +613,18 @@ golden path and the test pattern an agent copies from are named here.
   `devcontainer/git-settings:split`, so its blob differs. After the
   list it runs the check `nuc.toml` declares, `Rust formatting`, whose
   step stands in the job `checks` of `checks.yml`
-  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)). CI runs
+  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)). CI runs
   `scripts/check-all.sh` in the one job of `checks.yml` and no `nuc gate`. That job installs
   it by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` of one release committed
   under `release/gate/`. The Dev Container installs it by the Feature `ghcr.io/hivevm/features/nuc`,
   which its lock pins. A second workflow, `parity-and-platforms.yml`, runs beside it what does not
-  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on the other
-  platforms of Q-4. Each of its jobs is a required check; the runner's parity line leaves the
-  comparison to it where CI is set. Besides `scripts/check-build.sh` and `scripts/check-parity.sh`,
-  the parity harness above, ten checks are this project's own: `scripts/check-comment-width.sh`,
-  every comment of the project's code within 100 columns, and
+  fit one job on Linux: the shards of the parity harness, and `scripts/check-build.sh` on Linux
+  arm64 and Windows. Each of its jobs is a required check; the runner's parity line leaves the
+  comparison to it where CI is set. On macOS, the build job of the release workflow and of
+  `release-test.yml` runs `scripts/check-build.sh` before it builds the binary. Besides
+  `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, ten checks are
+  this project's own: `scripts/check-comment-width.sh`, every comment of the project's code within
+  100 columns, and
   `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, both
   leaving the template's files by `scripts/template.blobs` out while unchanged
   (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks under
@@ -717,7 +719,7 @@ golden path and the test pattern an agent copies from are named here.
   superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds each declared check that runs cargo to a step of the job `checks`
   of `checks.yml`, on the pinned toolchain
-  ([OPS-rust-through-the-runner](adr/OPS-rust-through-the-runner.md)); it reads
+  ([OPS-macos-tests-before-a-release](adr/OPS-macos-tests-before-a-release.md)); it reads
   the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

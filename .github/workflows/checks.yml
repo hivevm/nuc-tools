@@ -102,7 +102,7 @@ jobs:
       - name: Allow the network namespace of the test without network
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The check nuc.toml declares, run by its own words, as the rule checks/declared holds it;
-      # cargo reads the toolchain rust-toolchain.toml pins (OPS-rust-through-the-runner).
+      # cargo reads the toolchain rust-toolchain.toml pins (OPS-macos-tests-before-a-release).
       - name: Rust formatting
         run: cargo fmt --all --check
       # The checkout of a pull request is the merge of its head into the target, which the

@@ -2,8 +2,9 @@ name: Parity and platforms
 
 # The two kinds of work that do not fit the one job of checks.yml, each check run a required check
 # of its own in CONTRIBUTING.md: the parity harness, whose comparisons take hours on one runner and
-# so run in shards, and the build on the other platforms of Q-4, where scripts/check-all.sh does not
-# run, since macOS ships no bash 4.4 and the template's scripts are not written for Windows.
+# so run in shards, and the build on Linux arm64 and Windows, where scripts/check-all.sh does not
+# run, since the template's scripts are not written for Windows. macOS, the last platform of Q-4,
+# runs in the build of a release and of its test instead (OPS-macos-tests-before-a-release §7).
 #
 # Each job runs its script itself, which the rule github/check-lists of
 # scripts/host/github/check-github.sh forbids a job of a gate: scripts/check-all.sh names this
@@ -38,15 +39,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The build of scripts/check-build.sh on the other platforms of Q-4, one required check run per
-  # entry of the matrix (OPS-rust-through-the-runner); fail-fast is off so that one red
+  # The build of scripts/check-build.sh on Linux arm64 and Windows, one required check run per
+  # entry of the matrix (OPS-macos-tests-before-a-release §6); fail-fast is off so that one red
   # platform does not hide another. The runner images ship rustup, which installs the toolchain
   # rust-toolchain.toml pins; on Windows the script runs in the Git Bash the image ships.
   portability:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-latest, windows-latest]
+        os: [ubuntu-24.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:

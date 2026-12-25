@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build, test, and lint check for this repository (OPS-rust-through-the-runner).
+# Build, test, and lint check for this repository (OPS-macos-tests-before-a-release).
 #
 # Runs the commands the README names under Build, Test & Run, in this order: the format check,
 # clippy with every warning an error, the build, and the tests, each with the lock file as it
@@ -12,8 +12,8 @@
 # Usage:
 #     scripts/check-build.sh [--root <dir>]        (or: bash scripts/check-build.sh)
 # Exit code 0 when every command passes, 1 otherwise, 2 when the root does not exist or on an
-# argument it does not read. It sources no bash floor: the portability job runs it on macOS, whose
-# bash is 3.2, so the empty arguments expand in the form bash 3.2 reads under 'set -u'.
+# argument it does not read. It sources no bash floor: the build of a release runs it on macOS,
+# whose bash is 3.2, so the empty arguments expand in the form bash 3.2 reads under 'set -u'.
 
 set -uo pipefail
 
