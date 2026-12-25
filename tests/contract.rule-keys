@@ -161,6 +161,7 @@ github/check-lists:nomatrix
 github/check-lists:nonworkflow
 github/check-lists:operator
 github/check-lists:optional
+github/check-lists:runner
 github/check-lists:shell
 github/check-lists:ungated
 github/check-lists:unnamed

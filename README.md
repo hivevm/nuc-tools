@@ -125,8 +125,23 @@ that carries a commit whose subject starts with `fixup! `, `squash! `, or
 `nuc explain <rule ID>` gives each one's reason. A `nuc` built from source carries the version of
 its `Cargo.toml`, which the minimum holds like a release's.
 
-After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
-each a `[[check]]` table with a `label` and a `run`, the program and its arguments
+On a tree whose template release ships no runner, such as v0.15.0, `nuc.toml` names the workflows
+that are no gate, such as a release or a benchmark, where the runner's `# Not a gate:` lines named
+them ([API-toml-names-no-gate-workflows](docs/adr/API-toml-names-no-gate-workflows.md)):
+
+```toml
+minimum = "0.13.0"
+rules = ["github/check-lists"]
+not_gates = [".github/workflows/release.yml"]
+```
+
+`github/check-lists` then holds no job of such a workflow to the gate. An entry that names
+`checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
+fails `[github/check-lists:nonworkflow]`. On a tree with the runner, its lines decide, and each
+entry fails `[github/check-lists:runner]`. A `nuc` before 0.13.0 refuses the key.
+
+After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
+`nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
 ([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)):
 
 ```toml
@@ -150,9 +165,13 @@ root without a shell between. So a step that sets its own `shell:` or `working-d
 `shell: bash`, matches nothing; nor does a step of a job with `defaults:`, with a `runs-on:` that
 names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
 a block list), which is not read and holds the job's steps as Windows does; nor any step of a
-workflow with `defaults:`. A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not
-read. One step stands for every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one
-line, which runs them all. Its three words are variables in double quotes, named in capital letters,
+workflow with `defaults:`. From 0.13.0, a `defaults:` of the workflow or the job whose only setting
+is `run: shell: bash`, the value plain or quoted, keeps its steps standing, since their words run
+the same under it
+([SEC-bash-defaults-keep-the-step](docs/adr/SEC-bash-defaults-keep-the-step.md)).
+A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not read. One step stands for
+every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one line, which runs them
+all. Its three words are variables in double quotes, named in capital letters,
 digits, and `_`, no digit first, and `--verbose` may stand before `--ci` or at the end. What keeps a
 step from matching a check keeps this one from counting too, and so does an `if:` or a
 `continue-on-error:` on the step or its job, a `needs:` on its job, which is skipped with a job it

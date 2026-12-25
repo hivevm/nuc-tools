@@ -87,34 +87,76 @@ pub fn not_gate(
     lists: &CheckLists,
     found: &mut Vec<Finding>,
 ) -> Vec<String> {
-    let mut names = Vec::new();
-    for line in bash::sed_lines(all) {
-        let Some(name) = not_gate_name(line) else {
-            continue;
-        };
-        let name = show(name);
-        if name == CHECKS {
-            found.push(finding_of(
-                rule,
-                "gate",
-                CHECK_ALL,
-                format!("'# Not a gate: {name}' names the workflow of the required checks"),
-            ));
-        } else if !is_workflow_path(&name)
-            || !lists
-                .workflow_files
-                .contains(&name[".github/workflows/".len()..])
-        {
-            found.push(finding_of(
-                rule,
-                "nonworkflow",
-                CHECK_ALL,
-                format!("'# Not a gate: {name}' names no workflow of this repository"),
-            ));
-        }
-        names.push(name);
+    let names: Vec<String> = bash::sed_lines(all)
+        .filter_map(not_gate_name)
+        .map(show)
+        .collect();
+    for name in &names {
+        not_gate_checked(
+            rule,
+            name,
+            lists,
+            found,
+            CHECK_ALL,
+            &format!("'# Not a gate: {name}'"),
+        );
     }
     names
+}
+
+/// The workflows `nuc.toml` names under `not_gates`, each checked as a `# Not a gate:` line is,
+/// at `nuc.toml` (API-toml-names-no-gate-workflows §2); a finding is the `rule`'s.
+pub fn not_gates_declared(
+    rule: &'static str,
+    names: &[String],
+    lists: &CheckLists,
+    found: &mut Vec<Finding>,
+) -> Vec<String> {
+    for name in names {
+        not_gate_checked(
+            rule,
+            name,
+            lists,
+            found,
+            TOML,
+            &format!("'not_gates' entry '{name}'"),
+        );
+    }
+    names.to_vec()
+}
+
+/// `nuc.toml`, where `not_gates` names the workflows that are no gate.
+pub const TOML: &str = "nuc.toml";
+
+/// The finding of `rule` at `file` where `name`, as `named` quotes it, is `checks.yml` or no
+/// workflow of the repository.
+fn not_gate_checked(
+    rule: &'static str,
+    name: &str,
+    lists: &CheckLists,
+    found: &mut Vec<Finding>,
+    file: &str,
+    named: &str,
+) {
+    if name == CHECKS {
+        found.push(finding_of(
+            rule,
+            "gate",
+            file,
+            format!("{named} names the workflow of the required checks"),
+        ));
+    } else if !is_workflow_path(name)
+        || !lists
+            .workflow_files
+            .contains(&name[".github/workflows/".len()..])
+    {
+        found.push(finding_of(
+            rule,
+            "nonworkflow",
+            file,
+            format!("{named} names no workflow of this repository"),
+        ));
+    }
 }
 
 /// Whether the name matches `^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$`.

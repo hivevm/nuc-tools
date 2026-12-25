@@ -5,7 +5,9 @@
 //! required checks `CONTRIBUTING.md` names between its markers name the jobs of `checks.yml`, a job
 //! with a matrix by its check runs. A workflow the runner names on a `# Not a gate:` line is
 //! exempt, while each script it runs must be one the runner runs, by a `run` line or as a script
-//! the host loop finds.
+//! the host loop finds. Without the runner, a tree held to the list `nuc` carries names such a
+//! workflow under `not_gates` in `nuc.toml` instead, and an entry there on a tree with the runner
+//! is the finding `runner` (API-toml-names-no-gate-workflows).
 //!
 //! The reading of the `# Not a gate:` lines, the walk of the jobs, their matrices, and their steps'
 //! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
@@ -17,9 +19,9 @@ use super::{
 use crate::adr::show;
 use crate::bash::{find, is_space};
 use crate::check_lists::{
-    CHECK_ALL, CHECKS, GUIDE, Walk, compared, finding_of, gate_ci_step, indented_key, job_line,
-    key_at, key_line, line_script, not_gate, required_checks, run_line_script, skip_spaces,
-    strategy_matrix, walk,
+    CHECK_ALL, CHECKS, GUIDE, TOML, Walk, compared, finding_of, gate_ci_step, indented_key,
+    job_line, key_at, key_line, line_script, not_gate, not_gates_declared, required_checks,
+    run_line_script, skip_spaces, strategy_matrix, walk,
 };
 use crate::config::Version;
 use crate::finding::Finding;
@@ -44,21 +46,27 @@ pub const RULE: Rule = Rule {
         "optional",
         "shell",
         "operator",
+        "runner",
     ],
-    explain: "Every job of a workflow under .github/workflows/ runs the list of the local runner \
-              scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, from \
-              template release v0.14.5, on a one-line 'run: nuc gate --ci' step, and runs no \
-              other script itself: a second list drifts from the first, and a job that does not \
-              run the list does work the local gate cannot. From v0.15.0, that step has no 'if:', \
-              'continue-on-error:', 'shell:', or 'working-directory:', its job no 'if:', \
-              'continue-on-error:', or 'needs:', and nothing follows the runner's arguments: a \
-              gate that is skipped, or fails and still passes, decides nothing. Without the \
-              runner, such a tree runs the list nuc carries on a 'nuc gate --ci' step. The \
-              required checks between the 'required-checks' markers of CONTRIBUTING.md name the \
-              jobs of checks.yml, a job with a matrix by its check runs. A workflow the runner \
-              names on a '# Not a gate:' line may run its own commands, while each script it runs \
-              must be one the runner runs.",
-    reads: &[Input::Contributing, Input::CheckLists, Input::Release],
+    explain: "Every job of a workflow under .github/workflows/ runs the list of the local \
+              runner scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, \
+              from v0.14.5, 'run: nuc gate --ci', and runs no other script itself: a \
+              second list drifts from the first, and a job off the list does work the local gate \
+              cannot. From v0.15.0, that step has no 'if:', 'continue-on-error:', 'shell:', or \
+              'working-directory:', its job no 'if:', 'continue-on-error:', or 'needs:', and \
+              nothing follows its arguments: a gate that is skipped, or fails and passes, decides \
+              nothing. Without the runner, the step runs the list nuc carries. The required \
+              checks between the 'required-checks' markers of CONTRIBUTING.md name the jobs of \
+              checks.yml, a job with a matrix by its check runs. A workflow the runner names on a \
+              '# Not a gate:' line may run its own commands, each script one the runner runs. \
+              Without the runner, nuc.toml names such a workflow under 'not_gates'; with it, an \
+              entry there is not read and fails.",
+    reads: &[
+        Input::Contributing,
+        Input::CheckLists,
+        Input::Release,
+        Input::Toml,
+    ],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
 };
@@ -88,7 +96,28 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         },
     };
     let mut found = Vec::new();
-    let not_gate = not_gate(RULE_ID, all, lists, &mut found);
+    // Without the runner, `nuc.toml` names the workflows that are no gate; with it, the runner's
+    // lines do, and an entry of `nuc.toml` is not read (API-toml-names-no-gate-workflows §2, §3).
+    let declared = inputs
+        .toml
+        .as_ref()
+        .map_or(&[][..], |config| config.not_gates.as_slice());
+    let not_gate = if list.is_some() {
+        not_gates_declared(RULE_ID, declared, lists, &mut found)
+    } else {
+        let names = not_gate(RULE_ID, all, lists, &mut found);
+        for name in declared {
+            found.push(finding(
+                "runner",
+                TOML,
+                format!(
+                    "'not_gates' entry '{name}' is not read on a tree with the runner — a \
+                     '# Not a gate:' line of {CHECK_ALL} names a workflow that is no gate there"
+                ),
+            ));
+        }
+        names
+    };
     let mut workflows = Workflows {
         gate_ci: inputs.carries_at_least(GATE_CI_STEP),
         list,
@@ -258,8 +287,9 @@ impl Workflows {
 // columns further in, the first on the item's line; a key of the workflow, such as `defaults:`, is
 // no key of the step. A step runs a script only where its line opens with the `run:`. On a tree
 // without the runner that is held to the list `nuc` carries, only a `nuc gate --ci` step runs it,
-// every workflow is a gate, and a `bash scripts/check-all.sh` step is a script run beside it
-// (API-rules-read-list-without-scripts §3).
+// every workflow that `not_gates` of `nuc.toml` does not name is a gate, and a
+// `bash scripts/check-all.sh` step is a script run beside it (API-rules-read-list-without-scripts
+// §3, API-toml-names-no-gate-workflows §2).
 
 /// The job keys that keep a gate job from deciding.
 const JOB_KEYS: [&[u8]; 3] = [b"if", b"continue-on-error", b"needs"];
@@ -554,6 +584,8 @@ mod tests {
         contributing: Option<String>,
         workflows: Vec<(String, String)>,
         hosts: Vec<crate::host::Script>,
+        /// The `not_gates` of `nuc.toml`; none gives the rule no `nuc.toml`.
+        not_gates: Option<Vec<String>>,
     }
 
     impl Tree {
@@ -565,6 +597,7 @@ mod tests {
                 contributing: Some(GUIDE_TEXT.to_owned()),
                 workflows: Vec::new(),
                 hosts: Vec::new(),
+                not_gates: None,
             }
         }
 
@@ -595,6 +628,16 @@ mod tests {
                     scripts: Vec::new(),
                     hosts: self.hosts.clone(),
                 },
+                toml: self
+                    .not_gates
+                    .clone()
+                    .map(|not_gates| crate::config::Config {
+                        minimum: crate::config::Version(0, 13, 0),
+                        minimum_text: "0.13.0".to_owned(),
+                        rules: Vec::new(),
+                        not_gates,
+                        checks: Vec::new(),
+                    }),
                 ..Inputs::default()
             };
             check(&inputs)
@@ -970,5 +1013,73 @@ mod tests {
         assert_eq!(tree.messages(), [absent(GUIDE)]);
         tree.checks = None;
         assert_eq!(tree.messages(), [absent(CHECKS)]);
+    }
+
+    /// On a tree held to the list, `not_gates` of `nuc.toml` frees a workflow from the gate as a
+    /// `# Not a gate:` line did, each entry checked as such a line, at `nuc.toml`, and the
+    /// required checks are still compared; on a tree with the runner, an entry fails `runner`
+    /// and the runner's lines still decide.
+    /// Verifies: API-toml-names-no-gate-workflows
+    #[test]
+    fn the_workflows_nuc_toml_names_are_no_gate_without_the_runner_and_unread_with_it() {
+        let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
+        let release = ".github/workflows/release.yml";
+        let publish = "jobs:\n  publish:\n    steps:\n      - run: cargo publish\n";
+        let mut tree = Tree::new();
+        tree.release = Some(WITHOUT_SCRIPTS);
+        tree.all = None;
+        tree.checks = Some(gate.to_owned());
+        tree.workflows = vec![(release.to_owned(), publish.to_owned())];
+        let inline = ".github/workflows/release.yml: job 'publish' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]";
+        assert_eq!(tree.messages(), [inline]);
+        tree.not_gates = Some(Vec::new());
+        assert_eq!(tree.messages(), [inline]);
+        tree.not_gates = Some(vec![release.to_owned()]);
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.not_gates = Some(vec![
+            release.to_owned(),
+            CHECKS.to_owned(),
+            ".github/workflows/gone.yml".to_owned(),
+            "release.yml".to_owned(),
+        ]);
+        assert_eq!(
+            tree.messages(),
+            [
+                "nuc.toml: 'not_gates' entry '.github/workflows/checks.yml' names the workflow of the required checks [github/check-lists:gate]",
+                "nuc.toml: 'not_gates' entry '.github/workflows/gone.yml' names no workflow of this repository [github/check-lists:nonworkflow]",
+                "nuc.toml: 'not_gates' entry 'release.yml' names no workflow of this repository [github/check-lists:nonworkflow]",
+            ]
+        );
+        // The required checks are still compared.
+        tree.not_gates = Some(vec![release.to_owned()]);
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`lint`"));
+        let keys: Vec<String> = tree
+            .findings()
+            .into_iter()
+            .map(|f| format!("{}:{}", f.rule, f.reason))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "github/check-lists:unreported",
+                "github/check-lists:ungated"
+            ]
+        );
+
+        // With the runner, the `# Not a gate:` lines decide and an entry of nuc.toml fails.
+        let mut tree = Tree::new();
+        tree.workflows = vec![(release.to_owned(), publish.to_owned())];
+        tree.not_gates = Some(vec![release.to_owned()]);
+        let runner = "nuc.toml: 'not_gates' entry '.github/workflows/release.yml' is not read on a tree with the runner — a '# Not a gate:' line of scripts/check-all.sh names a workflow that is no gate there [github/check-lists:runner]";
+        let messages = tree.messages();
+        assert!(messages.contains(&runner.to_owned()), "{messages:?}");
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.ends_with("[github/check-lists:inline]")),
+            "{messages:?}"
+        );
+        tree.all = Some(format!("{ALL}# Not a gate: {release}\n"));
+        assert_eq!(tree.messages(), [runner]);
     }
 }

@@ -10691,6 +10691,55 @@ fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
     assert_eq!(recorded, "b\n");
 }
 
+/// A `defaults:` of the workflow that only sets the shell to bash leaves the step `nuc gate --ci`
+/// standing for the declared check, and `nuc gate` runs it; one that also sets a directory keeps
+/// the step from counting, and the check fails unrun.
+/// Verifies: SEC-bash-defaults-keep-the-step
+#[cfg(unix)]
+#[test]
+fn a_defaults_of_bash_alone_leaves_the_gate_step_standing() {
+    let tables = table("Recorded", &["record", "a"]);
+    let fixture = declared_tree("gate-ci-bash-defaults", &tables);
+    fixture.write("README.md", README);
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("record"),
+        "#!/bin/sh\necho \"$1\" >> canary-record\n",
+    );
+    let record = fixture.root().join("canary-record");
+    for (defaults, counts) in [
+        ("defaults:\n  run:\n    shell: bash\n", true),
+        (
+            "defaults:\n  run:\n    shell: bash\n    working-directory: sub\n",
+            false,
+        ),
+    ] {
+        let _ = std::fs::remove_file(&record);
+        fixture.write(
+            ".github/workflows/checks.yml",
+            &format!(
+                "{defaults}jobs:\n  gate:\n    steps:\n      \
+                 - run: nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"\n"
+            ),
+        );
+        fixture.write("nuc.toml", &declaring("\"checks/declared\"", &tables));
+        let output = gate_with_programs(&fixture, std::slice::from_ref(&bin), &[]);
+        assert_eq!(
+            code(&output),
+            Some(i32::from(!counts)),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(
+            stdout(&output).ends_with("[checks/declared:unmatched]\n"),
+            !counts,
+            "{}",
+            stdout(&output)
+        );
+        assert_eq!(record.exists(), counts, "{defaults}");
+    }
+}
+
 /// One step `nuc gate --ci` of `checks.yml` runs every declared check: `nuc check` reports none of
 /// the two, and `nuc gate` runs both. With an `if:` on the step, or as `nuc gate` alone, it counts
 /// for neither, and none runs.
