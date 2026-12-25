@@ -18,12 +18,23 @@ Two more findings of ticket 01 go to the backlog, each an entry of its own:
 - `nuc gate` shows a declared check never as a sensor, so the sensor of unrun lines reports as a
   check. That one is for nuc 0.14.0.
 
+Three issues that a derived project filed on 2026-12-25 go to the backlog as well, each an entry
+for nuc 0.14.0 that links its issue:
+
+- nuc-tools#218, the shell lint of v0.14.5 beyond ShellCheck, and `shell/mode` on
+  `.github/scripts/`;
+- nuc-tools#219, the forms of `#[ignore]` that `nuc sense tests-kept` misses;
+- nuc-tools#220, the scripts a workflow under `not_gates` runs, which nothing holds. Once nuc
+  holds them, a successor of OPS-toolchain-checks-declared-for-gate takes the rule back into its
+  enforcement.
+
 ## Acceptance criteria
 
 - [ ] Given the project's own text, when it is searched for the runner and the template's scripts,
       then each hit is text the template ships, history, or a fixture, and the hand-off says which.
 - [ ] Given the findings of ticket 02, when the backlog is listed, then each finding about
-      `nuc upgrade` is one entry, and so is each of the two findings of ticket 01.
+      `nuc upgrade` is one entry. So is each of the two findings of ticket 01, and each of
+      nuc-tools#218 to #220.
 - [ ] Given the branch, when `nuc gate` runs, then it passes.
 
 ## Read first

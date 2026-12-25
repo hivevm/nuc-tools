@@ -14,6 +14,12 @@ matters:
 - the git hooks self-test's removal of the declared checks, where the template's successor of that
   self-test needs it.
 
+The rest of the template's shell lint stays gone until nuc 0.14.0 ports it (nuc-tools#218). Its
+refusals of `sed -i`, of a pipe into `grep -q` under `pipefail`, and of a script without
+`enter_root` and the bash floor no longer run on the project's own scripts. `shell/mode` does not
+read `.github/scripts/`, where the host checks move. This ticket writes no stand-in, since a port
+in nuc 0.14.0 replaces it; the hand-off names the gap.
+
 The list of template blobs is written anew at v0.15.0, so that the two own checks that read it
 leave out the template's files of the new release.
 
@@ -27,6 +33,8 @@ leave out the template's files of the new release.
       blobs of that release's code files.
 - [ ] Given each of the four changes, when the hand-off is read, then it says whether the change
       came back, and where, or why it stays gone.
+- [ ] Given the shell lint of nuc-tools#218, when the hand-off is read, then it names each refusal
+      the project's own scripts lose until nuc 0.14.0.
 
 ## Read first
 
