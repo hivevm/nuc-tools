@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # The one cargo-llvm-cov the sensor of the lines no test runs reports with
-# (OPS-unrun-lines-as-declared-check). The Dev Container installs it on creation (postCreateCommand of
+# (OPS-unrun-lines-as-declared-check). The Dev Container installs it on creation (postCreateCommand
+# of
 # devcontainer.json), and the job checks of .github/workflows/checks.yml before the sensor, so the
 # report in the container is the report in CI. The version and the checksums of its release
 # archives are written here and nowhere else: a change of version is a change of this file.
