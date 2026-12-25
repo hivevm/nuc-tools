@@ -165,9 +165,13 @@ root without a shell between. So a step that sets its own `shell:` or `working-d
 `shell: bash`, matches nothing; nor does a step of a job with `defaults:`, with a `runs-on:` that
 names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
 a block list), which is not read and holds the job's steps as Windows does; nor any step of a
-workflow with `defaults:`. A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not
-read. One step stands for every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one
-line, which runs them all. Its three words are variables in double quotes, named in capital letters,
+workflow with `defaults:`. From 0.13.0, a `defaults:` of the workflow or the job whose only setting
+is `run: shell: bash`, the value plain or quoted, keeps its steps standing, since their words run
+the same under it
+([SEC-bash-defaults-keep-the-step](docs/adr/SEC-bash-defaults-keep-the-step.md)).
+A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not read. One step stands for
+every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one line, which runs them
+all. Its three words are variables in double quotes, named in capital letters,
 digits, and `_`, no digit first, and `--verbose` may stand before `--ci` or at the end. What keeps a
 step from matching a check keeps this one from counting too, and so does an `if:` or a
 `continue-on-error:` on the step or its job, a `needs:` on its job, which is skipped with a job it

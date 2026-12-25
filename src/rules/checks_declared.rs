@@ -18,7 +18,9 @@
 //! the root without a shell between: one that sets its own `shell:` or `working-directory:`, one of
 //! a job with `defaults:` or a `runs-on:` that names Windows, whose default shell is `pwsh`, or
 //! with a `runs-on:` whose value stands on deeper lines, which is not read and is taken as
-//! Windows, and every step of a workflow with `defaults:`. A `runs-on:` an expression such as
+//! Windows, and every step of a workflow with `defaults:`. A `defaults:` whose only setting is
+//! `run: shell: bash` is no such key, since the words run the same under it
+//! (SEC-bash-defaults-keep-the-step). A `runs-on:` an expression such as
 //! `${{ matrix.os }}` decides is not read, and its steps match. A BOM before the first line and a
 //! `\r` before a line's end are dropped. `nuc gate` decides the same through [`unmatched`]
 //! before it runs the declared checks. `nuc` has no bash check of this kind, so the rule decides
@@ -48,7 +50,8 @@ pub const RULE: Rule = Rule {
               deeper line, or holds a character a shell reads specially matches nothing; nor \
               does a step with its own shell: or working-directory:, of a job with defaults: or \
               with a runs-on: that names Windows or has its value on deeper lines, or of a \
-              workflow with defaults:. One step stands for every check: nuc gate --ci with three \
+              workflow with defaults:, but one that only sets run: shell: bash. \
+              One step stands for every check: nuc gate --ci with three \
               variables in double quotes, such as \"$BASE\", and --verbose before --ci or at the \
               end, where neither the step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
               gate fails a check without a step instead of running it.",
@@ -410,10 +413,12 @@ fn attach(workflow: &mut Workflow, last: Option<&Role>, below: Vec<Key>) {
 
 /// The steps whose words run from the root without a shell between, each with its job: no step
 /// with its own `shell:` or `working-directory:`, none of a job with `defaults:` or a `runs-on:`
-/// that names Windows, and none of a workflow with `defaults:`.
+/// that names Windows, and none of a workflow with `defaults:`, but a `defaults:` that only sets
+/// the shell to bash.
 fn steps_at_root(workflow: &Workflow) -> Vec<(&Job, &Step)> {
-    // Defaults of the workflow set the shell or the directory of every step.
-    if has(&workflow.keys, &["defaults"]) {
+    // Defaults of the workflow set the shell or the directory of every step, but where they only
+    // set the shell to bash (SEC-bash-defaults-keep-the-step §1).
+    if workflow.keys.iter().any(moves_off_root) {
         return Vec::new();
     }
     workflow
@@ -500,7 +505,30 @@ fn runs_elsewhere(key: &Key) -> bool {
             let on = on.trim();
             on.is_empty() || on.starts_with('#') || on.to_ascii_lowercase().contains("windows")
         });
-    windows || key.is("defaults")
+    windows || moves_off_root(key)
+}
+
+/// Whether the key is a `defaults:` that may run a step's words otherwise than as a step without
+/// it: every `defaults:` but one whose only key is `run:`, whose only key is `shell:` with the
+/// value `bash`, plain or in single or double quotes, and nothing but spaces after it; nothing
+/// may follow `defaults:` or `run:` on their lines (SEC-bash-defaults-keep-the-step §1).
+fn moves_off_root(key: &Key) -> bool {
+    fn only<'k>(key: &'k Key, name: &str) -> Option<&'k Key> {
+        let [below] = key.below.as_slice() else {
+            return None;
+        };
+        (key.value.as_deref()?.trim_matches(' ').is_empty() && below.is(name)).then_some(below)
+    }
+    let bash = only(key, "run")
+        .and_then(|run| only(run, "shell"))
+        .is_some_and(|shell| {
+            shell.below.is_empty()
+                && matches!(
+                    shell.value.as_deref().map(|value| value.trim_matches(' ')),
+                    Some("bash" | "'bash'" | "\"bash\"")
+                )
+        });
+    key.is("defaults") && !bash
 }
 
 #[cfg(test)]
@@ -570,7 +598,7 @@ mod tests {
             "jobs:\n  a:\n    runs-on: # the runner\n      - self-hosted\n      - linux\n    \
              steps:\n      - run: cargo fmt\n",
             // A BOM before a workflow's defaults:.
-            "\u{feff}defaults:\n  run:\n    shell: bash\njobs:\n  a:\n    steps:\n      \
+            "\u{feff}defaults:\n  run:\n    working-directory: sub\njobs:\n  a:\n    steps:\n      \
              - run: cargo fmt\n",
         ] {
             assert!(step_runs(case.as_bytes()).is_empty(), "matched in: {case}");
@@ -587,6 +615,71 @@ mod tests {
             step_runs(text.as_bytes()),
             [vec!["cargo", "fmt"], vec!["cargo", "test"]]
         );
+    }
+
+    /// A `defaults:` of the workflow or of the job whose only setting is `run: shell: bash` keeps
+    /// a step of a declared check's words and a step `nuc gate --ci` standing; every other
+    /// `defaults:`, a job on Windows, and a step's own `shell: bash` still keep them from counting.
+    /// Verifies: SEC-bash-defaults-keep-the-step
+    #[test]
+    fn a_defaults_that_only_sets_the_shell_to_bash_keeps_the_step_standing() {
+        let gate = "nuc gate --ci \"$A\" \"$B\" \"$C\"";
+        let at = |defaults: &str, top: bool| {
+            let job_defaults = if top {
+                String::new()
+            } else {
+                defaults
+                    .lines()
+                    .map(|line| format!("    {line}\n"))
+                    .collect()
+            };
+            let top = if top { defaults } else { "" };
+            format!(
+                "{top}jobs:\n  a:\n{job_defaults}    steps:\n      - run: cargo fmt\n      \
+                 - run: {gate}\n"
+            )
+        };
+        let stands = |text: &str| {
+            let workflow = read(text.as_bytes());
+            let steps = steps_at_root(&workflow);
+            // The gate's words hold quotes and `$`, so they match no declared check's words.
+            step_runs(text.as_bytes()) == [vec!["cargo", "fmt"]] && runs_the_gate(&workflow, &steps)
+        };
+        for value in ["bash", "'bash'", "\"bash\"", "bash  "] {
+            let defaults = format!("defaults:\n  run:\n    shell: {value}\n");
+            for top in [true, false] {
+                let text = at(&defaults, top);
+                assert!(stands(&text), "no match in: {text}");
+            }
+        }
+        // A comment line inside the block is no key.
+        let text = at("defaults:\n  # the shell\n  run:\n    shell: bash\n", true);
+        assert!(stands(&text), "no match in: {text}");
+        for defaults in [
+            "defaults:\n  run:\n    working-directory: sub\n",
+            "defaults:\n  run:\n    shell: sh\n",
+            "defaults:\n  run:\n    shell: pwsh\n",
+            "defaults:\n  run:\n    shell: bash -e {0}\n",
+            "defaults:\n  run:\n    shell: bash # the shell\n",
+            "defaults:\n  run:\n    shell: bash\n    working-directory: sub\n",
+            "defaults:\n  run:\n    shell: bash\n  other: x\n",
+            "defaults:\n  run:\n    shell:\n      bash\n",
+            "defaults:\n  run: { shell: bash }\n",
+            "defaults: # x\n  run:\n    shell: bash\n",
+            "defaults:\n",
+        ] {
+            for top in [true, false] {
+                let text = at(defaults, top);
+                assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
+            }
+        }
+        // Windows, and a step's own shell, still keep the step from counting.
+        let text = "jobs:\n  a:\n    runs-on: windows-latest\n    defaults:\n      run:\n        \
+                    shell: bash\n    steps:\n      - run: cargo fmt\n";
+        assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
+        let text = "defaults:\n  run:\n    shell: bash\njobs:\n  a:\n    steps:\n      \
+                    - run: cargo fmt\n        shell: bash\n";
+        assert!(step_runs(text.as_bytes()).is_empty(), "matched in: {text}");
     }
 
     fn job<'a>(workflow: &'a Workflow, name: &str) -> &'a Job {
