@@ -127,7 +127,10 @@ golden path and the test pattern an agent copies from are named here.
   apart and each job, its matrix, and its steps' scripts, a host's among them,
   the runner's lines, and the required checks in `src/check_lists.rs`, while each rule decides only
   which findings, from which release. From v0.15.0, `github/check-lists` walks a workflow once
-  more in its own `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public; the
+  more in its own `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. There,
+  held to the list, it takes the workflows that are no gate from `not_gates` of `nuc.toml`, which
+  `src/config.rs` reads, and checks each entry as `check_lists::not_gate` checks a runner's line
+  ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)); the
   code owners and the issue template of findings in `src/identity.rs`; and the forms of a command
   that opens an issue in `src/issue.rs`, beside the template's `issue.sh`.
   The rules `docs/check-lists` and `github/check-lists` share with `nuc gate` the reading of which

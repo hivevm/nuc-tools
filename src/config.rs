@@ -2,9 +2,10 @@
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
 //! (API-command-line-and-exits, SEC-gate-judges-in-ci).
 //!
-//! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the two keys
-//! `minimum`, a string `"X.Y.Z"`, and `rules`, an array of strings that may span lines, and after
-//! them the `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings.
+//! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
+//! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
+//! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
+//! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings.
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
 use std::fmt;
@@ -45,6 +46,9 @@ pub struct Config {
     /// The minimum as the file writes it between its quotes, which a message quotes as written.
     pub minimum_text: String,
     pub rules: Vec<String>,
+    /// The workflows that are no gate, by their paths, in the file's order; empty without the key
+    /// (API-toml-names-no-gate-workflows §1).
+    pub not_gates: Vec<String>,
     /// The checks the file declares, in its order.
     pub checks: Vec<Declared>,
 }
@@ -229,10 +233,16 @@ fn minimum_first(text: &str) -> Option<Version> {
 fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
     let mut minimum: Option<(Version, String)> = None;
     let mut rules = None;
+    let mut not_gates = None;
     let mut tables: Vec<Table> = Vec::new();
     // A line this `nuc` cannot read after the first table is a refusal of the tables. Only a key
     // or a header it does not know may be a newer `nuc`'s.
-    if let Err(refusal) = read_keys(text, &mut minimum, &mut rules, &mut tables) {
+    let keys = Keys {
+        minimum: &mut minimum,
+        rules: &mut rules,
+        not_gates: &mut not_gates,
+    };
+    if let Err(refusal) = read_keys(text, keys, &mut tables) {
         return Err(match refusal {
             Refusal::Unreadable(n, why) if !tables.is_empty() => Refusal::Check(
                 n,
@@ -278,6 +288,7 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
         minimum,
         minimum_text,
         rules,
+        not_gates: not_gates.unwrap_or_default(),
         checks,
     })
 }
@@ -291,14 +302,21 @@ const UNKNOWN_HEADER: &str = "a table other than [[check]]";
 /// The refusal of a key a table does not know, which a newer `nuc` may.
 const UNKNOWN_KEY: &str = "a key other than 'label' and 'run' in a [[check]] table";
 
-/// The keys of `text` and its tables read into `minimum`, `rules`, and `tables`, or the first line
-/// this `nuc` cannot read.
-fn read_keys(
-    text: &str,
-    minimum: &mut Option<(Version, String)>,
-    rules: &mut Option<Vec<String>>,
-    tables: &mut Vec<Table>,
-) -> Result<(), Refusal> {
+/// The keys at the top of the file, each as read so far.
+struct Keys<'k> {
+    minimum: &'k mut Option<(Version, String)>,
+    rules: &'k mut Option<Vec<String>>,
+    not_gates: &'k mut Option<Vec<String>>,
+}
+
+/// The keys of `text` and its tables read into `keys` and `tables`, or the first line this `nuc`
+/// cannot read.
+fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), Refusal> {
+    let Keys {
+        minimum,
+        rules,
+        not_gates,
+    } = keys;
     let mut lines = text.split('\n').enumerate().map(|(i, line)| (i + 1, line));
     while let Some((n, line)) = lines.next() {
         let line = strip_comment(line).trim();
@@ -324,10 +342,11 @@ fn read_keys(
                     table.run = Some(parse_array(n, value, "run", &mut lines)?);
                 }
                 "label" | "run" => return Err(Refusal::Unreadable(n, "a key is set twice")),
-                "minimum" | "rules" => {
+                "minimum" | "rules" | "not_gates" => {
                     return Err(Refusal::Unreadable(
                         n,
-                        "'minimum' and 'rules' stand before the first [[check]] table",
+                        "'minimum', 'rules', and 'not_gates' stand before the first [[check]] \
+                         table",
                     ));
                 }
                 _ => return Err(Refusal::Unreadable(n, UNKNOWN_KEY)),
@@ -339,11 +358,16 @@ fn read_keys(
             "rules" if rules.is_none() => {
                 *rules = Some(parse_array(n, value, "rules", &mut lines)?);
             }
-            "minimum" | "rules" => return Err(Refusal::Unreadable(n, "a key is set twice")),
+            "not_gates" if not_gates.is_none() => {
+                *not_gates = Some(parse_array(n, value, "not_gates", &mut lines)?);
+            }
+            "minimum" | "rules" | "not_gates" => {
+                return Err(Refusal::Unreadable(n, "a key is set twice"));
+            }
             _ => {
                 return Err(Refusal::Unreadable(
                     n,
-                    "a key other than 'minimum' and 'rules'",
+                    "a key other than 'minimum', 'rules', and 'not_gates'",
                 ));
             }
         }
@@ -499,6 +523,12 @@ fn parse_array<'a>(
             "text after the closing ']' of 'run'",
             "an entry of 'run' is not a string",
         ),
+        "not_gates" => (
+            "'not_gates' is not an array",
+            "'not_gates' is not closed by ']'",
+            "text after the closing ']' of 'not_gates'",
+            "an entry of 'not_gates' is not a string",
+        ),
         _ => (
             "'rules' is not an array",
             "'rules' is not closed by ']'",
@@ -592,6 +622,53 @@ mod tests {
         assert_eq!(config.minimum, V);
         assert_eq!(config.minimum_text, "0.1.0");
         assert_eq!(config.rules, ["docs/a", "docs/b"]);
+    }
+
+    /// Verifies: API-toml-names-no-gate-workflows
+    #[test]
+    fn the_workflows_that_are_no_gate_read_as_rules_does_and_default_to_none() {
+        let base = "minimum = \"0.13.0\"\nrules = []\n";
+        assert_eq!(parse(base, false).unwrap().not_gates, Vec::<String>::new());
+        let text = format!(
+            "{base}not_gates = [\n  \".github/workflows/release.yml\", # publishes\n  \".github/workflows/bench.yaml\",\n]\n"
+        );
+        assert_eq!(
+            parse(&text, false).unwrap().not_gates,
+            [
+                ".github/workflows/release.yml",
+                ".github/workflows/bench.yaml"
+            ]
+        );
+        for (tail, line, why) in [
+            ("not_gates = \"x\"\n", 3, "'not_gates' is not an array"),
+            (
+                "not_gates = [x]\n",
+                3,
+                "an entry of 'not_gates' is not a string",
+            ),
+            (
+                "not_gates = [\"x\"\n",
+                4,
+                "'not_gates' is not closed by ']'",
+            ),
+            (
+                "not_gates = [] x\n",
+                3,
+                "text after the closing ']' of 'not_gates'",
+            ),
+            ("not_gates = []\nnot_gates = []\n", 4, "a key is set twice"),
+        ] {
+            assert_eq!(
+                parse(&format!("{base}{tail}"), false),
+                Err(Refusal::Unreadable(line, why)),
+                "{tail}"
+            );
+        }
+        let after = format!("{base}[[check]]\nlabel = \"L\"\nrun = [\"cargo\"]\nnot_gates = []\n");
+        assert!(matches!(
+            parse(&after, false),
+            Err(Refusal::Check(6, _, false))
+        ));
     }
 
     #[test]
@@ -927,6 +1004,7 @@ mod tests {
             minimum: V,
             minimum_text: V.to_string(),
             rules: rules.iter().map(|r| (*r).to_owned()).collect(),
+            not_gates: Vec::new(),
             checks: Vec::new(),
         };
         assert_eq!(

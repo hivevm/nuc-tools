@@ -125,8 +125,23 @@ that carries a commit whose subject starts with `fixup! `, `squash! `, or
 `nuc explain <rule ID>` gives each one's reason. A `nuc` built from source carries the version of
 its `Cargo.toml`, which the minimum holds like a release's.
 
-After `minimum` and `rules`, `nuc.toml` may declare checks of the project's own for `nuc gate`,
-each a `[[check]]` table with a `label` and a `run`, the program and its arguments
+On a tree whose template release ships no runner, such as v0.15.0, `nuc.toml` names the workflows
+that are no gate, such as a release or a benchmark, where the runner's `# Not a gate:` lines named
+them ([API-toml-names-no-gate-workflows](docs/adr/API-toml-names-no-gate-workflows.md)):
+
+```toml
+minimum = "0.13.0"
+rules = ["github/check-lists"]
+not_gates = [".github/workflows/release.yml"]
+```
+
+`github/check-lists` then holds no job of such a workflow to the gate. An entry that names
+`checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
+fails `[github/check-lists:nonworkflow]`. On a tree with the runner, its lines decide, and each
+entry fails `[github/check-lists:runner]`. A `nuc` before 0.13.0 refuses the key.
+
+After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
+`nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
 ([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)):
 
 ```toml
