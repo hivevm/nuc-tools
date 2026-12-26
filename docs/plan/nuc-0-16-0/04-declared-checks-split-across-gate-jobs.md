@@ -1,0 +1,42 @@
+# Ticket: The declared checks split across gate jobs of the checks workflow
+
+## What to build
+
+A project may run the declared checks in several gate jobs of its checks workflow (#227,
+hivevm/nuc#174), as the ADR of ticket 01 says:
+
+- `nuc gate --ci` takes a subset of the declared checks by label;
+- `checks/declared` counts a declared check as run when a job of the checks workflow runs it, by
+  the whole list or by its label. The conditions of today hold: no `if:`, `continue-on-error:`, or
+  `needs:`;
+- `github/check-lists` accepts such jobs, and the required checks name each.
+
+## Acceptance criteria
+
+- [ ] Given a checks workflow with two gate jobs that together run every declared check, when
+      `nuc check` runs, then `checks/declared` and `github/check-lists` pass.
+- [ ] Given one declared check that no job runs, when `nuc check` runs, then `checks/declared`
+      fails it as today.
+- [ ] Given a job whose subset step has an `if:`, when `nuc check` runs, then the checks of its
+      subset count as run by no job.
+- [ ] Given `nuc gate --ci` with a subset, when it runs, then it runs those checks alone and says
+      which it leaves to other jobs.
+
+## Read first
+
+- Touches: `src/shell/gate.rs`, `src/gate.rs`, `src/rules/checks_declared.rs`,
+  `src/rules/github_check_lists.rs`, `src/check_lists.rs`, `tests/declared_steps.rs`
+- The ADR ticket 01 lands for the split, SEC-gate-runs-checks-on-files, and
+  API-command-line-and-check-keys
+- #227 and hivevm/nuc#174
+- The seam: the gate's contract tests, the declared steps' tests, and the two rules
+
+## Blocked by
+
+- docs/plan/nuc-0-16-0/03-the-old-adr-goes.md
+
+## Mode
+
+with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
+on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the merge is the
+human's. The stop: two red runs of the gate on one cause.
