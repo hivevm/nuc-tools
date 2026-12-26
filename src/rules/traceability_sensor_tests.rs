@@ -99,7 +99,7 @@ impl ChecksAdr {
 
 /// The clause of [`SUCCESSOR_ADR`] that clause `clause` of [`CHECKS_ADR`] moved to, by the map of
 /// template release v0.16.0; none for §8 and for a clause the ADR does not have.
-pub fn successor_clause(clause: u8) -> Option<u8> {
+fn successor_clause(clause: u8) -> Option<u8> {
     match clause {
         1 | 2 | 9 => Some(6),
         3 | 5 | 6 => Some(3),
