@@ -108,7 +108,7 @@ golden path and the test pattern an agent copies from are named here.
   `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
   functions and restates none. The releases `nuc` knows stand in one constant, `placement::KNOWN`,
   and `tests/releases.rs` holds every other list of them to it: the blob lists, the lists `nuc`
-  carries, the copies of the fixture tables, and `rules::RELEASES`, and
+  carries, the copies of the fixture tables, and `rules::RELEASES`. It holds the one set
   `traceability_coverage::CITED_BY_NUC` to the markers of the tests. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, the catalogue of the gate and of rule-load

@@ -1425,12 +1425,10 @@ fn unread_releases(
     // A rule that reads the list `nuc` carries reads the release of that list, whatever its bash
     // did there: its tests may set that release, the one just before it, and v0.14.2
     // (API-rules-read-list-without-scripts §1).
-    let reads_list = sources
-        .iter()
-        .any(|source| {
-            let code = code_of(source.text);
-            !source.tests_alone && (code.contains("held_to_list()") || code.contains("inputs.held"))
-        });
+    let reads_list = sources.iter().any(|source| {
+        let code = code_of(source.text);
+        !source.tests_alone && (code.contains("held_to_list()") || code.contains("inputs.held"))
+    });
     if let (true, Held::Row(_, allowed)) = (reads_list, &mut held) {
         allowed.extend([rules::EARLIEST, rules::WITHOUT_SCRIPTS]);
         allowed.extend(before_in(releases, rules::WITHOUT_SCRIPTS));
@@ -2158,9 +2156,9 @@ fn the_nuc_adrs_nuc_carries_as_cited_are_those_its_tests_cite() {
         .map(|citation| citation.id)
         .filter(|id| id.starts_with("NUC-"))
         .collect();
-    for (release, set) in rules::traceability_coverage::CITED_BY_NUC {
-        let carried: std::collections::BTreeSet<String> =
-            set.iter().map(|id| (*id).to_owned()).collect();
-        assert_eq!(carried, cited, "v{release}");
-    }
+    let carried: std::collections::BTreeSet<String> = rules::traceability_coverage::CITED_BY_NUC
+        .iter()
+        .map(|id| (*id).to_owned())
+        .collect();
+    assert_eq!(carried, cited);
 }
