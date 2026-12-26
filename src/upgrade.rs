@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-across-the-cut). Every function here is
+//! working tree once no refusal stands (API-upgrade-from-v0-15-0). Every function here is
 //! pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,8 +12,6 @@ use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
-pub mod across;
-
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
 #[derive(Debug)]
@@ -22,6 +20,10 @@ pub struct Rule {
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
 }
+
+/// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
+/// adds, changes, or deletes; `nuc upgrade` never writes or deletes it.
+pub const TEMPLATE: &str = "template";
 
 /// A path the plan would write or delete that a tree holds otherwise than as a file.
 pub const LINK: &str = "link";
@@ -45,11 +47,13 @@ pub const KEPT: &str = "kept";
 /// The judgments on a path of the tree.
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
-    reasons: &[ADDED, BOTH, DELETED, KEPT, LINK, MODE],
+    reasons: &[TEMPLATE, ADDED, BOTH, DELETED, KEPT, LINK, MODE],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
-              its release had it, and writes regular files only; it lists each other path for the \
-              maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-across-the-cut).",
+              its release had it, and writes regular files only; it never writes or deletes a \
+              path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
+              lists each such path the release adds, changes, or deletes; it lists each other path \
+              for the maintainer to take up by hand, and leaves its bytes as they are \
+              (API-upgrade-from-v0-15-0).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -61,7 +65,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-across-the-cut).",
+              (API-upgrade-from-v0-15-0).",
 };
 
 /// A take-up past a release whose notes were not read.
@@ -72,19 +76,19 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-across-the-cut).",
+              the maintainer reads each (API-upgrade-from-v0-15-0).",
 };
 
-/// The lines of the project's runner across the cut that do not move into `nuc.toml`, and the
-/// lines of the old runner the project dropped.
+/// The lines of the project's runner across the cut, the release without
+/// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
+/// release before v0.15.0 (API-upgrade-from-v0-15-0). Its keys stay, as a key stays once listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
-    reasons: &[across::DROPPED, across::UNMOVED],
-    explain: "across the cut, the release without scripts/check-all.sh, nuc upgrade deletes the \
-              runner and moves each run line of the project's own into nuc.toml as a check; a \
-              line it cannot move stands there as a comment for the maintainer to declare or drop, \
-              and a run line of the old runner the project dropped is listed, since the new \
-              release's list runs that check (API-upgrade-across-the-cut).",
+    reasons: &["dropped", "unmoved"],
+    explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
+              rule (API-upgrade-from-v0-15-0). nuc 0.14.0 takes a project across the cut, the \
+              release without scripts/check-all.sh, and lists the run lines of its runner it \
+              cannot move into nuc.toml.",
 };
 
 /// Every rule of `nuc upgrade`.
@@ -96,11 +100,21 @@ pub const RUN: &str = "upgrade/run";
 /// The reasons of a refusal, each a cause that keeps `nuc upgrade` from writing.
 pub const RUN_REASONS: &[&str] = &[
     "usage", "main", "changed", "release", "old", "order", "ref", "version", "path", "write",
+    "floor",
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-across-the-cut): a project before it takes up v0.14.2 with `nuc` 0.8.0 first.
+/// (API-upgrade-from-v0-15-0): a project before it takes up v0.15.0 with `nuc` 0.14.0 first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
+
+/// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
+/// names: a runner is a release before the floor (API-releases-from-v0-15-0 §1).
+pub fn runner_refused(runner: bool) -> Result<(), Refusal> {
+    match crate::placement::below_floor(&crate::placement::Placed::Unreleased, runner) {
+        Some(message) => Err(Refusal::new(crate::placement::FLOOR, message)),
+        None => Ok(()),
+    }
+}
 
 /// The rule of that ID, if `nuc upgrade` has it.
 pub fn find(id: &str) -> Option<&'static Rule> {
@@ -178,10 +192,11 @@ pub fn releases(readme: &str, argument: &str) -> Result<(Version, Version), Refu
         return Err(Refusal::new(
             "old",
             format!(
-                "the project carries {}, before {}, the earliest nuc takes up from: it takes up {} \
-                 first with nuc 0.8.0",
+                "the project carries {}, before {}, the earliest nuc takes up from: nuc {} \
+                 takes it up to {} first",
                 tag(old),
                 tag(EARLIEST),
+                crate::placement::TAKES_UP,
                 tag(EARLIEST)
             ),
         ));
@@ -269,6 +284,36 @@ pub fn is_base(path: &str) -> bool {
             .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
 }
 
+/// Whether the path is the template's own work, its plan or its backlog, which a take-up never
+/// writes or deletes (API-upgrade-from-v0-15-0).
+fn is_template_work(path: &str) -> bool {
+    path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
+}
+
+/// The judgment `template` on a path of the template's own work that the release adds, changes,
+/// or deletes, between the releases `from` and `to`.
+fn template_work(
+    path: &str,
+    was: Option<&Entry>,
+    now: Option<&Entry>,
+    (from, to): (&str, &str),
+) -> Finding {
+    let diff = format!("git diff refs/template/{from} refs/template/{to} -- {path}");
+    let (what, how) = match (was, now) {
+        (None, _) => ("adds", format!("git show refs/template/{to}:{path}")),
+        (_, None) => ("deletes", diff),
+        _ => ("changes", diff),
+    };
+    judgment(
+        path,
+        TEMPLATE,
+        format!(
+            "{to} {what} it, the template's own plan or backlog, which nuc upgrade never writes \
+             or deletes; take it up by hand if the project wants it: {how}"
+        ),
+    )
+}
+
 /// A judgment of `upgrade/file` at the path.
 fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
     Finding {
@@ -281,14 +326,15 @@ fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
 }
 
 /// The take-up from `old` to `new` of the project at `head`, the releases named for the messages.
-/// The base takes the new release's entry, whatever the project holds, and a base path the new
-/// release lacks is deleted. Every other path takes the new release's entry, or is deleted, where
-/// the project's entry equals the old release's, a missing one equal to a missing one; where the
-/// template left it, or the project holds the new release's entry already, nothing; and any other
-/// case is a judgment. A path the plan would write or delete is a judgment instead where one of
-/// the trees holds a link or a submodule there. Where the working tree carries no executable bit,
-/// as `carries_mode` says, a file whose bit the plan changes is written, and its mode is a
-/// judgment.
+/// A path of the template's own work is never written or deleted, and is a judgment where the two
+/// releases differ, before any other rule and the links. The base takes the new release's entry,
+/// whatever the project holds, and a base path the new release lacks is deleted. Every other path
+/// takes the new release's entry, or is deleted, where the project's entry equals the old
+/// release's, a missing one equal to a missing one; where the template left it, or the project
+/// holds the new release's entry already, nothing; and any other case is a judgment. A path the
+/// plan would write or delete is a judgment instead where one of the trees holds a link or a
+/// submodule there. Where the working tree carries no executable bit, as `carries_mode` says, a
+/// file whose bit the plan changes is written, and its mode is a judgment.
 pub fn plan(
     old: &Tree,
     new: &Tree,
@@ -299,13 +345,16 @@ pub fn plan(
     let mut plan = Plan::default();
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
-    let cut = across::crosses(old, new);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
-        // Across the cut the runner is deleted, whatever the project's file holds
-        // (API-upgrade-across-the-cut).
-        let runner = cut && path == crate::runner::RUNNER;
-        if now == have || (now == was && !is_base(path) && !runner) {
+        if is_template_work(path) {
+            if now != was {
+                plan.judgments
+                    .push(template_work(path, was, now, (&from, &to)));
+            }
+            continue;
+        }
+        if now == have || (now == was && !is_base(path)) {
             continue;
         }
         let linked = [was, now, have]
@@ -322,7 +371,7 @@ pub fn plan(
             ));
             continue;
         }
-        if !is_base(path) && !runner && have != was {
+        if !is_base(path) && have != was {
             let diff = format!("git diff refs/template/{from} refs/template/{to} -- {path}");
             let (reason, message) = match (was, now, have) {
                 (Some(_), Some(_), Some(_)) => (
@@ -850,13 +899,13 @@ mod tests {
             .collect()
     }
 
-    const README: &str = "# P\n\n- **Template release:** v0.14.2 — the release of NUC.\n";
+    const README: &str = "# P\n\n- **Template release:** v0.15.0 — the release of NUC.\n";
 
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
-            releases(README, "v0.15.0"),
-            Ok((Version(0, 14, 2), Version(0, 15, 0)))
+            releases(README, "v0.16.0"),
+            Ok((Version(0, 15, 0), Version(0, 16, 0)))
         );
     }
 
@@ -865,32 +914,32 @@ mod tests {
         for readme in [
             "# P\n",
             "- **Template release:** unreleased\n",
-            "- **Template release:** v0.14.2, forked\n",
+            "- **Template release:** v0.15.0, forked\n",
         ] {
-            assert_eq!(releases(readme, "v0.15.0").unwrap_err().reason, "release");
+            assert_eq!(releases(readme, "v0.16.0").unwrap_err().reason, "release");
         }
     }
 
-    /// Verifies: API-upgrade-across-the-cut
+    /// Verifies: API-upgrade-from-v0-15-0
     #[test]
-    fn a_release_before_v0_14_2_is_refused() {
-        let readme = "- **Template release:** v0.14.1\n";
+    fn a_release_before_v0_15_0_is_refused() {
+        let readme = "- **Template release:** v0.14.5\n";
         let refusal = releases(readme, "v0.15.0").unwrap_err();
         assert_eq!(refusal.reason, "old");
         assert_eq!(
             refusal.message,
-            "the project carries v0.14.1, before v0.14.2, the earliest nuc takes up from: it \
-             takes up v0.14.2 first with nuc 0.8.0"
+            "the project carries v0.14.5, before v0.15.0, the earliest nuc takes up from: nuc \
+             0.14.0 takes it up to v0.15.0 first"
         );
-        let readme = "- **Template release:** v0.14.2\n";
-        assert!(releases(readme, "v0.15.0").is_ok());
+        let readme = "- **Template release:** v0.15.0\n";
+        assert!(releases(readme, "v0.16.0").is_ok());
     }
 
     #[test]
     fn the_new_release_is_a_tag_above_the_old() {
-        assert_eq!(releases(README, "v0.14.2").unwrap_err().reason, "order");
-        assert_eq!(releases(README, "v0.14.1").unwrap_err().reason, "order");
-        for argument in ["0.15.0", "v0.15", "v0.015.0", "v0.15.0-rc1", "main"] {
+        assert_eq!(releases(README, "v0.15.0").unwrap_err().reason, "order");
+        assert_eq!(releases(README, "v0.14.5").unwrap_err().reason, "order");
+        for argument in ["0.16.0", "v0.16", "v0.016.0", "v0.16.0-rc1", "main"] {
             assert_eq!(
                 releases(README, argument).unwrap_err().reason,
                 "usage",
@@ -1123,6 +1172,75 @@ mod tests {
                 .message
                 .contains("git diff refs/template/v0.9.0 refs/template/v0.10.0 -- both.sh")
         );
+    }
+
+    #[test]
+    fn the_template_s_own_plan_and_backlog_are_listed_and_never_written() {
+        let link = Entry {
+            kind: Kind::Link,
+            object: "l".to_owned(),
+        };
+        let old = tree(&[
+            ("docs/plan/old/spec.md", file("o")),
+            ("docs/plan/same.md", file("s")),
+            ("docs/backlog/changed.md", file("c1")),
+            ("docs/backlog/ahead.md", file("a1")),
+            ("docs/planned.md", file("p1")),
+        ]);
+        let new = tree(&[
+            ("docs/adr/API-new.md", file("n")),
+            ("docs/plan/new/spec.md", file("n")),
+            ("docs/plan/same.md", file("s")),
+            ("docs/plan/link", link),
+            ("docs/backlog/new.md", file("b")),
+            ("docs/backlog/changed.md", file("c2")),
+            ("docs/backlog/ahead.md", file("a2")),
+            ("docs/planned.md", file("p2")),
+        ]);
+        let head = tree(&[
+            ("docs/plan/old/spec.md", file("o")),
+            ("docs/plan/same.md", file("edited")),
+            ("docs/plan/mine.md", file("m")),
+            ("docs/backlog/changed.md", file("c1")),
+            ("docs/backlog/ahead.md", file("a2")),
+            ("docs/planned.md", file("p1")),
+        ]);
+        let plan = plan(&old, &new, &head, R, true);
+        let changes: Vec<&str> = plan.changes.keys().map(String::as_str).collect();
+        assert_eq!(changes, ["docs/adr/API-new.md", "docs/planned.md"]);
+        let judged: Vec<(&str, &str)> = plan
+            .judgments
+            .iter()
+            .map(|j| (j.file.as_str(), j.reason))
+            .collect();
+        assert_eq!(
+            judged,
+            [
+                ("docs/backlog/ahead.md", TEMPLATE),
+                ("docs/backlog/changed.md", TEMPLATE),
+                ("docs/backlog/new.md", TEMPLATE),
+                ("docs/plan/link", TEMPLATE),
+                ("docs/plan/new/spec.md", TEMPLATE),
+                ("docs/plan/old/spec.md", TEMPLATE),
+            ]
+        );
+        let diff = "git diff refs/template/v0.9.0 refs/template/v0.10.0 --";
+        for (i, what, how) in [
+            (1, "changes", format!("{diff} docs/backlog/changed.md")),
+            (
+                4,
+                "adds",
+                "git show refs/template/v0.10.0:docs/plan/new/spec.md".to_owned(),
+            ),
+            (5, "deletes", format!("{diff} docs/plan/old/spec.md")),
+        ] {
+            let message = &plan.judgments[i].message;
+            assert!(
+                message.starts_with(&format!("v0.10.0 {what} it,")),
+                "{message}"
+            );
+            assert!(message.ends_with(&format!(": {how}")), "{message}");
+        }
     }
 
     #[test]

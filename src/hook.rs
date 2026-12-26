@@ -1,17 +1,11 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-hook-checks-without-runner). The shell reads the state;
+//! the bash hook of the release does (API-shims-cite-adr-in-force). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
-//! runs. The rules decide every tree alike and read no release: a tree of a release before v0.14.2
-//! is decided as v0.14.2 (API-toml-rules-and-hooks §5, API-hook-fixups-v0-14-2 §6).
-//! Only without a runner does the release the README names decide whether a check runs
-//! ([`Answer::without_runner`], API-hook-checks-without-runner).
+//! runs. The rules decide every tree alike and read no release; the shell refuses a tree below
+//! the floor before any of them decides (API-releases-from-v0-15-0 §1).
 
 use crate::branch::ready::is_fixup;
-use crate::catalogue::Catalogue;
 use crate::finding::Finding;
-use crate::gate::lists::{self, List};
-use crate::placement::Placed;
-use crate::runner;
 
 /// A hook rule: its ID and the reason `nuc explain` gives. A hook rule decides in `nuc hook`
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
@@ -40,9 +34,9 @@ pub const MERGE_CHECKS: HookRule = HookRule {
     id: "hook/merge-checks",
     reasons: &[],
     explain: "the resolution of a conflicted merge is the one part of a merge written by hand, so \
-              the pre-commit hook has nuc gate --changed run the checks of scripts/check-all.sh, \
-              or on a release that ships none those of the list nuc carries, on the commit that \
-              concludes it, and refuses it while the checks are red",
+              the pre-commit hook has nuc gate --changed run the checks of the list nuc carries \
+              and those nuc.toml declares on the commit that concludes it, and refuses it while \
+              the checks are red",
     ports_bash: true,
 };
 
@@ -61,9 +55,8 @@ pub const COMMIT_DOCS: HookRule = HookRule {
     id: "hook/commit-docs",
     reasons: &[],
     explain: "the checks pass before a commit, so the pre-commit hook has nuc gate --only \
-              \"Documentation consistency\" run the documentation check, scripts/check-docs.sh, \
-              or on a release that ships none its entry in the list nuc carries, on every commit \
-              off main that concludes no merge, and refuses it while the documentation check is \
+              \"Documentation consistency\" run the documentation check of the list nuc carries \
+              on every commit off main that concludes no merge, and refuses it while the documentation check is \
               red; it reads the working tree.",
     ports_bash: true,
 };
@@ -112,11 +105,17 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
 pub const PUSH_CHECKS: HookRule = HookRule {
     id: "hook/push-checks",
     reasons: &[],
-    explain: "the checks pass before anything is pushed (NUC-checks-are-bash §6), so the pre-push \
-              hook has nuc gate --changed run the checks of scripts/check-all.sh, or on a \
-              release that ships none those of the list nuc carries, before a push that sends a \
-              ref, unless they passed before on the clean tree it pushes, and \
-              refuses the push while they are red",
+    // The successor is spelt in two parts: this repository's record lacks it, and
+    // `docs/adr-refs` reads a whole identifier as a citation of the record.
+    explain: concat!(
+        "the checks pass before anything is pushed (NUC-",
+        "checks-run-by-nuc §3 where the tree has docs/adr/NUC-",
+        "checks-run-by-nuc.md as a file, and NUC-checks-are-bash §6 where it does not, as the \
+         shim's refusal cites them), so the pre-push hook has nuc gate \
+         --changed run the checks of the list nuc carries and those nuc.toml declares before a \
+         push that sends a ref, unless they passed before on the clean tree it pushes, and \
+         refuses the push while they are red"
+    ),
     ports_bash: true,
 };
 
@@ -170,7 +169,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-hook-checks-without-runner).
+/// (API-shims-cite-adr-in-force).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,
@@ -180,28 +179,6 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// Whether the shim runs a check on it.
-    pub fn runs_a_check(&self) -> bool {
-        matches!(self, Answer::RunCheck | Answer::RunDocs)
-    }
-
-    /// The answer of a hook on a tree without a runner, given as if each check were there, for the
-    /// README as `placed`: a check passes where the README names a release `nuc` knows to ship a
-    /// runner, by its blobs in `catalogue` and its `lists`, as the bash hook passes without its
-    /// script. Everywhere else it stands, and `nuc gate` runs its own list or refuses
-    /// (API-hook-checks-without-runner, Q-1).
-    pub fn without_runner(
-        self,
-        catalogue: &Catalogue<'_>,
-        lists: &[List<'_>],
-        placed: &Placed,
-    ) -> Self {
-        if self.runs_a_check() && lists::ships_runner(catalogue, lists, placed) {
-            return Answer::Pass;
-        }
-        self
-    }
-
     /// The refusal with one finding.
     fn refuse(finding: Finding) -> Self {
         Answer::Refuse(vec![finding])
@@ -216,108 +193,9 @@ pub struct Commit {
     /// Whether `MERGE_HEAD` names a commit: the commit concludes a merge that stopped. Read by
     /// `pre-commit` alone, since every merge `pre-merge-commit` sees has one.
     pub merging: bool,
-    /// Whether the repository has a work tree with the hook's check script as a file in it:
-    /// `scripts/check-all.sh` for `pre-commit`, `scripts/check-docs.sh` for `pre-merge-commit`.
-    pub check_script: bool,
-    /// Whether it has `scripts/check-docs.sh` as a file in it, which `pre-commit` has run on a
-    /// commit that concludes no merge.
-    pub docs_script: bool,
-    /// Whether the runner's list carries the documentation check's label, [`DOCS_LABEL`], on a
-    /// line, as [`lists_docs`] reads it: the shim runs that check by its label.
-    pub docs_listed: bool,
-}
-
-/// A state a hook decides on, which can stand for a tree without a runner that has a `nuc.toml`.
-pub trait EveryCheck {
-    /// The state with every check script there: `nuc gate` may run each check from a list of its
-    /// own, whatever scripts lie in the tree. [`Answer::without_runner`] then decides by the
-    /// README.
-    fn with_every_check(&self) -> Self;
-}
-
-impl EveryCheck for Commit {
-    fn with_every_check(&self) -> Self {
-        Self {
-            check_script: true,
-            docs_script: true,
-            docs_listed: true,
-            ..self.clone()
-        }
-    }
-}
-
-/// What a hook decides, by its answer.
-pub trait Decision {
-    /// The answer to the shim.
-    fn answer(&self) -> &Answer;
-    /// The decision with `answer` in place of its own.
-    fn with_answer(self, answer: Answer) -> Self;
-}
-
-impl Decision for Answer {
-    fn answer(&self) -> &Answer {
-        self
-    }
-
-    fn with_answer(self, answer: Answer) -> Self {
-        answer
-    }
-}
-
-impl Decision for PushAnswer {
-    fn answer(&self) -> &Answer {
-        &self.answer
-    }
-
-    fn with_answer(self, answer: Answer) -> Self {
-        Self { answer, ..self }
-    }
-}
-
-/// How a hook decides on a tree without a runner that has a `nuc.toml`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Runnerless<D> {
-    /// The decision on the state as it is, which does not pass: it stands as with a runner, a
-    /// runner that is no file and cannot be read among them.
-    Stands(D),
-    /// The decision on the state with every check, where the state as it is passes: a check it
-    /// runs is the one [`Answer::without_runner`] decides by the README.
-    Checks(D),
-}
-
-/// The decision of a hook on a tree without a runner that has a `nuc.toml`, the one path of all
-/// three hooks: only a pass may turn into a check (API-hook-checks-without-runner). The shell hands
-/// it the state as the tree is, whose check script is missing, so that a decision that stands runs
-/// no check the README would have to decide.
-pub fn runnerless<S: EveryCheck, D: Decision>(
-    state: &S,
-    decide: impl Fn(&S) -> D,
-) -> Runnerless<D> {
-    let decided = decide(state);
-    if *decided.answer() == Answer::Pass {
-        Runnerless::Checks(decide(&state.with_every_check()))
-    } else {
-        Runnerless::Stands(decided)
-    }
-}
-
-/// The label the shims run the documentation check by, `nuc gate --only "Documentation
-/// consistency"`: the one every template release of the corpus gives its line
-/// (API-hook-checks-without-runner).
-pub const DOCS_LABEL: &str = "Documentation consistency";
-
-/// Whether the runner, its bytes or none where it is missing, or why it cannot be read, carries
-/// [`DOCS_LABEL`] on a line of its list, byte for byte. A runner that cannot be read, or whose
-/// list `nuc gate` cannot read, counts as carrying it: the hook answers that the check runs, and
-/// `nuc gate` refuses the same runner, so that the shim refuses rather than passes (Q-1).
-pub fn lists_docs(runner: Result<Option<&[u8]>, &str>) -> bool {
-    match runner {
-        Ok(None) => false,
-        Ok(Some(text)) => runner::read_list(text).map_or(true, |list| {
-            list.iter().any(|line| line.label == DOCS_LABEL)
-        }),
-        Err(_) => true,
-    }
+    /// Whether the repository has a work tree with `nuc.toml` in it, whose checks `nuc gate` runs
+    /// by the list `nuc` carries: the shim runs them where the hook answers so.
+    pub checks: bool,
 }
 
 /// The refusal of a merge, or of its conclusion, on the `feat/` branch the checkout is on.
@@ -358,7 +236,7 @@ pub fn pre_merge_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answe
     {
         return on_feat(&MERGE_ON_FEAT, feat);
     }
-    if state.check_script && state.docs_listed && on(&MERGE_DOCS) {
+    if state.checks && on(&MERGE_DOCS) {
         return Answer::RunCheck;
     }
     Answer::Pass
@@ -387,12 +265,12 @@ pub fn pre_commit(state: &Commit, on: &dyn Fn(&HookRule) -> bool) -> Answer {
         {
             return on_feat(&CONCLUDED_MERGE_ON_FEAT, feat);
         }
-        if state.check_script && on(&MERGE_CHECKS) {
+        if state.checks && on(&MERGE_CHECKS) {
             return Answer::RunCheck;
         }
         return Answer::Pass;
     }
-    if state.docs_script && state.docs_listed && on(&COMMIT_DOCS) {
+    if state.checks && on(&COMMIT_DOCS) {
         return Answer::RunDocs;
     }
     Answer::Pass
@@ -440,9 +318,8 @@ pub struct Push {
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
     pub recorded: bool,
-    /// Whether the repository has a work tree with `scripts/check-all.sh` as a file in it;
-    /// [`EveryCheck`] sets it on a tree without a runner.
-    pub check_script: bool,
+    /// Whether the repository has a work tree with `nuc.toml` in it, whose checks `nuc gate` runs.
+    pub checks: bool,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.
     pub judged: Vec<Judged>,
@@ -493,15 +370,6 @@ fn pushes_to_main(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
 /// it is not, nothing is read for the rule.
 pub fn reads_fixups(refs: &[PushedRef], on: &dyn Fn(&HookRule) -> bool) -> bool {
     on(&PUSH_FIXUPS) && !pushes_to_main(refs, on) && refs.iter().any(bound_for_main)
-}
-
-impl EveryCheck for Push {
-    fn with_every_check(&self) -> Self {
-        Self {
-            check_script: true,
-            ..self.clone()
-        }
-    }
 }
 
 /// What `pre-push` answers, and the notices it writes before, which decide nothing.
@@ -577,7 +445,7 @@ pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
     } else if state.tree.is_some() && state.recorded {
         notices.push("pre-push: the checks passed on this tree before; not run again.".to_owned());
         Answer::Pass
-    } else if state.check_script && on(&PUSH_CHECKS) {
+    } else if state.checks && on(&PUSH_CHECKS) {
         Answer::RunCheck
     } else {
         Answer::Pass
@@ -734,14 +602,12 @@ pub fn takes_union(prose_merged: Option<&[u8]>, union: Option<&[u8]>) -> bool {
 mod tests {
     use super::*;
 
-    /// The state of a commit in a work tree that has `scripts/check-docs.sh`.
-    fn state(branch: Option<&str>, merging: bool, check_script: bool) -> Commit {
+    /// The state of a commit, `checks` in a work tree that has `nuc.toml`.
+    fn state(branch: Option<&str>, merging: bool, checks: bool) -> Commit {
         Commit {
             branch: branch.map(str::to_owned),
             merging,
-            check_script,
-            docs_script: true,
-            docs_listed: true,
+            checks,
         }
     }
 
@@ -787,15 +653,10 @@ mod tests {
             );
             assert_eq!(
                 pre_commit(&state(branch, false, false), &all),
-                Answer::RunDocs,
-                "{branch:?}: the docs check runs without check-all.sh"
+                Answer::Pass,
+                "{branch:?}: without nuc.toml no check runs"
             );
         }
-        let without = Commit {
-            docs_script: false,
-            ..state(Some("feature"), false, true)
-        };
-        assert_eq!(pre_commit(&without, &all), Answer::Pass);
         let only_main = |rule: &HookRule| rule.id == COMMIT_ON_MAIN.id;
         assert_eq!(
             pre_commit(&state(Some("feature"), false, true), &only_main),
@@ -818,7 +679,7 @@ mod tests {
     }
 
     #[test]
-    fn without_a_check_script_a_concluded_merge_passes() {
+    fn without_nuc_toml_a_concluded_merge_passes() {
         assert_eq!(
             pre_commit(&state(Some("topic"), true, false), &all),
             Answer::Pass
@@ -854,70 +715,6 @@ mod tests {
         assert_eq!(
             pre_merge_commit(&state(Some("main"), false, true), &none),
             Answer::Pass
-        );
-    }
-
-    // The shims run the documentation check by its label: where the runner's list lacks it, the
-    // hooks answer as the bash hook does without the check (API-hook-checks-without-runner).
-    #[test]
-    fn without_the_label_on_the_runner_s_list_neither_hook_runs_the_documentation_check() {
-        let unlisted = |branch, merging| Commit {
-            docs_listed: false,
-            ..state(branch, merging, true)
-        };
-        assert_eq!(
-            pre_commit(&unlisted(Some("feature"), false), &all),
-            Answer::Pass
-        );
-        assert_eq!(
-            pre_merge_commit(&unlisted(Some("topic"), false), &all),
-            Answer::Pass
-        );
-        assert_eq!(
-            pre_commit(&unlisted(Some("topic"), true), &all),
-            Answer::RunCheck,
-            "the full check runs by its runner, not by the label"
-        );
-        assert!(matches!(
-            pre_commit(&unlisted(Some("main"), false), &all),
-            Answer::Refuse(_)
-        ));
-        assert!(matches!(
-            pre_merge_commit(&unlisted(Some("main"), false), &all),
-            Answer::Refuse(_)
-        ));
-    }
-
-    #[test]
-    fn the_label_is_read_byte_for_byte_from_a_run_line_and_an_unreadable_runner_carries_it() {
-        let listed = |text: &str| lists_docs(Ok(Some(text.as_bytes())));
-        assert!(listed(
-            "run \"Documentation consistency\" scripts/check-docs.sh\n"
-        ));
-        assert!(listed(
-            "run \"Other\" scripts/x.sh\nrun \"Documentation consistency\" scripts/y.sh --z\n"
-        ));
-        for text in [
-            "run \"Other\" scripts/check-docs.sh\n",
-            "run \"Documentation consistency \" scripts/check-docs.sh\n",
-            "run \"documentation consistency\" scripts/check-docs.sh\n",
-            "run \"Other\" scripts/x.sh\n# run \"Documentation consistency\" scripts/check-docs.sh\n",
-            "run \"Other\" scripts/x.sh\necho \"Documentation consistency\"\n",
-        ] {
-            assert!(!listed(text), "{text}");
-        }
-        assert!(!lists_docs(Ok(None)), "a missing runner");
-        for text in [
-            "run \"Documentation consistency\" scripts/check-docs.sh \"$x\"\n",
-            "run \"Documentation consistency\" scripts/check-docs.sh",
-            "echo none\n",
-        ] {
-            assert!(runner::read_list(text.as_bytes()).is_err(), "{text}");
-            assert!(listed(text), "a list nuc gate cannot read: {text}");
-        }
-        assert!(
-            lists_docs(Err("unreadable")),
-            "a runner that cannot be read"
         );
     }
 
@@ -983,7 +780,7 @@ mod tests {
                 .collect(),
             tree: Some("t".to_owned()),
             recorded: false,
-            check_script: true,
+            checks: true,
             judged: Vec::new(),
         }
     }
@@ -1066,7 +863,7 @@ mod tests {
         );
         state.tree = None;
         assert_eq!(pre_push(&state, &all).answer, Answer::RunCheck);
-        state.check_script = false;
+        state.checks = false;
         assert_eq!(pre_push(&state, &all).answer, Answer::Pass);
     }
 

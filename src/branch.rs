@@ -32,6 +32,9 @@ pub const ALL: &[Command] = &[claim::COMMAND, drop::COMMAND, ready::COMMAND];
 /// not.
 pub const RELEASE: &str = "release";
 
+/// The reason every subcommand refuses a tree below the floor with (API-releases-from-v0-15-0 §1).
+pub const FLOOR: &str = placement::FLOOR;
+
 /// The reason a subcommand refuses with where an active filter covers a path it would write.
 pub const FILTER: &str = "filter";
 
@@ -106,10 +109,17 @@ pub fn find(name: &str) -> Option<&'static Command> {
     ALL.iter().find(|command| command.name == name)
 }
 
-/// The release a subcommand acts as, where `placement::acted_as` places the tree; refused where
-/// that release is before the earliest whose script the subcommand acts as: every subcommand
-/// refuses below the earliest release `nuc` decides (API-releases-nuc-knows §1).
-pub fn release(command: &Command, placed: &Placed) -> Result<Version, Refusal> {
+/// The release a subcommand acts as, where `placement::acted_as` places the tree, `runner` where
+/// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
+/// included (API-releases-from-v0-15-0 §1).
+pub fn release(command: &Command, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
+    if let Some(message) = placement::below_floor(placed, runner) {
+        return Err(Refusal {
+            command: command.name,
+            reason: FLOOR,
+            message,
+        });
+    }
     let since = crate::rules::EARLIEST;
     placement::acted_as(placed, since).map_err(|release| Refusal {
         command: command.name,
@@ -126,16 +136,32 @@ pub fn release(command: &Command, placed: &Placed) -> Result<Version, Refusal> {
 mod tests {
     use super::*;
 
+    /// Every subcommand refuses a tree below the floor, one with the runner included, with the
+    /// reason `floor` and naming `nuc` 0.14.0; a tree that names no release acts as the newest.
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
-    fn a_release_before_the_script_is_refused_and_none_acts_as_the_newest() {
-        let early = Placed::Before(Version(0, 14, 1));
-        let refusal = release(&drop::COMMAND, &early).expect_err("before v0.14.2");
-        assert!(refusal.message.contains("before v0.14.2"), "{refusal}");
-        assert_eq!(refusal.reason, RELEASE);
-        assert!(refusal.to_string().ends_with("[branch/drop:release]"));
+    fn a_release_before_the_floor_is_refused_and_none_acts_as_the_newest() {
+        for command in ALL {
+            for (placed, runner) in [
+                (Placed::Before(Version(0, 14, 5)), false),
+                (Placed::At(crate::rules::EARLIEST), true),
+            ] {
+                let refusal = release(command, &placed, runner).expect_err("below the floor");
+                assert!(
+                    refusal.message.contains("nuc 0.14.0 takes the tree up"),
+                    "{refusal}"
+                );
+                assert_eq!(refusal.reason, placement::FLOOR);
+                let key = format!("[branch/{}:floor]", command.name);
+                assert!(refusal.to_string().ends_with(&key), "{refusal}");
+            }
+        }
         let newest = placement::newest();
-        assert_eq!(release(&drop::COMMAND, &Placed::NoLine), Ok(newest));
-        assert_eq!(release(&drop::COMMAND, &Placed::Unreleased), Ok(newest));
+        assert_eq!(release(&drop::COMMAND, &Placed::NoLine, false), Ok(newest));
+        assert_eq!(
+            release(&drop::COMMAND, &Placed::Unreleased, false),
+            Ok(newest)
+        );
     }
 
     #[test]

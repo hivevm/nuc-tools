@@ -1,6 +1,6 @@
 # API-releases-nuc-knows: `nuc` knows the template releases from v0.14.2 on at which a ported check, sensor, or script changed, refuses a tree of an earlier release, places every other tree at the latest it knows at or before the tree's, and the parity harness and the copies of the tables hold each of them
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-releases-from-v0-15-0
 - **Date:** 2026-12-22
 - **Deciders:** Markus Brigl
 - **Applies to:** the earliest release `nuc check`, `nuc sense`, `nuc branch`, and `nuc gate` decide, the list of the releases `nuc` knows in `src/placement.rs` and the release it compares a tree at, the release a rule and a sensor check a tree as, the blobs of the template's scripts `nuc` carries per release, the rows of `tests/parity/releases.tsv`, the release of each tree `tests/parity/corpus.toml` pins, and the releases of the copies of the template's tables under `tests/tables/`

@@ -1,14 +1,52 @@
-//! The lists of checks `nuc` carries, one for each template release it knows that ships no
-//! `scripts/check-all.sh`, and which list a run takes: the runner's of the tree, or one of these
-//! (API-gate-runs-runner-lists §1, §13). An entry runs in-process, without a script, a blob, or
-//! bash. The lists are a parameter of each function here; the binary hands over [`LISTS`] alone,
-//! and no option or variable names another, since a caller could then choose what the gate runs.
+//! The lists of checks `nuc` carries, one for each template release whose checks changed from
+//! v0.15.0 on, the first that ships no `scripts/check-all.sh`, and which list a run takes
+//! (API-gate-runs-runner-lists §13, API-releases-from-v0-15-0 §2). An entry runs in-process,
+//! without a script, a blob, or bash. The lists are a parameter of each function here; the binary
+//! hands over [`LISTS`] alone, and no option or variable names another, since a caller could then
+//! choose what the gate runs.
 
 use super::{Check, How, Labelled, NO_PULL_REQUEST, Port, Verdict, judged, port_of};
-use crate::catalogue::Catalogue;
 use crate::config::{self, Version};
 use crate::placement::Placed;
-use crate::runner::{RUNNER, Range, Word};
+
+/// A range word of an entry, by what it passes for a pull request, as the range arrays of the
+/// last runner passed it (API-gate-runs-runner-lists §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Word {
+    /// `range_base`: the base.
+    Base,
+    /// `range_review`: the base and the head.
+    Review,
+    /// `range_fixups`: the target, the base, and the head.
+    Fixups,
+}
+
+/// The range of a pull request, as CI hands it over with `--ci`: the branch it goes into and the
+/// commits of its base and its head (API-gate-runs-runner-lists §14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Range<'a> {
+    pub target: &'a str,
+    pub base: &'a str,
+    pub head: &'a str,
+}
+
+impl Range<'_> {
+    /// Whether it is the range of a pull request: one with an empty target, as on a push, is none,
+    /// and each check runs without a range (API-gate-runs-runner-lists §14).
+    pub fn is_pull_request(&self) -> bool {
+        !self.target.is_empty()
+    }
+
+    /// The arguments `word` passes, as the last runner filled its array.
+    pub fn of_word(&self, word: Word) -> Vec<String> {
+        let args = match word {
+            Word::Base => vec![self.base],
+            Word::Review => vec![self.base, self.head],
+            Word::Fixups => vec![self.target, self.base, self.head],
+        };
+        args.into_iter().map(str::to_owned).collect()
+    }
+}
 
 /// One check of a list `nuc` carries: the label the last runner gave it, the port that runs it,
 /// and the arguments of its line, the plain ones first and then the range word. They count for a
@@ -147,106 +185,43 @@ const V0_15_0: &[Entry] = &[
     ),
 ];
 
-/// Where a run takes its list from.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Source<'a, R> {
-    /// The runner of the tree, as the shell read it.
-    Runner(R),
-    /// A list `nuc` carries.
-    Own(List<'a>),
-}
-
-/// The releases `nuc` knows: each it carries blobs for, which ships a runner, and each it carries a
-/// list for, which ships none (API-gate-runs-runner-lists §13).
-fn known(catalogue: &Catalogue<'_>, lists: &[List<'_>]) -> impl Iterator<Item = Version> {
-    let carried = catalogue.lines().map(|(release, _, _, _)| release);
-    carried.chain(lists.iter().map(|list| list.release))
-}
-
-/// The release a tree of `release` is read as: the latest `nuc` knows at or before it, none before
+/// The release a tree of `release` is read as: the latest of `lists` at or before it, none before
 /// the first.
-fn read_as(catalogue: &Catalogue<'_>, lists: &[List<'_>], release: Version) -> Option<Version> {
-    crate::placement::compared(known(catalogue, lists), release)
+fn read_as(lists: &[List<'_>], release: Version) -> Option<Version> {
+    crate::placement::compared(lists.iter().map(|list| list.release), release)
 }
 
-/// The release a tree as `placed` is read as, `runner` where a runner lies in it: for a release the
-/// README names, the latest `nuc` knows at or before it, none before the first; for `unreleased`
-/// without a runner, the newest; none otherwise. `nuc gate`, the rules, the sensors, and
-/// `nuc upgrade` each read a tree by it (API-gate-runs-runner-lists §13,
-/// API-rules-read-list-without-scripts §1).
-fn placed_as(
-    catalogue: &Catalogue<'_>,
-    lists: &[List<'_>],
-    placed: &Placed,
-    runner: bool,
-) -> Option<Version> {
-    match (placed, runner) {
-        (Placed::At(release) | Placed::Before(release), _) => read_as(catalogue, lists, *release),
-        (Placed::Unreleased, false) => known(catalogue, lists).max(),
-        _ => None,
-    }
-}
-
-/// The list `nuc` carries that a tree as `placed` is held to, `runner` where a runner lies in it:
-/// the list of the release it is read as, where it has no runner and that release ships none
-/// (API-rules-read-list-without-scripts §1). A tree with a runner is read as its bash reads it.
-pub fn held_in<'a>(
-    catalogue: &Catalogue<'_>,
-    lists: &[List<'a>],
-    placed: &Placed,
-    runner: bool,
-) -> Option<List<'a>> {
-    if runner {
-        return None;
-    }
-    let at = placed_as(catalogue, lists, placed, runner)?;
+/// The list of `lists` a tree as `placed` is held to: for a release the README names, the list of
+/// the latest release at or before it; for `unreleased`, the newest; none otherwise. `nuc gate`,
+/// the rules, and the sensors each read a tree by it (API-gate-runs-runner-lists §13,
+/// API-rules-read-list-without-scripts §1, API-releases-from-v0-15-0 §2, §3).
+pub fn held_in<'a>(lists: &[List<'a>], placed: &Placed) -> Option<List<'a>> {
+    let at = match placed {
+        Placed::At(release) => read_as(lists, *release)?,
+        Placed::Unreleased => lists.iter().map(|list| list.release).max()?,
+        _ => return None,
+    };
     lists.iter().find(|list| list.release == at).copied()
 }
 
-/// [`held_in`] of the releases this `nuc` knows: the catalogue of the template and [`LISTS`].
-pub fn held_to(placed: &Placed, runner: bool) -> Option<List<'static>> {
-    held_in(&crate::catalogue::TEMPLATE, LISTS, placed, runner)
+/// [`held_in`] of the lists this `nuc` carries, [`LISTS`].
+pub fn held_to(placed: &Placed) -> Option<List<'static>> {
+    held_in(LISTS, placed)
 }
 
-/// The list `nuc` carries for a tree of `release` without a runner, of the release it is read as;
-/// none where that release ships a runner.
+/// The list `nuc` carries for a tree of `release`, of the release it is read as.
 pub fn list_for(release: Version) -> Option<List<'static>> {
-    held_to(&Placed::At(release), false)
+    held_to(&Placed::At(release))
 }
 
-/// Whether the README names a release `nuc` knows to ship a runner: one no newer than the newest
-/// it knows, read as a release without a list. A hook without a runner passes its check there, and
-/// answers it on any other tree (API-hook-checks-without-runner).
-pub fn ships_runner(catalogue: &Catalogue<'_>, lists: &[List<'_>], placed: &Placed) -> bool {
-    match placed {
-        Placed::At(release) | Placed::Before(release) => {
-            known(catalogue, lists).any(|known| known >= *release)
-                && held_in(catalogue, lists, placed, false).is_none()
-        }
-        Placed::Unreleased
-        | Placed::NoLine
-        | Placed::Unplaceable(_)
-        | Placed::NoReadme
-        | Placed::Unreadable => false,
+/// The list a run takes, for the tree as `placed`, which the floor kept
+/// (API-releases-from-v0-15-0 §1): the list of the release the README names, read as the latest of
+/// `lists` at or before it, or for `unreleased` the newest. A tree whose README names no release,
+/// a tag `nuc` cannot place, or none at all is not decided (API-gate-runs-runner-lists §13).
+pub fn source<'a>(lists: &[List<'a>], placed: &Placed) -> Result<List<'a>, String> {
+    if let Some(list) = held_in(lists, placed) {
+        return Ok(list);
     }
-}
-
-/// Where a run takes its list from, for the tree as `placed` with the `runner` that lies in it.
-///
-/// The README's release decides, read as the latest release `nuc` knows at or before it: one of
-/// `catalogue`, which ships a runner, or one of `lists`, which ships none. A release before the
-/// first ships one. For `unreleased`, a runner in the tree is read, and without one the newest
-/// release counts. For a README that names no release, a runner in the tree is read as well. A
-/// tree whose runner is missing where its release ships one, or lies there where it ships none,
-/// is not decided, and neither is one without a runner that names no release
-/// (API-gate-runs-runner-lists §13).
-pub fn source<'a, R>(
-    catalogue: &Catalogue<'_>,
-    lists: &[List<'a>],
-    placed: &Placed,
-    runner: Option<R>,
-) -> Result<Source<'a, R>, String> {
-    let known = || known(catalogue, lists);
     let named = match placed {
         Placed::At(release) | Placed::Before(release) => {
             format!("names template release v{release}")
@@ -257,46 +232,14 @@ pub fn source<'a, R>(
         Placed::NoReadme => "is missing".to_owned(),
         Placed::Unreadable => "cannot be read".to_owned(),
     };
-    let at = match (placed, &runner) {
-        (Placed::At(_) | Placed::Before(_) | Placed::Unreleased, _) => {
-            placed_as(catalogue, lists, placed, runner.is_some())
-        }
-        (_, Some(_)) => None,
-        (_, None) => {
-            return Err(format!(
-                "{RUNNER}: not found, and README.md {named}, so nuc gate has no list of checks to \
-                 run — not decided"
-            ));
-        }
+    // A newer `nuc` may carry the list of a release past every one this one knows.
+    let newer = match placed {
+        Placed::At(_) => format!(", and a newer nuc may carry one: {}", config::INSTALL),
+        _ => String::new(),
     };
-    let list = at.and_then(|at| lists.iter().find(|list| list.release == at));
-    let read_as = at
-        .filter(|at| !matches!(placed, Placed::At(release) if release == at))
-        .map(|at| format!(", which nuc reads as v{at}"))
-        .unwrap_or_default();
-    match (list, runner) {
-        (None, Some(runner)) => Ok(Source::Runner(runner)),
-        (Some(list), None) => Ok(Source::Own(*list)),
-        (None, None) => {
-            // A newer `nuc` may carry the list of a release past every one this one knows.
-            let newer = match placed {
-                Placed::At(release) if known().all(|known| known < *release) => format!(
-                    ", or, where v{release} ships none, update to a nuc that carries its list: {}",
-                    config::INSTALL
-                ),
-                _ => String::new(),
-            };
-            Err(format!(
-                "{RUNNER}: not found, and README.md {named}{read_as}, a release that ships it, so \
-                 nuc gate has no list of checks to run; restore it{newer} — not decided"
-            ))
-        }
-        (Some(_), Some(_)) => Err(format!(
-            "{RUNNER}: README.md {named}{read_as}, a release that ships none, and nuc gate drops \
-             no check of a runner unseen; declare the checks of the project's own in nuc.toml and \
-             remove it — not decided"
-        )),
-    }
+    Err(format!(
+        "README.md {named}, so nuc gate has no list of checks to run{newer} — not decided"
+    ))
 }
 
 impl List<'_> {

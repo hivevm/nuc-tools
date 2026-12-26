@@ -1,18 +1,15 @@
 //! The reading of the template's `scripts/check-budget.sh`, which the rules `budget/list` and
 //! `budget/size` share here, beside them, so that no rule module calls another: the items of the
-//! rule text, the lines of `scripts/budget.txt`, and the words of an item as the bash counts them,
+//! rule text, the lines of `docs/budget.txt`, and the words of an item as the bash counts them,
 //! by bytes itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bash::{awk_lines, byte_words, is_space};
 
-/// The list of the counts, under the root.
-pub const LIST: &str = "scripts/budget.txt";
-
-/// The list of the counts on a tree held to the list `nuc` carries, from template release
-/// v0.15.0, which ships no `scripts/` (API-rules-read-list-without-scripts §4).
-pub const MOVED_LIST: &str = "docs/budget.txt";
+/// The list of the counts, under the root: from template release v0.15.0, which ships no
+/// `scripts/`, it stands in `docs/` (API-rules-read-list-without-scripts §4).
+pub const LIST: &str = "docs/budget.txt";
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
 /// assembled so that this file cites none: a copied message's identifier is no citation of this
@@ -29,12 +26,6 @@ pub struct Budget {
     /// `.`, and `docs/adr/NUC-<slug>.md` for each file there; with the bytes the bash hands
     /// `wc -w` where it counts the item, the ADR's file whole, and none where it does not.
     pub items: BTreeMap<String, Option<Vec<u8>>>,
-}
-
-/// The path of the list: [`MOVED_LIST`] on a tree `held` to the list `nuc` carries, [`LIST`]
-/// otherwise.
-pub fn path(held: bool) -> &'static str {
-    if held { MOVED_LIST } else { LIST }
 }
 
 /// A line of the list that is no comment and not blank, by its number from 1.
@@ -102,12 +93,31 @@ pub fn is_base_item(name: &str) -> bool {
             .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
 }
 
-/// The item of the tree the bytes name, if they name one.
-pub fn item<'a>(budget: &'a Budget, name: &[u8]) -> Option<(&'a str, Option<&'a [u8]>)> {
+/// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
+/// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
+/// (API-budget-holds-adrs-in-force §2). The status is read from the text the shell read, which it
+/// reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
+pub fn no_items(budget: &Budget) -> BTreeSet<String> {
+    let record: crate::adr::Dir = budget
+        .items
+        .iter()
+        .filter_map(|(name, text)| Some((name.strip_prefix("docs/adr/")?, text.as_ref()?)))
+        .map(|(name, text)| (name.to_owned(), text.clone()))
+        .collect();
+    crate::adr::named_inactive_paths(&record)
+}
+
+/// The item of the tree the bytes name, if they name one that is an item: none of `no_items`.
+pub fn item<'a>(
+    budget: &'a Budget,
+    no_items: &BTreeSet<String>,
+    name: &[u8],
+) -> Option<(&'a str, Option<&'a [u8]>)> {
     let name = std::str::from_utf8(name).ok()?;
     budget
         .items
         .get_key_value(name)
+        .filter(|(name, _)| !no_items.contains(*name))
         .map(|(name, text)| (name.as_str(), text.as_deref()))
 }
 

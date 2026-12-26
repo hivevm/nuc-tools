@@ -21,6 +21,7 @@ pub const SENSOR: Sensor = Sensor {
         super::ENVIRONMENT,
         super::HUNK,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 
@@ -52,7 +53,8 @@ const MARKERS: [(&str, &str); 6] = [
     ("cs fs vb", r#"Skip *= *""#),
 ];
 
-/// The marker of `rs` on a tree held to the list `nuc` carries: every attribute that skips a
+/// The marker of `rs`, on every tree the floor keeps, all held to the list `nuc` carries: every
+/// attribute that skips a
 /// test, `#[ignore]`, `#[ignore = "<reason>"]`, and `ignore` inside `cfg_attr`, with or without a
 /// reason (API-tests-kept-reads-every-ignore).
 const RS_HELD: &str = r"#\[ignore( *=[^\]]*)?\]|#\[cfg_attr\([^\]]*[(, ]ignore( *=[^\]]*)? *\)\]";
@@ -100,17 +102,13 @@ pub fn removals(name_status: &[u8]) -> Vec<Vec<u8>> {
 
 /// The findings of `git diff -U0`: each added line that carries a marker of the toolchain of its
 /// file, as `file:line: text`, read as the bash's awk reads the diff: a tab git ends a path with
-/// is no part of it. On a tree `held` to the list `nuc` carries, the marker of `rs` takes every
-/// form of `ignore` (API-tests-kept-reads-every-ignore).
-pub fn markers(diff: &[u8], held: bool) -> Result<Vec<Vec<u8>>, Refusal> {
+/// is no part of it. The marker of `rs` takes every form of `ignore`
+/// (API-tests-kept-reads-every-ignore).
+pub fn markers(diff: &[u8]) -> Result<Vec<Vec<u8>>, Refusal> {
     let table: Vec<(Vec<&str>, Regex)> = MARKERS
         .iter()
         .map(|&(extensions, text)| {
-            let text = if held && extensions == "rs" {
-                RS_HELD
-            } else {
-                text
-            };
+            let text = if extensions == "rs" { RS_HELD } else { text };
             (extensions.split(' ').collect(), expression(text))
         })
         .collect();
@@ -197,7 +195,7 @@ mod tests {
             b"+++ b/a.rs\n@@ -1 +9007199254740992,2 @@\n+a\n+#[ignore]\n",
             b"+++ b/a.rs\n@@ -1 +9007199254740993 @@\n+a\n",
         ] {
-            let refusal = markers(diff, false).unwrap_err();
+            let refusal = markers(diff).unwrap_err();
             assert!(
                 refusal.to_string().ends_with("[sense/tests-kept:hunk]"),
                 "{refusal}"
@@ -205,7 +203,7 @@ mod tests {
         }
         let diff = b"+++ b/a.rs\n@@ -1 +9007199254740991,2 @@\n+a\n+#[ignore]\n";
         assert_eq!(
-            texts(markers(diff, false).unwrap()),
+            texts(markers(diff).unwrap()),
             ["skip or focus marker added: a.rs:9007199254740992: #[ignore]"]
         );
     }
@@ -242,7 +240,7 @@ mod tests {
     fn a_marker_counts_only_in_the_files_of_its_toolchain() {
         let diff = b"diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -0,0 +3,2 @@\n+fn x() {}\n+#[ignore]\n+++ b/b.js\n@@ -1 +7 @@\n+  it.only(\"x\")\n+++ b/c.rs\n@@ -0,0 +1 @@\n+fit(\n";
         assert_eq!(
-            texts(markers(diff, false).unwrap()),
+            texts(markers(diff).unwrap()),
             [
                 "skip or focus marker added: a.rs:4: #[ignore]",
                 "skip or focus marker added: b.js:7:   it.only(\"x\")"
@@ -254,7 +252,7 @@ mod tests {
     fn a_path_with_a_space_loses_its_tab() {
         let diff = b"+++ b/a b.py\t\n@@ -0,0 +1 @@\n+@pytest.mark.skip\n";
         assert_eq!(
-            texts(markers(diff, false).unwrap()),
+            texts(markers(diff).unwrap()),
             ["skip or focus marker added: a b.py:1: @pytest.mark.skip"]
         );
     }
@@ -272,7 +270,7 @@ mod tests {
 
     // Verifies: API-tests-kept-reads-every-ignore
     #[test]
-    fn a_tree_held_to_the_list_reports_every_form_of_ignore_and_one_with_its_runner_the_bare_one() {
+    fn a_tree_held_to_the_list_reports_every_form_of_ignore() {
         let lines = [
             "#[ignore]",
             "#[ignore = \"timed: runs in its own check\"]",
@@ -290,11 +288,8 @@ mod tests {
             )
         };
         assert_eq!(
-            texts(markers(diff.as_bytes(), true).unwrap()),
+            texts(markers(diff.as_bytes()).unwrap()),
             [at(1), at(2), at(3), at(4)]
         );
-        // With its runner, or on a release with bash, the tree reports as its bash: the bare form
-        // alone (a pin).
-        assert_eq!(texts(markers(diff.as_bytes(), false).unwrap()), [at(1)]);
     }
 }

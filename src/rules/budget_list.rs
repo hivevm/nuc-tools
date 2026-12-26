@@ -1,12 +1,13 @@
 //! The rule `budget/list` of the template's `scripts/check-budget.sh`: the list
-//! `scripts/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
+//! `docs/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
 //! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
-//! each item has a line.
+//! each item has a line. A superseded or rejected `NUC-` ADR is no item
+//! (API-budget-holds-adrs-in-force).
 
 use std::collections::BTreeSet;
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, item, lines, words};
+use crate::budget::{ADR, Line, item, lines, no_items, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/list";
@@ -14,10 +15,10 @@ pub const RULE_ID: &str = "budget/list";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["absent", "malformed", "gone", "missing"],
-    explain: "The list scripts/budget.txt, and from template release v0.15.0 on a tree without \
-              scripts/check-all.sh docs/budget.txt, holds one line '<count> <item>' per item of the \
-              template's rule text: AGENTS.md, each skill under .agents/skills/ with all its \
-              Markdown files, and the Decision and Enforcement of each NUC- ADR. A comment and a \
+    explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the template's \
+              rule text: AGENTS.md, each skill under .agents/skills/ with all its Markdown files, \
+              and the Decision and Enforcement of each NUC- ADR in force; a superseded or rejected \
+              ADR is no rule, and so no item (API-budget-holds-adrs-in-force). A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
               project lacks. A list that drifts from the items holds no budget.",
@@ -38,7 +39,7 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 
 fn check(inputs: &Inputs) -> Outcome {
     let budget = &inputs.budget;
-    let at = crate::budget::path(inputs.held_to_list());
+    let at = crate::budget::LIST;
     let Some(list) = &budget.list else {
         return vec![finding(
             "absent",
@@ -51,6 +52,7 @@ fn check(inputs: &Inputs) -> Outcome {
         .into();
     };
     let template = inputs.setup_file;
+    let no_items = no_items(budget);
     let mut findings = Vec::new();
     let mut seen = BTreeSet::new();
     for line in lines(list) {
@@ -66,7 +68,7 @@ fn check(inputs: &Inputs) -> Outcome {
             )),
             Line::Entry { number, item, .. } => {
                 seen.insert(item);
-                if template && self::item(budget, item).is_none() {
+                if template && self::item(budget, &no_items, item).is_none() {
                     findings.push(finding(
                         "gone",
                         at,
@@ -82,7 +84,7 @@ fn check(inputs: &Inputs) -> Outcome {
     }
     if template {
         for (name, text) in &budget.items {
-            if seen.contains(name.as_bytes()) {
+            if seen.contains(name.as_bytes()) || no_items.contains(name) {
                 continue;
             }
             let count = match words(name, text.as_deref()) {
@@ -155,22 +157,22 @@ mod tests {
         assert_eq!(
             keys(&inputs(tree.clone(), true)),
             [
-                "scripts/budget.txt:2 gone names docs/adr/NUC-z.md, which is no item of the rule text — remove the line",
-                "scripts/budget.txt:3 malformed '3' is no line '<count> <item>'",
-                ".agents/skills/b/ missing no line in scripts/budget.txt — add '2 .agents/skills/b/', and name it in the hand-off",
-                "docs/adr/NUC-y.md missing no line in scripts/budget.txt — add '1 docs/adr/NUC-y.md', and name it in the hand-off",
+                "docs/budget.txt:2 gone names docs/adr/NUC-z.md, which is no item of the rule text — remove the line",
+                "docs/budget.txt:3 malformed '3' is no line '<count> <item>'",
+                ".agents/skills/b/ missing no line in docs/budget.txt — add '2 .agents/skills/b/', and name it in the hand-off",
+                "docs/adr/NUC-y.md missing no line in docs/budget.txt — add '1 docs/adr/NUC-y.md', and name it in the hand-off",
             ]
         );
         // A derived project compares only the items it has with their lines.
         assert_eq!(
             keys(&inputs(tree, false)),
-            ["scripts/budget.txt:3 malformed '3' is no line '<count> <item>'"]
+            ["docs/budget.txt:3 malformed '3' is no line '<count> <item>'"]
         );
         let absent = budget(None, &[("AGENTS.md", "a")]);
         assert_eq!(
             keys(&inputs(absent, false)),
             [format!(
-                "scripts/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
+                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
             )]
         );
     }
@@ -181,7 +183,7 @@ mod tests {
         assert_eq!(
             keys(&inputs(tree.clone(), true)),
             [
-                "AGENTS.md missing no line in scripts/budget.txt — add '1 AGENTS.md', and name it in the hand-off"
+                "AGENTS.md missing no line in docs/budget.txt — add '1 AGENTS.md', and name it in the hand-off"
             ]
         );
         tree.items.insert("AGENTS.md".to_owned(), None);
@@ -195,10 +197,7 @@ mod tests {
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
         let tree = budget(None, &[("AGENTS.md", "a")]);
-        let held = |tree| Inputs {
-            held: Some(crate::rules::WITHOUT_SCRIPTS),
-            ..inputs(tree, false)
-        };
+        let held = |tree| inputs(tree, false);
         assert_eq!(
             keys(&held(tree.clone())),
             [format!(
@@ -212,6 +211,56 @@ mod tests {
         assert_eq!(
             keys(&held(tree)),
             ["docs/budget.txt:1 malformed '3' is no line '<count> <item>'"]
+        );
+    }
+
+    /// The items of a template whose `NUC-y` reads superseded and whose `NUC-r` reads rejected,
+    /// beside `NUC-x` in force, with the list.
+    fn superseded_record(list: &str) -> Budget {
+        let adr = |status: &str| format!("# T\n\n- **Status:** {status}\n\n## Decision\nd\n");
+        let (x, y, r) = (
+            adr("🟢 accepted"),
+            adr("⚪ superseded by [NUC-x](NUC-x.md)"),
+            adr("🔴 rejected"),
+        );
+        budget(
+            Some(list),
+            &[
+                ("docs/adr/NUC-x.md", &x),
+                ("docs/adr/NUC-y.md", &y),
+                ("docs/adr/NUC-r.md", &r),
+            ],
+        )
+    }
+
+    /// Verifies: API-budget-holds-adrs-in-force
+    #[test]
+    fn a_superseded_or_rejected_adr_is_no_item() {
+        let held = |list: &str, template: bool| keys(&inputs(superseded_record(list), template));
+        // The template needs no line of an ADR that is no item.
+        assert!(held("7 docs/adr/NUC-x.md\n", true).is_empty());
+        // A line of one fails as a line of a deleted file does.
+        assert_eq!(
+            held(
+                "7 docs/adr/NUC-x.md\n7 docs/adr/NUC-y.md\n7 docs/adr/NUC-r.md\n",
+                true
+            ),
+            [
+                "docs/budget.txt:2 gone names docs/adr/NUC-y.md, which is no item of the rule text \
+                 — remove the line",
+                "docs/budget.txt:3 gone names docs/adr/NUC-r.md, which is no item of the rule text \
+                 — remove the line",
+            ]
+        );
+        // A derived project's line of one passes.
+        assert!(held("7 docs/adr/NUC-x.md\n7 docs/adr/NUC-y.md\n", false).is_empty());
+        // An ADR in force without its line in the template fails as before.
+        assert_eq!(
+            held("", true),
+            [
+                "docs/adr/NUC-x.md missing no line in docs/budget.txt — add '1 docs/adr/NUC-x.md', \
+                 and name it in the hand-off"
+            ]
         );
     }
 
@@ -229,8 +278,7 @@ mod tests {
                 (".agents/skills/own/", "the project's own"),
             ],
         );
-        let mut held = inputs(tree, true);
-        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
+        let held = inputs(tree, true);
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(

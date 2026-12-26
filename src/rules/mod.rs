@@ -69,13 +69,11 @@ pub struct Inputs {
     pub link_targets: std::collections::BTreeMap<String, docs_links::Resolved>,
     /// The bytes of `AGENTS.md` at the root, if it is a file.
     pub agents: Option<Vec<u8>>,
-    /// The template release the tree carries, for a rule whose bash check changed between
-    /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
+    /// The template release the tree carries, as `nuc` compares it among the releases it knows,
+    /// for a rule whose check changed from v0.15.0 on; none for `unreleased`, which is checked as
+    /// the newest release this `nuc` knows. Every tree the floor keeps is held to the list `nuc`
+    /// carries (API-rules-read-list-without-scripts §1, API-releases-from-v0-15-0 §1).
     pub release: Option<Version>,
-    /// The release of the list `nuc` carries that the tree is held to, as `gate::lists::held_to`
-    /// reads the README and whether `scripts/check-all.sh` is a file, as `-f` finds it; none where
-    /// the tree is read as its bash reads it. The shell always gives it.
-    pub held: Option<Version>,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,
     /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
@@ -102,6 +100,10 @@ pub struct Inputs {
     pub markers: std::collections::BTreeMap<String, Vec<u8>>,
     /// The sensors and their self-tests, as `traceability/sensor-tests` reads them.
     pub sensors: traceability_sensor_tests::Sensors,
+    /// The ADR on the checks and its successor, as the record holds them, read for a rule whose
+    /// findings cite the ADR in force: where `traceability/sensor-tests` finds a sensor, or
+    /// `shell/mode` a script it fails; none read otherwise.
+    pub checks_adr: traceability_sensor_tests::ChecksAdr,
     /// `README.md` at the merge base of `HEAD` with `origin/main`, else with `main`, empty where
     /// that commit has none; none where neither has a merge base with `HEAD`.
     pub release_base: Option<Vec<u8>>,
@@ -128,66 +130,14 @@ pub struct Inputs {
 
 pub use crate::bash::read_lines;
 
-impl Inputs {
-    /// Whether the tree is checked as the bash check of `release` or of a later one: `unreleased`
-    /// is checked as the newest.
-    pub fn carries_at_least(&self, release: Version) -> bool {
-        self.release.is_none_or(|carried| carried >= release)
-    }
-
-    /// Whether a rule that read the runner or the scripts reads what takes their place: on a tree
-    /// held to a list `nuc` carries (API-rules-read-list-without-scripts §1), `unreleased` without
-    /// the runner among them, as `nuc gate` runs it. A tree with the runner is read as its bash
-    /// reads it.
-    pub fn held_to_list(&self) -> bool {
-        self.held.is_some()
-    }
-}
-
-/// The list a tree of `release`, `unreleased` for none, is held to, `runner` where the runner lies
-/// in it: the state a test of a rule gives its tree, read as the shell reads it.
-#[cfg(test)]
-pub(crate) fn held_of(release: Option<Version>, runner: bool) -> Option<Version> {
-    let placed = release.map_or(
-        crate::placement::Placed::Unreleased,
-        crate::placement::Placed::At,
-    );
-    crate::gate::lists::held_to(&placed, runner).map(|list| list.release)
-}
-
-/// v0.14.4: `docs/adr-refs` fails a sentence of a proposed ADR that cites another and holds the
-/// word proposed or accepted.
-pub const STATUS_WORDS: Version = Version(0, 14, 4);
-
-/// v0.14.4, the release of [`STATUS_WORDS`]: the split check of `traceability/citations` reads the
-/// rest of a line after its last marker, no longer after its first.
-pub const LAST_MARKER: Version = STATUS_WORDS;
-
-/// v0.14.5: `github/check-lists` counts a one-line `run: nuc gate --ci` step with three variables
-/// in double quotes as a gate job's run of the runner's list.
-pub const GATE_CI_STEP: Version = Version(0, 14, 5);
-
-/// v0.15.0: `github/check-lists` refuses a gate step that may be skipped or fail green, and reads
-/// a step's script from the start of its line (hivevm/nuc#148).
-pub const GATE_STEP_KEYS: Version = Version(0, 15, 0);
-
-/// v0.15.0, the first release that ships no `scripts/` and whose list `nuc` carries: a rule that
-/// read the runner reads that list on a tree without it (API-rules-read-list-without-scripts).
-/// Which list a tree is held to, `gate::lists::held_to` decides; the tests set this release.
-pub const WITHOUT_SCRIPTS: Version = GATE_STEP_KEYS;
-
-/// The template releases at which a ported bash check changed, the earliest first: a rule checks
-/// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
-pub const RELEASES: &[Version] = &[
-    Version(0, 14, 2),
-    STATUS_WORDS,
-    GATE_CI_STEP,
-    GATE_STEP_KEYS,
-];
+/// The template releases at which a check changed from the floor on, the earliest first: a rule
+/// checks a tree as the latest of them at or before the release it carries. The first is the
+/// earliest release `nuc` decides, v0.15.0, at which each rule checks as the last runner of v0.15.0
+/// did (API-releases-from-v0-15-0 §1, §2).
+pub const RELEASES: &[Version] = &[EARLIEST];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
-/// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first
+/// and the gate decide no tree before it (API-releases-from-v0-15-0 §1). A test holds the first
 /// of [`RELEASES`] to it.
 pub const EARLIEST: Version = crate::placement::KNOWN[0];
 
@@ -380,7 +330,7 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
 /// releases nor the parity harness holds: `comments/width` (API-rule-comments-width), and the
-/// rule of the fourth list (SEC-gate-executes-declared-checks §8).
+/// rule of the fourth list (SEC-gate-runs-checks-on-files §8).
 pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.

@@ -23,6 +23,7 @@ pub const COMMAND: Command = Command {
         super::TRANSPORT,
         super::GIT,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 

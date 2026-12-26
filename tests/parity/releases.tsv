@@ -1,28 +1,24 @@
 # The releases at which the bash check of each rule changed, read by tests/releases.rs and by
 # scripts/check-parity.sh. One row per rule of nuc, four or six fields separated by tabs: the rule
-# ID; the script of the template that holds its bash check; the function of that script, or "-" for
-# the whole script; the template releases at which that check changed, the floor v0.14.2, the
-# earliest release nuc decides, left out, separated by commas, where a release later than every
-# tree of the template in the corpus is ahead of it and not compared until one is pinned, or "-"
-# for none, or "gone" for a check the template dropped before v0.14.2, whose function no tree of
-# the corpus may have and which is not compared; and, for a rule that checks some or every release
-# alike although its bash changed, the releases the reason covers, separated by commas, or "-" for
-# every release of the row, and the reason. A release there that does not parse is refused, and so
-# is a reason whose first word reads as a release and is not one release followed by a word.
-# scripts/check-parity.sh reads the first four fields. A script that moved between releases names
-# its paths separated by commas, the first a tree has being its own, and its move is a change. The
-# parity harness compares each function across the trees of the template in the corpus, comment
-# lines left out, and fails where this table says otherwise, and where it names a release that is
-# not ahead of the corpus and of which the corpus pins no tree. tests/releases.rs fails on a rule
-# whose check changed at a release no reason covers and that does not read the release the tree
-# carries (API-releases-nuc-knows), and on a unit test of a rule or a sensor that sets a
-# release its row does not name as a change no reason covers, the release just before such a
-# change, or v0.14.2. Only the named function is compared, or each of several separated by commas:
-# a change to a helper no row names or a global the function reads, as placeholder or add_error,
-# shows in no row, and is found by reading the release's diff. A row 'sense/<name>' is a sensor's,
-# its check the whole script of the sensor and each library under scripts/lib/ the script sources,
-# and its reason covers the releases that leave the report on the standard output as it was;
-# tests/releases.rs holds the other releases to those the sensor reports by
+# ID; the script of the template that holds its bash check, in the last runner of v0.15.0; the
+# function of that script, or "-" for the whole script; the template releases at which that check
+# changed, the floor v0.15.0, the earliest release nuc decides, left out, separated by commas, or
+# "-" for none, or "gone" for a check the template dropped before the floor; and, for a rule that
+# checks some or every release alike although its check changed, the releases the reason covers,
+# separated by commas, or "-" for every release of the row, and the reason. The table keeps the
+# releases from v0.15.0 on (API-releases-from-v0-15-0 §8): a release after the floor at which a
+# check changes is decided by an ADR of this repository (DEV-checks-change-here-after-bash). A
+# release there that does not parse is refused, and so is a reason whose first word reads as a
+# release and is not one release followed by a word. A script that moved between releases names
+# its paths separated by commas, the first a tree has being its own. scripts/check-parity.sh reads
+# the first four fields, and turns on in the nuc.toml it writes every rule of a row that is no
+# sensor's and not gone. tests/releases.rs fails on a rule whose check changed at a release no
+# reason covers and that does not read the release the tree carries (API-releases-from-v0-15-0),
+# and on a unit test of a rule or a sensor that sets a release its row does not name as a change
+# no reason covers, the release just before such a change, or the floor. A row 'sense/<name>' is a
+# sensor's, its check the whole script of the sensor and each library under scripts/lib/ the
+# script sources, and its reason covers the releases that leave the report on the standard output
+# as it was; tests/releases.rs holds the other releases to those the sensor reports by
 # (API-sensors-ported-to-the-list).
 
 docs/adr-index	scripts/check-docs.sh	check_adr_index	-
@@ -35,7 +31,7 @@ docs/adr-supersessions	scripts/check-docs.sh	check_adr_supersessions	-
 docs/base-blobs	scripts/check-docs.sh	check_base_blobs	-
 docs/links	scripts/check-docs.sh	check_relative_links,anchor_resolves,scan_markdown,extract_heading_slugs	-
 docs/section-refs	scripts/check-docs.sh	check_section_refs,scan_markdown	-
-docs/adr-refs	scripts/check-docs.sh	check_adr_refs	v0.14.4
+docs/adr-refs	scripts/check-docs.sh	check_adr_refs	-
 docs/adr-link-targets	scripts/check-docs.sh	check_adr_link_targets,scan_markdown	-
 docs/check-lists	scripts/check-docs.sh	check_check_lists	-
 docs/check-tables	scripts/check-docs.sh	check_check_tables	-
@@ -45,10 +41,10 @@ docs/inherited-adrs	scripts/check-docs.sh	check_inherited_adrs	gone
 docs/template-identity	scripts/check-docs.sh	check_template_identity	-
 docs/prose-width	scripts/check-docs.sh	check_prose_width,scan_markdown	-
 docs/template-release	scripts/check-docs.sh	check_template_release	-
-traceability/criteria	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
-traceability/citations	scripts/check-traceability.sh	-	v0.14.4
-traceability/coverage	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
-traceability/sensor-tests	scripts/check-traceability.sh	-	v0.14.4	-	the one change of v0.14.4 in the script is the split check of part 3, which traceability/citations runs
+traceability/criteria	scripts/check-traceability.sh	-	-
+traceability/citations	scripts/check-traceability.sh	-	-
+traceability/coverage	scripts/check-traceability.sh	-	-
+traceability/sensor-tests	scripts/check-traceability.sh	-	-
 shell/mode	scripts/check-shell.sh	-	-
 hooks/pin	scripts/check-hooks.sh	-	-
 hooks/toml	scripts/check-hooks.sh	-	-
@@ -62,7 +58,7 @@ devcontainer/git-settings	scripts/check-devcontainer.sh	-	-
 budget/list	scripts/check-budget.sh	-	-
 budget/size	scripts/check-budget.sh	-	-
 boundary/core	scripts/check-boundary.sh	-	-
-github/check-lists	scripts/host/github/check-github.sh	check_check_lists	v0.14.5,v0.15.0
+github/check-lists	scripts/host/github/check-github.sh	check_check_lists	-
 github/template-identity	scripts/host/github/check-github.sh	check_template_identity	-
 github/opens-no-issue	scripts/host/github/check-github.sh	check_opens_no_issue	-
 sense/revision-due	scripts/sensor-revision-due.sh	-	-
@@ -73,6 +69,6 @@ sense/action-refs	scripts/host/github/sensor-action-refs.sh	-	-
 sense/plain-rules	scripts/sensor-plain-rules.sh	-	-
 sense/binding-adrs	scripts/sensor-binding-adrs.sh	-	-
 sense/review-binding	scripts/sensor-review-binding.sh	-	-
-sense/work-measures	scripts/sensor-work-measures.sh	-	v0.14.4
+sense/work-measures	scripts/sensor-work-measures.sh	-	-
 sense/release-notes	scripts/sensor-release-notes.sh	-	-
 sense/rule-load	scripts/sensor-rule-load.sh	-	-

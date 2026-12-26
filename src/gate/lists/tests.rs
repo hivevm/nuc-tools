@@ -2,15 +2,10 @@
 //! template's at the commit the parity corpus pins, and the decisions of a run on it.
 
 use super::*;
-use crate::catalogue::TEMPLATE;
-use crate::gate::{self, ported};
-use crate::hook::{
-    Answer, Commit, HookRule, Push, PushedRef, Runnerless, pre_commit, pre_merge_commit, pre_push,
-    runnerless,
-};
+use crate::gate::{self, PORTED};
+use crate::hook::{Answer, Commit, HookRule, Push, pre_commit, pre_merge_commit, pre_push};
 use crate::host::{file_name, is_self_test};
 use crate::rules::{self, comments_width};
-use crate::runner::{Line, read_runner};
 use crate::sense;
 
 /// The last runner, the template's `scripts/check-all.sh` at the commit the parity corpus pins for
@@ -83,10 +78,47 @@ fn after(release: Version) -> Version {
     Version(release.0 + 1, 0, 0)
 }
 
-/// The newest release whose blobs `nuc` carries, the newest it knows to ship a runner.
-fn newest_runner() -> Version {
-    let carried = TEMPLATE.lines().map(|(release, ..)| release);
-    carried.max().expect("nuc carries blobs")
+/// A `run` line of the last runner: its label, its script, and its arguments, a range array
+/// passing the words of `range`.
+struct Line {
+    label: String,
+    script: String,
+    args: Vec<String>,
+}
+
+/// The `run` lines of the last runner, in its order, each range array read as the runner fills it
+/// for `range`: the list of v0.15.0 is cut from them.
+fn run_lines(runner: &str, range: &Range<'_>) -> Vec<Line> {
+    runner
+        .lines()
+        .filter_map(|line| line.strip_prefix("run \""))
+        .map(|rest| {
+            let (label, rest) = rest.split_once('"').expect("a quoted label");
+            let mut words = rest.split_whitespace();
+            let script = words.next().expect("a script").to_owned();
+            let args = words
+                .flat_map(|word| match word {
+                    "\"${range_base[@]}\"" => range.of_word(Word::Base),
+                    "\"${range_review[@]}\"" => range.of_word(Word::Review),
+                    "\"${range_fixups[@]}\"" => range.of_word(Word::Fixups),
+                    plain => vec![plain.to_owned()],
+                })
+                .collect();
+            Line {
+                label: label.to_owned(),
+                script,
+                args,
+            }
+        })
+        .collect()
+}
+
+/// How `nuc gate` ports `script`, where it does.
+fn ported(script: &str) -> Option<Port> {
+    PORTED
+        .iter()
+        .find(|(ported, _)| *ported == script)
+        .map(|(_, port)| *port)
 }
 
 /// The fixture list holds each rule that reports at its release in one entry, but
@@ -116,18 +148,13 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
         base: "b",
         head: "h",
     };
-    let runner = read_runner(LAST_RUNNER.as_bytes(), Some(&range)).expect("the runner is read");
-    assert_eq!(runner.hosts.len(), 1);
+    assert_eq!(LAST_RUNNER.matches("host_scripts \"$ROOT\"").count(), 1);
     let hosts = LAST_HOSTS.map(|script| Line {
-        number: 0,
         label: format!("github: {}", file_name(script)),
         script: script.to_owned(),
         args: Vec::new(),
-        plain: false,
-        text: String::new(),
     });
-    let lines: Vec<Line> = runner
-        .lines
+    let lines: Vec<Line> = run_lines(LAST_RUNNER, &range)
         .into_iter()
         .filter(|line| !is_self_test(&line.script))
         .chain(hosts)
@@ -303,12 +330,12 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
     );
 }
 
-/// The README's release decides which list a run takes, read as the latest `nuc` knows at or
-/// before it, blobs and lists alike: the runner's where that release ships one, the one `nuc`
-/// carries where it ships none. The runner missing from the one and lying in the other is not
-/// decided. For `unreleased` a runner is read, and without one the newest release counts; a README
-/// that names no release leaves the runner alone.
-/// Verifies: API-gate-runs-runner-lists, Q-1
+/// The README's release decides which list a run takes, read as the latest of the lists at or
+/// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
+/// place, or none at all is not decided, and so is a release before every list. The rules, the
+/// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
+/// Verifies: API-gate-runs-runner-lists, API-rules-read-list-without-scripts, Q-1
+/// Verifies: API-releases-from-v0-15-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
@@ -321,43 +348,13 @@ fn the_release_decides_which_list_a_run_takes() {
         entries: &entries[..1],
     };
     let lists = [older, list];
-    let of = |placed: &Placed, runner: Option<()>| source(&TEMPLATE, &lists, placed, runner);
     let past = after(LATER);
     for (release, want) in [(older.release, older), (LATER, list), (past, list)] {
         let placed = Placed::At(release);
-        assert_eq!(of(&placed, None), Ok(Source::Own(want)), "{release}");
-        let refusal = of(&placed, Some(())).expect_err("a runner where none ships");
-        assert!(
-            refusal.starts_with(&format!(
-                "scripts/check-all.sh: README.md names template release v{release}"
-            )) && refusal.ends_with(" — not decided"),
-            "{refusal}"
-        );
-        assert_eq!(
-            refusal.contains(&format!("which nuc reads as v{LATER}")),
-            release == past,
-            "{refusal}"
-        );
+        assert_eq!(source(&lists, &placed), Ok(want), "{release}");
+        assert_eq!(held_in(&lists, &placed), Some(want), "{release}");
     }
-    let between = after(newest_runner());
-    for placed in [
-        Placed::Before(Version(0, 13, 2)),
-        Placed::At(newest_runner()),
-        Placed::At(between),
-    ] {
-        assert_eq!(of(&placed, Some(())), Ok(Source::Runner(())), "{placed:?}");
-        let refusal = of(&placed, None).expect_err("no runner");
-        assert!(
-            refusal.starts_with("scripts/check-all.sh: not found")
-                && refusal.contains("a release that ships it")
-                && refusal.contains("; restore it")
-                && !refusal.contains("update to a nuc")
-                && refusal.ends_with(" — not decided"),
-            "{refusal}"
-        );
-    }
-    assert_eq!(of(&Placed::Unreleased, Some(())), Ok(Source::Runner(())));
-    assert_eq!(of(&Placed::Unreleased, None), Ok(Source::Own(list)));
+    assert_eq!(source(&lists, &Placed::Unreleased), Ok(list));
     for (placed, named) in [
         (Placed::NoReadme, "README.md is missing"),
         (Placed::Unreadable, "README.md cannot be read"),
@@ -366,101 +363,34 @@ fn the_release_decides_which_list_a_run_takes() {
             Placed::Unplaceable("v9x".to_owned()),
             "README.md names v9x, which nuc cannot place",
         ),
+        (
+            Placed::At(Version(LATER.0 - 1, 0, 0)),
+            "a newer nuc may carry one",
+        ),
     ] {
-        assert_eq!(of(&placed, Some(())), Ok(Source::Runner(())), "{placed:?}");
-        let refusal = of(&placed, None).expect_err("no list");
+        let refusal = source(&lists, &placed).expect_err("no list");
         assert!(
             refusal.contains(named) && refusal.ends_with(" — not decided"),
             "{refusal}"
         );
+        assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
-    // The binary carries the list of v0.15.0: a tree of that release, one past it, and
-    // `unreleased` take it without a runner; the first two refuse one, which `unreleased` reads. A
-    // tree of the newest release that ships a runner reads it, and is not decided without it, with
-    // no hint to update.
+    // The binary carries the list of v0.15.0: a tree of that release, of v0.16.0, one past both,
+    // and `unreleased` take it.
     let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
     let carried = carried.expect("the list of v0.15.0");
-    for placed in [
-        Placed::At(RELEASE),
-        Placed::At(after(RELEASE)),
-        Placed::Unreleased,
-    ] {
-        let own = source(&TEMPLATE, LISTS, &placed, None::<()>);
-        assert_eq!(own, Ok(Source::Own(carried)), "{placed:?}");
-        let with = source(&TEMPLATE, LISTS, &placed, Some(()));
-        match placed {
-            Placed::Unreleased => assert_eq!(with, Ok(Source::Runner(()))),
-            _ => assert!(
-                with.is_err_and(|refusal| refusal.contains("a release that ships none")),
-                "{placed:?}"
-            ),
-        }
-    }
-    let runner = Placed::At(newest_runner());
-    assert_eq!(
-        source(&TEMPLATE, LISTS, &runner, Some(())),
-        Ok(Source::Runner(()))
-    );
-    let refusal = source(&TEMPLATE, LISTS, &runner, None::<()>).expect_err("no list");
-    assert!(!refusal.contains("update to a nuc"), "{refusal}");
-}
-
-/// The rules, the sensors, and `nuc upgrade` hold a tree to the list `nuc gate` runs on it, by
-/// one reading: wherever the gate takes a list `nuc` carries, `held_in` names that list, and
-/// wherever it reads the runner or decides nothing, none. A tree of `unreleased` without the
-/// runner is held to the newest list, and one of a release past it to the list of the release it
-/// is read as, which `list_for` names too.
-/// Verifies: API-rules-read-list-without-scripts, API-gate-runs-runner-lists
-#[test]
-fn the_gate_and_the_rules_read_a_tree_alike() {
-    let entries = entries();
-    let older = List {
-        release: Version(LATER.0, 0, 0),
-        entries: &entries[..1],
-    };
-    let list = List {
-        release: LATER,
-        entries: &entries,
-    };
-    let lists = [older, list];
-    for placed in [
-        Placed::At(older.release),
-        Placed::At(LATER),
-        Placed::At(after(LATER)),
-        Placed::At(newest_runner()),
-        Placed::At(after(newest_runner())),
-        Placed::Before(Version(0, 13, 2)),
-        Placed::Unreleased,
-        Placed::NoLine,
-        Placed::NoReadme,
-        Placed::Unreadable,
-        Placed::Unplaceable("v9x".to_owned()),
-    ] {
-        for runner in [false, true] {
-            let gate = match source(&TEMPLATE, &lists, &placed, runner.then_some(())) {
-                Ok(Source::Own(list)) => Some(list),
-                Ok(Source::Runner(())) | Err(_) => None,
-            };
-            let held = held_in(&TEMPLATE, &lists, &placed, runner);
-            assert_eq!(held, gate, "{placed:?}, runner {runner}");
-        }
-    }
-    assert_eq!(
-        held_in(&TEMPLATE, &lists, &Placed::Unreleased, false),
-        Some(list)
-    );
-    let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
     let patch = Version(RELEASE.0, RELEASE.1, RELEASE.2 + 1);
     for placed in [
-        Placed::Unreleased,
+        Placed::At(RELEASE),
         Placed::At(patch),
+        Placed::At(Version(0, 16, 0)),
         Placed::At(after(RELEASE)),
+        Placed::Unreleased,
     ] {
-        assert_eq!(held_to(&placed, false), carried, "{placed:?}");
-        assert_eq!(held_to(&placed, true), None, "{placed:?}");
+        assert_eq!(source(LISTS, &placed), Ok(carried), "{placed:?}");
+        assert_eq!(held_to(&placed), Some(carried), "{placed:?}");
     }
-    assert_eq!(list_for(patch), carried);
-    assert_eq!(list_for(newest_runner()), None);
+    assert_eq!(list_for(patch), Some(carried));
 }
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
@@ -484,103 +414,51 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     );
 }
 
-/// On a tree that names a release without a runner, here one with a fixture list, each hook
-/// answers its check: `pre-commit` 4, or 3 on the end of a conflicted merge, and the others 3.
-/// A release `nuc` knows to ship a runner passes each, before the list's release, after it, and
-/// between; any other README answers it, and no refusal is ever changed.
-/// Verifies: API-hook-checks-without-runner, Q-1
+/// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
+/// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
+/// Verifies: API-shims-cite-adr-in-force, Q-1
 #[test]
-fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
+fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;
-    let lists = [List {
-        release: LATER,
-        entries: &[],
-    }];
-    let bare = |merging| Commit {
+    let state = |merging, checks| Commit {
         branch: Some("topic".to_owned()),
         merging,
-        ..Commit::default()
+        checks,
     };
-    // Each hook passes the bare state, so it is decided again with every check: one path for all.
-    fn checks<D: std::fmt::Debug>(decided: Runnerless<D>) -> D {
-        match decided {
-            Runnerless::Checks(decided) => decided,
-            Runnerless::Stands(decided) => panic!("a pass stands: {decided:?}"),
-        }
-    }
-    let answers = [
-        checks(runnerless(&bare(false), |state| pre_commit(state, &all))),
-        checks(runnerless(&bare(true), |state| pre_commit(state, &all))),
-        checks(runnerless(&bare(true), |state| {
-            pre_merge_commit(state, &all)
-        })),
-        checks(runnerless(&Push::default(), |state| pre_push(state, &all))).answer,
-    ];
-    // A refusal stands as with a runner, and is not decided again.
-    let on_main = Commit {
-        branch: Some("main".to_owned()),
-        ..Commit::default()
-    };
-    assert!(matches!(
-        runnerless(&on_main, |state| pre_commit(state, &all)),
-        Runnerless::Stands(Answer::Refuse(_))
-    ));
-    let to_main = Push {
-        refs: vec![PushedRef {
-            local_object: Some("a".repeat(40)),
-            remote_ref: "refs/heads/main".to_owned(),
-        }],
-        ..Push::default()
-    };
-    assert!(matches!(
-        runnerless(&to_main, |state| pre_push(state, &all)),
-        Runnerless::Stands(decided) if matches!(decided.answer, Answer::Refuse(_))
-    ));
-    assert_eq!(
-        answers,
-        [
-            Answer::RunDocs,
-            Answer::RunCheck,
-            Answer::RunCheck,
-            Answer::RunCheck
-        ]
-    );
-    let (past, between) = (after(LATER), after(newest_runner()));
-    for (placed, lists, checks) in [
-        (Placed::At(LATER), &lists[..], true),
-        (Placed::At(past), &lists[..], true),
-        (Placed::At(between), &lists[..], false),
-        (Placed::At(newest_runner()), &lists[..], false),
-        (Placed::Before(Version(0, 13, 2)), &lists[..], false),
-        (Placed::At(newest_runner()), &[], false),
-        (Placed::Before(Version(0, 13, 2)), &[], false),
-        (Placed::At(between), &[], true),
-        (Placed::Unreleased, &[], true),
-        (Placed::NoLine, &[], true),
-        (Placed::NoReadme, &[], true),
-        (Placed::Unplaceable("v9x".to_owned()), &[], true),
-    ] {
-        for answer in &answers {
-            let want = if checks { answer.clone() } else { Answer::Pass };
-            let given = answer.clone().without_runner(&TEMPLATE, lists, &placed);
-            assert_eq!(given, want, "{placed:?}");
-        }
+    for checks in [true, false] {
+        let push = Push {
+            checks,
+            ..Push::default()
+        };
+        let answers = [
+            pre_commit(&state(false, checks), &all),
+            pre_commit(&state(true, checks), &all),
+            pre_merge_commit(&state(true, checks), &all),
+            pre_push(&push, &all).answer,
+        ];
+        let want = if checks {
+            [
+                Answer::RunDocs,
+                Answer::RunCheck,
+                Answer::RunCheck,
+                Answer::RunCheck,
+            ]
+        } else {
+            [Answer::Pass, Answer::Pass, Answer::Pass, Answer::Pass]
+        };
+        assert_eq!(answers, want, "nuc.toml: {checks}");
         let on_main = Commit {
             branch: Some("main".to_owned()),
+            checks,
             ..Commit::default()
         };
-        let refused = pre_commit(&on_main, &all);
-        assert!(matches!(refused, Answer::Refuse(_)));
-        assert_eq!(
-            refused.clone().without_runner(&TEMPLATE, lists, &placed),
-            refused
-        );
+        assert!(matches!(pre_commit(&on_main, &all), Answer::Refuse(_)));
     }
 }
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

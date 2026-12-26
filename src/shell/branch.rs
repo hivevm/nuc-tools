@@ -61,14 +61,16 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         return Err(super::usage());
     };
     let placed = super::placed(&tree.root)?;
-    let release = branch::release(command, &placed).map_err(|refusal| refusal.to_string())?;
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    branch::release(command, &placed, runner).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
-        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo, release),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {
@@ -469,16 +471,14 @@ impl ready::Repo for BranchRepo<'_> {
             .map_err(self.refusal(GIT))?;
         Ok(out)
     }
-    fn rebase(&mut self, onto: &str, merge_backend: bool) -> Result<bool, Refusal> {
+    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         let mut config = git::own_merge_driver(self.root).map_err(self.refusal(GIT))?;
         // A file the branch adds in a directory onto renamed stays where the branch put it: the
         // path a directory rename would move it to is one no check asks.
         config.push("merge.directoryRenames=false".to_owned());
-        // From v0.14.4 the script rebases on the merge backend, which keeps the empty hand-off
+        // The script rebases on the merge backend, which keeps the empty hand-off
         // commit, whatever the clone sets.
-        if merge_backend {
-            config.push("rebase.backend=merge".to_owned());
-        }
+        config.push("rebase.backend=merge".to_owned());
         self.writing_step(onto, DRIVER, config, &["rebase", "-q", onto])
     }
 }

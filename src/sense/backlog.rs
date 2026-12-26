@@ -11,7 +11,13 @@ pub const SENSOR: Sensor = Sensor {
     name: "backlog",
     since: crate::rules::EARLIEST,
     changes: &[],
-    reasons: &["git", "name", super::ENVIRONMENT, super::RELEASE],
+    reasons: &[
+        "git",
+        "name",
+        super::ENVIRONMENT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// The directory of the backlog.

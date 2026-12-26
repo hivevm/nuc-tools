@@ -14,7 +14,13 @@ pub const SENSOR: Sensor = Sensor {
     name: "action-refs",
     since: crate::rules::EARLIEST,
     changes: &[],
-    reasons: &["require", "file", super::ENVIRONMENT, super::RELEASE],
+    reasons: &[
+        "require",
+        "file",
+        super::ENVIRONMENT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// The directory of the workflows.

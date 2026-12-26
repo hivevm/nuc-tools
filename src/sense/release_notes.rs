@@ -14,7 +14,14 @@ pub const SENSOR: Sensor = Sensor {
     name: "release-notes",
     since: crate::rules::EARLIEST,
     changes: &[],
-    reasons: &["git", "name", "tag", super::ENVIRONMENT, super::RELEASE],
+    reasons: &[
+        "git",
+        "name",
+        "tag",
+        super::ENVIRONMENT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// The label that opens the report.

@@ -29,14 +29,14 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["cli", "adapter"],
     explain: "No code line of a core script calls gh, the host's CLI, or names the adapter's \
-              directory .github/: each scripts/*.sh, each file of scripts/lib/ and .githooks/, and \
-              each script *.sh under .agents/skills/, the self-tests test-*.sh left out. A call is \
-              gh as a command at the start of a line or after ';', '&', '|', '(', '$(', or a \
-              backtick, past the words and assignments that may stand before a command; gh as the \
-              default of a variable; or gh assigned to a variable. A comment line and a trailing \
-              comment are not read, and quotes are read as code, as the template's check reads \
-              them. A line that must call the host or read its files belongs in the host's \
-              subdirectory of scripts/host/.",
+              directory .github/. The core scripts are each file of .githooks/, each script *.sh \
+              under .agents/skills/, and a project's own scripts/*.sh and files of scripts/lib/, \
+              the self-tests test-*.sh left out. A call is gh as a command at the start of a line \
+              or after ';', '&', '|', '(', '$(', or a backtick, past the words and assignments \
+              that may stand before a command; gh as the default of a variable; or gh assigned to \
+              a variable. A comment line and a trailing comment are not read, and quotes are read \
+              as code. A line that must call the host or read its files belongs in the adapter's \
+              directory, .github/ for GitHub, its scripts under .github/scripts/.",
     reads: &[Input::CoreScripts],
     since: EARLIEST,
     check,
@@ -102,11 +102,11 @@ fn finding(reason: &'static str, file: &str, line: usize) -> Finding {
     let message = match reason {
         "cli" => format!(
             "calls gh, the host's CLI — a core script needs no host; the call belongs in the \
-             host's subdirectory of scripts/host/ ({ADR} §5)"
+             adapter's directory, .github/scripts/ for GitHub ({ADR} §5)"
         ),
         _ => format!(
             "names the adapter's directory .github/ — a core script reads no file of the host; the \
-             reading belongs in the host's subdirectory of scripts/host/ ({ADR} §5)"
+             reading belongs in a script of the adapter, under .github/scripts/ ({ADR} §5)"
         ),
     };
     Finding {
@@ -304,11 +304,11 @@ mod tests {
             ]
         );
         let cli = "calls gh, the host's CLI — a core script needs no host; the call belongs in \
-                   the host's subdirectory of scripts/host/ (NUC-";
+                   the adapter's directory, .github/scripts/ for GitHub (NUC-";
         assert!(outcome.findings[0].message.starts_with(cli));
         assert!(outcome.findings[1].message.starts_with(
             "names the adapter's directory .github/ — a core script reads no file of the \
-             host; the reading belongs in the host's subdirectory of scripts/host/ (NUC-"
+             host; the reading belongs in a script of the adapter, under .github/scripts/ (NUC-"
         ));
     }
 

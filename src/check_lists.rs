@@ -566,11 +566,6 @@ fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
     s[spaces..].strip_prefix(word)
 }
 
-/// The script a `run "<label>" <script>` line of `check-all.sh` runs.
-pub fn run_line_script(line: &[u8]) -> Option<&[u8]> {
-    run_line(line).map(|(_, script, _)| script)
-}
-
 /// A `run "<label>" <script>` line of `check-all.sh` as the rules read it,
 /// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
 /// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list

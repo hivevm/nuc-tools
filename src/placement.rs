@@ -1,6 +1,6 @@
 //! The template release a command places a tree at, from the Template release line of its README
 //! as `rules::docs_template_release::carried` reads it, or why it places the tree nowhere
-//! (API-releases-nuc-knows). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
+//! (API-releases-from-v0-15-0). `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, and `nuc hook`
 //! without a runner each ask it and decide no release of their own. It reads no file: the shell
 //! reads the README and hands its text over.
 
@@ -30,16 +30,55 @@ pub enum Placed {
     Unreadable,
 }
 
-/// The template releases `nuc` knows, the earliest first: the floor, v0.14.2
-/// (API-releases-nuc-knows §1), and each later one whose blobs or list of checks `nuc` carries.
-/// Every other list of releases, in the source and in the data of the tests and the parity
-/// harness, is derived from it or held to it by a test.
-pub const KNOWN: &[Version] = &[
-    Version(0, 14, 2),
-    Version(0, 14, 4),
-    Version(0, 14, 5),
-    Version(0, 15, 0),
-];
+/// The template releases `nuc` knows, the earliest first: the floor, v0.15.0, and v0.16.0, which
+/// is checked by the list of v0.15.0 (API-releases-from-v0-15-0 §1, §3). Every other list of
+/// releases, in the source and in the data of the tests and the parity harness, is derived from it
+/// or held to it by a test.
+pub const KNOWN: &[Version] = &[Version(0, 15, 0), Version(0, 16, 0)];
+
+/// The release of `nuc` that takes a tree before the floor up to it, which each refusal of the
+/// floor names (API-releases-from-v0-15-0 §1).
+pub const TAKES_UP: Version = Version(0, 14, 0);
+
+/// The reason each refusal of the floor ends its key in (API-releases-from-v0-15-0 §1).
+pub const FLOOR: &str = "floor";
+
+/// The key of the refusals of `nuc check` before any rule runs, the floor's among them.
+pub const CHECK_KEY: &str = "check/run";
+
+/// The key of the refusals of `nuc gate` before any check runs, the floor's among them.
+pub const GATE_KEY: &str = "gate/run";
+
+/// The key of the refusals of every `nuc hook` before it decides, the floor's among them: one ID
+/// for all hooks, which no hook rule takes, since a hook's name is no rule ID that `nuc.toml` and
+/// `nuc explain` know (API-shims-cite-adr-in-force).
+pub const HOOK_KEY: &str = "hook/run";
+
+/// Why the floor refuses a tree as `placed`, `runner` where `scripts/check-all.sh` is a file in
+/// it: a README that names a release before [`EARLIEST`], or a runner, whatever the README names,
+/// since a runner is a release before the floor. None where the floor keeps the tree; another
+/// form of the README is the command's own to decide (API-releases-from-v0-15-0 §1).
+pub fn below_floor(placed: &Placed, runner: bool) -> Option<String> {
+    let advice = format!(
+        "nuc {TAKES_UP} takes the tree up to v{EARLIEST}, the earliest release this nuc decides"
+    );
+    match placed {
+        Placed::Before(release) => Some(format!(
+            "README.md: template release v{release} is before v{EARLIEST}; {advice}"
+        )),
+        _ if runner => Some(format!(
+            "{}: the tree has the runner, which no release from v{EARLIEST} on ships; {advice}",
+            crate::check_lists::CHECK_ALL
+        )),
+        _ => None,
+    }
+}
+
+/// The refusal of the floor for a tree as `placed`, ending in the key `[<key>:floor]` of the
+/// command that refuses it; none where the floor keeps the tree.
+pub fn refused(placed: &Placed, runner: bool, key: &str) -> Option<String> {
+    below_floor(placed, runner).map(|why| format!("{why} — not decided [{key}:{FLOOR}]"))
+}
 
 /// The newest release `nuc` knows, the last of [`KNOWN`]: where a command places a tree of
 /// `unreleased`, and one whose README names no release it can place.
@@ -49,8 +88,8 @@ pub fn newest() -> Version {
 
 /// The release a tree of `release` is compared at among `known`: the latest at or before it, so
 /// the newest for a release newer than any of them; none before the first. `nuc check`, the
-/// catalogue of `nuc gate` and the rule-load sensor, and the lists of the hooks each compare by it
-/// (API-releases-nuc-knows §3, §7).
+/// lists of `nuc gate` and the rule-load sensor, and the lists of the hooks each compare by it
+/// (API-releases-from-v0-15-0 §3, §7).
 pub fn compared(known: impl IntoIterator<Item = Version>, release: Version) -> Option<Version> {
     known.into_iter().filter(|at| *at <= release).max()
 }
@@ -84,7 +123,7 @@ pub enum Checked {
 
 impl Checked {
     /// The release whose scripts the placement compares against: the one it is at, the newest
-    /// otherwise. The catalogue compares it with the releases it carries.
+    /// otherwise. `nuc gate` takes the list of that release.
     pub fn release(self) -> Version {
         match self {
             Checked::At(release) => release,
@@ -95,7 +134,7 @@ impl Checked {
 
 /// Where `nuc check` places a tree, `reported` where `docs/template-release` is among the rules
 /// it runs, or why nowhere, whatever rules are turned on: no README, a release before
-/// [`EARLIEST`] (API-releases-nuc-knows §1), a tag it cannot place, and a line that
+/// [`EARLIEST`] (API-releases-from-v0-15-0 §1), a tag it cannot place, and a line that
 /// names no release unless the rule `reported` fails the run on it (§9). A README that cannot be
 /// read is at the newest release, as `nuc gate` places it.
 pub fn checked_as(placed: &Placed, reported: bool) -> Result<Checked, String> {
@@ -111,9 +150,9 @@ pub fn checked_as(placed: &Placed, reported: bool) -> Result<Checked, String> {
         Placed::NoReadme => Err(
             "README.md: not found — the tree names no template release — not decided".to_owned(),
         ),
-        Placed::Before(release) => Err(format!(
-            "README.md: template release v{release} is before v{EARLIEST}, the earliest whose \
-             checks this nuc ports — not decided"
+        Placed::Before(_) => Err(format!(
+            "{} — not decided",
+            below_floor(placed, false).expect("below the floor")
         )),
         Placed::Unplaceable(tag) => Err(format!(
             "README.md: the Template release line names {tag}, which nuc cannot place — not decided"
@@ -190,7 +229,7 @@ mod tests {
     /// check` at a release, at `unreleased`, on every release, or nowhere; `nuc sense` and `nuc
     /// branch` at the release named or the newest, refused before the first. A hook places no
     /// tree.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn each_command_places_each_form() {
         let past = Version(newest().0 + 1, 0, 0);
@@ -231,7 +270,7 @@ mod tests {
             (Placed::NoReadme, "not found"),
             (
                 Placed::Before(Version(0, 14, 1)),
-                "v0.14.1 is before v0.14.2",
+                "v0.14.1 is before v0.15.0; nuc 0.14.0 takes the tree up",
             ),
             (Placed::Unplaceable("v9x".to_owned()), "names v9x, which"),
         ] {

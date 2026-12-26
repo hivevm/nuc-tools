@@ -1,16 +1,16 @@
-//! `nuc gate` (API-gate-runs-runner-lists): reads the
-//! runner's list and `nuc.toml`, finds the scripts of the host loop under `scripts/host/`, has the
-//! core plan the run, holds the lock, runs the checks of the plan side by side, as many at once as
-//! `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense` sensor on a thread each,
-//! or as bash, prints the findings on the standard output and the core's report on the standard
-//! error, both in the order of the list, each check's as soon as it and every check before it have
-//! ended, and exits 0, 1, or 2. It installs no signal handler: Ctrl-C reaches its scripts through
-//! the foreground process group, and the operating system releases the lock however the run ends
+//! `nuc gate` (API-gate-runs-runner-lists): refuses a tree below the floor
+//! (API-releases-from-v0-15-0 §1), reads the list `nuc` carries for the release the tree carries
+//! and `nuc.toml`, has the core plan the run, holds the lock, runs the checks of the plan side by
+//! side, as many at once as `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense`
+//! sensor on a thread each, or as the program a check of `nuc.toml` declares, prints the findings
+//! on the standard output and the core's report on the standard error, both in the order of the
+//! list, each check's as soon as it and every check before it have ended, and exits 0, 1, or 2. It
+//! installs no signal handler: Ctrl-C reaches its processes through the foreground process group,
+//! and the operating system releases the lock however the run ends
 //! (API-gate-runs-runner-lists §8).
-//! It is the one module of `nuc` that spawns a process other
-//! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
-//! arguments, and after the list the program of each check `nuc.toml` declares, found the same
-//! way, with its arguments, each never through a shell (SEC-gate-executes-declared-checks).
+//! It is the one module of `nuc` that spawns a process other than git: the program of each check
+//! `nuc.toml` declares, found on an absolute entry of the `PATH`, with its arguments, never through
+//! a shell (SEC-gate-runs-checks-on-files).
 
 use std::env;
 use std::ffi::OsString;
@@ -22,13 +22,11 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::catalogue::{self, Blobs, HOST_LIBRARY};
 use crate::config;
 use crate::format::Format;
-use crate::gate::lists::{self, List, Source};
+use crate::gate::lists::{self, List, Range};
 use crate::gate::{self, How, Ran, Verdict};
 use crate::placement::{self, Placed};
-use crate::runner::{self, Line, Range, Runner};
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
@@ -36,13 +34,7 @@ use super::{FOUND, PASSED, git, running, sense};
 /// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
 /// <base> <head>`, in the repository `nuc` runs in, as [`read_options`] reads them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
-    let Options {
-        changed: changed_mode,
-        verbose,
-        only,
-        ci,
-    } = read_options(options)?;
-    let range = ci.as_ref().filter(|range| range.is_pull_request());
+    let Options { verbose, only, ci } = read_options(options)?;
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -70,18 +62,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     ));
     let as_process = plan
         .iter()
-        .any(|check| matches!(check.how, How::Bash { .. } | How::Declared(_)));
-    // Changed mode and a pull request skip only a self-test run as bash: where none is, no change
-    // is read.
-    let self_test_as_bash = plan.iter().any(
-        |check| matches!(&check.how, How::Bash { script, .. } if crate::host::is_self_test(script)),
-    );
-    let changed = match range {
-        _ if !self_test_as_bash => None,
-        Some(range) => changed_in(&root, range)?,
-        None if changed_mode => changed(&root)?.map(gate::Changes::of_branch),
-        None => None,
-    };
+        .any(|check| matches!(check.how, How::Declared(_)));
     let processes = if as_process {
         Some(Processes::new(&root)?)
     } else {
@@ -93,10 +74,8 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         processes.holder = Some(lock.pid);
     }
     let jobs = Jobs {
-        tree: &tree,
         root: &root,
         processes: processes.as_ref(),
-        changed: changed.as_ref(),
     };
     let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
     jobs.run(plan, max_jobs, |n, findings, run| {
@@ -116,33 +95,18 @@ struct Planned {
     declared: Result<Vec<config::Declared>, String>,
 }
 
-/// The plan of the list: that of the tree's runner, or of the one `nuc` carries for its release,
-/// as `lists::source` decides (API-gate-runs-runner-lists §1, §13).
+/// The plan of the list `nuc` carries for the release the tree carries, as `lists::source`
+/// decides, once the floor kept the tree (API-gate-runs-runner-lists §13,
+/// API-releases-from-v0-15-0 §1).
 fn planned(tree: &Tree, only: Option<&str>, ci: Option<&Range<'_>>) -> Result<Planned, String> {
     let placed = placed(tree);
-    let runner = tree.read_bytes(&tree.root.join(runner::RUNNER))?;
-    let source = lists::source(&catalogue::TEMPLATE, lists::LISTS, &placed, runner)?;
-    match source {
-        Source::Runner(runner) => {
-            let range = ci.filter(|range| range.is_pull_request());
-            let runner = runner::read_runner(&runner, range)
-                .map_err(|why| gate::unread_list(why, &placed))?;
-            let list = with_hosts(tree, runner)?;
-            let blobs = blobs(tree, &list, &placed);
-            let plan = |on: Option<&[String]>| {
-                gate::plan(
-                    &catalogue::TEMPLATE,
-                    &list,
-                    on,
-                    &placed,
-                    &blobs,
-                    ci.is_some(),
-                )
-            };
-            selected(toml(tree)?, &list, only, plan)
-        }
-        Source::Own(list) => own(&list, toml(tree)?, only, ci),
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    if let Some(refusal) = placement::refused(&placed, runner, placement::GATE_KEY) {
+        return Err(refusal);
     }
+    let list = lists::source(lists::LISTS, &placed)?;
+    own(&list, toml(tree)?, only, ci)
 }
 
 /// The plan of a list `nuc` carries, under what `nuc.toml` says.
@@ -197,10 +161,8 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--changed`, `--verbose`, the label of `--only`, and the three values of
-/// `--ci`.
+/// The options of a run: `--verbose`, the label of `--only`, and the three values of `--ci`.
 struct Options<'a> {
-    changed: bool,
     verbose: bool,
     only: Option<&'a str>,
     ci: Option<Range<'a>>,
@@ -209,10 +171,11 @@ struct Options<'a> {
 /// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
 /// with its label as the next argument, `--ci` once with its three values as the next arguments,
 /// whatever they are, and beside neither `--changed` nor `--only`; anything else is not decided,
-/// with the usage.
+/// with the usage. `--changed` selects no check; the shims still pass it, and it is read only to
+/// refuse it beside `--ci`.
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
+    let mut changed = false;
     let mut read = Options {
-        changed: false,
         verbose: false,
         only: None,
         ci: None,
@@ -220,7 +183,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut options = options.iter();
     while let Some(option) = options.next() {
         match *option {
-            "--changed" => read.changed = true,
+            "--changed" => changed = true,
             "--verbose" => read.verbose = true,
             "--only" if read.only.is_none() => {
                 read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
@@ -241,7 +204,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             _ => return Err(gate::USAGE.to_owned()),
         }
     }
-    if read.ci.is_some() && (read.changed || read.only.is_some()) {
+    if read.ci.is_some() && (changed || read.only.is_some()) {
         return Err(gate::USAGE.to_owned());
     }
     Ok(read)
@@ -294,11 +257,8 @@ enum Job {
 
 /// The run of a plan: what each check needs.
 struct Jobs<'a> {
-    tree: &'a Tree,
     root: &'a Path,
     processes: Option<&'a Processes>,
-    /// What changed, where the run selects its self-tests by it.
-    changed: Option<&'a gate::Changes>,
 }
 
 /// How often the run looks whether a check has ended.
@@ -393,32 +353,15 @@ impl Jobs<'_> {
     /// verdict, and its findings.
     fn start(&self, check: &gate::Check) -> Result<Job, (bool, Verdict, Vec<u8>)> {
         match &check.how {
-            How::Skipped(why) => Err((
-                false,
-                Verdict::Skipped(gate::skipped(why).into()),
-                Vec::new(),
-            )),
             How::Off(off) => Err((
                 false,
                 Verdict::Skipped(lists::skipped_off(off).into()),
                 Vec::new(),
             )),
-            How::Bash { script, .. }
-                if let Some(changed) =
-                    self.changed.filter(|c| !needs_run(self.tree, script, c)) =>
-            {
-                Err((false, Verdict::Skipped(changed.note.into()), Vec::new()))
-            }
-            How::Bash { script, args, why } => self
-                .processes
-                .expect("ready for a line run as bash")
-                .start(&Run::Script { script, args, why })
-                .map(Job::Process)
-                .map_err(|verdict| (true, verdict, Vec::new())),
             How::Declared(declared) => self
                 .processes
                 .expect("ready for a declared check")
-                .start(&Run::Declared(declared))
+                .start(declared)
                 .map(Job::Process)
                 .map_err(|verdict| (true, verdict, Vec::new())),
             How::Pass(says) => Err((true, Verdict::Passed(says.as_bytes().to_vec()), Vec::new())),
@@ -568,150 +511,6 @@ fn placed(tree: &Tree) -> Placed {
     }
 }
 
-/// The list of the runner with the host scripts at the place of each host loop, where the runner
-/// has one: only where the environment sets none of `runner::GLOB_ENVIRONMENT` and the loop's
-/// library is the template's (API-gate-runs-runner-lists §3).
-fn with_hosts(tree: &Tree, runner: Runner) -> Result<Vec<Line>, String> {
-    if runner.hosts.is_empty() {
-        return Ok(runner.lines);
-    }
-    let set: Vec<&str> = runner::GLOB_ENVIRONMENT
-        .into_iter()
-        .filter(|name| env::var_os(name).is_some())
-        .collect();
-    runner::glob_environment(&set)?;
-    host_library(tree)?;
-    Ok(runner::with_hosts(runner, &host_scripts(tree)?))
-}
-
-/// Whether the tree's library of the host loop is the template's, by its blob, as
-/// `runner::host_library` decides (API-gate-runs-runner-lists §3).
-fn host_library(tree: &Tree) -> Result<(), String> {
-    let blobs = tree.blobs_of(&[HOST_LIBRARY.to_owned()]);
-    let blob = &blobs[HOST_LIBRARY];
-    runner::host_library(blob.as_deref().map_err(String::as_str))
-}
-
-/// The scripts the host loop runs, as `host_scripts` of the template's `scripts/lib/host.sh`
-/// finds them (API-gate-runs-runner-lists §3): of those `Tree::host_scripts` finds whose
-/// name the loop runs, a sensor's header read, each the loop runs, a sensor only where its header
-/// does not say it runs on instruction.
-fn host_scripts(tree: &Tree) -> Result<Vec<String>, String> {
-    Ok(tree
-        .host_scripts(&crate::host::named, &crate::host::is_sensor)?
-        .into_iter()
-        .filter(crate::host::Script::runs)
-        .map(|script| script.path)
-        .collect())
-}
-
-/// The blob of each file the plan of the list compares, each script of the list that `nuc gate`
-/// ports and the libraries the template's script of the release `Catalogue::compared` names for
-/// the tree sources, of the bytes the working tree holds, or why it has none
-/// (API-gate-runs-runner-lists §4). One `git check-attr` and one `git hash-object` hash them
-/// all.
-fn blobs(tree: &Tree, list: &[Line], placed: &Placed) -> Blobs {
-    tree.blobs_of(&gate::to_hash(list, placed))
-}
-
-/// The paths the branch changed, for `--changed`, as the runner reads them: against the merge base
-/// of `HEAD` with `origin/main`, else `main`, in the working tree, untracked files included. None
-/// on `main` and without a merge base, where every self-test runs. None as well, with a notice,
-/// where git would compare a file through a command of the repository or of the caller's
-/// environment, which nuc's git does not run: a filter on a tracked path, a submodule checked out,
-/// or a driver the environment names. Every self-test runs then, the side that never passes
-/// (SEC-repository-commands-neutralized-in-submodules).
-fn changed(root: &Path) -> Result<Option<Vec<Vec<u8>>>, String> {
-    let (code, branch) = git::status_and_output(root, &["symbolic-ref", "--short", "-q", "HEAD"])?;
-    let on_main = code == 0 && crate::bash::substituted(&branch) == b"main";
-    let Some(base) = git::main_merge_base(root, "HEAD")? else {
-        return Ok(None);
-    };
-    if on_main {
-        return Ok(None);
-    }
-    let filters = git::filters(root)?;
-    let unchanged = match &filters {
-        Err(why) => Some(why.clone()),
-        Ok(filters) => filters.paths.first().map(|path| {
-            format!(
-                "{}: a tracked path under a filter, whose driver git would run to compare it",
-                String::from_utf8_lossy(path)
-            )
-        }),
-    };
-    let unchanged = match unchanged {
-        Some(why) => Some(why),
-        None => match git::checked_out_submodule(root)? {
-            Some(path) => Some(format!(
-                "{}: a submodule checked out, whose status git would ask there",
-                String::from_utf8_lossy(&path)
-            )),
-            None => git::environment_driver(root)?,
-        },
-    };
-    if let Some(why) = unchanged {
-        eprintln!("nuc gate: --changed runs every self-test, since {why}");
-        return Ok(None);
-    }
-    let keys: Vec<&str> = filters
-        .iter()
-        .flat_map(|filters| &filters.keys)
-        .map(String::as_str)
-        .collect();
-    let mut paths = git::diff(
-        root,
-        &keys,
-        git::Diff::Diff,
-        &["-z", "--name-only", "--no-renames", &base, "--"],
-    )?;
-    paths.extend(git::run_bytes(
-        root,
-        &["ls-files", "-z", "--others", "--exclude-standard"],
-    )?);
-    Ok(Some(paths_of(&paths)))
-}
-
-/// The paths a pull request changed, for `--ci`, as the runner reads them: from the first parent
-/// to `HEAD` where `HEAD` merges the head of the range into the target, as CI's checkout does,
-/// since the base CI names may lag; else from the merge base of the base and `HEAD`. None without
-/// one, with a notice, where every self-test runs (API-gate-runs-runner-lists §14). It compares
-/// two commits, so git reads no file of the working tree and no filter.
-fn changed_in(root: &Path, range: &Range<'_>) -> Result<Option<gate::Changes>, String> {
-    let commit = |name: &str| {
-        let peeled = format!("{name}^{{commit}}");
-        git::probe(root, &["rev-parse", "-q", "--verify", &peeled])
-    };
-    let merged = commit("HEAD^2")?;
-    let from = if merged.is_some() && merged == commit(range.head)? {
-        commit("HEAD^1")?
-    } else {
-        let (code, base) = git::status_and_output(root, &["merge-base", range.base, "HEAD"])?;
-        (code == 0).then(|| String::from_utf8_lossy(&base).into_owned())
-    };
-    let Some(from) = from else {
-        eprintln!(
-            "nuc gate: --ci runs every self-test, since '{}' and HEAD have no merge base here",
-            range.base
-        );
-        return Ok(None);
-    };
-    let paths = git::diff(
-        root,
-        &[],
-        git::Diff::Diff,
-        &[
-            "-z",
-            "--name-only",
-            "--no-renames",
-            from.trim(),
-            "HEAD",
-            "--",
-        ],
-    )?;
-    Ok(Some(gate::Changes::of_pull_request(paths_of(&paths))))
-}
-
 /// The paths of a list git ended each of with a NUL byte.
 fn paths_of(list: &[u8]) -> Vec<Vec<u8>> {
     list.split(|&b| b == 0)
@@ -720,42 +519,19 @@ fn paths_of(list: &[u8]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// Whether the self-test `script`, run as bash, runs by what `changed`, as the core decides from
-/// its text, read through the tree, none where it cannot be read, and each path it names tested
-/// from the root as the bash's `-e "$ROOT/$path"` tests it, a symbolic link followed.
-fn needs_run(tree: &Tree, script: &str, changed: &gate::Changes) -> bool {
-    let text = tree.read_bytes(&tree.path(script)).ok().flatten();
-    changed.run(script, text.as_deref(), |path| {
-        under_root(&tree.root, path).is_some_and(|path| path.exists())
-    })
-}
-
-/// `<root>/<path>`, joined as the bash joins `"$ROOT/$path"`, so that a path that starts with `/`
-/// stays under the root; none where the platform cannot spell the bytes.
-fn under_root(root: &Path, path: &[u8]) -> Option<PathBuf> {
-    let mut joined = root.as_os_str().to_owned();
-    joined.push("/");
-    #[cfg(unix)]
-    joined.push(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(path));
-    #[cfg(not(unix))]
-    joined.push(std::str::from_utf8(path).ok()?);
-    Some(PathBuf::from(joined))
-}
-
-/// How `nuc gate` starts a process: the root, the bash found on the `PATH`, or why none was, the
-/// variables `git rev-parse --local-env-vars` names, which no process gets (Q-9), and the process
-/// id of the run that holds the lock, which each process gets as `NUC_GATE_LOCK_HOLDER`.
+/// How `nuc gate` starts a process: the root, the variables `git rev-parse --local-env-vars`
+/// names, which no process gets (Q-9), and the process id of the run that holds the lock, which
+/// each process gets as `NUC_GATE_LOCK_HOLDER`.
 struct Processes {
     root: PathBuf,
-    found: Option<PathBuf>,
     unset: Vec<String>,
     holder: Option<u32>,
 }
 
 /// The files of a declared check's `files`, none without the key: the paths git lists for its
-/// pathspecs, tracked and untracked but not ignored, in git's order, each one argument that no
-/// shell reads (SEC-gate-executes-declared-checks §9). Where git fails, the check fails, as one
-/// whose program is found nowhere does.
+/// pathspecs, tracked and untracked but not ignored, that the work tree has as a file, in git's
+/// order, each one argument that no shell reads (SEC-gate-runs-checks-on-files §9). Where git
+/// fails, the check fails, as one whose program is found nowhere does.
 fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
     if declared.files.is_empty() {
         return Ok(Vec::new());
@@ -778,7 +554,18 @@ fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString
             .into(),
         )
     })?;
-    Ok(paths_of(&listed).into_iter().map(os_string).collect())
+    Ok(paths_of(&listed)
+        .into_iter()
+        .map(os_string)
+        .filter(|path| in_work_tree(&root.join(path)))
+        .collect())
+}
+
+/// Whether the work tree has the path as a file: a file, or a symbolic link, which is not
+/// followed; a path it lacks, or holds as a directory, is left out (SEC-gate-runs-checks-on-files
+/// §9).
+fn in_work_tree(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_dir())
 }
 
 /// The path git wrote as bytes, as the program gets it: the bytes themselves where the platform
@@ -793,17 +580,6 @@ fn os_string(path: Vec<u8>) -> OsString {
     {
         OsString::from(String::from_utf8_lossy(&path).into_owned())
     }
-}
-
-/// What a process of the plan runs: a script of the runner's list as bash, with the line's
-/// arguments and why it is not in-process, or a check `nuc.toml` declares.
-enum Run<'a> {
-    Script {
-        script: &'a str,
-        args: &'a [String],
-        why: &'a str,
-    },
-    Declared(&'a config::Declared),
 }
 
 /// A process started: the process, the bytes it printed so far, the end of its output, and how and
@@ -862,9 +638,6 @@ impl Started {
     }
 }
 
-/// The program `bash` is found as: `bash.exe` on Windows, which accepts only an executable there.
-const BASH: &str = if cfg!(windows) { "bash.exe" } else { "bash" };
-
 /// How long `nuc gate` waits for the rest of a script's output once the script has ended: a
 /// process it started in the background may hold the output open, and the runner waits for the
 /// script alone. The wait delays neither the start of another check nor the end of another.
@@ -878,58 +651,31 @@ impl Processes {
             .collect();
         Ok(Self {
             root: root.to_path_buf(),
-            found: resolve(BASH),
             unset,
             holder: None,
         })
     }
 
-    /// The process of `run` started, spawned directly from the root with the environment `nuc
-    /// gate` got, git's local variables removed, the holder of the lock set, and no input, its
-    /// standard output and error kept together in their order and as bytes, as the runner's `>
-    /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
+    /// The process of the declared check started, spawned directly from the root with the
+    /// environment `nuc gate` got, git's local variables removed, the holder of the lock set, and
+    /// no input, its standard output and error kept together in their order and as bytes. It runs
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-executes-declared-checks §4). A program found nowhere, or one that
-    /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
-    fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
-        let (mut command, shown) = match run {
-            Run::Script { script, args, why } => {
-                let Some(bash) = &self.found else {
-                    return Err(Verdict::Failed(
-                        format!(
-                            "nuc: {script} runs as bash, since {why}, and no absolute entry of \
-                             the PATH holds {BASH}\n"
-                        )
-                        .into(),
-                    ));
-                };
-                let mut path: OsString = self.root.as_os_str().to_owned();
-                path.push("/");
-                path.push(script);
-                let mut command = Command::new(bash);
-                command.arg(&path).args(*args);
-                (
-                    command,
-                    format!("{} could not run {script}", bash.display()),
+    /// through a shell (SEC-gate-runs-checks-on-files §4). A program found nowhere, or one that
+    /// cannot be started, fails the check.
+    fn start(&self, declared: &config::Declared) -> Result<Started, Verdict> {
+        let Some(resolved) = resolve(&declared.program) else {
+            return Err(Verdict::Failed(
+                format!(
+                    "nuc: no absolute entry of the PATH holds the program '{}' of the check '{}'\n",
+                    declared.program, declared.label
                 )
-            }
-            Run::Declared(declared) => {
-                let Some(resolved) = resolve(&declared.program) else {
-                    return Err(Verdict::Failed(
-                        format!(
-                            "nuc: no absolute entry of the PATH holds the program '{}' of the \
-                             check '{}'\n",
-                            declared.program, declared.label
-                        )
-                        .into(),
-                    ));
-                };
-                let files = listed_files(&self.root, declared)?;
-                let mut command = Command::new(&resolved);
-                command.args(&declared.args).args(files);
-                (command, format!("{} could not run", resolved.display()))
-            }
+                .into(),
+            ));
         };
+        let files = listed_files(&self.root, declared)?;
+        let mut command = Command::new(&resolved);
+        command.args(&declared.args).args(files);
+        let shown = format!("{} could not run", resolved.display());
         let cannot = |e: std::io::Error| Verdict::Failed(format!("nuc: {shown}: {e}\n").into());
         let (reader, writer) = std::io::pipe().map_err(cannot)?;
         let spawned = {
@@ -974,7 +720,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-executes-declared-checks §3). On
+/// current directory, and a relative one are skipped (SEC-gate-runs-checks-on-files §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -1015,7 +761,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-executes-declared-checks §6, Q-8).
+/// every worktree of the repository (SEC-gate-runs-checks-on-files §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.
@@ -1200,12 +946,9 @@ mod tests {
     #[test]
     fn an_entry_is_skipped_without_its_rules_and_names_those_left_off() {
         let root = PathBuf::from("src");
-        let tree = Tree::new(root.clone()).expect("a directory is a tree");
         let jobs = Jobs {
-            tree: &tree,
             root: &root,
             processes: None,
-            changed: None,
         };
         let check = |how| gate::Check {
             label: "Hooks pin".to_owned(),
@@ -1244,25 +987,21 @@ mod tests {
         }
     }
 
-    /// A pass ends as it starts, without a process, as passed with its line and a time, in changed
-    /// mode too, where only a self-test run as bash may be skipped
+    /// A pass ends as it starts, without a process, as passed with its line and a time
     /// (API-gate-runs-runner-lists §4).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.
         let root = PathBuf::from(".");
-        let tree = Tree::new(root.clone()).expect("a directory is a tree");
         let check = gate::Check {
             label: "Fixups check".to_owned(),
             how: How::Pass("passed\n"),
             sensor: false,
         };
-        for changed in [None, Some(&gate::Changes::of_branch(Vec::new()))] {
+        {
             let jobs = Jobs {
-                tree: &tree,
                 root: &root,
                 processes: None,
-                changed,
             };
             match jobs.start(&check) {
                 Err((timed, Verdict::Passed(printed), findings)) => {

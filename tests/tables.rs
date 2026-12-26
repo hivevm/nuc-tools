@@ -11,6 +11,11 @@
 //! it, not ported (ARCH-rules-git-gate-runs-bash), or decided by an ADR in force. A line of a table
 //! that is no case, blank line, or comment stops the read and names the line.
 //!
+//! The trees of the record and the GitHub tables are built without the runner
+//! `scripts/check-all.sh` their headers name, which `nuc` refuses on any tree
+//! (API-releases-from-v0-15-0), and a step that removes it removes nothing; a case whose steps
+//! write the runner stands in the list as decided by that ADR, and must still exit 2 with the key
+//! `check/run:floor`.
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
 //! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness does,
 //! and, in the tables whose tree has no README, one naming the release `unreleased`, staged where
@@ -34,12 +39,12 @@
 //! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
 //! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
 //! stands as decided by the ADR on those refusals.
-//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README,
-//! a `nuc.toml` that turns on `budget/list` and `budget/size`, and an empty stand-in runner, which
-//! the header does not name: the bash reads `scripts/budget.txt` on any tree, while a tree of
-//! `unreleased` without the runner is held to the newest list, whose budget lies at
-//! `docs/budget.txt`. It is staged nowhere, since the bash's tree is not under git; its passing
-//! cases stand in the list as the Dev Container table's do.
+//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
+//! and a `nuc.toml` that turns on `budget/list` and `budget/size`, but its list, the header's
+//! `scripts/budget.txt`, lies at `docs/budget.txt`, where a tree without the runner holds it, and
+//! the case's subjects name it there (API-rules-read-list-without-scripts). It is staged nowhere,
+//! since the bash's tree is not under git; its passing cases stand in the list as the Dev
+//! Container table's do.
 //! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
 //! README, which replaces the README a step writes, and a `nuc.toml` that turns on
 //! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
@@ -454,7 +459,6 @@ fn record_base(fixture: &Fixture) {
              <!-- required-checks end -->\n",
         )
         .write(".github/workflows/checks.yml", "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n")
-        .write("scripts/check-all.sh", "run \"Documentation consistency\" scripts/check-docs.sh\n")
         .write("scripts/check-docs.sh", STAND_IN_HEADER)
         .write(
             "docs/adr/template.md",
@@ -511,6 +515,10 @@ struct Step<'a> {
 }
 
 const INDEX: &str = "docs/adr/README.md";
+
+/// The runner of the template before v0.15.0, which the tables' trees hold and `nuc` refuses on
+/// any tree (API-releases-from-v0-15-0): the trees are built without it.
+const RUNNER: &str = "scripts/check-all.sh";
 
 /// One step of the record table, as `step` of the template's self-test; the short hash of the
 /// last delete, for `<deleted>`.
@@ -687,6 +695,8 @@ fn record_file(fixture: &Fixture, s: &Step, deleted: &mut String) -> bool {
             });
             assert!(done, "fixture table: no line of {id} starts with '{old}'");
         }
+        // The base holds no runner, which the floor refuses, so its removal removes nothing.
+        "rm" if id == RUNNER => {}
         "rm" => {
             let path = fixture.root().join(id);
             if path.is_dir() && !path.is_symlink() {
@@ -1404,7 +1414,7 @@ fn budget_step(fixture: &Fixture, step: &str) {
     let arg = arg.trim_start_matches(ifs);
     let (path, n) = arg.split_once(ifs).unwrap_or((arg, ""));
     let n = n.trim_matches(ifs);
-    let list = "scripts/budget.txt";
+    let list = BUDGET_LIST;
     match op {
         "template" => {
             fixture.write("TEMPLATE-SETUP.md", "");
@@ -1435,14 +1445,18 @@ fn budget_step(fixture: &Fixture, step: &str) {
     }
 }
 
-/// The case of the budget table: an empty `scripts/budget.txt`, a stand-in runner, its steps, and
-/// `nuc check` with the two rules of the budget check. The header names no runner: the bash reads
-/// `scripts/budget.txt` on any tree, while one of `unreleased` without the runner is held to the
-/// newest list, whose budget lies at `docs/budget.txt`. The template's tree is not under git, so
-/// nothing is staged.
+/// The list of the budget table's header, `scripts/budget.txt`, at the path the trees from
+/// v0.15.0 on hold it, which the case's tree holds it at and its subjects name in its place
+/// (API-rules-read-list-without-scripts).
+const BUDGET_LIST: &str = "docs/budget.txt";
+
+/// The case of the budget table: an empty list, its steps, and `nuc check` with the two rules of
+/// the budget check. The bash reads `scripts/budget.txt` on the tree of its runner, while a tree
+/// of `unreleased`, which has no runner, holds the list at [`BUDGET_LIST`]; the case's tree holds
+/// it there, and its subjects name it there. The template's tree is not under git, so nothing is
+/// staged.
 fn budget_case(fixture: &Fixture, case: &Case) -> Run {
-    fixture.write("scripts/budget.txt", "");
-    fixture.write("scripts/check-all.sh", "");
+    fixture.write(BUDGET_LIST, "");
     for step in &case.steps {
         budget_step(fixture, step);
     }
@@ -1453,7 +1467,8 @@ fn budget_case(fixture: &Fixture, case: &Case) -> Run {
     );
     let output = fixture.nuc(&["check"]);
     let want = if case.pass { 0 } else { 1 };
-    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &case.field);
+    let field = case.field.replace("scripts/budget.txt", BUDGET_LIST);
+    let agrees = output.status.code() == Some(want) && holds(&stdout(&output), &field);
     Run { output, agrees }
 }
 
@@ -1480,8 +1495,10 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
     Run { output, agrees }
 }
 
-/// The case of the GitHub adapter's table: the base its header describes, its steps, which are
-/// steps of the record table too, and the stand-in README, all staged.
+/// The case of the GitHub adapter's table: the base its header describes, its gate step `nuc gate
+/// --ci` in place of the runner's call, since no tree from v0.15.0 on has the runner
+/// (API-releases-from-v0-15-0 §1), its steps, which are steps of the record table too, and the
+/// stand-in README, all staged. A case that writes the runner's call itself stays decided.
 fn github_tree(fixture: &Fixture, steps: &[String]) {
     fixture
         .write(
@@ -1491,11 +1508,7 @@ fn github_tree(fixture: &Fixture, steps: &[String]) {
         )
         .write(
             ".github/workflows/checks.yml",
-            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n",
-        )
-        .write(
-            "scripts/check-all.sh",
-            "run \"Documentation consistency\" scripts/check-docs.sh\n",
+            "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"\n",
         );
     for step in steps {
         match step.split(' ').next().unwrap_or("") {
@@ -1771,6 +1784,29 @@ fn decided_refusal(status: Option<&str>, code: Option<i32>, err: &str) -> Option
     })
 }
 
+/// The ADR by which `nuc` refuses a tree that holds the runner, with exit 2 and the key
+/// `check/run:floor` on the standard error.
+const FLOOR: &str = "API-releases-from-v0-15-0";
+
+/// The key of that refusal.
+const FLOOR_KEY: &str = "[check/run:floor]";
+
+/// What a case decided by [`FLOOR`] as refused still holds `nuc` to: where its line names the key
+/// of the refusal, the run exits 2 with that key on the standard error. None where the run meets
+/// it, or the case is no such case.
+fn decided_floor(status: Option<&str>, code: Option<i32>, err: &str) -> Option<String> {
+    let reason = status?.strip_prefix(&format!("decided by {FLOOR} "))?;
+    let key = FLOOR_KEY.trim_matches(['[', ']']);
+    if !reason.contains(key) {
+        return None;
+    }
+    (code != Some(2) || !err.contains(FLOOR_KEY)).then(|| {
+        format!(
+            "a case refused as {FLOOR_KEY} exits {code:?} without that key on the standard error"
+        )
+    })
+}
+
 /// The rules `nuc` leaves to the bash (ARCH-rules-git-gate-runs-bash).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
@@ -1838,19 +1874,14 @@ fn every_case_agrees_or_is_listed() {
             agrees: run.agrees,
         };
         let exists = |ticket: &str| root.join(ticket).is_file();
-        if let Some(problem) = decided_pass(
-            case,
-            entry.as_ref().map(|(_, status)| status.as_str()),
-            run.output.status.code(),
-            &stdout(&run.output),
-        ) {
-            problems.push(format!("{table} | {}: {problem}", case.name));
-        }
-        if let Some(problem) = decided_refusal(
-            entry.as_ref().map(|(_, status)| status.as_str()),
-            run.output.status.code(),
-            &stderr(&run.output),
-        ) {
+        let status = entry.as_ref().map(|(_, status)| status.as_str());
+        let (code, err) = (run.output.status.code(), stderr(&run.output));
+        let decided = [
+            decided_pass(case, status, code, &stdout(&run.output)),
+            decided_refusal(status, code, &err),
+            decided_floor(status, code, &err),
+        ];
+        for problem in decided.into_iter().flatten() {
             problems.push(format!("{table} | {}: {problem}", case.name));
         }
         for problem in judge(&verdict, entry, &exists, &accepted) {
@@ -1927,6 +1958,22 @@ fn a_refused_case_still_exits_2_with_the_key_its_line_names() {
     let other = format!("decided by {UNPRINTED_PASS} r");
     assert_eq!(decided_refusal(Some(&other), Some(0), ""), None);
     assert_eq!(decided_refusal(None, Some(1), ""), None);
+}
+
+#[test]
+fn a_case_refused_by_the_floor_still_exits_2_with_its_key() {
+    let status = format!("decided by {FLOOR} the tree holds the runner, check/run:floor");
+    let decided = Some(status.as_str());
+    let err = format!("nuc: scripts/check-all.sh: m — not decided {FLOOR_KEY}\n");
+    assert_eq!(decided_floor(decided, Some(2), &err), None);
+    assert!(decided_floor(decided, Some(1), &err).is_some());
+    assert!(decided_floor(decided, Some(2), "nuc: m [config/toml:old]\n").is_some());
+    // A line of that ADR that names no refusal, another ADR's, or none, is not held here.
+    let unrefused = format!("decided by {FLOOR} the link names the runner");
+    assert_eq!(decided_floor(Some(&unrefused), Some(1), ""), None);
+    let other = format!("decided by {UNPRINTED_PASS} r");
+    assert_eq!(decided_floor(Some(&other), Some(0), ""), None);
+    assert_eq!(decided_floor(None, Some(1), ""), None);
 }
 
 #[test]

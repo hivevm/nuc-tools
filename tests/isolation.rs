@@ -8,9 +8,9 @@
 //! maintenance ran and no bundle was fetched (Q-7). A row that spares bait shows what its command
 //! does past the refusal the full bait meets. A command, a subcommand, a sensor, or a hook without
 //! a row fails the test that lists them, and git alone, run on the bait, shows that it is live. The
-//! rows run on threads of their own. `nuc gate` runs the checks Q-7 leaves to it: its rows reach
-//! its git calls, and the one runner that names a check names a self-test `--changed` skips. On
-//! Windows the rows of `nuc check` alone run.
+//! rows run on threads of their own. `nuc gate` runs the checks Q-7 leaves to it, those `nuc.toml`
+//! declares, of which the bait's declares none: its rows reach its git calls through the list it
+//! carries. On Windows the rows of `nuc check` alone run.
 //!
 //! On Linux, `nuc check` run in a network namespace of its own, which holds no device but
 //! loopback, reports exactly what it reports with the network (Q-11); CI lifts the restriction the
@@ -59,7 +59,7 @@ enum Input {
     Update,
 }
 
-/// The checkout as it is built: on `main`, pushed, on a tree of v0.14.2, where `nuc check` reads
+/// The checkout as it is built: on `main`, pushed, on a tree of v0.15.0, where `nuc check` reads
 /// the bait and reports on it.
 fn on_main(_: &Bait) {}
 
@@ -89,6 +89,11 @@ fn notes_changed(bait: &Bait) {
 /// A commit on top of `HEAD` that carries a signature, as `git commit -S` writes one: a log that
 /// shows signatures runs `gpg.program` on it.
 fn signed_commit(bait: &Bait) {
+    signed_with(bait, "Signed\n");
+}
+
+/// A commit on top of `HEAD`, of its tree, with the message given, that carries a signature.
+fn signed_with(bait: &Bait, message: &str) {
     let fixture = &bait.checkout;
     let rev = |rev: &str| stdout(&fixture.git(&["rev-parse", rev])).trim().to_owned();
     let (tree, parent) = (rev("HEAD^{tree}"), rev("HEAD"));
@@ -96,7 +101,7 @@ fn signed_commit(bait: &Bait) {
         "tree {tree}\nparent {parent}\nauthor Fixture <fixture@example.invalid> 1767225600 +0000\n\
          committer Fixture <fixture@example.invalid> 1767225600 +0000\n\
          gpgsig -----BEGIN PGP SIGNATURE-----\n \n bait\n -----END PGP SIGNATURE-----\n\n\
-         Signed\n"
+         {message}"
     );
     let id = stdout(&fixture.git_with_input(
         &["hash-object", "-t", "commit", "-w", "--stdin"],
@@ -141,8 +146,8 @@ fn merged(bait: &Bait) {
     }
 }
 
-/// `feat/work` adding a row to the ADR index, and `origin`'s `main` adding another meanwhile: the
-/// state `nuc branch ready` rebases.
+/// `feat/work` adding a row to the ADR index, its head a signed hand-off commit, and `origin`'s
+/// `main` adding another meanwhile: the state `nuc branch ready` rebases.
 fn diverged(bait: &Bait) {
     let fixture = &bait.checkout;
     let index =
@@ -151,7 +156,7 @@ fn diverged(bait: &Bait) {
     fixture
         .write("docs/adr/README.md", &index("work"))
         .commit("an ADR");
-    signed_commit(bait);
+    signed_with(bait, HAND_OFF);
     bait.git(&["switch", "-q", "main"]);
     fixture
         .write("docs/adr/README.md", &index("second"))
@@ -159,6 +164,12 @@ fn diverged(bait: &Bait) {
     bait.git(&["push", "-q", "origin", "main"]);
     bait.git(&["switch", "-q", "feat/work"]);
 }
+
+/// The message of a hand-off commit in the form `nuc branch ready` reads: one Measures line and a
+/// `Reviewed-tree:` trailer.
+const HAND_OFF: &str = "docs(handoff): feat/work\n\n\
+                        - Measures: checks 1 s | review rounds 1 | repeats 0 | tokens 1 + 1 cached\n\n\
+                        Reviewed-tree: abc1234\n";
 
 /// [`on_branch`], its changes committed, and its tree recorded green, as a push whose checks
 /// passed records it.
@@ -196,26 +207,26 @@ fn claimable(bait: &Bait) {
     bait.git(&["push", "-q", "origin", "main"]);
 }
 
-/// The files of v0.14.2 of a template taken up on a branch of its own, both tags of the template
-/// fetched: the state `nuc upgrade` takes v0.15.0 up in.
+/// The files of v0.15.0 of a template taken up on a branch of its own, both tags of the template
+/// fetched: the state `nuc upgrade` takes v0.16.0 up in.
 fn upgradable(bait: &Bait) {
     use support::upgrade::{fetch_release, two_releases};
     let template = two_releases();
     bait.checkout
         .write(
             "README.md",
-            "# Project\n\n- **Template release:** v0.14.2\n",
+            "# Project\n\n- **Template release:** v0.15.0\n",
         )
-        .write("AGENTS.md", "# Agents v0.14.2\n")
-        .write("docs/adr/NUC.blobs", "blobs v0.14.2\n")
+        .write("AGENTS.md", "# Agents v0.15.0\n")
+        .write("docs/adr/NUC.blobs", "blobs v0.15.0\n")
         .write("docs/adr/NUC-kept.md", "# NUC-kept\n")
-        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.14.2\n")
+        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.15.0\n")
         .write("docs/adr/NUC-gone.md", "# NUC-gone\n")
-        .write("scripts/check-docs.sh", "echo v0.14.2\n")
-        .commit("Take up v0.14.2");
+        .write("scripts/check-docs.sh", "echo v0.15.0\n")
+        .commit("Take up v0.15.0");
     bait.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&bait.checkout, &template, "v0.14.2");
     fetch_release(&bait.checkout, &template, "v0.15.0");
+    fetch_release(&bait.checkout, &template, "v0.16.0");
 }
 
 /// [`on_branch`] on a tree of the release given, from which a sensor reports.
@@ -227,9 +238,9 @@ fn on_release(bait: &Bait, release: &str) {
     );
 }
 
-/// [`on_release`] v0.14.2, from which every sensor reports.
+/// [`on_release`] v0.15.0, from which every sensor reports.
 fn on_floor(bait: &Bait) {
-    on_release(bait, "v0.14.2");
+    on_release(bait, "v0.15.0");
 }
 
 /// [`diverged`], and `origin/main` adds a directory `d/` where the branch adds a file `d`: the
@@ -239,6 +250,7 @@ fn conflicted(bait: &Bait) {
     let fixture = &bait.checkout;
     diverged(bait);
     fixture.write("d", "d\n").commit("add d");
+    signed_with(bait, HAND_OFF);
     bait.git(&["switch", "-q", "main"]);
     let attributes = std::fs::read_to_string(fixture.root().join(".gitattributes"))
         .expect("the attributes read");
@@ -262,6 +274,7 @@ fn renamed(bait: &Bait) {
     bait.git(&["push", "-q", "origin", "main"]);
     diverged(bait);
     fixture.write("note.md", "branch note\n").commit("note");
+    signed_with(bait, HAND_OFF);
     bait.git(&["switch", "-q", "main"]);
     bait.git(&["mv", "note.md", "moved.md"]);
     let attributes = std::fs::read_to_string(fixture.root().join(".gitattributes"))
@@ -277,87 +290,14 @@ fn renamed(bait: &Bait) {
     bait.git(&["switch", "-q", "feat/work"]);
 }
 
-/// [`on_floor`] with the template's binding ADRs sensor of v0.14.2 and the libraries it sources,
-/// which rule-load compares by their blobs before it reports, outside the tree's filter.
-fn rule_load_tree(bait: &Bait) {
-    on_floor(bait);
-    assert!(
-        support::gate::template_script(
-            &bait.checkout,
-            "scripts/sensor-binding-adrs.sh",
-            nuc::config::Version(0, 14, 2)
-        ),
-        "carried"
-    );
-    // A file under a filter attribute is hashed by no command, whatever the filter's command, so
-    // the copies carry none.
-    let attributes = std::fs::read_to_string(bait.checkout.root().join(".gitattributes"))
-        .expect("the attributes read");
-    bait.checkout.write(
-        ".gitattributes",
-        &format!("{attributes}scripts/** -filter\n"),
-    );
-    bait.checkout.commit("the binding ADRs sensor");
-}
-
-/// A runner whose one line runs a self-test the branch left alone, which
-/// `nuc gate --changed` skips, on `main`, then [`on_branch`]: it reaches the git calls that tell
-/// what changed, and runs nothing.
-fn gate_tree(bait: &Bait) {
-    let canary = bait.run("scripts/test-x.sh");
-    bait.checkout
-        .write(
-            "scripts/check-all.sh",
-            "#!/usr/bin/env bash\nrun \"Self-test\" scripts/test-x.sh\n",
-        )
-        .write(
-            "scripts/test-x.sh",
-            &format!("#!/usr/bin/env bash\n#\n# Inputs: scripts/x.sh\n{canary}\n"),
-        )
-        .write("scripts/x.sh", "#!/usr/bin/env bash\n")
-        .commit("a runner");
-    bait.git(&["push", "-q", "origin", "main"]);
-    on_branch(bait);
-}
-
-/// The template's fixups check of v0.14.2 on the line of the range arrays, outside the tree's
-/// filter, on `main`, then a fixup on a branch: `nuc gate --ci` judges it in-process, by the git
-/// calls that resolve the range and read its subjects, and skips the self-test the pull request
-/// left alone, by those that tell what it changed.
+/// [`on_floor`], then a fixup on a branch of its own: `nuc gate --ci` judges it in-process, by
+/// the git calls that resolve the range and read its subjects, on a commit that carries a
+/// signature.
 fn fixups_tree(bait: &Bait) {
-    let canary = bait.run("scripts/test-x.sh");
-    let script = "scripts/check-fixups.sh";
     on_floor(bait);
-    let release = nuc::config::Version(0, 14, 2);
-    assert!(
-        support::gate::template_script(&bait.checkout, script, release),
-        "carried"
-    );
-    let attributes = std::fs::read_to_string(bait.checkout.root().join(".gitattributes"))
-        .expect("the attributes read");
-    bait.checkout
-        .write(
-            ".gitattributes",
-            &format!("{attributes}scripts/** -filter\n"),
-        )
-        .write(
-            "scripts/check-all.sh",
-            &format!(
-                "#!/usr/bin/env bash\nci=()\nrange_base=() range_review=() range_fixups=()\n\
-                 if [[ -n \"${{ci[0]:-}}\" ]]; then\n  range_base=(\"${{ci[1]}}\") \
-                 range_review=(\"${{ci[1]}}\" \"${{ci[2]}}\") range_fixups=(\"${{ci[@]}}\")\nfi\n\
-                 run \"Fixups check\" {script} \"${{range_fixups[@]}}\"\n\
-                 run \"Self-test\" scripts/test-x.sh\n"
-            ),
-        )
-        .write(
-            "scripts/test-x.sh",
-            &format!("#!/usr/bin/env bash\n#\n# Inputs: scripts/x.sh\n{canary}\n"),
-        )
-        .write("scripts/x.sh", "#!/usr/bin/env bash\n")
-        .commit("a runner with the fixups check");
+    bait.checkout.commit("the rest");
     bait.git(&["switch", "-q", "-c", "fix/x"]);
-    // A changed path that is no input, for the diff of the range to meet the bait on.
+    // A changed path, for the diff of the range to meet the bait on.
     bait.checkout
         .write("docs/notes.txt", "changed in the range\n")
         .commit("fixup! x");
@@ -452,7 +392,6 @@ const ROWS: &[Row] = &[
     Row {
         also: &[
             "\n.github/workflows/checks.yml: ",
-            "\nscripts/check-all.sh: ",
             "\n.claude/skills/evil: ",
         ],
         after: notes_changed,
@@ -646,13 +585,6 @@ const ROWS: &[Row] = &[
         )
     },
     row(
-        &["sense", "rule-load"],
-        rule_load_tree,
-        WORKING_TREE,
-        0,
-        "Rule load sensor: a session starts from",
-    ),
-    row(
         &["sense", "plan-frontier"],
         on_branch,
         &[],
@@ -691,8 +623,8 @@ const ROWS: &[Row] = &[
         &["sense", "rule-load"],
         on_floor,
         &[],
-        2,
-        "[sense/rule-load:blob]",
+        0,
+        "Rule load sensor: a session starts from",
     ),
     row(
         &["sense", "tests-kept", "main", "feat/work"],
@@ -722,31 +654,27 @@ const ROWS: &[Row] = &[
         0,
         "Work measures sensor: no merge on main",
     ),
-    // The checks `nuc gate` runs are the ones Q-7 leaves to it; the bait's runner names none.
-    row(&["gate"], on_branch, &[], 2, "nuc gate has no check to run"),
+    // `nuc gate` runs the list it carries in-process and the checks `nuc.toml` declares, which
+    // Q-7 leaves to it; the bait's `nuc.toml` declares none, so the list reads the bait, fails on
+    // its findings, and runs none of it. `--changed` changes nothing.
+    row(
+        &["gate"],
+        on_branch,
+        &[],
+        1,
+        "\nFAILED:\n  - Documentation consistency\n",
+    ),
     row(
         &["gate", "--changed"],
         on_branch,
         &[],
-        2,
-        "nuc gate has no check to run",
+        1,
+        "\nFAILED:\n  - Documentation consistency\n",
     ),
-    // Under a filter, `--changed` runs every self-test, which Q-7 leaves to `nuc gate`; without
-    // one, it skips the self-test the branch left alone and runs nothing.
-    row(
-        &["gate", "--changed"],
-        gate_tree,
-        WORKING_TREE,
-        0,
-        "ok: Self-test — skipped — neither it nor its inputs changed against main",
-    ),
-    // Under a filter, `nuc gate` runs the script as bash, which Q-7 leaves to it; without one, it
-    // judges the range by git calls of its own, on a commit that carries a signature.
+    // Without a filter, `nuc gate --ci` judges the range by git calls of its own, on a commit that
+    // carries a signature.
     Row {
-        also: &[
-            "nuc gate judged the pull request into main in-process",
-            "ok: Self-test — skipped — neither it nor its inputs changed in the pull request",
-        ],
+        also: &["nuc gate judged the pull request into main in-process"],
         ..row(
             &["gate", "--ci", "main", "HEAD~2", "HEAD"],
             fixups_tree,
@@ -972,14 +900,14 @@ const ROWS: &[Row] = &[
         "fatal: 'baz' does not appear to be a git repository",
     ),
     row(
-        &["upgrade", "v0.15.0"],
+        &["upgrade", "v0.16.0"],
         upgradable,
         &[],
         2,
         "[upgrade/run:changed]",
     ),
     row(
-        &["upgrade", "v0.15.0"],
+        &["upgrade", "v0.16.0"],
         upgradable,
         &["submodule", "attributes"],
         1,
@@ -988,7 +916,7 @@ const ROWS: &[Row] = &[
     Row {
         environment: true,
         ..row(
-            &["upgrade", "v0.15.0"],
+            &["upgrade", "v0.16.0"],
             upgradable,
             &["submodule", "attributes"],
             2,
@@ -1480,7 +1408,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-8
+/// Verifies: API-upgrade-from-v0-15-0, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1488,15 +1416,15 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     let template = two_releases();
     let outside = support::Fixture::new("upgrade-outside");
     outside.write("adr/keep.md", "outside\n");
-    let readme = "# Project\n\n- **Template release:** v0.14.2\n";
+    let readme = "# Project\n\n- **Template release:** v0.15.0\n";
     let project = support::Fixture::project("upgrade-link", UPGRADE_TOML, readme);
     project.write(".gitignore", "/docs\n").commit("Ignore docs");
     std::os::unix::fs::symlink(outside.root(), project.root().join("docs")).expect("linked");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.14.2");
     fetch_release(&project, &template, "v0.15.0");
+    fetch_release(&project, &template, "v0.16.0");
     let before = support::snapshot(outside.root());
-    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
     assert!(
         stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1507,11 +1435,11 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-8
+/// Verifies: API-upgrade-from-v0-15-0, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
-    // Trees git would not build from a working tree: v0.15.0 with an entry `<name>/config`, where a
+    // Trees git would not build from a working tree: v0.16.0 with an entry `<name>/config`, where a
     // file system reads the name as `.git` or a way out of the tree.
     for name in [".git", "GIT~1", "..", "a\\b"] {
         let template = two_releases();
@@ -1523,23 +1451,23 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
             &["mktree"],
             format!("100644 blob {}\tconfig\n", blob.trim()).as_bytes(),
         ));
-        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.15.0^{tree}"]));
+        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.16.0^{tree}"]));
         listing.push_str(&format!("040000 tree {}\t{name}\n", inner.trim()));
         let tree = support::stdout(&template.git_with_input(&["mktree"], listing.as_bytes()));
         let commit = support::stdout(&template.git(&[
             "commit-tree",
             tree.trim(),
             "-p",
-            "v0.15.0^{commit}",
+            "v0.16.0^{commit}",
             "-m",
-            "v0.15.1",
+            "v0.16.1",
         ]));
-        template.git(&["tag", "-a", "-m", "NUC v0.15.1", "v0.15.1", commit.trim()]);
+        template.git(&["tag", "-a", "-m", "NUC v0.16.1", "v0.16.1", commit.trim()]);
         let project = derived(&template);
-        fetch_release(&project, &template, "v0.15.1");
+        fetch_release(&project, &template, "v0.16.1");
         let config = std::fs::read(project.root().join(".git/config")).expect("read");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.15.1"]);
+        let output = project.nuc(&["upgrade", "v0.16.1"]);
         assert_eq!(output.status.code(), Some(2), "{name}: {}", stderr(&output));
         assert!(
             stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1554,7 +1482,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-8
+/// Verifies: API-upgrade-from-v0-15-0, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1562,23 +1490,23 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     let template = two_releases();
     let project = derived(&template);
     let outside = support::Fixture::new("upgrade-hard-link");
-    outside.write("agents.md", "# Agents v0.14.2\n");
+    outside.write("agents.md", "# Agents v0.15.0\n");
     let agents = project.root().join("AGENTS.md");
     std::fs::remove_file(&agents).expect("removed");
     std::fs::hard_link(outside.root().join("agents.md"), &agents).expect("linked");
-    let output = project.nuc(&["upgrade", "v0.15.0"]);
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(outside.root().join("agents.md")).expect("read"),
-        "# Agents v0.14.2\n"
+        "# Agents v0.15.0\n"
     );
     assert_eq!(
         std::fs::read_to_string(&agents).expect("read"),
-        "# Agents v0.15.0\n"
+        "# Agents v0.16.0\n"
     );
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-9
+/// Verifies: API-upgrade-from-v0-15-0, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1610,7 +1538,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
             "'core.hooksPath'='/nonexistent-decoy-hooks'",
         ),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.15.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.16.0"]);
     let after = support::snapshot(decoy.root());
     assert!(
         after == before,
@@ -1620,11 +1548,11 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-        "# Agents v0.15.0\n"
+        "# Agents v0.16.0\n"
     );
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-10
+/// Verifies: API-upgrade-from-v0-15-0, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1646,7 +1574,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
         ("GH_TOKEN", TOKEN),
         ("NUC_TOKEN", TOKEN),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.15.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.16.0"]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
         stdout(&output).contains("scripts/check-docs.sh"),
@@ -1673,7 +1601,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-12
+/// Verifies: API-upgrade-from-v0-15-0, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1682,7 +1610,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     // Read, either would let the take-up go on: a README naming the release the project carries,
     // a nuc.toml asking for a nuc newer than this one.
     outside
-        .write("README.md", "- **Template release:** v0.14.2\n")
+        .write("README.md", "- **Template release:** v0.15.0\n")
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
     for path in ["README.md", "nuc.toml"] {
         let template = two_releases();
@@ -1692,7 +1620,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
             .expect("linked");
         project.commit("Link out");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.15.0"]);
+        let output = project.nuc(&["upgrade", "v0.16.0"]);
         assert_eq!(output.status.code(), Some(2), "{path}: {}", stderr(&output));
         assert!(
             stderr(&output).contains(path),
@@ -1707,13 +1635,13 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
         assert_eq!(stdout(&project.git(&["status", "--porcelain"])), status);
         assert_eq!(
             std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-            "# Agents v0.14.2\n",
+            "# Agents v0.15.0\n",
             "{path}"
         );
     }
 }
 
-/// Verifies: API-upgrade-across-the-cut, Q-11
+/// Verifies: API-upgrade-from-v0-15-0, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
@@ -1726,8 +1654,8 @@ fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
             .write("scripts/check-docs.sh", "echo the project's\n")
             .commit("Own check");
     }
-    let with = online.nuc(&["upgrade", "v0.15.0"]);
-    let without = offline(&blocked, &["upgrade", "v0.15.0"]);
+    let with = online.nuc(&["upgrade", "v0.16.0"]);
+    let without = offline(&blocked, &["upgrade", "v0.16.0"]);
     assert_eq!(with.status.code(), Some(1), "{}", stderr(&with));
     assert_eq!(
         without.status.code(),

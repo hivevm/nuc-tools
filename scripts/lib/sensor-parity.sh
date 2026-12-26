@@ -3,43 +3,31 @@
 # scripts/check-parity.sh.
 #
 # Each row of tests/parity/sensors.tsv names a sensor nuc ports, the git state it runs on, and its
-# arguments. The state 'tree' is the tree of the corpus, or the variant, as the comparison has it:
-# the sensor runs there in every comparison, on each tree whose scripts/ holds the sensor, the
-# release that has it, or whose scripts/host/<host>/ does, where a host adapter holds it. On one
-# whose README names no release, nuc sense reports as the newest release it knows
-# (API-sensors-ported-to-the-list): the bash sensor run there, and the one whose presence
-# decides the run, is the newest template tree's, SENSOR_NEWEST_TREE, but for a sensor of
-# SENSOR_OWN_SCRIPTS, which is the tree's own. Any other state
-# names a function of tests/parity/sensor-scenarios.sh, which builds a fixture repository through
-# git; it runs on each template tree of the corpus whose scripts/ holds the sensor, the fixture's
-# README carrying the tree's release line, which the bash ignores.
+# arguments. The state names a function of tests/parity/sensor-scenarios.sh, which builds a fixture
+# repository through git; it runs on each template tree given whose scripts/ holds the sensor, or
+# whose scripts/host/<host>/ does, where a host adapter holds it, the fixture's README carrying the
+# tree's release line, which the bash ignores. The tree the harness gives is the last runner of
+# v0.15.0, whose own tree nuc refuses (API-releases-from-v0-15-0 §1), so no sensor runs there.
 #
-# Both sides run in the fixture or tree, with the environment cleared to PATH, HOME, and LC_ALL=C:
-# the tree's bash sensor, given the fixture as its root as the release reads it, '--root <dir>'
-# before the arguments where the sensor calls enter_root, and the last argument after them before;
-# and 'nuc sense <name> --repo <dir>' with the same arguments. The bash gets no host's CLI: GH names
-# a command that does not exist, so that a sensor that asks the host through it, as work-measures
-# and release-notes do before v0.13.1, exits 2 before it writes anything, where nuc sense does not
-# decide the release and exits 2 (API-sensors-ported-to-the-list), and none reaches the
-# network. Compared: the standard output, byte for byte, and the exit status. An exit that differs
-# is a difference unless a row of tests/parity/sensor-exits.tsv lists it, by the sensor, the
-# releases it holds on, the two exits, and the cause. The standard error is not compared: its
-# wording is each side's own.
+# Both sides run in the fixture, with the environment cleared to PATH, HOME, and LC_ALL=C: the
+# tree's bash sensor, given the fixture as its root as the release reads it, '--root <dir>' before
+# the arguments where the sensor calls enter_root, and the last argument after them before; and
+# 'nuc sense <name> --repo <dir>' with the same arguments. The bash gets no host's CLI: GH names a
+# command that does not exist, so that none reaches the network. Compared: the standard output,
+# byte for byte, and the exit status. An exit that differs is a difference unless a row of
+# tests/parity/sensor-exits.tsv lists it, by the sensor, the releases it holds on, the two exits,
+# and the cause. The standard error is not compared: its wording is each side's own.
 #
 # PARITY_SENSOR_TABLE, PARITY_SENSOR_EXITS, and PARITY_SENSOR_SCENARIOS name other files, for
 # scripts/test-check-parity.sh. SENSOR_JOBS is the number of scenarios that run at once.
 #
-# Usage: sensor_tree <nuc> <label> <dir> <out prefix>, sensor_scenarios <nuc> <work dir> <tree>...,
-# and sensor_compare <label> <sensor> <release> <bash out> <bash exit> <nuc out> <nuc exit>; each
-# returns 1 on any difference. load_sensor_tables returns 2 on a malformed table.
+# Usage: sensor_scenarios <nuc> <work dir> <tree>..., and sensor_compare <label> <sensor> <release>
+# <bash out> <bash exit> <nuc out> <nuc exit>; each returns 1 on any difference.
+# load_sensor_tables returns 2 on a malformed table.
 
 SENSOR_TABLE="${PARITY_SENSOR_TABLE:-$ROOT/tests/parity/sensors.tsv}"
 SENSOR_EXITS="${PARITY_SENSOR_EXITS:-$ROOT/tests/parity/sensor-exits.tsv}"
 SENSOR_SCENARIOS="${PARITY_SENSOR_SCENARIOS:-$ROOT/tests/parity/sensor-scenarios.sh}"
-SENSOR_NEWEST_TREE="${SENSOR_NEWEST_TREE:-}"
-# The template trees of the corpus, '<release> <dir>' each, which check-parity.sh sets: a tree of
-# a sensor of SENSOR_OWN_SCRIPTS is held to the one of the release nuc compares it at.
-SENSOR_TEMPLATE_TREES=("${SENSOR_TEMPLATE_TREES[@]}")
 
 # The rows of the two tables.
 st_sensors=() st_states=() st_args=()
@@ -74,7 +62,6 @@ load_sensor_tables() {
   source "$SENSOR_SCENARIOS" || return 2
   local i
   for i in "${!st_states[@]}"; do
-    [[ "${st_states[i]}" == tree ]] && continue
     declare -F "${st_states[i]}" > /dev/null || {
       echo "Parity check: $SENSOR_TABLE: the state '${st_states[i]}' is no function of $SENSOR_SCENARIOS" >&2
       return 2
@@ -111,7 +98,7 @@ sensor_compare() {
 
 # sensor_script <scripts dir> <sensor> — the tree's script of the sensor: scripts/sensor-<name>.sh,
 # or where the tree has none there, the one a host adapter holds, scripts/host/<host>/, as the
-# action references sensor lies from v0.13.1 on. Exits 1 where the tree has neither, and 2, naming
+# action references sensor lies. Exits 1 where the tree has neither, and 2, naming
 # them, where several host adapters hold it, as the harness compares one script of a sensor a tree.
 sensor_script() {
   local script="$1/sensor-$2.sh" hosts=()
@@ -157,88 +144,6 @@ sensor_pair() {
   sensor_compare "$label" "$sensor" "${6:--}" "$8.sb" "$brc" "$8.sn" "$nrc"
 }
 
-# The sensors whose port reads the tree's own scripts by their blobs: rule-load holds the tree's
-# binding ADRs sensor to the template's, where its bash runs the one beside it. On a tree that
-# names no release, the newest tree's script would run the newest tree's binding ADRs sensor, not
-# the tree's, so such a sensor is compared with the tree's own script alone, where it has one. Where
-# the binding ADRs sensor of a tree, or a library it sources, is not that of the template tree of
-# the release nuc compares the tree at, the latest at or before the tree's and the newest for one
-# that names none, nuc cannot report as the template's, and the comparison is that it refuses,
-# with exit 2 and the key 'blob'. Without the list of template trees, only a tree that names no
-# release or the newest tree's is held so, to the newest tree.
-SENSOR_OWN_SCRIPTS=(rule-load)
-
-# own_scripts_of <dir> <template dir> — whether the binding ADRs sensor of the tree and each
-# library it sources are the template tree's, byte for byte.
-own_scripts_of() {
-  local file sensor=scripts/sensor-binding-adrs.sh
-  while IFS= read -r file; do
-    cmp -s "$1/$file" "$2/$file" || return 1
-  done < <(echo "$sensor"; sed -nE 's|^# shellcheck .*source=(lib/[a-z]+\.sh)$|scripts/\1|p' "$1/$sensor")
-}
-
-# compared_tree <release> <newest release> <unnamed> — the template tree nuc compares a tree of
-# <release> at: the one of the latest release at or before it, the newest for a tree that names
-# none; nothing for a release before every template tree. Without the list of template trees, the
-# newest tree for a tree that names none or the newest release, and nothing for any other.
-compared_tree() {
-  local tree best=""
-  if ((${#SENSOR_TEMPLATE_TREES[@]} == 0)); then
-    { (($3)) || [[ "$1" == "$2" ]]; } && echo "$SENSOR_NEWEST_TREE"
-    return 0
-  fi
-  if (($3)) || [[ ! "$1" =~ ^v[0-9] ]]; then
-    echo "$SENSOR_NEWEST_TREE"
-    return 0
-  fi
-  while IFS= read -r tree; do
-    [[ "$(printf '%s\n%s\n' "${tree%% *}" "$1" | sort -V | tail -n 1)" == "$1" ]] && best="${tree#* }"
-  done < <(printf '%s\n' "${SENSOR_TEMPLATE_TREES[@]}" | sort -V -k1,1)
-  [[ -z "$best" ]] || echo "$best"
-}
-
-# sensor_refused <nuc> <label> <sensor> <dir> <out prefix> — whether nuc refuses the tree's scripts.
-sensor_refused() {
-  local nuc="$1" rc
-  [[ "$nuc" == */* && "$nuc" != /* ]] && nuc="$PWD/$nuc"
-  (cd "$4" && exec env -i "${GIT_ENV[@]}" PATH="$PATH" HOME="$HOME" LC_ALL=C "$nuc" sense "$3" --repo "$PWD") \
-    > "$5.sn" 2> "$5.sn.err" < /dev/null
-  rc=$?
-  ((rc == 2)) && [[ ! -s "$5.sn" ]] && grep -qF "[sense/$3:blob]" "$5.sn.err" && return 0
-  echo "Parity check: $2, sensor $3 — its scripts are not the newest tree's, and nuc exits $rc without the refusal [sense/$3:blob]" >&2
-  return 1
-}
-
-# sensor_tree <nuc> <label> <dir> <out prefix> — the rows of state 'tree' on the tree or variant.
-sensor_tree() {
-  local nuc="$1" label="$2" dir="$3" out="$4" i script scripts release newest own mine unnamed=0
-  local compared
-  local rc=0
-  release="$(release_of "$dir/README.md")" scripts="$dir/scripts" newest=
-  [[ -n "$SENSOR_NEWEST_TREE" ]] && newest="$(release_of "$SENSOR_NEWEST_TREE/README.md")"
-  if [[ -z "$release" && -n "$SENSOR_NEWEST_TREE" ]]; then
-    scripts="$SENSOR_NEWEST_TREE/scripts" unnamed=1
-    release="$(release_of "$SENSOR_NEWEST_TREE/README.md")"
-  fi
-  for i in "${!st_sensors[@]}"; do
-    [[ "${st_states[i]}" == tree ]] || continue
-    own="$scripts" mine=0
-    [[ " ${SENSOR_OWN_SCRIPTS[*]} " == *" ${st_sensors[i]} "* ]] && own="$dir/scripts" mine=1
-    # A tree without the sensor has no row of it; one with several fails.
-    script="$(sensor_script "$own" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
-    compared=""
-    ((mine)) && [[ -n "$SENSOR_NEWEST_TREE" ]] \
-      && compared="$(compared_tree "$release" "$newest" "$unnamed")"
-    if [[ -n "$compared" ]] && ! own_scripts_of "$dir" "$compared"; then
-      sensor_refused "$nuc" "$label" "${st_sensors[i]}" "$dir" "$out.sensor-$i" || rc=1
-      continue
-    fi
-    sensor_pair "$nuc" "$label" "$script" "${st_sensors[i]}" "${st_args[i]}" "$release" "$dir" \
-      "$out.sensor-$i" || rc=1
-  done
-  return "$rc"
-}
-
 # sp_git <dir> <args...> — git in a fixture, with an identity and without hooks.
 sp_git() {
   local dir="$1"
@@ -256,7 +161,7 @@ sp_repo() {
   printf 'nuc.toml\n' >> "$1/.git/info/exclude"
 }
 
-# sensor_scenario <nuc> <release> <row> <script> <fixture> — one row of another state on one tree:
+# sensor_scenario <nuc> <release> <row> <script> <fixture> — one row on one tree:
 # its fixture built, then both sides compared; exit 3 where the fixture could not be built.
 sensor_scenario() {
   local nuc="$1" release="$2" i="$3" script="$4" fixture="$5" rc=0
@@ -272,7 +177,7 @@ sensor_scenario() {
   return "$rc"
 }
 
-# sensor_scenarios <nuc> <work dir> <tree>... — the rows of the other states, on each template
+# sensor_scenarios <nuc> <work dir> <tree>... — the rows of the table, on each template
 # tree that has the sensor. Up to SENSOR_JOBS run at once, one by default, each into files of its
 # own; their outputs follow in the order of the trees and the rows, whatever order they end in.
 sensor_scenarios() {
@@ -285,7 +190,6 @@ sensor_scenarios() {
   for tree in "$@"; do
     release="$(release_of "$tree/README.md")"
     for i in "${!st_sensors[@]}"; do
-      [[ "${st_states[i]}" == tree ]] && continue
       script="$(sensor_script "$tree/scripts" "${st_sensors[i]}")" || { (($? == 1)) || rc=1; continue; }
       k=$((k + 1))
       while (($(jobs -rp | wc -l) >= max)); do wait -n; done

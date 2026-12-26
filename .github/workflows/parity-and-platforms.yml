@@ -1,8 +1,8 @@
 name: Parity and platforms
 
 # The two kinds of work that do not fit the one job of checks.yml, each check run a required check
-# of its own in CONTRIBUTING.md: the parity harness, whose comparisons take hours on one runner and
-# so run in shards, and the build on Linux arm64 and Windows, where nuc gate does not run, since
+# of its own in CONTRIBUTING.md: the parity harness, which fetches the corpus and runs the bash of
+# its tree, and the build on Linux arm64 and Windows, where nuc gate does not run, since
 # the checks it runs are bash, not written for Windows. macOS, the last platform of Q-4,
 # runs in the build of a release and of its test instead
 # (OPS-toolchain-checks-held-for-gate §7).
@@ -66,21 +66,12 @@ jobs:
         shell: bash
         run: bash scripts/check-build.sh
 
-  # The parity harness (TEST-parity-runs-as-declared-check, Q-2): the bash checks of each
-  # repository of
-  # the corpus and nuc on the same tree, any difference a failure. It fetches the corpus and builds
-  # nuc with the toolchain rust-toolchain.toml pins; Linux only. Its comparisons are bound by the
-  # processor; the header of tests/parity/corpus.toml says how their time is measured. Each
-  # entry of the matrix makes one shard of them, one required check run per entry, a contiguous
-  # slice of the comparisons of about equal cost by the costs of the corpus; together they report
-  # every comparison once. The last shard also runs the parts that read all the template's trees,
-  # the hook scenarios among them. The harness's self-test runs in the job of checks.yml. fail-fast
-  # is off so that one red shard does not hide another.
+  # The parity harness (TEST-parity-runs-as-declared-check, API-releases-from-v0-15-0 §8, Q-2): nuc
+  # held to the last runner of v0.15.0, the one tree of the corpus, a required check run of its
+  # own. It fetches the tree and builds nuc with the toolchain rust-toolchain.toml pins; Linux only.
+  # One job runs the whole harness, as its one shard, 1/1: the corpus holds one tree, and its parts
+  # take about five minutes. The harness's self-test runs in the job of checks.yml.
   parity:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -89,7 +80,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compare the bash checks and nuc on the corpus
-        run: bash scripts/check-parity.sh --shard "$SHARD"
-        env:
-          SHARD: ${{ matrix.shard }}
+      - name: Hold nuc to the last runner of v0.15.0
+        run: bash scripts/check-parity.sh --shard 1/1
