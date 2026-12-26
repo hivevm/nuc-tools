@@ -3873,6 +3873,7 @@ fn every_sensor_the_adr_ports_is_known() {
 
 /// A branch off main for `review-binding`: an ADR's text with code, then more code, and the
 /// hand-off commit, which names the tree of the first of them as reviewed. Returns the head.
+#[cfg(unix)]
 fn review_branch(fixture: &Fixture) -> String {
     fixture.git(&["switch", "-q", "-c", "feature"]);
     fixture.write("docs/adr/FIX-a-rule.md", "# FIX-a-rule: X\n\nText.\n");

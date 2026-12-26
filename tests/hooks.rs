@@ -1552,6 +1552,7 @@ fn set_mtime(path: &Path, at: std::time::SystemTime) {
 }
 
 /// Whether the push ran the checks: it fails with their line.
+#[cfg(unix)]
 fn ran_the_checks(output: &Output) -> bool {
     !output.status.success() && both(output).contains("check output")
 }
