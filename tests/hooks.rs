@@ -449,9 +449,9 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
-/// On a project of template release v0.16.0, whose record has `NUC-checks-run-by-nuc` in place
-/// of NUC-checks-are-bash, the refusal of a red documentation check cites the clause of the
-/// successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
+/// On a project of template release v0.16.0, whose record has the successor of
+/// NUC-checks-are-bash in its place, the refusal of a red documentation check cites the clause of
+/// the successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
 /// Verifies: API-hook-checks-without-runner
 #[test]
 fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
