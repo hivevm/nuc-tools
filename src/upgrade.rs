@@ -65,7 +65,8 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-from-v0-15-0).",
+              (API-upgrade-from-v0-15-0). A file the hooks' blob list pins, docs/adr/template.md, \
+              and a superseded or rejected ADR hold none, as docs/adr-refs reads none of them.",
 };
 
 /// A take-up past a release whose notes were not read.
@@ -479,17 +480,32 @@ pub fn base_identifiers(tree: &Tree) -> BTreeSet<String> {
 
 /// Each line of the files, by path with their bytes, that names a `NUC-` identifier `known` lacks,
 /// read as the rule `docs/adr-refs` reads a reference: a code span of a Markdown file is none. A
-/// file that holds a NUL byte or is no UTF-8 is read as no text.
+/// file that holds a NUL byte or is no UTF-8 is read as no text. Nor is a file the files' blob list
+/// of the hooks pins, another repository's (NUC-hooks-run-nuc §2), the record's template, or a
+/// superseded or rejected ADR, none of which `docs/adr-refs` reads.
 pub fn citations<T: AsRef<[u8]>>(
     files: &BTreeMap<String, T>,
     known: &BTreeSet<String>,
     new: Version,
 ) -> Vec<Finding> {
     let categories = ["NUC".to_owned()];
+    let mut unread: BTreeSet<String> = files
+        .get(crate::pin::LIST)
+        .map(|list| crate::pin::pinned_files(list.as_ref()))
+        .unwrap_or_default();
+    let record: adr::Dir = files
+        .iter()
+        .filter_map(|(path, text)| {
+            let name = path.strip_prefix("docs/adr/")?;
+            (!name.contains('/')).then(|| (name.to_owned(), text.as_ref().to_vec()))
+        })
+        .collect();
+    unread.extend(adr::named_inactive_paths(&record));
+    unread.insert("docs/adr/template.md".to_owned());
     let mut found = Vec::new();
     for (path, text) in files {
         let text = text.as_ref();
-        if text.contains(&0) || std::str::from_utf8(text).is_err() {
+        if unread.contains(path) || text.contains(&0) || std::str::from_utf8(text).is_err() {
             continue;
         }
         for (n, raw) in bash::awk_lines(text).into_iter().enumerate() {
@@ -519,6 +535,45 @@ pub fn citations<T: AsRef<[u8]>>(
         }
     }
     found
+}
+
+/// The judgment on the hooks' blob list, `.githooks/nuc.blobs`, where the plan leaves the list
+/// alone, says which hooks the old release's list or the new one's pins the plan writes or
+/// deletes, whose lines the list must take up too, or `hooks/pin` fails; its key stays.
+pub fn pinned_hooks_judged(plan: &mut Plan, pins: [Option<&[u8]>; 2]) {
+    if plan.changes.contains_key(crate::pin::LIST) {
+        return;
+    }
+    let pinned: BTreeSet<String> = pins
+        .into_iter()
+        .flatten()
+        .flat_map(crate::pin::pinned_files)
+        .collect();
+    let changed: Vec<(&String, &Change)> = plan
+        .changes
+        .iter()
+        .filter(|(path, _)| pinned.contains(*path))
+        .collect();
+    if changed.is_empty() {
+        return;
+    }
+    let writes = changed.iter().any(|(_, c)| matches!(c, Change::Write(_)));
+    let deletes = changed.iter().any(|(_, c)| matches!(c, Change::Delete));
+    let verb = match (writes, deletes) {
+        (true, true) => "writes or deletes",
+        (true, false) => "writes",
+        _ => "deletes",
+    };
+    let hooks: Vec<&str> = changed.iter().map(|(path, _)| path.as_str()).collect();
+    let sentence = format!(
+        "; the plan {verb} the hooks it pins ({}), so take up their lines too, or hooks/pin fails",
+        hooks.join(", ")
+    );
+    for judgment in &mut plan.judgments {
+        if judgment.rule == FILE.id && judgment.file == crate::pin::LIST {
+            judgment.message.push_str(&sentence);
+        }
+    }
 }
 
 /// What the working tree holds at a path, read without following a link.
@@ -1417,6 +1472,139 @@ mod tests {
                 ("src/lib.rs", Some(2)),
             ]
         );
+    }
+
+    /// A file the hooks' blob list pins, the template's record and an inactive ADR are no text
+    /// `docs/adr-refs` reads, so a citation there is none; a file the list leaves out still is.
+    #[test]
+    fn a_citation_where_docs_adr_refs_reads_none_is_no_judgment() {
+        let gone = cat_id("NUC", "gone-away");
+        let (old_adr, new_adr) = (cat_id("API", "old-one"), cat_id("API", "new-one"));
+        let pin = format!(
+            "{} pre-commit\n{} pre-push\n",
+            "a".repeat(40),
+            "b".repeat(64)
+        );
+        let superseded =
+            format!("# {old_adr}: Old\n\n- **Status:** ⚪ superseded by {new_adr}\n\nAs {gone}.\n");
+        let cites = format!("# As {gone} §6.\n");
+        let files: BTreeMap<String, Vec<u8>> = [
+            (".githooks/nuc.blobs", pin.as_str()),
+            (".githooks/pre-commit", &cites),
+            (".githooks/pre-push", &cites),
+            (".githooks/own-hook", &cites),
+            ("docs/adr/template.md", &cites),
+            (&format!("docs/adr/{old_adr}.md"), &superseded),
+            (
+                &format!("docs/adr/{new_adr}.md"),
+                &format!("# {new_adr}: New\n\n{cites}"),
+            ),
+        ]
+        .into_iter()
+        .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+        .collect();
+        let found: Vec<(String, Option<usize>)> = citations(&files, &BTreeSet::new(), R.1)
+            .into_iter()
+            .map(|f| (f.file, f.line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (".githooks/own-hook".to_owned(), Some(1)),
+                (format!("docs/adr/{new_adr}.md"), Some(3)),
+            ]
+        );
+        // Without the blob list, the hooks are text again.
+        let mut unpinned = files.clone();
+        unpinned.remove(".githooks/nuc.blobs");
+        let found: BTreeSet<String> = citations(&unpinned, &BTreeSet::new(), R.1)
+            .into_iter()
+            .map(|f| f.file)
+            .collect();
+        assert!(found.contains(".githooks/pre-commit"), "{found:?}");
+    }
+
+    /// The judgment on the hooks' blob list says which hooks it pins the plan writes or deletes,
+    /// by the old release's list or the new one's, and keeps its key.
+    #[test]
+    fn a_blob_list_judged_beside_the_hooks_it_pins_names_them() {
+        let old_pin = format!("{} pre-commit\n", "a".repeat(40));
+        let new_pin = format!(
+            "{} pre-commit\n{} pre-push\n",
+            "c".repeat(40),
+            "d".repeat(40)
+        );
+        let blobs = judgment(
+            crate::pin::LIST,
+            BOTH,
+            "merge it by hand: git diff x".to_owned(),
+        );
+        let mut plan = Plan {
+            changes: [
+                (".githooks/pre-commit".to_owned(), Change::Write(file("h"))),
+                (".githooks/pre-push".to_owned(), Change::Delete),
+                ("scripts/a.sh".to_owned(), Change::Write(file("s"))),
+            ]
+            .into(),
+            judgments: vec![blobs.clone(), judgment("other.md", BOTH, "m".to_owned())],
+        };
+        pinned_hooks_judged(
+            &mut plan,
+            [Some(old_pin.as_bytes()), Some(new_pin.as_bytes())],
+        );
+        assert_eq!(
+            plan.judgments,
+            [
+                Finding {
+                    message: "merge it by hand: git diff x; the plan writes or deletes the hooks \
+                              it pins (.githooks/pre-commit, .githooks/pre-push), so take up \
+                              their lines too, or hooks/pin fails"
+                        .to_owned(),
+                    ..blobs.clone()
+                },
+                judgment("other.md", BOTH, "m".to_owned()),
+            ]
+        );
+        // The old list alone names the hook; a plan that writes the list itself needs no word.
+        let mut plan = Plan {
+            changes: [(".githooks/pre-commit".to_owned(), Change::Write(file("h")))].into(),
+            judgments: vec![blobs.clone()],
+        };
+        pinned_hooks_judged(&mut plan, [Some(old_pin.as_bytes()), None]);
+        assert!(
+            plan.judgments[0]
+                .message
+                .ends_with("; the plan writes the hooks it pins (.githooks/pre-commit), so take up their lines too, or hooks/pin fails"),
+            "{}",
+            plan.judgments[0].message
+        );
+        let mut plan = Plan {
+            changes: [
+                (".githooks/pre-commit".to_owned(), Change::Write(file("h"))),
+                (crate::pin::LIST.to_owned(), Change::Write(file("l"))),
+            ]
+            .into(),
+            judgments: vec![Finding {
+                reason: MODE,
+                ..blobs.clone()
+            }],
+        };
+        let before = plan.clone();
+        pinned_hooks_judged(
+            &mut plan,
+            [Some(old_pin.as_bytes()), Some(new_pin.as_bytes())],
+        );
+        assert_eq!(plan, before);
+        // No hook it pins written or deleted: the message stays.
+        let mut plan = Plan {
+            changes: [("scripts/a.sh".to_owned(), Change::Delete)].into(),
+            judgments: vec![blobs.clone()],
+        };
+        pinned_hooks_judged(
+            &mut plan,
+            [Some(old_pin.as_bytes()), Some(new_pin.as_bytes())],
+        );
+        assert_eq!(plan.judgments, [blobs]);
     }
 
     #[test]

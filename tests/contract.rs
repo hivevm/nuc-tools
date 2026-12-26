@@ -5118,6 +5118,116 @@ fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     assert!(!project.root().join(format!("docs/adr/{gone}.md")).exists());
 }
 
+/// v0.15.0 and v0.16.0 of a template whose v0.16.0 removes the first ADR of `recut_ids` and
+/// writes a hook its blob list pins that cites it, and a project derived from v0.15.0 with a script
+/// of its own that cites it as well, its blob list of the hooks replaced by `own_pin` where given.
+fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
+    use support::upgrade::template;
+    let (gone, _) = recut_ids();
+    let gone_file = format!("docs/adr/{gone}.md");
+    let gone_text = format!(
+        "# {gone}
+"
+    );
+    let cites = format!(
+        "# As {gone} §6.
+"
+    );
+    let (old_pin, new_pin) = (
+        format!("{} pre-push\n", "a".repeat(40)),
+        format!(
+            "{} pre-push\n{} pre-commit\n",
+            "a".repeat(40),
+            "b".repeat(40)
+        ),
+    );
+    let readme = "# NUC\n\n- **Template release:** v0.15.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.15.0",
+            &[
+                ("README.md", Some(readme)),
+                (&gone_file, Some(&gone_text)),
+                (".githooks/pre-commit", Some("# the hook of v0.15.0\n")),
+                (".githooks/nuc.blobs", Some(&old_pin)),
+            ],
+        ),
+        (
+            "v0.16.0",
+            &[
+                (&gone_file, None),
+                (".githooks/pre-commit", Some(&cites)),
+                (".githooks/nuc.blobs", Some(&new_pin)),
+            ],
+        ),
+    ]);
+    let project = Fixture::project(
+        "upgrade-pinned-recut",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.15.0\n",
+    );
+    project
+        .write(&gone_file, &gone_text)
+        .write(".githooks/pre-commit", "# the hook of v0.15.0\n")
+        .write(".githooks/nuc.blobs", own_pin.unwrap_or(&old_pin))
+        .write("scripts/own.sh", &cites)
+        .commit("Take up v0.15.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    for tag in ["v0.15.0", "v0.16.0"] {
+        fetch_release(&project, &template, tag);
+    }
+    (template, project)
+}
+
+/// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
+/// not read, so its citation of a removed ADR is none; a script of the project's with the same
+/// line is one.
+/// Verifies: API-upgrade-from-v0-15-0
+#[test]
+fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
+    let (gone, _) = recut_ids();
+    let (_template, project) = pinned_recut(None);
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(
+        out.lines().collect::<Vec<_>>(),
+        [format!(
+            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.16.0 lacks; move the \
+             citation by the map in its notes [upgrade/citation:removed]"
+        )],
+        "{out}"
+    );
+    assert_eq!(
+        read(&project, ".githooks/pre-commit"),
+        format!("# As {gone} §6.\n")
+    );
+}
+
+/// The blob list of the hooks both sides changed is judged with its key, and its message names the
+/// hooks it pins the plan writes, whose lines it has to take up.
+/// Verifies: API-upgrade-from-v0-15-0
+#[test]
+fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
+    let own_pin = format!("{} pre-push\nrelease v0.13.0\n", "c".repeat(40));
+    let (_template, project) = pinned_recut(Some(&own_pin));
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let blobs = out
+        .lines()
+        .find(|line| line.starts_with(".githooks/nuc.blobs: "))
+        .unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(
+        blobs,
+        ".githooks/nuc.blobs: upgrade/file: v0.16.0 changed it since v0.15.0, and so did the \
+         project; merge it by hand: git diff refs/template/v0.15.0 refs/template/v0.16.0 -- \
+         .githooks/nuc.blobs; the plan writes the hooks it pins (.githooks/pre-commit), so take up \
+         their lines too, or hooks/pin fails [upgrade/file:both]"
+    );
+    assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
+}
+
 /// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
