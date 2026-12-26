@@ -3376,6 +3376,41 @@ fn shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
     }
 }
 
+/// A script of the GitHub adapter tracked without the executable bit fails, and passes with it; a
+/// file deeper below `.github/scripts/` is not held.
+/// Verifies: API-shell-mode-holds-adapter-scripts
+#[test]
+fn shell_mode_holds_the_adapter_s_scripts() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
+    let fixture = Fixture::project("adapter-mode", config, README);
+    fixture
+        .write(".github/scripts/x.sh", "#!/usr/bin/env bash\n")
+        .write(".github/scripts/lib/y.sh", "#!/usr/bin/env bash\n");
+    fixture.git(&["add", "--", ".github"]);
+    let chmod = |bit: &str| {
+        fixture.git(&[
+            "update-index",
+            &format!("--chmod={bit}x"),
+            "--",
+            ".github/scripts/x.sh",
+            ".github/scripts/lib/y.sh",
+        ])
+    };
+    chmod("-");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".github/scripts/x.sh: shell/mode: is tracked with mode 100644, not 100755 \
+         (NUC-checks-are-bash §9), so a direct call is refused — a script is run, and git keeps \
+         its executable bit: git update-index --chmod=+x -- .github/scripts/x.sh \
+         [shell/mode:exec]\n"
+    );
+    chmod("+");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
 #[test]
 fn a_marker_beside_a_nul_byte_past_the_first_buffer_is_not_decided() {
     let fixture = Fixture::project("citations-nul", CITATIONS, README);

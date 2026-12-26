@@ -518,7 +518,8 @@ fn read_traceability(
 }
 
 /// The entries of git's index that `shell/mode` reads, as the bash's `git ls-files -s -z` lists
-/// them for `scripts/*.sh` and `.agents/skills/*/*.sh`, whose `*` matches a `/` too: each
+/// them for `scripts/*.sh` and `.agents/skills/*/*.sh`, and for `.github/scripts/*.sh`, the
+/// adapter's (API-shell-mode-holds-adapter-scripts), whose `*` matches a `/` too: each
 /// `<mode> <object> <stage>\t<path>`. A path that is no UTF-8 is read with U+FFFD in place of
 /// its bytes, which the rule refuses to spell only where it would report the path.
 fn read_index_modes(root: &Path) -> Result<Vec<rules::shell_mode::IndexEntry>, String> {
@@ -531,6 +532,7 @@ fn read_index_modes(root: &Path) -> Result<Vec<rules::shell_mode::IndexEntry>, S
             "--",
             "scripts/*.sh",
             ".agents/skills/*/*.sh",
+            ".github/scripts/*.sh",
         ],
     )?;
     let mut entries = Vec::new();

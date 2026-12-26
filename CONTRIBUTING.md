@@ -123,8 +123,9 @@ template's do ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)): it r
 repository, or another one only as `--root <dir>`, through `enter_root` of `scripts/lib/root.sh`,
 and `rest_args` refuses an argument it does not read. The rule `shell/root` of
 `scripts/check-shell.sh` fails on one that does not. The rule `shell/mode` fails on a tracked
-script `scripts/*.sh` or `.agents/skills/<name>/*.sh` whose mode in the index is not 100755
-([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)).
+script `scripts/*.sh`, `.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the
+index is not 100755 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md),
+[API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)).
 
 The parity harness replays this repository's take-ups of template releases with `nuc upgrade`
 ([API-upgrade-from-v0-15-0](docs/adr/API-upgrade-from-v0-15-0.md)). After a

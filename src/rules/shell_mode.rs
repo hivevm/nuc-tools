@@ -1,7 +1,8 @@
 //! The rule `shell/mode` of the template's `scripts/check-shell.sh`: a tracked script
 //! `scripts/*.sh`, `scripts/host/<host>/*.sh`, or a skill's
-//! `.agents/skills/<name>/*.sh`, has the mode 100755 in git's index (NUC-checks-are-bash §9). It
-//! is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
+//! `.agents/skills/<name>/*.sh`, has the mode 100755 in git's index (NUC-checks-are-bash §9), and
+//! so has a script of the adapter, `.github/scripts/*.sh` (API-shell-mode-holds-adapter-scripts).
+//! It is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
 //! (ARCH-rules-git-gate-runs-bash).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
@@ -12,17 +13,21 @@ pub const RULE_ID: &str = "shell/mode";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["exec"],
-    explain: "A tracked script scripts/*.sh, or a skill's .agents/skills/<name>/*.sh, has the mode \
-              100755 in git's index: each is run, and a file without the executable bit refuses a \
-              direct call. The mode is read from the index, so the rule holds on a file system \
-              that keeps none. A file deeper below scripts/ or a skill's directory, a symbolic \
-              link, a file git does not track, and a file in conflict are not held. A script of a \
+    explain: "A tracked script scripts/*.sh, a skill's .agents/skills/<name>/*.sh, or a script \
+              .github/scripts/*.sh of the GitHub adapter has the mode 100755 in git's index: each \
+              is run, and a file without the executable bit refuses a direct call. The mode is \
+              read from the index, so the rule holds on a file system that keeps none. A file \
+              deeper below scripts/, a skill's directory, or .github/scripts/, a symbolic link, a \
+              file git does not track, and a file in conflict are not held. A script of a \
               host's subdirectory, scripts/host/<host>/*.sh, is held as one of scripts/, and a \
               file below it, such as a fixture, is not.",
     reads: &[Input::IndexModes],
     since: EARLIEST,
     check,
 };
+
+/// The directory of the GitHub adapter's scripts, from template release v0.15.0 on.
+pub const ADAPTER_SCRIPTS: &str = ".github/scripts/";
 
 /// One entry of `git ls-files -s` for the pathspecs the bash names: the path, its mode, and its
 /// stage.
@@ -33,12 +38,16 @@ pub struct IndexEntry {
     pub stage: String,
 }
 
-/// Whether the bash holds the path: a file directly in `scripts/` or in a host's subdirectory, as
-/// `held_script` holds it, or one directly in the directory of a skill under `.agents/skills/`, as
-/// its `${rel#…}` cut it.
+/// Whether the rule holds the path: a file directly in `scripts/` or in a host's subdirectory, as
+/// `held_script` holds it, one directly in the directory of a skill under `.agents/skills/`, as
+/// the bash's `${rel#…}` cut it, or a script directly in the adapter's `.github/scripts/`
+/// (API-shell-mode-holds-adapter-scripts §2).
 fn held(path: &str) -> bool {
     if path.starts_with("scripts/") {
         return crate::host::held_script(path);
+    }
+    if let Some(name) = path.strip_prefix(ADAPTER_SCRIPTS) {
+        return name.ends_with(".sh") && !name.contains('/');
     }
     path.strip_prefix(".agents/skills/")
         .and_then(|rest| rest.split_once('/'))
@@ -141,6 +150,41 @@ mod tests {
         assert_eq!(
             files(entries),
             ["scripts/host/github/check-x.sh", "scripts/a.sh"]
+        );
+    }
+
+    /// A script of the adapter, `.github/scripts/*.sh`, is held as the others are, and a file
+    /// deeper below is not; the paths held before are decided as before.
+    /// Verifies: API-shell-mode-holds-adapter-scripts
+    #[test]
+    fn an_adapter_s_script_is_held_and_one_deeper_is_not() {
+        let entries = vec![
+            entry(".github/scripts/x.sh", "100644", "0"),
+            entry(".github/scripts/y.sh", "100755", "0"),
+            entry(".github/scripts/lib/x.sh", "100644", "0"),
+            entry(".github/x.sh", "100644", "0"),
+            entry(".github/scripts/x.txt", "100644", "0"),
+            entry("scripts/a.sh", "100644", "0"),
+            entry("scripts/host/h/b.sh", "100644", "0"),
+            entry(".agents/skills/s/c.sh", "100644", "0"),
+        ];
+        assert_eq!(
+            files(entries),
+            [
+                ".github/scripts/x.sh",
+                "scripts/a.sh",
+                "scripts/host/h/b.sh",
+                ".agents/skills/s/c.sh"
+            ]
+        );
+        let inputs = Inputs {
+            index_modes: vec![entry(".github/scripts/x.sh", "100644", "0")],
+            ..Inputs::default()
+        };
+        assert!(
+            check(&inputs).findings[0]
+                .message
+                .ends_with("git update-index --chmod=+x -- .github/scripts/x.sh")
         );
     }
 

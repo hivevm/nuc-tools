@@ -1,6 +1,6 @@
 # API-shell-mode-holds-adapter-scripts: From template release v0.15.0, `shell/mode` holds the scripts `.github/scripts/*.sh` of the adapter too
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `shell/mode` on a tree held to the list `nuc` carries, the paths it holds, its `nuc explain` text and message, and the cases of `tests/tables.cases` it moves
