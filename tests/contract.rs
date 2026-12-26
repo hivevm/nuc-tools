@@ -8533,7 +8533,8 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
 
 /// A declared check with `files` gets the paths git lists for its pathspecs after the words of
 /// its `run`: tracked and untracked, ignored ones left out, `:!` magic read, each path one
-/// argument as git wrote it, a space or a leading `-` included, and no shell between. A pathspec
+/// argument as git wrote it, a space or a leading `-` included, and no shell between; a path the
+/// work tree lacks or holds as a directory is left out. A pathspec
 /// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
 /// before (a pin).
 /// Verifies: SEC-gate-runs-checks-on-files, API-command-line-and-check-keys, Q-7
@@ -8567,8 +8568,14 @@ fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
         .write("c.lint", "c\n")
         .write("with space.lint", "s\n")
         .write("-lead.lint", "l\n");
+    fixture.write("gone.lint", "g\n").write("dir.lint", "d\n");
     fixture.commit("The declared checks with files");
     fixture.write("new.lint", "n\n");
+    // A tracked file removed from the work tree but not from the index, and one replaced by a
+    // directory: git lists both, and the work tree has neither as a file (clause 9).
+    std::fs::remove_file(fixture.root().join("gone.lint")).expect("removed");
+    std::fs::remove_file(fixture.root().join("dir.lint")).expect("removed");
+    std::fs::create_dir(fixture.root().join("dir.lint")).expect("a directory");
     let bin = programs(&fixture);
     support::write_script(
         &bin.join("record"),

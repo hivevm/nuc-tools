@@ -417,10 +417,11 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let output = commit(&fixture, Some(&bin));
     assert!(!output.status.success(), "a red documentation check passed");
     assert!(
-        both(&output).contains(
+        both(&output).contains(&format!(
             "pre-commit: refused — the documentation check is red, and the checks pass before a \
-             commit (NUC-checks-are-bash §6)"
-        ) && both(&output).contains("[hook/commit-docs:red]"),
+             commit ({} §3)",
+            support::cat_id("NUC", "checks-run-by-nuc")
+        )) && both(&output).contains("[hook/commit-docs:red]"),
         "{}",
         both(&output)
     );
@@ -446,6 +447,31 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
         "a documentation check that cannot run passed"
     );
     let _ = std::fs::remove_dir_all(bin);
+}
+
+/// On a project of template release v0.16.0, whose record has `NUC-checks-run-by-nuc` in place
+/// of NUC-checks-are-bash, the refusal of a red documentation check cites the clause of the
+/// successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
+/// Verifies: API-hook-checks-without-runner
+#[test]
+fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
+    let new = support::cat_id("NUC", "checks-run-by-nuc");
+    let fixture = shimmed_only("hooks-docs-v0-16-0", "pre-commit");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    docs(&fixture, 1);
+    fixture
+        .write("README.md", &carrying("v0.16.0"))
+        .write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
+    let output = commit(&fixture, Some(&built()));
+    assert!(!output.status.success(), "a red documentation check passed");
+    let refusal = shim_lines(&output, "pre-commit");
+    assert!(
+        refusal.len() == 1
+            && refusal[0].contains(&format!("({new} §3)"))
+            && refusal[0].ends_with(" [hook/commit-docs:red]"),
+        "{}",
+        both(&output)
+    );
 }
 
 /// The README of a fixture that carries the release.
@@ -1367,6 +1393,207 @@ fn a_shim_refuses_where_git_names_no_work_tree() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
+/// The three files and three labels git hands the index's driver: a base, ours, and theirs that
+/// merge without a conflict.
+#[cfg(unix)]
+const DRIVER_ARGS: &[&str] = &["base.md", "ours.md", "theirs.md", "s", "x", "y"];
+
+/// The shims' table: each refusal and warning of every shim, and the runs that pass or pass on
+/// the refusal of `nuc` without a key of their own. A row is the shim; the stand-in `nuc`, `-` for
+/// a `PATH` without one, `exit <n>` for a `nuc hook` that exits so, or `red <n>` for one that
+/// answers `<n>` and whose `nuc gate` exits 1; where it runs, on `main`, on a branch, or outside
+/// any work tree; the push it reads, to `main`, to a branch, or none; the exit code; and the key
+/// the shim ends in, `-` for none.
+#[cfg(unix)]
+const SHIM_TABLE: &str = "\
+pre-commit | - | main | - | 1 | [shim/pre-commit:absent-main]
+pre-commit | - | branch | - | 0 | [shim/pre-commit:absent]
+pre-commit | exit 0 | main | - | 0 | -
+pre-commit | exit 1 | branch | - | 1 | -
+pre-commit | exit 7 | branch | - | 1 | [shim/pre-commit:unknown]
+pre-commit | exit 3 | outside | - | 1 | [shim/pre-commit:outside]
+pre-commit | red 4 | branch | - | 1 | [hook/commit-docs:red]
+pre-commit | red 3 | branch | - | 1 | [hook/merge-checks:red]
+pre-merge-commit | - | main | - | 1 | [shim/pre-merge-commit:absent-main]
+pre-merge-commit | - | branch | - | 0 | [shim/pre-merge-commit:absent]
+pre-merge-commit | exit 1 | main | - | 1 | -
+pre-merge-commit | exit 7 | branch | - | 1 | [shim/pre-merge-commit:unknown]
+pre-merge-commit | exit 3 | outside | - | 1 | [shim/pre-merge-commit:outside]
+pre-merge-commit | red 3 | branch | - | 1 | [hook/merge-docs:red]
+pre-push | - | branch | main | 1 | [shim/pre-push:absent-main]
+pre-push | - | branch | branch | 0 | [shim/pre-push:absent]
+pre-push | exit 0 | branch | branch | 0 | -
+pre-push | exit 7 | branch | branch | 1 | [shim/pre-push:unknown]
+pre-push | exit 3 | outside | branch | 1 | [shim/pre-push:outside]
+pre-push | red 3 | branch | branch | 1 | [hook/push-checks:red]
+merge-adr-index | - | branch | - | 0 | [shim/merge-adr-index:absent]
+merge-adr-index | exit 1 | branch | - | 1 | -
+merge-adr-index | exit 7 | branch | - | 7 | [shim/merge-adr-index:unknown]
+reference-transaction | - | main | - | 0 | -
+reference-transaction | exit 1 | main | - | 1 | -
+reference-transaction | exit 7 | main | - | 1 | [shim/reference-transaction:unknown]
+";
+
+/// A row of [`SHIM_TABLE`], its fields in its order.
+#[cfg(unix)]
+struct ShimCase {
+    hook: &'static str,
+    nuc: Option<&'static str>,
+    place: &'static str,
+    push: &'static str,
+    exit: i32,
+    key: Option<&'static str>,
+}
+
+/// The rows of [`SHIM_TABLE`].
+#[cfg(unix)]
+fn shim_cases() -> Vec<ShimCase> {
+    let given = |field: &'static str| (field != "-").then_some(field);
+    SHIM_TABLE
+        .lines()
+        .map(|row| {
+            let fields: Vec<&'static str> = row.split(" | ").collect();
+            let [hook, nuc, place, push, exit, key] = fields[..] else {
+                panic!("a row of six fields: {row}");
+            };
+            ShimCase {
+                hook,
+                nuc: given(nuc),
+                place,
+                push,
+                exit: exit.parse().expect("an exit code"),
+                key: given(key),
+            }
+        })
+        .collect()
+}
+
+/// The code of the stand-in `nuc` a row names.
+#[cfg(unix)]
+fn stand_in_code(nuc: &str) -> String {
+    match nuc.split_once(' ') {
+        Some(("red", answer)) => format!("[ \"$1\" = gate ] && exit 1\nexit {answer}"),
+        _ => nuc.to_owned(),
+    }
+}
+
+/// Runs the case of the shims' table numbered `n`, and asserts its exit code and its key; the key
+/// of a red check cites the successor of NUC-checks-are-bash by clause.
+#[cfg(unix)]
+fn runs_as_tabled(n: usize, case: &ShimCase) {
+    let new = support::cat_id("NUC", "checks-run-by-nuc");
+    let hook = case.hook;
+    let fixture = shimmed(&format!("hooks-table-{n}-{hook}"));
+    fixture
+        .write("base.md", "a\n")
+        .write("ours.md", "a\nb\n")
+        .write("theirs.md", "c\na\n");
+    if case.place != "main" {
+        fixture.git(&["switch", "-q", "-c", "feature"]);
+    }
+    let outside = fixture.beside("outside");
+    std::fs::create_dir_all(&outside).expect("a directory outside any repository");
+    let bin = case.nuc.map(|nuc| stand_in(&fixture, &stand_in_code(nuc)));
+    let mut child = cleared(&mut Command::new("sh"))
+        .arg(shims().join(hook))
+        .args(if hook == "merge-adr-index" {
+            DRIVER_ARGS
+        } else {
+            &[]
+        })
+        .env("PATH", path_with(bin.as_deref()))
+        .env(
+            "GIT_CEILING_DIRECTORIES",
+            fixture.root().parent().expect("a parent"),
+        )
+        .current_dir(if case.place == "outside" {
+            &outside
+        } else {
+            fixture.root()
+        })
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("sh runs");
+    // A line is '<local ref> <local object> <remote ref> <remote object>'.
+    let input = match case.push {
+        "main" => "refs/heads/x 1111 refs/heads/main 2222\n",
+        "branch" => "refs/heads/x 1111 refs/heads/x 2222\n",
+        _ => "",
+    };
+    feed(&mut child, input);
+    let output = child.wait_with_output().expect("sh exits");
+    let what = format!("case {n}, {hook}: {}", both(&output));
+    assert_eq!(output.status.code(), Some(case.exit), "{what}");
+    let err = stderr(&output);
+    let keyed: Vec<&str> = err
+        .lines()
+        .filter(|line| line.contains("[shim/") || line.contains("[hook/"))
+        .collect();
+    match case.key {
+        Some(key) => {
+            assert!(
+                keyed.len() == 1
+                    && keyed[0].starts_with(&format!("{hook}: "))
+                    && keyed[0].ends_with(&format!(" {key}")),
+                "{what}"
+            );
+            if key.starts_with("[hook/") {
+                assert!(keyed[0].contains(&format!("({new} §3)")), "{what}");
+            }
+        }
+        None => assert!(keyed.is_empty(), "{what}"),
+    }
+    let _ = std::fs::remove_dir_all(outside);
+}
+
+/// Every refusal and every warning of every shim, each by its exit code and its key, with a
+/// stand-in `nuc` and without one (NUC-hooks-run-nuc §6 at template release v0.16.0, #229,
+/// point 5); a run that passes or passes on the refusal of `nuc` writes no key. The table is held
+/// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
+/// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
+/// a conflict, where the other shims exit 1.
+/// Verifies: API-hook-checks-without-runner, G-5
+#[cfg(unix)]
+#[test]
+fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
+    let cases = shim_cases();
+    for (n, case) in cases.iter().enumerate() {
+        runs_as_tabled(n, case);
+    }
+    let mut written: Vec<(String, String)> = Vec::new();
+    let key = regex::Regex::new(r"\[(?:shim|hook)/[a-z-]+:[a-z-]+\]").expect("a valid pattern");
+    for hook in every_shim() {
+        let text = std::fs::read_to_string(shims().join(&hook)).expect("the shim reads");
+        written.extend(
+            key.find_iter(&text)
+                .map(|m| (hook.clone(), m.as_str().to_owned())),
+        );
+    }
+    written.sort();
+    let mut tabled: Vec<(String, String)> = cases
+        .iter()
+        .filter_map(|case| case.key.map(|key| (case.hook.to_owned(), key.to_owned())))
+        .collect();
+    tabled.sort();
+    assert_eq!(
+        tabled, written,
+        "each key a shim writes has its case, and no other"
+    );
+    for hook in every_shim() {
+        let with = |nuc: bool| {
+            cases
+                .iter()
+                .any(|c| c.hook == hook && c.nuc.is_some() == nuc)
+        };
+        assert!(
+            with(true) && with(false),
+            "{hook} has a case with nuc and one without"
+        );
+    }
+}
+
 const PUSH: &[&str] = &["push", "-q", "origin", "feature"];
 
 /// A bare repository beside the fixture as its remote `origin`.
@@ -1415,7 +1642,10 @@ fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     assert!(!output.status.success(), "a red check passed the push");
     assert!(
         both(&output).contains("pre-push: refused — the checks are red")
-            && both(&output).contains("(NUC-checks-are-bash §6)")
+            && both(&output).contains(&format!(
+                "({} §3)",
+                support::cat_id("NUC", "checks-run-by-nuc")
+            ))
             && both(&output).contains("[hook/push-checks:red]"),
         "{}",
         both(&output)

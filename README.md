@@ -188,9 +188,10 @@ finding and does not run.
 From 0.14.0, a table may hold `files`, an array of git pathspecs, `:!` magic and globs included.
 `nuc gate` appends the files `git ls-files` lists for them, tracked and untracked but not ignored,
 to `run`, each one argument and in git's order; where none matches, the check runs with `run`
-alone. Write the `--` the program needs before its files at the end of `run`. A file with the key
-names `minimum` 0.14.0 or later, and a `files` that is no array of strings, or an empty one, is
-refused. A check with `files` stands only in a step `nuc gate --ci`
+alone. From 0.15.0, a path the work tree lacks or holds as a directory is left out, such as a
+tracked file deleted and not yet staged. Write the `--` the program needs before its files at the
+end of `run`. A file with the key names `minimum` 0.14.0 or later, and a `files` that is no array
+of strings, or an empty one, is refused. A check with `files` stands only in a step `nuc gate --ci`
 ([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)):
 
 ```toml

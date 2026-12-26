@@ -6,13 +6,13 @@
 #
 # nuc refuses a push to the remote's main, its deletion included; passes a push that only deletes;
 # and passes a clean tree the record of green trees holds. Otherwise it answers 3, having
-# noted the tree it decided: the shim then runs 'nuc gate --changed', the list of
-# scripts/check-all.sh, in a subshell from the root of the work tree, with the variables git hands
-# a hook unset there, refuses while it is red or cannot run, a nuc that knows no 'nuc gate'
-# included, and on green has 'nuc hook pre-push --record' keep that tree in the record, with git's
-# variables as git handed them. A record that cannot be written lets the push pass: it costs only a
-# second run of the checks. Every answer but 0 and 3 refuses, a panic's 101 and a code a later nuc
-# adds included.
+# noted the tree it decided: the shim then runs 'nuc gate --changed', the checks of the list nuc
+# carries and those nuc.toml declares, in a subshell from the root of the work tree, with the
+# variables git hands a hook unset there, refuses while it is red or cannot run, a nuc that knows
+# no 'nuc gate' included, and on green has 'nuc hook pre-push --record' keep that tree in the
+# record, with git's variables as git handed them. A record that cannot be written lets the push
+# pass: it costs only a second run of the checks. Every answer but 0 and 3 refuses, a panic's 101
+# and a code a later nuc adds included.
 #
 # Without nuc on the PATH it reads every ref, refuses a push to the remote's main, its deletion
 # included, and passes every other push with a warning. It runs no check then, and names where to
@@ -65,7 +65,7 @@ fi
 # shellcheck disable=SC2046 # one variable name per word
 if ! (unset $(git rev-parse --local-env-vars) && cd "$root" && nuc gate --changed); then
   echo >&2
-  echo "pre-push: refused — the checks are red, and they pass before anything is pushed (NUC-checks-are-bash §6). Fix them, then push again. [hook/push-checks:red]" >&2
+  echo "pre-push: refused — the checks are red, and they pass before anything is pushed (NUC-""checks-run-by-nuc §3). Fix them, then push again. [hook/push-checks:red]" >&2
   exit 1
 fi
 

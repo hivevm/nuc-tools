@@ -6,6 +6,9 @@ This ticket starts only after the release of 0.15.0, which the human approves, i
 pin of this repository to it. Then this repository:
 
 - names `minimum` 0.15.0;
+- takes the shims of 0.15.0 into `.githooks/`, and their blobs into `.githooks/nuc.blobs` under
+  `release v0.15.0`: `hooks/toml` holds that release to `minimum`, so the pin cannot follow the
+  shims before 0.15.0 is out;
 - drops the note on the deleted file from the own ShellCheck's table;
 - drops what the floor made dead in its own scripts and workflows, the parity shards among them,
   and moves the required checks of `CONTRIBUTING.md` and the ruleset with them.

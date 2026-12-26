@@ -529,9 +529,9 @@ struct Processes {
 }
 
 /// The files of a declared check's `files`, none without the key: the paths git lists for its
-/// pathspecs, tracked and untracked but not ignored, in git's order, each one argument that no
-/// shell reads (SEC-gate-runs-checks-on-files §9). Where git fails, the check fails, as one
-/// whose program is found nowhere does.
+/// pathspecs, tracked and untracked but not ignored, that the work tree has as a file, in git's
+/// order, each one argument that no shell reads (SEC-gate-runs-checks-on-files §9). Where git
+/// fails, the check fails, as one whose program is found nowhere does.
 fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
     if declared.files.is_empty() {
         return Ok(Vec::new());
@@ -554,7 +554,18 @@ fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString
             .into(),
         )
     })?;
-    Ok(paths_of(&listed).into_iter().map(os_string).collect())
+    Ok(paths_of(&listed)
+        .into_iter()
+        .map(os_string)
+        .filter(|path| in_work_tree(&root.join(path)))
+        .collect())
+}
+
+/// Whether the work tree has the path as a file: a file, or a symbolic link, which is not
+/// followed; a path it lacks, or holds as a directory, is left out (SEC-gate-runs-checks-on-files
+/// §9).
+fn in_work_tree(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_dir())
 }
 
 /// The path git wrote as bytes, as the program gets it: the bytes themselves where the platform
