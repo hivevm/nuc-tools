@@ -408,7 +408,7 @@ fn explained() -> Vec<(&'static str, &'static str)> {
 /// No `nuc explain` text leads with a path of `scripts/`, which no template release from v0.15.0
 /// ships: its first sentence names what holds on a tree without the runner (#229, point 7). A
 /// text that cites NUC-checks-are-bash names its successor beside it, with when each applies, and
-/// no shim cites the old ADR at all (#229, points 3 and 7).
+/// so does each shim that cites the old ADR (#229, points 3 and 7; API-shims-cite-adr-in-force).
 /// Verifies: G-6
 #[test]
 fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
@@ -432,7 +432,11 @@ fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
     for entry in std::fs::read_dir(&dir).expect("shims/ is listed") {
         let path = entry.expect("an entry").path();
         let text = std::fs::read_to_string(&path).expect("a shim is read");
-        assert!(!text.contains(old), "{} cites {old}", path.display());
+        assert!(
+            !text.contains(old) || text.contains("checks-run-by-nuc"),
+            "{} cites {old} without its successor",
+            path.display()
+        );
     }
 }
 

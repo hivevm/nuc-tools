@@ -43,6 +43,15 @@ if ! root="$(git rev-parse --show-toplevel)"; then
   exit 1
 fi
 
+# The clause that runs the checks, of the ADR the tree has: the successor where its file is there.
+# The successor is spelt in two parts, as the record of nuc-tools lacks it (docs/adr-refs).
+checks_adr="NUC-""checks-run-by-nuc"
+if [ -f "$root/docs/adr/$checks_adr.md" ]; then
+  checks_clause="$checks_adr §3"
+else
+  checks_clause="NUC-checks-are-bash §6"
+fi
+
 # The checks build fixture repositories of their own; the variables git hands a hook would bind
 # every git command in a fixture to this repository.
 # shellcheck disable=SC2046 # one variable name per word
@@ -50,7 +59,7 @@ unset $(git rev-parse --local-env-vars)
 
 if ! (cd "$root" && nuc gate --only "Documentation consistency" --verbose); then
   echo >&2
-  echo "pre-merge-commit: refused — the documentation check is red on the merge, and it passes before a branch takes up another (NUC-""checks-run-by-nuc §3). git merge --abort, fix it on the merged branch, then merge again. [hook/merge-docs:red]" >&2
+  echo "pre-merge-commit: refused — the documentation check is red on the merge, and it passes before a branch takes up another ($checks_clause). git merge --abort, fix it on the merged branch, then merge again. [hook/merge-docs:red]" >&2
   exit 1
 fi
 

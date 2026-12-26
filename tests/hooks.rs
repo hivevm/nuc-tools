@@ -73,6 +73,9 @@ fn stand_in(fixture: &Fixture, code: &str) -> PathBuf {
     dir
 }
 
+/// The clause a red refusal cites on a tree without the successor of NUC-checks-are-bash.
+const OLD_CLAUSE: &str = "NUC-checks-are-bash §6";
+
 /// A fixture with one commit on `main` and the shims as its hooks.
 fn shimmed(name: &str) -> Fixture {
     let fixture = Fixture::new(name);
@@ -419,8 +422,7 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     assert!(
         both(&output).contains(&format!(
             "pre-commit: refused — the documentation check is red, and the checks pass before a \
-             commit ({} §3)",
-            support::cat_id("NUC", "checks-run-by-nuc")
+             commit ({OLD_CLAUSE})"
         )) && both(&output).contains("[hook/commit-docs:red]"),
         "{}",
         both(&output)
@@ -452,7 +454,7 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
 /// On a project of template release v0.16.0, whose record has the successor of
 /// NUC-checks-are-bash in its place, the refusal of a red documentation check cites the clause of
 /// the successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
@@ -1477,17 +1479,26 @@ fn stand_in_code(nuc: &str) -> String {
     }
 }
 
-/// Runs the case of the shims' table numbered `n`, and asserts its exit code and its key; the key
-/// of a red check cites the successor of NUC-checks-are-bash by clause.
+/// Runs the case of the shims' table numbered `n`, and asserts its exit code and its key; the
+/// refusal of a red check cites the clause that runs the checks: of the successor of
+/// NUC-checks-are-bash where the tree has it as a file (`successor`), of the old ADR otherwise.
 #[cfg(unix)]
-fn runs_as_tabled(n: usize, case: &ShimCase) {
+fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
     let hook = case.hook;
-    let fixture = shimmed(&format!("hooks-table-{n}-{hook}"));
+    let fixture = shimmed(&format!("hooks-table-{n}-{hook}-{successor}"));
     fixture
         .write("base.md", "a\n")
         .write("ours.md", "a\nb\n")
         .write("theirs.md", "c\na\n");
+    if successor {
+        fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
+    }
+    let cited = if successor {
+        format!("({new} §3)")
+    } else {
+        format!("({OLD_CLAUSE})")
+    };
     if case.place != "main" {
         fixture.git(&["switch", "-q", "-c", "feature"]);
     }
@@ -1540,7 +1551,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase) {
                 "{what}"
             );
             if key.starts_with("[hook/") {
-                assert!(keyed[0].contains(&format!("({new} §3)")), "{what}");
+                assert!(keyed[0].contains(&cited), "{what}");
             }
         }
         None => assert!(keyed.is_empty(), "{what}"),
@@ -1560,7 +1571,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase) {
 fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
     let cases = shim_cases();
     for (n, case) in cases.iter().enumerate() {
-        runs_as_tabled(n, case);
+        runs_as_tabled(n, case, false);
     }
     let mut written: Vec<(String, String)> = Vec::new();
     let key = regex::Regex::new(r"\[(?:shim|hook)/[a-z-]+:[a-z-]+\]").expect("a valid pattern");
@@ -1591,6 +1602,25 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
             with(true) && with(false),
             "{hook} has a case with nuc and one without"
         );
+    }
+}
+
+/// Each of the four refusals of a red check cites §3 of the successor of NUC-checks-are-bash where
+/// the tree has the successor as a file, and NUC-checks-are-bash §6 where it does not: the shims
+/// are one text for a record of v0.15.0, which lacks the successor, and one of v0.16.0 on.
+/// Verifies: API-shims-cite-adr-in-force
+#[cfg(unix)]
+#[test]
+fn the_red_refusals_cite_the_adr_on_the_checks_the_tree_has() {
+    let red: Vec<(usize, ShimCase)> = shim_cases()
+        .into_iter()
+        .enumerate()
+        .filter(|(_, case)| case.key.is_some_and(|key| key.starts_with("[hook/")))
+        .collect();
+    assert_eq!(red.len(), 4, "the four refusals of a red check");
+    for (n, case) in &red {
+        runs_as_tabled(*n, case, true);
+        runs_as_tabled(*n, case, false);
     }
 }
 
@@ -1642,10 +1672,7 @@ fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     assert!(!output.status.success(), "a red check passed the push");
     assert!(
         both(&output).contains("pre-push: refused — the checks are red")
-            && both(&output).contains(&format!(
-                "({} §3)",
-                support::cat_id("NUC", "checks-run-by-nuc")
-            ))
+            && both(&output).contains(&format!("({OLD_CLAUSE})"))
             && both(&output).contains("[hook/push-checks:red]"),
         "{}",
         both(&output)

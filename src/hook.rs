@@ -109,8 +109,9 @@ pub const PUSH_CHECKS: HookRule = HookRule {
     // `docs/adr-refs` reads a whole identifier as a citation of the record.
     explain: concat!(
         "the checks pass before anything is pushed (NUC-",
-        "checks-run-by-nuc §3 where it stands in place of NUC-checks-are-bash, and \
-         NUC-checks-are-bash §6 where that is in force), so the pre-push hook has nuc gate \
+        "checks-run-by-nuc §3 where the tree has docs/adr/NUC-",
+        "checks-run-by-nuc.md as a file, and NUC-checks-are-bash §6 where it does not, as the \
+         shim's refusal cites them), so the pre-push hook has nuc gate \
          --changed run the checks of the list nuc carries and those nuc.toml declares before a \
          push that sends a ref, unless they passed before on the clean tree it pushes, and \
          refuses the push while they are red"
