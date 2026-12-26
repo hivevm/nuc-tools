@@ -127,14 +127,15 @@ check with its ADR.
   clause 3; clause 4 to clause 4; clause 7 to clause 5; clause 8 has none. Each that names a script
   under `scripts/` that a release from v0.15.0 does not ship leads with what holds on a tree without
   the runner. The `boundary/core` message names the
-  directory of the adapter. Two entries of the list are labelled by the rules they run, not by the
-  scripts that are gone.
+  directory of the adapter.
 - **`docs/check-lists` and `docs/check-tables`** stay known by their IDs, so that each `nuc.toml`
-  that names them still reads. On a tree without the runner they hold nothing, and their `nuc
-  explain` texts say so.
+  that names them still reads. On a tree without the runner `docs/check-lists` holds nothing, and
+  `docs/check-tables` holds only the checks a project writes itself; their `nuc explain` texts say
+  so.
 - **The shims** of 0.15.0:
   - their comments name `nuc gate` and `nuc check`, not the runner;
-  - their four refusals cite `NUC-checks-run-by-nuc §3`;
+  - their four refusals cite `NUC-checks-run-by-nuc §3` where the tree has that ADR as a file, and
+    NUC-checks-are-bash §6 otherwise, as a successor of API-hook-checks-without-runner decides;
   - each comment line is within 100 columns.
 - **The tests of the shims** assert each refusal and each warning of every shim by its exit code
   and its key, with `nuc` and without it, as clause 6 of NUC-hooks-run-nuc at v0.16.0
@@ -172,6 +173,8 @@ check with its ADR.
 - The take-up of template v0.16.0 by this repository, a branch of its own after the release.
 - A port of the shell lint beyond ShellCheck (#218).
 - The removal of the rule IDs `docs/check-lists` and `docs/check-tables`.
+- Relabelling the gate entries `github: check-github.sh` and `github: sensor-action-refs.sh`, which
+  API-gate-runs-runner-lists §13 fixes; nuc 0.16.0 takes it up with a narrowing of that clause.
 - Any work in the template repository, and in brood and scout.
 
 ## ADR impact
@@ -194,9 +197,12 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   work, with the set read from the release as its rejected alternative.
 - **`files`:** whether skipping a path with no file is within SEC-gate-runs-checks-on-files
   ("the files git lists") or needs its successor; the ticket says which.
+- **The shims' red refusal:** a successor of API-hook-checks-without-runner, whose clause on what
+  the shim runs fixes the citation of NUC-checks-are-bash §6. The review of ticket 04 found it,
+  and ticket 04 proposes it, not ticket 01.
 
-The texts, the shims, and their tests need no ADR: they follow the map of v0.16.0 and clause 6
-of NUC-hooks-run-nuc at v0.16.0.
+The texts, the other lines of the shims, and their tests need no ADR: they follow the map of
+v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.
 
 The binding ADRs also include API-sensors-ported-to-the-list, API-rules-read-list-without-scripts,
 API-toml-rules-and-hooks, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
