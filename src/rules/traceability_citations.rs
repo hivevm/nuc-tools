@@ -469,6 +469,27 @@ mod tests {
         assert_eq!(repeated_at(v0_15_0, false, &files), Vec::<String>::new());
     }
 
+    /// A marker reads one line: an identifier repeated on the comment line after a split marker
+    /// fails as `split`, at the marker's line, and not as `repeated`
+    /// (API-citations-refuse-a-repeated-identifier §2).
+    // Verifies: API-citations-refuse-a-repeated-identifier
+    #[test]
+    fn a_repeat_on_the_line_after_a_split_marker_fails_as_split_alone() {
+        let v0_15_0 = Some(crate::config::Version(0, 15, 0));
+        let text = format!("# {}# G-1\n", mark("G-1,"));
+        let found = repeated_at(v0_15_0, false, &[("t.sh", &text)]);
+        assert!(
+            found
+                .iter()
+                .any(|f| f.starts_with("t.sh:1: ") && f.ends_with(":split]")),
+            "{found:?}"
+        );
+        assert!(
+            !found.iter().any(|f| f.ends_with(":repeated]")),
+            "{found:?}"
+        );
+    }
+
     /// A tree that carries its runner is decided as its bash, which reads no repeat: v0.14.4,
     /// the last release the rule's row names, v0.14.5, the release just before the list, and
     /// v0.15.0 with the runner, which is held to no list (a pin).

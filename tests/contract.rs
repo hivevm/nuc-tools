@@ -10160,7 +10160,7 @@ fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
     support::write_script(
         &bin.join("span"),
         &format!(
-            "#!/bin/sh\necho \"start $1\" >> '{0}'\nsleep 0.3\necho \"end $1\" >> '{0}'\n",
+            "#!/bin/sh\necho \"start $1\" >> '{0}'\nsleep 1\necho \"end $1\" >> '{0}'\n",
             log.display()
         ),
     );

@@ -49,17 +49,18 @@ pub const RULE: Rule = Rule {
         "runner",
     ],
     explain: "Every job of a workflow under .github/workflows/ runs the list of the local \
-              runner scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, from \
-              v0.14.5, 'run: nuc gate --ci', and runs no other script itself: a second list \
-              drifts from the first, and a job off the list does work the local gate cannot. From \
-              v0.15.0, that step has no 'if:', 'continue-on-error:', 'shell:', or \
+              runner scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, \
+              or, from v0.14.5, 'run: nuc gate --ci', and runs no other script itself: a second \
+              list drifts from the first, and a job off the list does work the local gate cannot. \
+              From v0.15.0, that step has no 'if:', 'continue-on-error:', 'shell:', or \
               'working-directory:', its job no 'if:', 'continue-on-error:', or 'needs:', and \
               nothing follows its arguments: a gate that is skipped, or fails and passes, decides \
               nothing. Without the runner, the step runs the list nuc carries. The required \
-              checks of CONTRIBUTING.md name the jobs of checks.yml, a job with a matrix by its \
-              check runs. A workflow that is no gate, on a '# Not a gate:' line of the runner or \
-              under 'not_gates' of nuc.toml without it, may run its own commands, each script \
-              one the runner, a [[check]] table, or an entry of the list runs.",
+              checks between the 'required-checks' markers of CONTRIBUTING.md name the jobs of \
+              checks.yml, a job with a matrix by its check runs. A workflow that is no gate, on a \
+              '# Not a gate:' line of the runner or under 'not_gates' of nuc.toml without it, may \
+              run its own commands, each script one the gate runs; with the runner, an entry \
+              under 'not_gates' is not read and fails.",
     reads: &[
         Input::Contributing,
         Input::CheckLists,
