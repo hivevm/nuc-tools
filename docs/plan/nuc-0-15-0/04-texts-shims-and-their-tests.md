@@ -24,6 +24,9 @@ The texts of #229, points 3, 6, and 7, and the shims of 0.15.0:
 
 - [ ] Given the source and the shims, when they are searched for NUC-checks-are-bash, then no
       message, refusal, or `nuc explain` text cites it but where a tree's copy is in force.
+- [ ] Given a tree where `NUC-checks-run-by-nuc` stands in place of NUC-checks-are-bash, superseded
+      or absent, when `traceability/coverage` runs, then the clauses the tests of `nuc` cite for
+      the old ADR count for the successor, and no project is asked to cite them (#229, point 3).
 - [ ] Given each `nuc explain` text, when it is read, then none leads with a path of `scripts/`
       that v0.15.0 does not ship.
 - [ ] Given the shims, when `comments/width` runs on them unpinned, then it reports nothing.

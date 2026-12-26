@@ -29,6 +29,9 @@ so this ticket flips each to accepted with the test that cites it.
 - [ ] Given a tree of v0.16.0 with `scripts/sensor-x.sh` and a self-test that cites
       `NUC-checks-run-by-nuc`, when `nuc check` runs, then `traceability/sensor-tests`,
       `traceability/citations`, and `docs/adr-refs` report nothing on it.
+- [ ] Given a tree as v0.17.0 lays it out, without `docs/adr/NUC-checks-are-bash.md` and with
+      `docs/adr/NUC-checks-run-by-nuc.md`, and a self-test that cites `NUC-checks-run-by-nuc`, when
+      `nuc check` runs, then `traceability/sensor-tests` reports nothing on it (#229).
 - [ ] Given a tree of v0.15.0 whose self-test cites NUC-checks-are-bash, when `nuc check` runs, then
       the verdict is the one of today.
 - [ ] Given a tree whose `docs/budget.txt` has no line for a superseded `NUC-` ADR, when
