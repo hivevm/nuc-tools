@@ -200,7 +200,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     // Only what a rule turned on reads: an input no rule needs can neither refuse nor cost.
     let needs = |input: Input| selected.iter().any(|rule| rule.reads.contains(&input));
     let mut inputs = Inputs::default();
-    let mut unplaced = false;
+    let mut unplaced = None;
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
     // Where the README places the tree, read once, for every use of it: nowhere without a
@@ -211,7 +211,8 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
-    let checked = placement::checked_as(&placement::of(readme.as_deref()), reported)?;
+    let placed = placement::of(readme.as_deref());
+    let checked = placement::checked_as(&placed, reported)?;
     if needs(Input::Readme) {
         inputs.readme = readme;
     }
@@ -219,9 +220,10 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.toml = Some(config);
     }
     inputs.release = release_for_rules(checked);
-    inputs.without_runner = !tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    inputs.held = crate::gate::lists::held_to(&placed, runner).map(|list| list.release);
     if checked == placement::Checked::OnEveryRelease {
-        unplaced = needs(Input::Release);
+        unplaced = needs(Input::Release).then_some(runner);
     }
     read_guide(&tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
@@ -284,19 +286,20 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not
 /// decided before any finding is printed (Q-1); else the findings and the notes of them all.
+/// `unplaced` holds whether the runner lies in the tree where its README names no release, and a
+/// rule that reads the release then reports what it reports on every release.
 fn run_rules(
     selected: &[&rules::Rule],
     inputs: &Inputs,
-    unplaced: bool,
+    unplaced: Option<bool>,
 ) -> Result<(Vec<Finding>, Vec<String>), String> {
     let outcomes: Vec<Outcome> = selected
         .iter()
-        .map(|rule| {
-            if unplaced && rule.reads.contains(&Input::Release) {
-                on_every_release(rule, inputs)
-            } else {
-                (rule.check)(inputs)
+        .map(|rule| match unplaced {
+            Some(runner) if rule.reads.contains(&Input::Release) => {
+                on_every_release(rule, inputs, runner)
             }
+            _ => (rule.check)(inputs),
         })
         .collect();
     if let Some(refusal) = selected
@@ -408,20 +411,24 @@ fn release_for_rules(checked: placement::Checked) -> Option<Version> {
 
 /// The findings of a rule that checks by the release on a tree whose README names none: those it
 /// reports on every release it knows, which no release could take back.
-fn on_every_release(rule: &rules::Rule, inputs: &Inputs) -> Outcome {
-    on_each(rule, inputs, rules::RELEASES)
+fn on_every_release(rule: &rules::Rule, inputs: &Inputs, runner: bool) -> Outcome {
+    on_each(rule, inputs, rules::RELEASES, runner)
 }
 
 /// The findings of the rule on every one of `releases`. A finding is the same on two releases when
 /// only its citations differ, as `uncited` strips them: the citation groups with a section sign
 /// wherever they stand in the message, since a later release may cite a renamed ADR. The message
-/// is the newest release's. Any other change of wording makes two findings.
-fn on_each(rule: &rules::Rule, inputs: &Inputs, releases: &[Version]) -> Outcome {
+/// is the newest release's. Any other change of wording makes two findings. On each release the
+/// tree is held to its list as a tree of that release, `runner` where the runner lies in it, would
+/// be.
+fn on_each(rule: &rules::Rule, inputs: &Inputs, releases: &[Version], runner: bool) -> Outcome {
     let runs: Vec<Outcome> = releases
         .iter()
         .map(|&release| {
+            let placed = placement::Placed::At(release);
             let inputs = Inputs {
                 release: Some(release),
+                held: crate::gate::lists::held_to(&placed, runner).map(|list| list.release),
                 ..inputs.clone()
             };
             (rule.check)(&inputs)
@@ -776,7 +783,7 @@ mod tests {
             check,
         };
         let releases = [rules::EARLIEST, Version(0, 15, 0)];
-        let kept: Vec<String> = on_each(&rule, &Inputs::default(), &releases)
+        let kept: Vec<String> = on_each(&rule, &Inputs::default(), &releases, true)
             .findings
             .into_iter()
             .map(|f| f.message)
@@ -818,7 +825,7 @@ mod tests {
                 .into()
             },
         };
-        let refusal = run_rules(&[&foreign], &Inputs::default(), false).expect_err("not decided");
+        let refusal = run_rules(&[&foreign], &Inputs::default(), None).expect_err("not decided");
         assert!(
             refusal.starts_with("x/a: reports a finding under the rule ID 'x/b'"),
             "{refusal}"

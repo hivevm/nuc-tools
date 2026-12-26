@@ -137,7 +137,7 @@ mod tests {
         fn messages(&self) -> Vec<String> {
             let inputs = Inputs {
                 release: self.release,
-                without_runner: self.all.is_none(),
+                held: crate::rules::held_of(self.release, self.all.is_some()),
                 check_lists: CheckLists {
                     check_all: self.all.clone().map(String::into_bytes),
                     scripts: self.scripts.clone(),
@@ -213,8 +213,8 @@ mod tests {
     }
 
     /// On a tree of v0.15.0 without the runner, the rule reports nothing, a script no list runs
-    /// included; with the runner it reads the runner as before, and on a tree of v0.14.5 or of
-    /// `unreleased` without it, the runner is `absent`.
+    /// included, and so does one of `unreleased`, held to the newest list; with the runner it reads
+    /// the runner as before, and on a tree of v0.14.5 without it, the runner is `absent`.
     /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
     #[test]
     fn without_the_runner_a_tree_of_v0_15_0_reports_nothing() {
@@ -233,11 +233,11 @@ mod tests {
             ],
             "{release:?}"
         );
-        for release in [Some(crate::rules::GATE_CI_STEP), None] {
-            let mut tree = Tree::new();
-            tree.release = release;
-            tree.all = None;
-            assert_eq!(tree.messages(), absent, "{release:?}");
-        }
+        let mut tree = Tree::new();
+        tree.release = Some(crate::rules::GATE_CI_STEP);
+        tree.all = None;
+        assert_eq!(tree.messages(), absent);
+        tree.release = None;
+        assert_eq!(tree.messages(), Vec::<String>::new());
     }
 }

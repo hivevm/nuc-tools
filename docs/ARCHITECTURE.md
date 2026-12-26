@@ -82,13 +82,14 @@ golden path and the test pattern an agent copies from are named here.
   `nuc` decides, checks each release alike and reads none (API-releases-nuc-knows). At v0.14.4
   `docs/adr-refs` and `traceability/citations` changed, and at v0.14.5 and v0.15.0
   `github/check-lists`; each reads the release. A tree without `scripts/check-all.sh` that names
-  v0.15.0 or later is held to the list `nuc` carries, as `Inputs::held_to_list` decides:
+  v0.15.0 or later, or `unreleased`, is held to the list `nuc` carries, as `gate::lists::held_to`
+  decides and `Inputs::held_to_list` hands the rules:
   `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage` read
   what takes the scripts' place there, and `budget/size` counts only the base where
   `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
-  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). A tree of
-  `unreleased` without the runner is not held, while `nuc gate` runs the newest list on it; the
-  sensors rule-load and review-binding and `nuc upgrade` restate the predicate in their own form.
+  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). `nuc gate`
+  takes its list by the same reading, and so do the sensors rule-load and review-binding and
+  `nuc upgrade`.
   A later
   release at
   which a check changes is a constant beside
@@ -107,8 +108,7 @@ golden path and the test pattern an agent copies from are named here.
   `gate::lists::ships_runner` asks whether its release ships one. `nuc gate` asks the same
   functions and restates none. The releases `nuc` knows stand in one constant, `placement::KNOWN`,
   and `tests/releases.rs` holds every other list of them to it: the blob lists, the lists `nuc`
-  carries, the copies of the fixture tables, and `rules::RELEASES`. `rules::WITHOUT_SCRIPTS` is
-  held to the first release of `gate::lists::LISTS` by a unit test of `github/check-lists`, and
+  carries, the copies of the fixture tables, and `rules::RELEASES`, and
   `traceability_coverage::CITED_BY_NUC` to the markers of the tests. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, the catalogue of the gate and of rule-load

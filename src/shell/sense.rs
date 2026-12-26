@@ -1709,7 +1709,8 @@ fn rule_load(
     release: config::Version,
     placed: &crate::placement::Placed,
 ) -> Result<Vec<u8>, Refusal> {
-    if !rule_load::compares_no_blob(placed) {
+    let runner = tree.path(crate::check_lists::CHECK_ALL).is_file();
+    if !rule_load::compares_no_blob(placed, runner) {
         compare_binding_script(tree, release)?;
     }
     let refused = |message: String| Refusal {

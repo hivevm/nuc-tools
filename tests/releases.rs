@@ -1427,7 +1427,10 @@ fn unread_releases(
     // (API-rules-read-list-without-scripts §1).
     let reads_list = sources
         .iter()
-        .any(|source| !source.tests_alone && code_of(source.text).contains("held_to_list()"));
+        .any(|source| {
+            let code = code_of(source.text);
+            !source.tests_alone && (code.contains("held_to_list()") || code.contains("inputs.held"))
+        });
     if let (true, Held::Row(_, allowed)) = (reads_list, &mut held) {
         allowed.extend([rules::EARLIEST, rules::WITHOUT_SCRIPTS]);
         allowed.extend(before_in(releases, rules::WITHOUT_SCRIPTS));

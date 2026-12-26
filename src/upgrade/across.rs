@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 use super::{RUNNER_RULE, Tree, tag};
 use crate::config::{self, Version};
 use crate::finding::Finding;
-use crate::gate::lists::LISTS;
 use crate::runner::RUNNER;
 
 /// A line of the project's own that does not move into `nuc.toml`.
@@ -55,12 +54,10 @@ fn lines(text: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-/// The labels of the list `nuc` carries for the release, the latest at or before it.
+/// The labels of the list `nuc` carries for the release, of the release it is read as, as
+/// `nuc gate` reads it.
 fn list_labels(release: Version) -> BTreeSet<&'static str> {
-    LISTS
-        .iter()
-        .filter(|list| list.release <= release)
-        .max_by_key(|list| list.release)
+    crate::gate::lists::list_for(release)
         .map(|list| list.entries.iter().map(|entry| entry.label).collect())
         .unwrap_or_default()
 }

@@ -13,9 +13,7 @@
 //! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
 //! `docs/check-lists` shares; the rule decides from them what its
 //! bash decides, as it counts the runner's calls.
-use super::{
-    EARLIEST, GATE_CI_STEP, GATE_STEP_KEYS, Input, Inputs, Rule, WITHOUT_SCRIPTS, read_lines,
-};
+use super::{EARLIEST, GATE_CI_STEP, GATE_STEP_KEYS, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::bash::{find, is_space};
 use crate::check_lists::{
@@ -77,9 +75,9 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
-    // Without the runner, a tree of a release whose list nuc carries is held to that list
+    // A tree held to a list nuc carries, by the release of that list, is held to it
     // (API-rules-read-list-without-scripts §3).
-    let list = inputs.held_to_list().then_some(WITHOUT_SCRIPTS);
+    let list = inputs.held;
     let (checks, all, text) = match (list, &lists.checks, inputs.contributing.as_deref()) {
         (Some(_), Some(checks), Some(text)) => (checks.as_slice(), &[][..], text),
         (Some(_), checks, _) => {
@@ -569,6 +567,7 @@ fn item(line: &[u8]) -> Option<(usize, &[u8])> {
 mod tests {
     use super::*;
     use crate::check_lists::CheckLists;
+    use crate::rules::WITHOUT_SCRIPTS;
 
     const CHECKS_YML: &str = "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n";
     const ALL: &str =
@@ -615,7 +614,7 @@ mod tests {
             workflows.sort();
             let inputs = Inputs {
                 release: self.release,
-                without_runner: self.all.is_none(),
+                held: crate::rules::held_of(self.release, self.all.is_some()),
                 contributing: self.contributing.clone(),
                 check_lists: CheckLists {
                     checks: self.checks.clone().map(String::into_bytes),
@@ -974,13 +973,13 @@ mod tests {
 
     /// On a tree of v0.15.0 without the runner, the workflows are held to the list `nuc` carries: a
     /// `nuc gate --ci` step runs it and nothing is `absent`, while a step of the runner is a script
-    /// run beside it, and a job without a `nuc gate --ci` step is `inline`. A tree of v0.14.5 or of
-    /// `unreleased` without the runner reports `absent` as before, and so does one of v0.15.0
-    /// without `checks.yml` or the guide.
+    /// run beside it, and a job without a `nuc gate --ci` step is `inline`. A tree of `unreleased`
+    /// without the runner is held to the newest list, as `nuc gate` runs it. A tree of v0.14.5
+    /// without the runner reports `absent` as before, and so does one of v0.15.0 without
+    /// `checks.yml` or the guide.
     /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
     #[test]
     fn without_the_runner_a_tree_of_v0_15_0_is_held_to_the_list_nuc_carries() {
-        assert_eq!(WITHOUT_SCRIPTS, crate::gate::lists::LISTS[0].release);
         let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
         let release = Some(WITHOUT_SCRIPTS);
         let mut tree = Tree::new();
@@ -1006,8 +1005,19 @@ mod tests {
         tree.release = Some(GATE_CI_STEP);
         tree.all = None;
         assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
+        tree.release = Some(WITHOUT_SCRIPTS);
+        let held = tree.messages();
+        assert!(!held.contains(&absent(CHECK_ALL)), "{held:?}");
         tree.release = None;
-        assert_eq!(tree.messages(), [absent(CHECK_ALL)]);
+        assert_eq!(tree.messages(), held);
+        let patch =
+            crate::config::Version(WITHOUT_SCRIPTS.0, WITHOUT_SCRIPTS.1, WITHOUT_SCRIPTS.2 + 1);
+        tree.release = Some(patch);
+        assert_eq!(
+            tree.messages(),
+            held,
+            "v{patch} is read as v{WITHOUT_SCRIPTS}"
+        );
         tree.release = Some(WITHOUT_SCRIPTS);
         tree.contributing = None;
         assert_eq!(tree.messages(), [absent(GUIDE)]);

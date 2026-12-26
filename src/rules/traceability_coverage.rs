@@ -400,10 +400,10 @@ mod tests {
         assert!((RULE.check)(&inputs).refusal.is_some());
     }
 
-    /// On a tree of v0.15.0 without the runner, an accepted `NUC-` ADR no marker cites counts as
-    /// cited where the set of `nuc` holds it and its file is the listed blob. It is uncited where
-    /// its blob differs, where the set does not hold it, on a tree with the runner, on a tree of
-    /// `unreleased`, and on a tree of v0.14.5, as before.
+    /// On a tree of v0.15.0 or of `unreleased` without the runner, an accepted `NUC-` ADR no marker
+    /// cites counts as cited where the set of `nuc` holds it and its file is the listed blob. It is
+    /// uncited where its blob differs, where the set does not hold it, on a tree with the runner,
+    /// and on a tree of v0.14.5, as before.
     /// Verifies: API-rules-read-list-without-scripts
     #[test]
     fn a_nuc_adr_the_tests_of_nuc_cite_counts_on_a_tree_held_to_the_list() {
@@ -425,11 +425,11 @@ mod tests {
                  or declare it not mechanically decidable in its Enforcement section"
             )
         };
-        let tree = |release, without_runner, listed: &str| {
+        let tree = |release, runner, listed: &str| {
             let mut inputs = inputs(SPEC, &[], "");
             inputs.adr = [adr(cited), adr(&other)].into_iter().collect();
             inputs.release = release;
-            inputs.without_runner = without_runner;
+            inputs.held = crate::rules::held_of(release, runner);
             inputs.base = crate::rules::docs_base_blobs::Base {
                 blobs: Ok(vec![
                     (format!("{cited}.md"), "b1".to_owned()),
@@ -439,11 +439,11 @@ mod tests {
             };
             messages(&inputs)
         };
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), true, "b1"), [uncited(&other)]);
+        assert_eq!(tree(Some(WITHOUT_SCRIPTS), false, "b1"), [uncited(&other)]);
+        assert_eq!(tree(None, false, "b1"), [uncited(&other)]);
         let both = [uncited(cited), uncited(&other)];
-        assert_eq!(tree(None, true, "b1"), both);
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), true, "b0"), both);
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), false, "b1"), both);
-        assert_eq!(tree(Some(crate::rules::GATE_CI_STEP), true, "b1"), both);
+        assert_eq!(tree(Some(WITHOUT_SCRIPTS), false, "b0"), both);
+        assert_eq!(tree(Some(WITHOUT_SCRIPTS), true, "b1"), both);
+        assert_eq!(tree(Some(crate::rules::GATE_CI_STEP), false, "b1"), both);
     }
 }

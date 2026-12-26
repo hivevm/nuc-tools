@@ -386,6 +386,64 @@ fn the_release_decides_which_list_a_run_takes() {
     assert!(!refusal.contains("update to a nuc"), "{refusal}");
 }
 
+/// The rules, the sensors, and `nuc upgrade` hold a tree to the list `nuc gate` runs on it, by
+/// one reading: wherever the gate takes a list `nuc` carries, `held_in` names that list, and
+/// wherever it reads the runner or decides nothing, none. A tree of `unreleased` without the
+/// runner is held to the newest list, and one of a release past it to the list of the release it
+/// is read as, which `list_for` names too.
+/// Verifies: API-rules-read-list-without-scripts, API-gate-runs-runner-lists
+#[test]
+fn the_gate_and_the_rules_read_a_tree_alike() {
+    let entries = entries();
+    let older = List {
+        release: Version(LATER.0, 0, 0),
+        entries: &entries[..1],
+    };
+    let list = List {
+        release: LATER,
+        entries: &entries,
+    };
+    let lists = [older, list];
+    for placed in [
+        Placed::At(older.release),
+        Placed::At(LATER),
+        Placed::At(after(LATER)),
+        Placed::At(newest_runner()),
+        Placed::At(after(newest_runner())),
+        Placed::Before(Version(0, 13, 2)),
+        Placed::Unreleased,
+        Placed::NoLine,
+        Placed::NoReadme,
+        Placed::Unreadable,
+        Placed::Unplaceable("v9x".to_owned()),
+    ] {
+        for runner in [false, true] {
+            let gate = match source(&TEMPLATE, &lists, &placed, runner.then_some(())) {
+                Ok(Source::Own(list)) => Some(list),
+                Ok(Source::Runner(())) | Err(_) => None,
+            };
+            let held = held_in(&TEMPLATE, &lists, &placed, runner);
+            assert_eq!(held, gate, "{placed:?}, runner {runner}");
+        }
+    }
+    assert_eq!(
+        held_in(&TEMPLATE, &lists, &Placed::Unreleased, false),
+        Some(list)
+    );
+    let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
+    let patch = Version(RELEASE.0, RELEASE.1, RELEASE.2 + 1);
+    for placed in [
+        Placed::Unreleased,
+        Placed::At(patch),
+        Placed::At(after(RELEASE)),
+    ] {
+        assert_eq!(held_to(&placed, false), carried, "{placed:?}");
+        assert_eq!(held_to(&placed, true), None, "{placed:?}");
+    }
+    assert_eq!(list_for(patch), carried);
+    assert_eq!(list_for(newest_runner()), None);
+}
+
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
 /// Verifies: API-gate-runs-runner-lists

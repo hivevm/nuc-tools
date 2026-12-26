@@ -37,13 +37,13 @@ pub const BLOB: &str = "blob";
 /// The script of the tree the bash runs for the start, whose blob `nuc` compares.
 pub const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 
-/// Whether the tree names a release whose list `nuc` carries, v0.15.0 or later: there no blob is
+/// Whether the tree as `placed`, `runner` where the runner lies in it, is held to a list `nuc`
+/// carries, as the rules read it, `unreleased` without the runner among them: there no blob is
 /// compared, and the sensor reports with `nuc`'s port of the binding ADRs sensor, whether or not
-/// the tree has [`BINDING_SCRIPT`] (API-sensors-ported-to-the-list). A tree of `unreleased` is
-/// compared as before, as the rules read it (API-rules-read-list-without-scripts).
-pub fn compares_no_blob(placed: &Placed) -> bool {
-    matches!(placed, Placed::At(release) | Placed::Before(release)
-        if *release >= crate::rules::WITHOUT_SCRIPTS)
+/// the tree has [`BINDING_SCRIPT`] (API-sensors-ported-to-the-list,
+/// API-rules-read-list-without-scripts).
+pub fn compares_no_blob(placed: &Placed, runner: bool) -> bool {
+    crate::gate::lists::held_to(placed, runner).is_some()
 }
 
 /// The path the bash names to the binding ADRs sensor, which no ADR names.
