@@ -45,8 +45,8 @@ A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the follo
 - it may run its declared checks in several gate jobs of its checks workflow, each a subset by
   label, as long as every declared check runs in one of them;
 - on another host without `.github/`, its gate passes without an ADR of its own;
-- `nuc branch claim` exits 2 only where another session was first, and a refusal exits with a code
-  of its own that the release notes name;
+- `nuc branch claim` exits 3 where another session was first, and keeps 2 for a refusal of its
+  own, as every command does; the release notes name the new code;
 - `nuc measure` prints the hand-off's form, `tokens <n> + <n> cached`, by default;
 - `nuc explain` says, for each sensor `nuc sense` ports, what it reads and what it reports;
 - the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
@@ -85,7 +85,7 @@ A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15
 - **What must stay:**
   - every `nuc.toml` that reads today, and every rule ID it may name;
   - every verdict on a tree of v0.16.0 or later that no ADR of this plan changes;
-  - the line `claim: … another session was first` with its exit 2.
+  - the line `claim: … another session was first`, whose exit becomes 3.
 
 A project on v0.16.0 or later moves by updating `nuc`. A project on v0.15.x stays on `nuc` 0.15.0
 until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the new exit code of
@@ -171,8 +171,8 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **Another host (#229, point 8).** A project without `.github/` gets a green gate and needs no ADR
   of its own. The ADR chooses between the forms point 8 asks: the rules report nothing on such a
   tree, or they read a CI file the project names.
-- **`nuc branch claim`** gets an exit code of its own for each refusal of its own. Exit 2 then means
-  only that another session was first, and the line of that exit stays as it reads.
+- **`nuc branch claim`** exits 3 where another session was first, and its refusals keep exit 2.
+  The line of the lost claim stays as it reads. The maintainer decided so on 2026-12-26.
 - **`nuc branch`** decides the tree's release before it reads `nuc.toml`.
 - **`nuc measure`** prints `tokens <n> + <n> cached` by default, or says which form the hand-off
   takes. The ADR chooses.

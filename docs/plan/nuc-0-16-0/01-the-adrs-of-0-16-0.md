@@ -30,8 +30,7 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
    clause 13 of API-gate-runs-runner-lists. It chooses between the rules reporting nothing there
    and the rules reading a CI file the project names.
 6. **The command line.** A successor of clauses 4, 7, and 8 of API-command-line-and-check-keys:
-   - `nuc branch claim` exits with a code of its own for each refusal of its own, and 2 only where
-     another session was first;
+   - `nuc branch claim` exits 3 where another session was first, and its refusals keep 2;
    - `nuc branch` decides the tree's release before it reads `nuc.toml`;
    - `nuc measure` prints the hand-off's form `tokens <n> + <n> cached` by default, or says which
      form the hand-off takes.
