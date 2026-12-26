@@ -1,6 +1,6 @@
 # API-citations-refuse-a-repeated-identifier: From template release v0.15.0, `traceability/citations` fails a `Verifies:` marker that names one identifier twice
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `traceability/citations` on a tree held to the list `nuc` carries, its reasons, and the cases of `tests/tables.cases` it moves

@@ -162,7 +162,13 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
 /// after it, and `grep -oE ID` takes the identifiers out of it. A separator may also be
 /// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it.
 fn cited(line: &[u8]) -> Vec<&[u8]> {
-    let mut ids = Vec::new();
+    marked(line).into_iter().flatten().collect()
+}
+
+/// The identifiers of each marker of one line, one list per marker, in their order, as [`cited`]
+/// reads them.
+fn marked(line: &[u8]) -> Vec<Vec<&[u8]>> {
+    let mut markers = Vec::new();
     let mut from = 0;
     while let Some(at) = bash::find(&line[from..], MARKER) {
         let start = from + at + MARKER.len();
@@ -171,15 +177,46 @@ fn cited(line: &[u8]) -> Vec<&[u8]> {
             from += at + 1;
             continue;
         };
-        ids.push(&line[i..i + length]);
+        let mut ids = vec![&line[i..i + length]];
         i += length;
         while let Some((gap, length)) = next_word(&line[i..]) {
             ids.push(&line[i + gap..i + gap + length]);
             i += gap + length;
         }
+        markers.push(ids);
         from = i;
     }
-    ids
+    markers
+}
+
+/// Each identifier one marker names more than once, at the marker's file and line, once per
+/// identifier, in the order of the files, their lines, and the identifiers' first places
+/// (API-citations-refuse-a-repeated-identifier).
+pub fn repeated(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
+    let mut found = Vec::new();
+    for (file, bytes) in markers {
+        for (i, line) in bash::awk_lines(bytes).into_iter().enumerate() {
+            for ids in marked(line) {
+                let mut seen: Vec<&[u8]> = Vec::new();
+                let mut twice: Vec<&[u8]> = Vec::new();
+                for id in ids {
+                    if seen.contains(&id) {
+                        if !twice.contains(&id) {
+                            twice.push(id);
+                        }
+                    } else {
+                        seen.push(id);
+                    }
+                }
+                found.extend(twice.into_iter().map(|id| Citation {
+                    file: file.clone(),
+                    line: i + 1,
+                    id: String::from_utf8_lossy(id).into_owned(),
+                }));
+            }
+        }
+    }
+    found
 }
 
 /// The separator and the identifier after it at the start of the bytes, by their lengths: a run of
