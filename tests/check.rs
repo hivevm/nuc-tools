@@ -859,8 +859,8 @@ fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
     assert!(
         first.starts_with(
             "scripts/check-x.sh:1: boundary/core: calls gh, the host's CLI — a core script \
-             needs no host; the call belongs in the host's subdirectory of \
-             scripts/host/ (NUC-"
+             needs no host; the call belongs in the adapter's directory, .github/scripts/ \
+             for GitHub (NUC-"
         ),
         "{first}"
     );
@@ -1284,10 +1284,13 @@ fn explain_gives_the_reason_of_check_tables() {
     assert_eq!(code(&output), Some(0));
     assert!(
         stdout(&output).starts_with(
-            "docs/check-tables: Every check <dir>/check-<name>.sh but check-all.sh whose text \
-             holds a rule key, '[<area>/<rule>:<reason>]', has a table \
-             <dir>/fixtures/check-<name>.txt or check-<name>-*.txt, and its self-test \
-             <dir>/test-check-<name>.sh names one on a line that is no comment."
+            "docs/check-tables: On a tree without the runner, as every template release from \
+             v0.15.0 ships it, the template has no check of its own with rule keys, so the rule \
+             holds nothing of the template's there, and only the checks a project writes itself. \
+             Every check <dir>/check-<name>.sh but check-all.sh whose text holds a rule key, \
+             '[<area>/<rule>:<reason>]', has a table <dir>/fixtures/check-<name>.txt or \
+             check-<name>-*.txt, and its self-test <dir>/test-check-<name>.sh names one on a line \
+             that is no comment."
         ),
         "{}",
         stdout(&output)
@@ -2392,6 +2395,15 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
         "{}",
         stderr(&output)
     );
+    // A record where the successor stands in place of the ADR on the checks: the finding cites
+    // the clause clause 9 moved to by the map of template release v0.16.0 (#229, point 7).
+    let new = cat_id("NUC", "checks-run-by-nuc");
+    fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
+    assert!(
+        stdout(&fixture.nuc(&["check"])).contains(&format!("not 100755 ({new} §6), so")),
+        "{}",
+        stdout(&fixture.nuc(&["check"]))
+    );
     fixture.git(&["update-index", "--chmod=+x", "--", "scripts/a.sh"]);
     assert_eq!(code(&fixture.nuc(&["check"])), Some(0));
 }
@@ -2944,6 +2956,25 @@ fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_fi
     off.write("a.sh", &long);
     let output = off.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// The shims of this `nuc`, under `.githooks/` with no blob list to pin them, hold every comment
+/// line to 100 columns: a project that turns `comments/width` on is green on them whether it pins
+/// them or not (#229, point 6).
+/// Verifies: API-rule-comments-width
+#[test]
+fn comments_width_reports_nothing_on_the_shims_unpinned() {
+    let fixture = only("comments-width-shims", "comments/width", README);
+    let shims = support::sources::root().join("shims");
+    for entry in std::fs::read_dir(&shims).expect("shims/ is listed") {
+        let path = entry.expect("an entry").path();
+        let name = path.file_name().and_then(|n| n.to_str()).expect("a name");
+        let text = std::fs::read_to_string(&path).expect("a shim is read");
+        fixture.write(&format!(".githooks/{name}"), &text);
+    }
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
 }
 
 /// Verifies: ARCH-rules-hooks-plans-with-findings

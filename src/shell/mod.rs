@@ -515,6 +515,10 @@ fn read_traceability(
     }
     if needs(Input::Sensors) {
         inputs.sensors = tree.read_sensors()?;
+        // The rule decides nothing from the record on a tree without a sensor, so it reads none.
+        if !inputs.sensors.sensors.is_empty() {
+            inputs.checks_adr = tree.read_checks_adr()?;
+        }
     }
     Ok(())
 }
@@ -605,6 +609,10 @@ fn read_by_git(
     }
     if needs(Input::IndexModes) {
         inputs.index_modes = read_index_modes(&tree.root)?;
+        // The rule cites the record only in a finding, so a tree without one reads none.
+        if inputs.index_modes.iter().any(rules::shell_mode::fails) {
+            inputs.checks_adr = tree.read_checks_adr()?;
+        }
     }
     if needs(Input::HookList) {
         inputs.hooks.list = tree.read_hook_list()?;

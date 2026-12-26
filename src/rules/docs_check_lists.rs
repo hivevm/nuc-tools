@@ -29,9 +29,11 @@ pub const RULE: Rule = Rule {
         "unreported",
         "unrun",
     ],
-    explain: "Up to the runner, scripts/check-all.sh ran every script under scripts/. From \
-              template release v0.15.0, which ships no runner, every tree is run by the list nuc \
-              carries, and the rule reports nothing.",
+    explain: "On a tree without the runner, as every template release from v0.15.0 ships it, \
+              the list nuc carries runs the checks, and the rule holds nothing there: it reports \
+              nothing. Up to the runner, scripts/check-all.sh ran every script under scripts/, \
+              and the rule held the runner to them. It stays known by its ID, so that each \
+              nuc.toml that names it still reads.",
     reads: &[],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

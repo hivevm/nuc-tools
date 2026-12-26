@@ -18,15 +18,15 @@ pub const RULE: Rule = Rule {
     // The successor is spelt in two parts: this repository's record lacks it, and
     // `docs/adr-refs` reads a whole identifier as a citation of the record.
     explain: concat!(
-        "Every scripts/sensor-<name>.sh has its self-test scripts/test-sensor-<name>.sh, and \
-         that self-test carries a 'Verifies:' marker citing the ADR that decides the checks, \
-         whichever else it cites: NUC-",
+        "Every sensor of a project's own has its self-test, and that self-test carries a \
+         'Verifies:' marker citing the ADR that decides the checks, whichever else it cites: NUC-",
         "checks-run-by-nuc where the tree's docs/adr/NUC-checks-are-bash.md reads superseded \
          by it, or is absent while that successor's file is in docs/adr/, and \
-         NUC-checks-are-bash otherwise (API-sensor-tests-cite-successor). A sensor reports what \
-         no check fails on, so nothing else notices it reporting wrong; its self-test is what \
-         does, and the citation ties it to the decision. A tree with a sensor and without the \
-         file of the ADR asked fails once. A sensor of a host's subdirectory, \
+         NUC-checks-are-bash otherwise (API-sensor-tests-cite-successor). A sensor is a script \
+         scripts/sensor-<name>.sh, and its self-test is scripts/test-sensor-<name>.sh. A sensor \
+         reports what no check fails on, so nothing else notices it reporting wrong; its \
+         self-test is what does, and the citation ties it to the decision. A tree with a sensor \
+         and without the file of the ADR asked fails once. A sensor of a host's subdirectory, \
          scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in the \
          same directory."
     ),
@@ -49,18 +49,25 @@ pub const CHECKS_ADR: &str = "NUC-checks-are-bash";
 pub const SUCCESSOR_ADR: &str = concat!("NUC-", "checks-run-by-nuc");
 
 /// What the shell reads of the sensors: each path git lists as tracked or new and not ignored that
-/// is a file and that [`is_sensor`] holds as a sensor, in git's order,
-/// with whether its [`self_test`] is a file; and, where there is a sensor, the bytes of
-/// [`CHECKS_ADR`] where it is a file of `docs/adr/`, and whether [`SUCCESSOR_ADR`] is one.
+/// is a file and that [`is_sensor`] holds as a sensor, in git's order, with whether its
+/// [`self_test`] is a file. The record it cites is [`Inputs::checks_adr`], read where there is a
+/// sensor.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sensors {
     pub sensors: Vec<(String, bool)>,
+}
+
+/// The ADR on the checks as a record holds it, which the shell reads for a rule whose findings
+/// cite it: the bytes of [`CHECKS_ADR`] where it is a file of `docs/adr/`, and whether
+/// [`SUCCESSOR_ADR`] is one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChecksAdr {
     pub checks_adr: Option<Vec<u8>>,
     pub successor_adr: bool,
 }
 
-impl Sensors {
-    /// The ADR the self-test of a sensor cites, and whether it is a file of `docs/adr/`:
+impl ChecksAdr {
+    /// The ADR on the checks in force, and whether it is a file of `docs/adr/`:
     /// [`SUCCESSOR_ADR`] where the status of [`CHECKS_ADR`] reads superseded by it, or where
     /// [`CHECKS_ADR`] is absent and [`SUCCESSOR_ADR`] a file; [`CHECKS_ADR`] otherwise
     /// (API-sensor-tests-cite-successor §2).
@@ -76,6 +83,29 @@ impl Sensors {
         } else {
             (CHECKS_ADR, self.checks_adr.is_some())
         }
+    }
+
+    /// The citation of clause `clause` of [`CHECKS_ADR`] by the ADR in force: the clause itself
+    /// where that is [`CHECKS_ADR`], else the clause of [`SUCCESSOR_ADR`] the map of template
+    /// release v0.16.0 moves it to, §1, §2, and §9 to §6, §3, §5, and §6 to §3, §4 to §4, and §7
+    /// to §5; none for §8, which has no successor.
+    pub fn cite(&self, clause: u8) -> Option<String> {
+        match self.asked().0 {
+            CHECKS_ADR => Some(format!("{CHECKS_ADR} §{clause}")),
+            _ => successor_clause(clause).map(|moved| format!("{SUCCESSOR_ADR} §{moved}")),
+        }
+    }
+}
+
+/// The clause of [`SUCCESSOR_ADR`] that clause `clause` of [`CHECKS_ADR`] moved to, by the map of
+/// template release v0.16.0; none for §8 and for a clause the ADR does not have.
+pub fn successor_clause(clause: u8) -> Option<u8> {
+    match clause {
+        1 | 2 | 9 => Some(6),
+        3 | 5 | 6 => Some(3),
+        4 => Some(4),
+        7 => Some(5),
+        _ => None,
     }
 }
 
@@ -104,7 +134,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     {
         return Vec::new();
     }
-    let (asked, present) = inputs.sensors.asked();
+    let (asked, present) = inputs.checks_adr.asked();
     if !present {
         return vec![finding(
             "adr",
@@ -162,6 +192,8 @@ mod tests {
         Inputs {
             sensors: Sensors {
                 sensors: sensors.iter().map(|&(p, t)| (p.to_owned(), t)).collect(),
+            },
+            checks_adr: ChecksAdr {
                 checks_adr: checks.map(|text| format!("# {CHECKS_ADR}: T\n\n{text}").into_bytes()),
                 successor_adr: successor,
             },
@@ -367,11 +399,40 @@ mod tests {
                  cites {CHECKS_ADR}"
             )
         );
-        found.sensors.checks_adr = None;
+        found.checks_adr.checks_adr = None;
         assert_eq!(
             reasons(&found),
             [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
         );
+    }
+
+    /// Each clause of the ADR on the checks is cited as it stands while that ADR is in force,
+    /// and by the clause of its successor the map of v0.16.0 moves it to where the successor
+    /// stands in its place; §8 has none there.
+    #[test]
+    fn a_clause_of_the_adr_on_the_checks_is_cited_by_the_map() {
+        let old = ChecksAdr::default();
+        let new = ChecksAdr {
+            checks_adr: None,
+            successor_adr: true,
+        };
+        for (clause, moved) in [
+            (1, Some(6)),
+            (2, Some(6)),
+            (3, Some(3)),
+            (4, Some(4)),
+            (5, Some(3)),
+            (6, Some(3)),
+            (7, Some(5)),
+            (8, None),
+            (9, Some(6)),
+        ] {
+            assert_eq!(old.cite(clause), Some(format!("{CHECKS_ADR} §{clause}")));
+            assert_eq!(
+                new.cite(clause),
+                moved.map(|m| format!("{SUCCESSOR_ADR} §{m}"))
+            );
+        }
     }
 
     // A self-test cites the ADR on the checks by a marker that joins it by `and`.

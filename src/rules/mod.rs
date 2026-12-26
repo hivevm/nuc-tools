@@ -100,6 +100,10 @@ pub struct Inputs {
     pub markers: std::collections::BTreeMap<String, Vec<u8>>,
     /// The sensors and their self-tests, as `traceability/sensor-tests` reads them.
     pub sensors: traceability_sensor_tests::Sensors,
+    /// The ADR on the checks and its successor, as the record holds them, read for a rule whose
+    /// findings cite the ADR in force: where `traceability/sensor-tests` finds a sensor, or
+    /// `shell/mode` a script it fails; none read otherwise.
+    pub checks_adr: traceability_sensor_tests::ChecksAdr,
     /// `README.md` at the merge base of `HEAD` with `origin/main`, else with `main`, empty where
     /// that commit has none; none where neither has a merge base with `HEAD`.
     pub release_base: Option<Vec<u8>>,

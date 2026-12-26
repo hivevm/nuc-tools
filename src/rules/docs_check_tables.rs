@@ -12,7 +12,10 @@ pub const RULE_ID: &str = "docs/check-tables";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["absent", "untested", "unread"],
-    explain: "Every check <dir>/check-<name>.sh but check-all.sh whose text holds a rule key, \
+    explain: "On a tree without the runner, as every template release from v0.15.0 ships it, \
+              the template has no check of its own with rule keys, so the rule holds nothing of \
+              the template's there, and only the checks a project writes itself. Every check \
+              <dir>/check-<name>.sh but check-all.sh whose text holds a rule key, \
               '[<area>/<rule>:<reason>]', has a table <dir>/fixtures/check-<name>.txt or \
               check-<name>-*.txt, and its self-test <dir>/test-check-<name>.sh names one on a \
               line that is no comment. A port of the checks is then held to the same cases. The \

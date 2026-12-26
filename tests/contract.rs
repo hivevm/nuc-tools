@@ -394,6 +394,48 @@ fn every_rule_keeps_its_id_and_is_explained() {
     }
 }
 
+/// Every text `nuc explain` gives, by its rule ID.
+fn explained() -> Vec<(&'static str, &'static str)> {
+    nuc::rules::ALL
+        .iter()
+        .map(|rule| (rule.id, rule.explain))
+        .chain(nuc::hook::ALL.iter().map(|rule| (rule.id, rule.explain)))
+        .chain(nuc::upgrade::ALL.iter().map(|rule| (rule.id, rule.explain)))
+        .chain([(nuc::gate::FIXUPS, nuc::gate::FIXUPS_EXPLAIN)])
+        .collect()
+}
+
+/// No `nuc explain` text leads with a path of `scripts/`, which no template release from v0.15.0
+/// ships: its first sentence names what holds on a tree without the runner (#229, point 7). A
+/// text that cites NUC-checks-are-bash names its successor beside it, with when each applies, and
+/// no shim cites the old ADR at all (#229, points 3 and 7).
+/// Verifies: G-6
+#[test]
+fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
+    let old = "NUC-checks-are-bash";
+    let new = support::cat_id("NUC", "checks-run-by-nuc");
+    for (id, text) in explained() {
+        let first = text.split(". ").next().unwrap_or(text);
+        let words = first.split(|c: char| c.is_whitespace() || "(,:'\"".contains(c));
+        assert!(
+            !words
+                .into_iter()
+                .any(|word| word.starts_with("scripts/") || word.starts_with("<dir>/")),
+            "nuc explain {id} leads with a path of scripts/: {first}"
+        );
+        assert!(
+            !text.contains(old) || text.contains(&new),
+            "nuc explain {id} cites {old} without its successor: {text}"
+        );
+    }
+    let dir = support::sources::root().join("shims");
+    for entry in std::fs::read_dir(&dir).expect("shims/ is listed") {
+        let path = entry.expect("an entry").path();
+        let text = std::fs::read_to_string(&path).expect("a shim is read");
+        assert!(!text.contains(old), "{} cites {old}", path.display());
+    }
+}
+
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 

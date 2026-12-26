@@ -551,13 +551,11 @@ impl Tree {
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
     /// tracked or new and not ignored that is a sensor, a host's among them, and is a file,
-    /// as `-f` finds it, with whether its self-test is a file; and, where there is a sensor, the
-    /// bytes of NUC-checks-are-bash where `docs/adr/` holds it as a file, and whether it holds its
-    /// successor as one, each through the guard. A sensor's path that is no UTF-8 and a file is
-    /// not decided, since a finding could not name it.
+    /// as `-f` finds it, with whether its self-test is a file. A sensor's path that is no UTF-8
+    /// and a file is not decided, since a finding could not name it.
     pub(super) fn read_sensors(&self) -> Result<rules::traceability_sensor_tests::Sensors, String> {
         use crate::host::self_test;
-        use rules::traceability_sensor_tests::{CHECKS_ADR, SUCCESSOR_ADR, Sensors, is_sensor};
+        use rules::traceability_sensor_tests::{Sensors, is_sensor};
         let mut sensors = Vec::new();
         for raw in self.listed(Listing::Nul, Files::TrackedAndNew)? {
             // A byte that is no UTF-8 reads as U+FFFD, which is neither a `/` nor part of the
@@ -576,10 +574,16 @@ impl Tree {
             let tested = self.root.join(self_test(path)).is_file();
             sensors.push((path.to_owned(), tested));
         }
-        // The rule decides nothing from the record on a tree without a sensor, so it reads none.
-        if sensors.is_empty() {
-            return Ok(Sensors::default());
-        }
+        Ok(Sensors { sensors })
+    }
+
+    /// The ADR on the checks as the record holds it: the bytes of NUC-checks-are-bash where
+    /// `docs/adr/` holds it as a file, and whether it holds its successor as one, each through the
+    /// guard.
+    pub(super) fn read_checks_adr(
+        &self,
+    ) -> Result<rules::traceability_sensor_tests::ChecksAdr, String> {
+        use rules::traceability_sensor_tests::{CHECKS_ADR, ChecksAdr, SUCCESSOR_ADR};
         let adr = |id: &str| self.root.join(format!("docs/adr/{id}.md"));
         let checks = adr(CHECKS_ADR);
         let checks_adr = if self.is_file_inside(&checks)? {
@@ -587,8 +591,7 @@ impl Tree {
         } else {
             None
         };
-        Ok(Sensors {
-            sensors,
+        Ok(ChecksAdr {
             checks_adr,
             successor_adr: self.is_file_inside(&adr(SUCCESSOR_ADR))?,
         })

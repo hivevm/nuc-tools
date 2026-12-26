@@ -85,10 +85,10 @@ pub const NOTES: Rule = Rule {
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
-    explain: "nuc 0.14.0 takes a project across the cut, the release without \
-              scripts/check-all.sh, and lists the run lines of its runner it cannot move into \
-              nuc.toml; this nuc takes up no release before v0.15.0, so it reports nothing under \
-              this rule (API-upgrade-from-v0-15-0).",
+    explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
+              rule (API-upgrade-from-v0-15-0). nuc 0.14.0 takes a project across the cut, the \
+              release without scripts/check-all.sh, and lists the run lines of its runner it \
+              cannot move into nuc.toml.",
 };
 
 /// Every rule of `nuc upgrade`.
