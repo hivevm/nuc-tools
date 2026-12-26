@@ -21,7 +21,7 @@ reports as its bash does. The branch deletes the backlog entry tests-kept-misses
 ## Read first
 
 - Touches: `src/sense/tests_kept.rs`, `docs/backlog/tests-kept-misses-forms-of-ignore.md`
-- The ADR of ticket 01 for #219, API-sensors-ported-to-the-list, API-sensors-ported-by-git
+- API-tests-kept-reads-every-ignore, API-sensors-ported-to-the-list, API-sensors-ported-by-git
 - The seam: the sensor's tests and the parity rows the ADR names
 
 ## Blocked by

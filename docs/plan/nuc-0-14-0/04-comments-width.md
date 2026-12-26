@@ -15,8 +15,8 @@ A rule `comments/width` (#225). It fails a comment line of code longer than the 
   code on its line;
 - the measure: columns are characters.
 
-`nuc explain comments/width` gives the reason. The rule takes effect where its ADR says: the list
-for v0.15.0, or a name in `rules`.
+`nuc explain comments/width` gives the reason. The rule is off until `nuc.toml` names it in
+`rules`. The list of v0.15.0 gains the entry `Comment line width`, skipped where the rule is off.
 
 ## Acceptance criteria
 
@@ -37,7 +37,7 @@ for v0.15.0, or a name in `rules`.
 
 - Touches: `src/rules/` (a new module beside `docs_prose_width.rs`), `src/rules/mod.rs`,
   `src/catalogue.rs`, `src/gate/lists.rs` if the list holds it, `tests/contract.rule-ids`
-- The ADR of ticket 01 for #225; `scripts/check-comment-width.sh`, the reference of this repository
+- API-rule-comments-width; `scripts/check-comment-width.sh`, the reference of this repository
 - The golden path: `docs/prose-width`, its exemptions of words that cannot break
 - The seam: the rule's unit tests, and `tests/contract.rs`
 

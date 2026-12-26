@@ -18,13 +18,13 @@ name an identifier once pass. A tree of a release with bash decides as its bash 
 - [ ] Given the same repeated marker on a tree of v0.14.5, when `nuc check` runs, then it decides
       as the bash of v0.14.5 does (a pin).
 - [ ] Given the case in `tests/tables.cases`, when `tests/tables.rs` runs, then the row carries
-      "decided by <ADR>" with the ADR of ticket 01.
+      "decided by" with its ADR.
 - [ ] Given the issue #224, when the branch is merged, then it is closed with a comment.
 
 ## Read first
 
 - Touches: `src/rules/traceability_citations.rs`, `src/traceability.rs`, `tests/tables.cases`
-- The ADR of ticket 01 for #224, and DEV-checks-change-here-after-bash
+- API-citations-refuse-a-repeated-identifier, and DEV-checks-change-here-after-bash
 - The golden path: `traceability/coverage`, `held_to_list()` of the rules' inputs
 - The seam: the rule's unit tests and the copied tables
 

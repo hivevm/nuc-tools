@@ -115,8 +115,8 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
   - the lines that pass: a line that cannot break, the `# Inputs:` line of a self-test, and a
     comment that follows code on its line;
   - the measure: columns are characters.
-  - Its width is the width of `docs/prose-width`. Whether the carried list holds it, or a project
-    names it in `rules`, its ADR decides.
+  - Its width is the width of `docs/prose-width`. It is off until a project names it in `rules`, and
+    the list of v0.15.0 gains an entry of its own for it.
 - **`tests-kept`.** It reports `#[ignore = "<reason>"]` and an `ignore` inside `cfg_attr`, beside
   the bare form.
 - **The keys of a `[[check]]` table.** The three keys are optional, and each stands in the
@@ -124,8 +124,8 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
   - `files` is an array of strings, read as git pathspecs, magic such as `:!` included. `nuc gate`
     lists the files with git, tracked and untracked, ignored files left out. It appends them to
     `run` in git's order, with no shell. An empty expansion runs the check without them.
-  - `sensor = true` shows the check as a sensor. What it exits does not fail the gate, as a sensor
-    of the runner did not.
+  - `sensor = true` shows the check as a sensor, as the runner showed one. Its exit still decides,
+    as under the runner (Q-1).
   - `alone = true` starts the check only after every other check has ended, and starts nothing
     beside it. Two such checks run one after the other, in the order of the file.
 - **`not_gates`.** On a tree held to the list, `github/check-lists` reads each script that a
@@ -178,6 +178,8 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
 
 Ticket 01 proposes these and stops for the human:
 
+- a successor of SEC-gate-judges-in-ci, which lets `nuc gate` expand `files` by git and holds a
+  check with `files` to the step `nuc gate --ci`;
 - a successor of API-command-line-and-exits, which adds `files`, `sensor`, and `alone` to the
   `[[check]]` table and carries every other clause word for word;
 - an ADR for `comments/width`;

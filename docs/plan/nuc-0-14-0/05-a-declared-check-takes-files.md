@@ -29,7 +29,7 @@ a-declared-check-takes-no-glob.
 
 - Touches: `src/config.rs`, `src/gate.rs`, `src/rules/checks_declared.rs`, `tests/check.rs`,
   `tests/contract.rs`, `docs/backlog/a-declared-check-takes-no-glob.md`
-- The successor of API-command-line-and-exits from ticket 01, SEC-gate-judges-in-ci §8,
+- API-command-line-and-check-keys clause 9, SEC-gate-executes-declared-checks (clauses 8 and 9),
   API-toml-refusals-keyed
 - The golden path: the reading of `run` in the config module; how the gate lists files by git
 - The seam: `tests/check.rs` (gate_job), the refusals in `tests/contract.rs`

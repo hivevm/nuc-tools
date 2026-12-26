@@ -4,8 +4,8 @@
 
 Two optional keys of a `[[check]]` table:
 
-- `sensor = true`: `nuc gate` shows the check as a sensor, as the runner showed a sensor. What it
-  exits does not fail the gate. A sensor that cannot run is reported, as its successor ADR decides.
+- `sensor = true`: `nuc gate` shows the check as a sensor, as the runner showed a sensor. Its exit
+  decides as any other check's does, as under the runner.
 - `alone = true` (#221): `nuc gate` starts the check only after every other check has ended, and
   starts nothing beside it. Two such checks run one after the other, in the order of the file.
   `--only` and the hooks keep it alone too.
@@ -15,8 +15,9 @@ backlog entry the-gate-shows-a-declared-check-never-as-a-sensor.
 
 ## Acceptance criteria
 
-- [ ] Given a table with `sensor = true` whose program exits 1, when `nuc gate` runs, then the
-      gate shows it as a sensor and exits 0 when the rest passes.
+- [ ] Given a table with `sensor = true` whose program exits 0 with three lines, when `nuc gate`
+      runs, then it shows `sensor: <label> — <first line> (+2 lines; --verbose shows them)`.
+- [ ] Given the same table whose program exits 1, when the gate runs, then the gate fails.
 - [ ] Given three checks, one with `alone = true`, each recording its start and end, when the
       gate runs, then no other check's interval overlaps the alone check's.
 - [ ] Given two alone checks, when the gate runs, then they run one after the other, in the order
@@ -32,7 +33,7 @@ backlog entry the-gate-shows-a-declared-check-never-as-a-sensor.
 - Touches: `src/config.rs`, `src/gate.rs`, `src/runner/` if the display lives there,
   `tests/check.rs`, `tests/contract.rs`,
   `docs/backlog/the-gate-shows-a-declared-check-never-as-a-sensor.md`
-- The successor of API-command-line-and-exits from ticket 01, API-gate-runs-runner-lists
+- API-command-line-and-check-keys clause 9, API-gate-runs-runner-lists
 - The golden path: ticket 05's reading of an optional key; the runner's display of a sensor
 - The seam: `tests/check.rs`, the gate module's tests
 
