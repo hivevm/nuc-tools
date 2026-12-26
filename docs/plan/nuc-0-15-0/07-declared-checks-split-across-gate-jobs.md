@@ -36,4 +36,5 @@ The ticket proposes its ADR through `propose-adr` first, and builds only after t
 
 with the human: its ADR is the human's to accept, and the session stops after the proposal until
 the human says "<ID> ist angenommen". After it, as the other tickets: worked on feat/nuc-0-15-0,
-pushes with the human's approval, the stop two red runs of the gate on one cause.
+pushes free under the standing approval of 2026-12-26, the stop two red runs of the gate on one
+cause.

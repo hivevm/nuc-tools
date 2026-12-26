@@ -28,5 +28,5 @@
 ## Mode
 
 with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
-on feat/nuc-0-15-0; a push there and its draft pull request need the human's approval, and the
-merge is the human's. The stop: two red runs of the gate on one cause.
+on feat/nuc-0-15-0. The pushes there and its draft pull request are free under the standing
+approval of 2026-12-26; the merge is the human's. The stop: two red runs of the gate on one cause.
