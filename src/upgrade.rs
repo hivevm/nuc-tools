@@ -1595,6 +1595,18 @@ mod tests {
             [Some(old_pin.as_bytes()), Some(new_pin.as_bytes())],
         );
         assert_eq!(plan, before);
+        let mut plan = Plan {
+            changes: [(".githooks/pre-push".to_owned(), Change::Delete)].into(),
+            judgments: vec![blobs.clone()],
+        };
+        pinned_hooks_judged(&mut plan, [None, Some(new_pin.as_bytes())]);
+        assert!(
+            plan.judgments[0]
+                .message
+                .ends_with("; the plan deletes the hooks it pins (.githooks/pre-push), so take up their lines too, or hooks/pin fails"),
+            "{}",
+            plan.judgments[0].message
+        );
         // No hook it pins written or deleted: the message stays.
         let mut plan = Plan {
             changes: [("scripts/a.sh".to_owned(), Change::Delete)].into(),
