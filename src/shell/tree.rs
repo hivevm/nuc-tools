@@ -551,12 +551,12 @@ impl Tree {
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
     /// tracked or new and not ignored that is a sensor, a host's among them, and is a file,
-    /// as `-f` finds it, with whether its self-test is a file; and whether `docs/adr/` holds the
-    /// ADR that decides the checks. A sensor's path that is no UTF-8 and a file is not decided,
-    /// since a finding could not name it.
+    /// as `-f` finds it, with whether its self-test is a file; the bytes of NUC-checks-are-bash
+    /// where `docs/adr/` holds it, and whether it holds its successor. A sensor's path that is no
+    /// UTF-8 and a file is not decided, since a finding could not name it.
     pub(super) fn read_sensors(&self) -> Result<rules::traceability_sensor_tests::Sensors, String> {
         use crate::host::self_test;
-        use rules::traceability_sensor_tests::{CHECKS_ADR, Sensors, is_sensor};
+        use rules::traceability_sensor_tests::{CHECKS_ADR, SUCCESSOR_ADR, Sensors, is_sensor};
         let mut sensors = Vec::new();
         for raw in self.listed(Listing::Nul, Files::TrackedAndNew)? {
             // A byte that is no UTF-8 reads as U+FFFD, which is neither a `/` nor part of the
@@ -575,13 +575,15 @@ impl Tree {
             let tested = self.root.join(self_test(path)).is_file();
             sensors.push((path.to_owned(), tested));
         }
-        let checks_adr = self
-            .root
-            .join(format!("docs/adr/{CHECKS_ADR}.md"))
-            .is_file();
+        let adr = |id: &str| self.root.join(format!("docs/adr/{id}.md"));
+        let checks_adr = match adr(CHECKS_ADR) {
+            path if path.is_file() => self.read_bytes(&path)?,
+            _ => None,
+        };
         Ok(Sensors {
             sensors,
             checks_adr,
+            successor_adr: adr(SUCCESSOR_ADR).is_file(),
         })
     }
 

@@ -3176,6 +3176,84 @@ fn and_joins_the_identifiers_of_a_marker() {
     }
 }
 
+/// The self-test of a sensor cites the ADR that decides the checks in the tree's own record: the
+/// successor where NUC-checks-are-bash reads superseded by it or is absent beside it, and
+/// NUC-checks-are-bash where it is in force, as before. The rules on citations agree.
+/// Verifies: API-sensor-tests-cite-successor
+#[test]
+fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\", \
+                  \"traceability/citations\", \"docs/adr-refs\"]\n";
+    let (old, new) = ("NUC-checks-are-bash", cat_id("NUC", "checks-run-by-nuc"));
+    let adr = |id: &str, status: &str| format!("# {id}: x\n\n- **Status:** {status}\n");
+    let superseded = adr(old, &format!("⚪ superseded by [{new}]({new}.md)"));
+    let accepted_new = adr(&new, "🟢 accepted");
+    let accepted_old = adr(old, "🟢 accepted");
+    let uncited = |id: &str| {
+        vec![format!(
+            "scripts/test-sensor-x.sh: traceability/sensor-tests: does not cite {id} — the \
+             self-test of a sensor cites the ADR that decides the checks \
+             [traceability/sensor-tests:uncited]"
+        )]
+    };
+    // The release, the record, the ADR the self-test cites, and the lines `nuc check` gives.
+    type Case<'a> = (&'a str, Vec<(String, &'a str)>, &'a str, Vec<String>);
+    let cases: Vec<Case> = vec![
+        (
+            "v0.16.0",
+            vec![(old.to_owned(), &superseded), (new.clone(), &accepted_new)],
+            &new,
+            vec![],
+        ),
+        ("v0.17.0", vec![(new.clone(), &accepted_new)], &new, vec![]),
+        ("v0.17.0", vec![(new.clone(), &accepted_new)], old, {
+            let mut lines = vec![
+                format!(
+                    "scripts/test-sensor-x.sh:1: docs/adr-refs: reference '{old}' matches no \
+                     ADR file in docs/adr/ [docs/adr-refs:unmatched]"
+                ),
+                format!(
+                    "scripts/test-sensor-x.sh:1: traceability/citations: cites '{old}', which \
+                     does not exist in docs/adr/ [traceability/citations:missing]"
+                ),
+            ];
+            lines.extend(uncited(&new));
+            lines
+        }),
+        (
+            "v0.15.0",
+            vec![(old.to_owned(), &accepted_old)],
+            old,
+            vec![],
+        ),
+        (
+            "v0.15.0",
+            vec![
+                (old.to_owned(), &accepted_old),
+                (new.clone(), &accepted_new),
+            ],
+            &new,
+            uncited(old),
+        ),
+    ];
+    for (i, (release, record, cited, want)) in cases.into_iter().enumerate() {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project(&format!("sensor-cites-{i}"), config, &readme);
+        let mut index = String::from("# ADRs\n\n");
+        for (id, text) in &record {
+            fixture.write(&format!("docs/adr/{id}.md"), text);
+            index.push_str(&format!("- [{id}]({id}.md)\n"));
+        }
+        fixture
+            .write("docs/adr/README.md", &index)
+            .write("scripts/sensor-x.sh", "#!/usr/bin/env bash\n")
+            .write("scripts/test-sensor-x.sh", &mark(cited));
+        let output = fixture.nuc(&["check"]);
+        let lines: Vec<String> = stdout(&output).lines().map(str::to_owned).collect();
+        assert_eq!(lines, want, "{i} {release} {cited}: {}", stderr(&output));
+    }
+}
+
 /// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
 /// subdirectory is no sensor.
 /// Verifies: NUC-checks-are-bash, API-releases-from-v0-15-0, API-toml-rules-and-hooks
