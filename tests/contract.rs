@@ -4642,6 +4642,84 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.16.0\n");
 }
 
+/// Verifies: API-upgrade-from-v0-15-0
+#[test]
+fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.15.0 — this release.\n";
+    let gone = "docs/plan/v0-16-0-checks-run-by-nuc/spec.md";
+    let template = template(&[
+        (
+            "v0.15.0",
+            &[
+                ("README.md", Some(readme)),
+                ("AGENTS.md", Some("# Agents\n")),
+                (gone, Some("# The plan of v0.16.0\n")),
+                ("docs/backlog/changed.md", Some("a finding\n")),
+            ],
+        ),
+        (
+            "v0.16.0",
+            &[
+                ("docs/adr/API-new.md", Some("# API-new\n")),
+                ("docs/plan/next/spec.md", Some("# The next plan\n")),
+                ("docs/backlog/new.md", Some("a new finding\n")),
+                ("docs/backlog/changed.md", Some("a finding, changed\n")),
+                (gone, None),
+            ],
+        ),
+    ]);
+    let project = support::Fixture::project(
+        "upgrade-own-work",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.15.0\n",
+    );
+    project
+        .write("AGENTS.md", "# Agents\n")
+        .write(gone, "# The plan of v0.16.0\n")
+        .write("docs/backlog/changed.md", "a finding\n")
+        .commit("Take up v0.15.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.15.0");
+    fetch_release(&project, &template, "v0.16.0");
+    let output = project.nuc(&["upgrade", "v0.16.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let keys: Vec<String> = stdout(&output)
+        .lines()
+        .map(|line| {
+            let (file, rest) = line.split_once(": ").expect("a finding");
+            let key = rest
+                .rsplit_once(" [")
+                .expect("a key")
+                .1
+                .trim_end_matches(']');
+            format!("{file} {key}")
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "docs/backlog/changed.md upgrade/file:template",
+            "docs/backlog/new.md upgrade/file:template",
+            "docs/plan/next/spec.md upgrade/file:template",
+            "docs/plan/v0-16-0-checks-run-by-nuc/spec.md upgrade/file:template",
+        ]
+    );
+    // The ADR is written; nothing of the plan or the backlog is written or deleted.
+    assert_eq!(read(&project, "docs/adr/API-new.md"), "# API-new\n");
+    assert!(!project.root().join("docs/plan/next").exists());
+    assert!(!project.root().join("docs/backlog/new.md").exists());
+    assert_eq!(read(&project, gone), "# The plan of v0.16.0\n");
+    assert_eq!(read(&project, "docs/backlog/changed.md"), "a finding\n");
+    let status = stdout(&project.git(&["status", "--porcelain"]));
+    assert_eq!(status, " M README.md\n?? docs/adr/\n", "{status}");
+    assert!(
+        stderr(&output).contains("2 written, 0 deleted, 4 listed"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The setup of a case of a refusal: the project and the template.
 type Setup = fn(&Fixture, &Fixture);
 

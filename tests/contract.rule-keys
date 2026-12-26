@@ -314,6 +314,7 @@ upgrade/file:deleted
 upgrade/file:kept
 upgrade/file:link
 upgrade/file:mode
+upgrade/file:template
 upgrade/notes:skipped
 upgrade/run:changed
 upgrade/run:floor

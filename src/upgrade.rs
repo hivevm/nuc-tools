@@ -21,6 +21,10 @@ pub struct Rule {
     pub explain: &'static str,
 }
 
+/// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
+/// adds, changes, or deletes; `nuc upgrade` never writes or deletes it.
+pub const TEMPLATE: &str = "template";
+
 /// A path the plan would write or delete that a tree holds otherwise than as a file.
 pub const LINK: &str = "link";
 
@@ -43,10 +47,12 @@ pub const KEPT: &str = "kept";
 /// The judgments on a path of the tree.
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
-    reasons: &[ADDED, BOTH, DELETED, KEPT, LINK, MODE],
+    reasons: &[TEMPLATE, ADDED, BOTH, DELETED, KEPT, LINK, MODE],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
-              its release had it, and writes regular files only; it lists each other path for the \
-              maintainer to take up by hand, and leaves its bytes as they are \
+              its release had it, and writes regular files only; it never writes or deletes a \
+              path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
+              lists each such path the release adds, changes, or deletes; it lists each other path \
+              for the maintainer to take up by hand, and leaves its bytes as they are \
               (API-upgrade-from-v0-15-0).",
 };
 
@@ -278,6 +284,36 @@ pub fn is_base(path: &str) -> bool {
             .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
 }
 
+/// Whether the path is the template's own work, its plan or its backlog, which a take-up never
+/// writes or deletes (API-upgrade-from-v0-15-0).
+pub fn is_template_work(path: &str) -> bool {
+    path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
+}
+
+/// The judgment `template` on a path of the template's own work that the release adds, changes,
+/// or deletes, between the releases `from` and `to`.
+fn template_work(
+    path: &str,
+    was: Option<&Entry>,
+    now: Option<&Entry>,
+    (from, to): (&str, &str),
+) -> Finding {
+    let diff = format!("git diff refs/template/{from} refs/template/{to} -- {path}");
+    let (what, how) = match (was, now) {
+        (None, _) => ("adds", format!("git show refs/template/{to}:{path}")),
+        (_, None) => ("deletes", diff),
+        _ => ("changes", diff),
+    };
+    judgment(
+        path,
+        TEMPLATE,
+        format!(
+            "{to} {what} it, the template's own plan or backlog, which nuc upgrade never writes \
+             or deletes; take it up by hand if the project wants it: {how}"
+        ),
+    )
+}
+
 /// A judgment of `upgrade/file` at the path.
 fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
     Finding {
@@ -290,14 +326,15 @@ fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
 }
 
 /// The take-up from `old` to `new` of the project at `head`, the releases named for the messages.
-/// The base takes the new release's entry, whatever the project holds, and a base path the new
-/// release lacks is deleted. Every other path takes the new release's entry, or is deleted, where
-/// the project's entry equals the old release's, a missing one equal to a missing one; where the
-/// template left it, or the project holds the new release's entry already, nothing; and any other
-/// case is a judgment. A path the plan would write or delete is a judgment instead where one of
-/// the trees holds a link or a submodule there. Where the working tree carries no executable bit,
-/// as `carries_mode` says, a file whose bit the plan changes is written, and its mode is a
-/// judgment.
+/// A path of the template's own work is never written or deleted, and is a judgment where the two
+/// releases differ, before any other rule and the links. The base takes the new release's entry,
+/// whatever the project holds, and a base path the new release lacks is deleted. Every other path
+/// takes the new release's entry, or is deleted, where the project's entry equals the old
+/// release's, a missing one equal to a missing one; where the template left it, or the project
+/// holds the new release's entry already, nothing; and any other case is a judgment. A path the
+/// plan would write or delete is a judgment instead where one of the trees holds a link or a
+/// submodule there. Where the working tree carries no executable bit, as `carries_mode` says, a
+/// file whose bit the plan changes is written, and its mode is a judgment.
 pub fn plan(
     old: &Tree,
     new: &Tree,
@@ -310,6 +347,13 @@ pub fn plan(
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
+        if is_template_work(path) {
+            if now != was {
+                plan.judgments
+                    .push(template_work(path, was, now, (&from, &to)));
+            }
+            continue;
+        }
         if now == have || (now == was && !is_base(path)) {
             continue;
         }
@@ -1127,6 +1171,65 @@ mod tests {
             plan.judgments[0]
                 .message
                 .contains("git diff refs/template/v0.9.0 refs/template/v0.10.0 -- both.sh")
+        );
+    }
+
+    #[test]
+    fn the_template_s_own_plan_and_backlog_are_listed_and_never_written() {
+        let link = Entry {
+            kind: Kind::Link,
+            object: "l".to_owned(),
+        };
+        let old = tree(&[
+            ("docs/plan/old/spec.md", file("o")),
+            ("docs/plan/same.md", file("s")),
+            ("docs/backlog/changed.md", file("c1")),
+            ("docs/backlog/ahead.md", file("a1")),
+            ("docs/planned.md", file("p1")),
+        ]);
+        let new = tree(&[
+            ("docs/adr/API-new.md", file("n")),
+            ("docs/plan/new/spec.md", file("n")),
+            ("docs/plan/same.md", file("s")),
+            ("docs/plan/link", link),
+            ("docs/backlog/new.md", file("b")),
+            ("docs/backlog/changed.md", file("c2")),
+            ("docs/backlog/ahead.md", file("a2")),
+            ("docs/planned.md", file("p2")),
+        ]);
+        let head = tree(&[
+            ("docs/plan/old/spec.md", file("o")),
+            ("docs/plan/same.md", file("edited")),
+            ("docs/plan/mine.md", file("m")),
+            ("docs/backlog/changed.md", file("c1")),
+            ("docs/backlog/ahead.md", file("a2")),
+            ("docs/planned.md", file("p1")),
+        ]);
+        let plan = plan(&old, &new, &head, R, true);
+        let changes: Vec<&str> = plan.changes.keys().map(String::as_str).collect();
+        assert_eq!(changes, ["docs/adr/API-new.md", "docs/planned.md"]);
+        let judged: Vec<(&str, &str)> = plan
+            .judgments
+            .iter()
+            .map(|j| (j.file.as_str(), j.reason))
+            .collect();
+        assert_eq!(
+            judged,
+            [
+                ("docs/backlog/ahead.md", TEMPLATE),
+                ("docs/backlog/changed.md", TEMPLATE),
+                ("docs/backlog/new.md", TEMPLATE),
+                ("docs/plan/link", TEMPLATE),
+                ("docs/plan/new/spec.md", TEMPLATE),
+                ("docs/plan/old/spec.md", TEMPLATE),
+            ]
+        );
+        assert!(
+            plan.judgments[1].message.contains(
+                "git diff refs/template/v0.9.0 refs/template/v0.10.0 -- docs/backlog/changed.md"
+            ),
+            "{}",
+            plan.judgments[1].message
         );
     }
 

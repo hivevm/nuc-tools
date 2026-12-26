@@ -386,7 +386,9 @@ it, and any other value is refused.
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
   `nuc upgrade` then writes the base, the `NUC-` ADRs, `AGENTS.md`, and `docs/adr/NUC.blobs`, as
   the release has them, takes up each other file the project left as its release had it, moves
-  the release line, and writes nothing else: no index, no ref, no commit. Each change it cannot
+  the release line, and writes nothing else: no index, no ref, no commit. It never writes or
+  deletes a path under `docs/plan/` or `docs/backlog/`, the template's own work, and lists each
+  such path the release adds, changes, or deletes as `upgrade/file:template`. Each change it cannot
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, and the notes of the releases a take-up skips. Settle each, read the notes of the release
