@@ -8,9 +8,9 @@
 ## Context
 
 A `Verifies:` marker names the criteria and ADRs a test proves. `traceability/citations` reads it as
-the bash of template release v0.14.4 on reads it: the rest of the line after its last marker, and a
-list that goes on over the next lines of the same comment opener. The last bash, v0.14.5, fails no
-marker that names one identifier twice. Neither does `nuc`.
+the bash of template release v0.14.4 on reads it: each marker on its line, and a marker split over
+two lines fails, read from the rest of the line after its last marker. The last bash, v0.14.5,
+fails no marker that names one identifier twice. Neither does `nuc`.
 
 An acceptance moves citations to a successor by a map of old to new identifiers, with the map script
 of the `normalize` skill. Where a marker named an old ADR and its successor, or two old ADRs with
@@ -30,9 +30,10 @@ We will have `traceability/citations` fail, on a tree held to the list `nuc` car
 
 1. **The rule and the first release.** The rule is `traceability/citations`. The change decides
    from template release v0.15.0 on, on a tree held to the list `nuc` carries.
-2. **The marker.** The rule reads the marker as it does. That is the rest of the line after its
-   last marker. A list may go on over the next lines of the same comment opener. An identifier
-   is a criterion `G-n` or `Q-n`, or an ADR identifier, as the rule reads them now.
+2. **The marker.** The rule reads each marker of a line as it does: `Verifies:` and the identifiers
+   after it, joined by spaces, commas, or `and`. A marker stands on one line, and one split over
+   two lines fails as `split`, as it does now. An identifier is a criterion `G-n` or `Q-n`, or an
+   ADR identifier.
 3. **The finding.** A marker that names one identifier twice is a finding at the line the marker
    starts on. It names the identifier, and its reason is `repeated`. One finding stands for each
    identifier named more than once.
@@ -88,9 +89,9 @@ The unit tests of the rule cite this ADR with
 `Verifies: API-citations-refuse-a-repeated-identifier`:
 
 - a marker `G-1, G-1` on a tree of v0.15.0 fails at its line, naming G-1, with `repeated`;
-- a marker whose list goes on over the next comment line and repeats there fails at the line the
-  marker starts on;
+- an identifier named three times is one finding, and two identifiers repeated are two;
 - two markers that each name G-1 once pass;
-- the same repeated marker on a tree of v0.14.5 is decided as its bash decides it.
+- the same repeated marker on a tree with its runner, of v0.14.4 or of v0.15.0, is decided as its
+  bash decides it.
 
 `tests/contract.rule-keys` lists `traceability/citations:repeated`.
