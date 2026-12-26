@@ -22,7 +22,7 @@ fn reasons(moved: &Moved) -> Vec<(&'static str, Option<usize>)> {
 }
 
 /// An unchanged runner adds nothing and lists nothing.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn an_unchanged_runner_adds_nothing() {
     assert_eq!(moved_with(OLD, Some(TOML)), Moved::default());
@@ -30,7 +30,7 @@ fn an_unchanged_runner_adds_nothing() {
 
 /// A run line of the project's own moves as a check with its label and `bash`, after the file's
 /// bytes; a blank and a comment line of its own are dropped.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn a_run_line_of_the_project_s_own_moves_into_nuc_toml() {
     let project = [
@@ -59,7 +59,7 @@ fn a_run_line_of_the_project_s_own_moves_into_nuc_toml() {
 /// A line with an operator, a line of code, a run line whose label the list of v0.15.0 or
 /// `nuc.toml` has, and one with a word a shell reads are unmoved, each at its line, and stand as
 /// comments.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn a_line_that_cannot_move_is_unmoved_and_stands_as_a_comment() {
     let toml = [
@@ -94,7 +94,7 @@ fn a_line_that_cannot_move_is_unmoved_and_stands_as_a_comment() {
 
 /// A run line of the old runner the project lacks is dropped; a runner the project removed drops
 /// each.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn a_run_line_of_the_old_runner_the_project_lacks_is_dropped() {
     let project = b"#!/usr/bin/env bash\nrun \"Shell lint\" scripts/check-shell.sh\n";
@@ -117,7 +117,7 @@ fn a_run_line_of_the_old_runner_the_project_lacks_is_dropped() {
 /// Where nuc.toml with the check would not read, as one with a key this `nuc` does not know, the
 /// line stands as a comment and is listed; without a file, a new one names the minimum that reads
 /// the list of the new release.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn a_check_that_would_not_read_stands_as_a_comment() {
     let project = [OLD, b"run \"Own\" scripts/own.sh\n"].concat();
@@ -142,7 +142,7 @@ fn a_check_that_would_not_read_stands_as_a_comment() {
 /// carries the list of the new release, and the first that reads `not_gates` where the file names
 /// one. It changes only the value between the quotes, raises it before the checks move, and never
 /// lowers it.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn the_take_up_raises_minimum_to_the_oldest_nuc_that_reads_it_and_never_lowers_it() {
     let running = Version(0, 14, 0);
@@ -191,7 +191,7 @@ fn the_take_up_raises_minimum_to_the_oldest_nuc_that_reads_it_and_never_lowers_i
 
 /// Every comment line the take-up writes into `nuc.toml` holds at most 100 columns, and no table
 /// it moved has a comment above it; a line it left keeps its own text behind `# `.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn the_take_up_writes_comments_within_the_width_and_none_above_a_table() {
     let long = format!("echo {}", "x".repeat(120));
@@ -239,7 +239,7 @@ fn the_take_up_writes_comments_within_the_width_and_none_above_a_table() {
 }
 
 /// The cut holds where the old tree has the runner and the new one none.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn the_cut_is_a_runner_the_new_release_lacks() {
     let entry = super::super::Entry {
@@ -254,7 +254,7 @@ fn the_cut_is_a_runner_the_new_release_lacks() {
 
 /// Across the cut the plan deletes the runner the project changed, where it would keep it
 /// otherwise, and the project's own script stays; the template's script it left goes.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn across_the_cut_the_plan_deletes_the_runner_and_keeps_the_project_s_scripts() {
     use super::super::{Change, Entry, Kind, plan};
@@ -289,7 +289,7 @@ fn across_the_cut_the_plan_deletes_the_runner_and_keeps_the_project_s_scripts() 
 
 /// A line of the project's own that is no UTF-8, or holds a control character, is listed but
 /// stands in nuc.toml as no comment, which would break the file.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn a_line_that_would_break_nuc_toml_is_listed_alone() {
     let project = [

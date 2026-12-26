@@ -178,7 +178,7 @@ pub const WITHOUT_SCRIPTS: Version = GATE_STEP_KEYS;
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks
 /// a tree as the latest of them at or before the release it carries. The first is the earliest
-/// release `nuc` decides, v0.14.2 (API-releases-nuc-knows §1, §2).
+/// release `nuc` decides, v0.14.2 (API-releases-from-v0-15-0 §1, §2).
 pub const RELEASES: &[Version] = &[
     Version(0, 14, 2),
     STATUS_WORDS,
@@ -187,7 +187,7 @@ pub const RELEASES: &[Version] = &[
 ];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
-/// and the gate decide no tree before it (API-releases-nuc-knows §1). A test holds the first
+/// and the gate decide no tree before it (API-releases-from-v0-15-0 §1). A test holds the first
 /// of [`RELEASES`] to it.
 pub const EARLIEST: Version = crate::placement::KNOWN[0];
 
@@ -380,7 +380,7 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
 /// releases nor the parity harness holds: `comments/width` (API-rule-comments-width), and the
-/// rule of the fourth list (SEC-gate-executes-declared-checks §8).
+/// rule of the fourth list (SEC-gate-runs-checks-on-files §8).
 pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.

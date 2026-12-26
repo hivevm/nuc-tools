@@ -161,7 +161,7 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument holds
 ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a shell
 reads specially
-([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)). Every command
+([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
@@ -182,7 +182,7 @@ job, or the workflow that is no plain lower-case name, such as `"if":`; only `on
 job needs a POSIX shell: leave Windows out of a `runs-on:` that an expression decides, since the
 rule does not see it there. Any other `run` of `nuc gate`, and a step that runs it through the
 Action, counts for none
-([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)). `nuc gate`
+([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)). `nuc gate`
 holds each declared check to it whatever `rules` turns on: one without its step fails with that
 finding and does not run.
 
@@ -192,7 +192,7 @@ to `run`, each one argument and in git's order; where none matches, the check ru
 alone. Write the `--` the program needs before its files at the end of `run`. A file with the key
 names `minimum` 0.14.0 or later, and a `files` that is no array of strings, or an empty one, is
 refused. A check with `files` stands only in a step `nuc gate --ci`
-([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)):
+([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)):
 
 ```toml
 [[check]]
@@ -241,7 +241,7 @@ it, and any other value is refused.
   on the standard output, instead of running; where `checks.yml` cannot be read, each declared check
   fails. It finds bash and each program on an absolute entry of the `PATH` alone, `bash.exe` and
   `<name>.exe` on Windows, and spawns it with no shell between
-  ([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)); a script or
+  ([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)); a script or
   a program it cannot start, as without bash, fails. On Windows with WSL installed, the first
   `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
   launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
@@ -272,7 +272,7 @@ it, and any other value is refused.
   notice says why. An empty `<target>`, as on a push, is no pull request: each check runs without a
   range, and every self-test still runs. A CI job may run `nuc gate --ci` as the gate of a change
   under these conditions alone
-  ([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)), since it
+  ([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)), since it
   executes what the change brings: the job runs a released `nuc`, verified against the checksums of
   its release, never one built from the change; it holds no secret and no token with write access;
   and on GitHub it does not run on `pull_request_target`. The findings stand on the standard output
@@ -406,7 +406,7 @@ it, and any other value is refused.
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-across-the-cut](docs/adr/API-upgrade-across-the-cut.md)). On a branch
+  ([API-upgrade-from-v0-15-0](docs/adr/API-upgrade-from-v0-15-0.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -425,11 +425,11 @@ it, and any other value is refused.
   `[upgrade/run:<reason>]`.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.14.2, v0.14.4, and v0.14.5, the newest it knows. It checks
-a tree of v0.14.3 as v0.14.2, and one that names a later release, or `unreleased`, as v0.14.5; it
-refuses a tree of an earlier one ([API-releases-nuc-knows](docs/adr/API-releases-nuc-knows.md)).
-`nuc gate` and `nuc sense rule-load` compare the scripts of a later release with those of v0.14.5
-as well
+`nuc` decides the template releases v0.14.2, v0.14.4, and v0.14.5, the newest it knows. It checks a
+tree of v0.14.3 as v0.14.2, and one that names a later release, or `unreleased`, as v0.14.5; it
+refuses a tree of an earlier one
+([API-releases-from-v0-15-0](docs/adr/API-releases-from-v0-15-0.md)). `nuc gate` and `nuc sense
+rule-load` compare the scripts of a later release with those of v0.14.5 as well
 ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
 [API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)). A project
 before v0.14.2 pins the Feature to `nuc` 0.8, the last release that decides it.

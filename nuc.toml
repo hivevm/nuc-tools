@@ -4,7 +4,7 @@
 # minimum is 0.14.0, the first nuc that reads files, sensor, and comments/width
 # (OPS-nuc-version-by-change).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
-# .github/workflows/checks.yml (SEC-gate-executes-declared-checks §8).
+# .github/workflows/checks.yml (SEC-gate-runs-checks-on-files §8).
 minimum = "0.14.0"
 rules = [
   "boundary/core",

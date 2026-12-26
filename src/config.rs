@@ -1,6 +1,6 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
-//! (API-command-line-and-check-keys, SEC-gate-executes-declared-checks).
+//! (API-command-line-and-check-keys, SEC-gate-runs-checks-on-files).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
@@ -71,7 +71,7 @@ pub const KEYS_SINCE: Version = Version(0, 14, 0);
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
 /// names them, the pathspecs of its `files`, none without the key, whether it is a sensor or runs
 /// alone, each false without its key, and the line of its
-/// `[[check]]`. `nuc` refused every program and argument SEC-gate-executes-declared-checks §3 and
+/// `[[check]]`. `nuc` refused every program and argument SEC-gate-runs-checks-on-files §3 and
 /// §8 refuse before it returns one; a pathspec is no argument, and §9 leaves it as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
@@ -95,7 +95,7 @@ impl Declared {
 
 /// Whether the character stands in a word no POSIX shell reads specially: an ASCII letter or
 /// digit, or one of `._-/=:,+@%`. A declared argument holds these alone, and so does a word of a
-/// `run` that matches it (SEC-gate-executes-declared-checks §8).
+/// `run` that matches it (SEC-gate-runs-checks-on-files §8).
 pub fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "._-/=:,+@%".contains(c)
 }
@@ -455,7 +455,7 @@ fn flag(value: &str) -> Option<bool> {
 }
 
 /// The check a table declares, or why no `nuc` runs it: a key missing, an empty `run`, or a
-/// program or an argument SEC-gate-executes-declared-checks refuses, the program judged as on
+/// program or an argument SEC-gate-runs-checks-on-files refuses, the program judged as on
 /// Windows where `windows` says so.
 fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
     let n = table.line;
@@ -525,7 +525,7 @@ fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
 /// so: one that names a path, by a slash, a backslash, or a drive's `:` as in `C:tool.exe`; one
 /// with `=`, which a shell reads as an assignment in a step's `run`; one with a character outside
 /// the plain set; or, on Windows, one with another ending than `.exe`
-/// (SEC-gate-executes-declared-checks §3, §8). The same file reads alike on every platform but for
+/// (SEC-gate-runs-checks-on-files §3, §8). The same file reads alike on every platform but for
 /// the ending.
 pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
     if program.contains(['/', '\\', ':']) {
@@ -555,7 +555,7 @@ pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
 
 /// Why a word of a declared check is refused: it is empty, or it holds a character outside the
 /// plain set of [`is_plain`], named: among them each a POSIX shell reads specially, a space, a
-/// tab, and one that is no ASCII (SEC-gate-executes-declared-checks §8).
+/// tab, and one that is no ASCII (SEC-gate-runs-checks-on-files §8).
 fn word_refusal(word: &str) -> Option<String> {
     if word.is_empty() {
         return Some("which is empty".to_owned());

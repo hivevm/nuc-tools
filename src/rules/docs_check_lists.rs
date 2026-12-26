@@ -215,7 +215,7 @@ mod tests {
     /// On a tree of v0.15.0 without the runner, the rule reports nothing, a script no list runs
     /// included, and so does one of `unreleased`, held to the newest list; with the runner it reads
     /// the runner as before, and on a tree of v0.14.5 without it, the runner is `absent`.
-    /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
+    /// Verifies: API-rules-read-list-without-scripts API-releases-from-v0-15-0
     #[test]
     fn without_the_runner_a_tree_of_v0_15_0_reports_nothing() {
         let absent = ["scripts/check-all.sh: not found — the check lists cannot be compared"];

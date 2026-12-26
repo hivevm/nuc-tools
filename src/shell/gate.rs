@@ -10,7 +10,7 @@
 //! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
-//! way, with its arguments, each never through a shell (SEC-gate-executes-declared-checks).
+//! way, with its arguments, each never through a shell (SEC-gate-runs-checks-on-files).
 
 use std::env;
 use std::ffi::OsString;
@@ -754,7 +754,7 @@ struct Processes {
 
 /// The files of a declared check's `files`, none without the key: the paths git lists for its
 /// pathspecs, tracked and untracked but not ignored, in git's order, each one argument that no
-/// shell reads (SEC-gate-executes-declared-checks §9). Where git fails, the check fails, as one
+/// shell reads (SEC-gate-runs-checks-on-files §9). Where git fails, the check fails, as one
 /// whose program is found nowhere does.
 fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
     if declared.files.is_empty() {
@@ -889,7 +889,7 @@ impl Processes {
     /// standard output and error kept together in their order and as bytes, as the runner's `>
     /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-executes-declared-checks §4). A program found nowhere, or one that
+    /// through a shell (SEC-gate-runs-checks-on-files §4). A program found nowhere, or one that
     /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
     fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
         let (mut command, shown) = match run {
@@ -974,7 +974,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-executes-declared-checks §3). On
+/// current directory, and a relative one are skipped (SEC-gate-runs-checks-on-files §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -1015,7 +1015,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-executes-declared-checks §6, Q-8).
+/// every worktree of the repository (SEC-gate-runs-checks-on-files §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.

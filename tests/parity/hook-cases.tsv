@@ -1,6 +1,6 @@
 # The cases of the template's scripts/test-git-hooks.sh that no scenario of
 # tests/parity/hook-scenarios.sh covers, each with its reason, read by scripts/lib/hook-parity.sh
-# (TEST-hook-scenarios-on-bash-hooks). One row per case: its 'expect' name and the reason, separated
+# (API-releases-from-v0-15-0). One row per case: its 'expect' name and the reason, separated
 # by a tab. A case 'awaits' the ticket that ports its hook, which moves it into a scenario.
 
 without the driver configured the index merges as text	no case of a hook: without 'merge.adr-index.driver' git merges the index as text and runs no driver

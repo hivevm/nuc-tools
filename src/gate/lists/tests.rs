@@ -580,7 +580,7 @@ fn without_a_runner_the_release_decides_whether_a_check_is_answered() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

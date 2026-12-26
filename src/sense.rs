@@ -24,7 +24,7 @@ use crate::placement::{self, Placed};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
-/// (API-releases-nuc-knows §1), or a later one where the bash before it needs more than
+/// (API-releases-from-v0-15-0 §1), or a later one where the bash before it needs more than
 /// git (API-sensors-ported-to-the-list); the releases after v0.14.2 from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
 /// template's trees, a later first release among them; and the reasons of its refusals, each the
@@ -82,7 +82,7 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 }
 
 /// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
-/// the sensor's first release, the earliest `nuc` decides (API-releases-nuc-knows §1)
+/// the sensor's first release, the earliest `nuc` decides (API-releases-from-v0-15-0 §1)
 /// or the one from which its bash needs only git (API-sensors-ported-to-the-list).
 pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
     let since = sensor.since;

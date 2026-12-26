@@ -756,7 +756,7 @@ mod tests {
     /// A job that runs a script beside the runner, a job that does not call it, and a matrix job
     /// named by its bare name: the messages are those the template's bash of v0.13.1 prints on
     /// the same tree.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let mut tree = Tree::new();
@@ -780,7 +780,7 @@ mod tests {
     /// without jobs stops the rule before the required checks; a matrix of another workflow is
     /// no matrix of the required checks; and a step's script is the longest the pattern takes, of
     /// `scripts/` or of a host's subdirectory.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn the_runner_s_lines_the_jobs_the_matrix_and_the_script_read_as_the_bash_reads_them() {
         let mut tree = Tree::new();
@@ -826,7 +826,7 @@ mod tests {
     /// entry reads as a job before `jobs:`; a job whose last key is a strategy without a matrix,
     /// then a job whose first line under it is `matrix:`; and steps whose script is no script of
     /// the pattern: no space after `bash`, an empty host, and an empty name.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn what_stands_before_the_jobs_another_job_s_strategy_and_a_script_of_no_name_pass() {
         let mut tree = Tree::new();
@@ -855,7 +855,7 @@ mod tests {
     /// A step under `jobs:` before the first job runs its script in no job: in a gate it is
     /// `direct` under the empty job, as the bash's awk pass names it, and in a workflow that is
     /// no gate it is held to the runner.
-    /// Verifies: API-releases-nuc-knows API-toml-rules-and-hooks
+    /// Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
     #[test]
     fn a_step_before_the_first_job_is_direct_in_a_gate_and_held_to_the_runner_elsewhere() {
         let mut tree = Tree::new();
@@ -889,7 +889,7 @@ mod tests {
     /// From v0.14.5, and on a tree of `unreleased`, a one-line `nuc gate --ci` step runs the
     /// runner's list for its job, and the findings name both steps; at v0.14.4, the release just
     /// before, and at v0.14.2 the job does not call the runner, in the words of their bash.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn a_gate_ci_step_runs_the_list_from_v0_14_5_and_not_before() {
         let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --verbose --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"\n";
@@ -915,7 +915,7 @@ mod tests {
 
     /// From v0.14.5 a step of two values, a job of another script, and a step without `--ci`
     /// fail in the words of the bash of v0.14.5.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn from_v0_14_5_an_inline_and_a_direct_job_fail_as_the_bash_words_them() {
         let mut tree = Tree::new();
@@ -939,7 +939,7 @@ mod tests {
     /// `continue-on-error:`, or `needs:` are `optional`, its own `shell:` or `working-directory:`
     /// is `shell`, each once per key; at v0.14.5, the release just before, none of them is
     /// reported, in the words of their bash.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn from_v0_15_0_a_gate_step_or_job_that_may_be_skipped_is_optional() {
         let checks = "jobs:\n  docs:\n    needs: build\n    if: always()\n    continue-on-error: true\n    steps:\n      - uses: actions/checkout@v4\n      - if: always()\n        continue-on-error: true\n        shell: bash\n        working-directory: x\n        run: bash scripts/check-all.sh\n";
@@ -979,7 +979,7 @@ mod tests {
 
     /// From v0.15.0 a `shell:` under `defaults:` of the job or of the workflow is no key of the
     /// step, nor a key of a step that does not run the list, and a deeper item is no step.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn from_v0_15_0_a_shell_of_the_defaults_or_another_step_passes() {
         let mut tree = Tree::new();
@@ -995,7 +995,7 @@ mod tests {
     /// run of the list whose value goes on on a deeper line, are `operator`; a comment or a blank
     /// line between waits for the next line, and one no deeper than the `run:` passes. A step of
     /// the runner whose line does not open with its `run:` runs no script; at v0.14.5 it does.
-    /// Verifies: API-releases-nuc-knows
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn from_v0_15_0_an_operator_after_the_runner_or_on_a_deeper_line_fails() {
         let mut tree = Tree::new();
@@ -1032,7 +1032,7 @@ mod tests {
     /// without the runner is held to the newest list, as `nuc gate` runs it. A tree of v0.14.5
     /// without the runner reports `absent` as before, and so does one of v0.15.0 without
     /// `checks.yml` or the guide.
-    /// Verifies: API-rules-read-list-without-scripts API-releases-nuc-knows
+    /// Verifies: API-rules-read-list-without-scripts API-releases-from-v0-15-0
     #[test]
     fn without_the_runner_a_tree_of_v0_15_0_is_held_to_the_list_nuc_carries() {
         let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";

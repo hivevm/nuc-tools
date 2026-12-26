@@ -79,7 +79,7 @@ golden path and the test pattern an agent copies from are named here.
   `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. A rule whose check
   has not changed after v0.14.2, the earliest release `nuc` decides, checks each release alike and
-  reads none (API-releases-nuc-knows). At v0.14.4 `docs/adr-refs` and `traceability/citations`
+  reads none (API-releases-from-v0-15-0). At v0.14.4 `docs/adr-refs` and `traceability/citations`
   changed, and at v0.14.5 and v0.15.0 `github/check-lists`; each reads the release. A tree without
   `scripts/check-all.sh` that names v0.15.0 or later, or `unreleased`, is held to the list `nuc`
   carries, as `gate::lists::held_to` decides and `Inputs::held_to_list` hands the rules:
@@ -163,10 +163,10 @@ golden path and the test pattern an agent copies from are named here.
   and a `runs-on:` whose value stands on deeper lines, which is not read, counts as Windows. One
   step `nuc gate --ci` with three quoted variables counts for every declared check, but where it or
   its job has an `if:` or a `continue-on-error:`, or its job a `needs:`
-  ([SEC-gate-executes-declared-checks](adr/SEC-gate-executes-declared-checks.md)). `nuc gate`
+  ([SEC-gate-runs-checks-on-files](adr/SEC-gate-runs-checks-on-files.md)). `nuc gate`
   decides the same through `checks_declared::unmatched`, which `gate::declared` calls before a
   declared check runs
-  ([SEC-gate-executes-declared-checks §8](adr/SEC-gate-executes-declared-checks.md)).
+  ([SEC-gate-runs-checks-on-files §8](adr/SEC-gate-runs-checks-on-files.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file. `tests/parity/releases.tsv` names the releases
@@ -314,7 +314,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree before `rules::EARLIEST`, the earliest release `nuc` decides, is not
   decided; every sensor reports alike from it on
-  ([API-releases-nuc-knows](adr/API-releases-nuc-knows.md)). For rule-load,
+  ([API-releases-from-v0-15-0](adr/API-releases-from-v0-15-0.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree. It exits 2 where the port refuses, and where the tree's binding ADRs
   sensor or a library of it is not the template's by the blobs of `catalogue::TEMPLATE`, which it
@@ -326,7 +326,7 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)): from the README
+  ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -340,7 +340,7 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-all.sh` and the new one none, `src/upgrade/across.rs` decides the runner: the plan
   deletes it, and `across::moved` adds each `run` line of the project's own to `nuc.toml` as a
   check, or as a comment with a finding of `upgrade/runner`
-  ([API-upgrade-across-the-cut](adr/API-upgrade-across-the-cut.md)); the shell splices that
+  ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)); the shell splices that
   `nuc.toml` after the plan, as the README. `shell::upgrade` reads the trees and the blobs through
   git, refuses before the first write, and writes the plan in `write_plan`, the one writer of the
   working tree, naming what it wrote where a write fails after the first. The rules and the plan of
@@ -460,7 +460,7 @@ golden path and the test pattern an agent copies from are named here.
   rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
   `nuc` that spawns a process other than git
-  ([SEC-gate-executes-declared-checks](adr/SEC-gate-executes-declared-checks.md)): the bash of the
+  ([SEC-gate-runs-checks-on-files](adr/SEC-gate-runs-checks-on-files.md)): the bash of the
   first absolute entry of the `PATH`, `bash` and the line's arguments spawned directly from the
   root, and after the list the program of each check `nuc.toml` declares, found the same way, `.exe`
   appended on Windows, with its arguments; each without the variables `git rev-parse
@@ -510,7 +510,7 @@ golden path and the test pattern an agent copies from are named here.
   with the bash hook of each of the template's trees and with the shim and `nuc`, maps the hooks'
   lines by `tests/parity/hooks.tsv`, and holds the template's hook self-test to the scenarios and
   `tests/parity/hook-cases.tsv`
-  ([TEST-hook-scenarios-on-bash-hooks](adr/TEST-hook-scenarios-on-bash-hooks.md)).
+  ([API-releases-from-v0-15-0](adr/API-releases-from-v0-15-0.md)).
   `scripts/lib/sensor-parity.sh` runs each sensor of `tests/parity/sensors.tsv` with the bash and
   with `nuc sense` on each tree and variant whose release has it, one whose README names no
   release with the bash sensor of the newest template tree, rule-load with the tree's own, since

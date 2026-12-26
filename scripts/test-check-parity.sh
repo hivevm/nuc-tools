@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-runs-as-declared-check TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-runs-as-declared-check API-releases-from-v0-15-0 Q-1 Q-2
 # Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
 # Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-held-for-gate
@@ -102,7 +102,7 @@
 # self-test case, a listed case the self-test lacks, a scenario that names a case no release has, a
 # scenario whose bash side does not end as its case expects, a notice whose field differs, a record
 # of green trees that differs, a merge driver that writes another index, no tree at all, and a
-# malformed table each fail (TEST-hook-scenarios-on-bash-hooks). A case is held only on a tree whose
+# malformed table each fail (API-releases-from-v0-15-0). A case is held only on a tree whose
 # self-test names it. A tree whose .githooks/nuc.blobs pins its hooks, nuc's shims, is left out of
 # the scenarios and their coverage, and a run with no other tree fails. The bound of the hooks nuc
 # ports is v0.11.1 by default, and the scenario of the defaults runs on the newest tree left in.
@@ -119,7 +119,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
-# of the replay name their own (API-upgrade-across-the-cut).
+# of the replay name their own (API-upgrade-from-v0-15-0).
 echo '# None.' > "$work/take-ups-empty.tsv"
 export PARITY_TAKE_UPS="$work/take-ups-empty.tsv" PARITY_TAKE_UP_DIFFERENCES="$work/take-ups-empty.tsv"
 # Nor does it run this repository's gate scenarios, whose rows name the trees of its corpus; the
@@ -2515,14 +2515,14 @@ expect pass "a change at a release ahead of the corpus is not compared" "" \
   run_releases "$changed" "$(releases "$work/r-listed-ahead.tsv" v0.15.0,v9.0.0)"
 # A release the table names between two trees of the template, of which the corpus pins none,
 # fails and is named: the later tree cannot tell its change from one of its own
-# (API-releases-nuc-knows §8).
+# (API-releases-from-v0-15-0 §8).
 expect fail "a change at a release between two trees, of which the corpus pins none, fails and names it" \
   "r-between.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-between.tsv" v0.14.5)"
 expect fail "two releases that only the later of two trees would show fail, the one without a tree named" \
   "r-collapsed.tsv says its check changed at v0.14.5, of which the corpus pins no tree of the template" \
   run_releases "$changed" "$(releases "$work/r-collapsed.tsv" v0.14.5,v0.15.0)"
-# A sensor's row holds the libraries its script sources (API-releases-nuc-knows §6).
+# A sensor's row holds the libraries its script sources (API-releases-from-v0-15-0 §6).
 # sensor_repo <name> <release> <lines of git.sh>... — a tree of the template whose
 # scripts/sensor-x.sh sources scripts/lib/git.sh, which holds the lines.
 sensor_repo() {
@@ -2879,7 +2879,7 @@ expect fail "a run with its hook scenarios on fails on a corpus without the hook
 
 # A template with the tags v0.9.0 and v0.10.0, and a project whose take-up of v0.10.0 is the commit
 # after the one it starts from; the stand-ins of nuc write as each case needs, in the directory the
-# replay runs them in (API-upgrade-across-the-cut).
+# replay runs them in (API-upgrade-from-v0-15-0).
 tu_git() { git -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@x.invalid -C "$@"; }
 tu_template="$work/tu-template" tu_project="$work/tu-project"
 mkdir -p "$tu_template" "$tu_project"

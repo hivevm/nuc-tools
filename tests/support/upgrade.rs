@@ -1,6 +1,6 @@
 //! The fixtures of `nuc upgrade`: a template repository with an annotated tag per release, and a
 //! project derived from its first release with the tags fetched into `refs/template/`, as the
-//! normalize skill fetches them (API-upgrade-across-the-cut).
+//! normalize skill fetches them (API-upgrade-from-v0-15-0).
 
 use super::{Fixture, stderr};
 
@@ -169,7 +169,7 @@ pub const CUT_RUNNER: &str = "#!/usr/bin/env bash\nrun() { \"$@\"; }\nrun \"Docu
 pub const CUT_TOML: &str = "minimum = \"0.12.0\"\nrules = []\n";
 
 /// v0.14.5 and v0.15.0 of a template across the cut: v0.14.5 ships the runner and two scripts,
-/// v0.15.0 none of them and a `nuc.toml` that reads the tables (API-upgrade-across-the-cut).
+/// v0.15.0 none of them and a `nuc.toml` that reads the tables (API-upgrade-from-v0-15-0).
 pub fn across_the_cut() -> Fixture {
     let readme = "# NUC\n\n- **Template release:** v0.14.5 — this release.\n";
     template(&[

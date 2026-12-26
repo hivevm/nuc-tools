@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-across-the-cut). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-from-v0-15-0). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -28,7 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project without nuc.toml has no minimum to judge (API-upgrade-across-the-cut).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-from-v0-15-0).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -110,7 +110,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// The runner across the cut, where the take-up crosses it: `nuc.toml` with the project's own
-/// `run` lines added as it leaves the plan, and the judgments (API-upgrade-across-the-cut). The
+/// `run` lines added as it leaves the plan, and the judgments (API-upgrade-from-v0-15-0). The
 /// blobs are read before the first write; a `nuc.toml` that is no regular file in `HEAD` or the
 /// working tree refuses the run with `path`, since the checks are written into it.
 fn runner_moved(

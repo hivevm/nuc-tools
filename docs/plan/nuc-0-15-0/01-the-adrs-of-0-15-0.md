@@ -4,7 +4,7 @@
 
 Proposed ADRs, written through `propose-adr`, one decision each:
 
-1. **The floor.** A successor of API-releases-nuc-knows: `nuc` decides template releases from
+1. **The floor.** A successor of API-releases-from-v0-15-0: `nuc` decides template releases from
    v0.15.0 on, v0.16.0 among them, and refuses an earlier tree with a message that names `nuc`
    0.14.0 as the release that takes it up to v0.15.0. The parity harness keeps the tree of the
    last runner of v0.15.0 alone. With it, the supersession, or the narrowing, of each accepted ADR
@@ -21,7 +21,7 @@ Proposed ADRs, written through `propose-adr`, one decision each:
    its own: no path under `docs/plan/` or `docs/backlog/` of a template release is written; each
    is listed with the key `upgrade/file:template`. The set read from the release is its rejected
    alternative, with the template's reasons of #231.
-4. **`files`.** The ticket reads SEC-gate-executes-declared-checks and says whether skipping a
+4. **`files`.** The ticket reads SEC-gate-runs-checks-on-files and says whether skipping a
    path that the work tree has no file for is within it. If not, it proposes the successor.
 
 ## Acceptance criteria
@@ -39,10 +39,10 @@ Proposed ADRs, written through `propose-adr`, one decision each:
 ## Read first
 
 - Touches: `docs/adr/`, `docs/adr/README.md`
-- ADRs: API-releases-nuc-knows, API-upgrade-across-the-cut, API-hook-fixups-v0-14-2,
-  TEST-hook-scenarios-on-bash-hooks, TEST-parity-runs-as-declared-check,
+- ADRs: API-releases-from-v0-15-0, API-upgrade-from-v0-15-0, API-hook-fixups-v0-14-2,
+  API-releases-from-v0-15-0, TEST-parity-runs-as-declared-check,
   DEV-checks-change-here-after-bash, ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists,
-  API-hook-checks-without-runner, SEC-gate-executes-declared-checks, NUC-large-work-is-planned
+  API-hook-checks-without-runner, SEC-gate-runs-checks-on-files, NUC-large-work-is-planned
 - The issues #229 (points 1, 2, 4), #231 with its comments, and the template's v0.16.0
   `NUC-checks-run-by-nuc`, read at its tag
 - The skill `propose-adr`, sections 2 to 5

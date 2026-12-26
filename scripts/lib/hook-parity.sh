@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The scenario harness of the hooks (TEST-hook-scenarios-on-bash-hooks), sourced by
+# The scenario harness of the hooks (API-releases-from-v0-15-0), sourced by
 # scripts/check-parity.sh.
 #
 # Each scenario of tests/parity/hook-scenarios.sh builds a fixture repository through git and runs

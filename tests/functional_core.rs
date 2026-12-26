@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-across-the-cut
+/// Verifies: API-upgrade-from-v0-15-0
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -916,7 +916,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-across-the-cut
+/// Verifies: Q-8, API-upgrade-from-v0-15-0
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(
@@ -1251,7 +1251,7 @@ fn spawns(source: &str) -> Vec<String> {
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
 /// module, or an option built by `concat!` or an escape passes it.
-/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-executes-declared-checks
+/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-runs-checks-on-files
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
@@ -1270,7 +1270,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert!(
         found.is_empty(),
         "only src/shell/git.rs and src/shell/gate.rs start a process \
-         (ARCH-rules-git-gate-runs-bash, SEC-gate-executes-declared-checks):\n{}",
+         (ARCH-rules-git-gate-runs-bash, SEC-gate-runs-checks-on-files):\n{}",
         found.join("\n")
     );
     let git = fs::read_to_string(&git_rs).expect("readable");
@@ -1290,7 +1290,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
 /// The program `nuc gate` resolves for a declared check comes from `nuc.toml` as `src/config.rs`
 /// read it, never from a literal: outside `src/config.rs`, no code of `src/` but its tests builds a
 /// `Declared` or sets its field `program`. The test reads text, as the one above.
-/// Verifies: SEC-gate-executes-declared-checks
+/// Verifies: SEC-gate-runs-checks-on-files
 #[test]
 fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
     let config_rs = root().join("src/config.rs");
@@ -1306,7 +1306,7 @@ fn the_program_of_a_declared_check_is_set_by_the_parser_alone() {
         .collect();
     assert!(
         found.is_empty(),
-        "only src/config.rs builds a declared check (SEC-gate-executes-declared-checks):\n{}",
+        "only src/config.rs builds a declared check (SEC-gate-runs-checks-on-files):\n{}",
         found.join("\n")
     );
     let config = fs::read_to_string(&config_rs).expect("readable");

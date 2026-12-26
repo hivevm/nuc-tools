@@ -74,14 +74,14 @@
 # trees of the corpus that are the template's, those that still carry TEMPLATE-SETUP.md, in the
 # order of their releases. A change the table does not list, or one it lists that the trees do not
 # show, fails the harness and names the rule; tests/releases.rs holds the rules to the table
-# (API-releases-nuc-knows). A tree whose script lacks the function has no such check,
+# (API-releases-from-v0-15-0). A tree whose script lacks the function has no such check,
 # and its body counts as empty, so the release a check comes or goes at is a change. A row of a
 # sensor compares the libraries under scripts/lib/ its script sources as well, each whole, and a
 # change of one the table does not list names the library. A release the table names that is
 # later than every tree of the template is ahead of the corpus and not compared. Any other release
 # it names that no tree of the template carries fails: the corpus must pin a tree of each release
 # at which a check or sensor changed
-# (API-releases-nuc-knows §8), as a later tree cannot
+# (API-releases-from-v0-15-0 §8), as a later tree cannot
 # tell the change of a release between two trees from that of another. A function no tree has
 # fails, unless its row names a release ahead of the corpus. A sensor that moved names its paths,
 # the first a tree has being its script there, and the move is a change. With fewer than two trees
@@ -122,12 +122,12 @@
 # fails.
 #
 # Then the hook scenarios run on the tree of the hooks' entry alone, the template at v0.11.1,
-# through scripts/lib/hook-parity.sh (TEST-hook-scenarios-on-bash-hooks): each scenario of
+# through scripts/lib/hook-parity.sh (API-releases-from-v0-15-0): each scenario of
 # tests/parity/hook-scenarios.sh through git, with the tree's bash hook and with the reference shim
 # and nuc, compared as that file says. A corpus without that entry has no tree for them and fails.
 #
 # Last, the last shard replays the take-ups of tests/parity/take-ups.tsv through
-# scripts/lib/take-up-parity.sh (API-upgrade-across-the-cut): 'nuc upgrade' on the commit
+# scripts/lib/take-up-parity.sh (API-upgrade-from-v0-15-0): 'nuc upgrade' on the commit
 # before each take-up, compared with the take-up a human committed. Every shard reads its tables
 # before any comparison runs, so that a malformed table fails each. --take-ups runs the replay
 # alone.
@@ -810,7 +810,7 @@ whole_cost="${PARITY_WHOLE_COST:-$WHOLE_COST}"
 # harness's. A script that moved between releases names its paths separated by commas: each
 # tree's is the first
 # of them it has, and its body is compared with the last tree's at the same path, so that the move
-# is a change (API-releases-nuc-knows §6).
+# is a change (API-releases-from-v0-15-0 §6).
 release_rows=()
 while IFS= read -r row || [[ -n "$row" ]]; do
   [[ "$row" =~ ^[[:space:]]*(#|$) ]] && continue
@@ -853,7 +853,7 @@ trap 'stop_jobs; rm -rf "$work"' EXIT
 # which can fail the next fetch.
 cgit() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$@"; }
 
-# --take-ups: the replay of the take-ups alone (API-upgrade-across-the-cut).
+# --take-ups: the replay of the take-ups alone (API-upgrade-from-v0-15-0).
 if ((take_ups_only)); then
   take_up_replays "$nuc" "$work" "$cache"
   rc=$?
@@ -1792,7 +1792,7 @@ if ((whole && ${#template_trees[@]} >= 2)); then
     r_changed="$(IFS=,; echo "${listed[*]:--}")"
     # A release the row names that no tree of the template carries, and that is not ahead of the
     # corpus, fails: a later tree would show its change together with that of the releases up to
-    # it, so the corpus must pin a tree of it (API-releases-nuc-knows §8).
+    # it, so the corpus must pin a tree of it (API-releases-from-v0-15-0 §8).
     unpinned=()
     for t_release in "${listed[@]}"; do
       _contains "$t_release" "${template_releases[@]}" || unpinned+=("$t_release")
@@ -1843,14 +1843,14 @@ if ((whole)); then
   done
 fi
 
-# The hook scenarios, on the tree of the hooks' entry alone (TEST-hook-scenarios-on-bash-hooks,
+# The hook scenarios, on the tree of the hooks' entry alone (API-releases-from-v0-15-0,
 # TEST-parity-runs-as-declared-check).
 if ((hooks && whole)); then
   hook_parity "$nuc" "$work" "${hooks_dirs[@]}"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac
 fi
 
-# The replay of the take-ups (API-upgrade-across-the-cut).
+# The replay of the take-ups (API-upgrade-from-v0-15-0).
 if ((whole)); then
   take_up_replays "$nuc" "$work" "$cache"
   case $? in 0) ;; 2) exit 2 ;; *) failed=1 ;; esac

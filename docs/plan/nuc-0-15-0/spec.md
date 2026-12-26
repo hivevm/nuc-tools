@@ -47,14 +47,14 @@ the cut, or the parity trees of those releases.
 
 ## Existing behaviour
 
-- **The floor.** API-releases-nuc-knows has `nuc` decide each release from v0.14.2 on. A rule
+- **The floor.** API-releases-from-v0-15-0 has `nuc` decide each release from v0.14.2 on. A rule
   decides a tree up to v0.14.5 as that release's bash does, and the parity harness compares it
   with that bash on the pinned trees of its corpus. A tree held to the list, v0.15.0 on, is
   decided as the last runner of v0.15.0 decided it. That last part must stay: every verdict on
   a tree of v0.15.0 or later, which the copied tables of TEST-tables-copied-from-last-runner and the
   parity tree of the last runner pin.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
-  API-upgrade-across-the-cut, and from v0.15.0 to a later release by the paths the release changes.
+  API-upgrade-from-v0-15-0, and from v0.15.0 to a later release by the paths the release changes.
   It writes each path the release adds, `docs/plan/` and `docs/backlog/` included. Its tests and
   the replay of this repository's take-up pin it.
 - **The rules that #229 changes.** `traceability/sensor-tests`, `budget/list`, and `shell/mode`
@@ -179,11 +179,11 @@ check with its ADR.
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
 - **The floor:**
-  - a successor of API-releases-nuc-knows, at v0.15.0, which knows v0.16.0 and refuses an earlier
+  - a successor of API-releases-from-v0-15-0, at v0.15.0, which knows v0.16.0 and refuses an earlier
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
-    before v0.15.0. Candidates: API-upgrade-across-the-cut, API-hook-fixups-v0-14-2,
-    TEST-hook-scenarios-on-bash-hooks, TEST-parity-runs-as-declared-check, and the parts of
+    before v0.15.0. Candidates: API-upgrade-from-v0-15-0, API-hook-fixups-v0-14-2,
+    API-releases-from-v0-15-0, TEST-parity-runs-as-declared-check, and the parts of
     DEV-checks-change-here-after-bash, ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists,
     and API-hook-checks-without-runner that read the bash of a release. The ticket names the final
     set and the clause table.
@@ -192,7 +192,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.15.0 for the others.
 - **`nuc upgrade`:** an ADR, or a successor of the one in force, for the paths of the template's own
   work, with the set read from the release as its rejected alternative.
-- **`files`:** whether skipping a path with no file is within SEC-gate-executes-declared-checks
+- **`files`:** whether skipping a path with no file is within SEC-gate-runs-checks-on-files
   ("the files git lists") or needs its successor; the ticket says which.
 
 The texts, the shims, and their tests need no ADR: they follow the map of v0.16.0 and clause 6

@@ -1,7 +1,7 @@
 //! The runner across the cut: where the old release's tree has `scripts/check-all.sh` and the new
 //! release's has none, the runner is deleted, and each line of the project's own moves into
 //! `nuc.toml` as a check where it can, or stands there as a comment and is listed
-//! (API-upgrade-across-the-cut). Every function here is pure.
+//! (API-upgrade-from-v0-15-0). Every function here is pure.
 
 use std::collections::BTreeSet;
 
@@ -68,7 +68,7 @@ fn list_labels(release: Version) -> BTreeSet<&'static str> {
 /// The check a line of the form `run "<label>" <script> <argument>...` moves into, its words split
 /// at spaces; why it does not move otherwise. A label holds no `"`, `\`, `$`, or backquote, which
 /// the shell or TOML would read; each word is one a declared check accepts
-/// (SEC-gate-executes-declared-checks §8).
+/// (SEC-gate-runs-checks-on-files §8).
 fn parsed(line: &[u8]) -> Result<Check, String> {
     let form = "it is no line of the form run \"<label>\" <script> <argument>...".to_owned();
     let line = std::str::from_utf8(line).map_err(|_| form.clone())?;

@@ -179,8 +179,9 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
 
 Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 
-- SEC-gate-executes-declared-checks, the successor of SEC-gate-judges-in-ci, which lets `nuc gate`
-  expand `files` by git and holds a check with `files` to the step `nuc gate --ci`;
+- SEC-gate-executes-declared-checks (now SEC-gate-runs-checks-on-files), of SEC-gate-judges-in-ci,
+  which lets `nuc gate` expand `files` by git and holds a check with `files` to the step
+  `nuc gate --ci`;
 - API-command-line-and-check-keys, the successor of API-command-line-and-exits, which adds `files`,
   `sensor`, and `alone` to the `[[check]]` table and carries every other clause word for word;
 - API-rule-comments-width, for `comments/width`;
@@ -189,11 +190,13 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
   `tests-kept`, and `github/check-lists`. Each names the first release, v0.15.0, and the parity
   rows it moves.
 
-The successor of OPS-toolchain-checks-declared-for-gate, OPS-toolchain-checks-held-for-gate,
-follows in the last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay
-within API-upgrade-across-the-cut, which names the raise of `minimum` as a follow-up. Ticket 01
-confirmed that they need no ADR.
+The successor of OPS-toolchain-checks-declared-for-gate, OPS-toolchain-checks-held-for-gate, follows
+in the last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay within
+API-upgrade-across-the-cut, now superseded by API-upgrade-from-v0-15-0, which names the raise of
+`minimum` as a follow-up. Ticket 01 confirmed that they need no ADR.
 
 The binding ADRs also include API-gate-runs-runner-lists, API-rules-read-list-without-scripts,
-API-toml-names-no-gate-workflows, API-upgrade-across-the-cut, OPS-toolchain-checks-declared-for-
-gate, SEC-gate-executes-declared-checks, and TEST-tables-copied-from-last-runner.
+API-toml-names-no-gate-workflows, API-upgrade-across-the-cut (now API-upgrade-from-v0-15-0),
+OPS-toolchain-checks-declared-for-gate (now OPS-toolchain-checks-held-for-gate),
+SEC-gate-executes-declared-checks (now SEC-gate-runs-checks-on-files), and
+TEST-tables-copied-from-last-runner.

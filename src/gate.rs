@@ -281,14 +281,14 @@ pub enum How {
     /// its base and its head (API-gate-runs-runner-lists §14).
     Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
-    /// (SEC-gate-executes-declared-checks §2).
+    /// (SEC-gate-runs-checks-on-files §2).
     Declared(Declared),
     /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
     /// what the file declares, and fails closed (Q-1).
     Failed(String),
     /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
     /// `checks/declared` on it, which `nuc gate` writes as a finding
-    /// (SEC-gate-executes-declared-checks §8).
+    /// (SEC-gate-runs-checks-on-files §8).
     Unmatched(Finding),
 }
 
@@ -322,7 +322,7 @@ pub struct Ran {
 
 /// The refusal of a list `nuc gate` cannot read, `why`, in a tree placed as `placed`. Where the
 /// README names a release newer than any `nuc` knows, which `nuc` decides as the newest
-/// (API-releases-nuc-knows §3), the refusal names that release and how to get a `nuc`
+/// (API-releases-from-v0-15-0 §3), the refusal names that release and how to get a `nuc`
 /// that may read its runner (API-command-line-and-check-keys). It stays not decided either way.
 pub fn unread_list(why: String, placed: &Placed) -> String {
     match placed {
@@ -563,7 +563,7 @@ pub fn plan(
 /// no step of the workflow `checks.yml`, none where it is absent, runs, as
 /// [`checks_declared::unmatched`] decides,
 /// fails with the finding of the rule `checks/declared`, and does not run
-/// (SEC-gate-executes-declared-checks §8).
+/// (SEC-gate-runs-checks-on-files §8).
 /// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
 /// be read, for why, one check under [`UNREAD`] fails in their place.
 pub fn declared(
@@ -654,7 +654,7 @@ pub fn only(
     }
 }
 
-/// The workflow each declared check stands in as a step (SEC-gate-executes-declared-checks §8).
+/// The workflow each declared check stands in as a step (SEC-gate-runs-checks-on-files §8).
 pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.

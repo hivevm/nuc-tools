@@ -14,6 +14,10 @@ On a tree of v0.15.0 or later, as the ADRs of ticket 01 say:
   line of a superseded one can go and `docs/adr-refs` fails nothing there (#229, point 2);
 - `shell/mode` holds `.github/scripts/*.sh` to mode 100755 too (#229, point 4).
 
+The maintainer accepted API-sensor-tests-cite-successor, API-budget-holds-adrs-in-force, and
+API-shell-mode-holds-adapter-scripts on 2026-12-26. Each stays proposed until its first test lands,
+so this ticket flips each to accepted with the test that cites it.
+
 ## Acceptance criteria
 
 - [ ] Given a project on v0.15.0 and a release that adds an ADR, a plan, and a backlog entry, when

@@ -3,7 +3,7 @@
 # src/catalogue.rs (API-gate-runs-runner-lists §4):
 # nuc gate runs a script in-process only where the
 # tree's file and each library it sources are these blobs of the latest release named here at or
-# before the one the tree carries (API-releases-nuc-knows §7).
+# before the one the tree carries (API-releases-from-v0-15-0 §7).
 # '<release> <blob> <file> [<library>...]' a line, each named as in the template's scripts/; after
 # the file, the libraries the template's file of that release sources, in the order of its source
 # lines, and the scripts it runs by bash, which count as its libraries

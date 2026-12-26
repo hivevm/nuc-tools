@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The scenarios of the hooks (TEST-hook-scenarios-on-bash-hooks), sourced by
+# The scenarios of the hooks (API-releases-from-v0-15-0), sourced by
 # scripts/lib/hook-parity.sh.
 # Each restates the setup of the template's scripts/test-git-hooks.sh for the cases it names, '|'
 # between them, and runs one git command on every tree, a case held only where the tree's own
