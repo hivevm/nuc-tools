@@ -28,7 +28,7 @@ pin of this repository to it. Then this repository:
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/11-revision-due-counts-to-150.md
+- docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
 - docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md
 
 ## Mode

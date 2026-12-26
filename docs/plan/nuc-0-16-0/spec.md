@@ -144,6 +144,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
   the command line, and the small fixes. The tickets of the three template ADRs come after the
   floor, each blocked by the template's acceptance.
+- **The release.** 0.16.0 may go out once tickets 02 to 08 are done, without 09 to 11, where the
+  template accepts its three ADRs late. Those tickets then move to the next release, and the
+  template's v0.18.0 waits for it. The maintainer decided so on 2026-12-26.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order. Two run on branches of
   their own: this repository's take-up of a template release with `nuc` 0.15.0, which can run
   early, and the pin of 0.16.0 after the release.
@@ -230,9 +233,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
   TEST-tables-copied-from-last-runner where it reads the harness. The ticket names the final set
   and the clause table.
-- **The keys:** dropping a key of `tests/contract.unshown` is a change of clause 6 of
-  API-command-line-and-check-keys, which keeps each listed key. It needs a successor of that
-  clause, or the keys stay listed.
+- **The keys:** none. The keys no run can reach stay listed, as clause 6 of
+  API-command-line-and-check-keys keeps them; the maintainer decided so on 2026-12-26.
 - **The parity harness:**
   - a successor of TEST-parity-runs-as-declared-check that retires the harness;
   - a successor of OPS-toolchain-checks-held-for-gate, whose clauses 6, 8, 10, and 11 name the

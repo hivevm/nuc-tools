@@ -12,7 +12,8 @@ ADR says, the code that asks for the old one goes:
 - `traceability/sensor-tests` asks for the successor alone, and the type that chooses between the
   two ADRs goes;
 - `traceability/coverage` counts the clauses of the successor alone;
-- the keys that ticket 01 drops leave `tests/contract.rule-keys` and `tests/contract.unshown`.
+- the keys that no run can reach any more stay listed, and `tests/contract.unshown` names each
+  with its reason.
 
 ## Acceptance criteria
 

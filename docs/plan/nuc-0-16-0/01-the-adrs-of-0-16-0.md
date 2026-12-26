@@ -12,9 +12,9 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
    API-sensor-tests-cite-successor, and the fallback of API-shims-cite-adr-in-force among them.
    The ticket lists every clause those ADRs carry and where each goes: into the successor, into
    another ADR in force, or nowhere, with the reason.
-2. **The keys.** A successor of clause 6 of API-command-line-and-check-keys that lets a release drop
-   a key no run can reach, with the keys of `tests/contract.unshown` it drops. Its rejected
-   alternative is to keep each listed.
+2. **The keys.** None. The keys no run can reach after the floor stay listed, as clause 6 of
+   API-command-line-and-check-keys keeps them. The maintainer decided so on 2026-12-26, so no
+   successor of that clause is proposed.
 3. **The parity harness.** A successor of TEST-parity-runs-as-declared-check that retires the
    harness and keeps the copied tables as the record of the bash. A successor of
    OPS-toolchain-checks-held-for-gate without the parity job, check, required check, and stamp of
@@ -72,7 +72,6 @@ template's acceptance.
 - The issues #240 with its comments, #227, #229 (point 8), and #236 with its comments
 - The template at v0.17.0: `docs/backlog/another-host-fails-the-gate.md`, and
   `NUC-host-is-an-adapter` and `NUC-checks-run-by-nuc`, read at the tag
-- `tests/contract.unshown`, for the keys the second ADR drops
 - The skill `propose-adr`, sections 2 to 5
 
 ## Blocked by

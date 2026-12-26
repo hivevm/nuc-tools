@@ -1,4 +1,4 @@
-# Ticket: nuc-tools takes up template v0.16.0 or later with nuc 0.15.0
+# Ticket: nuc-tools takes up template v0.17.0 with nuc 0.15.0
 
 ## What to build
 
@@ -6,7 +6,7 @@
 ticket 13, it takes up a template release of v0.16.0 or later with `nuc` 0.15.0, on a branch of its
 own. It does not wait for the code tickets and may run as soon as its blocker is closed.
 
-The human names the release: v0.16.0 or v0.17.0.
+The release is v0.17.0, the maintainer's choice of 2026-12-26.
 
 - v0.17.0 deletes `NUC-checks-are-bash`, which some 30 ADRs of this repository link. The take-up
   then needs an answer for those links, such as a normalization of the record.
