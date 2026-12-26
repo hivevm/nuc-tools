@@ -520,6 +520,20 @@ gate_scenarios() {
 # which ran it in the last runner (TEST-parity-runs-as-declared-check).
 GATE_CUT_FROM=("Script modes" "Shell lint")
 
+# The entries a list nuc carries holds of its own, which no runner had: 'Comment line width', the
+# rule comments/width (API-rule-comments-width §8). The harness's nuc.toml leaves its rule off, so
+# each is compared with no line and is a difference only where it fails or shows twice.
+GATE_OWN=("Comment line width")
+
+# gate_own <label> — whether the label is one of GATE_OWN.
+gate_own() {
+  local own
+  for own in "${GATE_OWN[@]}"; do
+    [[ "$own" == "$1" ]] && return 0
+  done
+  return 1
+}
+
 # gate_repo_of <dir> — the directory a repository of one commit on main, the harness's nuc.toml in
 # place of its own, at the fixed date and identity, for gate_without_scripts.
 gate_repo_of() {
@@ -538,7 +552,7 @@ gate_repo_of() {
 # without_scripts. Its minimum stays the tree's, since the nuc under test may not yet bear the
 # version of the release that carries the list. Each label nuc gate shows is compared by whether
 # it failed with the runner's line of that label (TEST-parity-runs-as-declared-check); a label
-# the runner's list lacks, or
+# the runner's list lacks, but one of GATE_OWN, or
 # one it shows twice, is a difference. A line of the runner the list leaves out is no difference
 # here: the unit tests of src/gate/lists/tests.rs hold the list to each check of the last runner.
 # Returns 1 on any difference.
@@ -587,6 +601,9 @@ gate_without_scripts() {
   for ((i = 0; i + 1 < ${#GATE_CUT_FROM[@]}; i += 2)); do
     printf '%s\t-\n' "${GATE_CUT_FROM[i]}" >> "$dir/gate.labels"
   done
+  for label in "${GATE_OWN[@]}"; do
+    printf '%s\t-\n' "$label" >> "$dir/gate.labels"
+  done
   gate_results "$dir/gate.labels" "$dir/gate.out" > "$dir/gate.results"
   while IFS=$'\t' read -r label got; do
     if [[ "$label" == "?" ]]; then
@@ -595,6 +612,13 @@ gate_without_scripts() {
       continue
     fi
     [[ "$got" == none ]] && continue
+    if gate_own "$label"; then
+      if [[ "$got" == failed || "$got" == twice ]]; then
+        echo "Parity check: $name without scripts/ — '$label', an entry of nuc's own: nuc gate $(gate_said "$got")" >&2
+        rc=1
+      fi
+      continue
+    fi
     want="$(awk -F'\t' -v l="$label" '$1 == l { print $2 }' "$dir/runner.results")"
     for ((i = 0; i + 1 < ${#GATE_CUT_FROM[@]}; i += 2)); do
       [[ -z "$want" && "${GATE_CUT_FROM[i]}" == "$label" ]] || continue

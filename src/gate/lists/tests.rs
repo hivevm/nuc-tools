@@ -9,7 +9,7 @@ use crate::hook::{
     runnerless,
 };
 use crate::host::{file_name, is_self_test};
-use crate::rules;
+use crate::rules::{self, comments_width};
 use crate::runner::{Line, read_runner};
 use crate::sense;
 
@@ -91,9 +91,9 @@ fn newest_runner() -> Version {
 
 /// The fixture list holds each rule that reports at its release in one entry, but
 /// `checks/declared`, which runs beside the list; the `hook/` rules are none of `rules::ALL`. Each
-/// label but that of `shell/mode` is the last runner's, in its order, with the port of its script
-/// and the words of its line, and each check of the runner the list lacks is one of [`LEFT_OUT`]
-/// or a self-test.
+/// label but those of `shell/mode` and `comments/width` is the last runner's, in its order, with
+/// the port of its script and the words of its line, and each check of the runner the list lacks is
+/// one of [`LEFT_OUT`] or a self-test.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
@@ -103,7 +103,9 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let mut reporting: Vec<String> = rules::ALL
         .iter()
         .map(|rule| rule.id)
-        .filter(|id| !SILENT.contains(id) && !rules::OWN.contains(id))
+        .filter(|id| {
+            !SILENT.contains(id) && (!rules::OWN.contains(id) || *id == comments_width::RULE_ID)
+        })
         .map(str::to_owned)
         .collect();
     reporting.sort();
@@ -137,7 +139,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     assert_eq!(lines.len() - kept.len(), LEFT_OUT.len());
     let ours: Vec<&Entry> = entries
         .iter()
-        .filter(|entry| entry.label != MODES)
+        .filter(|entry| entry.label != MODES && entry.label != COMMENTS)
         .collect();
     assert_eq!(ours.len(), kept.len());
     for (entry, line) in ours.into_iter().zip(kept) {
@@ -282,6 +284,23 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     }
     let none_on = plan(Some(&[]), None);
     assert!(matches!(how(&none_on, "Dev Container"), How::Off(off) if off.len() == 7));
+}
+
+/// The entry of `comments/width` runs the rule where `nuc.toml` names it, and is skipped as off
+/// where it does not.
+/// Verifies: API-rule-comments-width
+#[test]
+fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
+    let mut on = every_rule(&entries());
+    assert_eq!(
+        how(&plan(Some(&on), None), COMMENTS),
+        How::InProcess(vec![comments_width::RULE_ID])
+    );
+    on.retain(|id| id != comments_width::RULE_ID);
+    assert_eq!(
+        how(&plan(Some(&on), None), COMMENTS),
+        How::Off(vec![comments_width::RULE_ID])
+    );
 }
 
 /// The README's release decides which list a run takes, read as the latest `nuc` knows at or

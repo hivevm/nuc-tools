@@ -3035,6 +3035,55 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
     );
 }
 
+/// `comments/width` reads the files git lists, but a hook the blob list of the hooks pins and a
+/// file marked `linguist-generated`, and the JSON document and the SARIF log carry its findings as
+/// the text does (G-7). A tree whose `nuc.toml` does not name the rule is not held by it.
+/// Verifies: API-rule-comments-width
+#[test]
+fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_file() {
+    let long = format!("# {}\n", "word ".repeat(24).trim_end());
+    assert_eq!(long.trim_end().chars().count(), 121);
+    let fixture = only("comments-width", "comments/width", README);
+    let blob = "0".repeat(40);
+    fixture
+        .write(".githooks/nuc.blobs", &format!("{blob} pre-push\n"))
+        .write(".githooks/pre-push", &long)
+        .write(".githooks/pre-commit", &long)
+        .write("gen.sh", &long)
+        .write(".gitattributes", "gen.sh linguist-generated\n")
+        .write("src/a.rs", &format!("fn a() {{}}\n//{}", &long[1..]));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".githooks/pre-commit:1: comments/width: 121 columns — wrap the comment at 100 \
+         [comments/width:wide]\n\
+         src/a.rs:2: comments/width: 122 columns — wrap the comment at 100 [comments/width:wide]\n"
+    );
+    let json = stdout(&fixture.nuc(&["check", "--format", "json"]));
+    assert!(
+        json.contains(
+            "{\"rule\":\"comments/width\",\"reason\":\"wide\",\"file\":\".githooks/pre-commit\",\
+             \"line\":1,\"message\":\"121 columns — wrap the comment at 100\"}"
+        ),
+        "{json}"
+    );
+    let sarif = stdout(&fixture.nuc(&["check", "--format", "sarif"]));
+    assert_eq!(
+        sarif.matches("\"ruleId\":\"comments/width\"").count(),
+        2,
+        "{sarif}"
+    );
+    let off = Fixture::project(
+        "comments-width-off",
+        "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n",
+        README,
+    );
+    off.write("a.sh", &long);
+    let output = off.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
 /// Verifies: ARCH-rules-hooks-plans-with-findings
 #[test]
 fn a_rule_s_refusal_ends_the_run_before_the_findings_of_another_are_printed() {

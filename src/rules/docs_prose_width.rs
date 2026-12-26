@@ -67,7 +67,7 @@ fn undecided_lines(text: &[u8]) -> Vec<usize> {
 }
 
 /// Whether a line of prose can break: a space outside the text of its links, after its indent.
-fn can_break(line: &[u8]) -> bool {
+pub(crate) fn can_break(line: &[u8]) -> bool {
     let indent = line.iter().take_while(|&&b| b == b' ').count();
     let mut body = line[indent..].to_vec();
     while let Some(at) = link_space(&body) {

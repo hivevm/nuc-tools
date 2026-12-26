@@ -16,6 +16,7 @@ budget/list:missing
 budget/size:over
 budget/size:under
 checks/declared:unmatched
+comments/width:wide
 config/toml:missing
 config/toml:old
 config/toml:unknown

@@ -47,6 +47,10 @@ pub const LISTS: &[List<'static>] = &[List {
 /// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
 pub const MODES: &str = "Script modes";
 
+/// The label of the entry that runs `comments/width`, which no runner ran
+/// (API-rule-comments-width §8).
+pub const COMMENTS: &str = "Comment line width";
+
 /// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
 const fn entry(label: &'static str, script: &str) -> Entry {
     Entry {
@@ -67,8 +71,9 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 
 /// The list of template release v0.15.0, the first that ships no `scripts/`: the checks of the
 /// last runner, the one of the template's `main` at the commit the parity corpus pins, each under
-/// that runner's label and in its order, and `shell/mode` in an entry of its own
-/// (API-gate-runs-runner-lists §13, TEST-parity-runs-as-declared-check).
+/// that runner's label and in its order, `shell/mode` in an entry of its own
+/// (API-gate-runs-runner-lists §13, TEST-parity-runs-as-declared-check), and `comments/width`,
+/// which ports no check of the runner, in one of its own (API-rule-comments-width §8).
 const V0_15_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
@@ -109,6 +114,12 @@ const V0_15_0: &[Entry] = &[
     Entry {
         label: MODES,
         port: Port::Rules(&["shell/mode"]),
+        args: &[],
+        range: None,
+    },
+    Entry {
+        label: COMMENTS,
+        port: Port::Rules(&["comments/width"]),
         args: &[],
         range: None,
     },

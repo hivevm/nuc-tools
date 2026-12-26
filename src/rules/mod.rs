@@ -9,6 +9,7 @@ pub mod boundary_core;
 pub mod budget_list;
 pub mod budget_size;
 pub mod checks_declared;
+pub mod comments_width;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
 pub mod devcontainer_lock;
@@ -373,13 +374,14 @@ pub const ALL: &[Rule] = &[
     budget_list::RULE,
     budget_size::RULE,
     boundary_core::RULE,
+    comments_width::RULE,
     checks_declared::RULE,
 ];
 
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
-/// releases nor the parity harness holds: the rule of the fourth list
-/// (SEC-gate-executes-declared-checks §8).
-pub const OWN: &[&str] = &[checks_declared::RULE_ID];
+/// releases nor the parity harness holds: `comments/width` (API-rule-comments-width), and the
+/// rule of the fourth list (SEC-gate-executes-declared-checks §8).
+pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.
 pub fn find(id: &str) -> Option<&'static Rule> {

@@ -1,6 +1,6 @@
 # API-rule-comments-width: The rule `comments/width` holds a comment line of code to the width of Markdown prose, where `nuc.toml` turns it on
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `comments/width`, the files and lines it reads, its reasons, and its entry in the list `nuc` carries for template release v0.15.0

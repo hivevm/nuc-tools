@@ -436,6 +436,11 @@ A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
 to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.
+`comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
+`docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
+family of `.sh`, `.yml`, `.toml`, and their kin. It is off until `nuc.toml` names it, and the list
+of v0.15.0 runs it under `Comment line width`, skipped while it is off
+([API-rule-comments-width](docs/adr/API-rule-comments-width.md)).
 
 ### Git hooks
 
