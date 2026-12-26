@@ -19,8 +19,8 @@ use super::{FOUND, PASSED, git};
 
 /// `nuc sense <name> [--repo <path>] [<argument>...]`: the report of the sensor on the repository
 /// that contains `path`, or the directory `nuc` runs in, given the arguments the bash sensor takes.
-/// `nuc.toml` is judged before the name, so that a `nuc` too old for the project says so whatever
-/// sensor it is asked for (G-5).
+/// The floor is asked first, then `nuc.toml` is judged before the name, so that a `nuc` too old
+/// for the project says so whatever sensor it is asked for (G-5).
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let (repo, args) = match options {
         ["--repo", path, rest @ ..] => (Some(PathBuf::from(path)), rest),
@@ -75,12 +75,22 @@ pub(super) struct Sensed {
 /// through it (API-gate-runs-runner-lists §4).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
+    let placed = super::placed(&tree.root)?;
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    // The floor is asked before `nuc.toml`, so that a tree below it is refused naming the nuc
+    // that takes it up, whatever its `nuc.toml` says, or without one (API-releases-from-v0-15-0
+    // §1); a name no sensor carries has no key to refuse it under, and is judged after the file.
+    let found = sense::find(name);
+    if let Some(sensor) = found {
+        sense::floor(sensor, &placed, runner).map_err(|refusal| refusal.to_string())?;
+    }
     let text = tree
         .read(&tree.root.join("nuc.toml"))
         .map_err(config::unreadable)?
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
     config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
-    let Some(sensor) = sense::find(name) else {
+    let Some(sensor) = found else {
         return Err(format!(
             "{name}: no sensor nuc ports — it ports {} — not decided [{}]",
             sense::ALL
@@ -91,9 +101,6 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
             sense::UNKNOWN
         ));
     };
-    let placed = super::placed(&tree.root)?;
-    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
-    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
     sense::release(sensor, &placed, runner).map_err(|refusal| refusal.to_string())?;
     refuse_environment(sensor.name, &tree.root)?;
     let passed = |report| Sensed {

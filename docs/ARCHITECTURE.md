@@ -25,10 +25,9 @@ runs as a hook, or CI. What crosses its boundary:
   maintainer fetched into `refs/template/`; for `nuc branch`, the refs and objects its fetch brings
   from the remote `origin`, or from the remote the claim names; and for `nuc gate`, the range
   `--ci` hands it, `nuc.toml` with its declared checks, `checks.yml`, the README's release, the
-  list of `scripts/check-all.sh` or the one `nuc` carries, `NUC_GATE_JOBS`, `NUC_GATE_LOCK` and
-  `NUC_GATE_LOCK_HOLDER` for its lock, the commits and changed paths of the range, and the output
-  and exit code of each script it runs as bash and of each declared program. The tree, the tags,
-  the fetched refs, and the transcripts are untrusted input.
+  list `nuc` carries, `NUC_GATE_JOBS`, `NUC_GATE_LOCK` and `NUC_GATE_LOCK_HOLDER` for its lock, the
+  commits and changed paths of the range, and the output and exit code of each declared program.
+  The tree, the tags, the fetched refs, and the transcripts are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
   the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
   and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
@@ -168,7 +167,7 @@ golden path and the test pattern an agent copies from are named here.
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file. `tests/parity/releases.tsv` names the releases
-  after v0.14.2 at which each rule's check changed, which the parity harness holds to the template's
+  after v0.15.0 at which each rule's check changed, which the parity harness holds to the template's
   trees and `tests/releases.rs` holds the rules to; a rule that checks some or every release alike
   although its bash changed gives its reason there, after a field that names the releases the reason
   covers, or `-` for all. The same test holds the unit tests of each rule and sensor to the releases
@@ -201,8 +200,9 @@ golden path and the test pattern an agent copies from are named here.
   a check only on a tree with a `nuc.toml`
   ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)). Every hook reads the
   README first, through `placement::refused`, and refuses a tree below
-  the floor with exit 2, its key `hook/<name>:floor`; `reference-transaction` asks only where
-  `main` moves (API-releases-from-v0-15-0). Without `nuc` a shim decides in sh,
+  the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
+  `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
+  (API-releases-from-v0-15-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
@@ -446,13 +446,14 @@ golden path and the test pattern an agent copies from are named here.
   replays this repository's take-ups of `tests/parity/take-ups.tsv` with `nuc upgrade`, through
   `scripts/lib/take-up-parity.sh`, and compares each path it writes with the take-up a human
   committed, a difference `tests/parity/take-up-differences.tsv` lists with its reason aside;
-  `--take-ups` runs the replay alone. `--shard <k>/<n>` stays: every shard reads the tables, the
-  corpus, and the release table, and fills and checks the cache, and only the last runs the parts.
-  CI runs it as one job, `parity`, one shard `1/1`. Run as `nuc gate` runs it, outside CI, it
-  leaves the comparison out where the change against `main` is documentation it does not read, and
-  says so: each path is under `docs/` or a `*.md` at the top, and none is under `docs/adr/`,
-  `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the sensor scenarios
-  copy. `PARITY_ALWAYS` runs it there too.
+  `--take-ups` runs the replay alone. `--shard <k>/<n>` stays as the option by which CI's job runs
+  the comparison where `CI` is set, which a run without options leaves to that job: every shard
+  reads the tables, the corpus, and the release table, and fills and checks the cache, and only the
+  last runs the parts. CI runs it as one job, `parity`, one shard `1/1`. Run as `nuc gate` runs
+  it, outside CI, it leaves the comparison out where the change against `main` is documentation
+  it does not read, and says so: each path is under `docs/` or a `*.md` at the top, and none is
+  under `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the
+  sensor scenarios copy. `PARITY_ALWAYS` runs it there too.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the newest release `nuc` ports and pinned by their
   blobs in `tests/tables.blobs`, runs `nuc check` on it, or `nuc sense plain-rules` for the
@@ -596,13 +597,13 @@ golden path and the test pattern an agent copies from are named here.
 The few paths worth following end to end, such as a request, a job, or a build, and where state
 lives between them. Only what a newcomer would otherwise reconstruct from code.
 
-`nuc check` finds the root of the working tree with `git rev-parse --show-toplevel`, reads
-`nuc.toml` there and selects the rules it turns on, and reads the inputs those rules name and no
-others: `README.md` and the release it carries, `CONTRIBUTING.md`, the record under `docs/adr/`, the
-text files git lists, without the hooks `.githooks/nuc.blobs` pins, the targets of
-relative links, `AGENTS.md`, the workflows and scripts, the
-Project Layout's paths, the skills and their pointers, the identity files, the attributes that mark
-a file generated, the specification, the files that carry a `Verifies:`
+`nuc check` finds the root of the working tree with `git rev-parse --show-toplevel`, refuses a
+tree below the floor before anything else, reads `nuc.toml` there and selects the rules it turns
+on, and reads the inputs those rules name and no others: `README.md` and the release it carries,
+`CONTRIBUTING.md`, the record under `docs/adr/`, the text files git lists, without the hooks
+`.githooks/nuc.blobs` pins, the targets of relative links, `AGENTS.md`, the workflows and
+scripts, the Project Layout's paths, the skills and their pointers, the identity files, the
+attributes that mark a file generated, the specification, the files that carry a `Verifies:`
 marker, the sensors and their self-tests, the rule keys of `scripts/check-docs.sh`, the blobs of the
 base, the modes git's index holds for the scripts and skills, the blob list of the
 hooks and each hook's blob, and through git the README at the
@@ -627,9 +628,10 @@ checks run, as many at once as `NUC_GATE_JOBS` says, reports in the list's order
 error, and exits 1 where a check fails. `--ci <target> <base> <head>` hands each range word its
 part of the range and judges the fixups of a pull request into `main`; an empty target, as on a
 push, passes no range.
-`nuc sense <name>` reads `nuc.toml`, places the tree for a sensor as `src/placement.rs` decides,
-gathers its inputs, or answers its core's questions through `SensorGit`, prints the report byte for
-byte, and exits 1 where a sensor given `--require` fails.
+`nuc sense <name>` refuses a tree below the floor, for a sensor it ports, before it reads
+`nuc.toml`; it then places the tree for a sensor as `src/placement.rs` decides, gathers its
+inputs, or answers its core's questions through `SensorGit`, prints the report byte for byte, and
+exits 1 where a sensor given `--require` fails.
 
 `nuc hook pre-commit` runs in the directory git runs the hook in. Without `nuc.toml` every `hook/`
 rule that ports a bash hook is on, and `hook/push-fixups` is off; with one, it is read as

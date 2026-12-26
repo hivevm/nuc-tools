@@ -220,6 +220,57 @@ fn the_report_words_each_check_as_the_runner_does() {
     assert!(text.ends_with("All checks passed.\n"), "{text}");
 }
 
+#[test]
+fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
+    let sensor = |printed: &str| Ran {
+        label: "S".to_owned(),
+        seconds: Some(0),
+        verdict: Verdict::Passed(printed.as_bytes().to_vec()),
+        sensor: true,
+    };
+    let runs = [
+        sensor("head\n  - one\n\n  - two\n"),
+        sensor("head\n  - one\n"),
+        sensor("head\n"),
+        sensor(""),
+    ];
+    let (text, _) = report(&runs, 0, false);
+    let text = String::from_utf8(text).expect("UTF-8");
+    assert_eq!(
+        text,
+        "sensor: S (0 s) — head (+2 lines; --verbose shows them)\n\
+         sensor: S (0 s) — head (+1 line; --verbose shows them)\n\
+         sensor: S (0 s) — head\nsensor: S (0 s)\n\n\
+         Slowest: S, 0 s; the run took 0 s.\nAll checks passed.\n"
+    );
+    let check = Ran {
+        label: "C".to_owned(),
+        seconds: Some(0),
+        verdict: Verdict::Passed(b"skipped x\nSKIP y\nlast\n".to_vec()),
+        sensor: false,
+    };
+    let (text, _) = report(&[check], 0, false);
+    let text = String::from_utf8(text).expect("UTF-8");
+    assert!(
+        text.starts_with("ok: C (0 s) — last\n    skipped x\n    SKIP y\n\n"),
+        "{text}"
+    );
+}
+
+/// The table names no release by a literal: every entry ports its script from the earliest
+/// release `nuc` decides on.
+/// Verifies: API-gate-runs-runner-lists
+#[test]
+fn the_table_names_no_release_by_a_literal() {
+    let source = include_str!("../gate.rs");
+    let table = source
+        .split_once("pub const PORTED")
+        .and_then(|(_, rest)| rest.split_once("\n];\n"))
+        .map(|(table, _)| table)
+        .expect("the table");
+    assert!(!table.contains("Version("), "{table}");
+}
+
 /// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
 /// places in the same script, not gone before v0.11.0; each sensor is one `nuc sense` knows,
 /// of its script under `scripts/` or a host's directory, its entries one after another; every

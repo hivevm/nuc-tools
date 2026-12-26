@@ -29,7 +29,6 @@ struct Fake {
     reviewed: bool,
     empty_head: bool,
     message: String,
-    merge_backend: Option<bool>,
     steps: Vec<String>,
 }
 
@@ -69,7 +68,6 @@ impl Default for Fake {
             reviewed: true,
             empty_head: true,
             message: hand_off(MEASURES),
-            merge_backend: None,
             steps: Vec::new(),
         }
     }
@@ -157,9 +155,8 @@ impl Repo for Fake {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
     }
-    fn rebase(&mut self, onto: &str, merge_backend: bool) -> Result<bool, Refusal> {
+    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         self.steps.push(format!("rebase {onto}"));
-        self.merge_backend = Some(merge_backend);
         Ok(self.rebases)
     }
 }
@@ -481,9 +478,10 @@ const FORM_LINE: &str =
     "- Measures: checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached";
 
 // The self-test of v0.14.4: a hand-off in form succeeds, 'tokens -' and 0 rounds with 0 repeats
-// among them, and the rebase runs on the merge backend.
+// among them, and the branch is rebased onto origin/main; the shell runs that rebase on the merge
+// backend, which tests/contract.rs holds.
 #[test]
-fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_rebase_runs_on_the_merge_backend() {
+fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_branch_is_rebased() {
     for measures in [
         MEASURES,
         "- Measures: checks 12 s | review rounds 2 | repeats 0 | tokens -",
@@ -496,7 +494,11 @@ fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_rebase_runs_on_the_merge_bac
         };
         let outcome = run(&mut fake);
         assert_eq!(outcome.end, End::Done, "{measures:?}");
-        assert_eq!(fake.merge_backend, Some(true), "{measures:?}");
+        assert!(
+            fake.steps.iter().any(|step| step == "rebase origin/main"),
+            "{measures:?}: {:?}",
+            fake.steps
+        );
     }
 }
 

@@ -84,18 +84,24 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
 /// The reason every sensor refuses a tree below the floor with (API-releases-from-v0-15-0 §1).
 pub const FLOOR: &str = placement::FLOOR;
 
+/// The refusal of the floor for `sensor` on a tree as `placed`, `runner` where
+/// `scripts/check-all.sh` is a file in it (API-releases-from-v0-15-0 §1).
+pub fn floor(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<(), Refusal> {
+    placement::below_floor(placed, runner).map_or(Ok(()), |message| {
+        Err(Refusal {
+            sensor: sensor.name,
+            reason: FLOOR,
+            message,
+        })
+    })
+}
+
 /// The release a sensor reports as, where `placement::acted_as` places the tree, `runner` where
 /// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
 /// included (API-releases-from-v0-15-0 §1), and below the sensor's first release
 /// (API-sensors-ported-to-the-list).
 pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
-    if let Some(message) = placement::below_floor(placed, runner) {
-        return Err(Refusal {
-            sensor: sensor.name,
-            reason: FLOOR,
-            message,
-        });
-    }
+    floor(sensor, placed, runner)?;
     let since = sensor.since;
     placement::acted_as(placed, since).map_err(|release| Refusal {
         sensor: sensor.name,

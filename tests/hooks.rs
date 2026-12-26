@@ -3020,9 +3020,10 @@ fn nuc_hook_runs_no_script_of_the_repository_for_any_shim() {
 
 /// Every hook refuses a tree below the floor where it decides, fail closed: a tree whose README
 /// names v0.14.5, and a tree with the runner whose README names v0.15.0 or `unreleased`, each with
-/// the message that names nuc 0.14.0 and ends in the key `[hook/<name>:floor]`, exit 2, which every
-/// shim refuses; `reference-transaction` on a move of `main`, the one update it decides. A tree of
-/// v0.15.0 without the runner is kept.
+/// the message that names nuc 0.14.0 and ends in the key `[hook/run:floor]`, exit 2, which every
+/// shim refuses; `reference-transaction` on a move of `main`, the one update it decides. The floor
+/// is asked before `nuc.toml`, which a tree of v0.14.5 may hold in a form this nuc cannot read. A
+/// tree of v0.15.0 without the runner is kept.
 /// Verifies: API-releases-from-v0-15-0
 #[test]
 fn every_hook_refuses_a_tree_below_the_floor() {
@@ -3038,16 +3039,21 @@ fn every_hook_refuses_a_tree_below_the_floor() {
             ("before", "v0.14.5", false, Some(&before)),
             ("runner", "v0.15.0", true, Some(&runner)),
             ("runner-unreleased", "unreleased", true, Some(&runner)),
+            ("before-newer", "v0.14.5", false, Some(&before)),
             ("kept", "v0.15.0", false, None),
         ] {
             let fixture = shimmed_only(&format!("hooks-floor-{hook}-{case}"), &hook);
             fixture.write("README.md", &carrying(release));
+            // The floor is asked before nuc.toml, which this nuc cannot read here.
+            if case.ends_with("-newer") {
+                fixture.write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
+            }
             if has_runner {
                 fixture.write("scripts/check-all.sh", "#!/usr/bin/env bash\n");
             }
             let output = direct(&fixture, &hook, &[]);
             let said = stderr(&output);
-            let key = format!("[hook/{hook}:floor]");
+            let key = "[hook/run:floor]";
             match refusal {
                 Some(refusal) => {
                     assert_eq!(output.status.code(), Some(2), "{hook} {case}: {said}");

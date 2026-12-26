@@ -322,15 +322,11 @@ append conflicts.
 | `pre-push` | a push to the remote's `main`, a deletion included; a push of a `fixup!`, `squash!`, or `amend!` commit `origin/main` lacks, to any branch but those under `ticket/` and `feat/`; any other push while `nuc gate --changed` is red, except one that only deletes, and one from a clean working tree whose tree the checks passed on before, as after a rework that only regroups | refuses a push to the remote's `main`, a deletion included; passes every other push with a warning, and runs no check | `--no-verify`, as the claim on a ticket does ([NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md)); a tree written by hand into `checks-green-trees` of the git directory |
 | `merge-adr-index` | nothing: it merges the rows of the ADR index from both sides, and stops on a conflict in its prose | merges the index as text, with a warning | a clone without the driver, which merges the index as text |
 
-With `--changed`, the self-tests of what the branch left untouched since `main` are skipped, and
-so is the self-test of each script `nuc gate` runs in-process, which it reports as skipped with CI
-named. CI runs every one on a pull request that changes a path under `scripts/`,
-`.agents/skills/`, or `.githooks/`, and on `main`
-([NUC-checks-are-bash §6](docs/adr/NUC-checks-are-bash.md)). Outside CI, the parity harness leaves
-its comparison out of a change to documentation it does not read: under `docs/` or a `*.md` at the
-top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
-[`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1` runs it, and CI runs
-it on every pull request. A bypass
+`--changed` selects no check: every entry of the list `nuc` carries and every declared check runs.
+Outside CI, the parity harness leaves its comparison out of a change to documentation it does not
+read: under `docs/` or a `*.md` at the top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`,
+or `README.md`, as [`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1`
+runs it, and CI runs it on every pull request. A bypass
 is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.

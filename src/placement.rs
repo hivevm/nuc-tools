@@ -49,6 +49,11 @@ pub const CHECK_KEY: &str = "check/run";
 /// The key of the refusals of `nuc gate` before any check runs, the floor's among them.
 pub const GATE_KEY: &str = "gate/run";
 
+/// The key of the refusals of every `nuc hook` before it decides, the floor's among them: one ID
+/// for all hooks, which no hook rule takes, since a hook's name is no rule ID that `nuc.toml` and
+/// `nuc explain` know (API-hook-checks-without-runner).
+pub const HOOK_KEY: &str = "hook/run";
+
 /// Why the floor refuses a tree as `placed`, `runner` where `scripts/check-all.sh` is a file in
 /// it: a README that names a release before [`EARLIEST`], or a runner, whatever the README names,
 /// since a runner is a release before the floor. None where the floor keeps the tree; another

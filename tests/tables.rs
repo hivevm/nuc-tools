@@ -1495,8 +1495,10 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
     Run { output, agrees }
 }
 
-/// The case of the GitHub adapter's table: the base its header describes, its steps, which are
-/// steps of the record table too, and the stand-in README, all staged.
+/// The case of the GitHub adapter's table: the base its header describes, its gate step `nuc gate
+/// --ci` in place of the runner's call, since no tree from v0.15.0 on has the runner
+/// (API-releases-from-v0-15-0 §1), its steps, which are steps of the record table too, and the
+/// stand-in README, all staged. A case that writes the runner's call itself stays decided.
 fn github_tree(fixture: &Fixture, steps: &[String]) {
     fixture
         .write(
@@ -1506,7 +1508,7 @@ fn github_tree(fixture: &Fixture, steps: &[String]) {
         )
         .write(
             ".github/workflows/checks.yml",
-            "jobs:\n  docs:\n    steps:\n      - run: bash scripts/check-all.sh\n",
+            "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"\n",
         );
     for step in steps {
         match step.split(' ').next().unwrap_or("") {

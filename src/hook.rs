@@ -34,9 +34,9 @@ pub const MERGE_CHECKS: HookRule = HookRule {
     id: "hook/merge-checks",
     reasons: &[],
     explain: "the resolution of a conflicted merge is the one part of a merge written by hand, so \
-              the pre-commit hook has nuc gate --changed run the checks of scripts/check-all.sh, \
-              or on a release that ships none those of the list nuc carries, on the commit that \
-              concludes it, and refuses it while the checks are red",
+              the pre-commit hook has nuc gate --changed run the checks of the list nuc carries \
+              and those nuc.toml declares on the commit that concludes it, and refuses it while \
+              the checks are red",
     ports_bash: true,
 };
 
@@ -55,9 +55,8 @@ pub const COMMIT_DOCS: HookRule = HookRule {
     id: "hook/commit-docs",
     reasons: &[],
     explain: "the checks pass before a commit, so the pre-commit hook has nuc gate --only \
-              \"Documentation consistency\" run the documentation check, scripts/check-docs.sh, \
-              or on a release that ships none its entry in the list nuc carries, on every commit \
-              off main that concludes no merge, and refuses it while the documentation check is \
+              \"Documentation consistency\" run the documentation check of the list nuc carries \
+              on every commit off main that concludes no merge, and refuses it while the documentation check is \
               red; it reads the working tree.",
     ports_bash: true,
 };
@@ -107,9 +106,8 @@ pub const PUSH_CHECKS: HookRule = HookRule {
     id: "hook/push-checks",
     reasons: &[],
     explain: "the checks pass before anything is pushed (NUC-checks-are-bash §6), so the pre-push \
-              hook has nuc gate --changed run the checks of scripts/check-all.sh, or on a \
-              release that ships none those of the list nuc carries, before a push that sends a \
-              ref, unless they passed before on the clean tree it pushes, and \
+              hook has nuc gate --changed run the checks of the list nuc carries and those \
+              nuc.toml declares before a push that sends a ref, unless they passed before on the clean tree it pushes, and \
               refuses the push while they are red",
     ports_bash: true,
 };

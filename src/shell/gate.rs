@@ -34,12 +34,7 @@ use super::{FOUND, PASSED, git, running, sense};
 /// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
 /// <base> <head>`, in the repository `nuc` runs in, as [`read_options`] reads them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
-    let Options {
-        changed: changed_mode,
-        verbose,
-        only,
-        ci,
-    } = read_options(options)?;
+    let Options { verbose, only, ci } = read_options(options)?;
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -65,9 +60,6 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             .map(Option::as_deref)
             .map_err(String::as_str),
     ));
-    // `--changed` and `--ci` select no check: each entry runs in-process, and each declared check
-    // runs whatever changed.
-    let _ = changed_mode;
     let as_process = plan
         .iter()
         .any(|check| matches!(check.how, How::Declared(_)));
@@ -169,10 +161,8 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--changed`, `--verbose`, the label of `--only`, and the three values of
-/// `--ci`.
+/// The options of a run: `--verbose`, the label of `--only`, and the three values of `--ci`.
 struct Options<'a> {
-    changed: bool,
     verbose: bool,
     only: Option<&'a str>,
     ci: Option<Range<'a>>,
@@ -181,10 +171,11 @@ struct Options<'a> {
 /// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
 /// with its label as the next argument, `--ci` once with its three values as the next arguments,
 /// whatever they are, and beside neither `--changed` nor `--only`; anything else is not decided,
-/// with the usage.
+/// with the usage. `--changed` selects no check; the shims still pass it, and it is read only to
+/// refuse it beside `--ci`.
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
+    let mut changed = false;
     let mut read = Options {
-        changed: false,
         verbose: false,
         only: None,
         ci: None,
@@ -192,7 +183,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut options = options.iter();
     while let Some(option) = options.next() {
         match *option {
-            "--changed" => read.changed = true,
+            "--changed" => changed = true,
             "--verbose" => read.verbose = true,
             "--only" if read.only.is_none() => {
                 read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
@@ -213,7 +204,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             _ => return Err(gate::USAGE.to_owned()),
         }
     }
-    if read.ci.is_some() && (read.changed || read.only.is_some()) {
+    if read.ci.is_some() && (changed || read.only.is_some()) {
         return Err(gate::USAGE.to_owned());
     }
     Ok(read)

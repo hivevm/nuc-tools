@@ -35,6 +35,7 @@ pub const COMMAND: Command = Command {
         super::TRANSPORT,
         super::GIT,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 
@@ -102,8 +103,8 @@ pub trait Repo {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
     /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
     /// attributes read from `onto`, no filter driver run, and no directory rename followed; on
-    /// git's merge backend where `merge_backend` says so, whatever the clone sets.
-    fn rebase(&mut self, onto: &str, merge_backend: bool) -> Result<bool, Refusal>;
+    /// git's merge backend, whatever the clone sets.
+    fn rebase(&mut self, onto: &str) -> Result<bool, Refusal>;
 }
 
 /// The run, as the script takes it: the lines it prints and how it ends, a refusal of
@@ -207,7 +208,7 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
         lines.push(format!("{LABEL}: {branch} already contains origin/main."));
     } else {
         guard(repo)?;
-        if !repo.rebase("origin/main", true)? {
+        if !repo.rebase("origin/main")? {
             return refused(
                 "the rebase onto origin/main stopped; resolve, git add, and git rebase --continue, \
                  or git rebase --abort, then run this again",

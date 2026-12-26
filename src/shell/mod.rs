@@ -185,6 +185,16 @@ impl Checked {
 /// the run is not decided. `nuc check` keeps every rule; `nuc gate` the rules of one check.
 fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     let tree = Tree::new(root)?;
+    // Where the README places the tree, read once, for every use of it. The floor is asked first,
+    // before `nuc.toml`, so that a tree below it is refused naming the nuc that takes it up
+    // whatever its `nuc.toml` says, or without one (API-releases-from-v0-15-0 §1).
+    let readme = tree.read_checked(&tree.root.join("README.md"))?;
+    let placed = placement::of(readme.as_deref());
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    if let Some(refusal) = placement::refused(&placed, runner, placement::CHECK_KEY) {
+        return Err(refusal);
+    }
     let text = tree
         .read(&tree.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -203,20 +213,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let mut unplaced = false;
     // The text files whose paths are no UTF-8, which no finding can name as the bash does.
     let mut unspelled = std::collections::BTreeSet::new();
-    // Where the README places the tree, read once, for every use of it: nowhere without a
-    // README, before the earliest release, for a tag nuc cannot place, or for a line that names no
-    // release unless the Template release rule fails the run on it, whatever rules are turned on
-    // (API-releases-from-v0-15-0 §1, §5).
-    let readme = tree.read_checked(&tree.root.join("README.md"))?;
+    // The tree is placed nowhere without a README, for a tag nuc cannot place, or for a line that
+    // names no release unless the Template release rule fails the run on it, whatever rules are
+    // turned on (API-releases-from-v0-15-0 §5).
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
-    let placed = placement::of(readme.as_deref());
-    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
-    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
-    if let Some(refusal) = placement::refused(&placed, runner, placement::CHECK_KEY) {
-        return Err(refusal);
-    }
     let checked = placement::checked_as(&placed, reported)?;
     if needs(Input::Readme) {
         inputs.readme = readme;

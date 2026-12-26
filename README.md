@@ -404,8 +404,8 @@ the list of v0.15.0. It checks a tree that names a later release, or `unreleased
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
 reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.14.0, which takes the tree up to
-v0.15.0; the hooks refuse such a tree too. A project before v0.14.2 pins the Feature to `nuc` 0.8,
-the last release that decides it.
+v0.15.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
+takes up v0.14.2 with `nuc` 0.8 first, and v0.15.0 with `nuc` 0.14.0 then.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,

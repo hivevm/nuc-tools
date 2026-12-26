@@ -19,13 +19,11 @@ pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>
                          [--verbose] --ci <target> <base> <head> — --only runs the one check whose \
                          label is <label>, byte for byte; --ci runs the list for a pull request \
                          into the branch <target>, from the commit <base> to the commit <head>, \
-                         and the self-tests its changes ask for, an empty <target> being no pull \
-                         request, which runs every one; \
+                         an empty <target> being no pull request; \
                          NUC_GATE_JOBS=<n> runs at most n checks at once, 1 one after another, by \
                          default as many as the machine has processors; one run holds a lock in \
                          the git directory, and another waits for it; NUC_GATE_LOCK=<dir> names \
-                         another place, the user's own choice; a run of scripts/check-all.sh holds \
-                         a lock of its own, and the two do not wait for each other";
+                         another place, the user's own choice";
 
 /// The variable that names how many checks `nuc gate` runs at once.
 pub const JOBS: &str = "NUC_GATE_JOBS";

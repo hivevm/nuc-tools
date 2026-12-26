@@ -5,7 +5,8 @@
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-to-the-list),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-from-v0-15-0).
+# (API-upgrade-from-v0-15-0), and the key of the floor of `nuc check`, `nuc gate`, and every
+# `nuc hook` (API-releases-from-v0-15-0).
 
 boundary/core:adapter
 boundary/core:cli
@@ -15,6 +16,7 @@ budget/list:malformed
 budget/list:missing
 budget/size:over
 budget/size:under
+check/run:floor
 checks/declared:unmatched
 comments/width:wide
 config/toml:missing
@@ -152,6 +154,7 @@ docs/template-identity:why
 docs/template-release:line
 docs/template-release:proposed
 docs/template-release:version
+gate/run:floor
 github/check-lists:absent
 github/check-lists:direct
 github/check-lists:gate
@@ -188,6 +191,7 @@ hook/merge-on-main:main
 hook/push-checks:red
 hook/push-fixups:fixup
 hook/push-to-main:main
+hook/run:floor
 hooks/pin:absent
 hooks/pin:differs
 hooks/pin:entry

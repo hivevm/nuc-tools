@@ -18,7 +18,14 @@ pub const COMMAND: Command = Command {
     name: "claim",
     script: ".agents/skills/work-tickets/claim.sh",
     label: LABEL,
-    reasons: &[IDENTITY, SIGN, super::TRANSPORT, super::GIT, super::RELEASE],
+    reasons: &[
+        IDENTITY,
+        SIGN,
+        super::TRANSPORT,
+        super::GIT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// What the subcommand asks of the repository and the steps it takes in it, each as the script asks

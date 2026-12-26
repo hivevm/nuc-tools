@@ -32,6 +32,9 @@ pub const ALL: &[Command] = &[claim::COMMAND, drop::COMMAND, ready::COMMAND];
 /// not.
 pub const RELEASE: &str = "release";
 
+/// The reason every subcommand refuses a tree below the floor with (API-releases-from-v0-15-0 §1).
+pub const FLOOR: &str = placement::FLOOR;
+
 /// The reason a subcommand refuses with where an active filter covers a path it would write.
 pub const FILTER: &str = "filter";
 
@@ -113,7 +116,7 @@ pub fn release(command: &Command, placed: &Placed, runner: bool) -> Result<Versi
     if let Some(message) = placement::below_floor(placed, runner) {
         return Err(Refusal {
             command: command.name,
-            reason: placement::FLOOR,
+            reason: FLOOR,
             message,
         });
     }

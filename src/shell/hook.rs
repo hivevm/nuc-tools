@@ -62,8 +62,8 @@ fn commit_hook(name: &str, args: &[&str], decide: Decide) -> Result<u8, String> 
     let dir = here()?;
     same_git_dir(&dir)?;
     let root = work_tree(&dir)?;
+    floor(root.as_deref())?;
     let on = turned_on(root.as_deref())?;
-    floor(name, root.as_deref())?;
     let state = hook::Commit {
         branch: git::probe(&dir, &["symbolic-ref", "--short", "-q", "HEAD"])?
             .map(|branch| line(&branch).to_owned()),
@@ -193,8 +193,8 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     }
     let pushed = hook::pushed_refs(&read_stdin()?)?;
     let root = work_tree(&dir)?;
+    floor(root.as_deref())?;
     let on = turned_on(root.as_deref())?;
-    floor("pre-push", root.as_deref())?;
     let tree = match &root {
         Some(root) if clean(root)? => {
             git::probe(&dir, &["rev-parse", "-q", "--verify", "HEAD^{tree}"])?
@@ -326,19 +326,21 @@ fn reference_transaction(args: &[&str]) -> Result<u8, String> {
     // repository (githooks(5)), so `nuc.toml` is read there without asking git: this hook runs on
     // every update of a ref, and each git call costs a process (Q-5). Where git was pointed at a
     // work tree outside the directory it runs in, the check of the git directory below refuses.
-    let on = turned_on(Some(&dir))?;
     // A transaction that touches no main moves none, and needs no more of git: its pass depends
     // on no repository, so the git directory git hands the hook is checked only past it.
     if !updates
         .iter()
         .any(|update| update.reference == "refs/heads/main")
     {
+        turned_on(Some(&dir))?;
         return Ok(PASSED);
     }
     same_git_dir(&dir)?;
-    // Only a move of main is decided, so the floor refuses only there: a transaction this hook
-    // passes on any tree stays passed (API-releases-from-v0-15-0 §1).
-    floor("reference-transaction", work_tree(&dir)?.as_deref())?;
+    // Only a move of main is decided, so the floor refuses only there, before `nuc.toml` is read:
+    // a transaction this hook passes on any tree stays passed, and `git fetch` keeps working on a
+    // tree below the floor (API-releases-from-v0-15-0 §1).
+    floor(work_tree(&dir)?.as_deref())?;
+    let on = turned_on(Some(&dir))?;
     let refs = git::run(
         &dir,
         &[
@@ -468,10 +470,11 @@ fn same_git_dir(dir: &Path) -> Result<(), String> {
 }
 
 /// Not decided where the floor refuses the work tree at `root`: its README names a release before
-/// the floor, or the runner lies in it, whatever its README names. The hook `name` refuses as its
-/// refusals do, fail closed (API-releases-from-v0-15-0 §1). Without a work tree there is no tree
-/// to refuse. A README that cannot be read is not decided (Q-12).
-fn floor(name: &str, root: Option<&Path>) -> Result<(), String> {
+/// the floor, or the runner lies in it, whatever its README names. Every hook refuses as its
+/// refusals do, fail closed, under the one key [`placement::HOOK_KEY`]
+/// (API-releases-from-v0-15-0 §1). Without a work tree there is no tree to refuse. A README that
+/// cannot be read is not decided (Q-12).
+fn floor(root: Option<&Path>) -> Result<(), String> {
     let Some(root) = root else {
         return Ok(());
     };
@@ -479,7 +482,7 @@ fn floor(name: &str, root: Option<&Path>) -> Result<(), String> {
     let runner = root.join(CHECK_ALL).is_file();
     let readme = Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))?;
     let placed = placement::of(readme.as_deref());
-    match placement::refused(&placed, runner, &format!("hook/{name}")) {
+    match placement::refused(&placed, runner, placement::HOOK_KEY) {
         Some(refusal) => Err(refusal),
         None => Ok(()),
     }
@@ -525,8 +528,8 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let dir = here()?;
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
     // here as in every hook (API-toml-rules-and-hooks).
+    floor(Some(&dir))?;
     turned_on(Some(&dir))?;
-    floor("merge-adr-index", Some(&dir))?;
     let scratch = scratch_dir(&dir)?;
     let merged = merge_sides(&dir, &scratch, [base, ours, theirs]);
     let _ = fs::remove_dir_all(&scratch);

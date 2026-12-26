@@ -439,9 +439,15 @@ fn shim_keys() -> Vec<(String, String)> {
 
 /// Verifies: API-command-line-and-check-keys, API-hook-checks-without-runner, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
-/// Verifies: API-upgrade-from-v0-15-0
+/// Verifies: API-upgrade-from-v0-15-0, API-releases-from-v0-15-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
+    assert!(
+        nuc::hook::ALL
+            .iter()
+            .all(|rule| rule.id != nuc::placement::HOOK_KEY),
+        "a hook rule takes the key of the refusals of every hook"
+    );
     let listed: Vec<&str> = RULE_KEYS
         .lines()
         .map(str::trim)
@@ -487,6 +493,14 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
         )
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
+        .chain(
+            [
+                nuc::placement::CHECK_KEY,
+                nuc::placement::GATE_KEY,
+                nuc::placement::HOOK_KEY,
+            ]
+            .map(|key| (key.to_owned(), nuc::placement::FLOOR.to_owned())),
+        )
         .map(|(id, reason)| {
             assert!(
                 reason.split('-').all(|word| {
@@ -5350,8 +5364,11 @@ fn floor_refused(output: &std::process::Output, why: &str, key: &str, case: &str
 
 /// Every command that decides a tree refuses one below the floor, whichever rules `nuc.toml`
 /// turns on, and names `nuc` 0.14.0, which takes it up to v0.15.0: `nuc check`, `nuc gate`, every
-/// sensor, and `nuc branch drop` and `ready` exit 2 with the key of their command and the reason
-/// `floor`, and write nothing on the standard output. The hooks have their test in
+/// sensor, and `nuc branch drop`, `ready`, and `claim` exit 2 with the key of their command and
+/// the reason `floor`, and write nothing on the standard output. `nuc check`, `nuc gate`, and
+/// `nuc sense` ask the floor before `nuc.toml`: a tree whose `nuc.toml` is missing, or names a
+/// `nuc` newer than this one, gets the same refusal. `nuc branch` reads `nuc.toml` first, as its
+/// run starts once it has (API-command-line-and-check-keys §8). The hooks have their test in
 /// `tests/hooks.rs`, `nuc upgrade` one of its own below.
 /// Verifies: API-releases-from-v0-15-0, Q-1
 #[test]
@@ -5365,6 +5382,31 @@ fn every_command_refuses_a_tree_below_the_floor() {
         }
         floor_refused(&fixture.nuc(&["check"]), why, "check/run", &case);
         floor_refused(&fixture.nuc(&["gate"]), why, "gate/run", &case);
+        assert!(stderr(&fixture.nuc(&["gate"])).ends_with(" [gate/run:floor]\n"));
+        // Without `nuc.toml`, as a tree before v0.12 has none, and with one this nuc cannot read.
+        for (toml, form) in [
+            (None, "missing"),
+            (Some("minimum = \"99.0.0\"\nrules = []\n"), "newer"),
+        ] {
+            let other = Fixture::new(&format!("floor-toml-{form}-{release}-{runner}"));
+            other.write("README.md", &readme);
+            if let Some(toml) = toml {
+                other.write("nuc.toml", toml);
+            }
+            if runner {
+                other.write("scripts/check-all.sh", "#!/usr/bin/env bash\n");
+            }
+            other.commit("tree");
+            let case = format!("{case}, nuc.toml {form}");
+            floor_refused(&other.nuc(&["check"]), why, "check/run", &case);
+            floor_refused(&other.nuc(&["gate"]), why, "gate/run", &case);
+            floor_refused(
+                &other.nuc(&["sense", "backlog"]),
+                why,
+                "sense/backlog",
+                &case,
+            );
+        }
         let keys = [
             "[sense/action-refs:floor]",
             "[sense/backlog:floor]",
@@ -5388,7 +5430,11 @@ fn every_command_refuses_a_tree_below_the_floor() {
                 &case,
             );
         }
-        for command in ["drop", "ready"] {
+        for (command, args) in [
+            ("drop", &[][..]),
+            ("ready", &[][..]),
+            ("claim", &["docs/plan/x/01-y.md"][..]),
+        ] {
             let merged = support::branch::Merged::new(
                 &format!("branch-floor-{command}-{release}-{runner}"),
                 &readme,
@@ -5398,7 +5444,9 @@ fn every_command_refuses_a_tree_below_the_floor() {
                     .checkout
                     .write("scripts/check-all.sh", "#!/usr/bin/env bash\n");
             }
-            let output = merged.checkout.nuc(&["branch", command]);
+            let mut argv = vec!["branch", command];
+            argv.extend(args);
+            let output = merged.checkout.nuc(&argv);
             floor_refused(&output, why, &format!("branch/{command}"), &case);
             assert_eq!(merged.head(), "feat/work", "{command}");
         }
@@ -8325,10 +8373,8 @@ fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     assert!(lock.join("lock").is_file());
     let usage = stderr(&fixture.nuc(&["gate", "--unknown"]));
     assert!(
-        usage.contains(
-            "NUC_GATE_LOCK=<dir> names another place, the user's own choice; a run of \
-             scripts/check-all.sh holds a lock of its own, and the two do not wait for each other"
-        ),
+        usage.contains("NUC_GATE_LOCK=<dir> names another place, the user's own choice")
+            && !usage.contains("check-all.sh"),
         "{usage}"
     );
 }
