@@ -12,7 +12,7 @@ released, its Feature published, and this repository pinned to it, this reposito
   self-test;
 - the unrun-lines sensor is declared with `sensor = true`;
 - `minimum` reads 0.14.0;
-- a successor of OPS-toolchain-checks-declared-for-gate is proposed through `propose-adr`. It takes
+- a successor of OPS-toolchain-checks-held-for-gate is proposed through `propose-adr`. It takes
   the hold on the scripts of the workflows under `not_gates` back into its enforcement, and it
   replaces the dropped scripts in the ADRs that cite them.
 
@@ -25,12 +25,12 @@ released, its Feature published, and this repository pinned to it, this reposito
 - [ ] Given a new `.sh` file, when the gate runs, then the own ShellCheck reads it with no edit of
       `nuc.toml`.
 - [ ] Given the successor ADR, when the human accepts it, then
-      OPS-toolchain-checks-declared-for-gate is superseded with its citations moved.
+      OPS-toolchain-checks-held-for-gate is superseded with its citations moved.
 
 ## Read first
 
 - Touches: `nuc.toml`, `scripts/`, `.devcontainer/` (the pin), `docs/adr/`, `CONTRIBUTING.md`
-- OPS-toolchain-checks-declared-for-gate, OPS-nuc-version-by-change, SEC-gates-run-a-released-nuc
+- OPS-toolchain-checks-held-for-gate, OPS-nuc-version-by-change, SEC-gates-run-a-released-nuc
 - The steps of the release of 0.13.0 and its pin, in the history of this repository
 
 ## Blocked by

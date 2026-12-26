@@ -467,7 +467,7 @@ for the settings of its own host:
   `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
   and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-declared-for-gate](docs/adr/OPS-toolchain-checks-declared-for-gate.md));
+  ([OPS-toolchain-checks-held-for-gate](docs/adr/OPS-toolchain-checks-held-for-gate.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs

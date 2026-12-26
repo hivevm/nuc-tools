@@ -60,7 +60,7 @@ rules = [
 ]
 
 # The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
-# holds them to no list (OPS-toolchain-checks-declared-for-gate §9).
+# holds them to no list (OPS-toolchain-checks-held-for-gate §9).
 not_gates = [
   ".github/workflows/benchmark.yml",
   ".github/workflows/parity-and-platforms.yml",
@@ -96,7 +96,7 @@ run = [
 
 # The project's own checks, each a line of scripts/check-all.sh up to template release v0.14.5,
 # under the label it had there. The format of the code comes first, the example of a declared
-# check whose program is cargo (OPS-toolchain-checks-declared-for-gate §5).
+# check whose program is cargo (OPS-toolchain-checks-held-for-gate §5).
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]

@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: bash scripts/test-release.sh
       # The test suite on macOS, before its binary is built
-      # (OPS-toolchain-checks-declared-for-gate §7):
+      # (OPS-toolchain-checks-held-for-gate §7):
       # no pull request waits for a macOS runner, so a release does. scripts/check-build.sh sources
       # no bash floor, so the bash 3.2 of macOS runs it.
       - name: Format, lint, build, and test on macOS

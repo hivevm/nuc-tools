@@ -594,7 +594,7 @@ golden path and the test pattern an agent copies from are named here.
   `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold the
   template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/` with
   their self-tests, and this project's own, each under the label its line of the runner had
-  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md)). CI
+  ([OPS-toolchain-checks-held-for-gate](adr/OPS-toolchain-checks-held-for-gate.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
@@ -706,7 +706,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain
-  ([OPS-toolchain-checks-declared-for-gate](adr/OPS-toolchain-checks-declared-for-gate.md));
+  ([OPS-toolchain-checks-held-for-gate](adr/OPS-toolchain-checks-held-for-gate.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

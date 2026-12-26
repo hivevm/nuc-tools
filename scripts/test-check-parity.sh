@@ -4,7 +4,7 @@
 # Verifies: TEST-parity-runs-as-declared-check TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-declared-for-gate
+# Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-held-for-gate
 #
 # The local cases run the harness as nuc gate runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
@@ -284,7 +284,7 @@ git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/de
 echo again >> "$d/docs/a.md"
 check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
 
-# --- cases: the stamp of the last full comparison (OPS-toolchain-checks-declared-for-gate) ---
+# --- cases: the stamp of the last full comparison (OPS-toolchain-checks-held-for-gate) ---
 
 # stamp <dir> — the stamp of the repository's inputs as they stand, as a run that passed writes it.
 stamp() { mkdir -p "$1/.scratch" && local_run "$1" --inputs > "$1/.scratch/parity.stamp"; }
