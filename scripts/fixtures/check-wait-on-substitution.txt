@@ -53,8 +53,10 @@ pass | wait/check:passed @ 1 @ 1 | a file that is no script is not read | write 
 fail | wait/substitution:waited @ scripts/bad.sh:4 @ 3 | a second finding after a first | write scripts/bad.sh cat <(ls)\nwait $!\ncat <(ls)\nwait $!\n
 fail | wait/substitution:waited @ scripts/tpl.sh:3 @ 2 | a template file the project changed is held | write scripts/tpl.sh #!/usr/bin/env bash\nmapfile -t a < <(ls)\nwait "$!"\necho changed\n
 fail | wait/substitution:waited @ scripts/tpl.sh:3 @ 2 | without the list, every file is held | rm scripts/template.blobs
-# The comment width check reports a list it cannot read; this check leaves the same files out.
-pass | wait/check:passed @ 1 @ 1 | a list of another release than the README is left to the comment width check | release v0.12.0
-pass | wait/check:passed @ 1 @ 1 | a list without its first line is left to the comment width check | header # Template list
+# A list it cannot read, or one of another release, fails.
+fail | wait/blobs:release @ v0.11.0 @ v0.12.0 | a list of another release than the README names | release v0.12.0
+fail | wait/blobs:release @ v0.11.0 @ none | a README that names no release | write README.md # A project\n
+fail | wait/blobs:header @ scripts/template.blobs | a list without its release line first | write scripts/template.blobs # some words\n
+fail | wait/blobs:header @ scripts/template.blobs | a first line that names no release | header # Template list
 pass | wait/check:passed @ 0 @ 2 | a file of the template the list names as it stands | rm scripts/own.sh; write scripts/tpl2.sh cat <(ls);wait $!\n; blobs scripts/tpl.sh scripts/tpl2.sh
 fail | wait/substitution:waited @ scripts/ä.sh:2 @ 1 | a file with a name beyond ASCII is read | write scripts/ä.sh cat <(ls)\nwait $!\n

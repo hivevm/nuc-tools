@@ -1,5 +1,5 @@
 //! The declared checks of this repository that run cargo.
-//! Verifies: OPS-toolchain-checks-declared-for-gate
+//! Verifies: OPS-toolchain-checks-held-for-gate
 //!
 //! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. `nuc gate --ci`
 //! runs it in the job `checks` of `.github/workflows/checks.yml`, in the step that runs the gate,

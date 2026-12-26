@@ -18,8 +18,8 @@ path = "src/lib.rs"
 name = "nuc"
 path = "src/main.rs"
 
-# Maintainability sensors of the toolchain (OPS-toolchain-checks-declared-for-gate): clippy's size and
-# complexity lints are errors, and every warning, rustc's dead_code among them, fails under -D
+# Maintainability sensors of the toolchain (OPS-toolchain-checks-held-for-gate): clippy's size
+# and complexity lints are errors, and every warning, rustc's dead_code among them, fails under -D
 # warnings.
 [lints.clippy]
 too_many_lines = "deny"

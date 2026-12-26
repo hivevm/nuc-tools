@@ -1,6 +1,6 @@
 # OPS-toolchain-checks-declared-for-gate: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh` as checks `nuc.toml` declares, CI's checks in `nuc gate --ci` of the one job of `checks.yml`, the parity shards and the platforms Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release and of its test; outside CI, the parity check skips a stamped tree
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by OPS-toolchain-checks-held-for-gate
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, the parity check `nuc.toml` declares where CI is set and outside it, the stamp of the last full comparison under `.scratch/`, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`

@@ -5,7 +5,7 @@ name: Parity and platforms
 # so run in shards, and the build on Linux arm64 and Windows, where nuc gate does not run, since
 # the checks it runs are bash, not written for Windows. macOS, the last platform of Q-4,
 # runs in the build of a release and of its test instead
-# (OPS-toolchain-checks-declared-for-gate §7).
+# (OPS-toolchain-checks-held-for-gate §7).
 #
 # Each job runs its script itself, which the rule github/check-lists forbids a job of a gate:
 # not_gates of nuc.toml names this workflow, so the rule does not read it. The jobs gate all the
@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   # The build of scripts/check-build.sh on Linux arm64 and Windows, one required check run per
-  # entry of the matrix (OPS-toolchain-checks-declared-for-gate §6); fail-fast is off so that one
+  # entry of the matrix (OPS-toolchain-checks-held-for-gate §6); fail-fast is off so that one
   # red
   # platform does not hide another. The runner images ship rustup, which installs the toolchain
   # rust-toolchain.toml pins; on Windows the script runs in the Git Bash the image ships.

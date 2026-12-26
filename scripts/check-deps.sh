@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Dependency audit for this repository (OPS-toolchain-checks-declared-for-gate).
+# Dependency audit for this repository (OPS-toolchain-checks-held-for-gate).
 # Verifies: OPS-crates-pass-deny-and-audit
 #
 # Runs 'cargo deny check' against deny.toml — advisories, bans, licenses, and sources — and

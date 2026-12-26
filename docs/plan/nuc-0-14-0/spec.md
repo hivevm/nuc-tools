@@ -142,8 +142,8 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
   - it lists `comments/width`, and drops its comment-width check and that check's self-test;
   - it declares its own ShellCheck by `files`, and drops its script and that script's self-test;
   - it declares the unrun-lines sensor with `sensor = true`;
-  - it moves a successor of OPS-toolchain-checks-declared-for-gate, which takes the hold on the
-    scripts of `not_gates` back into its enforcement.
+  - it moves from OPS-toolchain-checks-declared-for-gate to OPS-toolchain-checks-held-for-gate,
+    the successor that takes the hold on the scripts of `not_gates` back into its enforcement.
 
 ## Testing decisions
 
@@ -189,9 +189,10 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
   `tests-kept`, and `github/check-lists`. Each names the first release, v0.15.0, and the parity
   rows it moves.
 
-The successor of OPS-toolchain-checks-declared-for-gate follows in the last ticket, once `nuc`
-holds the scripts. The two fixes of `nuc upgrade` stay within API-upgrade-across-the-cut, which
-names the raise of `minimum` as a follow-up. Ticket 01 confirmed that they need no ADR.
+The successor of OPS-toolchain-checks-declared-for-gate, OPS-toolchain-checks-held-for-gate,
+follows in the last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay
+within API-upgrade-across-the-cut, which names the raise of `minimum` as a follow-up. Ticket 01
+confirmed that they need no ADR.
 
 The binding ADRs also include API-gate-runs-runner-lists, API-rules-read-list-without-scripts,
 API-toml-names-no-gate-workflows, API-upgrade-across-the-cut, OPS-toolchain-checks-declared-for-
