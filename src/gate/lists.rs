@@ -44,6 +44,20 @@ pub const LISTS: &[List<'static>] = &[List {
     entries: V0_15_0,
 }];
 
+/// The first release of `nuc` that carries the list of each release in [`LISTS`], which a
+/// `nuc.toml` of a tree held to it names in `minimum` at least.
+const CARRIED_SINCE: &[(Version, Version)] = &[(Version(0, 15, 0), Version(0, 12, 0))];
+
+/// The first release of `nuc` that carries the list a tree of `release` is held to, none where
+/// `nuc` carries none for it.
+pub fn carried_since(release: Version) -> Option<Version> {
+    let list = list_for(release)?;
+    CARRIED_SINCE
+        .iter()
+        .find(|(of, _)| *of == list.release)
+        .map(|(_, since)| *since)
+}
+
 /// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
 pub const MODES: &str = "Script modes";
 

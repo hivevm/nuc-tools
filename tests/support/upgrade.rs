@@ -166,7 +166,7 @@ pub const CUT_RUNNER: &str = "#!/usr/bin/env bash\nrun() { \"$@\"; }\nrun \"Docu
                               scripts/check-docs.sh\nrun \"Hooks pin\" scripts/check-hooks.sh\n";
 
 /// The `nuc.toml` of v0.15.0 of that template, which reads the tables.
-pub const CUT_TOML: &str = "minimum = \"0.3.0\"\nrules = []\n";
+pub const CUT_TOML: &str = "minimum = \"0.12.0\"\nrules = []\n";
 
 /// v0.14.5 and v0.15.0 of a template across the cut: v0.14.5 ships the runner and two scripts,
 /// v0.15.0 none of them and a `nuc.toml` that reads the tables (API-upgrade-across-the-cut).

@@ -60,6 +60,10 @@ pub struct Config {
 /// (API-command-line-and-check-keys).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
+/// The first release of `nuc` that reads `not_gates`: an older one refuses the key as unknown
+/// (API-toml-names-no-gate-workflows).
+pub const NOT_GATES_SINCE: Version = Version(0, 13, 0);
+
 /// The first release of `nuc` that reads the optional keys of a `[[check]]` table: a file whose
 /// table holds one names it in `minimum` at least (API-command-line-and-check-keys §9).
 pub const KEYS_SINCE: Version = Version(0, 14, 0);

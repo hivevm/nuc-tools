@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 use super::{RUNNER_RULE, Tree, tag};
+use crate::bash::find;
 use crate::config::{self, Version};
 use crate::finding::Finding;
 use crate::runner::RUNNER;
@@ -22,12 +23,14 @@ pub fn crosses(old: &Tree, new: &Tree) -> bool {
     old.contains_key(RUNNER) && !new.contains_key(RUNNER)
 }
 
-/// What the runner leaves behind: `nuc.toml` with the checks and comments added, none where
-/// nothing is added, and the judgments.
+/// What the runner leaves behind: `nuc.toml` with the checks and comments added and its `minimum`
+/// raised, none where nothing changes, the judgments, and the raise.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Moved {
     pub toml: Option<Vec<u8>>,
     pub judgments: Vec<Finding>,
+    /// The `minimum` of `nuc.toml` before and after the take-up raised it, none where it stands.
+    pub raised: Option<(Version, Version)>,
 }
 
 /// The inputs of [`moved`]: the old release's runner, the project's, none where it has none, and
@@ -119,11 +122,16 @@ fn judgment(reason: &'static str, line: Option<usize>, message: String) -> Findi
 /// `dropped`. The additions follow the bytes of `nuc.toml`; where the file with them cannot be
 /// read, every check stands as a comment instead.
 pub fn moved(runners: &Runners<'_>, (old, new): (Version, Version), running: Version) -> Moved {
+    let lifted = runners.toml.and_then(|text| lifted(text, new, running));
+    let raised = lifted.as_ref().map(|(_, from, to)| (*from, *to));
+    let toml = lifted
+        .as_ref()
+        .map_or(runners.toml, |(text, _, _)| Some(text.as_slice()));
     let ours: BTreeSet<&[u8]> = lines(runners.old).into_iter().collect();
     let project = runners.project.map(lines).unwrap_or_default();
     let theirs: BTreeSet<&[u8]> = project.iter().copied().collect();
     let mut judgments = Vec::new();
-    let mut taken: BTreeSet<String> = declared_labels(runners.toml, running);
+    let mut taken: BTreeSet<String> = declared_labels(toml, running);
     taken.extend(list_labels(new).into_iter().map(str::to_owned));
     let mut checks = Vec::new();
     let mut unmoved: Vec<&[u8]> = Vec::new();
@@ -168,11 +176,12 @@ pub fn moved(runners: &Runners<'_>, (old, new): (Version, Version), running: Ver
     }
     if checks.is_empty() && unmoved.is_empty() {
         return Moved {
-            toml: None,
+            toml: lifted.map(|(text, _, _)| text),
             judgments,
+            raised,
         };
     }
-    let with = added(runners.toml, &checks, &unmoved, (old, new));
+    let with = added(toml, &checks, &unmoved, (old, new));
     let readable = std::str::from_utf8(&with)
         .ok()
         .is_some_and(|text| config::read(text, running).is_ok());
@@ -180,6 +189,7 @@ pub fn moved(runners: &Runners<'_>, (old, new): (Version, Version), running: Ver
         return Moved {
             toml: Some(with),
             judgments,
+            raised,
         };
     }
     // The file with the checks would not read, as one whose minimum is before the tables: each
@@ -198,8 +208,9 @@ pub fn moved(runners: &Runners<'_>, (old, new): (Version, Version), running: Ver
         .filter(|line| lines_at.contains(line))
         .collect();
     Moved {
-        toml: Some(added(runners.toml, &[], &unmoved, (old, new))),
+        toml: Some(added(toml, &[], &unmoved, (old, new))),
         judgments,
+        raised,
     }
 }
 
@@ -215,14 +226,81 @@ fn unmoved_judgment(n: usize, why: &str) -> Finding {
     )
 }
 
+/// The columns a comment line `nuc upgrade` writes into `nuc.toml` holds at most, as the
+/// conventions hold a comment of code.
+const WIDTH: usize = 100;
+
+/// The text as comment lines of at most [`WIDTH`] columns, each opening with `# ` and ending in a
+/// line feed, broken at spaces; a word longer than a line stands on a line of its own.
+fn wrapped(text: &str) -> String {
+    let mut out = String::new();
+    let mut line = String::from("#");
+    for word in text.split(' ').filter(|word| !word.is_empty()) {
+        if line.len() > 1 && line.chars().count() + 1 + word.chars().count() > WIDTH {
+            out.push_str(&line);
+            out.push('\n');
+            line = String::from("#");
+        }
+        line.push(' ');
+        line.push_str(word);
+    }
+    out.push_str(&line);
+    out.push('\n');
+    out
+}
+
+/// The oldest `nuc` that reads a `nuc.toml` of a tree held to the list of `new`: the first that
+/// carries that list, the first that reads `not_gates` where `not_gates` names a workflow, and
+/// the first that reads the tables where `checks` holds one.
+fn floor(checks: &[config::Declared], new: Version) -> Version {
+    let list = crate::gate::lists::carried_since(new).unwrap_or(config::TABLES_SINCE);
+    if checks.is_empty() {
+        list
+    } else {
+        list.max(config::TABLES_SINCE)
+    }
+}
+
+/// `nuc.toml` with its `minimum` raised to the oldest `nuc` that reads it on a tree of `new`, with
+/// the minimum before and after; none where the file cannot be read or its minimum is that or
+/// later, since a take-up never lowers it. Only the value between the quotes of the `minimum`
+/// line changes.
+fn lifted(text: &[u8], new: Version, running: Version) -> Option<(Vec<u8>, Version, Version)> {
+    let config = config::read(std::str::from_utf8(text).ok()?, running).ok()?;
+    let mut to = floor(&config.checks, new);
+    if !config.not_gates.is_empty() {
+        to = to.max(config::NOT_GATES_SINCE);
+    }
+    if config.minimum >= to {
+        return None;
+    }
+    let quoted = format!("\"{}\"", config.minimum_text);
+    let mut at = 0;
+    for line in text.split_inclusive(|&b| b == b'\n') {
+        let key = line.split(|&b| b == b'=').next().unwrap_or_default();
+        if key.trim_ascii() == b"minimum"
+            && let Some(start) = find(line, quoted.as_bytes())
+        {
+            let Version(x, y, z) = to;
+            let mut out = text[..at + start].to_vec();
+            out.extend_from_slice(format!("\"{x}.{y}.{z}\"").as_bytes());
+            out.extend_from_slice(&text[at + start + quoted.len()..]);
+            return Some((out, config.minimum, to));
+        }
+        at += line.len();
+    }
+    None
+}
+
 /// Whether the line stands as a comment in `nuc.toml`: UTF-8 without a control character but a tab.
 fn commentable(line: &[u8]) -> bool {
     std::str::from_utf8(line).is_ok_and(|text| !text.chars().any(|c| c.is_control() && c != '\t'))
 }
 
-/// `nuc.toml` with the checks and then the comments added at its end, under a comment that names
-/// the runner. A file that does not end in a line feed gets one first; where there is no file, the
-/// new one names the minimum that reads its tables, and turns no rule on.
+/// `nuc.toml` with the checks and then the comments added at its end, the comments under one that
+/// names the runner, wrapped at [`WIDTH`]; a check stands under no comment. A file that does not
+/// end in a line feed gets one first; where there is no file, the new one names the minimum that
+/// reads its tables and the list of the new release, and turns no rule on.
 fn added(
     toml: Option<&[u8]>,
     checks: &[(usize, &[u8], Check)],
@@ -232,7 +310,7 @@ fn added(
     let mut out = match toml {
         Some(text) => text.to_vec(),
         None => {
-            let Version(x, y, z) = config::TABLES_SINCE;
+            let Version(x, y, z) = floor(&[], new);
             format!("minimum = \"{x}.{y}.{z}\"\nrules = []\n").into_bytes()
         }
     };
@@ -241,10 +319,7 @@ fn added(
     }
     let (from, to) = (tag(old), tag(new));
     for (_, _, check) in checks {
-        out.extend_from_slice(
-            format!("\n# Moved by nuc upgrade {from} -> {to} from {RUNNER}.\n[[check]]\n")
-                .as_bytes(),
-        );
+        out.extend_from_slice(b"\n[[check]]\n");
         out.extend_from_slice(format!("label = \"{}\"\nrun = [\"bash\"", check.label).as_bytes());
         for word in &check.words {
             out.extend_from_slice(format!(", \"{word}\"").as_bytes());
@@ -252,11 +327,12 @@ fn added(
         out.extend_from_slice(b"]\n");
     }
     if !unmoved.is_empty() {
+        out.push(b'\n');
         out.extend_from_slice(
-            format!(
-                "\n# The lines of {RUNNER} that nuc upgrade {from} -> {to} did not move; declare \
-                 each as a [[check]] or drop it.\n"
-            )
+            wrapped(&format!(
+                "The lines of {RUNNER} that nuc upgrade {from} -> {to} did not move; declare each \
+                 as a [[check]] or drop it."
+            ))
             .as_bytes(),
         );
         // A line that is no UTF-8, or holds a control character but a tab, would break the file:

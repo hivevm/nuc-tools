@@ -69,6 +69,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let moved = runner_moved(&root, &plan, (&was, &now, &head), (old, new))?;
     judgments.extend(moved.judgments);
+    let raised = moved.raised;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
@@ -82,6 +83,12 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         .sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     for judgment in &plan.judgments {
         println!("{judgment}");
+    }
+    if let Some((from, to)) = raised {
+        eprintln!(
+            "nuc upgrade: nuc.toml: 'minimum' raised from {from} to {to}, the oldest nuc that reads \
+             what the take-up wrote."
+        );
     }
     let paths: Vec<&str> = spliced.iter().map(|(path, _)| *path).collect();
     let summary = upgrade::summary(&plan, &paths);

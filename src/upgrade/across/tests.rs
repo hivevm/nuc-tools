@@ -42,7 +42,7 @@ fn a_run_line_of_the_project_s_own_moves_into_nuc_toml() {
     assert_eq!(moved.judgments, vec![]);
     let toml = String::from_utf8(moved.toml.expect("a file")).unwrap();
     assert!(
-        toml.starts_with("minimum = \"0.12.0\"\nrules = []\n\n# Moved"),
+        toml.starts_with("minimum = \"0.12.0\"\nrules = []\n\n[[check]]\n"),
         "{toml}"
     );
     assert!(
@@ -114,25 +114,128 @@ fn a_run_line_of_the_old_runner_the_project_lacks_is_dropped() {
     assert_eq!(reasons(&none), vec![(DROPPED, None), (DROPPED, None)]);
 }
 
-/// Where nuc.toml with the check would not read, as one whose minimum is before the tables, the
-/// line stands as a comment and is listed; without a file, a new one names the minimum.
+/// Where nuc.toml with the check would not read, as one with a key this `nuc` does not know, the
+/// line stands as a comment and is listed; without a file, a new one names the minimum that reads
+/// the list of the new release.
 /// Verifies: API-upgrade-across-the-cut
 #[test]
 fn a_check_that_would_not_read_stands_as_a_comment() {
     let project = [OLD, b"run \"Own\" scripts/own.sh\n"].concat();
-    let old_minimum = b"minimum = \"0.1.0\"\nrules = []";
-    let refused = moved_with(&project, Some(old_minimum));
+    let unknown = b"minimum = \"0.12.0\"\nrules = []\nlater = 1";
+    let refused = moved_with(&project, Some(unknown));
     assert_eq!(reasons(&refused), vec![(UNMOVED, Some(4))]);
+    assert_eq!(refused.raised, None);
     let text = String::from_utf8(refused.toml.unwrap()).unwrap();
     assert!(
-        text.starts_with("minimum = \"0.1.0\"\nrules = []\n\n# The lines"),
+        text.starts_with("minimum = \"0.12.0\"\nrules = []\nlater = 1\n\n# The lines"),
         "{text}"
     );
     assert!(text.ends_with("# run \"Own\" scripts/own.sh\n"), "{text}");
     let fresh = moved_with(&project, None);
     assert_eq!(fresh.judgments, vec![]);
+    assert_eq!(fresh.raised, None);
     let text = String::from_utf8(fresh.toml.unwrap()).unwrap();
-    assert!(text.starts_with("minimum = \"0.3.0\"\n"), "{text}");
+    assert!(text.starts_with("minimum = \"0.12.0\"\n"), "{text}");
+}
+
+/// The take-up raises `minimum` to the oldest `nuc` that reads what it wrote: the first that
+/// carries the list of the new release, and the first that reads `not_gates` where the file names
+/// one. It changes only the value between the quotes, raises it before the checks move, and never
+/// lowers it.
+/// Verifies: API-upgrade-across-the-cut
+#[test]
+fn the_take_up_raises_minimum_to_the_oldest_nuc_that_reads_it_and_never_lowers_it() {
+    let running = Version(0, 14, 0);
+    let with = |toml: &[u8], project: &[u8]| {
+        moved(
+            &Runners {
+                old: OLD,
+                project: Some(project),
+                toml: Some(toml),
+            },
+            R,
+            running,
+        )
+    };
+    let gates = b"minimum = \"0.11.0\" # the project's\nrules = []\nnot_gates = [\".github/workflows/release.yml\"]\n";
+    let raised = with(gates, OLD);
+    assert_eq!(raised.judgments, vec![]);
+    assert_eq!(raised.raised, Some((Version(0, 11, 0), Version(0, 13, 0))));
+    assert_eq!(
+        raised.toml.as_deref(),
+        Some(&b"minimum = \"0.13.0\" # the project's\nrules = []\nnot_gates = [\".github/workflows/release.yml\"]\n"[..])
+    );
+    // A minimum on a later line is raised where it stands.
+    let later = with(b"# ours\nminimum = \"0.11.0\"\nrules = []\n", OLD);
+    assert_eq!(
+        later.toml.as_deref(),
+        Some(&b"# ours\nminimum = \"0.12.0\"\nrules = []\n"[..])
+    );
+    // A minimum before the tables is raised first, so the check moves.
+    let project = [OLD, b"run \"Own\" scripts/own.sh\n"].concat();
+    let early = with(b"minimum = \"0.1.0\"\nrules = []\n", &project);
+    assert_eq!(early.judgments, vec![]);
+    assert_eq!(early.raised, Some((Version(0, 1, 0), Version(0, 12, 0))));
+    let text = String::from_utf8(early.toml.unwrap()).unwrap();
+    assert!(
+        text.starts_with("minimum = \"0.12.0\"\nrules = []\n\n[[check]]\n"),
+        "{text}"
+    );
+    // A minimum at the floor or past it stands.
+    for minimum in ["0.13.0", "0.14.0"] {
+        let toml = format!("minimum = \"{minimum}\"\nrules = []\nnot_gates = [\"a.yml\"]\n");
+        let stands = with(toml.as_bytes(), OLD);
+        assert_eq!(stands, Moved::default(), "{minimum}");
+    }
+}
+
+/// Every comment line the take-up writes into `nuc.toml` holds at most 100 columns, and no table
+/// it moved has a comment above it; a line it left keeps its own text behind `# `.
+/// Verifies: API-upgrade-across-the-cut
+#[test]
+fn the_take_up_writes_comments_within_the_width_and_none_above_a_table() {
+    let long = format!("echo {}", "x".repeat(120));
+    let project = [
+        OLD,
+        b"run \"Own\" scripts/own.sh\nrun \"Piped\" scripts/a.sh | tee log\n",
+        long.as_bytes(),
+        b"\n",
+    ]
+    .concat();
+    let moved = moved_with(&project, Some(TOML));
+    let text = String::from_utf8(moved.toml.unwrap()).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    for (n, line) in lines.iter().enumerate() {
+        if *line == "[[check]]" {
+            assert!(!lines[n - 1].starts_with('#'), "{text}");
+        }
+        if line.starts_with('#') && *line != format!("# {long}") {
+            assert!(line.chars().count() <= 100, "{line}");
+        }
+    }
+    let comments = lines.iter().filter(|line| line.starts_with('#')).count();
+    assert_eq!(
+        comments, 4,
+        "two lines of the header and the two lines left: {text}"
+    );
+    assert!(
+        text.ends_with(&format!(
+            "# run \"Piped\" scripts/a.sh | tee log\n# {long}\n"
+        )),
+        "{text}"
+    );
+    assert_eq!(wrapped("a b"), "# a b\n");
+    let word = "y".repeat(120);
+    assert_eq!(
+        wrapped(&format!("a {word} b")),
+        format!("# a\n# {word}\n# b\n")
+    );
+    assert_eq!(wrapped(&word), format!("# {word}\n"));
+    // A line of exactly 100 columns stands; one more column breaks it.
+    let full = format!("{} b", "z".repeat(96));
+    assert_eq!(wrapped(&full), format!("# {full}\n"));
+    let over = format!("{} bc", "z".repeat(96));
+    assert_eq!(wrapped(&over), format!("# {}\n# bc\n", "z".repeat(96)));
 }
 
 /// The cut holds where the old tree has the runner and the new one none.
@@ -201,10 +304,7 @@ fn a_line_that_would_break_nuc_toml_is_listed_alone() {
     );
     let text = String::from_utf8(moved.toml.expect("a file")).expect("UTF-8");
     assert!(config::read(&text, RUNNING).is_ok(), "{text}");
-    assert!(
-        text.ends_with("did not move; declare each as a [[check]] or drop it.\n# echo\tok\n"),
-        "{text}"
-    );
+    assert!(text.ends_with("or drop it.\n# echo\tok\n"), "{text}");
 }
 
 /// The labels of the list a take-up moves into are those of the list `nuc gate` runs on the new

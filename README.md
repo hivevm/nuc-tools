@@ -415,7 +415,11 @@ it, and any other value is refused.
   the release line, and writes nothing else: no index, no ref, no commit. Each change it cannot
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
-  lacks, and the notes of the releases a take-up skips. Settle each, read the notes of the release
+  lacks, and the notes of the releases a take-up skips. Across the cut to a release without the
+  runner, it moves the project's own `run` lines into `nuc.toml` as `[[check]]` tables, and stands
+  each line it cannot move there as a comment under a note wrapped at 100 columns. It raises the
+  `minimum` of `nuc.toml` to the oldest `nuc` that reads what it wrote, and names the raise on the
+  standard error; it never lowers it. Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
   `[upgrade/run:<reason>]`.

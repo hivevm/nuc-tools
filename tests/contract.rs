@@ -5305,7 +5305,7 @@ fn upgrade_across_the_cut_lists_a_line_it_cannot_move_and_a_line_the_project_dro
 
 /// Across the cut, a project that left its `nuc.toml` takes up the template's, which turns on the
 /// budget rules; with a skill of the template it changed, `nuc check` stays green there, since a
-/// project counts only the base.
+/// project counts only the base. The take-up raises its `minimum` and names the raise.
 /// Verifies: API-rules-read-list-without-scripts, API-upgrade-across-the-cut
 #[test]
 fn a_project_that_takes_up_the_budget_rules_across_the_cut_stays_green() {
@@ -5350,7 +5350,20 @@ fn a_project_that_takes_up_the_budget_rules_across_the_cut_stays_green() {
     fetch_release(&project, &template, "v0.15.0");
     let output = project.nuc(&["upgrade", "v0.15.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(read(&project, "nuc.toml"), toml);
+    // The take-up raises the template's minimum to the first nuc that carries the list of v0.15.0,
+    // and names the raise.
+    assert_eq!(
+        read(&project, "nuc.toml"),
+        toml.replace("\"0.3.0\"", "\"0.12.0\"")
+    );
+    assert!(
+        stderr(&output).contains(
+            "nuc upgrade: nuc.toml: 'minimum' raised from 0.3.0 to 0.12.0, the oldest nuc that \
+             reads what the take-up wrote."
+        ),
+        "{}",
+        stderr(&output)
+    );
     let output = project.nuc(&["check"]);
     assert_eq!(
         code(&output),
