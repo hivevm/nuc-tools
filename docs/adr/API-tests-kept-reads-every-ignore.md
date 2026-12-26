@@ -77,7 +77,8 @@ None.
 
 ## Enforcement
 
-The tests of the sensor cite this ADR with `Verifies: API-tests-kept-reads-every-ignore`:
+The tests of the sensor and of `nuc sense tests-kept` cite this ADR with
+`Verifies: API-tests-kept-reads-every-ignore`:
 
 - a change that adds `#[ignore = "timed"]` on a tree of v0.15.0 is listed;
 - a change that adds `#[cfg_attr(windows, ignore)]` is listed, and so is one that adds it with a
