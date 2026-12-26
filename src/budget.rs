@@ -93,12 +93,31 @@ pub fn is_base_item(name: &str) -> bool {
             .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
 }
 
-/// The item of the tree the bytes name, if they name one.
-pub fn item<'a>(budget: &'a Budget, name: &[u8]) -> Option<(&'a str, Option<&'a [u8]>)> {
+/// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
+/// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
+/// (API-budget-holds-adrs-in-force §2). The status is read from the text the shell read, which it
+/// reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
+pub fn no_items(budget: &Budget) -> BTreeSet<String> {
+    let record: crate::adr::Dir = budget
+        .items
+        .iter()
+        .filter_map(|(name, text)| Some((name.strip_prefix("docs/adr/")?, text.as_ref()?)))
+        .map(|(name, text)| (name.to_owned(), text.clone()))
+        .collect();
+    crate::adr::named_inactive_paths(&record)
+}
+
+/// The item of the tree the bytes name, if they name one that is an item: none of `no_items`.
+pub fn item<'a>(
+    budget: &'a Budget,
+    no_items: &BTreeSet<String>,
+    name: &[u8],
+) -> Option<(&'a str, Option<&'a [u8]>)> {
     let name = std::str::from_utf8(name).ok()?;
     budget
         .items
         .get_key_value(name)
+        .filter(|(name, _)| !no_items.contains(*name))
         .map(|(name, text)| (name.as_str(), text.as_deref()))
 }
 

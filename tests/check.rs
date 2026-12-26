@@ -506,6 +506,47 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
     );
 }
 
+/// A superseded `NUC-` ADR is no item of the rule text: the template's list needs no line of it,
+/// and `docs/adr-refs` finds no citation of it there; a `NUC-` ADR in force without its line still
+/// fails.
+/// Verifies: API-budget-holds-adrs-in-force
+#[test]
+fn budget_needs_no_line_of_a_superseded_adr() {
+    let (old, new) = ("NUC-checks-are-bash", cat_id("NUC", "checks-run-by-nuc"));
+    let adr = |id: &str, status: &str| {
+        format!("# {id}: x\n\n- **Status:** {status}\n\n## Decision\n\nd d\n")
+    };
+    let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\", \
+                  \"docs/adr-refs\"]\n";
+    for (list, want) in [
+        (format!("3 AGENTS.md\n2 docs/adr/{new}.md\n"), String::new()),
+        (
+            "3 AGENTS.md\n".to_owned(),
+            format!(
+                "docs/adr/{new}.md: budget/list: no line in docs/budget.txt — add '2 \
+                 docs/adr/{new}.md', and name it in the hand-off [budget/list:missing]\n"
+            ),
+        ),
+    ] {
+        let fixture = Fixture::project("budget-superseded", config, README);
+        fixture
+            .write("TEMPLATE-SETUP.md", "")
+            .write("AGENTS.md", "a b c\n")
+            .write("docs/budget.txt", &list)
+            .write(
+                &format!("docs/adr/{old}.md"),
+                &adr(old, &format!("⚪ superseded by [{new}]({new}.md)")),
+            )
+            .write(&format!("docs/adr/{new}.md"), &adr(&new, "🟢 accepted"))
+            .write(
+                "docs/adr/README.md",
+                &format!("# ADRs\n\n- [{old}]({old}.md)\n- [{new}]({new}.md)\n"),
+            );
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(stdout(&output), want, "{list}: {}", stderr(&output));
+    }
+}
+
 /// The bytes `wc -w` reads otherwise than Rust's `split_whitespace`: an em dash between spaces, a
 /// control byte, a byte of no UTF-8, a NUL byte, and U+0085 are words or part of one, and a
 /// carriage return, a vertical tab, and a form feed part words, eight words as the template's bash

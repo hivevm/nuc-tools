@@ -1,9 +1,10 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
 //! that a line of `docs/budget.txt` names has the count of words the line records, counted by
-//! bytes, the count read as bash's arithmetic reads it.
+//! bytes, the count read as bash's arithmetic reads it. A line of a superseded or rejected `NUC-`
+//! ADR, which is no item, is not counted (API-budget-holds-adrs-in-force).
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, is_base_item, item, lines, words};
+use crate::budget::{ADR, Line, is_base_item, item, lines, no_items, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/size";
@@ -14,7 +15,8 @@ pub const RULE: Rule = Rule {
     explain: "Each item of the template's rule text that a line of the list names has \
               the count of words the line records: AGENTS.md, each skill under .agents/skills/ \
               with all its Markdown files together, and the Decision and Enforcement of each NUC- \
-              ADR without their headings. A word is a run of bytes between ASCII white \
+              ADR in force without their headings; a line of a superseded or rejected ADR is not \
+              counted (API-budget-holds-adrs-in-force). A word is a run of bytes between ASCII white \
               space. A rise \
               waits for the human to accept it, and a cut lowers its line in the change that \
               makes it, so the rule text grows only on purpose. The list is docs/budget.txt; \
@@ -45,6 +47,7 @@ fn check(inputs: &Inputs) -> Outcome {
     // A project counts only the base, the template's in every project
     // (API-rules-read-list-without-scripts).
     let base_only = !inputs.setup_file;
+    let no_items = no_items(budget);
     let mut findings = Vec::new();
     for line in lines(list) {
         let Line::Entry {
@@ -53,7 +56,7 @@ fn check(inputs: &Inputs) -> Outcome {
         else {
             continue;
         };
-        let Some((name, text)) = item(budget, name) else {
+        let Some((name, text)) = item(budget, &no_items, name) else {
             continue;
         };
         if base_only && !is_base_item(name) {
@@ -180,6 +183,32 @@ mod tests {
         let items = [("AGENTS.md", "a\u{a0}b voilàx")];
         let newest = inputs("2 AGENTS.md\n", &items);
         assert!(keys(&newest).is_empty());
+    }
+
+    /// A line that names a superseded or rejected ADR is not counted, in a derived project and in
+    /// the template.
+    /// Verifies: API-budget-holds-adrs-in-force
+    #[test]
+    fn a_line_of_an_adr_that_is_no_item_is_not_counted() {
+        let adr = |status: &str| format!("# T\n\n- **Status:** {status}\n\n## Decision\nd d\n");
+        let files = [
+            ("NUC-x.md", adr("🟢 accepted")),
+            ("NUC-y.md", adr("⚪ superseded by [NUC-x](NUC-x.md)")),
+            ("NUC-r.md", adr("🔴 rejected")),
+        ];
+        let items: Vec<(String, &str)> = files
+            .iter()
+            .map(|(name, text)| (format!("docs/adr/{name}"), text.as_str()))
+            .collect();
+        let items: Vec<(&str, &str)> = items.iter().map(|(n, t)| (n.as_str(), *t)).collect();
+        let list = "9 docs/adr/NUC-x.md\n9 docs/adr/NUC-y.md\n9 docs/adr/NUC-r.md\n";
+        for template in [false, true] {
+            let mut held = inputs(list, &items);
+            held.setup_file = template;
+            let found = keys(&held);
+            assert_eq!(found.len(), 1, "{template}: {found:?}");
+            assert!(found[0].starts_with("docs/adr/NUC-x.md under"), "{found:?}");
+        }
     }
 
     /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
