@@ -481,8 +481,9 @@ pub fn base_identifiers(tree: &Tree) -> BTreeSet<String> {
 /// Each line of the files, by path with their bytes, that names a `NUC-` identifier `known` lacks,
 /// read as the rule `docs/adr-refs` reads a reference: a code span of a Markdown file is none. A
 /// file that holds a NUL byte or is no UTF-8 is read as no text. Nor is a file the files' blob list
-/// of the hooks pins, another repository's (NUC-hooks-run-nuc §2), the record's template, or a
-/// superseded or rejected ADR, none of which `docs/adr-refs` reads.
+/// of the hooks pins, the record's template, or a superseded or rejected ADR: `docs/adr-refs` reads
+/// none of them, since a pinned file is no text file of the tree. A `linguist-generated` file is
+/// read, since `docs/adr-refs` reports an unmatched identifier there.
 pub fn citations<T: AsRef<[u8]>>(
     files: &BTreeMap<String, T>,
     known: &BTreeSet<String>,
