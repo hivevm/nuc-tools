@@ -10003,6 +10003,112 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
     assert_eq!(ran(&fixture), ["record", "stub"]);
 }
 
+/// A declared check with `files` gets the paths git lists for its pathspecs after the words of
+/// its `run`: tracked and untracked, ignored ones left out, `:!` magic read, each path one
+/// argument as git wrote it, a space or a leading `-` included, and no shell between. A pathspec
+/// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
+/// before (a pin).
+/// Verifies: SEC-gate-executes-declared-checks, API-command-line-and-check-keys, Q-7
+#[cfg(unix)]
+#[test]
+fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
+    let tables = "\n[[check]]\nlabel = \"Lint\"\nrun = [\"record\", \"--\"]\n\
+                  files = [\"*.lint\", \":!tests/\"]\n\n[[check]]\nlabel = \"None\"\n\
+                  run = [\"count\", \"x\"]\nfiles = [\"*.none\"]\n\n[[check]]\n\
+                  label = \"Plain\"\nrun = [\"plain\", \"y\"]\n";
+    let fixture = bash_tree(
+        "gate-declared-files",
+        &[("Stub", "stub", "echo ran > canary-stub\n")],
+    );
+    fixture
+        .write(
+            "nuc.toml",
+            &format!(
+                "minimum = \"{}\"\nrules = []\n{tables}",
+                nuc::config::KEYS_SINCE
+            ),
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  build:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n",
+        )
+        .write(".gitignore", "c.lint\ncanary-*\nbin/\n")
+        .write("a.lint", "a\n")
+        .write("tests/b.lint", "b\n")
+        .write("c.lint", "c\n")
+        .write("with space.lint", "s\n")
+        .write("-lead.lint", "l\n");
+    fixture.commit("The declared checks with files");
+    fixture.write("new.lint", "n\n");
+    let bin = programs(&fixture);
+    support::write_script(
+        &bin.join("record"),
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > canary-record\necho recorded\n",
+    );
+    support::write_script(
+        &bin.join("count"),
+        "#!/bin/sh\necho \"$#\" > canary-count\necho counted\n",
+    );
+    support::write_script(
+        &bin.join("plain"),
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > canary-plain\necho plain\n",
+    );
+    support::write_script(&bin.join("sh"), "#!/bin/sh\necho ran > canary-sh\n");
+    let output = gate_with_programs(&fixture, &[bin], &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    let received = std::fs::read_to_string(fixture.root().join("canary-record")).expect("ran");
+    let mut lines: Vec<&str> = received.lines().collect();
+    assert_eq!(lines.remove(0), "--", "{received}");
+    lines.sort_unstable();
+    assert_eq!(
+        lines,
+        ["-lead.lint", "a.lint", "new.lint", "with space.lint"]
+    );
+    let count = std::fs::read_to_string(fixture.root().join("canary-count")).expect("ran");
+    assert_eq!(count, "1\n");
+    let plain = std::fs::read_to_string(fixture.root().join("canary-plain")).expect("ran");
+    assert_eq!(plain, "y\n");
+    assert_eq!(ran(&fixture), ["count", "plain", "record", "stub"]);
+}
+
+/// A `files` that is a string, or an empty array, makes `nuc.toml` unreadable for every command,
+/// naming the check and the cause, and exits 2 before anything runs.
+/// Verifies: API-command-line-and-check-keys, API-toml-refusals-keyed, Q-1
+#[test]
+fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
+    for (files, cause) in [
+        (
+            "files = \"*.sh\"",
+            "the check 'Lint': 'files' is not an array",
+        ),
+        ("files = []", "the check 'Lint' has an empty 'files'"),
+    ] {
+        let fixture = bash_tree(
+            "gate-declared-files-odd",
+            &[("Stub", "stub", "echo ran > canary-stub\n")],
+        );
+        fixture.write(
+            "nuc.toml",
+            &format!(
+                "minimum = \"{}\"\nrules = []\n\n[[check]]\nlabel = \"Lint\"\n\
+                 run = [\"lint\"]\n{files}\n",
+                nuc::config::KEYS_SINCE
+            ),
+        );
+        for command in [&["gate"][..], &["check"]] {
+            let output = fixture.nuc(command);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(2), "{files} {command:?}: {err}");
+            assert!(
+                err.contains(cause) && err.trim_end().ends_with("[config/toml:unreadable]"),
+                "{files} {command:?}: {err}"
+            );
+        }
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{files}");
+    }
+}
+
 /// `nuc gate` spawns the program of a declared check from the first absolute entry of the `PATH`
 /// that holds it, `cargo.exe` for `cargo` on Windows: an empty entry, which names the root it runs
 /// in, and a relative one each hold a `cargo` that would write a canary, or on Windows a
@@ -10468,7 +10574,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
                 "",
                 "\n[[check]]\nlabel = \"L\"\nrun = [\"x\"]\nshell = \"sh\"\n",
             ),
-            "a key other than 'label' and 'run' in a [[check]] table; a newer nuc may read it",
+            "a key other than 'label', 'run', and 'files' in a [[check]] table; a newer nuc may read it",
         ),
         (
             declaring("", "\n[[check]]\nrun = [\"x\"]\n"),

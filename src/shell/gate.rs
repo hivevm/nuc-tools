@@ -733,6 +733,49 @@ struct Processes {
     holder: Option<u32>,
 }
 
+/// The files of a declared check's `files`, none without the key: the paths git lists for its
+/// pathspecs, tracked and untracked but not ignored, in git's order, each one argument that no
+/// shell reads (SEC-gate-executes-declared-checks §9). Where git fails, the check fails, as one
+/// whose program is found nowhere does.
+fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
+    if declared.files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec![
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+    ];
+    args.extend(declared.files.iter().map(String::as_str));
+    let listed = git::run_bytes(root, &args).map_err(|why| {
+        Verdict::Failed(
+            format!(
+                "nuc: git cannot list the files of the check '{}': {why}\n",
+                declared.label
+            )
+            .into(),
+        )
+    })?;
+    Ok(paths_of(&listed).into_iter().map(os_string).collect())
+}
+
+/// The path git wrote as bytes, as the program gets it: the bytes themselves where the platform
+/// takes them, else their text, which git writes as UTF-8 there.
+fn os_string(path: Vec<u8>) -> OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        OsString::from_vec(path)
+    }
+    #[cfg(not(unix))]
+    {
+        OsString::from(String::from_utf8_lossy(&path).into_owned())
+    }
+}
+
 /// What a process of the plan runs: a script of the runner's list as bash, with the line's
 /// arguments and why it is not in-process, or a check `nuc.toml` declares.
 enum Run<'a> {
@@ -862,8 +905,9 @@ impl Processes {
                         .into(),
                     ));
                 };
+                let files = listed_files(&self.root, declared)?;
                 let mut command = Command::new(&resolved);
-                command.args(&declared.args);
+                command.args(&declared.args).args(files);
                 (command, format!("{} could not run", resolved.display()))
             }
         };
