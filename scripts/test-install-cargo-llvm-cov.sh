@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-cargo-llvm-cov.sh, the one cargo-llvm-cov of the Dev Container
-# and of the job checks of CI. Verifies: OPS-coverage-names-unrun-lines
+# and of the job checks of CI. Verifies: OPS-unrun-lines-as-declared-check
 #
 # Each case serves a fake release archive from a directory under $work through
 # CARGO_LLVM_COV_BASE_URL, and puts a stand-in of rustup first on PATH, so no case reaches the
@@ -9,7 +9,7 @@
 # archive installs it; the script itself refuses it. The download of the real archive is not
 # tested: it needs the network, and the job checks of CI runs it on every push.
 #
-# Inputs: .devcontainer/install-cargo-llvm-cov.sh .devcontainer/devcontainer.json scripts/lib/
+# Inputs: .devcontainer/install-cargo-llvm-cov.sh .devcontainer/devcontainer.json scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-install-cargo-llvm-cov.sh
@@ -19,8 +19,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 
 SCRIPT="$ROOT/.devcontainer/install-cargo-llvm-cov.sh"
 CONFIG="$ROOT/.devcontainer/devcontainer.json"

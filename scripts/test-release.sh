@@ -16,7 +16,7 @@
 # installer rejects a real binary of each target that differs is the release-test workflow's.
 #
 # feature/ stands among the inputs so that a branch that brings it back runs this test.
-# Inputs: release/ feature/ action.yml .github/workflows/ scripts/lib/
+# Inputs: release/ feature/ action.yml .github/workflows/ scripts/lib/ .agents/lib/
 #
 # Usage:
 #     scripts/test-release.sh
@@ -24,8 +24,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 INSTALL="$ROOT/release/install-nuc.sh"
 TARGET=x86_64-unknown-linux-musl
 

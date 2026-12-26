@@ -1,4 +1,4 @@
-# The variants of the parity harness (TEST-parity-tag-merges-hand-off), read by
+# The variants of the parity harness (TEST-parity-runs-as-declared-check), read by
 # scripts/check-parity.sh: edits that make a ported rule fire, applied to a copy of every corpus
 # tree they are for and compared there as on the tree itself. One row per variant, five or six
 # fields separated by tabs: a name of [a-z0-9-], the rule ID it makes fire, the path it edits,
@@ -96,7 +96,7 @@ template-identity-setup-done-v9	docs/template-identity	TEMPLATE-SETUP.md	delete	
 # The header and index checks of the record named by category, on one tree each: an Applies to
 # that differs from the index's row, a status line with two emoji, a header field that is no list
 # item, and an accepted ADR whose Supersedes names one still accepted.
-adr-index-applies-changed-v12	docs/adr-index	docs/adr/SEC-no-stored-secrets.md	sed	s/^(- \*\*Applies to:\*\*) /\1 changed: /	nuc-tools
+adr-index-applies-changed-v12	docs/adr-index	docs/adr/SEC-git-transport-on-users-route.md	sed	s/^(- \*\*Applies to:\*\*) /\1 changed: /	nuc-tools
 adr-header-two-emoji-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Status:\*\* 🟢 accepted)$/\1 | 🟡 proposed/	nuc-v0-14-2
 adr-header-stray-field-v12	docs/adr-header	docs/adr/NUC-design-is-revised.md	sed	s/^- (\*\*Date:\*\*)/\1/	nuc-v0-14-2
 adr-supersessions-unflipped-v12	docs/adr-supersessions	docs/adr/NUC-design-is-revised.md	sed	s/^(- \*\*Applies to:\*\*)/- **Supersedes:** NUC\x2dchecks\x2dare\x2dbash\n\1/	nuc-v0-14-2

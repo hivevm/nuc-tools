@@ -8,8 +8,8 @@
 # runs, one it does not. The cases of the instrumented run put a stand-in of cargo first on PATH,
 # one without cargo-llvm-cov and one whose test run fails, so no case builds or runs a suite.
 #
-# Verifies: OPS-coverage-names-unrun-lines NUC-checks-are-bash
-# Inputs: scripts/sensor-unrun-lines.sh scripts/lib/ .github/workflows/checks.yml
+# Verifies: OPS-unrun-lines-as-declared-check NUC-checks-are-bash
+# Inputs: scripts/sensor-unrun-lines.sh scripts/lib/ .agents/lib/ .github/workflows/checks.yml
 #
 # Usage:
 #     scripts/test-sensor-unrun-lines.sh
@@ -19,8 +19,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 SENSOR="$ROOT/scripts/sensor-unrun-lines.sh"
 WORKFLOW="$ROOT/.github/workflows/checks.yml"
 
@@ -324,7 +324,7 @@ installs_before_sensor() {
   # shellcheck disable=SC2016 # the variable is the workflow's, not the shell's
   install="$(step_line 'install-cargo-llvm-cov.sh "$RUNNER_TEMP')"
   verify="$(step_line 'install-cargo-llvm-cov.sh --verify')"
-  runner="$(step_line 'run: bash scripts/check-all.sh')"
+  runner="$(step_line 'run: nuc gate')"
   [[ -n "$install" && -n "$verify" && -n "$runner" ]] \
     && ((install < verify && verify < runner))
 }

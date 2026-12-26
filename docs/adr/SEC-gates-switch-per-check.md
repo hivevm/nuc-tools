@@ -1,7 +1,7 @@
 # SEC-gates-switch-per-check: This repository's gates never run the `nuc` being built: the hooks run a released `nuc`, which CI installs from checksums committed here, and it takes over a check in the local gate once it reaches parity for that check, the rest staying bash
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-12-13
+- **Status:** ⚪ superseded by SEC-gates-run-a-released-nuc
+- **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** `scripts/check-all.sh`, the hooks under `.githooks/`, the jobs of `.github/workflows/checks.yml` and `.github/workflows/parity-and-platforms.yml`, the checksums and the version under `release/gate/`, `release/install-nuc.sh` as a gate runs it, `.devcontainer/devcontainer.json` and `.devcontainer/devcontainer-lock.json` where they install `nuc`, the `minimum` of `nuc.toml`, the checks `nuc gate` runs in-process in the hooks, and every place they name the tool that runs a check
 

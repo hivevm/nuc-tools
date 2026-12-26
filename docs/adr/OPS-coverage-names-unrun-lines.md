@@ -1,7 +1,7 @@
 # OPS-coverage-names-unrun-lines: A sensor of the checks names the lines of `src/` a change adds that no test runs, over cargo-llvm-cov pinned in the Dev Container
 
-- **Status:** 🟢 accepted
-- **Date:** 2026-11-22
+- **Status:** ⚪ superseded by OPS-unrun-lines-as-declared-check
+- **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor of the lines no test runs under `scripts/` and its self-test, its line in `scripts/check-all.sh` and its run in the job `checks` of `checks.yml`, the installer of cargo-llvm-cov under `.devcontainer/` and its line in `devcontainer.json`, the `check-cfg` of `cfg(coverage)` in `Cargo.toml`, and the cleared environment of the test fixtures in `tests/support/`
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Self-test of scripts/check-compose.sh. Verifies: OPS-dev-container-carries-and-reaches
+# Self-test of scripts/check-compose.sh. Verifies: OPS-dev-container-pins-and-reaches
 #
 # Each case builds a fixture under a temporary directory — a .devcontainer/compose.yaml whose one
 # service publishes one port on a variable with a loopback default — runs the check against it,
@@ -10,7 +10,7 @@
 # that can land on every interface of the host fails. The table is read twice, the second time
 # against a copy of the check that rewords its messages.
 #
-# Inputs: scripts/check-compose.sh scripts/lib/ scripts/fixtures/check-compose.txt .devcontainer/compose.yaml
+# Inputs: scripts/check-compose.sh scripts/lib/ .agents/lib/ scripts/fixtures/check-compose.txt .devcontainer/compose.yaml
 #
 # Usage:
 #     scripts/test-check-compose.sh
@@ -18,8 +18,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 CHECK="$ROOT/scripts/check-compose.sh"
 TABLE="$ROOT/scripts/fixtures/check-compose.txt"
 
@@ -70,6 +70,7 @@ table_cases table
 copy="$work/reworded/scripts"
 mkdir -p "$copy"
 cp -R "$ROOT/scripts/lib" "$copy/"
+mkdir -p "$copy/../.agents" && cp -R "$ROOT/.agents/lib" "$copy/../.agents/"
 sed -E '/\[compose\//s/ (a|is|no|not|the|on) / reworded /g' "$CHECK" > "$copy/check-compose.sh"
 keyed="$(grep -c '\[compose/' "$CHECK")"
 check "a copy of the check rewords each message with a key" \

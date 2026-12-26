@@ -55,7 +55,7 @@ pass | width/check:passed @ 2 @ 1 | a shebang is no comment | write scripts/run.
 pass | width/check:passed @ 1 @ 1 | a Markdown file is not read | comment docs/notes.md # 140
 # Each finding of one file is reported, not only the first.
 fail | width/comment:wide @ src/own.rs:4 @ 102 | a second finding after a first | comment src/own.rs // 101; comment src/own.rs // 102
-pass | width/check:passed @ 2 @ 1 | the Inputs line of a self-test, which scripts/check-all.sh reads as one line | write scripts/test-own.sh # Inputs: scripts/a-long-name-one.sh scripts/a-long-name-two.sh scripts/a-long-name-three.sh scripts/lib/\n
+pass | width/check:passed @ 2 @ 1 | the Inputs line of a self-test, which nuc gate reads as one line for a self-test of its list | write scripts/test-own.sh # Inputs: scripts/a-long-name-one.sh scripts/a-long-name-two.sh scripts/a-long-name-three.sh scripts/lib/\n
 fail | width/comment:wide @ scripts/ä.sh:1 @ 101 | a file with a name beyond ASCII is read | comment scripts/ä.sh # 101
 pass | width/check:passed @ 1 @ 1 | the README names the release as a link | write README.md - **Template release:** [v0.11.0](https://example.org/releases/v0.11.0)\n
 fail | width/blobs:release @ v0.11.0 @ none | a README that names no release | write README.md # A project\n

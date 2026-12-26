@@ -1,13 +1,41 @@
 # The nuc the git hooks hand their work to (NUC-hooks-run-nuc §3): the minimum release, at least
-# the one the shims under .githooks/ come from, and every hook/ rule of it, none of which a
-# project removes. The rules of the table of nuc gate turn on the checks it runs in-process
-# (API-gate-runs-runner-lists §4, SEC-gates-switch-per-check §1),
-# where the script is also the
-# template's by its blob. scripts/check-devcontainer.sh is not, since it adds the project's own
-# reason devcontainer/git-settings:split, so nuc gate runs it as bash. checks/declared holds each
-# declared check to its step in .github/workflows/checks.yml (SEC-gate-judges-in-ci §8).
-minimum = "0.11.0"
+# the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of it, none
+# of which a project removes, and each rule of the list nuc carries for the template release. The
+# minimum is 0.13.0, the first nuc that reads not_gates (API-toml-names-no-gate-workflows).
+# checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
+# .github/workflows/checks.yml (SEC-gate-judges-in-ci §8).
+minimum = "0.13.0"
 rules = [
+  "boundary/core",
+  "budget/list",
+  "budget/size",
+  "devcontainer/definition",
+  "devcontainer/git-settings",
+  "devcontainer/lock",
+  "devcontainer/mount-path",
+  "devcontainer/nuc",
+  "devcontainer/settings",
+  "devcontainer/socket",
+  "docs/adr-header",
+  "docs/adr-identifiers",
+  "docs/adr-index",
+  "docs/adr-link-targets",
+  "docs/adr-refs",
+  "docs/adr-supersessions",
+  "docs/base-blobs",
+  "docs/check-lists",
+  "docs/check-tables",
+  "docs/links",
+  "docs/opens-no-issue",
+  "docs/project-layout",
+  "docs/prose-width",
+  "docs/section-refs",
+  "docs/skill-pointers",
+  "docs/template-identity",
+  "docs/template-release",
+  "github/check-lists",
+  "github/opens-no-issue",
+  "github/template-identity",
   "hook/commit-docs",
   "hook/commit-on-main",
   "hook/concluded-merge-on-feat",
@@ -19,46 +47,200 @@ rules = [
   "hook/push-checks",
   "hook/push-fixups",
   "hook/push-to-main",
-  # scripts/check-docs.sh
-  "docs/adr-index",
-  "docs/adr-identifiers",
-  "docs/adr-header",
-  "docs/adr-supersessions",
-  "docs/adr-refs",
-  "docs/adr-link-targets",
-  "docs/links",
-  "docs/section-refs",
-  "docs/check-lists",
-  "docs/project-layout",
-  "docs/skill-pointers",
-  "docs/base-blobs",
-  "docs/template-identity",
-  "docs/prose-width",
-  "docs/opens-no-issue",
-  "docs/template-release",
-  # scripts/check-traceability.sh
-  "traceability/criteria",
-  "traceability/citations",
-  "traceability/coverage",
-  "traceability/sensor-tests",
-  # scripts/check-devcontainer.sh
-  "devcontainer/definition",
-  "devcontainer/socket",
-  "devcontainer/lock",
-  "devcontainer/settings",
-  "devcontainer/mount-path",
-  "devcontainer/git-settings",
-  "devcontainer/nuc",
-  # scripts/check-hooks.sh
   "hooks/pin",
   "hooks/toml",
-  # the declared checks below
+  "shell/mode",
+  "traceability/citations",
+  "traceability/coverage",
+  "traceability/criteria",
+  "traceability/sensor-tests",
   "checks/declared",
 ]
 
-# The format of the code, the example of a declared check: nuc gate runs it after the list of
-# scripts/check-all.sh, and the job checks of checks.yml runs it as its own step
-# (OPS-macos-tests-before-a-release).
+# The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
+# holds them to no list (OPS-toolchain-checks-declared-for-gate §9).
+not_gates = [
+  ".github/workflows/benchmark.yml",
+  ".github/workflows/parity-and-platforms.yml",
+  ".github/workflows/release-test.yml",
+  ".github/workflows/release.yml",
+]
+
+# The checks the list does not carry, which nuc gate runs beside it: the self-tests of the
+# template's scripts under .agents/ and .github/scripts/, and ShellCheck on those scripts, as
+# template release v0.15.0 has them.
+[[check]]
+label = "Claim self-test"
+run = ["bash", ".agents/skills/work-tickets/test-claim.sh"]
+
+[[check]]
+label = "Normalize map self-test (skill)"
+run = ["bash", ".agents/skills/normalize/test-remap.sh"]
+
+[[check]]
+label = "Repository settings sensor self-test (adapter)"
+run = ["bash", ".github/scripts/test-sensor-repo-settings.sh"]
+
+[[check]]
+label = "ShellCheck"
+run = [
+  "shellcheck", "-x",
+  ".agents/lib/bash.sh", ".agents/lib/pin.sh", ".agents/lib/root.sh", ".agents/lib/selftest.sh",
+  ".agents/lib/ticket.sh",
+  ".agents/skills/normalize/remap.sh", ".agents/skills/normalize/test-remap.sh",
+  ".agents/skills/work-tickets/claim.sh", ".agents/skills/work-tickets/test-claim.sh",
+  ".github/scripts/sensor-repo-settings.sh", ".github/scripts/test-sensor-repo-settings.sh",
+]
+
+# The project's own checks, each a line of scripts/check-all.sh up to template release v0.14.5,
+# under the label it had there. The format of the code comes first, the example of a declared
+# check whose program is cargo (OPS-toolchain-checks-declared-for-gate §5).
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
+
+[[check]]
+label = "Comment width self-test"
+run = ["bash", "scripts/test-check-comment-width.sh"]
+
+[[check]]
+label = "Comment width"
+run = ["bash", "scripts/check-comment-width.sh"]
+
+[[check]]
+label = "Wait-on-substitution self-test"
+run = ["bash", "scripts/test-check-wait-on-substitution.sh"]
+
+[[check]]
+label = "Wait-on-substitution"
+run = ["bash", "scripts/check-wait-on-substitution.sh"]
+
+[[check]]
+label = "Accepted ADR text self-test"
+run = ["bash", "scripts/test-check-adr-text.sh"]
+
+[[check]]
+label = "gh host login self-test"
+run = ["bash", "scripts/test-gh-host-login.sh"]
+
+[[check]]
+label = "Dashboard self-test"
+run = ["bash", "scripts/test-check-dashboards.sh"]
+
+[[check]]
+label = "Dashboard"
+run = ["bash", "scripts/check-dashboards.sh"]
+
+[[check]]
+label = "Compose self-test"
+run = ["bash", "scripts/test-check-compose.sh"]
+
+[[check]]
+label = "Compose"
+run = ["bash", "scripts/check-compose.sh"]
+
+[[check]]
+label = "Git settings self-test"
+run = ["bash", "scripts/test-check-git-settings.sh"]
+
+[[check]]
+label = "Git settings"
+run = ["bash", "scripts/check-git-settings.sh"]
+
+[[check]]
+label = "Surviving mutants sensor self-test"
+run = ["bash", "scripts/test-sensor-surviving-mutants.sh"]
+
+[[check]]
+label = "ShellCheck install self-test"
+run = ["bash", "scripts/test-install-shellcheck.sh"]
+
+[[check]]
+label = "cargo-llvm-cov install self-test"
+run = ["bash", "scripts/test-install-cargo-llvm-cov.sh"]
+
+[[check]]
+label = "cargo-mutants install self-test"
+run = ["bash", "scripts/test-install-cargo-mutants.sh"]
+
+[[check]]
+label = "Build, test, and lint"
+run = ["bash", "scripts/check-build.sh"]
+
+[[check]]
+label = "Unrun lines sensor self-test"
+run = ["bash", "scripts/test-sensor-unrun-lines.sh"]
+
+[[check]]
+label = "Dependency audit"
+run = ["bash", "scripts/check-deps.sh"]
+
+[[check]]
+label = "Parity harness self-test"
+run = ["bash", "scripts/test-check-parity.sh"]
+
+[[check]]
+label = "Parity"
+run = ["bash", "scripts/check-parity.sh"]
+
+[[check]]
+label = "Hook latency benchmark self-test"
+run = ["bash", "scripts/test-bench-hook-latency.sh"]
+
+[[check]]
+label = "Release tooling self-test"
+run = ["bash", "scripts/test-release.sh"]
+
+# The two checks that read the range of a change take no argument: run takes no variable, so each
+# reads its default, the merge base with origin/main.
+[[check]]
+label = "Accepted ADR text"
+run = ["bash", "scripts/check-adr-text.sh"]
+
+[[check]]
+label = "Unrun lines sensor"
+run = ["bash", "scripts/sensor-unrun-lines.sh"]
+
+# The host checks of the GitHub adapter, beside the template's host scripts under .github/scripts/,
+# each with its self-test, under the label the runner gave a host script.
+
+[[check]]
+label = "github: test-check-action-refs.sh"
+run = ["bash", ".github/scripts/test-check-action-refs.sh"]
+
+[[check]]
+label = "github: check-action-refs.sh"
+run = ["bash", ".github/scripts/check-action-refs.sh"]
+
+[[check]]
+label = "github: test-check-gates.sh"
+run = ["bash", ".github/scripts/test-check-gates.sh"]
+
+[[check]]
+label = "github: check-gates.sh"
+run = ["bash", ".github/scripts/check-gates.sh"]
+
+[[check]]
+label = "github: test-check-macos-floor.sh"
+run = ["bash", ".github/scripts/test-check-macos-floor.sh"]
+
+[[check]]
+label = "github: check-macos-floor.sh"
+run = ["bash", ".github/scripts/check-macos-floor.sh"]
+
+[[check]]
+label = "github: test-check-workflows.sh"
+run = ["bash", ".github/scripts/test-check-workflows.sh"]
+
+[[check]]
+label = "github: check-workflows.sh"
+run = ["bash", ".github/scripts/check-workflows.sh"]
+
+# ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5.
+[[check]]
+label = "Own ShellCheck self-test"
+run = ["bash", "scripts/test-check-own-shell.sh"]
+
+[[check]]
+label = "Own ShellCheck"
+run = ["bash", "scripts/check-own-shell.sh"]

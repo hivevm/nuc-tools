@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of .devcontainer/install-shellcheck.sh, the one ShellCheck of the Dev Container and of
-# the job of CI. Verifies: OPS-dev-container-carries-and-reaches
+# the job of CI. Verifies: OPS-dev-container-pins-and-reaches
 #
 # Each case serves a fake release archive from a directory under $work through
 # SHELLCHECK_BASE_URL, so no case reaches the network. A copy of the script whose checksums are
@@ -18,8 +18,8 @@
 # shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 
 SCRIPT="$ROOT/.devcontainer/install-shellcheck.sh"
 CONFIG="$ROOT/.devcontainer/devcontainer.json"
@@ -119,7 +119,7 @@ installs_before_lint() {
   local install runner
   # shellcheck disable=SC2016 # the variable is the workflow's, not the shell's
   install="$(step_line 'install-shellcheck.sh "$RUNNER_TEMP')"
-  runner="$(step_line 'run: bash scripts/check-all.sh')"
+  runner="$(step_line 'run: nuc gate')"
   [[ -n "$install" && -n "$runner" ]] && ((install < runner))
 }
 check "the job runs the checks, the lint among them, only after the install" installs_before_lint

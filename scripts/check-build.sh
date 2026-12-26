@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Build, test, and lint check for this repository (OPS-macos-tests-before-a-release).
+# Build, test, and lint check for this repository (OPS-toolchain-checks-declared-for-gate).
 #
 # Runs the commands the README names under Build, Test & Run, in this order: the format check,
 # clippy with every warning an error, the build, and the tests, each with the lock file as it
 # stands. It stops at the first that fails. The toolchain is the one rust-toolchain.toml pins,
 # which rustup installs on the first call; without cargo on PATH the check fails, it never skips.
-# Cargo writes only under target/, which git ignores and no other check reads, so check-all.sh runs
-# it beside the others.
+# Cargo writes only under target/, which git ignores and no other check reads, so nuc gate runs it
+# beside the others.
 #
 # Usage:
 #     scripts/check-build.sh [--root <dir>]        (or: bash scripts/check-build.sh)
@@ -17,8 +17,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/root.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/root.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/root.sh"
 usage="scripts/check-build.sh [--root <dir>]"
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 rest_args "${BASH_SOURCE[0]}" "$usage" 0 ${ARGS[@]+"${ARGS[@]}"}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sensor: unrun lines (OPS-coverage-names-unrun-lines).
+# Sensor: unrun lines (OPS-unrun-lines-as-declared-check).
 #
 # Names each line a change adds under src/ that no test runs: the lines the diff adds there that
 # the lcov report of cargo-llvm-cov counts as run zero times. It runs the test suite instrumented,
@@ -30,14 +30,14 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/bash.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/bash.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/bash.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/bash.sh"
 
 # shellcheck source-path=SCRIPTDIR source=lib/git.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/git.sh"
 
-# shellcheck source-path=SCRIPTDIR source=lib/root.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/root.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/root.sh"
 usage="scripts/sensor-unrun-lines.sh [--root <dir>] [--lcov <file>] [base]"
 name="Unrun lines sensor"
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
@@ -107,7 +107,7 @@ short_base="$(git rev-parse --short "$base")"
 
 if [[ -z "$lcov" ]]; then
   if ! cargo llvm-cov --version >/dev/null 2>&1; then
-    echo "$name: cargo-llvm-cov is not installed, so no line is decided — on Linux, install it with .devcontainer/install-cargo-llvm-cov.sh <dir>; elsewhere, by cargo-llvm-cov's own instructions, with 'rustup component add llvm-tools-preview' (OPS-coverage-names-unrun-lines)." >&2
+    echo "$name: cargo-llvm-cov is not installed, so no line is decided — on Linux, install it with .devcontainer/install-cargo-llvm-cov.sh <dir>; elsewhere, by cargo-llvm-cov's own instructions, with 'rustup component add llvm-tools-preview' (OPS-unrun-lines-as-declared-check)." >&2
     exit 2
   fi
   # A change that adds no line under src/ leaves the report nothing to decide, so the suite does
@@ -115,7 +115,7 @@ if [[ -z "$lcov" ]]; then
   # where no run shows it missing, so that the absence of either never passes.
   if [[ ! -s "$tmp/added" ]]; then
     if ! grep -q '^llvm-tools' <<<"$(cd "$ROOT" && rustup component list --installed 2>/dev/null)"; then
-      echo "$name: rustup lists no llvm-tools for the pinned toolchain, so no line is decided — run 'rustup component add llvm-tools-preview' (OPS-coverage-names-unrun-lines)." >&2
+      echo "$name: rustup lists no llvm-tools for the pinned toolchain, so no line is decided — run 'rustup component add llvm-tools-preview' (OPS-unrun-lines-as-declared-check)." >&2
       exit 2
     fi
     echo "$name ($short_base..working tree): the change adds no line under src/, so no suite runs."

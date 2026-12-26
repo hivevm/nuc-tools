@@ -44,10 +44,10 @@
   // wrapper gives gh the host's login; CONTRIBUTING.md -> "GitHub access".
   // .devcontainer/install-cargo-llvm-cov.sh pins, checksum and all, the cargo-llvm-cov the sensor
   // of the lines no test runs reports with, and adds llvm-tools-preview
-  // (OPS-coverage-names-unrun-lines). It runs after cargo install in one entry, since both have
+  // (OPS-unrun-lines-as-declared-check). It runs after cargo install in one entry, since both have
   // rustup install the pinned toolchain, and two installs of it at once would collide.
   // .devcontainer/install-cargo-mutants.sh pins the cargo-mutants the sensor of the surviving
-  // mutants runs (DEV-review-reads-surviving-mutants). No check needs it, so its failure is named
+  // mutants runs (DEV-review-reads-mutants-outside-gate). No check needs it, so its failure is named
   // and the creation passes. Where the release has no archive it builds with rustup's default
   // toolchain, not the pinned one, so its entry of its own collides with no other.
   "postCreateCommand": {
@@ -67,11 +67,11 @@
     // (NUC-main-only-via-pr §2).
     "ghcr.io/devcontainers/features/github-cli:1": {},
     // Rust through rustup; the toolchain itself is the one rust-toolchain.toml pins, installed on
-    // the first cargo call (OPS-dev-container-carries-and-reaches).
+    // the first cargo call (OPS-dev-container-pins-and-reaches).
     "ghcr.io/devcontainers/features/rust:1": {},
     // nuc, released and checksum-verified, the binary the git hooks under .githooks/ hand their
     // work to; without it they run no check and only guard main (NUC-hooks-run-nuc §4, §7). The
-    // lock pins the release; no gate runs a build of this tree (SEC-gates-switch-per-check).
+    // lock pins the release; no gate runs a build of this tree (SEC-gates-run-a-released-nuc).
     "ghcr.io/hivevm/features/nuc:0": {}
   },
 

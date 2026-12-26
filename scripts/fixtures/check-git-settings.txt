@@ -1,0 +1,40 @@
+# Cases of scripts/check-git-settings.sh, read by scripts/test-check-git-settings.sh.
+#
+# One case per line, four fields separated by ' | ':
+#
+#   <pass or fail> | <what the output holds, or -> | <name> | <tree>
+#
+# A run exits 0 for pass and 1 for fail. The second field is '<key>', then ' @ <subject>' for each
+# datum the line names. A line of the output ends in '[<key>]', the rule and a reason word, and
+# holds each subject, in that order and with no ASCII letter, digit, hyphen, or underscore beside
+# it; the rest of its wording is free.
+#
+# A line that starts with '#' is a comment, not a case. A field may start with '!': it then holds
+# where no line that ends in '[<key>]' holds the subjects in their order.
+#
+# The tree is a list of steps separated by '; ', or '-' for none, applied in order to a repository
+# that passes the check, not under git, of one file, .devcontainer/devcontainer.json:
+#
+#   {
+#     "name": "fixture",
+#     "postStartCommand": <post>
+#   }
+#
+# where <post> is the one line, the four settings in one entry, as this project requires
+#
+#   { "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'" }
+#
+# The steps:
+#
+#   rm <path>              the file or directory removed
+#   post <text>            the definition written anew with the text as <post>
+#   copy <path>            the file of this repository copied over the fixture's
+
+pass | gitsettings/check:passed | the four settings in one entry | -
+pass | gitsettings/check:passed | the four settings in one string | post "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'"
+pass | gitsettings/check:passed | another entry beside the one that holds the four | post { "cd": "cd ${containerWorkspaceFolder}", "list": ["a]b"], "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'" }
+fail | gitsettings/command:split | the settings split across entries, which run in parallel | post { "hooks": "git config core.hooksPath .githooks", "merge": "git config merge.ff false && git config pull.ff only", "index": "git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'" }
+fail | gitsettings/command:split | the settings split across the strings of an array | post ["git config core.hooksPath .githooks && git config merge.ff false", "git config pull.ff only && git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'"]
+pass | gitsettings/check:absent | a setting absent is nuc's rule, not this check's | post { "hooks": "git config core.hooksPath .githooks", "merge": "git config merge.ff false" }
+pass | gitsettings/check:none | a tree without the definition | rm .devcontainer
+pass | gitsettings/check:passed | this repository's own definition | copy .devcontainer/devcontainer.json

@@ -1,12 +1,12 @@
-//! The steps of this repository's declared checks that run cargo.
-//! Verifies: OPS-macos-tests-before-a-release
+//! The declared checks of this repository that run cargo.
+//! Verifies: OPS-toolchain-checks-declared-for-gate
 //!
-//! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. Its step in
-//! `.github/workflows/checks.yml` stands in the job `checks`, which runs `scripts/check-all.sh` and
-//! through it `scripts/check-build.sh`, and runs from the root of the checkout on the pinned
-//! toolchain: neither the step, nor its job, nor the workflow names a `working-directory:` or a
-//! `RUSTUP_TOOLCHAIN:`. So cargo reads the toolchain `rust-toolchain.toml` pins there. That the
-//! step exists at all is the rule `checks/declared`'s.
+//! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. `nuc gate --ci`
+//! runs it in the job `checks` of `.github/workflows/checks.yml`, in the step that runs the gate,
+//! from the root of the checkout on the pinned toolchain: neither that step, nor its job, nor the
+//! workflow names a `working-directory:` or a `RUSTUP_TOOLCHAIN:`. So cargo reads the toolchain
+//! `rust-toolchain.toml` pins there. That the gate's step counts for each declared check is the
+//! rule `checks/declared`'s.
 //!
 //! The workflow is read as `checks/declared` reads it, by `nuc::rules::checks_declared::read`: a
 //! step's command is its one-line `run:`, and a `working-directory:` or a `RUSTUP_TOOLCHAIN:` moves
@@ -20,7 +20,7 @@ use std::fs;
 use nuc::config::{self, Version};
 use nuc::rules::checks_declared::{self, Job, Key, Step, Workflow};
 
-const RUNNER: &str = "bash scripts/check-all.sh ";
+const GATE: &str = "nuc gate ";
 const BUILD_JOB: &str = "checks";
 
 /// Whether one of the keys, or a line below one, moves a step off the root or off the pinned
@@ -50,50 +50,38 @@ fn a_declared_cargo_check_runs_beside_the_build_on_the_pinned_toolchain() {
         .iter()
         .find(|job| job.name == BUILD_JOB)
         .unwrap_or_else(|| panic!("checks.yml has no job '{BUILD_JOB}'"));
+    let gates = build
+        .steps
+        .iter()
+        .filter(|step| step.run().is_some_and(|run| run.starts_with(GATE)))
+        .collect::<Vec<_>>();
     assert!(
-        build
-            .steps
-            .iter()
-            .any(|step| step.run().is_some_and(|run| run.starts_with(RUNNER))),
-        "the job '{BUILD_JOB}' of checks.yml does not run '{RUNNER}'"
+        !gates.is_empty(),
+        "the job '{BUILD_JOB}' of checks.yml does not run '{GATE}'"
     );
-    for check in config
+    for step in gates {
+        assert!(
+            !moved(&workflow, build, step),
+            "the step '{GATE}' of the job '{BUILD_JOB}' runs elsewhere than the root or on another \
+             toolchain: its step, its job, or the workflow names a working-directory or \
+             RUSTUP_TOOLCHAIN"
+        );
+    }
+    let cargo = config
         .checks
         .iter()
         .filter(|check| check.program == "cargo")
-    {
-        let label = &check.label;
+        .collect::<Vec<_>>();
+    assert!(
+        !cargo.is_empty(),
+        "nuc.toml declares no check that runs cargo"
+    );
+    for check in cargo {
         assert!(
             !check.args.iter().any(|arg| arg.starts_with('+')),
-            "the declared check '{label}' names a toolchain: {:?}",
+            "the declared check '{}' names a toolchain: {:?}",
+            check.label,
             check.args
-        );
-        let words = check.words().collect::<Vec<_>>().join(" ");
-        let mut homes = 0;
-        for job in &workflow.jobs {
-            let name = &job.name;
-            let runs = |step: &&Step| {
-                step.words()
-                    .is_some_and(|run| run.into_iter().eq(check.words()))
-            };
-            for step in job.steps.iter().filter(runs) {
-                homes += 1;
-                assert_eq!(
-                    name, BUILD_JOB,
-                    "the step '{words}' of the declared check '{label}' stands in the job \
-                     '{name}', not in '{BUILD_JOB}'"
-                );
-                assert!(
-                    !moved(&workflow, job, step),
-                    "the step '{words}' of the declared check '{label}' runs elsewhere than the \
-                     root or on another toolchain: its step, its job, or the workflow names a \
-                     working-directory or RUSTUP_TOOLCHAIN"
-                );
-            }
-        }
-        assert!(
-            homes > 0,
-            "the declared check '{label}' has no step '{words}'"
         );
     }
 }

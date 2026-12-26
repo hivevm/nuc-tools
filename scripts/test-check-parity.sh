@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # Self-test of scripts/check-parity.sh.
-# Verifies: TEST-parity-tag-merges-hand-off TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
+# Verifies: TEST-parity-runs-as-declared-check TEST-hook-scenarios-on-bash-hooks Q-1 Q-2
 # Verifies: API-sensors-ported-to-the-list
 # Verifies: API-branch-commands-keep-remote-hooks
-# Verifies: API-gate-runs-runner-lists OPS-macos-tests-before-a-release
+# Verifies: API-gate-runs-runner-lists OPS-toolchain-checks-declared-for-gate
 #
-# The local cases run the harness as scripts/check-all.sh runs it, on a fixture branch off main:
+# The local cases run the harness as nuc gate runs it, on a fixture branch off main:
 # outside CI, a change under docs/ and to a *.md at the top, a path with a space and a byte that is
 # no ASCII among them, committed or not, on a branch or on a main ahead of origin/main, leaves the
 # comparison out, names why, and passes; under CI, with PARITY_ALWAYS, with an option, on main at
@@ -34,7 +34,7 @@
 # v0.14.2 and a later one. The cases of the hooks' entry run the hook scenarios alone on the entry
 # with the key 'hooks = true' at v0.11.1, fail one at another release, exit 2 on a second one,
 # refuse a tree of v0.11.1 without the key, and fail a run of the hook scenarios on a corpus
-# without the entry (TEST-parity-tag-merges-hand-off). The variant cases fail a variant that
+# without the entry (TEST-parity-runs-as-declared-check). The variant cases fail a variant that
 # does not
 # apply to one tree, one that does not make its rule fire beyond the tree's own findings, a ported
 # rule without one, a path
@@ -107,7 +107,7 @@
 # the scenarios and their coverage, and a run with no other tree fails. The bound of the hooks nuc
 # ports is v0.11.1 by default, and the scenario of the defaults runs on the newest tree left in.
 #
-# Inputs: scripts/check-parity.sh tests/parity/ scripts/lib/ shims/ scripts/drop-merged-branch.sh scripts/check-all.sh
+# Inputs: scripts/check-parity.sh tests/parity/ tests/runners/ scripts/lib/ .agents/lib/ shims/
 #
 # Usage:
 #     scripts/test-check-parity.sh
@@ -115,8 +115,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 HARNESS="$ROOT/scripts/check-parity.sh"
 # A run over a corpus replays no take-up of this repository's: the tables are empty, and the cases
 # of the replay name their own (API-upgrade-across-the-cut).
@@ -198,7 +198,7 @@ else
   while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$out" >&2
 fi
 
-# --- cases: the run of scripts/check-all.sh on a change that is documentation alone ---------
+# --- cases: the run of nuc gate on a change that is documentation alone ---------------------
 
 # local_repo <name> — a repository whose main holds docs/a.md, src/lib.rs, and README.md, on a
 # branch 'work' off main, printed as its path.
@@ -212,7 +212,7 @@ local_repo() {
   git -C "$dir" switch -q -c work
   echo "$dir"
 }
-# local_run <dir> [args...] — the harness on the repository, as scripts/check-all.sh runs it
+# local_run <dir> [args...] — the harness on the repository, as nuc gate runs it
 # outside CI, with the assignments of WITH, such as CI=true, in its environment.
 # shellcheck disable=SC2086,SC2317,SC2329 # WITH holds one assignment per word; run through check
 local_run() { local dir="$1"; shift; env -u CI -u PARITY_ALWAYS ${WITH:-} bash "$HARNESS" --root "$dir" "$@"; }
@@ -284,7 +284,7 @@ git -C "$d" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/de
 echo again >> "$d/docs/a.md"
 check "on main ahead of origin/main, a change to docs/ alone leaves the comparison out" skips 1 "$d"
 
-# --- cases: the stamp of the last full comparison that passed (OPS-macos-tests-before-a-release) -
+# --- cases: the stamp of the last full comparison (OPS-toolchain-checks-declared-for-gate) ---
 
 # stamp <dir> — the stamp of the repository's inputs as they stand, as a run that passed writes it.
 stamp() { mkdir -p "$1/.scratch" && local_run "$1" --inputs > "$1/.scratch/parity.stamp"; }
@@ -542,9 +542,11 @@ expect pass "a branch state the same from both passes" "" \
   branch_pair "$work/branch.a" "$work/branch.same"
 expect fail "a branch state that differs in one line is a difference" "the state differs" \
   branch_pair "$work/branch.a" "$work/branch.other"
-mkdir -p "$work/bt-tree/scripts"
-cp -R "$ROOT/scripts/lib" "$work/bt-tree/scripts/lib"
-cp "$ROOT/scripts/drop-merged-branch.sh" "$work/bt-tree/scripts/"
+# The template's script of v0.14.5, which v0.15.0 no longer ships, from its copy under
+# tests/parity/, beside the libraries it sources.
+mkdir -p "$work/bt-tree/scripts/lib"
+cp "$ROOT/.agents/lib/bash.sh" "$ROOT/.agents/lib/root.sh" "$work/bt-tree/scripts/lib/"
+cp "$ROOT/tests/parity/drop-merged-branch.v0-14-5" "$work/bt-tree/scripts/drop-merged-branch.sh"
 printf '# Tree\n\n- **Template release:** v0.12.0\n' > "$work/bt-tree/README.md"
 printf 'drop\tdrop_merged\t-\ndrop\tdrop_dirty\t-\ndrop\tdrop_merged\t--bogus\n' > "$work/bt-table.tsv"
 # A nuc that runs the script itself, and one that does nothing.
@@ -990,19 +992,22 @@ check "a runner that cannot be read is a difference that says so" \
 check "a runner that cannot be read names no library" \
   test "$(grep -c 'lib/host.sh' <<< "$out")" -eq 0
 
-# The scenarios run on a tree with this repository's runner, its list cut to three lines of the
-# template's output format, through '--gate-scenarios' with a stand-in nuc: one that runs the
-# runner, its streams swapped as nuc gate prints its report on the standard error, agrees; one
-# that passes every line of the list does not. No script is the template's, so every one is
-# stubbed.
+# The scenarios run on a tree with the template's last runner and the libraries it sources, the
+# copies under tests/runners/, its list cut to three lines of the template's output format,
+# through '--gate-scenarios' with a stand-in nuc: one that runs the runner, its streams swapped as
+# nuc gate prints its report on the standard error, agrees; one that passes every line of the
+# list does not. No script is the template's, so every one is stubbed.
 gt="$work/gt-tree"
-mkdir -p "$gt/scripts"
-cp -R "$ROOT/scripts/lib" "$gt/scripts/lib"
+mkdir -p "$gt/scripts/lib"
+cp "$ROOT/tests/runners/lib-bash.v0-13-2" "$gt/scripts/lib/bash.sh"
+cp "$ROOT/tests/runners/lib-git.v0-13-2" "$gt/scripts/lib/git.sh"
+cp "$ROOT/tests/runners/lib-host.v0-13-1" "$gt/scripts/lib/host.sh"
+runner="$ROOT/tests/runners/check-all.v0-15-0"
 {
-  sed '/^run "/,$d' "$ROOT/scripts/check-all.sh"
+  sed '/^run "/,$d' "$runner"
   printf '%s\n' 'run "Docs self-test" scripts/test-check-docs.sh' 'run "Docs" scripts/check-docs.sh' \
     'run "Lint" scripts/check-shell.sh'
-  sed -n '/^# The rest, in the order of the list/,$p' "$ROOT/scripts/check-all.sh"
+  sed -n '/^# The rest, in the order of the list/,$p' "$runner"
 } > "$gt/scripts/check-all.sh"
 for s in test-check-docs check-docs check-shell; do
   printf '#!/usr/bin/env bash\n#\n# %s of the fixture.\n# Inputs: scripts/%s.sh\n\necho "it ran"\nexit 1\n' \
@@ -1534,7 +1539,7 @@ expect fail "a pin without a tree of the template in the corpus" "no tree of the
 # The last runner of a release without scripts/: the corpus pins it with the key 'last-runner',
 # the harness names that release in the copy's README before any comparison, and reads the pins of
 # the tables at that commit, in place of the release's tag, which does not exist
-# (TEST-parity-tag-merges-hand-off, TEST-tables-copied-from-last-runner).
+# (TEST-parity-runs-as-declared-check, TEST-tables-copied-from-last-runner).
 # last_runner <file> <release> <name>... — the corpus of the names, each entry the last runner of
 # the release.
 last_runner() {
@@ -1594,7 +1599,7 @@ expect fail "a second entry with 'last-runner' of the same release is named" \
 # The tag of a release without scripts/, once it exists: its commit merges the last runner, its
 # first parent, and a hand-off, whose one parent is the release commit, whose one parent is the
 # last runner; the tree of all three is the last runner's without scripts/, the README naming the
-# release; a release without its tag yet passes (TEST-parity-tag-merges-hand-off).
+# release; a release without its tag yet passes (TEST-parity-runs-as-declared-check).
 # release_tag <kind> — the tag v9.9.7 in the source repository of the tables, on a commit of the
 # kind: 'good', 'single' (the release commit tagged, not the merge), 'bare' (a merge of the
 # release commit, without its hand-off), 'orphan' (a first parent other than the last runner),
@@ -1725,7 +1730,7 @@ expect fail "a tag whose Dev Container lock moves a Feature the release does not
   "it differs at: .devcontainer/devcontainer-lock.json" run "$last" "$(named_nuc)"
 git -C "$work/src-tables" tag -d v9.9.7 > /dev/null
 # The variant without scripts/ of a last runner: nuc gate there, with git alone on the PATH, is
-# compared with the runner on the tree, label by label (TEST-parity-tag-merges-hand-off).
+# compared with the runner on the tree, label by label (TEST-parity-runs-as-declared-check).
 check "the variant without scripts/ names the entries nuc gate agrees on" \
   bash -c "PARITY_TABLE=\"$work/one-rule.tsv\" bash \"$HARNESS\" --no-hooks --corpus \"$last\" --cache \"$work/cache\" --nuc \"$(named_nuc)\" --variants \"$DEFAULT\" 2>&1 | grep -c 'without scripts/ — nuc gate agrees with the runner on each of its 1 entries' > /dev/null"
 printf 'FAILED:\n  - Docs\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
@@ -2841,7 +2846,7 @@ hooks_entry hentry-two v0.11.1
 hooks_entry hentry-late v0.11.2
 # The hooks' entry at v0.11.1 runs the hook scenarios alone: no check, variant, or other part
 # compares it, which would fail on its tree without check-docs.sh
-# (TEST-parity-tag-merges-hand-off).
+# (TEST-parity-runs-as-declared-check).
 out="$(run_entry "$(hooks_corpus "$work/hentry.toml" hentry)" 2>&1)"; rc=$?
 if ((rc == 0)) && [[ "$out" == *"the hook scenarios — 2 scenario(s) on 1 tree(s)"* && "$out" != *"Parity check: hentry"* ]]; then
   passed=$((passed + 1))

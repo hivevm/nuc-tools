@@ -1,4 +1,4 @@
-# What cargo deny allows (OPS-macos-tests-before-a-release, Q-3). scripts/check-deps.sh runs
+# What cargo deny allows (OPS-toolchain-checks-declared-for-gate, Q-3). scripts/check-deps.sh runs
 # 'cargo deny check' against this file. An ignored advisory names its reason beside its id.
 
 [graph]

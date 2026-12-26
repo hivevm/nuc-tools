@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # The one cargo-llvm-cov the sensor of the lines no test runs reports with
-# (OPS-coverage-names-unrun-lines). The Dev Container installs it on creation (postCreateCommand of
-# devcontainer.json), and the job checks of .github/workflows/checks.yml before the sensor, so the
-# report in the container is the report in CI. The version and the checksums of its release
+# (OPS-unrun-lines-as-declared-check). The Dev Container installs it on creation (postCreateCommand
+# of devcontainer.json), and the job checks of .github/workflows/checks.yml before the sensor, so
+# the report in the container is the report in CI. The version and the checksums of its release
 # archives are written here and nowhere else: a change of version is a change of this file.
 #
 # The archive comes from the release page of taiki-e/cargo-llvm-cov, the static musl build, and is

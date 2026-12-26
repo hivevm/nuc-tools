@@ -9,7 +9,7 @@
 # scripts/fixtures/check-adr-text.txt, which says its format, so that a port of the check is held to
 # them.
 #
-# Inputs: scripts/check-adr-text.sh scripts/lib/ scripts/fixtures/check-adr-text.txt
+# Inputs: scripts/check-adr-text.sh scripts/lib/ .agents/lib/ scripts/fixtures/check-adr-text.txt
 #
 # Usage:
 #     scripts/test-check-adr-text.sh
@@ -17,8 +17,8 @@
 
 set -uo pipefail
 
-# shellcheck source-path=SCRIPTDIR source=lib/selftest.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/selftest.sh"
+# shellcheck source-path=SCRIPTDIR source=../.agents/lib/selftest.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 CHECK="$ROOT/scripts/check-adr-text.sh"
 
 # adr <status> — an ADR with that status, its body two lines of prose.

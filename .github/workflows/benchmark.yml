@@ -1,6 +1,7 @@
 name: Benchmark
 
-# The benchmark of Q-5 (OPS-macos-tests-before-a-release): what 'nuc hook reference-transaction'
+# The benchmark of Q-5 (OPS-toolchain-checks-declared-for-gate): what 'nuc hook
+# reference-transaction'
 # adds per call over a no-op hook on Linux x64, the median of 1,000 calls, failing above 2 ms. It
 # runs on a schedule and by hand, never on a push or a pull request: the timing of a shared runner
 # moves without a change, and would gate every push on noise. Its job is no required check; a red
@@ -17,7 +18,7 @@ on:
   schedule:
     - cron: "47 5 * * 1"
 
-# Each job names the permissions it needs; the workflow grants none (SEC-no-stored-secrets).
+# Each job names the permissions it needs; the workflow grants none (SEC-workflows-hold-no-secret).
 permissions: {}
 
 jobs:

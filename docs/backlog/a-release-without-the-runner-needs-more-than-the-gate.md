@@ -7,8 +7,6 @@ Its Out of scope leaves these, each open after the cut:
 
 - the release of `nuc` 0.12.0, its Feature, and the pin of this repository; the maintainer tags
   v0.15.0 in the template;
-- this repository's take-up of v0.15.0, and its own CI, which stays on the bash runner until then
-  (SEC-gates-switch-per-check);
 - a port of the shell lint, `sensor-repo-settings.sh`, the map script of the normalization,
   `scripts/lib/`, and the sensor of red commits, which API-sensors-ported-to-the-list leaves
   unported;
