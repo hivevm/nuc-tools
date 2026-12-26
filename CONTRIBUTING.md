@@ -97,8 +97,8 @@ action.yml            # the GitHub Action: installs the nuc of its release and r
 release/              # the release tooling: build, checksums, the installer, and the release commit;
                       # gate/ holds the checksums and version of the nuc the gates install
 tests/                # the integration tests, their fixture helpers and the readings of the
-                      # crate's sources in tests/support/, the corpus, variants, tables, hook
-                      # and gate scenarios, and take-ups of the parity harness in tests/parity/,
+                      # crate's sources in tests/support/, the corpus, tables, sensor and branch
+                      # scenarios, and take-ups of the parity harness in tests/parity/,
                       # and the benchmark of Q-5 in tests/bench/
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts, templates, and maps (claim.sh, remap.sh, ticket.md)
@@ -277,9 +277,9 @@ The hooks are the reference shims of `nuc`, the binary of
 [`.githooks/nuc.blobs`](.githooks/nuc.blobs) names
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). Each hands its decision to
 `nuc hook <name>` and runs the checks where `nuc` answers that they run, by `nuc gate`. It runs
-the list `nuc` carries for the template release. On a tree that still has the runner
-`scripts/check-all.sh`, it reads the runner's list and runs each check as its script or as the port
-`nuc` carries, as [NUC-checks-are-bash §3](docs/adr/NUC-checks-are-bash.md) says. The rule
+the list `nuc` carries for the template release; a tree that still has the runner
+`scripts/check-all.sh`, or names a release before v0.15.0, it refuses, and `nuc` 0.14.0 takes such
+a tree up first. The rule
 `hooks/pin` fails on a hook that differs from its blob.
 Where `nuc` is installed, a hook needs one no older than the `minimum` of [`nuc.toml`](nuc.toml).
 Its `rules` turn on every `hook/` rule, none of which a project removes. They also turn on each
@@ -329,7 +329,7 @@ named. CI runs every one on a pull request that changes a path under `scripts/`,
 its comparison out of a change to documentation it does not read: under `docs/` or a `*.md` at the
 top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, as
 [`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1` runs it, and CI runs
-every shard on every pull request. A bypass
+it on every pull request. A bypass
 is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
@@ -462,9 +462,8 @@ for the settings of its own host:
   <!-- required-checks end -->
   job of the **Checks** workflow as a required status check (rulesets list checks as they report:
   a job by its name, a job with a matrix by one check run per entry, such as
-  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the eight
-  check runs of the **Parity and platforms** workflow: `parity (1/6)`, `parity (2/6)`,
-  `parity (3/6)`, `parity (4/6)`, `parity (5/6)`, `parity (6/6)`, `portability (ubuntu-24.04-arm)`,
+  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the three
+  check runs of the **Parity and platforms** workflow: `parity`, `portability (ubuntu-24.04-arm)`,
   and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
   ([OPS-toolchain-checks-held-for-gate](docs/adr/OPS-toolchain-checks-held-for-gate.md));

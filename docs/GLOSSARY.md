@@ -34,16 +34,16 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   after the bash check its rules port.
 - **parity** — The state in which `nuc` and the bash scripts of the same template release report
   the same findings and exit status on the same tree.
-- **parity harness** — The test that runs the bash scripts and `nuc` on each tree of the corpus and
-  on each variant for it, and compares their findings and exit status.
+- **parity harness** — The test that runs the bash scripts of the last runner and `nuc` on the tree
+  of the corpus, its variant, and fixtures built from it, and compares their reports and exit
+  status.
 - **bait repository** — The fixture of `tests/support/bait.rs`: a checkout, with a bare remote and a
   submodule, whose configuration and attributes name each command a repository can have git run.
   Each such command writes a file when it runs, and the table of `tests/isolation.rs` runs every
   command of `nuc` against the fixture and fails where one of those files appears.
-- **corpus** — The template and the derived repositories the parity harness runs on.
-- **variant** — An edit to a copy of a corpus tree, or several in their order, listed in
-  `tests/parity/variants.tsv` with the trees it is for, that makes a ported rule fire, so that the
-  parity harness compares bash and `nuc` on a finding and not only on a clean tree
+- **corpus** — The tree of the template the parity harness runs on: its last runner, of v0.15.0.
+- **variant** — The copy of the corpus tree without `scripts/`, as a release without the runner
+  has it, on which the parity harness runs `nuc gate` against the runner on the tree
   ([TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)).
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
