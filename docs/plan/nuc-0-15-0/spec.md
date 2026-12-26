@@ -1,4 +1,4 @@
-# Spec: nuc 0.15.0, the floor at template v0.15.0, the successor of NUC-checks-are-bash, and gate jobs split
+# Spec: nuc 0.15.0, the floor at template v0.15.0 and the successor of NUC-checks-are-bash
 
 ## Problem
 
@@ -20,9 +20,8 @@ has the old ADR built in at several places (#229):
 
 The template's next release, v0.17.0, waits for a `nuc` that knows this.
 
-`nuc upgrade` also writes the template's own plan and backlog into a project (#231). A project whose
-product jobs live in its checks workflow has to move them to a second workflow, with an ADR and a
-structural test of its own (#227). A `[[check]]` table with `files` passes a tracked file deleted in
+`nuc upgrade` also writes the template's own plan and backlog into a project (#231). A `[[check]]`
+table with `files` passes a tracked file deleted in
 the work tree to its program, which then fails on a file that is not there.
 
 Every project that runs `nuc` is on template v0.15.0 or later, but two: brood on v0.14.5 and scout
@@ -40,9 +39,7 @@ A project on template v0.15.0 or v0.16.0 that moves to `nuc` 0.15.0 gets the fol
   tree without the runner;
 - `shell/mode` holds `.github/scripts/*.sh`;
 - `nuc upgrade` writes nothing under `docs/plan/` or `docs/backlog/` and lists each such path;
-- a declared check with `files` gets only the files the work tree has;
-- the checks workflow may split the declared checks across several gate jobs, if that ticket is
-  done when the rest is.
+- a declared check with `files` gets only the files the work tree has.
 
 A tree of a release before v0.15.0 is refused, with the advice to take up v0.15.0 with `nuc`
 0.14.0 first. `nuc` 0.15.0 no longer carries the behaviour of those releases, `nuc upgrade` across
@@ -78,7 +75,7 @@ check with its ADR.
 - G-1, G-9, and Q-2, through DEV-checks-change-here-after-bash: the checks of a release without
   bash change only by an ADR of this repository.
 - G-4: `nuc upgrade` writes what a project takes up, and nothing of the template's own work.
-- G-11: the gate runs the declared checks as their tables ask, also when split across jobs.
+- G-11: the gate runs the declared checks as their tables ask, `files` by what the work tree has.
 - Q-1: a sensor of a project is held to its self-test again, under the successor.
 - Q-6: a tree of v0.15.0 or later that is green today stays green, except where an ADR of this plan
   names the change.
@@ -99,18 +96,18 @@ check with its ADR.
    backlog out and list them, so that I delete nothing by hand.
 7. As the maintainer, I want a declared check with `files` to skip a file I deleted and did not
    stage, so that the gate does not fail on a file that is not there.
-8. As the maintainer of a project with product jobs, I want the checks workflow to hold several gate
-   jobs, each running a subset, so that I need no second workflow and no ADR of my own.
-9. As the maintainer of a project before v0.15.0, I want `nuc` 0.15.0 to tell me to take up v0.15.0
+8. As the maintainer of a project before v0.15.0, I want `nuc` 0.15.0 to tell me to take up v0.15.0
    with 0.14.0, so that I know the way rather than read a wrong verdict.
-10. As the maintainer of nuc-tools, I want the code, the tests, and the parity trees of the releases
+9. As the maintainer of nuc-tools, I want the code, the tests, and the parity trees of the releases
     before v0.15.0 gone, so that each push waits minutes, not half an hour.
 
 ## Implementation decisions
 
-- **The order.** One ticket proposes every ADR of the plan first, except that of the split of the
-  gate jobs, which its own ticket proposes. No ticket that implements an ADR starts before the human
-  has accepted it.
+- **The order.** One ticket proposes every ADR of the plan first. No ticket that implements an ADR
+  starts before the human has accepted it. The floor comes next, as the tracer: every later ticket
+  then reads no release before v0.15.0, and its pushes wait for one parity tree, not the corpus.
+  Tickets that follow each other and share a seam are one ticket: #231 with the three changed
+  checks, and the texts with the shims and their tests.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.15.0 decides template releases from v0.15.0 on, v0.16.0 among them.
   - A tree of an earlier release is refused, by each command that decides a tree. The refusal names
@@ -146,10 +143,6 @@ check with its ADR.
   whether the release adds, changes, or deletes it. It lists each with the key
   `upgrade/file:template`. The template preferred this form on #231, since clauses 2 and 7 of
   NUC-large-work-is-planned fix both places.
-- **The split of the gate jobs (#227).** `nuc gate --ci` takes a subset by label. `checks/declared`
-  counts a declared check as run when a job of the checks workflow runs it, by the whole list or by
-  its label, under today's conditions. `github/check-lists` accepts such jobs. Its ADR decides the
-  form. The ticket comes last, and 0.15.0 is released without it if it is not done when the rest is.
 
 ## Testing decisions
 
@@ -165,13 +158,13 @@ check with its ADR.
 - **The shims** are tested in the hooks' contract tests, one case per refusal and warning, with a
   stand-in `nuc` and without one.
 - **`files`** is tested at the seam of `nuc gate`, with a tracked file removed from the work tree.
-- **The split** is tested at the seam of `nuc gate --ci` and at the rule seams of `checks/declared`
-  and `github/check-lists`.
 - **The release** is proven by `nuc gate` on this tree, by the template's run of `nuc gate` and
   `nuc upgrade` with a branch of 0.15.0 (#229), and by the parity of the last runner.
 
 ## Out of scope
 
+- The split of the declared checks across gate jobs (#227), in the next release, 0.16.0, with its
+  own ADR. The template's v0.17.0 does not wait for it.
 - Point 8 of #229, a tree without `.github/` whose gate is red. It needs an ADR on how `nuc` finds
   another host's CI file, in a later release.
 - The wish of hivevm/nuc#168, a rule that fails a path under `scripts/` that the tree does not have.
@@ -200,9 +193,6 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   work, with the set read from the release as its rejected alternative.
 - **`files`:** whether skipping a path with no file is within SEC-gate-executes-declared-checks
   ("the files git lists") or needs its successor; the ticket says which.
-
-The split of the gate jobs takes its own ADR in its ticket, a successor of
-SEC-gate-executes-declared-checks or of API-command-line-and-check-keys, as its ticket finds.
 
 The texts, the shims, and their tests need no ADR: they follow the map of v0.16.0 and clause 6
 of NUC-hooks-run-nuc at v0.16.0.

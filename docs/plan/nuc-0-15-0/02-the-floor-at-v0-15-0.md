@@ -2,6 +2,9 @@
 
 ## What to build
 
+The tracer bullet of the plan, and first, so that every later ticket reads no release before
+v0.15.0 and its pushes wait for one parity tree, not the whole corpus.
+
 `nuc` decides template releases from v0.15.0 on, as the floor's ADR says:
 
 - each command that decides a tree refuses one of a release before v0.15.0, and names `nuc`
@@ -34,7 +37,7 @@
 
 ## Blocked by
 
-- docs/plan/nuc-0-15-0/02-upgrade-leaves-the-template-s-work-and-sensors-cite-the-successor.md
+- docs/plan/nuc-0-15-0/01-the-adrs-of-0-15-0.md
 
 ## Mode
 

@@ -25,7 +25,7 @@ pin of this repository to it. Then this repository:
 
 ## Blocked by
 
-- docs/plan/nuc-0-15-0/06-shim-tests-and-files-of-the-work-tree.md
+- docs/plan/nuc-0-15-0/04-texts-shims-and-their-tests.md
 
 ## Mode
 

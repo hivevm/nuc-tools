@@ -1,15 +1,18 @@
-# Ticket: nuc upgrade leaves the template's own work out, and a sensor's self-test cites the successor
+# Ticket: nuc upgrade leaves the template's own work out, and three checks change
 
 ## What to build
 
-The tracer bullet of the plan, through `nuc upgrade` and one rule:
+On a tree of v0.15.0 or later, as the ADRs of ticket 01 say:
 
 - `nuc upgrade <tag>` writes no path under `docs/plan/` or `docs/backlog/` of the release,
   whether the release adds, changes, or deletes it, and lists each with `[upgrade/file:template]`
   (#231);
 - `traceability/sensor-tests` accepts a self-test that cites the successor of NUC-checks-are-bash
   on a tree where the old ADR reads superseded by it, and the old one where it is in force (#229,
-  point 1).
+  point 1);
+- `budget/list` asks `docs/budget.txt` for a line only of each `NUC-` ADR in force, so that the
+  line of a superseded one can go and `docs/adr-refs` fails nothing there (#229, point 2);
+- `shell/mode` holds `.github/scripts/*.sh` to mode 100755 too (#229, point 4).
 
 ## Acceptance criteria
 
@@ -23,18 +26,25 @@ The tracer bullet of the plan, through `nuc upgrade` and one rule:
       `traceability/citations`, and `docs/adr-refs` report nothing on it.
 - [ ] Given a tree of v0.15.0 whose self-test cites NUC-checks-are-bash, when `nuc check` runs, then
       the verdict is the one of today.
+- [ ] Given a tree whose `docs/budget.txt` has no line for a superseded `NUC-` ADR, when
+      `nuc check` runs, then `budget/list` and `docs/adr-refs` report nothing; a `NUC-` ADR in
+      force without its line still fails.
+- [ ] Given `.github/scripts/x.sh` at mode 100644, when `nuc check` runs, then `shell/mode`
+      fails it; at 100755 it passes.
 
 ## Read first
 
 - Touches: `src/upgrade.rs`, `src/upgrade/`, `src/shell/upgrade.rs`,
-  `src/rules/traceability_sensor_tests.rs`, `tests/tables.cases`
-- The ADRs ticket 01 lands for both
-- The golden path: the upgrade module's tests and the rule tests of `traceability/sensor-tests`
-- The seam: the upgrade module and the rule
+  `src/rules/traceability_sensor_tests.rs`, `src/rules/budget_list.rs`,
+  `src/rules/shell_mode.rs`, `tests/tables.cases`
+- The ADRs ticket 01 lands for them
+- The golden path: the upgrade module's tests, and the rule tests with a case each in the copied
+  tables
+- The seam: the upgrade module and the three rules
 
 ## Blocked by
 
-- docs/plan/nuc-0-15-0/01-the-adrs-of-0-15-0.md
+- docs/plan/nuc-0-15-0/02-the-floor-at-v0-15-0.md
 
 ## Mode
 
