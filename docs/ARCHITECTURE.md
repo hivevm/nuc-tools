@@ -124,7 +124,10 @@ golden path and the test pattern an agent copies from are named here.
   readers `src/check_lists.rs` makes public. On a tree held to the list, it takes the workflows that
   are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and checks each entry as
   `check_lists::not_gate` checks a runner's line
-  ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)); the code owners and
+  ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)). It holds each
+  script such a workflow runs to a `run` of a `[[check]]` table, or to an entry of the list by the
+  scripts `gate::PORTED` maps to its port
+  ([API-not-gates-scripts-held](adr/API-not-gates-scripts-held.md)); the code owners and
   the issue template of findings in `src/identity.rs`; and the forms of a command that opens an
   issue in `src/issue.rs`, beside the template's `issue.sh`. The rules `docs/check-lists` and
   `github/check-lists` share with `nuc gate` the reading of which scripts of a host's subdirectory

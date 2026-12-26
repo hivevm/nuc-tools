@@ -1,6 +1,6 @@
 # API-not-gates-scripts-held: From template release v0.15.0, `github/check-lists` holds each script a workflow under `not_gates` runs to a declared check or the list `nuc` carries
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `github/check-lists` on a tree held to the list `nuc` carries, where it reads the workflows `not_gates` of `nuc.toml` names, its reasons, and the cases of `tests/tables.cases` it moves

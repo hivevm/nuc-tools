@@ -135,7 +135,11 @@ rules = ["github/check-lists"]
 not_gates = [".github/workflows/release.yml"]
 ```
 
-`github/check-lists` then holds no job of such a workflow to the gate. An entry that names
+`github/check-lists` then holds no job of such a workflow to the gate. From nuc 0.14.0, each script
+such a workflow runs by a `run: bash scripts/….sh` step is one that a `run` of a `[[check]]` table
+names, or that an entry of the list `nuc` carries ports. Any other fails at `nuc.toml` with
+`[github/check-lists:unrun]`, since CI would run what the local gate does not
+([API-not-gates-scripts-held](docs/adr/API-not-gates-scripts-held.md)). An entry that names
 `checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
 fails `[github/check-lists:nonworkflow]`. On a tree with the runner, its lines decide, and each
 entry fails `[github/check-lists:runner]`. A `nuc` before 0.13.0 refuses the key.
