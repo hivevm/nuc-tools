@@ -19,8 +19,9 @@ On a tree of v0.15.0 or later, as the ADRs of ticket 01 say:
 - [ ] Given a project on v0.15.0 and a release that adds an ADR, a plan, and a backlog entry, when
       `nuc upgrade` runs, then it writes the ADR and lists the other two with
       `upgrade/file:template`, writing neither.
-- [ ] Given a release that changes or deletes a path under `docs/backlog/`, when `nuc upgrade`
-      runs, then it lists that path with the same key and changes nothing there.
+- [ ] Given a release that changes or deletes a path under `docs/plan/` or `docs/backlog/`, when
+      `nuc upgrade` runs, then it lists that path with the same key and changes nothing there. The
+      case the template meets next: v0.17.0 deletes `docs/plan/v0-16-0-checks-run-by-nuc/spec.md`.
 - [ ] Given a tree of v0.16.0 with `scripts/sensor-x.sh` and a self-test that cites
       `NUC-checks-run-by-nuc`, when `nuc check` runs, then `traceability/sensor-tests`,
       `traceability/citations`, and `docs/adr-refs` report nothing on it.
