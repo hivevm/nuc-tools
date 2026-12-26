@@ -1,0 +1,276 @@
+# Spec: nuc 0.16.0, the floor at template v0.16.0 and what the template asks next
+
+## Problem
+
+Template release v0.16.0 ships no bash. Every derived project is on v0.15.0 or later, as the
+template's table on #240 shows, and each can take up v0.16.0 or v0.17.0 with `nuc` 0.15.0. Yet
+`nuc` 0.15.0 still carries what only a tree of v0.15.x needs:
+
+- the branches for NUC-checks-are-bash in force: the texts that cite it, the shims' fallback to it,
+  the old branch of `traceability/sensor-tests`, and the clauses `traceability/coverage` counts
+  for it;
+- the paths that read v0.15.0 alone, and keys that no run can reach;
+- the parity harness. Its one tree left is the last runner of v0.15.0. From v0.16.0 on there is no
+  bash to compare with, and its CI job and declared check still cost each push.
+
+Derived projects meet defects of `nuc` today:
+
+- A project whose product builds in several jobs of its checks workflow must move them to a second
+  workflow, with an ADR and a structural test of its own (#227, hivevm/nuc#174).
+- A project on another host deletes `.github/`, as `NUC-host-is-an-adapter` allows without an ADR.
+  Its gate is red: `checks/declared` fails every declared check as unmatched, and
+  `github/check-lists` fails as absent (#229, point 8).
+- `nuc branch claim` exits 2 both when another session was first and on a refusal of its own. A
+  dispatcher that reads the code alone takes a refusal for a taken ticket (#236, point 7).
+- `nuc measure` prints a sum by default, not the form the hand-off's Measures line takes (#236,
+  point 8).
+- `nuc explain` knows no sensor (#236, point 9).
+
+Smaller defects stand beside them:
+
+- Two gate entries are labelled by scripts no release ships.
+- `shell/mode` cites, for a project's own scripts, a clause that does not bind them.
+- `nuc branch` reads `nuc.toml` before it refuses the tree's release.
+- `hooks/pin` ties neither the `release` line of the hooks' pin to its blobs, nor its rule lines to
+  that release.
+
+The template plans three ADRs for v0.18.0, the first release that uses `nuc` 0.16.0 (#240):
+`NUC-handoff-has-five-sections`, `NUC-changes-take-three-lanes`, and `NUC-template-work-is-paced`.
+Each asks something of `nuc`.
+
+## Solution
+
+A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the following:
+
+- it may run its declared checks in several gate jobs of its checks workflow, each a subset by
+  label, as long as every declared check runs in one of them;
+- on another host without `.github/`, its gate passes without an ADR of its own;
+- `nuc branch claim` exits 2 only where another session was first, and a refusal exits with a code
+  of its own that the release notes name;
+- `nuc measure` prints the hand-off's form, `tokens <n> + <n> cached`, by default;
+- `nuc explain` says, for each sensor `nuc sense` ports, what it reads and what it reports;
+- the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
+- `nuc branch` refuses the release first, and `hooks/pin` fails a pin whose lines do not belong
+  together;
+- once the template accepts its three ADRs, `nuc branch ready` refuses a hand-off without its five
+  sections or its lane. `nuc.toml` takes a `[lanes]` table, and the revision-due sensor counts to
+  150.
+
+A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
+0.16.0 carries no branch for NUC-checks-are-bash in force, and no parity harness.
+
+## Existing behaviour
+
+- **The floor.** API-releases-from-v0-15-0 has `nuc` decide each release from v0.15.0 on. A tree of
+  v0.15.0 is decided as the last runner of v0.15.0 decided it. Each command refuses an earlier
+  tree with the reason `floor` and names `nuc` 0.14.0. The floor's contract tests and the
+  placement's tests pin it. The same tests move to v0.16.0 and 0.15.0.
+- **The verdicts of v0.16.0 and later** must stay, but where an ADR of this plan changes them. The
+  copied tables of TEST-tables-copied-from-last-runner pin them and stay, as the record of the
+  bash. The parity tree of the last runner pins them too, and goes.
+- **The parity harness.** TEST-parity-runs-as-declared-check and OPS-toolchain-checks-held-for-gate
+  run it as a declared check, its self-test as another, and its shards as a required job of the
+  second workflow. The ruleset on `main` requires that job.
+- **The declared checks in CI.** `checks/declared` and `github/check-lists` accept one step
+  `nuc gate --ci` for every declared check, in one job (SEC-gate-runs-checks-on-files, clause
+  8). The rule tests and the declared steps' tests pin it.
+- **Another host.** Clause 13 of API-gate-runs-runner-lists has such a project leave the `github/`
+  rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the list on, so the two
+  disagree.
+- **The command line.** API-command-line-and-check-keys decides `nuc measure`'s last line, the exits
+  of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract tests,
+  the branch tests, and the measure tests pin them.
+- **The keys.** Clause 6 of API-command-line-and-check-keys keeps each listed key, and the contract
+  test counts the keys no run shows. Dropping one is a change of that clause.
+- **What must stay:**
+  - every `nuc.toml` that reads today, and every rule ID it may name;
+  - every verdict on a tree of v0.16.0 or later that no ADR of this plan changes;
+  - the line `claim: … another session was first` with its exit 2.
+
+A project on v0.16.0 or later moves by updating `nuc`. A project on v0.15.x stays on `nuc` 0.15.0
+until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the new exit code of
+`nuc branch claim`, and each changed check with its ADR.
+
+## Goals served
+
+- G-1, G-9, and Q-2, through DEV-checks-change-here-after-bash: each check of a release without
+  bash changes only by an ADR of this repository. Q-2 no longer has a harness to measure it; see
+  the ADR impact.
+- G-6: `nuc explain` gives the reason of each sensor too, and each message cites what binds it.
+- G-8: `nuc measure` prints the form the hand-off takes.
+- G-10: `nuc branch` exits with a code that says why it stopped.
+- G-11: the gate runs the declared checks across the jobs a project chooses, and on every host.
+- Q-1: a check never passes a declared check that no job runs, and `hooks/pin` fails a pin whose
+  lines disagree.
+- Q-6: a tree of v0.16.0 or later that is green today stays green, except where an ADR of this
+  plan names the change.
+
+## User stories
+
+1. As the maintainer of a derived project on v0.15.0, I want `nuc` 0.16.0 to tell me to take up
+   v0.16.0 with 0.15.0, so that I know the way rather than read a wrong verdict.
+2. As the maintainer of nuc-tools, I want the parity harness, its job, and its corpus gone, so that
+   no push waits for a comparison with bash that no release ships.
+3. As the maintainer of nuc-tools, I want the code for NUC-checks-are-bash in force gone, so that
+   each text and rule asks for the ADR every supported release has.
+4. As the maintainer of a project with product jobs, I want to run my declared checks in several
+   gate jobs of `checks.yml`, so that I need no second workflow and no structural test.
+5. As the maintainer of a project on another host, I want my gate green without `.github/`, so
+   that I need no ADR of my own.
+6. As the template's dispatcher, I want exit 2 of `nuc branch claim` to mean only that another
+   session was first, so that I can read the code alone.
+7. As a session writing a hand-off, I want `nuc measure` to print the Measures line's form, so
+   that I copy it as it stands.
+8. As the maintainer, I want `nuc explain <sensor>` to say what the sensor reads and reports, so
+   that I need not read the source.
+9. As the maintainer, I want the gate's entries labelled by what they run, so that no label names a
+   file I do not have.
+10. As the maintainer, I want `shell/mode` to cite what binds my own scripts, so that no message
+    names a clause that does not bind them.
+11. As the maintainer, I want `hooks/pin` to fail a pin whose release, blobs, and rule lines
+    disagree, so that a hand-edited pin cannot pass.
+12. As the template's maintainer, I want `nuc branch ready` to hold the five sections and the lane,
+    so that v0.18.0 can rely on it.
+13. As the template's maintainer, I want the revision-due sensor to count to 150, so that the pace
+    of v0.18.0 holds.
+14. As the maintainer of nuc-tools, I want this repository on v0.16.0 or later before it pins
+    0.16.0, so that the `nuc` it releases does not refuse its own tree.
+
+## Implementation decisions
+
+- **The order.** One ticket proposes the ADRs of the plan in one batch, and the maintainer reviews
+  them in one batch. No ticket that implements an ADR starts before the human has accepted it. The
+  floor comes next, as the tracer bullet. The parity harness goes with it, since the floor makes
+  the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
+  the command line, and the small fixes. The tickets of the three template ADRs come after the
+  floor, each blocked by the template's acceptance.
+- **The release.** 0.16.0 may go out once tickets 02 to 08 are done, without 09 to 11, where the
+  template accepts its three ADRs late. Those tickets then move to the next release, and the
+  template's v0.18.0 waits for it. The maintainer decided so on 2026-12-26.
+- **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order. Two run on branches of
+  their own: this repository's take-up of a template release with `nuc` 0.15.0, which can run
+  early, and the pin of 0.16.0 after the release.
+- **The floor.** The decisions of the maintainer of 2026-12-26:
+  - `nuc` 0.16.0 decides template releases from v0.16.0 on.
+  - A tree of v0.15.x is refused by each command that decides a tree, the hooks included, with
+    exit 2 and the same keys as the floor of 0.15.0. The refusal names `nuc` 0.15.0 as the release
+    that takes it up to v0.16.0.
+  - `nuc upgrade` takes a tree from v0.16.0 on to a later release only.
+  - The code for NUC-checks-are-bash in force goes: its texts, the shims' fallback, the old branch
+    of `traceability/sensor-tests`, and its clauses in `traceability/coverage`. So do the paths
+    only v0.15.0 needs, and the keys no run can reach.
+  - No derived project is stranded: each is on v0.15.0 or later.
+- **The parity harness** goes, with its script, its self-test and libraries, its CI job, its
+  declared checks, and its corpus. The copied fixture tables stay as the record of the bash. The
+  required checks of `CONTRIBUTING.md` and the ruleset on `main` drop `parity`; the ruleset is the
+  human's.
+- **The split of the declared checks (#227).** `nuc gate --ci` takes a subset by label.
+  `checks/declared` counts a declared check as run where some job of the checks workflow runs it,
+  under the conditions of today. `github/check-lists` accepts such jobs. The ADR weighs the
+  alternatives of #227.
+- **Another host (#229, point 8).** A project without `.github/` gets a green gate and needs no ADR
+  of its own. The ADR chooses between the forms point 8 asks: the rules report nothing on such a
+  tree, or they read a CI file the project names.
+- **`nuc branch claim`** gets an exit code of its own for each refusal of its own. Exit 2 then means
+  only that another session was first, and the line of that exit stays as it reads.
+- **`nuc branch`** decides the tree's release before it reads `nuc.toml`.
+- **`nuc measure`** prints `tokens <n> + <n> cached` by default, or says which form the hand-off
+  takes. The ADR chooses.
+- **`nuc explain`** covers each sensor `nuc sense` ports: what it reads and what it reports.
+- **The gate entries** `github: check-github.sh` and `github: sensor-action-refs.sh` take labels
+  that name no script.
+- **`shell/mode`** cites, for a project's own scripts, a clause that binds them.
+- **`hooks/pin`** fails a pin whose `release` line does not match its blobs, and one whose rule
+  lines do not match that release.
+- **The review nits of 0.15.0** land as tests:
+  - the contract test of the hooks' pin judgment asserts the whole output;
+  - a case pins that a `linguist-generated` file is still read for citations;
+  - a case pins the filter of the pin list to regular files.
+- **The three template ADRs** are built against their accepted text, not the proposal. Where that
+  text changes a check, the ticket proposes its ADR here first, under
+  DEV-checks-change-here-after-bash.
+
+## Testing decisions
+
+- **The floor:** a contract test that each command refuses a tree of v0.15.0 and names 0.15.0; the
+  copied tables keep every verdict of v0.16.0 and later. The tests that read only v0.15.0 go with
+  their code, each named in the hand-off with the reason.
+- **The parity harness:** its removal is proven by the gate and CI green without it, and by
+  `github/check-lists` matching the required checks to the jobs.
+- **The rules** that change are tested at their rule seam, with a case in the copied tables under
+  the status "decided by <ADR>" for each case that moves.
+- **The split and another host** are tested at the seam of `nuc gate` and the two rules, with
+  workflows of two gate jobs, and with a tree without `.github/`.
+- **The command line** is tested in the contract tests. They cover each exit code of
+  `nuc branch claim` with its key, the default output of `nuc measure`, and `nuc explain` of each
+  sensor name.
+- **The template ADRs** are tested at the branch command's seam on fixture hand-offs, and at the
+  sensor's seam for the count.
+- **The release** is proven by `nuc gate` on this tree, and by the template's run with a branch of
+  0.16.0.
+
+## Out of scope
+
+- The upgrade gaps:
+  - `nuc upgrade` writing the hooks' pin with the hooks it writes;
+  - dropping a declared check whose files a release deletes;
+  - the backlog's upgrade items: the merge of the `rules` list, host scripts and `not_gates`, the
+    setup parts, and libraries an own script sources.
+- A port of the shell lint beyond ShellCheck (#218).
+- Points 1 to 4 of #236: the bookkeeping of `budget/size`, what `traceability/coverage` counts, rule
+  IDs in ADR prose, and dropping `docs/check-lists` from a later list.
+- The check of whether `nuc measure --branch` counts messages from before the branch (#236).
+- The checks under the C locale, an item of the backlog.
+- Any work in the template repository, and in derived projects.
+
+## ADR impact
+
+Ticket 01 proposes these through `propose-adr`, and the human accepts each:
+
+- **The floor:** a successor of API-releases-from-v0-15-0, at v0.16.0, which refuses a tree of
+  v0.15.x naming 0.15.0. With it, the supersession or the narrowing of each accepted ADR that
+  decides only v0.15.x or NUC-checks-are-bash in force. Candidates: API-upgrade-from-v0-15-0,
+  API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
+  TEST-tables-copied-from-last-runner where it reads the harness. The ticket names the final set
+  and the clause table.
+- **The keys:** none. The keys no run can reach stay listed, as clause 6 of
+  API-command-line-and-check-keys keeps them; the maintainer decided so on 2026-12-26.
+- **The parity harness:**
+  - a successor of TEST-parity-runs-as-declared-check that retires the harness;
+  - a successor of OPS-toolchain-checks-held-for-gate, whose clauses 6, 8, 10, and 11 name the
+    parity job, check, required check, and stamp;
+  - the narrowing of each other clause that names the harness. Such are clause 8 of the floor's
+    ADR and clause 11 of API-gate-runs-runner-lists. Clauses 1 and 2 of
+    DEV-checks-change-here-after-bash name the harness and its rows.
+    SEC-gates-run-a-released-nuc names the second workflow in its *Applies to*. The ticket names
+    the final set.
+- **The split (#227):** a successor of clause 8 of SEC-gate-runs-checks-on-files, with the
+  alternatives of #227.
+- **Another host (#229, point 8):** an ADR under DEV-checks-change-here-after-bash for
+  `checks/declared` and `github/check-lists`, and the narrowing of clause 13 of
+  API-gate-runs-runner-lists, which has such a project turn the rules off.
+- **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
+  decides the exit code of a refusal of `nuc branch claim`, the default form of `nuc measure`, and
+  the release decided before `nuc.toml`.
+- **The labels:** a narrowing or successor of clause 13 of API-gate-runs-runner-lists, which keeps
+  the label of the host loop.
+- **`hooks/pin`:** an ADR under DEV-checks-change-here-after-bash, with its rule ID and first
+  release.
+- **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and
+  the clauses on `nuc explain`, and says whether either needs an ADR or is a text alone.
+
+The tickets of the three template ADRs propose their own ADRs here after the template's acceptance,
+since the text can still change:
+
+- the five sections and the lane in `nuc branch ready`, against clause 8 of
+  API-command-line-and-check-keys;
+- a `[lanes]` table in `nuc.toml`, against clause 1 of API-command-line-and-check-keys and
+  API-toml-rules-and-hooks;
+- the revision-due sensor's count, under DEV-checks-change-here-after-bash.
+
+The specification names the parity corpus in G-1, G-9, Q-1, Q-2, and Q-6. The ticket of the floor
+drafts their restatement as a commit of its own, which the human lands or drops.
+
+The binding ADRs also include API-sensors-ported-to-the-list, API-rules-read-list-without-scripts,
+API-toml-names-no-gate-workflows, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
+OPS-nuc-version-by-change, SEC-gates-run-a-released-nuc, and TEST-copies-keep-foreign-identifiers.

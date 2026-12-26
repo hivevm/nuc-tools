@@ -1,0 +1,38 @@
+# Ticket: nuc-tools takes up nuc 0.16.0
+
+## What to build
+
+This ticket starts only after the release of 0.16.0, which the human approves, its Feature, and the
+pin of this repository to it. Then this repository:
+
+- names `minimum` 0.16.0;
+- takes the shims of 0.16.0 into `.githooks/`, and their blobs into `.githooks/nuc.blobs` under
+  their release;
+- uses what 0.16.0 adds where it fits this repository, such as gate jobs split by label;
+- drops what the floor and the retired harness left in its own scripts, workflows, and texts.
+
+## Acceptance criteria
+
+- [ ] Given the tree, when `nuc gate` of `nuc` 0.16.0 runs, then it passes.
+- [ ] Given `CONTRIBUTING.md` and the workflows, when `github/check-lists` runs, then the required
+      checks match the jobs, and the ruleset on `main` names the same.
+- [ ] Given `.githooks/`, when `hooks/pin` and `hooks/toml` run, then they report nothing.
+
+## Read first
+
+- Touches: `nuc.toml`, `.githooks/`, `.github/workflows/`, `CONTRIBUTING.md`, `.devcontainer/`,
+  `release/gate/`
+- OPS-toolchain-checks-held-for-gate or its successor, OPS-nuc-version-by-change, and
+  SEC-gates-run-a-released-nuc
+- The golden path: ticket 05 of nuc-0-15-0 and the pin of 0.15.0 (#239), in the history
+
+## Blocked by
+
+- docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
+- docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md
+
+## Mode
+
+with the human: the release, the pin, and the ruleset are the human's. It runs on a branch of its
+own after the release, not on feat/nuc-0-16-0. The stop: a gate that stays red in two attempts on
+one cause.
