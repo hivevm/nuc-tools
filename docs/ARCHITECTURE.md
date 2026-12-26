@@ -609,8 +609,9 @@ golden path and the test pattern an agent copies from are named here.
   Besides `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, these
   checks are this project's own: `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!`
   of a process substitution, leaving the template's files by `scripts/template.blobs` out while
-  unchanged (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks
-  under `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
+  unchanged (`scripts/lib/template-blobs.sh`), which `comments/width` holds all the same;
+  `scripts/check-compose.sh`, the development stacks under `.devcontainer/`, and
+  `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
   on every shell script, hook, and shim of the repository by its `files`; under

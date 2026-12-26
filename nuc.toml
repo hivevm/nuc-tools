@@ -234,7 +234,8 @@ run = ["bash", ".github/scripts/check-workflows.sh"]
 # ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5:
 # every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the
 # reference shims under shims/, which carry no ending. The rest of that script's lint, such as its
-# refusal of 'sed -i', has no port yet (nuc-tools#218).
+# refusal of 'sed -i', has no port yet (nuc-tools#218). A tracked file deleted but not yet staged
+# fails it until git rm, since nuc gate passes each path git lists for files.
 [[check]]
 label = "Own ShellCheck"
 run = ["shellcheck", "-x", "--"]

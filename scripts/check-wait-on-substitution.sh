@@ -16,7 +16,7 @@
 #
 # A file the template ships and the project carries unchanged is left out, by
 # scripts/template.blobs as scripts/lib/template-blobs.sh reads it, and a list that names no
-# release, or another than the README, fails.
+# release, or another release than the README names, fails.
 #
 # Pure bash + git. Usage:
 #     scripts/check-wait-on-substitution.sh [--root <dir>]
