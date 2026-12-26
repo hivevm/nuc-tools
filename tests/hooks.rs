@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-exits API-hook-checks-without-runner
+//! Verifies: API-command-line-and-check-keys API-hook-checks-without-runner
 //! Verifies: API-releases-nuc-knows API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -3692,7 +3692,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// `git commit <path>` hands `pre-commit` a temporary index in `GIT_INDEX_FILE`, and `git commit
 /// -a` the index being written; the shim unsets git's variables, so the check, run by `nuc gate`,
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
-/// Verifies: API-hook-checks-without-runner, SEC-gate-judges-in-ci
+/// Verifies: API-hook-checks-without-runner, SEC-gate-executes-declared-checks
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

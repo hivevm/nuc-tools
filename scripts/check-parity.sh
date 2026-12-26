@@ -355,7 +355,7 @@ compare() {
     fi
     if [[ -n "$rule" ]]; then
       n="" text="${line#"$file: $rule: "}"
-      # The line ends in its key, '[<rule>:<reason>]' (API-command-line-and-exits), which
+      # The line ends in its key, '[<rule>:<reason>]' (API-command-line-and-check-keys), which
       # is no part of the text compared; a finding without it is a difference.
       reason=""
       if [[ "$text" =~ \ \["$rule":([a-z]+)\]$ ]]; then

@@ -10,7 +10,7 @@
 //! It is the one module of `nuc` that spawns a process other
 //! than git: the bash it finds on an absolute entry of the `PATH`, with the script and the line's
 //! arguments, and after the list the program of each check `nuc.toml` declares, found the same
-//! way, with its arguments, each never through a shell (SEC-gate-judges-in-ci).
+//! way, with its arguments, each never through a shell (SEC-gate-executes-declared-checks).
 
 use std::env;
 use std::ffi::OsString;
@@ -251,7 +251,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
 /// one, none is turned on and none declared. Where it cannot be read, none is turned on, which each
 /// check in-process fails on, and why stands for the checks it declares, which fail in their
 /// place; a rule ID this `nuc` does not know leaves them declared. A refused `[[check]]` table is
-/// not decided, as every command refuses it (API-command-line-and-exits).
+/// not decided, as every command refuses it (API-command-line-and-check-keys).
 fn toml(tree: &Tree) -> Result<Toml, String> {
     let unread = |why: String| Toml {
         turned_on: None,
@@ -309,9 +309,28 @@ impl Jobs<'_> {
     /// the order of the list, a skipped one taking no place, and handed to `on_end` as it ends, by
     /// its place in the plan, with its findings on the standard output and how it ran. A script
     /// that has exited takes no place while the run awaits the rest of its output.
+    /// A declared check with `alone` starts only once every other check has ended, and nothing
+    /// starts beside it: such checks run one after the other, in the order of the plan, after the
+    /// rest (API-command-line-and-check-keys §9).
     fn run(&self, plan: Vec<gate::Check>, max: usize, mut on_end: impl FnMut(usize, Vec<u8>, Ran)) {
+        let (alone, beside): (Vec<_>, Vec<_>) = plan
+            .into_iter()
+            .enumerate()
+            .partition(|(_, check)| matches!(&check.how, How::Declared(d) if d.alone));
+        self.run_some(beside, max, &mut on_end);
+        self.run_some(alone, 1, &mut on_end);
+    }
+
+    /// The checks given, each by its place in the plan, run at most `max` at once, as [`Self::run`]
+    /// runs a plan.
+    fn run_some(
+        &self,
+        plan: Vec<(usize, gate::Check)>,
+        max: usize,
+        on_end: &mut impl FnMut(usize, Vec<u8>, Ran),
+    ) {
         let mut running: Vec<(usize, gate::Check, Instant, Job)> = Vec::new();
-        let mut next = plan.into_iter().enumerate();
+        let mut next = plan.into_iter();
         let mut more = true;
         loop {
             let mut i = 0;
@@ -733,6 +752,49 @@ struct Processes {
     holder: Option<u32>,
 }
 
+/// The files of a declared check's `files`, none without the key: the paths git lists for its
+/// pathspecs, tracked and untracked but not ignored, in git's order, each one argument that no
+/// shell reads (SEC-gate-executes-declared-checks §9). Where git fails, the check fails, as one
+/// whose program is found nowhere does.
+fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
+    if declared.files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec![
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+    ];
+    args.extend(declared.files.iter().map(String::as_str));
+    let listed = git::run_bytes(root, &args).map_err(|why| {
+        Verdict::Failed(
+            format!(
+                "nuc: git cannot list the files of the check '{}': {why}\n",
+                declared.label
+            )
+            .into(),
+        )
+    })?;
+    Ok(paths_of(&listed).into_iter().map(os_string).collect())
+}
+
+/// The path git wrote as bytes, as the program gets it: the bytes themselves where the platform
+/// takes them, else their text, which git writes as UTF-8 there.
+fn os_string(path: Vec<u8>) -> OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        OsString::from_vec(path)
+    }
+    #[cfg(not(unix))]
+    {
+        OsString::from(String::from_utf8_lossy(&path).into_owned())
+    }
+}
+
 /// What a process of the plan runs: a script of the runner's list as bash, with the line's
 /// arguments and why it is not in-process, or a check `nuc.toml` declares.
 enum Run<'a> {
@@ -827,7 +889,7 @@ impl Processes {
     /// standard output and error kept together in their order and as bytes, as the runner's `>
     /// file 2>&1` keeps them. A script runs as `bash <root>/<script> <args>...`; a declared check
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-judges-in-ci §4). A program found nowhere, or one that
+    /// through a shell (SEC-gate-executes-declared-checks §4). A program found nowhere, or one that
     /// cannot be started, fails the check; for a script it names `why` the line runs as bash.
     fn start(&self, run: &Run<'_>) -> Result<Started, Verdict> {
         let (mut command, shown) = match run {
@@ -862,8 +924,9 @@ impl Processes {
                         .into(),
                     ));
                 };
+                let files = listed_files(&self.root, declared)?;
                 let mut command = Command::new(&resolved);
-                command.args(&declared.args);
+                command.args(&declared.args).args(files);
                 (command, format!("{} could not run", resolved.display()))
             }
         };
@@ -911,7 +974,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-judges-in-ci §3). On
+/// current directory, and a relative one are skipped (SEC-gate-executes-declared-checks §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -952,7 +1015,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-judges-in-ci §6, Q-8).
+/// every worktree of the repository (SEC-gate-executes-declared-checks §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.

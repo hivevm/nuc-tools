@@ -9,6 +9,7 @@ pub mod boundary_core;
 pub mod budget_list;
 pub mod budget_size;
 pub mod checks_declared;
+pub mod comments_width;
 pub mod devcontainer_definition;
 pub mod devcontainer_git_settings;
 pub mod devcontainer_lock;
@@ -270,7 +271,7 @@ pub enum Input {
 pub struct Rule {
     pub id: &'static str,
     /// The reasons its findings carry, each with the ID the key `<id>:<reason>` of a line
-    /// (API-command-line-and-exits); a finding with another is refused.
+    /// (API-command-line-and-check-keys); a finding with another is refused.
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
@@ -297,7 +298,7 @@ impl Outcome {
     /// out: its own refusal; a finding it reports under another rule's ID, which every format
     /// would name wrongly and the SARIF could not place in its list of rules
     /// (API-output-formats-carry-reason); or a finding with a reason it does not declare, whose key
-    /// no list holds (API-command-line-and-exits). Each ends the run not decided (Q-1).
+    /// no list holds (API-command-line-and-check-keys). Each ends the run not decided (Q-1).
     pub fn refusal_of(&self, id: &str, reasons: &[&str]) -> Option<String> {
         if let Some(refusal) = &self.refusal {
             return Some(refusal.clone());
@@ -373,13 +374,14 @@ pub const ALL: &[Rule] = &[
     budget_list::RULE,
     budget_size::RULE,
     boundary_core::RULE,
+    comments_width::RULE,
     checks_declared::RULE,
 ];
 
 /// The rules of `nuc` that port no bash check of the template, which neither the table of
-/// releases nor the parity harness holds: the rule of the fourth list
-/// (SEC-gate-judges-in-ci §8).
-pub const OWN: &[&str] = &[checks_declared::RULE_ID];
+/// releases nor the parity harness holds: `comments/width` (API-rule-comments-width), and the
+/// rule of the fourth list (SEC-gate-executes-declared-checks §8).
+pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.
 pub fn find(id: &str) -> Option<&'static Rule> {

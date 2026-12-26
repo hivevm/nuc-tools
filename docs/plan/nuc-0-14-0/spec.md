@@ -54,8 +54,9 @@ The project then drops its own checks for the same things. This repository does 
     (v0.15.0 on) as the last bash, v0.14.5, does. That must stay for every release with bash.
     The parity harness and the copied tables pin it.
 - **A `[[check]]` table** holds exactly the two keys `label` and `run`, under
-  API-command-line-and-exits. Any other key refuses `nuc.toml` as unreadable, and that refusal
-  pins it. `nuc gate` starts the declared checks side by side and shows each as a check.
+  API-command-line-and-exits, which API-command-line-and-check-keys supersedes. Any other key
+  refuses `nuc.toml` as unreadable, and that refusal pins it. `nuc gate` starts the declared checks
+  side by side and shows each as a check.
 - **`nuc upgrade` across the cut** writes `# Moved by nuc upgrade` above each table it moves. It
   writes a comment naming the runner, longer than 100 columns, above the lines it did not move.
   It leaves `minimum` as the project's file has it. Its tests under the upgrade module and the
@@ -115,17 +116,17 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
   - the lines that pass: a line that cannot break, the `# Inputs:` line of a self-test, and a
     comment that follows code on its line;
   - the measure: columns are characters.
-  - Its width is the width of `docs/prose-width`. Whether the carried list holds it, or a project
-    names it in `rules`, its ADR decides.
+  - Its width is the width of `docs/prose-width`. It is off until a project names it in `rules`, and
+    the list of v0.15.0 gains an entry of its own for it.
 - **`tests-kept`.** It reports `#[ignore = "<reason>"]` and an `ignore` inside `cfg_attr`, beside
   the bare form.
-- **The keys of a `[[check]]` table.** The three keys are optional, and each stands in the
-  successor of API-command-line-and-exits:
+- **The keys of a `[[check]]` table.** The three keys are optional, and each stands in
+  API-command-line-and-check-keys:
   - `files` is an array of strings, read as git pathspecs, magic such as `:!` included. `nuc gate`
     lists the files with git, tracked and untracked, ignored files left out. It appends them to
     `run` in git's order, with no shell. An empty expansion runs the check without them.
-  - `sensor = true` shows the check as a sensor. What it exits does not fail the gate, as a sensor
-    of the runner did not.
+  - `sensor = true` shows the check as a sensor, as the runner showed one. Its exit still decides,
+    as under the runner (Q-1).
   - `alone = true` starts the check only after every other check has ended, and starts nothing
     beside it. Two such checks run one after the other, in the order of the file.
 - **`not_gates`.** On a tree held to the list, `github/check-lists` reads each script that a
@@ -176,19 +177,22 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
 
 ## ADR impact
 
-Ticket 01 proposes these and stops for the human:
+Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 
-- a successor of API-command-line-and-exits, which adds `files`, `sensor`, and `alone` to the
-  `[[check]]` table and carries every other clause word for word;
-- an ADR for `comments/width`;
-- three ADRs under DEV-checks-change-here-after-bash §2, one each for `traceability/citations`,
+- SEC-gate-executes-declared-checks, the successor of SEC-gate-judges-in-ci, which lets `nuc gate`
+  expand `files` by git and holds a check with `files` to the step `nuc gate --ci`;
+- API-command-line-and-check-keys, the successor of API-command-line-and-exits, which adds `files`,
+  `sensor`, and `alone` to the `[[check]]` table and carries every other clause word for word;
+- API-rule-comments-width, for `comments/width`;
+- under DEV-checks-change-here-after-bash §2, API-citations-refuse-a-repeated-identifier,
+  API-tests-kept-reads-every-ignore, and API-not-gates-scripts-held, for `traceability/citations`,
   `tests-kept`, and `github/check-lists`. Each names the first release, v0.15.0, and the parity
   rows it moves.
 
 The successor of OPS-toolchain-checks-declared-for-gate follows in the last ticket, once `nuc`
 holds the scripts. The two fixes of `nuc upgrade` stay within API-upgrade-across-the-cut, which
-names the raise of `minimum` as a follow-up. Ticket 01 confirms that they need no ADR.
+names the raise of `minimum` as a follow-up. Ticket 01 confirmed that they need no ADR.
 
 The binding ADRs also include API-gate-runs-runner-lists, API-rules-read-list-without-scripts,
 API-toml-names-no-gate-workflows, API-upgrade-across-the-cut, OPS-toolchain-checks-declared-for-
-gate, SEC-gate-judges-in-ci, TEST-template-tables-copied, and TEST-tables-copied-from-last-runner.
+gate, SEC-gate-executes-declared-checks, and TEST-tables-copied-from-last-runner.

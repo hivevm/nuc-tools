@@ -1,7 +1,9 @@
 //! Part 3 of the template's `scripts/check-traceability.sh`: every identifier a `Verifies:`
 //! marker cites names an ADR of `docs/adr/` that is in force, or a criterion of
 //! `docs/SPECIFICATION.md` (ADR-0002). `and` joins the identifiers of a marker, and a marker split
-//! over two lines fails (NUC-decisions-cite-tests §2).
+//! over two lines fails (NUC-decisions-cite-tests §2). From v0.15.0, on a tree held to the list
+//! `nuc` carries, a marker that names one identifier twice fails
+//! (API-citations-refuse-a-repeated-identifier).
 
 use super::{EARLIEST, Input, Inputs, LAST_MARKER, Outcome, Rule};
 use crate::adr;
@@ -14,7 +16,14 @@ pub const RULE_ID: &str = "traceability/citations";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
-    reasons: &["missing", "inactive", "criterion", "malformed", "split"],
+    reasons: &[
+        "missing",
+        "inactive",
+        "criterion",
+        "malformed",
+        "split",
+        "repeated",
+    ],
     explain: "Every identifier a 'Verifies:' marker cites, in a file git does not ignore that is \
               not Markdown, names an ADR that exists in docs/adr/ and is neither superseded nor \
               rejected, or a criterion G-n or Q-n of docs/SPECIFICATION.md. A test that cites \
@@ -24,7 +33,9 @@ pub const RULE: Rule = Rule {
               ends in a comma or 'and', with a line of identifiers only after it, behind a comment \
               mark or none, fails as split, since that line cites nothing. Up to template release \
               v0.14.3 the rest of a line after its first marker is read for the split; from \
-              v0.14.4, the rest after its last.",
+              v0.14.4, the rest after its last. From v0.15.0, on a tree held to the list nuc \
+              carries, a marker that names one identifier twice fails as repeated: the repeat is \
+              the trace of a move of citations nobody finished reading.",
     reads: &[
         Input::Markers,
         Input::Adr,
@@ -62,6 +73,23 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             })
             .collect();
     found.extend(cited(inputs));
+    if inputs.held_to_list() {
+        found.extend(
+            traceability::repeated(&inputs.markers)
+                .into_iter()
+                .map(|citation| Finding {
+                    rule: RULE_ID,
+                    reason: "repeated",
+                    file: citation.file,
+                    line: Some(citation.line),
+                    message: format!(
+                        "names '{}' twice in one marker — cite it once \
+                         (API-citations-refuse-a-repeated-identifier)",
+                        citation.id
+                    ),
+                }),
+        );
+    }
     found.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     found
 }
@@ -380,5 +408,103 @@ mod tests {
         let text = format!("# {}#\u{3000}Q-1\n", mark("G-1,"));
         let inputs = inputs(SPEC, &[], &[("t.sh", &text)]);
         assert!((RULE.check)(&inputs).refusal.is_some());
+    }
+
+    /// The findings of a tree of `release`, held to the list where it carries no runner, as the
+    /// shell reads it.
+    fn repeated_at(
+        release: Option<crate::config::Version>,
+        runner: bool,
+        files: &[(&str, &str)],
+    ) -> Vec<String> {
+        let mut found = inputs(
+            &spec(&["**G-1** — it works."], Q1),
+            &[(1, "🟢 accepted")],
+            files,
+        );
+        found.release = release;
+        found.held = crate::rules::held_of(release, runner);
+        check(&found)
+            .into_iter()
+            .map(|f| {
+                format!(
+                    "{}:{}: {} [{}:{}]",
+                    f.file,
+                    f.line.unwrap(),
+                    f.message,
+                    f.rule,
+                    f.reason
+                )
+            })
+            .collect()
+    }
+
+    // Verifies: API-citations-refuse-a-repeated-identifier
+    #[test]
+    fn from_v0_15_0_a_marker_that_names_one_identifier_twice_fails_once_per_identifier() {
+        let v0_15_0 = Some(crate::config::Version(0, 15, 0));
+        let text = format!(
+            "{}{}",
+            mark(&format!("G-1, {}, G-1 and {} G-1", id(1), id(1))),
+            mark("G-1")
+        );
+        let why = |name: &str| {
+            format!(
+                "t.rs:1: names '{name}' twice in one marker — cite it once \
+                 (API-citations-refuse-a-repeated-identifier) [traceability/citations:repeated]"
+            )
+        };
+        assert_eq!(
+            repeated_at(v0_15_0, false, &[("t.rs", &text)]),
+            [why("G-1"), why(&id(1))]
+        );
+        // Unreleased is held to the newest list, as a tree of v0.15.0 is.
+        assert_eq!(repeated_at(None, false, &[("t.rs", &text)]).len(), 2);
+        // Two markers that each name G-1 once pass, on one line and on two, in one file or two.
+        let twice = format!("{} {}", mark("G-1").trim_end(), mark("G-1"));
+        let files = [
+            ("a.rs", twice.as_str()),
+            ("b.rs", text.lines().nth(1).unwrap()),
+        ];
+        assert_eq!(repeated_at(v0_15_0, false, &files), Vec::<String>::new());
+    }
+
+    /// A marker reads one line: an identifier repeated on the comment line after a split marker
+    /// fails as `split`, at the marker's line, and not as `repeated`
+    /// (API-citations-refuse-a-repeated-identifier §2).
+    // Verifies: API-citations-refuse-a-repeated-identifier
+    #[test]
+    fn a_repeat_on_the_line_after_a_split_marker_fails_as_split_alone() {
+        let v0_15_0 = Some(crate::config::Version(0, 15, 0));
+        let text = format!("# {}# G-1\n", mark("G-1,"));
+        let found = repeated_at(v0_15_0, false, &[("t.sh", &text)]);
+        assert!(
+            found
+                .iter()
+                .any(|f| f.starts_with("t.sh:1: ") && f.ends_with(":split]")),
+            "{found:?}"
+        );
+        assert!(
+            !found.iter().any(|f| f.ends_with(":repeated]")),
+            "{found:?}"
+        );
+    }
+
+    /// A tree that carries its runner is decided as its bash, which reads no repeat: v0.14.4,
+    /// the last release the rule's row names, v0.14.5, the release just before the list, and
+    /// v0.15.0 with the runner, which is held to no list (a pin).
+    #[test]
+    fn a_tree_with_its_runner_passes_a_repeated_identifier_as_its_bash_does() {
+        let text = mark("G-1, G-1");
+        for (release, runner) in [
+            (Some(LAST_MARKER), true),
+            (Some(crate::config::Version(0, 14, 5)), true),
+            (Some(crate::config::Version(0, 15, 0)), true),
+        ] {
+            assert_eq!(
+                repeated_at(release, runner, &[("t.rs", &text)]),
+                Vec::<String>::new()
+            );
+        }
     }
 }

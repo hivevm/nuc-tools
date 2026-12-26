@@ -7,7 +7,9 @@
 //! exempt, while each script it runs must be one the runner runs, by a `run` line or as a script
 //! the host loop finds. Without the runner, a tree held to the list `nuc` carries names such a
 //! workflow under `not_gates` in `nuc.toml` instead, and an entry there on a tree with the runner
-//! is the finding `runner` (API-toml-names-no-gate-workflows).
+//! is the finding `runner` (API-toml-names-no-gate-workflows). There, each script such a workflow
+//! runs is one a `run` of a `[[check]]` table names or an entry of the list ports, and any other
+//! is the finding `unrun` at `nuc.toml` (API-not-gates-scripts-held).
 //!
 //! The reading of the `# Not a gate:` lines, the walk of the jobs, their matrices, and their steps'
 //! scripts, and the reading of the required checks stand in `src/check_lists.rs`, which
@@ -47,18 +49,18 @@ pub const RULE: Rule = Rule {
         "runner",
     ],
     explain: "Every job of a workflow under .github/workflows/ runs the list of the local \
-              runner scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, or, \
-              from v0.14.5, 'run: nuc gate --ci', and runs no other script itself: a \
-              second list drifts from the first, and a job off the list does work the local gate \
-              cannot. From v0.15.0, that step has no 'if:', 'continue-on-error:', 'shell:', or \
+              runner scripts/check-all.sh on a one-line 'run: bash scripts/check-all.sh' step, \
+              or, from v0.14.5, 'run: nuc gate --ci', and runs no other script itself: a second \
+              list drifts from the first, and a job off the list does work the local gate cannot. \
+              From v0.15.0, that step has no 'if:', 'continue-on-error:', 'shell:', or \
               'working-directory:', its job no 'if:', 'continue-on-error:', or 'needs:', and \
               nothing follows its arguments: a gate that is skipped, or fails and passes, decides \
               nothing. Without the runner, the step runs the list nuc carries. The required \
               checks between the 'required-checks' markers of CONTRIBUTING.md name the jobs of \
-              checks.yml, a job with a matrix by its check runs. A workflow the runner names on a \
-              '# Not a gate:' line may run its own commands, each script one the runner runs. \
-              Without the runner, nuc.toml names such a workflow under 'not_gates'; with it, an \
-              entry there is not read and fails.",
+              checks.yml, a job with a matrix by its check runs. A workflow that is no gate, on a \
+              '# Not a gate:' line of the runner or under 'not_gates' of nuc.toml without it, may \
+              run its own commands, each script one the gate runs; with the runner, an entry \
+              under 'not_gates' is not read and fails.",
     reads: &[
         Input::Contributing,
         Input::CheckLists,
@@ -169,6 +171,9 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             }
         }
     }
+    if let Some(release) = list {
+        held_to_tables(inputs, release, &workflows.published, &mut found);
+    }
     required_checks(
         RULE_ID,
         text.as_bytes(),
@@ -177,6 +182,53 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         &mut found,
     );
     found
+}
+
+/// On a tree held to the list of `release`, each script a workflow under `not_gates` runs is held
+/// to a `run` of a `[[check]]` table, or to an entry of that list by the script it ports, and any
+/// other is `unrun` at `nuc.toml` (API-not-gates-scripts-held §3, §4).
+fn held_to_tables(
+    inputs: &Inputs,
+    release: Version,
+    published: &[Vec<u8>],
+    found: &mut Vec<Finding>,
+) {
+    let tables = inputs
+        .toml
+        .as_ref()
+        .map_or(&[][..], |config| config.checks.as_slice());
+    let ported = ported_by(release);
+    for s in published {
+        let run = tables.iter().any(|check| {
+            std::iter::once(&check.program)
+                .chain(&check.args)
+                .any(|word| word.as_bytes() == s.as_slice())
+        });
+        if !run && !ported.contains(&s.as_slice()) {
+            found.push(finding(
+                "unrun",
+                TOML,
+                format!(
+                    "no [[check]] runs '{}' and no entry of template release v{release} ports it, \
+                     though a workflow under 'not_gates' runs it — CI and the local gate disagree",
+                    show(s)
+                ),
+            ));
+        }
+    }
+}
+
+/// The scripts an entry of the list of `release` ports, by the table of the scripts `nuc gate`
+/// ports; none for a release without a list.
+fn ported_by(release: Version) -> Vec<&'static [u8]> {
+    let Some(list) = crate::gate::lists::list_for(release) else {
+        return Vec::new();
+    };
+    crate::gate::PORTED
+        .iter()
+        .filter(|(_, port)| list.entries.iter().any(|entry| entry.port == *port))
+        .map(|(script, _)| script.as_bytes())
+        .collect()
 }
 
 /// What the workflows say: the jobs of `checks.yml`, those with a matrix, and every script a step
@@ -585,6 +637,8 @@ mod tests {
         hosts: Vec<crate::host::Script>,
         /// The `not_gates` of `nuc.toml`; none gives the rule no `nuc.toml`.
         not_gates: Option<Vec<String>>,
+        /// The `[[check]]` tables of `nuc.toml`, read where `not_gates` gives it one.
+        declared: Vec<crate::config::Declared>,
     }
 
     impl Tree {
@@ -597,6 +651,7 @@ mod tests {
                 workflows: Vec::new(),
                 hosts: Vec::new(),
                 not_gates: None,
+                declared: Vec::new(),
             }
         }
 
@@ -635,7 +690,7 @@ mod tests {
                         minimum_text: "0.13.0".to_owned(),
                         rules: Vec::new(),
                         not_gates,
-                        checks: Vec::new(),
+                        checks: self.declared.clone(),
                     }),
                 ..Inputs::default()
             };
@@ -1091,5 +1146,76 @@ mod tests {
         );
         tree.all = Some(format!("{ALL}# Not a gate: {release}\n"));
         assert_eq!(tree.messages(), [runner]);
+    }
+
+    /// On a tree held to the list, a script a workflow under `not_gates` runs is held to a `run`
+    /// of a `[[check]]` table or to an entry of the list by the script it ports, and one that
+    /// neither holds fails at `nuc.toml`; a tree of v0.14.5 with its runner is held to the runner's
+    /// `run` lines, as its bash holds it.
+    /// Verifies: API-not-gates-scripts-held
+    #[test]
+    fn a_script_a_workflow_under_not_gates_runs_is_held_to_a_table_or_the_list_nuc_carries() {
+        let gate = "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
+        let release = ".github/workflows/release.yml";
+        let runs =
+            |script: &str| format!("jobs:\n  publish:\n    steps:\n      - run: bash {script}\n");
+        let mut tree = Tree::new();
+        tree.release = Some(WITHOUT_SCRIPTS);
+        tree.all = None;
+        tree.checks = Some(gate.to_owned());
+        tree.not_gates = Some(vec![release.to_owned()]);
+        tree.workflows = vec![(release.to_owned(), runs("scripts/release.sh"))];
+        assert_eq!(
+            tree.messages(),
+            [
+                "nuc.toml: no [[check]] runs 'scripts/release.sh' and no entry of template release v0.15.0 ports it, though a workflow under 'not_gates' runs it — CI and the local gate disagree [github/check-lists:unrun]"
+            ]
+        );
+        let table = |program: &str, args: &[&str]| crate::config::Declared {
+            line: 1,
+            label: "Release".to_owned(),
+            program: program.to_owned(),
+            args: args.iter().map(|&a| a.to_owned()).collect(),
+            files: Vec::new(),
+            sensor: false,
+            alone: false,
+        };
+        tree.declared = vec![table("bash", &["scripts/release.sh", "--dry-run"])];
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.declared = vec![table("scripts/release.sh", &[])];
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        tree.declared = vec![table("bash", &["scripts/other.sh"])];
+        assert_eq!(tree.messages().len(), 1);
+        // A script an entry of the list ports, a host's among them, is held by that entry.
+        tree.declared = Vec::new();
+        for script in [
+            "scripts/check-docs.sh",
+            "scripts/host/github/check-github.sh",
+        ] {
+            tree.workflows = vec![(release.to_owned(), runs(script))];
+            assert_eq!(tree.messages(), Vec::<String>::new(), "{script}");
+        }
+        // A script the list ports no entry of fails: `scripts/check-shell.sh` runs as bash.
+        tree.workflows = vec![(release.to_owned(), runs("scripts/check-shell.sh"))];
+        assert_eq!(tree.messages().len(), 1);
+
+        // Pin: v0.14.5 with its runner holds the script to the runner's `run` lines, at the
+        // runner, and reads no table.
+        let mut tree = Tree::new();
+        tree.release = Some(GATE_CI_STEP);
+        tree.all = Some(format!("{ALL}# Not a gate: {release}\n"));
+        tree.workflows = vec![(release.to_owned(), runs("scripts/release.sh"))];
+        tree.not_gates = Some(Vec::new());
+        tree.declared = vec![table("bash", &["scripts/release.sh"])];
+        assert_eq!(
+            tree.messages(),
+            [
+                "scripts/check-all.sh: does not run 'scripts/release.sh', which a workflow that is no gate runs — CI and the local gate disagree [github/check-lists:unrun]"
+            ]
+        );
+        tree.all = Some(format!(
+            "{ALL}run \"Release\" scripts/release.sh\n# Not a gate: {release}\n"
+        ));
+        assert_eq!(tree.messages(), Vec::<String>::new());
     }
 }

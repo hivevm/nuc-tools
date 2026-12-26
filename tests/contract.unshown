@@ -1,5 +1,5 @@
 # The keys of tests/contract.rule-keys that no run of the suite shows, read by tests/contract.rs
-# (API-command-line-and-exits): '<key> | <reason>' a line, the reason why no test or table of
+# (API-command-line-and-check-keys): '<key> | <reason>' a line, the reason why no test or table of
 # the suite can reach the key. A key any test or table shows stands in no line.
 
 # Rules the bash of v0.9.0 dropped with the numbered record: each reports nothing on every release

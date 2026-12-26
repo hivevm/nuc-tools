@@ -145,7 +145,7 @@ bash_out() {
 }
 
 # keyed — each finding line of the standard input ending in a key of its rule, as nuc writes it
-# (API-command-line-and-exits), unless it ends in one already; the rule is the first
+# (API-command-line-and-check-keys), unless it ends in one already; the rule is the first
 # '<area>/<name>' between ': ' and ': '.
 keyed() {
   awk '!/ \[[a-z]+\/[a-z0-9-]+:[a-z]+\]$/ && match($0, /: [a-z]+\/[a-z0-9-]+: /) {
@@ -1751,6 +1751,14 @@ expect pass "an entry the list cuts from a runner's line is compared with that l
 printf 'ok: Docs (0 s) — fine\nFAILED:\n  - Script modes\n' > "$work/gate-says" && echo 1 > "$work/gate-exit"
 expect fail "an entry the list cuts from a runner's line that fails where the line passes" \
   "'Script modes': the runner passed, nuc gate failed" run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nok: Comment line width — skipped — nuc.toml leaves off comments/width\n' \
+  > "$work/gate-says" && echo 0 > "$work/gate-exit"
+expect pass "an entry of nuc's own, which no runner has, skipped as its rule is off" "" \
+  run "$last" "$(named_nuc)"
+printf 'ok: Docs (0 s) — fine\nFAILED:\n  - Comment line width\n' > "$work/gate-says" \
+  && echo 1 > "$work/gate-exit"
+expect fail "an entry of nuc's own, which no runner has, that fails" \
+  "'Comment line width', an entry of nuc's own: nuc gate failed" run "$last" "$(named_nuc)"
 echo 0 > "$work/gate-exit"
 printf 'ok: Docs (0 s) — fine\n' > "$work/gate-says"
 # A host adapter's table is pinned by its path under scripts/, in this list alone.

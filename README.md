@@ -135,14 +135,18 @@ rules = ["github/check-lists"]
 not_gates = [".github/workflows/release.yml"]
 ```
 
-`github/check-lists` then holds no job of such a workflow to the gate. An entry that names
+`github/check-lists` then holds no job of such a workflow to the gate. From nuc 0.14.0, each script
+such a workflow runs by a `run: bash scripts/….sh` step is one that a `run` of a `[[check]]` table
+names, or that an entry of the list `nuc` carries ports. Any other fails at `nuc.toml` with
+`[github/check-lists:unrun]`, since CI would run what the local gate does not
+([API-not-gates-scripts-held](docs/adr/API-not-gates-scripts-held.md)). An entry that names
 `checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
 fails `[github/check-lists:nonworkflow]`. On a tree with the runner, its lines decide, and each
 entry fails `[github/check-lists:runner]`. A `nuc` before 0.13.0 refuses the key.
 
 After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
 `nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)):
+([API-command-line-and-check-keys](docs/adr/API-command-line-and-check-keys.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -153,35 +157,55 @@ label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
 ```
 
-A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads one. The program
-is a name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument
-holds ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a
-shell reads specially
-([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)). Every command
+A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads one. The program is a
+name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument holds
+ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a shell
+reads specially
+([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)). Every command
 refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
 root without a shell between. So a step that sets its own `shell:` or `working-directory:`, even
 `shell: bash`, matches nothing; nor does a step of a job with `defaults:`, with a `runs-on:` that
-names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`,
-a block list), which is not read and holds the job's steps as Windows does; nor any step of a
-workflow with `defaults:`. From 0.13.0, a `defaults:` of the workflow or the job whose only setting
-is `run: shell: bash`, the value plain or quoted, keeps its steps standing, since their words run
-the same under it
-([SEC-bash-defaults-keep-the-step](docs/adr/SEC-bash-defaults-keep-the-step.md)).
-A `runs-on:` an expression decides, such as `${{ matrix.os }}`, is not read. One step stands for
-every declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one line, which runs them
-all. Its three words are variables in double quotes, named in capital letters,
-digits, and `_`, no digit first, and `--verbose` may stand before `--ci` or at the end. What keeps a
-step from matching a check keeps this one from counting too, and so does an `if:` or a
-`continue-on-error:` on the step or its job, a `needs:` on its job, which is skipped with a job it
-needs, or a key of the step, its job, or the workflow that is no plain lower-case name, such as
-`"if":`; only `on` may be quoted. The job needs a POSIX shell: leave Windows out of a `runs-on:`
-that an expression decides, since the rule does not see it there. Any other `run` of `nuc gate`, and
-a step that runs it through the Action, counts for none
-([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)). `nuc gate` holds each declared
-check to it whatever `rules` turns on: one without its step fails with that finding and does not
-run.
+names Windows, or with a `runs-on:` whose value stands on deeper lines (a mapping with `labels:`, a
+block list), which is not read and holds the job's steps as Windows does; nor any step of a workflow
+with `defaults:`. From 0.13.0, a `defaults:` of the workflow or the job whose only setting is `run:
+shell: bash`, the value plain or quoted, keeps its steps standing, since their words run the same
+under it ([SEC-bash-defaults-keep-the-step](docs/adr/SEC-bash-defaults-keep-the-step.md)). A
+`runs-on:` an expression decides, such as `${{ matrix.os }}`, is not read. One step stands for every
+declared check: `nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA"`, on one line, which runs them all. Its
+three words are variables in double quotes, named in capital letters, digits, and `_`, no digit
+first, and `--verbose` may stand before `--ci` or at the end. What keeps a step from matching a
+check keeps this one from counting too, and so does an `if:` or a `continue-on-error:` on the step
+or its job, a `needs:` on its job, which is skipped with a job it needs, or a key of the step, its
+job, or the workflow that is no plain lower-case name, such as `"if":`; only `on` may be quoted. The
+job needs a POSIX shell: leave Windows out of a `runs-on:` that an expression decides, since the
+rule does not see it there. Any other `run` of `nuc gate`, and a step that runs it through the
+Action, counts for none
+([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)). `nuc gate`
+holds each declared check to it whatever `rules` turns on: one without its step fails with that
+finding and does not run.
+
+From 0.14.0, a table may hold `files`, an array of git pathspecs, `:!` magic and globs included.
+`nuc gate` appends the files `git ls-files` lists for them, tracked and untracked but not ignored,
+to `run`, each one argument and in git's order; where none matches, the check runs with `run`
+alone. Write the `--` the program needs before its files at the end of `run`. A file with the key
+names `minimum` 0.14.0 or later, and a `files` that is no array of strings, or an empty one, is
+refused. A check with `files` stands only in a step `nuc gate --ci`
+([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)):
+
+```toml
+[[check]]
+label = "Own ShellCheck"
+run = ["shellcheck", "-x", "--"]
+files = ["*.sh", ":!tests/"]
+```
+
+From 0.14.0 too, `sensor = true` shows a check as the runner showed a sensor, `sensor: <label>`
+with its first line and how many follow; its exit still decides. `alone = true` starts a check
+only once every other check has ended, and nothing beside it; two such checks run one after the
+other, in the order of the file, after the rest. Each key is `true` or `false`, `false` without
+it, and any other value is refused.
 
 ### Commands
 
@@ -198,46 +222,41 @@ run.
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule.
-- `nuc gate [--changed] [--verbose] [--only <label>]`, or
-  `nuc gate [--verbose] --ci <target> <base> <head>`, runs the list of `scripts/check-all.sh`, its
-  `run` lines in their order
-  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)).
-  It runs the
-  documentation, traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter
-  checks in-process as their rules of `nuc check`, where `nuc.toml` turns on every rule the
-  check's script of the tree's template release has, and the sensors of `nuc sense` with the
-  line's arguments; it passes the fixups check in-process, as its bash passes without a pull
-  request to judge
-  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). It skips
-  the self-test of each, and those of the runner and of the two branch scripts, which CI runs. Every
-  other line runs as bash, its script with the line's arguments, from the root, with git's local
-  variables unset: a script it does not port, such as the shell lint; a check where `nuc.toml`
-  leaves a rule off or `nuc check` cannot place the template release of the tree, as one before
-  v0.14.2, one whose tag has a number too large for `nuc` to read, or without a README; and a
-  ported script the project changed, or whose library under `scripts/lib/`, or script it runs by
-  bash, it changed, with its self-test. After the list it runs each check `nuc.toml`
-  declares, its program with its arguments, from the root; one that no step of `checks.yml` runs
-  fails with the finding of `checks/declared`, on the standard output, instead of running; where
-  `checks.yml` cannot be read, each declared check fails. It finds bash and each program on an
-  absolute entry of the `PATH` alone, `bash.exe` and `<name>.exe` on Windows, and spawns it with no
-  shell between
-  ([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)); a script or a
-  program it cannot start, as without bash, fails. On Windows with WSL installed, the first
+- `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
+  <head>`, runs the list of `scripts/check-all.sh`, its `run` lines in their order
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). It runs the documentation,
+  traceability, Dev Container, hooks pin, budget, boundary, and GitHub adapter checks in-process as
+  their rules of `nuc check`, where `nuc.toml` turns on every rule the check's script of the tree's
+  template release has, and the sensors of `nuc sense` with the line's arguments; it passes the
+  fixups check in-process, as its bash passes without a pull request to judge
+  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)). It skips the self-test of
+  each, and those of the runner and of the two branch scripts, which CI runs. Every other line runs
+  as bash, its script with the line's arguments, from the root, with git's local variables unset: a
+  script it does not port, such as the shell lint; a check where `nuc.toml` leaves a rule off or
+  `nuc check` cannot place the template release of the tree, as one before v0.14.2, one whose tag
+  has a number too large for `nuc` to read, or without a README; and a ported script the project
+  changed, or whose library under `scripts/lib/`, or script it runs by bash, it changed, with its
+  self-test. After the list it runs each check `nuc.toml` declares, its program with its arguments,
+  from the root; one that no step of `checks.yml` runs fails with the finding of `checks/declared`,
+  on the standard output, instead of running; where `checks.yml` cannot be read, each declared check
+  fails. It finds bash and each program on an absolute entry of the `PATH` alone, `bash.exe` and
+  `<name>.exe` on Windows, and spawns it with no shell between
+  ([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)); a script or
+  a program it cannot start, as without bash, fails. On Windows with WSL installed, the first
   `bash.exe` on the `PATH` of PowerShell or cmd is usually `C:\Windows\System32\bash.exe`, the WSL
   launcher, which runs the script in a Linux distribution or fails without one; there, put Git's
-  `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories
-  come first. With `--changed`, a self-test run as bash runs only where the branch changed it or a
-  path its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
-  files included, as the runner decides, and is shown as skipped in the runner's words; on
-  `main`, without a merge base, and where git would compare a file through a
-  filter, a submodule, or a driver the caller's environment names, every one runs, and a notice
-  says why. With `--only <label>` it runs
-  the one check whose label is `<label>`, byte for byte, a `run` line or a declared check, as a full
-  run runs it: in-process, as bash, or skipped as a self-test, by the plan of the whole list, and
-  under `--changed` as that mode decides; it takes the lock and prints the summary as a full run
-  does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)). The shims run
-  the documentation check so. With `--ci <target> <base> <head>` it runs the list for a pull
-  request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
+  `usr\bin` before `System32`. Under Git's `sh`, as the shims run `nuc gate`, Git's directories come
+  first. With `--changed`, a self-test run as bash runs only where the branch changed it or a path
+  its `# Inputs:` line names, against the merge base with `origin/main`, else `main`, untracked
+  files included, as the runner decides, and is shown as skipped in the runner's words; on `main`,
+  without a merge base, and where git would compare a file through a filter, a submodule, or a
+  driver the caller's environment names, every one runs, and a notice says why. With `--only
+  <label>` it runs the one check whose label is `<label>`, byte for byte, a `run` line or a declared
+  check, as a full run runs it: in-process, as bash, or skipped as a self-test, by the plan of the
+  whole list, and under `--changed` as that mode decides; it takes the lock and prints the summary
+  as a full run does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)).
+  The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
+  a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)): each script and each
   sensor whose line names a range array of the runner gets the values the runner puts there, the
   base, the base and the head, or all three. Where `<target>` is `main`, the fixups check fails on
@@ -251,17 +270,17 @@ run.
   those of `HEAD` against its first parent where `HEAD` merges `<head>`, as CI's checkout does, else
   against the merge base of `<base>` and `HEAD`. Without that merge base, every one runs, and a
   notice says why. An empty `<target>`, as on a push, is no pull request: each check runs without a
-  range, and every self-test still runs. A
-  CI job may run `nuc gate --ci` as the gate of a change under these conditions alone
-  ([SEC-gate-judges-in-ci](docs/adr/SEC-gate-judges-in-ci.md)), since it executes what the
-  change brings: the job runs a released `nuc`, verified against the checksums of its release,
-  never one built from the change; it holds no secret and no token with write access; and on GitHub
-  it does not run on `pull_request_target`. The findings stand on the standard output as `nuc
-  check` writes them. Each check's line, the slowest check, and the summary stand on the standard
-  error, a sensor by its first line; with `--verbose`, all each check printed, byte for byte. It
-  exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be read among
-  them, and 2 where it cannot decide: an unknown argument, `--only` without a label or given twice,
-  `--ci` without its three values, given twice, or beside `--changed` or `--only`, no
+  range, and every self-test still runs. A CI job may run `nuc gate --ci` as the gate of a change
+  under these conditions alone
+  ([SEC-gate-executes-declared-checks](docs/adr/SEC-gate-executes-declared-checks.md)), since it
+  executes what the change brings: the job runs a released `nuc`, verified against the checksums of
+  its release, never one built from the change; it holds no secret and no token with write access;
+  and on GitHub it does not run on `pull_request_target`. The findings stand on the standard output
+  as `nuc check` writes them. Each check's line, the slowest check, and the summary stand on the
+  standard error, a sensor by its first line; with `--verbose`, all each check printed, byte for
+  byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be
+  read among them, and 2 where it cannot decide: an unknown argument, `--only` without a label or
+  given twice, `--ci` without its three values, given twice, or beside `--changed` or `--only`, no
   `scripts/check-all.sh`, where it says which release the README names, or that it names none, a
   `run` line it cannot read, a `[[check]]` table it cannot read, a declared check with the label of
   a `run` line, an `--only` label that no check or two checks carry, or one while `nuc.toml` cannot
@@ -270,20 +289,20 @@ run.
   newer than any this `nuc` knows, after v0.14.5, names that release and where to update `nuc`, and
   so does the refusal of such a tree without a runner. Where `nuc.toml` cannot be read otherwise,
   one check under the label `The checks nuc.toml declares` fails in place of the checks it declares.
-  It runs as many
-  checks at once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1 one after
-  another, and shows them in the order of the list, each as soon as it and every check before it
-  have ended; the slowest and the summary follow the last. One run holds a lock, `nuc-gate.lock` in
-  the common git directory, and a second waits for it and says so; a lock whose run ended is taken
-  over, and a run beneath the holder, which inherits `NUC_GATE_LOCK_HOLDER`, takes none.
-  `NUC_GATE_LOCK=<dir>` names another place, the user's own choice, where `nuc gate` then writes.
-  It reads none of the runner's `CHECK_ALL_` variables, and a run of `scripts/check-all.sh`, which
-  holds a lock of its own, and one of `nuc gate` do not wait for each other. It installs no signal
-  handler: Ctrl-C in a terminal stops its scripts as well, and the next run takes over the lock of
-  a run that was killed. A TERM sent to `nuc gate` alone, as by `kill <pid>` or `timeout
-  --foreground`, ends it alone; a script it left running dies of SIGPIPE at its next write, and a
-  silent one runs on. It is the one command of `nuc` that executes a script of the repository or a
-  declared check, and only on the call of a user, a shim, or a CI job under the conditions above.
+  It runs as many checks at once as the machine has processors, or as `NUC_GATE_JOBS=<n>` says, 1
+  one after another, and shows them in the order of the list, each as soon as it and every check
+  before it have ended; the slowest and the summary follow the last. One run holds a lock,
+  `nuc-gate.lock` in the common git directory, and a second waits for it and says so; a lock whose
+  run ended is taken over, and a run beneath the holder, which inherits `NUC_GATE_LOCK_HOLDER`,
+  takes none. `NUC_GATE_LOCK=<dir>` names another place, the user's own choice, where `nuc gate`
+  then writes. It reads none of the runner's `CHECK_ALL_` variables, and a run of
+  `scripts/check-all.sh`, which holds a lock of its own, and one of `nuc gate` do not wait for each
+  other. It installs no signal handler: Ctrl-C in a terminal stops its scripts as well, and the next
+  run takes over the lock of a run that was killed. A TERM sent to `nuc gate` alone, as by `kill
+  <pid>` or `timeout --foreground`, ends it alone; a script it left running dies of SIGPIPE at its
+  next write, and a silent one runs on. It is the one command of `nuc` that executes a script of the
+  repository or a declared check, and only on the call of a user, a shim, or a CI job under the
+  conditions above.
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
@@ -364,8 +383,8 @@ run.
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
   `claim` exits 2 where its script exits 1
-  ([API-command-line-and-exits](docs/adr/API-command-line-and-exits.md)). A repository keeps
-  the bash scripts where `nuc branch` refuses
+  ([API-command-line-and-check-keys](docs/adr/API-command-line-and-check-keys.md)). A repository
+  keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-own-driver](docs/adr/SEC-branch-merges-through-own-driver.md)):
   - a remote whose URL is of a scheme other than `https`, `ssh`, and `file` (`transport`);
@@ -396,7 +415,11 @@ run.
   the release line, and writes nothing else: no index, no ref, no commit. Each change it cannot
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
-  lacks, and the notes of the releases a take-up skips. Settle each, read the notes of the release
+  lacks, and the notes of the releases a take-up skips. Across the cut to a release without the
+  runner, it moves the project's own `run` lines into `nuc.toml` as `[[check]]` tables, and stands
+  each line it cannot move there as a comment under a note wrapped at 100 columns. It raises the
+  `minimum` of `nuc.toml` to the oldest `nuc` that reads what it wrote, and names the raise on the
+  standard error; it never lowers it. Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
   `[upgrade/run:<reason>]`.
@@ -442,6 +465,11 @@ A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
 to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.
+`comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
+`docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
+family of `.sh`, `.yml`, `.toml`, and their kin. It is off until `nuc.toml` names it, and the list
+of v0.15.0 runs it under `Comment line width`, skipped while it is off
+([API-rule-comments-width](docs/adr/API-rule-comments-width.md)).
 
 ### Git hooks
 

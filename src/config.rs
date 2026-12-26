@@ -1,11 +1,13 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
-//! (API-command-line-and-exits, SEC-gate-judges-in-ci).
+//! (API-command-line-and-check-keys, SEC-gate-executes-declared-checks).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
 //! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
-//! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings.
+//! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings, and
+//! optionally `files`, an array of git pathspecs, and `sensor` and `alone`, each `true` or
+//! `false` (API-command-line-and-check-keys §9).
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
 use std::fmt;
@@ -55,18 +57,33 @@ pub struct Config {
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
 /// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
-/// (API-command-line-and-exits).
+/// (API-command-line-and-check-keys).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
+/// The first release of `nuc` that reads `not_gates`: an older one refuses the key as unknown
+/// (API-toml-names-no-gate-workflows).
+pub const NOT_GATES_SINCE: Version = Version(0, 13, 0);
+
+/// The first release of `nuc` that reads the optional keys of a `[[check]]` table: a file whose
+/// table holds one names it in `minimum` at least (API-command-line-and-check-keys §9).
+pub const KEYS_SINCE: Version = Version(0, 14, 0);
+
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
-/// names them, and the line of its `[[check]]`. `nuc` refused every program and argument
-/// SEC-gate-judges-in-ci §3 and §8 refuse before it returns one.
+/// names them, the pathspecs of its `files`, none without the key, whether it is a sensor or runs
+/// alone, each false without its key, and the line of its
+/// `[[check]]`. `nuc` refused every program and argument SEC-gate-executes-declared-checks §3 and
+/// §8 refuse before it returns one; a pathspec is no argument, and §9 leaves it as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     pub line: usize,
     pub label: String,
     pub program: String,
     pub args: Vec<String>,
+    pub files: Vec<String>,
+    /// Whether `nuc gate` shows the check as a sensor; its exit decides all the same.
+    pub sensor: bool,
+    /// Whether `nuc gate` runs the check alone, after every other check has ended.
+    pub alone: bool,
 }
 
 impl Declared {
@@ -78,7 +95,7 @@ impl Declared {
 
 /// Whether the character stands in a word no POSIX shell reads specially: an ASCII letter or
 /// digit, or one of `._-/=:,+@%`. A declared argument holds these alone, and so does a word of a
-/// `run` that matches it (SEC-gate-judges-in-ci §8).
+/// `run` that matches it (SEC-gate-executes-declared-checks §8).
 pub fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "._-/=:,+@%".contains(c)
 }
@@ -107,7 +124,7 @@ pub enum Refusal {
     /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
     /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
     /// that names a path makes the file wrong. Its reason is the unreadable file's
-    /// (API-command-line-and-exits).
+    /// (API-command-line-and-check-keys).
     Check(usize, String, bool),
 }
 
@@ -207,7 +224,7 @@ impl Named for HookRule {
 /// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
 /// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
 /// key this `nuc` does not know, refuses it as too old rather than as unreadable
-/// (API-command-line-and-exits).
+/// (API-command-line-and-check-keys).
 pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });
@@ -257,8 +274,15 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
         minimum.ok_or(Refusal::Unreadable(end, "no 'minimum' version"))?;
     let rules = rules.ok_or(Refusal::Unreadable(end, "no 'rules' list"))?;
     let mut checks: Vec<Declared> = Vec::new();
+    let mut keyed: Option<(usize, String, &str)> = None;
     for table in tables {
+        let key = table.optional_key();
         let check = declared(table, windows)?;
+        if let Some(key) = key
+            && keyed.is_none()
+        {
+            keyed = Some((check.line, check.label.clone(), key));
+        }
         if let Some(first) = checks.iter().find(|other| other.label == check.label) {
             return Err(Refusal::Check(
                 check.line,
@@ -271,6 +295,18 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
             ));
         }
         checks.push(check);
+    }
+    if let Some((line, label, key)) = keyed
+        && minimum < KEYS_SINCE
+    {
+        return Err(Refusal::Check(
+            line,
+            format!(
+                "the check '{label}' holds '{key}', which needs 'minimum' at {KEYS_SINCE} at \
+                 least, the first nuc that reads it, and 'minimum' is {minimum_text}"
+            ),
+            false,
+        ));
     }
     if let Some(first) = checks.first()
         && minimum < TABLES_SINCE
@@ -300,7 +336,8 @@ const NO_KEY: &str = "a line is neither a comment, 'key = value', nor '[[check]]
 const UNKNOWN_HEADER: &str = "a table other than [[check]]";
 
 /// The refusal of a key a table does not know, which a newer `nuc` may.
-const UNKNOWN_KEY: &str = "a key other than 'label' and 'run' in a [[check]] table";
+const UNKNOWN_KEY: &str =
+    "a key other than 'label', 'run', 'files', 'sensor', and 'alone' in a [[check]] table";
 
 /// The keys at the top of the file, each as read so far.
 struct Keys<'k> {
@@ -341,7 +378,14 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
                 "run" if table.run.is_none() => {
                     table.run = Some(parse_array(n, value, "run", &mut lines)?);
                 }
-                "label" | "run" => return Err(Refusal::Unreadable(n, "a key is set twice")),
+                "files" if table.files.is_none() => {
+                    table.files = Some(parse_array(n, value, "files", &mut lines));
+                }
+                "sensor" if table.sensor.is_none() => table.sensor = Some((n, flag(value))),
+                "alone" if table.alone.is_none() => table.alone = Some((n, flag(value))),
+                "label" | "run" | "files" | "sensor" | "alone" => {
+                    return Err(Refusal::Unreadable(n, "a key is set twice"));
+                }
                 "minimum" | "rules" | "not_gates" => {
                     return Err(Refusal::Unreadable(
                         n,
@@ -375,16 +419,43 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
     Ok(())
 }
 
-/// A `[[check]]` table as read: its line and the keys it set.
+/// A `[[check]]` table as read: its line and the keys it set. A `files` that cannot be read is
+/// kept with why, so that its refusal names the label, which may stand after it.
 #[derive(Default)]
 struct Table {
     line: usize,
     label: Option<String>,
     run: Option<Vec<String>>,
+    files: Option<Result<Vec<String>, Refusal>>,
+    sensor: Option<(usize, Option<bool>)>,
+    alone: Option<(usize, Option<bool>)>,
+}
+
+impl Table {
+    /// The first optional key the table holds, in the order of clause 9, none for a table of
+    /// `label` and `run` alone.
+    fn optional_key(&self) -> Option<&'static str> {
+        [
+            ("files", self.files.is_some()),
+            ("sensor", self.sensor.is_some()),
+            ("alone", self.alone.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(key, held)| held.then_some(key))
+    }
+}
+
+/// The value `true` or `false`, none for any other.
+fn flag(value: &str) -> Option<bool> {
+    match value {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
 }
 
 /// The check a table declares, or why no `nuc` runs it: a key missing, an empty `run`, or a
-/// program or an argument SEC-gate-judges-in-ci refuses, the program judged as on
+/// program or an argument SEC-gate-executes-declared-checks refuses, the program judged as on
 /// Windows where `windows` says so.
 fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
     let n = table.line;
@@ -406,11 +477,47 @@ fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
             return Err(refused(format!("passes the argument '{arg}', {why}")));
         }
     }
+    let files = match table.files {
+        None => Vec::new(),
+        Some(Ok(files)) if files.is_empty() => {
+            return Err(refused(
+                "has an empty 'files', which names no pathspec; leave the key out for none"
+                    .to_owned(),
+            ));
+        }
+        Some(Ok(files)) => files,
+        Some(Err(Refusal::Unreadable(line, why))) => {
+            return Err(Refusal::Check(
+                line,
+                format!("the check '{label}': {why}"),
+                false,
+            ));
+        }
+        Some(Err(refusal)) => return Err(refusal),
+    };
+    let mut flags = [false; 2];
+    for (at, key, read) in [(0, "sensor", table.sensor), (1, "alone", table.alone)] {
+        match read {
+            None => {}
+            Some((_, Some(value))) => flags[at] = value,
+            Some((line, None)) => {
+                return Err(Refusal::Check(
+                    line,
+                    format!("the check '{label}': '{key}' is not true or false"),
+                    false,
+                ));
+            }
+        }
+    }
+    let [sensor, alone] = flags;
     Ok(Declared {
         line: n,
         label,
         program: program.clone(),
         args: args.to_vec(),
+        files,
+        sensor,
+        alone,
     })
 }
 
@@ -418,7 +525,7 @@ fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
 /// so: one that names a path, by a slash, a backslash, or a drive's `:` as in `C:tool.exe`; one
 /// with `=`, which a shell reads as an assignment in a step's `run`; one with a character outside
 /// the plain set; or, on Windows, one with another ending than `.exe`
-/// (SEC-gate-judges-in-ci §3, §8). The same file reads alike on every platform but for
+/// (SEC-gate-executes-declared-checks §3, §8). The same file reads alike on every platform but for
 /// the ending.
 pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
     if program.contains(['/', '\\', ':']) {
@@ -448,7 +555,7 @@ pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
 
 /// Why a word of a declared check is refused: it is empty, or it holds a character outside the
 /// plain set of [`is_plain`], named: among them each a POSIX shell reads specially, a space, a
-/// tab, and one that is no ASCII (SEC-gate-judges-in-ci §8).
+/// tab, and one that is no ASCII (SEC-gate-executes-declared-checks §8).
 fn word_refusal(word: &str) -> Option<String> {
     if word.is_empty() {
         return Some("which is empty".to_owned());
@@ -522,6 +629,12 @@ fn parse_array<'a>(
             "'run' is not closed by ']'",
             "text after the closing ']' of 'run'",
             "an entry of 'run' is not a string",
+        ),
+        "files" => (
+            "'files' is not an array",
+            "'files' is not closed by ']'",
+            "text after the closing ']' of 'files'",
+            "an entry of 'files' is not a string",
         ),
         "not_gates" => (
             "'not_gates' is not an array",
@@ -732,12 +845,18 @@ mod tests {
                     label: "Rust formatting".to_owned(),
                     program: "cargo".to_owned(),
                     args: vec!["fmt".into(), "--all".into(), "--check".into()],
+                    files: Vec::new(),
+                    sensor: false,
+                    alone: false,
                 },
                 Declared {
                     line: 7,
                     label: "Tests".to_owned(),
                     program: "cargo".to_owned(),
                     args: vec!["test".into()],
+                    files: Vec::new(),
+                    sensor: false,
+                    alone: false,
                 },
             ]
         );
@@ -861,6 +980,131 @@ mod tests {
                     assert!(shown.ends_with("[config/toml:unreadable]"), "{shown}");
                 }
                 other => panic!("{tail:?} read as {other:?}"),
+            }
+        }
+    }
+
+    /// `files` is an array of pathspecs that may span lines, its magic and its globs left as
+    /// written; absent, it reads as none. Another type, an entry that is no string, an empty array,
+    /// the key twice, and a `minimum` before the first nuc that reads it are refused as unreadable,
+    /// naming the label where the table has one, though it stands after the key.
+    /// Verifies: API-command-line-and-check-keys
+    #[test]
+    fn files_reads_the_pathspecs_as_written_and_is_refused_naming_the_check() {
+        let text = tables(
+            "0.14.0",
+            "[[check]]\nfiles = [\n  \"*.sh\", # every script\n  \":!tests/\",\n]\nlabel = \"Lint\"\n\
+             run = [\"shellcheck\", \"--\"]\n[[check]]\nlabel = \"Plain\"\nrun = [\"tool\"]\n",
+        );
+        let config = parse(&text, false).expect("read");
+        assert_eq!(config.checks[0].files, ["*.sh", ":!tests/"]);
+        assert_eq!(config.checks[0].args, ["--"]);
+        assert_eq!(config.checks[1].files, Vec::<String>::new());
+        let check = |files: &str| format!("[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n{files}\n");
+        for (minimum, tail, line, cause) in [
+            (
+                "0.14.0",
+                check("files = \"*.sh\""),
+                6,
+                "the check 'L': 'files' is not an array",
+            ),
+            (
+                "0.14.0",
+                check("files = []"),
+                3,
+                "the check 'L' has an empty 'files'",
+            ),
+            (
+                "0.14.0",
+                check("files = [\"a\", 1]"),
+                6,
+                "the check 'L': an entry of 'files' is not a string",
+            ),
+            (
+                "0.14.0",
+                "[[check]]\nfiles = \"*.sh\"\nlabel = \"Late\"\nrun = [\"x\"]\n".to_owned(),
+                4,
+                "the check 'Late': 'files' is not an array",
+            ),
+            (
+                "0.14.0",
+                check("files = [\"a\"]\nfiles = [\"b\"]"),
+                7,
+                "a key is set twice",
+            ),
+            (
+                "0.13.0",
+                check("files = [\"a\"]"),
+                3,
+                "the check 'L' holds 'files', which needs 'minimum' at 0.14.0 at least",
+            ),
+        ] {
+            match parse(&tables(minimum, &tail), false) {
+                Err(refusal @ Refusal::Check(n, _, false)) => {
+                    let shown = refusal.to_string();
+                    assert_eq!(n, line, "{shown}");
+                    assert!(shown.contains(cause), "{shown}");
+                    assert!(shown.ends_with("[config/toml:unreadable]"), "{shown}");
+                }
+                other => panic!("{tail:?} read as {other:?}"),
+            }
+        }
+    }
+
+    /// `sensor` and `alone` read `true` or `false`, each `false` without its key; any other
+    /// value, the key twice, and a `minimum` before the first nuc that reads them are refused as
+    /// unreadable, naming the check and the key.
+    /// Verifies: API-command-line-and-check-keys
+    #[test]
+    fn sensor_and_alone_read_true_or_false_and_any_other_value_is_refused() {
+        let check = |keys: &str| format!("[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n{keys}\n");
+        let read = |keys: &str| {
+            let config = parse(&tables("0.14.0", &check(keys)), false).expect("read");
+            (config.checks[0].sensor, config.checks[0].alone)
+        };
+        assert_eq!(read(""), (false, false));
+        assert_eq!(read("sensor = true"), (true, false));
+        assert_eq!(read("alone = true # last\nsensor = false"), (false, true));
+        for (minimum, keys, line, cause) in [
+            (
+                "0.14.0",
+                "alone = \"yes\"",
+                6,
+                "the check 'L': 'alone' is not true or false",
+            ),
+            (
+                "0.14.0",
+                "sensor = 1",
+                6,
+                "the check 'L': 'sensor' is not true or false",
+            ),
+            (
+                "0.14.0",
+                "sensor = True",
+                6,
+                "'sensor' is not true or false",
+            ),
+            (
+                "0.14.0",
+                "alone = true\nalone = false",
+                7,
+                "a key is set twice",
+            ),
+            (
+                "0.13.0",
+                "sensor = false",
+                3,
+                "the check 'L' holds 'sensor', which needs 'minimum' at 0.14.0 at least",
+            ),
+        ] {
+            match parse(&tables(minimum, &check(keys)), false) {
+                Err(refusal @ Refusal::Check(n, _, false)) => {
+                    let shown = refusal.to_string();
+                    assert_eq!(n, line, "{shown}");
+                    assert!(shown.contains(cause), "{shown}");
+                    assert!(shown.ends_with("[config/toml:unreadable]"), "{shown}");
+                }
+                other => panic!("{keys:?} read as {other:?}"),
             }
         }
     }
