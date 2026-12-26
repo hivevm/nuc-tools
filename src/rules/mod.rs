@@ -71,9 +71,10 @@ pub struct Inputs {
     /// The template release the tree carries, for a rule whose bash check changed between
     /// releases; none for `unreleased`, which is checked as the newest release this `nuc` knows.
     pub release: Option<Version>,
-    /// Whether the tree has no `scripts/check-all.sh` as a file, as `-f` finds it. The shell always
-    /// gives it.
-    pub without_runner: bool,
+    /// The release of the list `nuc` carries that the tree is held to, as `gate::lists::held_to`
+    /// reads the README and whether `scripts/check-all.sh` is a file, as `-f` finds it; none where
+    /// the tree is read as its bash reads it. The shell always gives it.
+    pub held: Option<Version>,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,
     /// The checks, their tables, and their self-tests, as `docs/check-tables` reads them.
@@ -134,16 +135,23 @@ impl Inputs {
     }
 
     /// Whether a rule that read the runner or the scripts reads what takes their place: on a tree
-    /// without the runner that names a release read as one whose list `nuc` carries
-    /// (API-rules-read-list-without-scripts §1). A tree with the runner is read as its bash reads
-    /// it, and so is a tree of `unreleased`, which names no release: the tables' copies of the last
-    /// runner check such trees.
+    /// held to a list `nuc` carries (API-rules-read-list-without-scripts §1), `unreleased` without
+    /// the runner among them, as `nuc gate` runs it. A tree with the runner is read as its bash
+    /// reads it.
     pub fn held_to_list(&self) -> bool {
-        self.without_runner
-            && self
-                .release
-                .is_some_and(|carried| carried >= WITHOUT_SCRIPTS)
+        self.held.is_some()
     }
+}
+
+/// The list a tree of `release`, `unreleased` for none, is held to, `runner` where the runner lies
+/// in it: the state a test of a rule gives its tree, read as the shell reads it.
+#[cfg(test)]
+pub(crate) fn held_of(release: Option<Version>, runner: bool) -> Option<Version> {
+    let placed = release.map_or(
+        crate::placement::Placed::Unreleased,
+        crate::placement::Placed::At,
+    );
+    crate::gate::lists::held_to(&placed, runner).map(|list| list.release)
 }
 
 /// v0.14.4: `docs/adr-refs` fails a sentence of a proposed ADR that cites another and holds the
@@ -163,8 +171,8 @@ pub const GATE_CI_STEP: Version = Version(0, 14, 5);
 pub const GATE_STEP_KEYS: Version = Version(0, 15, 0);
 
 /// v0.15.0, the first release that ships no `scripts/` and whose list `nuc` carries: a rule that
-/// read the runner reads that list on a tree without it (API-rules-read-list-without-scripts). A
-/// test holds it to the first release of `gate::lists::LISTS`.
+/// read the runner reads that list on a tree without it (API-rules-read-list-without-scripts).
+/// Which list a tree is held to, `gate::lists::held_to` decides; the tests set this release.
 pub const WITHOUT_SCRIPTS: Version = GATE_STEP_KEYS;
 
 /// The template releases at which a ported bash check changed, the earliest first: a rule checks

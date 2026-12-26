@@ -38,7 +38,7 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 
 fn check(inputs: &Inputs) -> Outcome {
     let budget = &inputs.budget;
-    let at = budget.path();
+    let at = crate::budget::path(inputs.held_to_list());
     let Some(list) = &budget.list else {
         return vec![finding(
             "absent",
@@ -118,7 +118,6 @@ mod tests {
                 .iter()
                 .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
                 .collect(),
-            moved: false,
         }
     }
 
@@ -195,17 +194,23 @@ mod tests {
     /// Verifies: API-rules-read-list-without-scripts
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
-        let mut tree = budget(None, &[("AGENTS.md", "a")]);
-        tree.moved = true;
+        let tree = budget(None, &[("AGENTS.md", "a")]);
+        let held = |tree| Inputs {
+            held: Some(crate::rules::WITHOUT_SCRIPTS),
+            ..inputs(tree, false)
+        };
         assert_eq!(
-            keys(&inputs(tree.clone(), false)),
+            keys(&held(tree.clone())),
             [format!(
                 "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
             )]
         );
-        tree.list = Some(b"3\n".to_vec());
+        let tree = Budget {
+            list: Some(b"3\n".to_vec()),
+            ..tree
+        };
         assert_eq!(
-            keys(&inputs(tree, false)),
+            keys(&held(tree)),
             ["docs/budget.txt:1 malformed '3' is no line '<count> <item>'"]
         );
     }
@@ -225,7 +230,7 @@ mod tests {
             ],
         );
         let mut held = inputs(tree, true);
-        held.budget.moved = true;
+        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(

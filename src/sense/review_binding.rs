@@ -160,7 +160,8 @@ const BUDGET: &str = crate::budget::LIST;
 const MOVED_BUDGET: &str = crate::budget::MOVED_LIST;
 
 /// The list of the budget the commit changes alone beside the record: `scripts/budget.txt`, or
-/// `docs/budget.txt` where the commit has no `scripts/check-all.sh`; none otherwise.
+/// `docs/budget.txt` where the commit's tree is held to a list `nuc` carries, as its README and
+/// its `scripts/check-all.sh` place it; none otherwise.
 fn budget_of(
     repo: &mut dyn Repo,
     commit: &str,
@@ -168,14 +169,22 @@ fn budget_of(
 ) -> Result<Option<&'static str>, Refusal> {
     Ok(match others {
         [one] if one == BUDGET.as_bytes() => Some(BUDGET),
-        [one]
-            if one == MOVED_BUDGET.as_bytes()
-                && !repo.exists(&format!("{commit}:{}", crate::runner::RUNNER))? =>
-        {
-            Some(MOVED_BUDGET)
-        }
+        [one] if one == MOVED_BUDGET.as_bytes() && held(repo, commit)? => Some(MOVED_BUDGET),
         _ => None,
     })
+}
+
+/// Whether the tree of the commit is held to a list `nuc` carries, read as the rules read a tree:
+/// by the release line of its README and whether it has `scripts/check-all.sh`.
+fn held(repo: &mut dyn Repo, commit: &str) -> Result<bool, Refusal> {
+    let readme = repo.file(commit, "README.md")?;
+    let placed = match readme.as_deref().map(std::str::from_utf8) {
+        None => crate::placement::of(None),
+        Some(Ok(text)) => crate::placement::of(Some(text)),
+        Some(Err(_)) => crate::placement::Placed::Unreadable,
+    };
+    let runner = repo.exists(&format!("{commit}:{}", crate::runner::RUNNER))?;
+    Ok(crate::gate::lists::held_to(&placed, runner).is_some())
 }
 
 /// Whether the commit is the template repository's correction of the ADRs `texts`, as

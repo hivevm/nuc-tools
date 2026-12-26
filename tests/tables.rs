@@ -34,10 +34,12 @@
 //! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
 //! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
 //! stands as decided by the ADR on those refusals.
-//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
-//! and a `nuc.toml` that turns on `budget/list` and `budget/size`, and staged nowhere, since the
-//! bash's tree is not under git; its passing cases stand in the list as the Dev Container table's
-//! do.
+//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README,
+//! a `nuc.toml` that turns on `budget/list` and `budget/size`, and an empty stand-in runner, which
+//! the header does not name: the bash reads `scripts/budget.txt` on any tree, while a tree of
+//! `unreleased` without the runner is held to the newest list, whose budget lies at
+//! `docs/budget.txt`. It is staged nowhere, since the bash's tree is not under git; its passing
+//! cases stand in the list as the Dev Container table's do.
 //! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
 //! README, which replaces the README a step writes, and a `nuc.toml` that turns on
 //! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
@@ -1433,10 +1435,14 @@ fn budget_step(fixture: &Fixture, step: &str) {
     }
 }
 
-/// The case of the budget table: an empty `scripts/budget.txt`, its steps, and `nuc check` with
-/// the two rules of the budget check. The template's tree is not under git, so nothing is staged.
+/// The case of the budget table: an empty `scripts/budget.txt`, a stand-in runner, its steps, and
+/// `nuc check` with the two rules of the budget check. The header names no runner: the bash reads
+/// `scripts/budget.txt` on any tree, while one of `unreleased` without the runner is held to the
+/// newest list, whose budget lies at `docs/budget.txt`. The template's tree is not under git, so
+/// nothing is staged.
 fn budget_case(fixture: &Fixture, case: &Case) -> Run {
     fixture.write("scripts/budget.txt", "");
+    fixture.write("scripts/check-all.sh", "");
     for step in &case.steps {
         budget_step(fixture, step);
     }

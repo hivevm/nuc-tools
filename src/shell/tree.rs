@@ -1251,7 +1251,7 @@ impl Tree {
     }
 
     /// What the template's `scripts/check-budget.sh` reads: the list `scripts/budget.txt`, or
-    /// `docs/budget.txt` where `moved` holds the tree to the list `nuc` carries, where it is a
+    /// `docs/budget.txt` where the tree is `held` to the list `nuc` carries, where it is a
     /// file, as `-f` finds it, and the items of the rule text the tree has, as its tests and globs
     /// find them, a link followed: `AGENTS.md` where it is a file, each directory of
     /// `.agents/skills/` whose name starts with no `.`, named as `$(basename "$d")` names it, its
@@ -1266,9 +1266,9 @@ impl Tree {
     pub(super) fn read_budget(
         &self,
         template: bool,
-        moved: bool,
+        held: bool,
     ) -> Result<crate::budget::Budget, String> {
-        use crate::budget::{Budget, LIST, MOVED_LIST, listed};
+        use crate::budget::{Budget, listed};
         let mut have = Vec::new();
         if self.is_file_inside(&self.path("AGENTS.md"))? {
             have.push("AGENTS.md".to_owned());
@@ -1289,7 +1289,7 @@ impl Tree {
                 have.push(file);
             }
         }
-        let list_path = self.path(if moved { MOVED_LIST } else { LIST });
+        let list_path = self.path(crate::budget::path(held));
         let list = if self.is_file_inside(&list_path)? {
             self.read_record_file(&list_path)?
         } else {
@@ -1298,7 +1298,6 @@ impl Tree {
         let named = list.as_deref().map(listed).unwrap_or_default();
         let mut budget = Budget {
             list,
-            moved,
             ..Budget::default()
         };
         for item in have {

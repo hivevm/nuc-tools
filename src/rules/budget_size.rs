@@ -42,7 +42,7 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(list) = &budget.list else {
         return Outcome::default();
     };
-    let at = budget.path();
+    let at = crate::budget::path(inputs.held_to_list());
     // A project held to the list counts only the base, the template's in every project
     // (API-rules-read-list-without-scripts).
     let base_only = inputs.held_to_list() && !inputs.setup_file;
@@ -111,7 +111,6 @@ mod tests {
                     .iter()
                     .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
                     .collect(),
-                moved: false,
             },
             ..Inputs::default()
         }
@@ -192,15 +191,14 @@ mod tests {
 1 .agents/skills/a/
 ";
         let mut held = inputs(list, &items);
-        held.release = Some(crate::rules::WITHOUT_SCRIPTS);
-        held.without_runner = true;
+        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
         let found = keys(&held);
         assert_eq!(found.len(), 1);
         assert!(found[0].starts_with("AGENTS.md under"), "{found:?}");
         held.setup_file = true;
         assert_eq!(keys(&held).len(), 2);
         held.setup_file = false;
-        held.release = Some(crate::rules::EARLIEST);
+        held.held = None;
         assert_eq!(keys(&held).len(), 2);
     }
 
@@ -210,7 +208,7 @@ mod tests {
     #[test]
     fn a_moved_list_is_named_by_its_path() {
         let mut inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
-        inputs.budget.moved = true;
+        inputs.held = Some(crate::rules::WITHOUT_SCRIPTS);
         assert_eq!(
             keys(&inputs),
             [
@@ -231,8 +229,7 @@ mod tests {
             (".agents/skills/own/", "the project's own"),
         ];
         let mut held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
-        held.release = Some(crate::rules::WITHOUT_SCRIPTS);
-        held.without_runner = true;
+        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
         held.setup_file = true;
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");

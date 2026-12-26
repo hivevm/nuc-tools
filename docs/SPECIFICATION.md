@@ -41,10 +41,11 @@ calls it lists, and the checks behave the same on Linux, macOS, and Windows with
 ## Strategy
 
 Port the bash scripts one by one, each proved by a parity harness against the bash of the
-matching template release, on the template and on derived repositories; the bash
-scripts stay in the template until `nuc` reaches parity with them, but for the shell lint, which
-leaves with them and which a project declares itself; the hooks switch check by check, through
-`nuc gate`, as each reaches parity.
+matching template release, on the template and on derived repositories. The bash scripts stayed
+in the template up to v0.15.0, which ships the list `nuc` carries in their place. A script `nuc`
+does not port leaves with them, the shell lint among them; a project that wants one keeps its copy
+or declares the check in `nuc.toml`. The hooks switch check by check, through `nuc gate`, as each
+reaches parity.
 
 ## Goals / Success Criteria
 
@@ -95,10 +96,11 @@ Only a normalization renumbers them
     it runs in, and stops with exit 2 where it cannot decide.
 11. **G-11** — When a user, a shim, or a CI job runs `nuc gate`, it runs the list of the runner the
     tree carries, and passes or fails on it as that runner does on the same tree, a self-test it
-    leaves to CI aside; where the template release the tree carries ships no runner, it runs the
-    list `nuc` carries for that release; it runs the checks `nuc.toml` declares too, and fails where
-    one of them fails or where no step of the workflow runs it; and it stops with exit 2 where it
-    cannot decide.
+    leaves to CI aside; where the tree carries no runner and its template release ships none, it
+    runs the list `nuc` carries for the release the tree is read as, the latest at or before its
+    own, and for `unreleased` the newest; it runs the checks `nuc.toml` declares too, and fails
+    where one of them fails or where no step of the workflow runs it; and it stops with exit 2
+    where it cannot decide.
 
 ## Quality Goals
 

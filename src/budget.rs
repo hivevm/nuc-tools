@@ -24,8 +24,6 @@ pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 pub struct Budget {
     /// The bytes of the list where it is a file, as `-f` finds it.
     pub list: Option<Vec<u8>>,
-    /// Whether the list is read at [`MOVED_LIST`] in place of [`LIST`].
-    pub moved: bool,
     /// Each item of the rule text the tree has, by its path as a line names it: `AGENTS.md` where
     /// it is a file, `.agents/skills/<name>/` for each directory there whose name starts with no
     /// `.`, and `docs/adr/NUC-<slug>.md` for each file there; with the bytes the bash hands
@@ -33,11 +31,10 @@ pub struct Budget {
     pub items: BTreeMap<String, Option<Vec<u8>>>,
 }
 
-impl Budget {
-    /// The path of the list the tree is held to.
-    pub fn path(&self) -> &'static str {
-        if self.moved { MOVED_LIST } else { LIST }
-    }
+/// The path of the list: [`MOVED_LIST`] on a tree `held` to the list `nuc` carries, [`LIST`]
+/// otherwise.
+pub fn path(held: bool) -> &'static str {
+    if held { MOVED_LIST } else { LIST }
 }
 
 /// A line of the list that is no comment and not blank, by its number from 1.

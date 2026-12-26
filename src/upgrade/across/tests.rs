@@ -206,3 +206,14 @@ fn a_line_that_would_break_nuc_toml_is_listed_alone() {
         "{text}"
     );
 }
+
+/// The labels of the list a take-up moves into are those of the list `nuc gate` runs on the new
+/// release: a release past the one of a list is read as it.
+/// Verifies: API-rules-read-list-without-scripts
+#[test]
+fn a_release_past_a_list_takes_the_labels_of_the_list_it_is_read_as() {
+    let carried = list_labels(Version(0, 15, 0));
+    assert!(!carried.is_empty());
+    assert_eq!(list_labels(Version(0, 15, 1)), carried);
+    assert!(list_labels(Version(0, 14, 5)).is_empty());
+}

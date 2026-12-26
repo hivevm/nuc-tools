@@ -2762,6 +2762,66 @@ fn an_unplaced_tree_under_the_release_rule_gets_the_check_list_findings() {
     }
 }
 
+/// The workflows and the guide of a tree without the runner whose one job runs `nuc gate --ci`.
+fn gate_job(fixture: &Fixture) {
+    fixture.write(
+        ".github/workflows/checks.yml",
+        "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n",
+    );
+    fixture.write(
+        "CONTRIBUTING.md",
+        "# C\n\n<!-- required-checks begin -->\n`docs`\n<!-- required-checks end -->\n",
+    );
+}
+
+/// A tree of `unreleased` without the runner is held to the newest list `nuc` carries, as
+/// `nuc gate` runs it: the check lists report no runner `absent`, and a gate job that runs
+/// `nuc gate --ci` passes. With a runner, the runner is read again.
+/// Verifies: API-rules-read-list-without-scripts, API-gate-runs-runner-lists
+#[test]
+fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() {
+    let fixture = Fixture::project(
+        "lists-unreleased-held",
+        "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\", \"github/check-lists\"]\n",
+        "# Fixture\n\n- **Template release:** unreleased\n",
+    );
+    gate_job(&fixture);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    fixture.write("scripts/check-all.sh", "# runs nothing\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("[docs/check-lists:runless]"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+/// On a README without a release line and without the runner, `github/check-lists`, which reads
+/// the release, reports only what it reports on every release, each read as a tree of that
+/// release would be held: v0.15.0 holds it to its list, so no runner is `absent`.
+/// Verifies: API-releases-nuc-knows, API-rules-read-list-without-scripts
+#[test]
+fn an_unplaced_tree_without_the_runner_reports_no_runner_absent_on_every_release() {
+    let fixture = Fixture::project(
+        "lists-unplaced-held",
+        "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"github/check-lists\"]\n",
+        "# Fixture\n",
+    );
+    gate_job(&fixture);
+    let output = fixture.nuc(&["check"]);
+    let found = stdout(&output);
+    assert!(found.contains("[docs/template-release:line]"), "{found}");
+    assert!(!found.contains("github/check-lists"), "{found}");
+}
+
 /// Verifies: Q-12
 #[test]
 fn a_layout_pattern_outside_the_repository_or_with_a_class_is_not_decided() {
