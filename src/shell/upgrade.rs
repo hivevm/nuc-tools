@@ -67,7 +67,13 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     upgrade::refuse_paths(&plan, &head).map_err(|r| r.to_string())?;
     let work = work_tree(&root, &plan)?;
     upgrade::settle(&mut plan, &head, &work).map_err(|r| r.to_string())?;
-    let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, &now, new)?;
+    let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, [&was, &now], new)?;
+    let pin = |tree: &Tree| {
+        pin_list(tree)
+            .and_then(|entry| blobs.get(&entry.object))
+            .map(Vec::as_slice)
+    };
+    upgrade::pinned_hooks_judged(&mut plan, [pin(&was), pin(&now)]);
     judgments.extend(upgrade::skipped(old, new));
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
@@ -298,18 +304,29 @@ fn found(root: &Path, path: &str) -> Found {
     }
 }
 
-/// The blobs the plan writes and the files outside the base as the plan leaves it, read in one
-/// batch before the first write, and each line of those files that cites a `NUC-` ADR the new
-/// release, `now` at `new`, lacks.
+/// The entry of the hooks' blob list in the tree, where it is a regular file.
+fn pin_list(tree: &Tree) -> Option<&Entry> {
+    tree.get(crate::pin::LIST)
+        .filter(|entry| entry.kind.regular())
+}
+
+/// The blobs the plan writes, the files outside the base as the plan leaves it, and the hooks'
+/// blob list of each release, `[was, now]`, read in one batch before the first write, and each line
+/// of those files that cites a `NUC-` ADR the new release, `now` at `new`, lacks.
 fn read_and_cite(
     root: &Path,
     plan: &Plan,
     head: &Tree,
-    now: &Tree,
+    [was, now]: [&Tree; 2],
     new: config::Version,
 ) -> Result<(Blobs, Vec<Finding>), String> {
     let kept = upgrade::kept_files(plan, head);
     let mut objects: BTreeSet<&str> = kept.values().map(String::as_str).collect();
+    objects.extend(
+        [was, now]
+            .into_iter()
+            .filter_map(|tree| Some(pin_list(tree)?.object.as_str())),
+    );
     objects.extend(plan.changes.values().filter_map(|change| match change {
         Change::Write(entry) => Some(entry.object.as_str()),
         Change::Delete => None,
