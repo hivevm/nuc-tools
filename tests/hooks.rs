@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-check-keys API-hook-checks-without-runner
+//! Verifies: API-command-line-and-check-keys API-shims-cite-adr-in-force
 //! Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -979,7 +979,7 @@ fn says(output: &Output, hook: &str, kind: &str, key: &str) {
 
 /// Without `nuc` each hook passes what leaves `main` alone and runs no check: with one warning in
 /// its key, and `reference-transaction` without a word.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[test]
 fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     for (hook, key) in [
@@ -1001,7 +1001,7 @@ fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     }
 }
 
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[test]
 fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_passes() {
     let fixture = shimmed_only("hooks-absent-main-commit", "pre-commit");
@@ -1046,7 +1046,7 @@ fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_pass
 
 /// Without `nuc` the local `main` moves to a commit `origin/main` lacks, without a word. The same
 /// move with `nuc` is refused first, which shows that git runs the shim.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[test]
 fn every_update_of_a_ref_passes_without_nuc() {
     let fixture = shimmed_only("hooks-absent-main-moves", "reference-transaction");
@@ -1070,7 +1070,7 @@ fn every_update_of_a_ref_passes_without_nuc() {
 }
 
 /// A last line without a newline, as another caller than git may hand the shim, counts too.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[cfg(unix)]
 #[test]
 fn a_push_line_without_a_newline_is_read_without_nuc() {
@@ -1111,7 +1111,7 @@ fn a_push_line_without_a_newline_is_read_without_nuc() {
 /// Without `nuc` a push is refused by its remote ref alone: where the line of `main` is not the
 /// last, where its local ref holds blanks, and where it deletes; a local `main` pushed to another
 /// branch, and a branch whose name only starts with `main`, pass.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[test]
 fn a_push_to_the_remotes_main_is_refused_without_nuc() {
     let pushed = |name: &str, refspecs: &[&str]| {
@@ -1167,7 +1167,7 @@ fn a_push_to_the_remotes_main_is_refused_without_nuc() {
 
 /// Without `nuc` the driver merges the index as git merges any text: edits apart merge, and rows
 /// both sides add conflict, with the labels git hands the driver.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[test]
 fn the_index_merges_as_text_without_nuc() {
     let index = "docs/adr/README.md";
@@ -1203,7 +1203,7 @@ fn the_index_merges_as_text_without_nuc() {
     );
 }
 
-/// Verifies: API-hook-checks-without-runner, API-toml-refusals-keyed, G-5
+/// Verifies: API-shims-cite-adr-in-force, API-toml-refusals-keyed, G-5
 #[test]
 fn every_shim_stops_with_a_nuc_too_old() {
     for hook in every_shim() {
@@ -1565,7 +1565,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
 /// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
 /// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
 /// a conflict, where the other shims exit 1.
-/// Verifies: API-hook-checks-without-runner, G-5
+/// Verifies: API-shims-cite-adr-in-force, G-5
 #[cfg(unix)]
 #[test]
 fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
@@ -1664,7 +1664,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");
@@ -3474,7 +3474,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
 /// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
 /// shims that run no check never.
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
     let docs = "gate|--only|Documentation consistency|--verbose|";
@@ -3521,7 +3521,7 @@ fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
 /// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
 /// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
 /// `nuc` before, as `every_shim_stops_with_a_nuc_too_old` shows.
-/// Verifies: API-hook-checks-without-runner, G-5, Q-1
+/// Verifies: API-shims-cite-adr-in-force, G-5, Q-1
 #[test]
 fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
     for (hook, answer, key) in [
@@ -3601,7 +3601,7 @@ fn through_the_shims(fixture: &Fixture) -> [Output; 3] {
 /// the list `nuc` carries for v0.15.0. Where it names no release, or there is none, `nuc gate` has
 /// no list, so the shims refuse red. Where `nuc.toml` is missing, and where it turns the rules
 /// off, each passes.
-/// Verifies: API-hook-checks-without-runner, G-2, Q-1
+/// Verifies: API-shims-cite-adr-in-force, G-2, Q-1
 #[test]
 fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
     let newest = format!("v{}", nuc::placement::newest());
@@ -3664,7 +3664,7 @@ fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
 
 /// The commit that concludes a conflicted merge answers 3 on a tree with a `nuc.toml`, and a
 /// commit on `main` is refused at its ref before any check.
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
     let fixture = shimmed("hooks-runnerless-concluded");
@@ -3684,7 +3684,7 @@ fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
 /// A README no hook can read, one with a NUL byte, is not decided by `pre-commit` and `pre-push`
 /// whatever rules `nuc.toml` turns on: the floor reads it before any rule decides, and it may name
 /// a release before v0.15.0 (API-releases-from-v0-15-0 §1, Q-1).
-/// Verifies: API-hook-checks-without-runner, API-releases-from-v0-15-0, Q-1
+/// Verifies: API-shims-cite-adr-in-force, API-releases-from-v0-15-0, Q-1
 #[test]
 fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
     let unreadable = "a\0b\n";
@@ -3709,7 +3709,7 @@ fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
 }
 
 /// A tree the record holds passes a push, whatever release from v0.15.0 on the README names.
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_recorded_tree_is_pushed_without_its_checks() {
     for readme in [carrying("v0.15.0"), carrying("v99.0.0")] {
@@ -3731,7 +3731,7 @@ fn a_recorded_tree_is_pushed_without_its_checks() {
 /// runs the check through `--only`, the push runs the list, which holds no self-test. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a check run as bash would fail.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-runner-lists, G-11, Q-4
+/// Verifies: API-shims-cite-adr-in-force, API-gate-runs-runner-lists, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3812,7 +3812,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
 /// A stand-in `nuc hook` answers 3, so that the shim runs the check `nuc.toml` declares, which a
 /// commit that concludes no merge, the only one that can be partial, does not run.
-/// Verifies: API-hook-checks-without-runner, SEC-gate-runs-checks-on-files
+/// Verifies: API-shims-cite-adr-in-force, SEC-gate-runs-checks-on-files
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

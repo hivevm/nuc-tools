@@ -337,7 +337,7 @@ pub trait Labelled {
 /// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
 /// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-hook-checks-without-runner).
+/// declares are unknown (API-shims-cite-adr-in-force).
 pub fn only(
     list: &[impl Labelled],
     checks: Result<&[Declared], &str>,

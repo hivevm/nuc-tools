@@ -416,7 +416,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 
 /// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
 /// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
-/// Verifies: API-hook-checks-without-runner, Q-1
+/// Verifies: API-shims-cite-adr-in-force, Q-1
 #[test]
 fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;

@@ -51,7 +51,7 @@ pub const GATE_KEY: &str = "gate/run";
 
 /// The key of the refusals of every `nuc hook` before it decides, the floor's among them: one ID
 /// for all hooks, which no hook rule takes, since a hook's name is no rule ID that `nuc.toml` and
-/// `nuc explain` know (API-hook-checks-without-runner).
+/// `nuc explain` know (API-shims-cite-adr-in-force).
 pub const HOOK_KEY: &str = "hook/run";
 
 /// Why the floor refuses a tree as `placed`, `runner` where `scripts/check-all.sh` is a file in

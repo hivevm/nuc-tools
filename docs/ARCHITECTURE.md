@@ -198,7 +198,7 @@ golden path and the test pattern an agent copies from are named here.
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4. A hook runs
   a check only on a tree with a `nuc.toml`
-  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)). Every hook reads the
+  ([API-shims-cite-adr-in-force](adr/API-shims-cite-adr-in-force.md)). Every hook reads the
   README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
@@ -206,7 +206,7 @@ golden path and the test pattern an agent copies from are named here.
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-hook-checks-without-runner](adr/API-hook-checks-without-runner.md)). The rules of
+  ([API-shims-cite-adr-in-force](adr/API-shims-cite-adr-in-force.md)). The rules of
   `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
   refuses on every tree where it is on, and reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares

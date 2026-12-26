@@ -135,7 +135,7 @@ check with its ADR.
 - **The shims** of 0.15.0:
   - their comments name `nuc gate` and `nuc check`, not the runner;
   - their four refusals cite `NUC-checks-run-by-nuc §3` where the tree has that ADR as a file, and
-    NUC-checks-are-bash §6 otherwise, as a successor of API-hook-checks-without-runner decides;
+    NUC-checks-are-bash §6 otherwise, as API-shims-cite-adr-in-force decides;
   - each comment line is within 100 columns.
 - **The tests of the shims** assert each refusal and each warning of every shim by its exit code
   and its key, with `nuc` and without it, as clause 6 of NUC-hooks-run-nuc at v0.16.0
@@ -188,8 +188,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     before v0.15.0. Candidates: API-upgrade-from-v0-15-0, API-hook-fixups-v0-14-2,
     API-releases-from-v0-15-0, TEST-parity-runs-as-declared-check, and the parts of
     DEV-checks-change-here-after-bash, ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists,
-    and API-hook-checks-without-runner that read the bash of a release. The ticket names the final
-    set and the clause table.
+    and API-hook-checks-without-runner (now API-shims-cite-adr-in-force) that read the bash of a
+    release. The ticket names the final set and the clause table.
 - **Under DEV-checks-change-here-after-bash §2:** one ADR each for `traceability/sensor-tests`,
   `budget/list`, and `shell/mode`, each with its rule ID and first release, v0.16.0 for the first,
   v0.15.0 for the others.
@@ -197,9 +197,9 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   work, with the set read from the release as its rejected alternative.
 - **`files`:** whether skipping a path with no file is within SEC-gate-runs-checks-on-files
   ("the files git lists") or needs its successor; the ticket says which.
-- **The shims' red refusal:** a successor of API-hook-checks-without-runner, whose clause on what
-  the shim runs fixes the citation of NUC-checks-are-bash §6. The review of ticket 04 found it,
-  and ticket 04 proposes it, not ticket 01.
+- **The shims' red refusal:** API-shims-cite-adr-in-force supersedes API-hook-checks-without-runner,
+  whose clause on what the shim runs fixes the citation of NUC-checks-are-bash §6. The review of
+  ticket 04 found it, and ticket 04 proposes it, not ticket 01.
 
 The texts, the other lines of the shims, and their tests need no ADR: they follow the map of
 v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.

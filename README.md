@@ -240,7 +240,7 @@ it, and any other value is refused.
   start fails. `--changed` selects no check: every entry and every declared check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
   list or a declared check, as a full run runs it; it takes the lock and prints the summary as a
-  full run does ([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md)).
+  full run does ([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md)).
   The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
   a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)): each sensor whose entry
@@ -449,7 +449,7 @@ of v0.15.0 runs it under `Comment line width`, skipped while it is off
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
-([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md),
+([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
@@ -460,7 +460,7 @@ concludes a conflicted merge and before a push, and `nuc gate --only "Documentat
 commit off `main` and on a merge. On a tree with a `nuc.toml`, where `nuc` carries no list for the
 release, the hook refuses red; without a `nuc.toml` it passes without a check. A hook refuses a tree
 below the floor, and a README it cannot read, with exit 2
-([API-hook-checks-without-runner](docs/adr/API-hook-checks-without-runner.md),
+([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md),
 [API-releases-from-v0-15-0](docs/adr/API-releases-from-v0-15-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as

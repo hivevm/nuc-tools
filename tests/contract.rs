@@ -287,7 +287,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-runner-lists
+/// Verifies: API-shims-cite-adr-in-force, API-gate-runs-runner-lists
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
@@ -443,7 +443,7 @@ fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-hook-checks-without-runner):
+/// The keys the shims under `shims/` write (API-shims-cite-adr-in-force):
 /// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
 /// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
@@ -483,7 +483,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-and-check-keys, API-hook-checks-without-runner, G-6
+/// Verifies: API-command-line-and-check-keys, API-shims-cite-adr-in-force, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
 /// Verifies: API-upgrade-from-v0-15-0, API-releases-from-v0-15-0
 #[test]
@@ -7580,7 +7580,7 @@ const GATE_STEP: &str =
 /// for it. The sensor rule-load has a test of its
 /// own, on a tree of its own.
 /// Verifies: API-releases-from-v0-15-0, API-gate-runs-runner-lists
-/// Verifies: API-hook-checks-without-runner
+/// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     let newest = format!("v{}", nuc::placement::newest());
@@ -8995,7 +8995,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-runner-lists
+/// Verifies: API-shims-cite-adr-in-force, API-gate-runs-runner-lists
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -9057,7 +9057,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// the lock is taken, and names the label. So do `--only` without a label, given twice, or as
 /// `--only=<label>`, with the usage, and a `nuc.toml` that cannot be read, which hides the labels
 /// it declares. Two checks cannot carry one label: `nuc.toml` refuses a second.
-/// Verifies: API-hook-checks-without-runner, API-gate-runs-runner-lists, Q-1
+/// Verifies: API-shims-cite-adr-in-force, API-gate-runs-runner-lists, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_carries() {
     let fixture = bash_tree(
