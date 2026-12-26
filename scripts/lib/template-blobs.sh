@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # The files the template ships and the project carries unchanged, by scripts/template.blobs, for
-# the checks that leave them out: scripts/check-comment-width.sh and
-# scripts/check-wait-on-substitution.sh. A change there is merge work at every take-up of a release,
-# and what such a check finds in one is a finding about the template.
+# the check that leaves them out, scripts/check-wait-on-substitution.sh. A change there is merge
+# work at every take-up of a release, and what such a check finds in one is a finding about the
+# template.
 #
 # The list names those files, one '<blob> <path>' a line, under a first line '# Template release
 # <version>'; a file is left out while its blob is the one the list names for its path, and held

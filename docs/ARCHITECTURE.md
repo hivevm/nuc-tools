@@ -607,15 +607,15 @@ golden path and the test pattern an agent copies from are named here.
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
   `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
   Besides `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, these
-  checks are this project's own: `scripts/check-comment-width.sh`, every comment of the project's
-  code within 100 columns, and `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of
-  a process substitution, both leaving the template's files by `scripts/template.blobs` out while
+  checks are this project's own: `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!`
+  of a process substitution, leaving the template's files by `scripts/template.blobs` out while
   unchanged (`scripts/lib/template-blobs.sh`); `scripts/check-compose.sh`, the development stacks
   under `.devcontainer/`, and `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
-  `scripts/check-deps.sh`, cargo-deny and cargo-audit; `scripts/check-own-shell.sh`, ShellCheck on
-  every shell script, hook, and shim of the repository; under `.github/scripts/`, beside the
-  template's host scripts, `check-action-refs.sh`, the actions pinned by SHA through
+  `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
+  on every shell script, hook, and shim of the repository by its `files`; under
+  `.github/scripts/`, beside the template's host scripts, `check-action-refs.sh`, the actions
+  pinned by SHA through
   `nuc sense action-refs`, `check-macos-floor.sh`, no macOS step that runs a script sourcing
   `lib/bash.sh`, and `check-workflows.sh`, the workflows' credentials; and these two:
   - `.github/scripts/check-gates.sh` fails on each of these:

@@ -47,8 +47,8 @@
   // (OPS-unrun-lines-as-declared-check). It runs after cargo install in one entry, since both have
   // rustup install the pinned toolchain, and two installs of it at once would collide.
   // .devcontainer/install-cargo-mutants.sh pins the cargo-mutants the sensor of the surviving
-  // mutants runs (DEV-review-reads-mutants-outside-gate). No check needs it, so its failure is named
-  // and the creation passes. Where the release has no archive it builds with rustup's default
+  // mutants runs (DEV-review-reads-mutants-outside-gate). No check needs it, so its failure is
+  // named and the creation passes. Where the release has no archive it builds with rustup's default
   // toolchain, not the pinned one, so its entry of its own collides with no other.
   "postCreateCommand": {
     "gh-host-login": "sudo install -m 0755 .devcontainer/gh-host-login.sh /usr/local/bin/gh",

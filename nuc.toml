@@ -1,12 +1,14 @@
 # The nuc the git hooks hand their work to (NUC-hooks-run-nuc §3): the minimum release, at least
 # the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of it, none
 # of which a project removes, and each rule of the list nuc carries for the template release. The
-# minimum is 0.13.0, the first nuc that reads not_gates (API-toml-names-no-gate-workflows).
+# minimum is 0.14.0, the first nuc that reads files, sensor, and comments/width
+# (OPS-nuc-version-by-change).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-gate-executes-declared-checks §8).
-minimum = "0.13.0"
+minimum = "0.14.0"
 rules = [
   "boundary/core",
+  "comments/width",
   "budget/list",
   "budget/size",
   "devcontainer/definition",
@@ -98,14 +100,6 @@ run = [
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
-
-[[check]]
-label = "Comment width self-test"
-run = ["bash", "scripts/test-check-comment-width.sh"]
-
-[[check]]
-label = "Comment width"
-run = ["bash", "scripts/check-comment-width.sh"]
 
 [[check]]
 label = "Wait-on-substitution self-test"
@@ -200,6 +194,7 @@ run = ["bash", "scripts/check-adr-text.sh"]
 [[check]]
 label = "Unrun lines sensor"
 run = ["bash", "scripts/sensor-unrun-lines.sh"]
+sensor = true
 
 # The host checks of the GitHub adapter, beside the template's host scripts under .github/scripts/,
 # each with its self-test, under the label the runner gave a host script.
@@ -236,11 +231,11 @@ run = ["bash", ".github/scripts/test-check-workflows.sh"]
 label = "github: check-workflows.sh"
 run = ["bash", ".github/scripts/check-workflows.sh"]
 
-# ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5.
-[[check]]
-label = "Own ShellCheck self-test"
-run = ["bash", "scripts/test-check-own-shell.sh"]
-
+# ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5:
+# every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the
+# reference shims under shims/, which carry no ending. The rest of that script's lint, such as its
+# refusal of 'sed -i', has no port yet (nuc-tools#218).
 [[check]]
 label = "Own ShellCheck"
-run = ["bash", "scripts/check-own-shell.sh"]
+run = ["shellcheck", "-x", "--"]
+files = ["*.sh", ".githooks/*", "shims/*", ":!.githooks/*.blobs"]

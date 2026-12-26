@@ -15,8 +15,8 @@
 # last process started.
 #
 # A file the template ships and the project carries unchanged is left out, by
-# scripts/template.blobs as scripts/lib/template-blobs.sh reads it; scripts/check-comment-width.sh
-# reports a list that names another release.
+# scripts/template.blobs as scripts/lib/template-blobs.sh reads it, and a list that names no
+# release, or another than the README, fails.
 #
 # Pure bash + git. Usage:
 #     scripts/check-wait-on-substitution.sh [--root <dir>]
@@ -50,7 +50,7 @@ fi
 files=()
 [[ -n "$listed" ]] && mapfile -t files <<< "$listed"
 
-template_left_out "$ROOT" - "${files[@]}"
+template_left_out "$ROOT" wait "${files[@]}"
 
 # What sets '$!' and what reads it, leftmost first: a process substitution, a single '&', or a
 # 'wait' with its arguments up to the end of its command. The operators that hold an '&' without

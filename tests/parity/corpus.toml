@@ -49,7 +49,8 @@ cost = 8.65
 # The template at the commit of its release v0.14.5, whose github/check-lists counts a one-line
 # 'run: nuc gate --ci' step with three variables in double quotes as a run of the runner's list,
 # and whose checks.yml has such a step. No run has measured it yet: its cost is that of the tree of
-# v0.14.4, which it differs from in one script, one fixture, the hooks, the workflow, and the record.
+# v0.14.4, which it differs from in one script, one fixture, the hooks, the workflow, and the
+# record.
 [[repository]]
 name = "nuc-v0-14-5"
 url = "https://github.com/hivevm/nuc.git"
