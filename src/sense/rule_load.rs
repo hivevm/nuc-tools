@@ -7,7 +7,6 @@
 
 use super::{Refusal, Sensor};
 use crate::bash;
-use crate::placement::Placed;
 
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
@@ -21,6 +20,7 @@ pub const SENSOR: Sensor = Sensor {
         "name",
         super::ENVIRONMENT,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 
@@ -29,22 +29,11 @@ pub const SENSOR: Sensor = Sensor {
 /// that `nuc` cannot tell.
 pub const BINDING: &str = "binding";
 
-/// The reason of a run where the tree's binding ADRs sensor, or a library it sources, is not the
-/// template's file, by its blob, of the latest release `nuc` knows at or before the one the tree
-/// carries (API-sensors-ported-to-the-list).
+/// The reason of a run where the tree's binding ADRs sensor, or a library it sources, was not the
+/// template's file by its blob: `nuc` carries no blob of a template script from the floor on
+/// (API-releases-from-v0-15-0 §7), so no run reports it, and the key stays, as a key stays once
+/// listed.
 pub const BLOB: &str = "blob";
-
-/// The script of the tree the bash runs for the start, whose blob `nuc` compares.
-pub const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
-
-/// Whether the tree as `placed`, `runner` where the runner lies in it, is held to a list `nuc`
-/// carries, as the rules read it, `unreleased` without the runner among them: there no blob is
-/// compared, and the sensor reports with `nuc`'s port of the binding ADRs sensor, whether or not
-/// the tree has [`BINDING_SCRIPT`] (API-sensors-ported-to-the-list,
-/// API-rules-read-list-without-scripts).
-pub fn compares_no_blob(placed: &Placed, runner: bool) -> bool {
-    crate::gate::lists::held_to(placed, runner).is_some()
-}
 
 /// The path the bash names to the binding ADRs sensor, which no ADR names.
 pub const NO_SUCH_PATH: &str = ".rule-load-no-such-path";
@@ -61,19 +50,6 @@ pub fn binding_refused(port: &Refusal) -> Refusal {
         message: format!(
             "the binding ADRs sensor, which the start counts, is not decided by nuc's port, where \
              the bash reports a figure: {port}"
-        ),
-    }
-}
-
-/// The refusal of the sensor where the tree's binding ADRs sensor or a library of it is not the
-/// template's by its blob, or where `nuc` cannot tell, for why.
-pub fn blob_refused(why: &str) -> Refusal {
-    Refusal {
-        sensor: SENSOR.name,
-        reason: BLOB,
-        message: format!(
-            "{why}: nuc reports as the template's {BINDING_SCRIPT} alone, and runs no script of \
-             the tree"
         ),
     }
 }

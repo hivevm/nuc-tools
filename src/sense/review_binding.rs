@@ -28,7 +28,14 @@ pub const SENSOR: Sensor = Sensor {
     name: "review-binding",
     since: crate::rules::EARLIEST,
     changes: &[],
-    reasons: &["ref", "git", "file", super::ENVIRONMENT, super::RELEASE],
+    reasons: &[
+        "ref",
+        "git",
+        "file",
+        super::ENVIRONMENT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// The label that opens each headline of the report.
@@ -153,11 +160,12 @@ fn mixed_entry(subject: &[u8], texts: &[Vec<u8>], others: &[Vec<u8>]) -> Vec<u8>
     out
 }
 
-/// The list of the budget, whose lines a correction of the template's ADRs may change; from
-/// v0.15.0 on, in a commit without the runner, the moved list
-/// (API-rules-read-list-without-scripts).
-const BUDGET: &str = crate::budget::LIST;
-const MOVED_BUDGET: &str = crate::budget::MOVED_LIST;
+/// The list of the budget, whose lines a correction of the template's ADRs may change: in a commit
+/// of a release before v0.15.0, or one with the runner, `scripts/budget.txt`; from v0.15.0 on, in a
+/// commit without the runner, the moved list (API-rules-read-list-without-scripts). A commit of the
+/// history may carry any release, whatever the tree the floor kept.
+const BUDGET: &str = "scripts/budget.txt";
+const MOVED_BUDGET: &str = crate::budget::LIST;
 
 /// The list of the budget the commit changes alone beside the record: `scripts/budget.txt`, or
 /// `docs/budget.txt` where the commit's tree is held to a list `nuc` carries, as its README and
@@ -183,8 +191,8 @@ fn held(repo: &mut dyn Repo, commit: &str) -> Result<bool, Refusal> {
         Some(Ok(text)) => crate::placement::of(Some(text)),
         Some(Err(_)) => crate::placement::Placed::Unreadable,
     };
-    let runner = repo.exists(&format!("{commit}:{}", crate::runner::RUNNER))?;
-    Ok(crate::gate::lists::held_to(&placed, runner).is_some())
+    let runner = repo.exists(&format!("{commit}:{}", crate::check_lists::CHECK_ALL))?;
+    Ok(!runner && crate::gate::lists::held_to(&placed).is_some())
 }
 
 /// Whether the commit is the template repository's correction of the ADRs `texts`, as

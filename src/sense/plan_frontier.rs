@@ -17,7 +17,14 @@ pub const SENSOR: Sensor = Sensor {
     name: "plan-frontier",
     since: crate::rules::EARLIEST,
     changes: &[],
-    reasons: &["ticket", "git", "file", super::ENVIRONMENT, super::RELEASE],
+    reasons: &[
+        "ticket",
+        "git",
+        "file",
+        super::ENVIRONMENT,
+        super::RELEASE,
+        super::FLOOR,
+    ],
 };
 
 /// The directory of the plan.

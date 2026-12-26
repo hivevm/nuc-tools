@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use super::git;
 use crate::adr;
 use crate::bash;
-use crate::catalogue::Blobs;
 use crate::glob;
 use crate::markdown;
 use crate::rules;
@@ -548,28 +547,6 @@ impl Tree {
             Err(why) => checked.iter().for_each(|&i| hashed[i] = Err(why.clone())),
         }
         hashed
-    }
-
-    /// The blob of each of `files`, by its path from the root, of the bytes the working tree holds,
-    /// or why it has none: no file, or one git cannot hash. Bash runs those bytes, so git must not
-    /// convert them: under `core.autocrlf` a script with CRLF line ends would hash as the
-    /// template's, though bash fails on it (Q-1). `nuc gate` and `nuc sense rule-load` hash through
-    /// it.
-    pub(super) fn blobs_of(&self, files: &[String]) -> Blobs {
-        let (present, absent): (Vec<&str>, Vec<&str>) = files
-            .iter()
-            .map(String::as_str)
-            .partition(|file| self.path(file).is_file());
-        let mut blobs: Blobs = absent
-            .into_iter()
-            .map(|file| (file.to_owned(), Err("it is no file".to_owned())))
-            .collect();
-        let command = ["hash-object", "--no-filters", "--"];
-        for (file, blob) in present.iter().zip(self.hash_by(&command, &present)) {
-            let blob = blob.and_then(|blob| blob.ok_or_else(|| "git cannot hash it".to_owned()));
-            blobs.insert((*file).to_owned(), blob);
-        }
-        blobs
     }
 
     /// The sensors as part 4 of the bash's traceability check reads them: each path git lists as
@@ -1250,10 +1227,9 @@ impl Tree {
         Ok(found)
     }
 
-    /// What the template's `scripts/check-budget.sh` reads: the list `scripts/budget.txt`, or
-    /// `docs/budget.txt` where the tree is `held` to the list `nuc` carries, where it is a
-    /// file, as `-f` finds it, and the items of the rule text the tree has, as its tests and globs
-    /// find them, a link followed: `AGENTS.md` where it is a file, each directory of
+    /// What the template's `scripts/check-budget.sh` read: the list `docs/budget.txt` where it is
+    /// a file, as `-f` finds it, and the items of the rule text the tree has, as its tests and
+    /// globs find them, a link followed: `AGENTS.md` where it is a file, each directory of
     /// `.agents/skills/` whose name starts with no `.`, named as `$(basename "$d")` names it, its
     /// trailing line breaks dropped, and each file `docs/adr/NUC-*.md`. The text of an item is read
     /// only where the bash counts it: with a list, an item a line names, and in the template every
@@ -1263,11 +1239,7 @@ impl Tree {
     /// of theirs outside the repository is not decided whether the bash counts the item or not. A
     /// list with a NUL byte, which `read` drops, and an ADR with one, which awk reads otherwise,
     /// are not decided (Q-12).
-    pub(super) fn read_budget(
-        &self,
-        template: bool,
-        held: bool,
-    ) -> Result<crate::budget::Budget, String> {
+    pub(super) fn read_budget(&self, template: bool) -> Result<crate::budget::Budget, String> {
         use crate::budget::{Budget, listed};
         let mut have = Vec::new();
         if self.is_file_inside(&self.path("AGENTS.md"))? {
@@ -1289,7 +1261,7 @@ impl Tree {
                 have.push(file);
             }
         }
-        let list_path = self.path(crate::budget::path(held));
+        let list_path = self.path(crate::budget::LIST);
         let list = if self.is_file_inside(&list_path)? {
             self.read_record_file(&list_path)?
         } else {

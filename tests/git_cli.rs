@@ -480,13 +480,9 @@ mod stand_in {
             ),
             ("revision-due", &[], &[("log", "-G")]),
             ("tests-kept", &["main", "feature"], name_and_hunks),
-            // They start no diff.
+            // They start no diff: rule-load runs the port of binding-adrs with --path.
             ("work-measures", &[], &[]),
             ("release-notes", &[], &[]),
-            // The fixture carries no
-            // `scripts/sensor-binding-adrs.sh`, so it exits 2 by blob before it reads anything,
-            // whatever `src/gate.blobs` holds; with --path its port of binding-adrs starts no
-            // diff.
             ("rule-load", &[], &[]),
         ];
         for sensor in sensors(&fixture) {
@@ -503,14 +499,10 @@ mod stand_in {
                 &[&["sense", sensor][..], args].concat(),
             );
             let refused = *sensor == "binding-adrs" && args == &["main"];
-            let rule_load = *sensor == "rule-load";
             assert!(
                 if refused {
                     output.status.code() == Some(2)
                         && stderr(&output).ends_with("[sense/binding-adrs:filter]\n")
-                } else if rule_load {
-                    output.status.code() == Some(2)
-                        && stderr(&output).ends_with("[sense/rule-load:blob]\n")
                 } else {
                     matches!(output.status.code(), Some(0 | 1))
                 },
@@ -624,11 +616,7 @@ mod stand_in {
     /// A repository with a ticket on `main`, pushed to a local bare remote beside it, and an
     /// identity of its own: what `nuc branch claim` claims on a remote.
     fn claimable(name: &str) -> Fixture {
-        let checkout = Fixture::project(
-            name,
-            crate::support::branch::NO_RULES,
-            crate::support::branch::RELEASE,
-        );
+        let checkout = Fixture::project(name, crate::support::branch::NO_RULES, README);
         checkout
             .write("docs/plan/s/01-first.md", "# Ticket: first\n")
             .commit("plan");
@@ -642,14 +630,10 @@ mod stand_in {
         checkout
     }
 
-    /// A diverged branch on a tree that says `unreleased`, its head a hand-off commit: from
-    /// v0.14.4, `nuc branch ready` asks git whether that commit is empty, a diff too.
-    fn handed(name: &str) -> crate::support::branch::Diverged {
-        let handed = crate::support::branch::Diverged::new(
-            name,
-            "# Fixture\n\n- **Template release:** unreleased\n",
-            false,
-        );
+    /// A diverged branch on a tree of `readme`, its head a hand-off commit: `nuc branch ready`
+    /// asks git whether that commit is empty, a diff too.
+    fn handed(name: &str, readme: &str) -> crate::support::branch::Diverged {
+        let handed = crate::support::branch::Diverged::new(name, readme, false);
         let message = format!(
             "docs(handoff): the work\n\n- Measures: checks 1 s | review rounds 1 | repeats 0 | \
              tokens -\n\nReviewed-tree: {}",
@@ -671,19 +655,17 @@ mod stand_in {
     /// Verifies: SEC-git-transport-on-users-route
     #[test]
     fn only_the_fetch_of_nuc_branch_allows_the_remote_scheme() {
-        let merged =
-            crate::support::branch::Merged::new("stand-in-branch", crate::support::branch::RELEASE);
+        let merged = crate::support::branch::Merged::new("stand-in-branch", README);
         let bin = Fixture::new("stand-in-branch-bin");
         let path = recording_stand_in(bin.root());
-        let diverged = crate::support::branch::Diverged::new(
-            "stand-in-ready",
-            crate::support::branch::RELEASE,
-            false,
-        );
+        let diverged = handed("stand-in-ready", README);
         diverged
             .checkout
             .git(&["config", "hook.canary.command", "touch canary"]);
-        let handed = handed("stand-in-ready-v0-14-4");
+        let handed = handed(
+            "stand-in-ready-unreleased",
+            "# Fixture\n\n- **Template release:** unreleased\n",
+        );
         let claimable = claimable("stand-in-claim");
         for (fixture, args) in [
             (&merged.checkout, &["check"][..]),
@@ -777,7 +759,7 @@ mod stand_in {
     /// Verifies: SEC-repository-commands-neutralized-in-submodules
     #[test]
     fn binding_adrs_neutralizes_the_filters_of_nested_submodules_on_the_diff_of_their_status() {
-        let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
+        let readme = README;
         let inner = Fixture::project("stand-in-inner", CONFIG, readme);
         inner
             .write(".gitattributes", "*.txt filter=innerbait\n")
@@ -1027,14 +1009,14 @@ mod stand_in {
     #[test]
     fn review_binding_reads_the_status_of_a_corrected_adr_from_the_commits() {
         for (status, listed) in [("🟢 accepted", false), ("🟡 proposed", true)] {
-            let readme = "# Fixture\n\n- **Template release:** v0.14.2\n";
+            let readme = README;
             let fixture = Fixture::project("corrected-adr", CONFIG, readme);
             let adr =
                 |status: &str, text: &str| format!("# T\n\n- **Status:** {status}\n\n{text}\n");
             fixture
                 .write("TEMPLATE-SETUP.md", "setup\n")
                 .write("docs/adr/NUC-a.md", &adr(status, "We will."))
-                .write("scripts/budget.txt", "2 docs/adr/NUC-a.md\n")
+                .write("docs/budget.txt", "2 docs/adr/NUC-a.md\n")
                 .commit("accepted");
             fixture.git(&["switch", "-q", "-c", "b"]);
             fixture
@@ -1042,7 +1024,7 @@ mod stand_in {
                     "docs/adr/NUC-a.md",
                     &adr("🟢 accepted", "We will, corrected."),
                 )
-                .write("scripts/budget.txt", "3 docs/adr/NUC-a.md\n")
+                .write("docs/budget.txt", "3 docs/adr/NUC-a.md\n")
                 .commit("a correction");
             let output = fixture.nuc(&["sense", "review-binding"]);
             assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));

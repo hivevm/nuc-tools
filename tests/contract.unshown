@@ -34,3 +34,26 @@ docs/template-identity:codeowners | reported only before v0.14.2, by github/temp
 docs/template-identity:finding | reported only before v0.14.2, by github/template-identity since
 docs/template-identity:instruction | reported only before v0.14.2, by github/template-identity since
 sense/review-binding:file | the hand-off file read before v0.14.2; --hand-off is a usage error now
+
+# Reasons of the runner and of a release before v0.15.0: from v0.15.0 on no release ships
+# scripts/check-all.sh, and every command refuses a tree that has it or that names an earlier
+# release (API-releases-from-v0-15-0), so no run reaches them; each key stays since a key is
+# stable once listed.
+docs/check-lists:absent | reported only on a tree with the runner, which nuc refuses from v0.15.0 on
+docs/check-lists:orphan | reported only on a tree with the runner, which nuc refuses from v0.15.0 on
+docs/check-lists:runless | reported only on a tree with the runner, which nuc refuses from v0.15.0 on
+github/check-lists:runner | reported only on a tree with the runner, which nuc refuses from v0.15.0 on
+sense/rule-load:blob | reported only for a blob of the runner, which no release from v0.15.0 on ships
+upgrade/runner:dropped | reported only on a take-up across the cut, which nuc refuses from v0.15.0 on
+upgrade/runner:unmoved | reported only on a take-up across the cut, which nuc refuses from v0.15.0 on
+sense/action-refs:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/backlog:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/binding-adrs:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/plain-rules:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/plan-frontier:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/release-notes:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/review-binding:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/revision-due:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/rule-load:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/tests-kept:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/work-measures:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses

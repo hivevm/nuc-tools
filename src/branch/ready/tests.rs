@@ -3,7 +3,6 @@
 //! Verifies: SEC-branch-merges-through-own-driver
 
 use super::*;
-use crate::config::Version;
 
 /// The repository as the fake answers it, and the steps the core took, in order.
 struct Fake {
@@ -27,7 +26,6 @@ struct Fake {
     signer: Option<&'static str>,
     rebases: bool,
     upstream: Option<bool>,
-    release: Version,
     reviewed: bool,
     empty_head: bool,
     message: String,
@@ -68,7 +66,6 @@ impl Default for Fake {
             signer: None,
             rebases: true,
             upstream: None,
-            release: HAND_OFF,
             reviewed: true,
             empty_head: true,
             message: hand_off(MEASURES),
@@ -169,8 +166,7 @@ impl Repo for Fake {
 
 /// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
 fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let release = fake.release;
-    let outcome = run(&mut fake, release);
+    let outcome = run(&mut fake);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -485,8 +481,7 @@ const FORM_LINE: &str =
     "- Measures: checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached";
 
 // The self-test of v0.14.4: a hand-off in form succeeds, 'tokens -' and 0 rounds with 0 repeats
-// among them; up to v0.14.3 a branch without a hand-off is ready, and the rebase runs on the
-// backend the clone sets.
+// among them, and the rebase runs on the merge backend.
 #[test]
 fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_rebase_runs_on_the_merge_backend() {
     for measures in [
@@ -499,18 +494,10 @@ fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_rebase_runs_on_the_merge_bac
             message: hand_off(measures),
             ..Fake::default()
         };
-        let outcome = run(&mut fake, HAND_OFF);
+        let outcome = run(&mut fake);
         assert_eq!(outcome.end, End::Done, "{measures:?}");
         assert_eq!(fake.merge_backend, Some(true), "{measures:?}");
     }
-    let mut fake = Fake {
-        reviewed: false,
-        empty_head: false,
-        message: "more\n".to_owned(),
-        ..Fake::default()
-    };
-    assert_eq!(run(&mut fake, crate::rules::EARLIEST).end, End::Done);
-    assert_eq!(fake.merge_backend, Some(false));
 }
 
 // The self-test of v0.14.4: a commit after the hand-off refuses, a hand-off with a diff refuses,

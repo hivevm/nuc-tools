@@ -1,5 +1,5 @@
 //! The rule `budget/list` of the template's `scripts/check-budget.sh`: the list
-//! `scripts/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
+//! `docs/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
 //! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
 //! each item has a line.
 
@@ -14,8 +14,7 @@ pub const RULE_ID: &str = "budget/list";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["absent", "malformed", "gone", "missing"],
-    explain: "The list scripts/budget.txt, and from template release v0.15.0 on a tree without \
-              scripts/check-all.sh docs/budget.txt, holds one line '<count> <item>' per item of the \
+    explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the \
               template's rule text: AGENTS.md, each skill under .agents/skills/ with all its \
               Markdown files, and the Decision and Enforcement of each NUC- ADR. A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
@@ -38,7 +37,7 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 
 fn check(inputs: &Inputs) -> Outcome {
     let budget = &inputs.budget;
-    let at = crate::budget::path(inputs.held_to_list());
+    let at = crate::budget::LIST;
     let Some(list) = &budget.list else {
         return vec![finding(
             "absent",
@@ -155,22 +154,22 @@ mod tests {
         assert_eq!(
             keys(&inputs(tree.clone(), true)),
             [
-                "scripts/budget.txt:2 gone names docs/adr/NUC-z.md, which is no item of the rule text — remove the line",
-                "scripts/budget.txt:3 malformed '3' is no line '<count> <item>'",
-                ".agents/skills/b/ missing no line in scripts/budget.txt — add '2 .agents/skills/b/', and name it in the hand-off",
-                "docs/adr/NUC-y.md missing no line in scripts/budget.txt — add '1 docs/adr/NUC-y.md', and name it in the hand-off",
+                "docs/budget.txt:2 gone names docs/adr/NUC-z.md, which is no item of the rule text — remove the line",
+                "docs/budget.txt:3 malformed '3' is no line '<count> <item>'",
+                ".agents/skills/b/ missing no line in docs/budget.txt — add '2 .agents/skills/b/', and name it in the hand-off",
+                "docs/adr/NUC-y.md missing no line in docs/budget.txt — add '1 docs/adr/NUC-y.md', and name it in the hand-off",
             ]
         );
         // A derived project compares only the items it has with their lines.
         assert_eq!(
             keys(&inputs(tree, false)),
-            ["scripts/budget.txt:3 malformed '3' is no line '<count> <item>'"]
+            ["docs/budget.txt:3 malformed '3' is no line '<count> <item>'"]
         );
         let absent = budget(None, &[("AGENTS.md", "a")]);
         assert_eq!(
             keys(&inputs(absent, false)),
             [format!(
-                "scripts/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
+                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
             )]
         );
     }
@@ -181,7 +180,7 @@ mod tests {
         assert_eq!(
             keys(&inputs(tree.clone(), true)),
             [
-                "AGENTS.md missing no line in scripts/budget.txt — add '1 AGENTS.md', and name it in the hand-off"
+                "AGENTS.md missing no line in docs/budget.txt — add '1 AGENTS.md', and name it in the hand-off"
             ]
         );
         tree.items.insert("AGENTS.md".to_owned(), None);
@@ -195,10 +194,7 @@ mod tests {
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
         let tree = budget(None, &[("AGENTS.md", "a")]);
-        let held = |tree| Inputs {
-            held: Some(crate::rules::WITHOUT_SCRIPTS),
-            ..inputs(tree, false)
-        };
+        let held = |tree| inputs(tree, false);
         assert_eq!(
             keys(&held(tree.clone())),
             [format!(
@@ -229,8 +225,7 @@ mod tests {
                 (".agents/skills/own/", "the project's own"),
             ],
         );
-        let mut held = inputs(tree, true);
-        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
+        let held = inputs(tree, true);
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(

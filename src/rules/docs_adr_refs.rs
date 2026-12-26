@@ -7,7 +7,7 @@
 //! From v0.14.4, a sentence of a proposed ADR that cites another ADR and holds the word proposed or
 //! accepted fails as well.
 
-use super::{EARLIEST, Input, Inputs, Rule, STATUS_WORDS};
+use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
 use crate::bash;
 use crate::finding::Finding;
@@ -28,14 +28,13 @@ pub const RULE: Rule = Rule {
               outside a code span, the successor its status names; a rejected ADR has none, so its \
               citation fails. docs/SPECIFICATION.md is no exception; only a human lands its \
               change. A file .gitattributes marks 'linguist-generated' is exempt. Each identifier \
-              fails at most once a line. From v0.14.4, a proposed ADR fails a sentence that cites \
+              fails at most once a line. A proposed ADR fails a sentence that cites \
               another ADR and holds 'proposed' or 'accepted'.",
     reads: &[
         Input::Adr,
         Input::TextFiles,
         Input::RuleKeys,
         Input::Generated,
-        Input::Release,
     ],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -183,9 +182,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             }
         }
     }
-    if inputs.carries_at_least(STATUS_WORDS) {
-        found.extend(status_words(inputs, &categories));
-    }
+    found.extend(status_words(inputs, &categories));
     found.extend(unlisted_keys(inputs));
     found
 }
@@ -589,11 +586,9 @@ mod tests {
         assert_eq!(found, want);
     }
 
-    /// The status sentences fail at v0.14.4, and on a tree that says `unreleased`; a tree of
-    /// v0.14.2 gets none, as its bash has no such check.
+    /// A proposed ADR fails a sentence that cites another ADR and holds its status.
     #[test]
-    fn a_status_word_fails_from_v0_14_4_and_not_before() {
-        use crate::config::Version;
+    fn a_status_word_fails() {
         use crate::testing::cat_id;
         let (own, other) = (cat_id("SEC", "own-rule"), cat_id("SEC", "other-rule"));
         let mut inputs = Inputs::default();
@@ -613,16 +608,10 @@ mod tests {
                 .text_files
                 .insert(format!("docs/adr/{id}.md"), text.into_bytes());
         }
-        let mut status = |release: Option<Version>| {
-            inputs.release = release;
-            check(&inputs)
-                .into_iter()
-                .map(|f| (f.reason, f.file, f.line))
-                .collect::<Vec<_>>()
-        };
-        let finding = vec![("status", format!("docs/adr/{own}.md"), Some(7))];
-        assert_eq!(status(None), finding);
-        assert_eq!(status(Some(STATUS_WORDS)), finding);
-        assert!(status(Some(EARLIEST)).is_empty());
+        let found = check(&inputs)
+            .into_iter()
+            .map(|f| (f.reason, f.file, f.line))
+            .collect::<Vec<_>>();
+        assert_eq!(found, [("status", format!("docs/adr/{own}.md"), Some(7))]);
     }
 }

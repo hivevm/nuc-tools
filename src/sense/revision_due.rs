@@ -43,6 +43,7 @@ pub const SENSOR: Sensor = Sensor {
         super::DRIVER,
         super::ENVIRONMENT,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 

@@ -12,8 +12,6 @@ use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
-pub mod across;
-
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
 #[derive(Debug)]
@@ -75,16 +73,16 @@ pub const NOTES: Rule = Rule {
               the maintainer reads each (API-upgrade-from-v0-15-0).",
 };
 
-/// The lines of the project's runner across the cut that do not move into `nuc.toml`, and the
-/// lines of the old runner the project dropped.
+/// The lines of the project's runner across the cut, the release without
+/// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
+/// release before v0.15.0 (API-upgrade-from-v0-15-0). Its keys stay, as a key stays once listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
-    reasons: &[across::DROPPED, across::UNMOVED],
-    explain: "across the cut, the release without scripts/check-all.sh, nuc upgrade deletes the \
-              runner and moves each run line of the project's own into nuc.toml as a check; a \
-              line it cannot move stands there as a comment for the maintainer to declare or drop, \
-              and a run line of the old runner the project dropped is listed, since the new \
-              release's list runs that check (API-upgrade-from-v0-15-0).",
+    reasons: &["dropped", "unmoved"],
+    explain: "nuc 0.14.0 takes a project across the cut, the release without \
+              scripts/check-all.sh, and lists the run lines of its runner it cannot move into \
+              nuc.toml; this nuc takes up no release before v0.15.0, so it reports nothing under \
+              this rule (API-upgrade-from-v0-15-0).",
 };
 
 /// Every rule of `nuc upgrade`.
@@ -96,11 +94,21 @@ pub const RUN: &str = "upgrade/run";
 /// The reasons of a refusal, each a cause that keeps `nuc upgrade` from writing.
 pub const RUN_REASONS: &[&str] = &[
     "usage", "main", "changed", "release", "old", "order", "ref", "version", "path", "write",
+    "floor",
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-from-v0-15-0): a project before it takes up v0.14.2 with `nuc` 0.8.0 first.
+/// (API-upgrade-from-v0-15-0): a project before it takes up v0.15.0 with `nuc` 0.14.0 first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
+
+/// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
+/// names: a runner is a release before the floor (API-releases-from-v0-15-0 §1).
+pub fn runner_refused(runner: bool) -> Result<(), Refusal> {
+    match crate::placement::below_floor(&crate::placement::Placed::Unreleased, runner) {
+        Some(message) => Err(Refusal::new(crate::placement::FLOOR, message)),
+        None => Ok(()),
+    }
+}
 
 /// The rule of that ID, if `nuc upgrade` has it.
 pub fn find(id: &str) -> Option<&'static Rule> {
@@ -178,10 +186,11 @@ pub fn releases(readme: &str, argument: &str) -> Result<(Version, Version), Refu
         return Err(Refusal::new(
             "old",
             format!(
-                "the project carries {}, before {}, the earliest nuc takes up from: it takes up {} \
-                 first with nuc 0.8.0",
+                "the project carries {}, before {}, the earliest nuc takes up from: nuc {} \
+                 takes it up to {} first",
                 tag(old),
                 tag(EARLIEST),
+                crate::placement::TAKES_UP,
                 tag(EARLIEST)
             ),
         ));
@@ -299,13 +308,9 @@ pub fn plan(
     let mut plan = Plan::default();
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
-    let cut = across::crosses(old, new);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
-        // Across the cut the runner is deleted, whatever the project's file holds
-        // (API-upgrade-from-v0-15-0).
-        let runner = cut && path == crate::runner::RUNNER;
-        if now == have || (now == was && !is_base(path) && !runner) {
+        if now == have || (now == was && !is_base(path)) {
             continue;
         }
         let linked = [was, now, have]
@@ -322,7 +327,7 @@ pub fn plan(
             ));
             continue;
         }
-        if !is_base(path) && !runner && have != was {
+        if !is_base(path) && have != was {
             let diff = format!("git diff refs/template/{from} refs/template/{to} -- {path}");
             let (reason, message) = match (was, now, have) {
                 (Some(_), Some(_), Some(_)) => (
@@ -850,13 +855,13 @@ mod tests {
             .collect()
     }
 
-    const README: &str = "# P\n\n- **Template release:** v0.14.2 — the release of NUC.\n";
+    const README: &str = "# P\n\n- **Template release:** v0.15.0 — the release of NUC.\n";
 
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
-            releases(README, "v0.15.0"),
-            Ok((Version(0, 14, 2), Version(0, 15, 0)))
+            releases(README, "v0.16.0"),
+            Ok((Version(0, 15, 0), Version(0, 16, 0)))
         );
     }
 
@@ -865,32 +870,32 @@ mod tests {
         for readme in [
             "# P\n",
             "- **Template release:** unreleased\n",
-            "- **Template release:** v0.14.2, forked\n",
+            "- **Template release:** v0.15.0, forked\n",
         ] {
-            assert_eq!(releases(readme, "v0.15.0").unwrap_err().reason, "release");
+            assert_eq!(releases(readme, "v0.16.0").unwrap_err().reason, "release");
         }
     }
 
     /// Verifies: API-upgrade-from-v0-15-0
     #[test]
-    fn a_release_before_v0_14_2_is_refused() {
-        let readme = "- **Template release:** v0.14.1\n";
+    fn a_release_before_v0_15_0_is_refused() {
+        let readme = "- **Template release:** v0.14.5\n";
         let refusal = releases(readme, "v0.15.0").unwrap_err();
         assert_eq!(refusal.reason, "old");
         assert_eq!(
             refusal.message,
-            "the project carries v0.14.1, before v0.14.2, the earliest nuc takes up from: it \
-             takes up v0.14.2 first with nuc 0.8.0"
+            "the project carries v0.14.5, before v0.15.0, the earliest nuc takes up from: nuc \
+             0.14.0 takes it up to v0.15.0 first"
         );
-        let readme = "- **Template release:** v0.14.2\n";
-        assert!(releases(readme, "v0.15.0").is_ok());
+        let readme = "- **Template release:** v0.15.0\n";
+        assert!(releases(readme, "v0.16.0").is_ok());
     }
 
     #[test]
     fn the_new_release_is_a_tag_above_the_old() {
-        assert_eq!(releases(README, "v0.14.2").unwrap_err().reason, "order");
-        assert_eq!(releases(README, "v0.14.1").unwrap_err().reason, "order");
-        for argument in ["0.15.0", "v0.15", "v0.015.0", "v0.15.0-rc1", "main"] {
+        assert_eq!(releases(README, "v0.15.0").unwrap_err().reason, "order");
+        assert_eq!(releases(README, "v0.14.5").unwrap_err().reason, "order");
+        for argument in ["0.16.0", "v0.16", "v0.016.0", "v0.16.0-rc1", "main"] {
             assert_eq!(
                 releases(README, argument).unwrap_err().reason,
                 "usage",

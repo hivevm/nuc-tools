@@ -1,18 +1,15 @@
 //! The reading of the template's `scripts/check-budget.sh`, which the rules `budget/list` and
 //! `budget/size` share here, beside them, so that no rule module calls another: the items of the
-//! rule text, the lines of `scripts/budget.txt`, and the words of an item as the bash counts them,
+//! rule text, the lines of `docs/budget.txt`, and the words of an item as the bash counts them,
 //! by bytes itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bash::{awk_lines, byte_words, is_space};
 
-/// The list of the counts, under the root.
-pub const LIST: &str = "scripts/budget.txt";
-
-/// The list of the counts on a tree held to the list `nuc` carries, from template release
-/// v0.15.0, which ships no `scripts/` (API-rules-read-list-without-scripts §4).
-pub const MOVED_LIST: &str = "docs/budget.txt";
+/// The list of the counts, under the root: from template release v0.15.0, which ships no
+/// `scripts/`, it stands in `docs/` (API-rules-read-list-without-scripts §4).
+pub const LIST: &str = "docs/budget.txt";
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
 /// assembled so that this file cites none: a copied message's identifier is no citation of this
@@ -29,12 +26,6 @@ pub struct Budget {
     /// `.`, and `docs/adr/NUC-<slug>.md` for each file there; with the bytes the bash hands
     /// `wc -w` where it counts the item, the ADR's file whole, and none where it does not.
     pub items: BTreeMap<String, Option<Vec<u8>>>,
-}
-
-/// The path of the list: [`MOVED_LIST`] on a tree `held` to the list `nuc` carries, [`LIST`]
-/// otherwise.
-pub fn path(held: bool) -> &'static str {
-    if held { MOVED_LIST } else { LIST }
 }
 
 /// A line of the list that is no comment and not blank, by its number from 1.

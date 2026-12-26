@@ -329,6 +329,10 @@ mod tests {
                 ),
             ]
         );
+        assert_eq!(
+            format!("{RULE_ID}:{}", found[1].0),
+            "docs/check-tables:untested"
+        );
     }
 
     #[test]

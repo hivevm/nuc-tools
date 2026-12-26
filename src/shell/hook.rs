@@ -8,12 +8,10 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use crate::catalogue;
+use crate::check_lists::CHECK_ALL;
 use crate::config;
-use crate::gate::lists;
 use crate::hook::{self, Answer, HookRule};
 use crate::placement;
-use crate::runner;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, RUN_CHECK, RUN_DOCS, git, running};
@@ -45,25 +43,19 @@ pub(super) fn run(name: &str, args: &[&str]) -> Result<u8, String> {
     run(args)
 }
 
-/// `nuc hook pre-commit`, whose shim runs `scripts/check-all.sh` on 3 and `scripts/check-docs.sh`
-/// on 4.
+/// `nuc hook pre-commit`, whose shim runs `nuc gate --changed` on 3 and the documentation check on
+/// 4.
 fn pre_commit(args: &[&str]) -> Result<u8, String> {
-    commit_hook("pre-commit", args, "scripts/check-all.sh", hook::pre_commit)
+    commit_hook("pre-commit", args, hook::pre_commit)
 }
 
-/// `nuc hook pre-merge-commit`, whose shim runs `scripts/check-docs.sh` on 3.
+/// `nuc hook pre-merge-commit`, whose shim runs the documentation check on 3.
 fn pre_merge_commit(args: &[&str]) -> Result<u8, String> {
-    commit_hook(
-        "pre-merge-commit",
-        args,
-        "scripts/check-docs.sh",
-        hook::pre_merge_commit,
-    )
+    commit_hook("pre-merge-commit", args, hook::pre_merge_commit)
 }
 
-/// A hook that takes no arguments and decides on the state of a commit, with the check script its
-/// shim runs on 3.
-fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Result<u8, String> {
+/// A hook that takes no arguments and decides on the state of a commit.
+fn commit_hook(name: &str, args: &[&str], decide: Decide) -> Result<u8, String> {
     if !args.is_empty() {
         return Err(format!("nuc hook {name} takes no arguments"));
     }
@@ -71,72 +63,21 @@ fn commit_hook(name: &str, args: &[&str], script: &str, decide: Decide) -> Resul
     same_git_dir(&dir)?;
     let root = work_tree(&dir)?;
     let on = turned_on(root.as_deref())?;
-    // A test of existence, which reads nothing (Q-12).
-    let has = |script: &str| {
-        root.as_ref()
-            .is_some_and(|root| root.join(script).is_file())
-    };
-    let runnerless = lacks_runner(root.as_deref());
-    // Without a work tree there is no runner, and no check script either.
-    let runner = root.as_deref().map_or(Ok(None), runner);
+    floor(name, root.as_deref())?;
     let state = hook::Commit {
         branch: git::probe(&dir, &["symbolic-ref", "--short", "-q", "HEAD"])?
             .map(|branch| line(&branch).to_owned()),
         merging: git::probe(&dir, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])?.is_some(),
-        check_script: has(script),
-        docs_script: has("scripts/check-docs.sh"),
-        docs_listed: hook::lists_docs(match &runner {
-            Ok(text) => Ok(text.as_deref()),
-            Err(why) => Err(why.as_str()),
-        }),
+        checks: has_checks(root.as_deref()),
     };
-    let decide_on = |state: &hook::Commit| decide(state, &is_on(&on));
-    carry_out(match runnerless {
-        Some(root) => without_runner(root, hook::runnerless(&state, decide_on))?,
-        None => decide_on(&state),
-    })
+    carry_out(decide(&state, &is_on(&on)))
 }
 
-/// The root of a work tree that has a `nuc.toml` and no runner, where `nuc gate` may run a list of
-/// its own; none of any other. Tests of existence, which read nothing (Q-12): a runner that is no
-/// file is missing, as the bash's `-f` finds it.
-fn lacks_runner(root: Option<&Path>) -> Option<&Path> {
-    root.filter(|root| !root.join(runner::RUNNER).is_file() && root.join("nuc.toml").is_file())
-}
-
-/// The decision of a hook in the work tree at `root`, which [`lacks_runner`], as
-/// [`hook::runnerless`] gives it. The README is read only where the hook would have a check run, so
-/// one that cannot be read keeps nothing else from its answer; there it is not decided (Q-1).
-fn without_runner<D: hook::Decision>(
-    root: &Path,
-    decided: hook::Runnerless<D>,
-) -> Result<D, String> {
-    let decided = match decided {
-        hook::Runnerless::Stands(decided) => return Ok(decided),
-        hook::Runnerless::Checks(decided) => decided,
-    };
-    if !decided.answer().runs_a_check() {
-        return Ok(decided);
-    }
-    let readme = Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))?;
-    let placed = placement::of(readme.as_deref());
-    let answer =
-        decided
-            .answer()
-            .clone()
-            .without_runner(&catalogue::TEMPLATE, lists::LISTS, &placed);
-    Ok(decided.with_answer(answer))
-}
-
-/// The runner's bytes in the work tree at `root`, read through the tree so that no read leaves the
-/// repository (Q-12): none where the runner is no file, as `-f` finds it; why where it cannot be
-/// read, one that resolves outside the repository included.
-fn runner(root: &Path) -> Result<Option<Vec<u8>>, String> {
-    let (tree, path) = (Tree::new(root.to_path_buf())?, root.join(runner::RUNNER));
-    if !tree.is_file_inside(&path)? {
-        return Ok(None);
-    }
-    tree.read_bytes(&path)
+/// Whether the work tree at `root` has a `nuc.toml`, whose checks `nuc gate` runs by the list
+/// `nuc` carries (API-hook-checks-without-runner); a test of existence, which reads nothing
+/// (Q-12). Without a work tree there is none.
+fn has_checks(root: Option<&Path>) -> bool {
+    root.is_some_and(|root| root.join("nuc.toml").is_file())
 }
 
 /// The directory git runs the hook in.
@@ -253,6 +194,7 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     let pushed = hook::pushed_refs(&read_stdin()?)?;
     let root = work_tree(&dir)?;
     let on = turned_on(root.as_deref())?;
+    floor("pre-push", root.as_deref())?;
     let tree = match &root {
         Some(root) if clean(root)? => {
             git::probe(&dir, &["rev-parse", "-q", "--verify", "HEAD^{tree}"])?
@@ -269,22 +211,14 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         Some(_) => judged(&dir, &pushed, &is_on(&on))?,
         None => Vec::new(),
     };
-    let runnerless = lacks_runner(root.as_deref());
     let state = hook::Push {
         refs: pushed,
         tree,
         recorded,
-        // A test of existence, which reads nothing (Q-12).
-        check_script: root
-            .as_ref()
-            .is_some_and(|root| root.join(runner::RUNNER).is_file()),
+        checks: has_checks(root.as_deref()),
         judged,
     };
-    let decide_on = |state: &hook::Push| hook::pre_push(state, &is_on(&on));
-    let out = match runnerless {
-        Some(root) => without_runner(root, hook::runnerless(&state, decide_on))?,
-        None => decide_on(&state),
-    };
+    let out = hook::pre_push(&state, &is_on(&on));
     for notice in &out.notices {
         eprintln!("{notice}");
     }
@@ -402,6 +336,9 @@ fn reference_transaction(args: &[&str]) -> Result<u8, String> {
         return Ok(PASSED);
     }
     same_git_dir(&dir)?;
+    // Only a move of main is decided, so the floor refuses only there: a transaction this hook
+    // passes on any tree stays passed (API-releases-from-v0-15-0 §1).
+    floor("reference-transaction", work_tree(&dir)?.as_deref())?;
     let refs = git::run(
         &dir,
         &[
@@ -530,6 +467,24 @@ fn same_git_dir(dir: &Path) -> Result<(), String> {
     }
 }
 
+/// Not decided where the floor refuses the work tree at `root`: its README names a release before
+/// the floor, or the runner lies in it, whatever its README names. The hook `name` refuses as its
+/// refusals do, fail closed (API-releases-from-v0-15-0 §1). Without a work tree there is no tree
+/// to refuse. A README that cannot be read is not decided (Q-12).
+fn floor(name: &str, root: Option<&Path>) -> Result<(), String> {
+    let Some(root) = root else {
+        return Ok(());
+    };
+    // A test of existence, which reads nothing (Q-12).
+    let runner = root.join(CHECK_ALL).is_file();
+    let readme = Tree::new(root.to_path_buf())?.read_checked(&root.join("README.md"))?;
+    let placed = placement::of(readme.as_deref());
+    match placement::refused(&placed, runner, &format!("hook/{name}")) {
+        Some(refusal) => Err(refusal),
+        None => Ok(()),
+    }
+}
+
 /// The root of the work tree git runs the hook in, none where the repository has no work tree.
 fn work_tree(dir: &Path) -> Result<Option<PathBuf>, String> {
     let inside = git::run(dir, &["rev-parse", "--is-inside-work-tree"])?;
@@ -571,6 +526,7 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
     // here as in every hook (API-toml-rules-and-hooks).
     turned_on(Some(&dir))?;
+    floor("merge-adr-index", Some(&dir))?;
     let scratch = scratch_dir(&dir)?;
     let merged = merge_sides(&dir, &scratch, [base, ours, theirs]);
     let _ = fs::remove_dir_all(&scratch);

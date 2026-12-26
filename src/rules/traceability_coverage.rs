@@ -23,8 +23,7 @@ pub const RULE: Rule = Rule {
               criteria of the specification no test cites yet are listed in the summary as \
               pending work, never as a finding. The ADRs are those named by category, each cited \
               by its name. A marker joins its identifiers by spaces, commas, or 'and'. The \
-              exemption counts in the section Enforcement alone. From template release v0.15.0, \
-              on a tree without scripts/check-all.sh, a NUC- ADR a test of nuc cites counts as \
+              exemption counts in the section Enforcement alone. A NUC- ADR a test of nuc cites counts as \
               cited where its file is the blob docs/adr/NUC.blobs lists.",
     reads: &[
         Input::Markers,
@@ -140,9 +139,6 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 /// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it. A `NUC-` ADR the project
 /// changed counts only by a marker of the tree.
 fn cited_by_nuc(inputs: &Inputs) -> Vec<String> {
-    if !inputs.held_to_list() {
-        return Vec::new();
-    }
     let (Ok(blobs), Some(list)) = (&inputs.base.blobs, &inputs.base.list) else {
         return Vec::new();
     };
@@ -192,7 +188,6 @@ fn exemption(text: &[u8]) -> Exemption {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::WITHOUT_SCRIPTS;
     use crate::testing::{cat_id, mark};
 
     /// The identifier of the ADR the tests call `n`.
@@ -394,10 +389,9 @@ mod tests {
         assert!((RULE.check)(&inputs).refusal.is_some());
     }
 
-    /// On a tree of v0.15.0 or of `unreleased` without the runner, an accepted `NUC-` ADR no marker
-    /// cites counts as cited where the set of `nuc` holds it and its file is the listed blob. It is
-    /// uncited where its blob differs, where the set does not hold it, on a tree with the runner,
-    /// and on a tree of v0.14.5, as before.
+    /// An accepted `NUC-` ADR no marker cites counts as
+    /// cited where the set of `nuc` holds it and its file is the listed blob. It is uncited where
+    /// its blob differs, and where the set does not hold it.
     /// Verifies: API-rules-read-list-without-scripts
     #[test]
     fn a_nuc_adr_the_tests_of_nuc_cite_counts_on_a_tree_held_to_the_list() {
@@ -419,11 +413,9 @@ mod tests {
                  or declare it not mechanically decidable in its Enforcement section"
             )
         };
-        let tree = |release, runner, listed: &str| {
+        let tree = |listed: &str| {
             let mut inputs = inputs(SPEC, &[], "");
             inputs.adr = [adr(cited), adr(&other)].into_iter().collect();
-            inputs.release = release;
-            inputs.held = crate::rules::held_of(release, runner);
             inputs.base = crate::rules::docs_base_blobs::Base {
                 blobs: Ok(vec![
                     (format!("{cited}.md"), "b1".to_owned()),
@@ -433,11 +425,7 @@ mod tests {
             };
             messages(&inputs)
         };
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), false, "b1"), [uncited(&other)]);
-        assert_eq!(tree(None, false, "b1"), [uncited(&other)]);
-        let both = [uncited(cited), uncited(&other)];
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), false, "b0"), both);
-        assert_eq!(tree(Some(WITHOUT_SCRIPTS), true, "b1"), both);
-        assert_eq!(tree(Some(crate::rules::GATE_CI_STEP), false, "b1"), both);
+        assert_eq!(tree("b1"), [uncited(&other)]);
+        assert_eq!(tree("b0"), [uncited(cited), uncited(&other)]);
     }
 }

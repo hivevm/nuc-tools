@@ -8,7 +8,6 @@ use std::env;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crate::catalogue;
 use crate::config;
 use crate::sense::{
     self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
@@ -93,7 +92,9 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ));
     };
     let placed = super::placed(&tree.root)?;
-    let release = sense::release(sensor, &placed).map_err(|refusal| refusal.to_string())?;
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    sense::release(sensor, &placed, runner).map_err(|refusal| refusal.to_string())?;
     refuse_environment(sensor.name, &tree.root)?;
     let passed = |report| Sensed {
         report,
@@ -150,15 +151,15 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     let report = match (sensor.name, args) {
         ("work-measures", []) => {
             let mut repo = SensorGit::new(&tree, work_measures::SENSOR.name);
-            work_measures::report(&mut repo, release)
+            work_measures::report(&mut repo)
         }
         ("backlog", []) => backlog(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree),
-        ("rule-load", []) => rule_load(&tree, release, &placed),
+        ("rule-load", []) => rule_load(&tree),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
-            tests_kept(&tree, change, &placed)
+            tests_kept(&tree, change)
         }
         _ => return Err(super::usage()),
     }
@@ -411,13 +412,7 @@ fn git_refusal(sensor: &'static str) -> impl Fn(String) -> Refusal + Copy {
 /// asks it, and never through a textconv driver or an external diff of the repository (Q-7). A tree
 /// held to the list `nuc` carries has every form of a Rust `ignore` read
 /// (API-tests-kept-reads-every-ignore).
-fn tests_kept(
-    tree: &Tree,
-    change: &[&str],
-    placed: &crate::placement::Placed,
-) -> Result<Vec<u8>, Refusal> {
-    let runner = tree.path(crate::check_lists::CHECK_ALL).is_file();
-    let held = crate::gate::lists::held_to(placed, runner).is_some();
+fn tests_kept(tree: &Tree, change: &[&str]) -> Result<Vec<u8>, Refusal> {
     let (base, head) = (change.first().copied(), change.get(1).copied());
     let root = &tree.root;
     let sensor = tests_kept::SENSOR.name;
@@ -453,7 +448,7 @@ fn tests_kept(
         git::diff(root, &["core.quotePath=false"], git::Diff::Diff, &args).map_err(undecided)?;
     refuse_driven_markers(root, &base, &head, &diff)?;
     let mut findings = tests_kept::removals(&name_status);
-    findings.extend(tests_kept::markers(&diff, held)?);
+    findings.extend(tests_kept::markers(&diff)?);
     Ok(tests_kept::report(
         &commit(&base, true)?,
         &commit(&head, true)?,
@@ -1702,9 +1697,8 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     plan_frontier::report(tickets.len(), &placed, &errors)
 }
 
-/// What `rule-load` needs, once the tree's binding ADRs sensor and each library it sources are the
-/// template's, by the blobs `nuc` carries, of the release `Catalogue::compared` names, or on a
-/// tree whose list `nuc` carries without a comparison (API-sensors-ported-to-the-list): `AGENTS.md`
+/// What `rule-load` needs, on a tree whose list `nuc` carries, without a comparison of any script
+/// of the tree (API-sensors-ported-to-the-list, API-releases-from-v0-15-0 §7): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
@@ -1712,15 +1706,7 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 /// (API-sensors-ported-to-the-list). A file the bash counts as 0 words since it cannot read
 /// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
-fn rule_load(
-    tree: &Tree,
-    release: config::Version,
-    placed: &crate::placement::Placed,
-) -> Result<Vec<u8>, Refusal> {
-    let runner = tree.path(crate::check_lists::CHECK_ALL).is_file();
-    if !rule_load::compares_no_blob(placed, runner) {
-        compare_binding_script(tree, release)?;
-    }
+fn rule_load(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refused = |message: String| Refusal {
         sensor: rule_load::SENSOR.name,
         reason: "file",
@@ -1753,23 +1739,6 @@ fn rule_load(
         }
     }
     rule_load::report(agents.as_deref(), &binding, &skills)
-}
-
-/// Whether the tree's binding ADRs sensor and each library it sources are the template's of the
-/// release `Catalogue::compared` names, by the blobs `nuc` carries; the sensor's refusal where not.
-fn compare_binding_script(tree: &Tree, release: config::Version) -> Result<(), Refusal> {
-    let script = rule_load::BINDING_SCRIPT;
-    // Where `nuc` carries no blob of a file, `the_template_s` refuses before it compares one.
-    let names: Vec<String> = catalogue::TEMPLATE
-        .files(release, script)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(file, _)| file)
-        .collect();
-    let blobs = tree.blobs_of(&names);
-    catalogue::TEMPLATE
-        .the_template_s(release, script, &blobs)
-        .map_err(|why| rule_load::blob_refused(&why))
 }
 
 /// Whether the path under the root is a file, as the bash's `-f` tests it: it follows a symbolic

@@ -25,9 +25,9 @@ use crate::placement::{self, Placed};
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
 /// (API-releases-from-v0-15-0 §1), or a later one where the bash before it needs more than
-/// git (API-sensors-ported-to-the-list); the releases after v0.14.2 from which it reports as
+/// git (API-sensors-ported-to-the-list); the releases after the first from which it reports as
 /// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
-/// template's trees, a later first release among them; and the reasons of its refusals, each the
+/// template's trees; and the reasons of its refusals, each the
 /// end of a key `sense/<name>:<reason>`.
 pub struct Sensor {
     pub name: &'static str,
@@ -81,10 +81,21 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
     ALL.iter().find(|sensor| sensor.name == name)
 }
 
-/// The release a sensor reports as, where `placement::acted_as` places the tree; refused below
-/// the sensor's first release, the earliest `nuc` decides (API-releases-from-v0-15-0 §1)
-/// or the one from which its bash needs only git (API-sensors-ported-to-the-list).
-pub fn release(sensor: &Sensor, placed: &Placed) -> Result<Version, Refusal> {
+/// The reason every sensor refuses a tree below the floor with (API-releases-from-v0-15-0 §1).
+pub const FLOOR: &str = placement::FLOOR;
+
+/// The release a sensor reports as, where `placement::acted_as` places the tree, `runner` where
+/// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
+/// included (API-releases-from-v0-15-0 §1), and below the sensor's first release
+/// (API-sensors-ported-to-the-list).
+pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
+    if let Some(message) = placement::below_floor(placed, runner) {
+        return Err(Refusal {
+            sensor: sensor.name,
+            reason: FLOOR,
+            message,
+        });
+    }
     let since = sensor.since;
     placement::acted_as(placed, since).map_err(|release| Refusal {
         sensor: sensor.name,
@@ -208,28 +219,39 @@ mod tests {
         );
     }
 
+    /// Every sensor refuses a tree below the floor, one with the runner included, with the reason
+    /// `floor` and naming `nuc` 0.14.0; a tree that names no release reads as the newest.
+    /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_reads_as_the_newest() {
         let sensor = &revision_due::SENSOR;
         let newest = placement::newest();
         let earliest = crate::rules::EARLIEST;
-        assert_eq!(release(sensor, &Placed::NoLine), Ok(newest));
-        assert_eq!(release(sensor, &Placed::Unreleased), Ok(newest));
-        assert_eq!(release(sensor, &Placed::At(earliest)), Ok(earliest));
-        // Every sensor refuses below the earliest release `nuc` decides.
+        assert_eq!(release(sensor, &Placed::NoLine, false), Ok(newest));
+        assert_eq!(release(sensor, &Placed::Unreleased, false), Ok(newest));
+        assert_eq!(release(sensor, &Placed::At(earliest), false), Ok(earliest));
         for sensor in ALL {
-            let refusal = release(sensor, &Placed::Before(Version(0, 14, 1))).unwrap_err();
-            assert_eq!(refusal.reason, RELEASE);
-            let refusal = refusal.to_string();
-            assert!(
-                refusal.contains(&format!("before v{}", sensor.since)),
-                "{refusal}"
+            for (placed, runner) in [
+                (Placed::Before(Version(0, 14, 5)), false),
+                (Placed::At(earliest), true),
+                (Placed::Unreleased, true),
+            ] {
+                let refusal = release(sensor, &placed, runner).unwrap_err();
+                assert_eq!(refusal.reason, FLOOR);
+                let refusal = refusal.to_string();
+                assert!(
+                    refusal.contains("nuc 0.14.0 takes the tree up"),
+                    "{refusal}"
+                );
+                assert!(
+                    refusal.ends_with(&format!("[sense/{}:floor]", sensor.name)),
+                    "{refusal}"
+                );
+            }
+            assert_eq!(
+                release(sensor, &Placed::At(sensor.since), false),
+                Ok(sensor.since)
             );
-            assert!(
-                refusal.ends_with(&format!("[sense/{}:release]", sensor.name)),
-                "{refusal}"
-            );
-            assert_eq!(release(sensor, &Placed::At(sensor.since)), Ok(sensor.since));
         }
     }
 

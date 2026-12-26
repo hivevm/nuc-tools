@@ -1,5 +1,5 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
-//! that a line of `scripts/budget.txt` names has the count of words the line records, counted by
+//! that a line of `docs/budget.txt` names has the count of words the line records, counted by
 //! bytes, the count read as bash's arithmetic reads it.
 
 use super::{Input, Inputs, Outcome, Rule};
@@ -17,9 +17,8 @@ pub const RULE: Rule = Rule {
               ADR without their headings. A word is a run of bytes between ASCII white \
               space. A rise \
               waits for the human to accept it, and a cut lowers its line in the change that \
-              makes it, so the rule text grows only on purpose. The list is scripts/budget.txt, \
-              and from template release v0.15.0, on a tree without scripts/check-all.sh, \
-              docs/budget.txt; there, in a project without TEMPLATE-SETUP.md, only the base \
+              makes it, so the rule text grows only on purpose. The list is docs/budget.txt; \
+              in a project without TEMPLATE-SETUP.md, only the base \
               counts, AGENTS.md and the NUC- ADRs.",
     reads: &[Input::Budget, Input::SetupFile],
     // The list and its items come with the check of the list, from the same release.
@@ -42,10 +41,10 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(list) = &budget.list else {
         return Outcome::default();
     };
-    let at = crate::budget::path(inputs.held_to_list());
-    // A project held to the list counts only the base, the template's in every project
+    let at = crate::budget::LIST;
+    // A project counts only the base, the template's in every project
     // (API-rules-read-list-without-scripts).
-    let base_only = inputs.held_to_list() && !inputs.setup_file;
+    let base_only = !inputs.setup_file;
     let mut findings = Vec::new();
     for line in lines(list) {
         let Line::Entry {
@@ -137,16 +136,18 @@ mod tests {
             ),
         ];
         let list = "3 AGENTS.md\n4 .agents/skills/a/\n3 docs/adr/NUC-x.md\n9 docs/adr/NUC-z.md\n";
+        let mut template = inputs(list, &items);
+        template.setup_file = true;
         assert_eq!(
-            keys(&inputs(list, &items)),
+            keys(&template),
             [
                 format!(
                     ".agents/skills/a/ over 5 words over its line of 4 — a rise is the human's to \
-                     accept: raise the line in scripts/budget.txt and name it in the hand-off ({ADR})"
+                     accept: raise the line in docs/budget.txt and name it in the hand-off ({ADR})"
                 ),
                 format!(
                     "docs/adr/NUC-x.md over 4 words over its line of 3 — a rise is the human's to \
-                     accept: raise the line in scripts/budget.txt and name it in the hand-off ({ADR})"
+                     accept: raise the line in docs/budget.txt and name it in the hand-off ({ADR})"
                 ),
             ]
         );
@@ -154,7 +155,7 @@ mod tests {
             keys(&inputs("4 AGENTS.md\n", &items)),
             [
                 "AGENTS.md under 3 words under its line of 4 — record the cut: lower the line in \
-                 scripts/budget.txt to 3"
+                 docs/budget.txt to 3"
             ]
         );
     }
@@ -182,7 +183,7 @@ mod tests {
     }
 
     /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
-    /// skipped and a line of the base still counts; in the template, and on v0.14.5, each counts.
+    /// skipped and a line of the base still counts; in the template each counts.
     /// Verifies: API-rules-read-list-without-scripts
     #[test]
     fn a_project_held_to_the_list_counts_only_the_base() {
@@ -191,14 +192,10 @@ mod tests {
 1 .agents/skills/a/
 ";
         let mut held = inputs(list, &items);
-        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
         let found = keys(&held);
         assert_eq!(found.len(), 1);
         assert!(found[0].starts_with("AGENTS.md under"), "{found:?}");
         held.setup_file = true;
-        assert_eq!(keys(&held).len(), 2);
-        held.setup_file = false;
-        held.held = None;
         assert_eq!(keys(&held).len(), 2);
     }
 
@@ -207,8 +204,7 @@ mod tests {
     /// Verifies: API-rules-read-list-without-scripts
     #[test]
     fn a_moved_list_is_named_by_its_path() {
-        let mut inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
-        inputs.held = Some(crate::rules::WITHOUT_SCRIPTS);
+        let inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
         assert_eq!(
             keys(&inputs),
             [
@@ -229,7 +225,6 @@ mod tests {
             (".agents/skills/own/", "the project's own"),
         ];
         let mut held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
-        held.held = Some(crate::rules::WITHOUT_SCRIPTS);
         held.setup_file = true;
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");

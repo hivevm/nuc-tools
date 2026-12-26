@@ -31,6 +31,7 @@ pub const SENSOR: Sensor = Sensor {
         super::ENVIRONMENT,
         super::HUNK,
         super::RELEASE,
+        super::FLOOR,
     ],
 };
 

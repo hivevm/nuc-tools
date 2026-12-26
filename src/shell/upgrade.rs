@@ -53,6 +53,9 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let readme = read_readme(&repo)?;
     let (old, new) = upgrade::releases(&String::from_utf8_lossy(&readme), argument)
         .map_err(|r| r.to_string())?;
+    // A test of existence, which reads nothing (Q-12); the working tree is HEAD's by now.
+    upgrade::runner_refused(root.join(crate::check_lists::CHECK_ALL).is_file())
+        .map_err(|r| r.to_string())?;
     let (old_ref, new_ref) = (template_ref(&root, old)?, template_ref(&root, new)?);
     refuse_newer_nuc(&root, &new_ref, new)?;
     let (was, now, head) = (
@@ -67,15 +70,9 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, &now, new)?;
     judgments.extend(upgrade::skipped(old, new));
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
-    let moved = runner_moved(&root, &plan, (&was, &now, &head), (old, new))?;
-    judgments.extend(moved.judgments);
-    let raised = moved.raised;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
-    }
-    if let Some(toml) = moved.toml.as_deref() {
-        spliced.push(("nuc.toml", toml));
     }
     write_plan(&root, &plan, &blobs, &spliced)?;
     plan.judgments.extend(judgments);
@@ -83,12 +80,6 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         .sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
     for judgment in &plan.judgments {
         println!("{judgment}");
-    }
-    if let Some((from, to)) = raised {
-        eprintln!(
-            "nuc upgrade: nuc.toml: 'minimum' raised from {from} to {to}, the oldest nuc that reads \
-             what the take-up wrote."
-        );
     }
     let paths: Vec<&str> = spliced.iter().map(|(path, _)| *path).collect();
     let summary = upgrade::summary(&plan, &paths);
@@ -107,55 +98,6 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     } else {
         FOUND
     })
-}
-
-/// The runner across the cut, where the take-up crosses it: `nuc.toml` with the project's own
-/// `run` lines added as it leaves the plan, and the judgments (API-upgrade-from-v0-15-0). The
-/// blobs are read before the first write; a `nuc.toml` that is no regular file in `HEAD` or the
-/// working tree refuses the run with `path`, since the checks are written into it.
-fn runner_moved(
-    root: &Path,
-    plan: &Plan,
-    (was, now, head): (&Tree, &Tree, &Tree),
-    releases: (config::Version, config::Version),
-) -> Result<upgrade::across::Moved, String> {
-    if !upgrade::across::crosses(was, now) {
-        return Ok(upgrade::across::Moved::default());
-    }
-    let regular = |entry: &&Entry| entry.kind.regular();
-    let toml = match plan.changes.get("nuc.toml") {
-        Some(Change::Write(entry)) => Some(entry),
-        Some(Change::Delete) => None,
-        None => match head.get("nuc.toml") {
-            Some(entry) if !regular(&entry) => {
-                return Err(refusal(
-                    "path",
-                    "nuc.toml: no regular file in HEAD, and the checks of the runner are written \
-                     into it",
-                ));
-            }
-            entry => entry,
-        },
-    };
-    if !matches!(found(root, "nuc.toml"), Found::Nothing | Found::Regular) {
-        return Err(refusal(
-            "path",
-            "nuc.toml: no regular file in the working tree, and the checks of the runner are \
-             written into it",
-        ));
-    }
-    let old = &was[crate::runner::RUNNER];
-    let project = head.get(crate::runner::RUNNER).filter(regular);
-    let mut objects: BTreeSet<&str> = BTreeSet::from([old.object.as_str()]);
-    objects.extend(project.map(|entry| entry.object.as_str()));
-    objects.extend(toml.map(|entry| entry.object.as_str()));
-    let blobs = read_blobs(root, &objects)?;
-    let runners = upgrade::across::Runners {
-        old: &blobs[&old.object],
-        project: project.map(|entry| blobs[&entry.object].as_slice()),
-        toml: toml.map(|entry| blobs[&entry.object].as_slice()),
-    };
-    Ok(upgrade::across::moved(&runners, releases, super::running()))
 }
 
 /// The README's bytes as they are, which the release line is spliced into, every other byte kept;

@@ -15,7 +15,7 @@ use super::{Fixture, git_in};
 
 /// The release the checkout's README names, from which every subcommand of `nuc branch` and most
 /// sensors decide.
-pub const RELEASE: &str = "v0.14.2";
+pub const RELEASE: &str = "v0.15.0";
 
 /// A bait: its name, which a row names to leave it out, and how it is set on the checkout.
 pub struct Item {
@@ -264,7 +264,6 @@ impl Bait {
             .write("README.md", &readme)
             .write("canary.sh", &script)
             .write("CONTRIBUTING.md", "# Contributing\n")
-            .write("scripts/check-all.sh", &script)
             .write("scripts/check-docs.sh", &script)
             .write(".github/workflows/checks.yml", &workflow)
             .write(".agents/skills/evil/SKILL.md", &skill)
@@ -286,7 +285,7 @@ impl Bait {
                 executable(fixture, &path);
             }
         }
-        for path in ["canary.sh", "scripts/check-all.sh", "scripts/check-docs.sh"] {
+        for path in ["canary.sh", "scripts/check-docs.sh"] {
             executable(fixture, path);
         }
         // The attributes of the tree, set now so that every branch carries them; the drivers

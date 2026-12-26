@@ -1,61 +1,9 @@
 # The corpus of the parity harness (TEST-parity-runs-as-declared-check), read by
-# scripts/check-parity.sh: each repository by URL and commit, on template release v0.14.2 or
-# later, run with the bash checks it carries and with nuc. A pull request moves a pin. The format
-# is one '[[repository]]' table per entry with the three keys below, each a string on a line of
-# its own, and the key 'cost', a number on a line of its own: the seconds one comparison of the
-# tree takes a shard of CI, the tree as pinned and each variant for it. The shards of the harness
-# cut the comparisons into slices of about equal cost by it; a tree without it is dealt at the
-# largest cost of the corpus. One entry alone may carry the key 'hooks = true' in place of the
-# cost: the template at v0.11.1, whose bash hooks the hook scenarios run on, compared in no other
-# way. An entry that pins the last runner of a release without scripts/ carries the key
-# 'last-runner', a string that names that release, one entry per release.
-#
-# The costs were measured on 2026-12-19 on ubuntu-latest, the runner of CI, whose four processors
-# run four comparisons at once. They come from the runs 50514948513, 50516711735, and 50516728292
-# of checks.yml, at one commit. In each run, the seconds the harness names for the jobs of a tree,
-# added up over the shards, are divided by the tree's comparisons and by four; the cost is the
-# mean of the three. One run does not do: each shard has a runner of its own, and their speeds
-# differ by half and more. A tree whose entry says so is measured otherwise. The derived trees were
-# measured at their earlier pins and keep those costs until a run measures them again.
-
-# The template at the commit of its release v0.11.1, the newest whose hooks are bash: the hook
-# scenarios run on it alone (API-hook-fixups-v0-14-2).
-[[repository]]
-name = "nuc-v0-11-1"
-url = "https://github.com/hivevm/nuc.git"
-commit = "dfb7774826f02ad6e0b32a277971879f8304c75d"
-hooks = true
-
-# The template at the commit of its release v0.14.2, the floor, whose checks read fenced code as
-# Markdown does and an exemption in the section Enforcement alone. Its cost is the mean of 7.79 and
-# 9.51, from two shards of run 50675379446: in one it ran 0.975 times as long as the tree of
-# v0.14.1, in the other as much slower than their costs as the other trees of the shard ran.
-[[repository]]
-name = "nuc-v0-14-2"
-url = "https://github.com/hivevm/nuc.git"
-commit = "fe3382f0793388ff677a93ffa378ce9a3ecb13fb"
-cost = 8.65
-
-# The template at the commit of its release v0.14.4, whose docs/adr-refs fails a sentence of a
-# proposed ADR that names another ADR's status, and whose split check reads a line's last marker.
-# No run has measured it yet: its cost is that of the tree of v0.14.2, which it differs from in
-# 20 files, four of them scripts that check or sense.
-[[repository]]
-name = "nuc-v0-14-4"
-url = "https://github.com/hivevm/nuc.git"
-commit = "a050432319534db5b09cfff7e578114f8a12b420"
-cost = 8.65
-
-# The template at the commit of its release v0.14.5, whose github/check-lists counts a one-line
-# 'run: nuc gate --ci' step with three variables in double quotes as a run of the runner's list,
-# and whose checks.yml has such a step. No run has measured it yet: its cost is that of the tree of
-# v0.14.4, which it differs from in one script, one fixture, the hooks, the workflow, and the
-# record.
-[[repository]]
-name = "nuc-v0-14-5"
-url = "https://github.com/hivevm/nuc.git"
-commit = "785c3a32c4e42746a40a14b7432dbd27179c6f80"
-cost = 8.65
+# scripts/check-parity.sh: the tree of the last runner of template release v0.15.0 alone
+# (API-releases-from-v0-15-0 §8). The harness refuses every other entry and never compares it. A
+# pull request moves the pin. The format is one '[[repository]]' table with the three keys below,
+# each a string on a line of its own, and the key 'last-runner', a string that names the release
+# whose last runner the entry pins.
 
 # The template's main at the commit its maintainer named as the last runner of v0.15.0, the first
 # release that ships no scripts/: the merge of hivevm/nuc#161, which moves what the template keeps
@@ -64,44 +12,9 @@ cost = 8.65
 # in nuc.toml, and of the merge of hivevm/nuc#148,
 # whose github/check-lists reads a gate step as an item of its job's steps. The harness names
 # v0.15.0 in the copy's README, and reads the copies of the tables there
-# (TEST-parity-runs-as-declared-check). Its cost is that of the tree of v0.14.5.
+# (TEST-parity-runs-as-declared-check).
 [[repository]]
 name = "nuc-last-runner-v0-15-0"
 url = "https://github.com/hivevm/nuc.git"
 commit = "ebf7c7a73bb98650d65cf1ec2305e3c093188226"
-cost = 8.65
 last-runner = "v0.15.0"
-
-# This repository at the commit of its main that merged the floor proposal, on template release
-# v0.14.2: a derived tree whose hooks the blob list pins.
-[[repository]]
-name = "nuc-tools"
-url = "https://github.com/hivevm/nuc-tools.git"
-commit = "fdcb8437ceec893db3b5a3f0f4a00429434c93ef"
-cost = 9.90
-
-# A derived repository on template release v0.14.2, at a fixed commit of its main.
-[[repository]]
-name = "nectar"
-url = "https://github.com/hivevm/nectar.git"
-commit = "8961d74c00874f62f48dadaa0918153db5d2d286"
-cost = 8.10
-
-# A derived repository on template release v0.14.2, at a fixed commit of its main.
-[[repository]]
-name = "ocelli"
-url = "https://github.com/hivevm/ocelli.git"
-commit = "1432839f77241192a75b94f37e3d00bc6266b695"
-cost = 10.30
-
-# A derived repository on template release v0.14.2, at a fixed commit of its main. No variant
-# names it: it is compared as pinned and on the variants for every tree. Its few comparisons are
-# long, and the processors stand idle while the variants wait for the tree as pinned and at the
-# end, which the seconds of its jobs leave out. So its cost is the seconds of the comparisons of
-# shard 6/6, which compared this tree alone in the three runs, divided by its comparisons: the
-# mean of 389, 521, and 644 s.
-[[repository]]
-name = "opamp-fleet"
-url = "https://github.com/mbrigl/opamp-fleet.git"
-commit = "1fc9f0813181ed0dafb8f69f9aa7236ab513dc64"
-cost = 32.38
