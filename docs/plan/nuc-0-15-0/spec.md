@@ -110,8 +110,9 @@ check with its ADR.
   checks, and the texts with the shims and their tests.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.15.0 decides template releases from v0.15.0 on, v0.16.0 among them.
-  - A tree of an earlier release is refused, by each command that decides a tree. The refusal names
-    `nuc` 0.14.0 as the release that takes it up to v0.15.0.
+  - A tree of an earlier release is refused, by each command that decides a tree, the git hooks
+    included: they fail closed (Q-1), since a project's lock pins the `nuc` it runs. The refusal
+    names `nuc` 0.14.0 as the release that takes it up to v0.15.0.
   - `nuc upgrade` across the cut goes. It takes a tree from v0.15.0 on to a later release only.
   - The behaviour of each rule under a release up to v0.14.5 goes, and with it each table, case,
     and constant that only those releases need.
