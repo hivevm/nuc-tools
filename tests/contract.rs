@@ -10072,6 +10072,140 @@ fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
     assert_eq!(ran(&fixture), ["count", "plain", "record", "stub"]);
 }
 
+/// A tree whose runner runs the stub `Stub` and whose `nuc.toml`, of the first `minimum` that
+/// reads the optional keys, declares `tables`, every check held by one step `nuc gate --ci`,
+/// committed.
+fn keyed_tree(name: &str, tables: &str) -> Fixture {
+    let fixture = bash_tree(name, &[("Stub", "stub", "echo ran > canary-stub\n")]);
+    fixture
+        .write(
+            "nuc.toml",
+            &format!(
+                "minimum = \"{}\"\nrules = []\n{tables}",
+                nuc::config::KEYS_SINCE
+            ),
+        )
+        .write(
+            ".github/workflows/checks.yml",
+            "jobs:\n  build:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n",
+        )
+        .write(".gitignore", "canary-*\nbin/\nlog\n");
+    fixture.commit("The declared checks with their keys");
+    fixture
+}
+
+/// A declared check with `sensor = true` is shown as the runner shows a sensor, its first line and
+/// how many follow, and its exit decides as any other check's does: exit 1 fails the gate. A
+/// table of `label` and `run` alone is shown as a check (a pin).
+/// Verifies: API-command-line-and-check-keys
+#[cfg(unix)]
+#[test]
+fn gate_shows_a_declared_sensor_as_a_sensor_and_its_exit_decides() {
+    let tables = "\n[[check]]\nlabel = \"Look\"\nrun = [\"look\"]\nsensor = true\n\n[[check]]\n\
+                  label = \"Plain\"\nrun = [\"look\"]\n";
+    let fixture = keyed_tree("gate-declared-sensor", tables);
+    let bin = programs(&fixture);
+    let look = |code: u8| format!("#!/bin/sh\nprintf 'one\\ntwo\\nthree\\n'\nexit {code}\n");
+    support::write_script(&bin.join("look"), &look(0));
+    let output = gate_with_programs(&fixture, std::slice::from_ref(&bin), &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(
+        err.contains(
+            "sensor: Look (N s) — one (+2 lines; --verbose shows them)\nok: Plain (N s) — three\n"
+        ),
+        "{err}"
+    );
+    support::write_script(&bin.join("look"), &look(1));
+    let output = gate_with_programs(&fixture, &[bin], &["--only", "Look"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(err.contains("FAILED:\n  - Look\n"), "{err}");
+}
+
+/// A declared check with `alone = true` starts once every other check has ended, and nothing runs
+/// beside it; two such checks run one after the other, in the order of the file, after the rest.
+/// The others still run side by side.
+/// Verifies: API-command-line-and-check-keys
+#[cfg(unix)]
+#[test]
+fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
+    let table = |label: &str, alone: bool| {
+        let key = if alone { "alone = true\n" } else { "" };
+        format!("\n[[check]]\nlabel = \"{label}\"\nrun = [\"span\", \"{label}\"]\n{key}")
+    };
+    let tables = [
+        table("A1", true),
+        table("B", false),
+        table("A2", true),
+        table("C", false),
+    ]
+    .concat();
+    let fixture = keyed_tree("gate-declared-alone", &tables);
+    let bin = programs(&fixture);
+    let log = fixture.root().join("log");
+    support::write_script(
+        &bin.join("span"),
+        &format!(
+            "#!/bin/sh\necho \"start $1\" >> '{0}'\nsleep 0.3\necho \"end $1\" >> '{0}'\n",
+            log.display()
+        ),
+    );
+    let path =
+        std::env::join_paths([bin, support::git_alone(&fixture), bash_dir()]).expect("a PATH");
+    let output = fixture.nuc_with(
+        &[
+            ("PATH", path.to_str().expect("UTF-8")),
+            ("NUC_GATE_JOBS", "4"),
+        ],
+        &["gate"],
+    );
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let log = std::fs::read_to_string(&log).expect("the checks ran");
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 8, "{log}");
+    // B and C side by side first, then A1 and A2, each alone, in the order of the file.
+    let mut first: Vec<&str> = lines[..4].to_vec();
+    first.sort_unstable();
+    assert_eq!(first, ["end B", "end C", "start B", "start C"], "{log}");
+    assert_eq!(
+        lines[..2].iter().filter(|l| l.starts_with("start")).count(),
+        2,
+        "{log}"
+    );
+    assert_eq!(
+        lines[4..],
+        ["start A1", "end A1", "start A2", "end A2"],
+        "{log}"
+    );
+}
+
+/// `alone` or `sensor` of another value than `true` or `false` makes `nuc.toml` unreadable for
+/// every command, and exits 2 before anything runs.
+/// Verifies: API-command-line-and-check-keys, API-toml-refusals-keyed, Q-1
+#[test]
+fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
+    for (key, cause) in [
+        ("alone = \"yes\"", "'alone' is not true or false"),
+        ("sensor = 1", "'sensor' is not true or false"),
+    ] {
+        let fixture = keyed_tree(
+            "gate-declared-flag-odd",
+            &format!("\n[[check]]\nlabel = \"L\"\nrun = [\"lint\"]\n{key}\n"),
+        );
+        for command in [&["gate"][..], &["check"]] {
+            let output = fixture.nuc(command);
+            let err = stderr(&output);
+            assert_eq!(code(&output), Some(2), "{key} {command:?}: {err}");
+            assert!(
+                err.contains(cause) && err.trim_end().ends_with("[config/toml:unreadable]"),
+                "{key} {command:?}: {err}"
+            );
+        }
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{key}");
+    }
+}
+
 /// A `files` that is a string, or an empty array, makes `nuc.toml` unreadable for every command,
 /// naming the check and the cause, and exits 2 before anything runs.
 /// Verifies: API-command-line-and-check-keys, API-toml-refusals-keyed, Q-1
@@ -10574,7 +10708,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
                 "",
                 "\n[[check]]\nlabel = \"L\"\nrun = [\"x\"]\nshell = \"sh\"\n",
             ),
-            "a key other than 'label', 'run', and 'files' in a [[check]] table; a newer nuc may read it",
+            "a key other than 'label', 'run', 'files', 'sensor', and 'alone' in a [[check]] table; a newer nuc may read it",
         ),
         (
             declaring("", "\n[[check]]\nrun = [\"x\"]\n"),

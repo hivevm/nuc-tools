@@ -309,9 +309,28 @@ impl Jobs<'_> {
     /// the order of the list, a skipped one taking no place, and handed to `on_end` as it ends, by
     /// its place in the plan, with its findings on the standard output and how it ran. A script
     /// that has exited takes no place while the run awaits the rest of its output.
+    /// A declared check with `alone` starts only once every other check has ended, and nothing
+    /// starts beside it: such checks run one after the other, in the order of the plan, after the
+    /// rest (API-command-line-and-check-keys §9).
     fn run(&self, plan: Vec<gate::Check>, max: usize, mut on_end: impl FnMut(usize, Vec<u8>, Ran)) {
+        let (alone, beside): (Vec<_>, Vec<_>) = plan
+            .into_iter()
+            .enumerate()
+            .partition(|(_, check)| matches!(&check.how, How::Declared(d) if d.alone));
+        self.run_some(beside, max, &mut on_end);
+        self.run_some(alone, 1, &mut on_end);
+    }
+
+    /// The checks given, each by its place in the plan, run at most `max` at once, as [`Self::run`]
+    /// runs a plan.
+    fn run_some(
+        &self,
+        plan: Vec<(usize, gate::Check)>,
+        max: usize,
+        on_end: &mut impl FnMut(usize, Vec<u8>, Ran),
+    ) {
         let mut running: Vec<(usize, gate::Check, Instant, Job)> = Vec::new();
-        let mut next = plan.into_iter().enumerate();
+        let mut next = plan.into_iter();
         let mut more = true;
         loop {
             let mut i = 0;

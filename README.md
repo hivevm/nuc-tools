@@ -197,6 +197,12 @@ run = ["shellcheck", "-x", "--"]
 files = ["*.sh", ":!tests/"]
 ```
 
+From 0.14.0 too, `sensor = true` shows a check as the runner showed a sensor, `sensor: <label>`
+with its first line and how many follow; its exit still decides. `alone = true` starts a check
+only once every other check has ended, and nothing beside it; two such checks run one after the
+other, in the order of the file, after the rest. Each key is `true` or `false`, `false` without
+it, and any other value is refused.
+
 ### Commands
 
 - `nuc check [--repo <path>] [--format text|json|sarif]` runs the rules `nuc.toml` turns on over the
