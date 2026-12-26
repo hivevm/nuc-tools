@@ -50,8 +50,8 @@ pub const SUCCESSOR_ADR: &str = concat!("NUC-", "checks-run-by-nuc");
 
 /// What the shell reads of the sensors: each path git lists as tracked or new and not ignored that
 /// is a file and that [`is_sensor`] holds as a sensor, in git's order,
-/// with whether its [`self_test`] is a file; the bytes of [`CHECKS_ADR`] where it is a file of
-/// `docs/adr/`; and whether [`SUCCESSOR_ADR`] is one.
+/// with whether its [`self_test`] is a file; and, where there is a sensor, the bytes of
+/// [`CHECKS_ADR`] where it is a file of `docs/adr/`, and whether [`SUCCESSOR_ADR`] is one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sensors {
     pub sensors: Vec<(String, bool)>,

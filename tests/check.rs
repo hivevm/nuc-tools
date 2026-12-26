@@ -3295,6 +3295,73 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
     }
 }
 
+/// The record's ADR on the checks is read only where the tree has a sensor, and through the
+/// guard: linked outside the repository, it refuses nothing on a tree without a sensor and is not
+/// decided on one with a sensor, the successor too; a directory in its place is no file, as `-f`
+/// finds it.
+/// Verifies: API-sensor-tests-cite-successor
+#[cfg(unix)]
+#[test]
+fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
+    let outside = Fixture::new("checks-adr-outside");
+    outside.write("adr.md", "# x\n\n- **Status:** 🟢 accepted\n");
+    let new = cat_id("NUC", "checks-run-by-nuc");
+    // The name, the ADR linked outside or a directory, whether the tree has a sensor, the exit
+    // code, and the keys or the refusal `nuc check` gives.
+    let cases: [(&str, &str, bool, bool, i32, &str); 5] = [
+        ("unsensed", "NUC-checks-are-bash", true, false, 0, ""),
+        (
+            "sensed",
+            "NUC-checks-are-bash",
+            true,
+            true,
+            2,
+            "outside the repository",
+        ),
+        ("successor", &new, true, true, 2, "outside the repository"),
+        (
+            "directory",
+            "NUC-checks-are-bash",
+            false,
+            true,
+            1,
+            "docs/adr/NUC-checks-are-bash.md traceability/sensor-tests:adr",
+        ),
+        (
+            "unsensed-directory",
+            "NUC-checks-are-bash",
+            false,
+            false,
+            0,
+            "",
+        ),
+    ];
+    for (name, id, linked, sensed, want, said) in cases {
+        let fixture = Fixture::project(&format!("checks-adr-{name}"), config, README);
+        let path = fixture.root().join(format!("docs/adr/{id}.md"));
+        std::fs::create_dir_all(path.parent().expect("docs/adr/")).expect("docs/adr/");
+        if linked {
+            std::os::unix::fs::symlink(outside.root().join("adr.md"), &path).expect("a link");
+        } else {
+            fixture.write(&format!("docs/adr/{id}.md/x"), "x\n");
+        }
+        if sensed {
+            fixture
+                .write("scripts/sensor-x.sh", "#!/usr/bin/env bash\n")
+                .write("scripts/test-sensor-x.sh", &mark("NUC-checks-are-bash"));
+        }
+        let output = fixture.nuc(&["check"]);
+        let (out, err) = (stdout(&output), stderr(&output));
+        assert_eq!(code(&output), Some(want), "{name}: {out}{err}");
+        match want {
+            1 => assert_eq!(keys(&out), [said], "{name}: {err}"),
+            2 => assert!(err.contains(said), "{name}: {err}"),
+            _ => {}
+        }
+    }
+}
+
 /// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
 /// subdirectory is no sensor.
 /// Verifies: NUC-checks-are-bash, API-releases-from-v0-15-0, API-toml-rules-and-hooks

@@ -12,16 +12,15 @@ pub const RULE_ID: &str = "budget/size";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["over", "under"],
-    explain: "Each item of the template's rule text that a line of the list names has \
-              the count of words the line records: AGENTS.md, each skill under .agents/skills/ \
-              with all its Markdown files together, and the Decision and Enforcement of each NUC- \
-              ADR in force without their headings; a line of a superseded or rejected ADR is not \
-              counted (API-budget-holds-adrs-in-force). A word is a run of bytes between ASCII white \
-              space. A rise \
-              waits for the human to accept it, and a cut lowers its line in the change that \
-              makes it, so the rule text grows only on purpose. The list is docs/budget.txt; \
-              in a project without TEMPLATE-SETUP.md, only the base \
-              counts, AGENTS.md and the NUC- ADRs.",
+    explain: "Each item of the template's rule text that a line of the list names has the count of \
+              words the line records: AGENTS.md, each skill under .agents/skills/ with all its \
+              Markdown files together, and the Decision and Enforcement of each NUC- ADR in force \
+              without their headings; a line of a superseded or rejected ADR is not counted \
+              (API-budget-holds-adrs-in-force). A word is a run of bytes between ASCII white \
+              space. A rise waits for the human to accept it, and a cut lowers its line in the \
+              change that makes it, so the rule text grows only on purpose. The list is \
+              docs/budget.txt; in a project without TEMPLATE-SETUP.md, only the base counts, \
+              AGENTS.md and the NUC- ADRs.",
     reads: &[Input::Budget, Input::SetupFile],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,

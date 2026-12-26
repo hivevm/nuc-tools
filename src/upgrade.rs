@@ -286,7 +286,7 @@ pub fn is_base(path: &str) -> bool {
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
 /// writes or deletes (API-upgrade-from-v0-15-0).
-pub fn is_template_work(path: &str) -> bool {
+fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
 
@@ -1224,13 +1224,23 @@ mod tests {
                 ("docs/plan/old/spec.md", TEMPLATE),
             ]
         );
-        assert!(
-            plan.judgments[1].message.contains(
-                "git diff refs/template/v0.9.0 refs/template/v0.10.0 -- docs/backlog/changed.md"
+        let diff = "git diff refs/template/v0.9.0 refs/template/v0.10.0 --";
+        for (i, what, how) in [
+            (1, "changes", format!("{diff} docs/backlog/changed.md")),
+            (
+                4,
+                "adds",
+                "git show refs/template/v0.10.0:docs/plan/new/spec.md".to_owned(),
             ),
-            "{}",
-            plan.judgments[1].message
-        );
+            (5, "deletes", format!("{diff} docs/plan/old/spec.md")),
+        ] {
+            let message = &plan.judgments[i].message;
+            assert!(
+                message.starts_with(&format!("v0.10.0 {what} it,")),
+                "{message}"
+            );
+            assert!(message.ends_with(&format!(": {how}")), "{message}");
+        }
     }
 
     #[test]

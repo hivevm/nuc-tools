@@ -15,11 +15,11 @@ pub const RULE_ID: &str = "budget/list";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["absent", "malformed", "gone", "missing"],
-    explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the \
-              template's rule text: AGENTS.md, each skill under .agents/skills/ with all its \
-              Markdown files, and the Decision and Enforcement of each NUC- ADR in force; a \
-              superseded or rejected ADR is no rule, and so no item (API-budget-holds-adrs-in-force). \
-              A comment and a blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
+    explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the template's \
+              rule text: AGENTS.md, each skill under .agents/skills/ with all its Markdown files, \
+              and the Decision and Enforcement of each NUC- ADR in force; a superseded or rejected \
+              ADR is no rule, and so no item (API-budget-holds-adrs-in-force). A comment and a \
+              blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
               project lacks. A list that drifts from the items holds no budget.",
     reads: &[Input::Budget, Input::SetupFile],
