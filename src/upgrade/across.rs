@@ -65,7 +65,7 @@ fn list_labels(release: Version) -> BTreeSet<&'static str> {
 /// The check a line of the form `run "<label>" <script> <argument>...` moves into, its words split
 /// at spaces; why it does not move otherwise. A label holds no `"`, `\`, `$`, or backquote, which
 /// the shell or TOML would read; each word is one a declared check accepts
-/// (SEC-gate-judges-in-ci §8).
+/// (SEC-gate-executes-declared-checks §8).
 fn parsed(line: &[u8]) -> Result<Check, String> {
     let form = "it is no line of the form run \"<label>\" <script> <argument>...".to_owned();
     let line = std::str::from_utf8(line).map_err(|_| form.clone())?;

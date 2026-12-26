@@ -1721,7 +1721,7 @@ fn judge(
 }
 
 /// The ADR by which `nuc` prints no line for a passing check.
-const UNPRINTED_PASS: &str = "API-command-line-and-exits";
+const UNPRINTED_PASS: &str = "API-command-line-and-check-keys";
 
 /// What a passing case decided by [`UNPRINTED_PASS`] still holds `nuc` to, where it expects the
 /// key of the bash's line of a passing check, `<area>/check:<word>`, which `nuc` does not print:

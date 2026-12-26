@@ -1,6 +1,6 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
-//! (API-command-line-and-exits, SEC-gate-judges-in-ci).
+//! (API-command-line-and-check-keys, SEC-gate-executes-declared-checks).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
@@ -55,12 +55,12 @@ pub struct Config {
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
 /// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
-/// (API-command-line-and-exits).
+/// (API-command-line-and-check-keys).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
 /// names them, and the line of its `[[check]]`. `nuc` refused every program and argument
-/// SEC-gate-judges-in-ci §3 and §8 refuse before it returns one.
+/// SEC-gate-executes-declared-checks §3 and §8 refuse before it returns one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
     pub line: usize,
@@ -78,7 +78,7 @@ impl Declared {
 
 /// Whether the character stands in a word no POSIX shell reads specially: an ASCII letter or
 /// digit, or one of `._-/=:,+@%`. A declared argument holds these alone, and so does a word of a
-/// `run` that matches it (SEC-gate-judges-in-ci §8).
+/// `run` that matches it (SEC-gate-executes-declared-checks §8).
 pub fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "._-/=:,+@%".contains(c)
 }
@@ -107,7 +107,7 @@ pub enum Refusal {
     /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
     /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
     /// that names a path makes the file wrong. Its reason is the unreadable file's
-    /// (API-command-line-and-exits).
+    /// (API-command-line-and-check-keys).
     Check(usize, String, bool),
 }
 
@@ -207,7 +207,7 @@ impl Named for HookRule {
 /// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
 /// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
 /// key this `nuc` does not know, refuses it as too old rather than as unreadable
-/// (API-command-line-and-exits).
+/// (API-command-line-and-check-keys).
 pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });
@@ -384,7 +384,7 @@ struct Table {
 }
 
 /// The check a table declares, or why no `nuc` runs it: a key missing, an empty `run`, or a
-/// program or an argument SEC-gate-judges-in-ci refuses, the program judged as on
+/// program or an argument SEC-gate-executes-declared-checks refuses, the program judged as on
 /// Windows where `windows` says so.
 fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
     let n = table.line;
@@ -418,7 +418,7 @@ fn declared(table: Table, windows: bool) -> Result<Declared, Refusal> {
 /// so: one that names a path, by a slash, a backslash, or a drive's `:` as in `C:tool.exe`; one
 /// with `=`, which a shell reads as an assignment in a step's `run`; one with a character outside
 /// the plain set; or, on Windows, one with another ending than `.exe`
-/// (SEC-gate-judges-in-ci §3, §8). The same file reads alike on every platform but for
+/// (SEC-gate-executes-declared-checks §3, §8). The same file reads alike on every platform but for
 /// the ending.
 pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
     if program.contains(['/', '\\', ':']) {
@@ -448,7 +448,7 @@ pub fn program_refusal(program: &str, windows: bool) -> Option<String> {
 
 /// Why a word of a declared check is refused: it is empty, or it holds a character outside the
 /// plain set of [`is_plain`], named: among them each a POSIX shell reads specially, a space, a
-/// tab, and one that is no ASCII (SEC-gate-judges-in-ci §8).
+/// tab, and one that is no ASCII (SEC-gate-executes-declared-checks §8).
 fn word_refusal(word: &str) -> Option<String> {
     if word.is_empty() {
         return Some("which is empty".to_owned());
