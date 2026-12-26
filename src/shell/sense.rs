@@ -158,7 +158,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ("rule-load", []) => rule_load(&tree, release, &placed),
         ("tests-kept", _) => {
             let change = sense::positional(args, 2).ok_or_else(super::usage)?;
-            tests_kept(&tree, change)
+            tests_kept(&tree, change, &placed)
         }
         _ => return Err(super::usage()),
     }
@@ -408,8 +408,16 @@ fn git_refusal(sensor: &'static str) -> impl Fn(String) -> Refusal + Copy {
 
 /// What `tests-kept` needs, given the base and the head it reads: the change, its deletions and
 /// renames, and its diff without the paths that carry the markers as data; git asked as the bash
-/// asks it, and never through a textconv driver or an external diff of the repository (Q-7).
-fn tests_kept(tree: &Tree, change: &[&str]) -> Result<Vec<u8>, Refusal> {
+/// asks it, and never through a textconv driver or an external diff of the repository (Q-7). A tree
+/// held to the list `nuc` carries has every form of a Rust `ignore` read
+/// (API-tests-kept-reads-every-ignore).
+fn tests_kept(
+    tree: &Tree,
+    change: &[&str],
+    placed: &crate::placement::Placed,
+) -> Result<Vec<u8>, Refusal> {
+    let runner = tree.path(crate::check_lists::CHECK_ALL).is_file();
+    let held = crate::gate::lists::held_to(placed, runner).is_some();
     let (base, head) = (change.first().copied(), change.get(1).copied());
     let root = &tree.root;
     let sensor = tests_kept::SENSOR.name;
@@ -445,7 +453,7 @@ fn tests_kept(tree: &Tree, change: &[&str]) -> Result<Vec<u8>, Refusal> {
         git::diff(root, &["core.quotePath=false"], git::Diff::Diff, &args).map_err(undecided)?;
     refuse_driven_markers(root, &base, &head, &diff)?;
     let mut findings = tests_kept::removals(&name_status);
-    findings.extend(tests_kept::markers(&diff)?);
+    findings.extend(tests_kept::markers(&diff, held)?);
     Ok(tests_kept::report(
         &commit(&base, true)?,
         &commit(&head, true)?,

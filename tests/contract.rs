@@ -2394,6 +2394,29 @@ fn tests_kept_names_a_path_past_ascii_unquoted() {
     );
 }
 
+/// On a tree held to the list `nuc` carries, `tests-kept` reports a Rust test skipped with a
+/// reason; on a tree of v0.14.5 it reports the bare `#[ignore]` alone, as its bash does.
+/// Verifies: API-tests-kept-reads-every-ignore
+#[test]
+fn tests_kept_reads_every_ignore_on_a_tree_held_to_the_list() {
+    for (release, reported) in [("v0.15.0", true), ("v0.14.5", false)] {
+        let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
+        let fixture = Fixture::project("sense-tests-kept-forms", CONFIG, &readme);
+        fixture.git(&["switch", "-q", "-c", "feature"]);
+        fixture.write("tests/a.rs", "#[ignore = \"timed\"]\nfn a() {}\n");
+        fixture.commit("ignore");
+        let output = fixture.nuc(&["sense", "tests-kept", "main", "feature"]);
+        assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
+        let line = "skip or focus marker added: tests/a.rs:1: #[ignore = \"timed\"]\n";
+        assert_eq!(
+            stdout(&output).contains(line),
+            reported,
+            "{release}: {}",
+            stdout(&output)
+        );
+    }
+}
+
 /// The diffs of `tests-kept` run no textconv driver and no diff command the repository names on a
 /// path the change leaves out (Q-7). The hunks of every other path decide, since the bash's awk
 /// takes an added line that starts with `++ ` for the head of a file, so one under a driver is not

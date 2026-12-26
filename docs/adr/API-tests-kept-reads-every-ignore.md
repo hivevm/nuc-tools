@@ -1,6 +1,6 @@
 # API-tests-kept-reads-every-ignore: From template release v0.15.0, `nuc sense tests-kept` reports a Rust test skipped with a reason or under `cfg_attr`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `tests-kept` of `nuc sense` on a tree held to the list `nuc` carries, its marker for `rs`, and its tests
