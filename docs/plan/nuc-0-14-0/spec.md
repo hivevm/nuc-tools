@@ -53,11 +53,11 @@ The project then drops its own checks for the same things. This repository does 
   - These three decide each release up to v0.14.5 by its bash, and a tree held to the list
     (v0.15.0 on) as the last bash, v0.14.5, does. That must stay for every release with bash.
     The parity harness and the copied tables pin it.
-- **A `[[check]]` table** holds exactly the two keys `label` and `run`, under the ADR that
-  `API-command-line-and-check-keys` supersedes, then
-  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits. Any other key refuses
-  `nuc.toml` as unreadable, and that refusal pins it. `nuc gate` starts the declared checks
-  side by side and shows each as a check.
+- **A `[[check]]` table** holds exactly the two keys `label` and `run`, under the ADR of the
+  command line that the successor ticket 01 proposed supersedes. The keys `files`, `sensor`, and
+  `alone` stand in API-command-line-remap-and-lanes, now API-command-line-and-claim-exits. Any
+  other key refuses `nuc.toml` as unreadable, and that refusal pins it. `nuc gate` starts the
+  declared checks side by side and shows each as a check.
 - **`nuc upgrade` across the cut** writes `# Moved by nuc upgrade` above each table it moves. It
   writes a comment naming the runner, longer than 100 columns, above the lines it did not move.
   It leaves `minimum` as the project's file has it. Its tests under the upgrade module and the
@@ -187,10 +187,9 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 - the successor of the ADR of the gate in CI, which lets `nuc gate` expand `files` by git and holds
   a check with `files` to the step `nuc gate --ci`
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks);
-- `API-command-line-and-check-keys`, then
-  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, the successor of the
-  ADR before it, which adds `files`,
-  `sensor`, and `alone` to the `[[check]]` table and carries every other clause word for word;
+- the successor of the ADR of the command line before it, which adds `files`, `sensor`, and
+  `alone` to the `[[check]]` table and carries every other clause word for word. In 0.16.0
+  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded it;
 - API-rule-comments-width, for `comments/width`;
 - under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies),
   API-citations-refuse-a-repeated-identifier,

@@ -201,15 +201,15 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
     API-rule-comments-width-leaves-vendored.
 - **The contract of the command line in 0.16.0.**
-  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded
-  `API-command-line-and-check-keys` in the first batch. It carried every clause word for word, and
-  added `nuc remap` among the exceptions of clause 7, the table `[lanes]`, and the refusals of the
+  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded the ADR of
+  the command line in the first batch. It carried every clause word for word, and added
+  `nuc remap` among the exceptions of clause 7, the table `[lanes]`, and the refusals of the
   hand-off in clause 8.
-  API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits, superseded
-  `API-branch-commands-keep-remote-hooks` too. It carried every clause word for word but the
-  release item, and made the two refusals of the hand-off the exception where `ready` leaves the
-  bash. API-command-line-and-claim-exits then
-  superseded both successors in 0.16.0. The maintainer decided so on 2026-12-27.
+  API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits, superseded the ADR
+  of the branch commands too. It carried every clause word for word but the release item, and
+  made the two refusals of the hand-off the exception where `ready` leaves the bash.
+  API-command-line-and-claim-exits then superseded both successors in 0.16.0. The maintainer
+  decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
@@ -371,10 +371,10 @@ template's acceptance of its ADRs and the maintainer's confirmation of
 
 - ticket 14: API-remap-keeps-the-script-contract, which API-remap-names-its-differences supersedes;
 - tickets 09, 10, and 14: API-command-line-remap-and-lanes, now API-command-line-and-claim-exits,
-  a successor of `API-command-line-and-check-keys`;
+  a successor of the ADR of the command line;
 - tickets 09 and 10: API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
-  a successor of `API-branch-commands-keep-remote-hooks`, with the two refusals of the hand-off as
-  its exception;
+  a successor of the ADR of the branch commands, with the two refusals of the hand-off as its
+  exception;
 - ticket 09: API-ready-checks-handoff-sections;
 - ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
   refuses no table, so it stays;
@@ -386,14 +386,17 @@ The human accepts this batch together.
 
 After #249 a second batch decides tickets 06 to 08 and the two changes without a ticket:
 
-- API-command-line-and-claim-exits, which supersedes API-command-line-remap-and-lanes and
-  API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits, those of the first
-  batch. It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place,
-  and its clause 12 refuses an empty pathspec;
+- API-command-line-and-claim-exits, which supersedes the two ADRs of the first batch:
+  - API-command-line-remap-and-lanes, now API-command-line-and-claim-exits;
+  - API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits.
+
+  It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place, and its
+  clause 12 refuses an empty pathspec;
 - API-hooks-pin-matches-its-release, for ticket 08;
 - API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections and
   API-ready-checks-the-lane;
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
+
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
 cited clauses of API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, as
