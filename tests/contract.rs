@@ -239,10 +239,11 @@ fn the_exit_codes_are_zero_one_and_two() {
     assert_eq!(code(&clean.nuc(&["no-such-command"])), Some(2));
 }
 
-/// Only `nuc hook` answers 3 or 4, where a shim runs a check; no other command exits 3 or 4, on a
+/// Only `nuc hook` exits 4, and only `nuc hook` and a lost claim of `nuc branch claim` exit 3,
+/// where a shim runs a check or another session claimed first; no other command exits 3 or 4, on a
 /// clean tree, a finding, a refusal, an unknown command, or an explanation.
 #[test]
-fn no_command_but_hook_exits_three_or_four() {
+fn no_command_but_hook_and_a_lost_claim_exits_three_or_four() {
     let clean = Fixture::project("contract-no-three-clean", CONFIG, README);
     let finding = Fixture::project("contract-no-three-finding", CONFIG, "# X\n");
     let refusal = Fixture::project("contract-no-three-refusal", "nonsense\n", README);
@@ -5400,7 +5401,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: G-10 API-command-line-and-claim-exits §8
+/// Verifies: G-10 API-command-line-and-claim-exits §8 API-command-line-and-claim-exits §11
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [

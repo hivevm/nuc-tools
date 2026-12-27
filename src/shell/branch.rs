@@ -1,8 +1,9 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
 //! the tree's release changes the repository (API-command-line-and-claim-exits). The shell
-//! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
-//! subcommand's core and takes its steps through git, and then prints the lines the core returns,
-//! the refusal on the standard error, and exits with the code the core decides
+//! reads the subcommand's name, then the README's release line and the floor, and only then
+//! `nuc.toml` as `nuc check` does (clause 8). It answers the questions of the subcommand's core
+//! and takes its steps through git, and then prints the lines the core returns, the refusal on the
+//! standard error, and exits with the code the core decides
 //! (ARCH-branch-cores-act-through-shell). Every git call runs with the hooks path at the null
 //! device; only the fetch reaches a remote (SEC-git-transport-on-users-route).
 

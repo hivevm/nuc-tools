@@ -34,8 +34,8 @@ const PASSED: u8 = 0;
 const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
-/// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
-/// (API-command-line-and-claim-exits).
+/// Exit code of `nuc hook`, beside a lost claim: the hook passed so far, and its shim runs the
+/// check now (API-command-line-and-claim-exits).
 const RUN_CHECK: u8 = 3;
 /// Exit code of `nuc branch claim` alone: another session claimed the ticket first
 /// (API-command-line-and-claim-exits §7, §8).
