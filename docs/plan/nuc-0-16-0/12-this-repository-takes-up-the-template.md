@@ -5,10 +5,11 @@
 `nuc` 0.16.0 refuses a tree of v0.15.x, and this repository is on v0.15.0. Before the pin of
 ticket 13, it takes up template v0.16.0 with `nuc` 0.15.0, in commits of its own on
 feat/nuc-0-16-0. It waits for tickets 02 and 03, which remove the parity runner's copy and the code
-that names NUC-checks-are-bash.
+that names NUC-checks-are-bash (now NUC-checks-run-by-nuc).
 
 The release is v0.16.0, the maintainer's choice of 2026-12-27; it replaces v0.17.0, chosen on
-2026-12-26. v0.16.0 supersedes NUC-checks-are-bash and keeps its file, so a citation of it reads
+2026-12-26. v0.16.0 supersedes
+NUC-checks-are-bash (now NUC-checks-run-by-nuc) and keeps its file, so a citation of it reads
 `inactive`, not `unmatched`. v0.17.0 deletes the file, and `nuc` 0.15.0 offers no way out for a
 pinned copy that names it. This repository takes up v0.17.0 after the pin of 0.16.0, whose
 `docs/adr-refs` reports nothing on a file `.githooks/nuc.blobs` pins or `.gitattributes` marks
@@ -36,7 +37,8 @@ project's own `scripts/*.sh`: it takes the template's paragraph, keeps `.github/
 `shell/mode`, and drops the sentence on `shell/root`, which `nuc` does not port. `nuc check` on the
 patch gave 221 findings, in four groups:
 
-1. **Copies that keep the identifier.** `tests/tables/check-shell.txt` names NUC-checks-are-bash
+1. **Copies that keep the identifier.** `tests/tables/check-shell.txt` names
+   NUC-checks-are-bash (now NUC-checks-run-by-nuc)
    on four lines and is pinned by its blob. TEST-copies-keep-foreign-identifiers §2 keeps its
    words. `tests/runners/check-all.v0-15-0` names it too. Ticket 02 keeps it, since the tests of
    the list hold its labels to it (API-gate-runs-the-carried-list), so it takes the mark as well.
@@ -76,14 +78,16 @@ checks did. The take-up compares v0.15.0 with v0.16.0 again.
 What ticket 03 left for this ticket, since this repository's record lacks the file of
 `NUC-checks-run-by-nuc` until the take-up:
 
-- the markers of `tests/check.rs` that cite NUC-checks-are-bash move to `NUC-checks-run-by-nuc`,
+- the markers of `tests/check.rs` that cite
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc) move to `NUC-checks-run-by-nuc`,
   and `CITED_BY_NUC` of `src/rules/traceability_coverage.rs` names the successor in its place;
 - with it, the special case `|| id == CHECKS_ADR` of that rule's `cited_by_nuc` and the sentence of
   its explain text on the tests that cite the superseded ADR go, as redundant;
 - the nine cases of `tests/tables.cases` pending on this ticket, of `check-traceability` and
   `check-shell`, stand as decided by API-releases-from-v0-16-0 §12 once it is accepted, each with
   its cause: for the cases of `shell/mode`, the citation that moved from clause 9 of
-  NUC-checks-are-bash to the clause that binds the path; for the six of `traceability`, the
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  to the clause that binds the path; for the six of `traceability`, the
   successor's file their tree lacks.
 
 ## Acceptance criteria

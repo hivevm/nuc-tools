@@ -10,17 +10,12 @@ use crate::finding::Finding;
 use crate::traceability;
 use std::collections::BTreeSet;
 
-use super::traceability_sensor_tests::CHECKS_ADR;
-
 pub const RULE_ID: &str = "traceability/coverage";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unreasoned", "uncited"],
-    // The ADR on the checks is spelt in two parts: this repository's record lacks it, and
-    // `docs/adr-refs` reads a whole identifier as a citation of the record.
-    explain: concat!(
-        "Every accepted ADR is cited by at least one 'Verifies:' marker in a file git does \
+    explain: "Every accepted ADR is cited by at least one 'Verifies:' marker in a file git does \
          not ignore that is not Markdown, unless its Enforcement section carries a paragraph \
          starting '**Not mechanically decidable:**' followed by the reason. A decision no test \
          verifies is one nobody notices breaking; one no test can decide says why, so that \
@@ -29,10 +24,7 @@ pub const RULE: Rule = Rule {
          pending work, never as a finding. The ADRs are those named by category, each cited \
          by its name. A marker joins its identifiers by spaces, commas, or 'and'. The \
          exemption counts in the section Enforcement alone. A NUC- ADR a test of nuc cites \
-         counts as cited where its file is the blob docs/adr/NUC.blobs lists, and so does NUC-",
-        "checks-run-by-nuc, the ADR on the checks: the tests of nuc that cite the ADR it \
-         superseded count for it."
-    ),
+         counts as cited where its file is the blob docs/adr/NUC.blobs lists.",
     reads: &[
         Input::Markers,
         Input::Adr,
@@ -49,7 +41,7 @@ pub const RULE: Rule = Rule {
 /// release with a list, since an ADR a release lacks has no file the blob list names, and counts
 /// for nothing. `tests/releases.rs` holds the set to the markers.
 pub const CITED_BY_NUC: &[&str] = &[
-    "NUC-checks-are-bash",
+    "NUC-checks-run-by-nuc",
     "NUC-container-hides-host-daemon",
     "NUC-decisions-cite-tests",
     "NUC-documents-are-fixed",
@@ -144,15 +136,14 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 }
 
 /// The `NUC-` ADRs the tests of `nuc` cite, on a tree held to the list `nuc` carries: each its
-/// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it, and the ADR on the checks,
-/// for which the tests that cite the ADR it superseded stand until this repository's record has it
-/// (#229, point 3). A `NUC-` ADR the project changed counts only by a marker of the tree.
+/// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it, the ADR on the checks among
+/// them (#229, point 3). A `NUC-` ADR the project changed counts only by a marker of the tree.
 fn cited_by_nuc(inputs: &Inputs) -> Vec<String> {
     let (Ok(blobs), Some(list)) = (&inputs.base.blobs, &inputs.base.list) else {
         return Vec::new();
     };
     let listed = crate::adr::base_list(list);
-    let counts = |id: &str| CITED_BY_NUC.contains(&id) || id == CHECKS_ADR;
+    let counts = |id: &str| CITED_BY_NUC.contains(&id);
     blobs
         .iter()
         .filter(|(name, blob)| listed.get(name) == Some(blob))
@@ -198,6 +189,7 @@ fn exemption(text: &[u8]) -> Exemption {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rules::traceability_sensor_tests::CHECKS_ADR;
     use crate::testing::{cat_id, mark};
 
     /// The identifier of the ADR the tests call `n`.

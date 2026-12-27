@@ -72,7 +72,7 @@ expect() {
 
 # expect_refused <name> [args...] — run the check with the arguments; it must stop with exit 2 and
 # name the argument it does not read: a root given as a first argument is refused, not read as
-# the root (NUC-checks-are-bash §9).
+# the root (NUC-checks-run-by-nuc §6).
 expect_refused() {
   local name="$1" out rc
   shift

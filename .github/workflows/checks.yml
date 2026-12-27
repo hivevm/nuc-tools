@@ -1,15 +1,15 @@
 name: Checks
 
 # Enforces the repository's rules as CI, in one job that runs the checks by 'nuc gate --ci', as the
-# git hooks run them locally by 'nuc gate' (NUC-host-is-an-adapter §4, NUC-checks-are-bash §5).
+# git hooks run them locally by 'nuc gate' (NUC-host-is-an-adapter §4, NUC-checks-run-by-nuc §3).
 # nuc gate runs the list nuc carries for the template release, the rules nuc.toml turns on, and
 # the checks its [[check]] tables declare, this project's own among them. The rule
 # github/check-lists holds that each job of a workflow runs the gate and runs no check itself, and
 # that the required checks named in CONTRIBUTING.md name this job; checks/declared holds each
-# declared check to the step of the gate. On main, every self-test runs; on a pull request, a
-# self-test of the list may run by its inputs (NUC-checks-are-bash §6), and a declared one always
-# runs. With --verbose, nuc gate shows all that each check and sensor printed, for the reviewer.
-# Each check's header or rule says what it checks and which ADR it holds.
+# declared check to the step of the gate. nuc gate runs every declared check, the self-tests among
+# them, on every run (NUC-checks-run-by-nuc §2). With --verbose, nuc gate shows all that each
+# check and sensor printed, for the reviewer. Each check's header or rule says what it checks and
+# which ADR it holds.
 #
 # The gate is a released nuc, so the job installs it first, by the checksums under release/gate/
 # and not by this repository's Action (SEC-gates-run-a-released-nuc §3). It installs the pinned
@@ -26,7 +26,7 @@ name: Checks
 # its default, the merge base with origin/main. A push to main, the weekly run, and a run started
 # by hand name no pull request, and the gate reads as it does locally. A script that runs on a
 # human's instruction is one no [[check]] declares, and runs here only as its self-test
-# (NUC-checks-are-bash §7).
+# (NUC-checks-run-by-nuc §5).
 #
 # The job is bounded by a timeout — a hung step would otherwise occupy a runner until the
 # platform's own six-hour limit — and the checkout runs with 'persist-credentials: false': the

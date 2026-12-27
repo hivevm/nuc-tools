@@ -1,21 +1,21 @@
-# Template release v0.15.0
+# Template release v0.16.0
 # The code files of the template at that release, by blob. scripts/lib/template-blobs.sh reads it
 # for the checks that leave out a file while it is unchanged, and its header says how a take-up
 # writes this list anew.
-fe61247988e8b1cb433eef78bf329027ce952e26 .agents/lib/bash.sh
+4ed113b047307b6ea7ba4eaf7ce8bbf09e2d74ce .agents/lib/bash.sh
 759f57150da85cac4af696c5633064e6af5c0a88 .agents/lib/pin.sh
 913ef4ea75a478b5331ae2d968cbbe018c360459 .agents/lib/root.sh
 9f688fabe023451325f4381df04c1679c0fd7cb8 .agents/lib/selftest.sh
 d9939b338a4c979100253a2c4451e40cf619c75c .agents/lib/ticket.sh
-0559420a2061af29e35f3be4e88188a4b0576187 .agents/skills/normalize/remap.sh
-a1640cba3c1bc186c0be1206647400c754585174 .agents/skills/normalize/test-remap.sh
-9f1f701227c3ad3e86093e27178e4eb074716862 .agents/skills/setup-project/setup.sh
-cace09e55c403a6b1bc3977c53f279cc9a521310 .agents/skills/setup-project/test-setup.sh
-7f73e20a11d73f69662ffb82326be653bca15e02 .agents/skills/work-tickets/claim.sh
-dd25e04995f6bc3be0f73926b117cb60414ac4c6 .agents/skills/work-tickets/test-claim.sh
+15bbf83df4c7efc002597faa6edbdd0c9f7adf87 .agents/skills/normalize/remap.sh
+a355c0f44d7b53aca73de26c477b1b1971d81442 .agents/skills/normalize/test-remap.sh
+c575b5e89025d7f08dd0166f20ca059b0561e8bd .agents/skills/setup-project/setup.sh
+66d89e1008ebc1b42bc4e74b5d81cf40f278e2f0 .agents/skills/setup-project/test-setup.sh
+ab6fd4b06bc85abf1d8bbbd0f9bbadbbe96eaa2f .agents/skills/work-tickets/claim.sh
+d064fcfb30c2f7df22947e8d040c0ea13d009abc .agents/skills/work-tickets/test-claim.sh
 eee14f7b19e3ba2fc70fac686d5c611ea6ff7bed .github/dependabot.yml
-2e6d5add3d6e23d4a2097c3c1bcbaec6b1d523f8 .github/scripts/sensor-repo-settings.sh
-25c7d7b30b1278b55e75efe75ff11aaba8332fde .github/scripts/setup.sh
-46e7d857e4cb1f7364fd54ad4008ab4d61068f54 .github/scripts/test-sensor-repo-settings.sh
-0d06f114ca5716afebf21c61072574009df99a69 .github/scripts/test-setup.sh
-82259c9e65af035ecf75fa2f82355a9727e7e9be .github/workflows/checks.yml
+b6add015678dec06032058020e4d44196a6dedd6 .github/scripts/sensor-repo-settings.sh
+e7628b03d012d82809627b5a1b375017645e13e7 .github/scripts/setup.sh
+79cd6e37988bf9248bb535509f52df7bd55533d3 .github/scripts/test-sensor-repo-settings.sh
+ef0b8f82511f7063902b02179ed4bda0485c1d99 .github/scripts/test-setup.sh
+7756cc55a4bc449766d8d2d4570b10fad8b11358 .github/workflows/checks.yml

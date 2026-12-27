@@ -3107,7 +3107,7 @@ fn the_criteria_rule_is_explained() {
     );
 }
 
-/// Verifies: NUC-checks-are-bash
+/// Verifies: NUC-checks-run-by-nuc
 #[test]
 fn a_sensor_without_its_self_test_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
@@ -3401,7 +3401,7 @@ fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {
 
 /// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
 /// subdirectory is no sensor.
-/// Verifies: NUC-checks-are-bash, API-releases-from-v0-15-0, API-toml-rules-and-hooks
+/// Verifies: NUC-checks-run-by-nuc, API-releases-from-v0-15-0, API-toml-rules-and-hooks
 #[test]
 fn a_host_s_sensor_needs_its_self_test_beside_it() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
@@ -3438,7 +3438,7 @@ fn a_host_s_sensor_needs_its_self_test_beside_it() {
 
 /// A script of a host's subdirectory tracked without the executable bit fails, and a file under
 /// its `fixtures/` is not held.
-/// Verifies: NUC-checks-are-bash, API-releases-from-v0-15-0, API-toml-rules-and-hooks
+/// Verifies: NUC-checks-run-by-nuc, API-releases-from-v0-15-0, API-toml-rules-and-hooks
 #[test]
 fn shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";

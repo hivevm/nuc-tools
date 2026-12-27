@@ -8,7 +8,7 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
    v0.16.0 on. It refuses a tree of v0.15.x with exit 2 and the same keys as the floor of 0.15.0.
    The message names `nuc` 0.15.0 as the release that takes the tree up to v0.16.0. With it, the
    supersession of each accepted ADR that decides only v0.15.x or
-   NUC-checks-are-bash in force: API-upgrade-from-v0-15-0, clause 2 of
+   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force: API-upgrade-from-v0-15-0, clause 2 of
    API-sensor-tests-cite-successor, and the fallback of API-shims-cite-adr-in-force among them.
    The ticket lists every clause those ADRs carry and where each goes: into the successor, into
    another ADR in force, or nowhere, with the reason.
@@ -59,7 +59,9 @@ a change folded into a sibling where it is the natural home:
 - OPS-unrun-lines-declared-in-toml supersedes OPS-unrun-lines-as-declared-check.
 
 The last two follow from the take-up of v0.17.0. Both drew the naming and the header form of their
-sensors from clause 4 of NUC-checks-are-bash, and the first its place outside the gate from clause
+sensors from clause 4 of
+NUC-checks-are-bash (now NUC-checks-run-by-nuc),
+and the first its place outside the gate from clause
 7. The map of the release carries neither the naming nor that kind of clause 7. Each successor
 decides them by itself, as the maintainer decided on 2026-12-27.
 
@@ -107,10 +109,12 @@ says "<ID> ist angenommen". The batch is reviewed in one round.
 
 The acceptance is one step with docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md,
 after tickets 02 and 03 are on feat/nuc-0-16-0, as the maintainer decided on 2026-12-27. Until then
-this repository's record has NUC-checks-are-bash in force, which API-gate-runs-the-carried-list no
+this repository's record has
+NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, which API-gate-runs-the-carried-list no
 longer narrows. In that step the take-up of v0.16.0 and the flips land together, and the links of
 the batch move to the base of v0.16.0. OPS-toolchain-checks-held-without-parity narrows, and
-SEC-gate-jobs-split-declared-checks extends, NUC-checks-are-bash §5. Both then name
+SEC-gate-jobs-split-declared-checks extends,
+NUC-checks-are-bash §5 (now NUC-checks-run-by-nuc). Both then name
 `NUC-checks-run-by-nuc §3`, to which the map of v0.16.0 moves that clause.
 
 The acceptance of 0.16.0 leaves API-command-line-and-claim-exits and

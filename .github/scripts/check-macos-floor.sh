@@ -3,7 +3,8 @@
 # macOS floor check for the workflows of this repository.
 #
 # A GitHub-hosted macOS runner ships bash 3.2, and a script that sources lib/bash.sh stops below
-# bash 4.4 (NUC-checks-are-bash §1), so a step of a macOS job that runs one fails. This check reads
+# bash 4.4 (NUC-checks-run-by-nuc §6), so a step of a macOS job that runs one fails. This check
+# reads
 # every workflow under .github/workflows/ and fails on a step of a job that names a macOS runner,
 # in 'runs-on' or in its matrix, that names a script scripts/<path>.sh or .github/scripts/<path>.sh,
 # run through bash or by its own shebang, by a relative path or in quotes, where that script

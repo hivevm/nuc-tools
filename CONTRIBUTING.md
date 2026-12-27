@@ -27,8 +27,9 @@ Authority runs **specification → accepted ADRs → task**
    `nuc gate` locally before pushing
    ([§5](AGENTS.md#5-quality-bar--definition-of-done)). It runs the same checks CI runs on every
    pull request, and where `nuc` is installed, the repository's git hooks run its list for you
-   ([Git hooks](#git-hooks)). They need bash 4.4 or later and coreutils, already in the Dev
-   Container. Two kinds of check need more, and the Dev Container installs both. The checks
+   ([Git hooks](#git-hooks)). Its declared self-tests need bash 4.4 or later and coreutils,
+   already in the Dev Container. Two kinds of check need more, and the Dev Container installs
+   both. The checks
    `ShellCheck` and `Own ShellCheck` of [`nuc.toml`](nuc.toml) need
    [ShellCheck](https://www.shellcheck.net); elsewhere they fail until it is installed, and CI
    installs the pinned one. The unrun lines sensor needs
@@ -36,9 +37,9 @@ Authority runs **specification → accepted ADRs → task**
    `llvm-tools-preview`. Without them the sensor exits 2, so the gate fails and the pre-push hook
    refuses each push. Outside the container, install cargo-llvm-cov by its own instructions and run
    `rustup component add llvm-tools-preview`. On macOS, whose bash is 3.2, install a current one,
-   such as Homebrew's. On Windows they run under Git Bash in a clone made with
-   `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and not copies; links
-   need the Developer Mode of Windows. `ln -s` makes a link there under
+   such as Homebrew's. On Windows the template's scripts and `nuc` run under Git Bash in a clone
+   made with `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and not
+   copies; links need the Developer Mode of Windows. `ln -s` makes a link there under
    `MSYS=winsymlinks:nativestrict`; without such a setting it copies, and the documentation check
    refuses the copy.
 3. **Open a pull request** against `main` and fill in the PR template.
@@ -107,8 +108,9 @@ tests/                # the integration tests, their fixture helpers and the rea
 .claude/settings.json # Claude Code permissions: deny reading .env files (see SECURITY.md)
 ```
 
-The checks, the git hooks, and the scripts of the skills with their library are the core. It
-needs git and bash, and no host or its CLI. Its hooks hand their work to `nuc` where it is installed
+The git hooks, the scripts of the skills with their library, and a project's own scripts under
+`scripts/` are the core. It needs git and bash, and no host or its CLI. Its hooks hand their work
+to `nuc` where it is installed
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). The host adapter is what the host
 reads and the scripts that call the host: for GitHub, `.github/`. A
 project on another host deletes that adapter and writes one CI file of its own that installs `nuc`
@@ -117,14 +119,17 @@ and runs `nuc gate --ci`
 `boundary/core` fails on a core script that calls the host's CLI or
 names the adapter's directory.
 
-A script `scripts/*.sh` of the project, other than its self-tests, takes its root as the
-template's do ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)): it reads its own
-repository, or another one only as `--root <dir>`, through `enter_root` of `scripts/lib/root.sh`,
-and `rest_args` refuses an argument it does not read. The rule `shell/root` of
-`scripts/check-shell.sh` fails on one that does not. The rule `shell/mode` fails on a tracked
-script `scripts/*.sh`, `.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the
-index is not 100755 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md),
-[API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)).
+A script of a skill, `.agents/skills/<name>/*.sh`, or of the adapter, `.github/scripts/*.sh`,
+does what [NUC-checks-run-by-nuc §6](docs/adr/NUC-checks-run-by-nuc.md) asks. It sources the
+bash floor `.agents/lib/bash.sh` first, a self-test through `.agents/lib/selftest.sh`. It reads
+its own repository, or another one only as `--root <dir>`, and a script other than a self-test
+refuses an argument it does not read; `enter_root` and `rest_args` of `.agents/lib/root.sh` do
+both for a script that takes `--root`. The declared ShellCheck lints each, and the review holds
+the rest. The rule `shell/mode` fails on a tracked script `scripts/*.sh`,
+`.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the index is not 100755
+([API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)). A
+project's own scripts outside the paths of the clause are not bound by it, as its Latitude says;
+`shell/mode` and `boundary/core` still hold those under `scripts/`.
 
 ## Dev Container
 
@@ -316,8 +321,8 @@ append conflicts.
 A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
-On a tree that still has it, `scripts/test-git-hooks.sh` exercises every row, and asserts
-each refusal by its key.
+The tests of `nuc-tools` assert each refusal and each warning of the table by its exit code and
+its key, with `nuc` and without it ([NUC-hooks-run-nuc §6](docs/adr/NUC-hooks-run-nuc.md)).
 
 ## Integration branches
 
@@ -466,7 +471,7 @@ for the settings of its own host:
 
 `.github/scripts/sensor-repo-settings.sh`
 reads these settings through `gh` and reports each one that differs from this list. It runs on a
-human's instruction ([NUC-checks-are-bash §7](docs/adr/NUC-checks-are-bash.md)).
+human's instruction ([NUC-checks-run-by-nuc §5](docs/adr/NUC-checks-run-by-nuc.md)).
 
 ## Reporting security issues
 

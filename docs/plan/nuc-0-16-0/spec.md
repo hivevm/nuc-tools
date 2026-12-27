@@ -6,7 +6,9 @@ Template release v0.16.0 ships no bash. Every derived project is on v0.15.0 or l
 template's table on #240 shows, and each can take up v0.16.0 or v0.17.0 with `nuc` 0.15.0. Yet
 `nuc` 0.15.0 still carries what only a tree of v0.15.x needs:
 
-- the branches for NUC-checks-are-bash in force: the texts that cite it, the shims' fallback to it,
+- the branches for
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  in force: the texts that cite it, the shims' fallback to it,
   the old branch of `traceability/sensor-tests`, and the clauses `traceability/coverage` counts
   for it;
 - the paths that read v0.15.0 alone, and keys that no run can reach;
@@ -57,7 +59,8 @@ A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the follo
   150.
 
 A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
-0.16.0 carries no branch for NUC-checks-are-bash in force, and no parity harness.
+0.16.0 carries no branch for
+NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
 
 ## Existing behaviour
 
@@ -114,7 +117,8 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
    v0.16.0 with 0.15.0, so that I know the way rather than read a wrong verdict.
 2. As the maintainer of nuc-tools, I want the parity harness, its job, and its corpus gone, so that
    no push waits for a comparison with bash that no release ships.
-3. As the maintainer of nuc-tools, I want the code for NUC-checks-are-bash in force gone, so that
+3. As the maintainer of nuc-tools, I want the code for
+   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force gone, so that
    each text and rule asks for the ADR every supported release has.
 4. As the maintainer of a project with product jobs, I want to run my declared checks in several
    gate jobs of `checks.yml`, so that I need no second workflow and no structural test. Until a
@@ -171,7 +175,8 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   and after 04 and 05, and each ticket's review runs beside the next ticket. The maintainer decided
   so on 2026-12-27.
 - **The take-up.** Ticket 12 takes up template v0.16.0, not v0.17.0. v0.16.0 keeps the file of
-  NUC-checks-are-bash, superseded, so a citation of it in a pinned copy reads `inactive`, which a
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc),
+  superseded, so a citation of it in a pinned copy reads `inactive`, which a
   `linguist-generated` mark exempts. v0.17.0 deletes the file, and `nuc` 0.15.0 fails each such
   citation as `unmatched`. `nuc` 0.16.0's `docs/adr-refs` reports nothing on a file
   `.githooks/nuc.blobs` pins or `.gitattributes` marks `linguist-generated`, for every reason, and
@@ -183,7 +188,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
     exit 2 and the same keys as the floor of 0.15.0. The refusal names `nuc` 0.15.0 as the release
     that takes it up to v0.16.0.
   - `nuc upgrade` takes a tree from v0.16.0 on to a later release only.
-  - The code for NUC-checks-are-bash in force goes: its texts, the shims' fallback, the old branch
+  - The code for
+    NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+    in force goes: its texts, the shims' fallback, the old branch
     of `traceability/sensor-tests`, and its clauses in `traceability/coverage`. So do the paths
     only v0.15.0 needs, and the keys no run can reach.
   - No derived project is stranded: each is on v0.15.0 or later.
@@ -256,7 +263,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
 - **The floor:** a successor of API-releases-from-v0-15-0, at v0.16.0, which refuses a tree of
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
-  decides only v0.15.x or NUC-checks-are-bash in force. Candidates: API-upgrade-from-v0-15-0,
+  decides only v0.15.x or
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates: API-upgrade-from-v0-15-0,
   API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
   harness. The ticket names the final set and the clause table.

@@ -135,8 +135,8 @@ none. Few entries that hold beat many that are skimmed; which go is
   rewording a message breaks no port. That a check has a table and its self-test reads it is the
   rule `docs/check-tables`.
 - **A self-test decides by what it sees, never by the clock** — a case asserts an output, a file,
-  or a process, since a case timed in seconds breaks on a loaded runner, as one of the runner's did
-  ([hivevm/nuc#78](https://github.com/hivevm/nuc/issues/78)). A time bound only fails a run that
+  or a process, since a case timed in seconds breaks on a loaded runner, as one of the template's
+  did ([hivevm/nuc#78](https://github.com/hivevm/nuc/issues/78)). A time bound only fails a run that
   hangs.
 - **A harness turns off git's background work for every git it starts** — a script that copies,
   fetches into, or commits in fixtures exports `maintenance.auto=false` and `gc.auto=0` once,

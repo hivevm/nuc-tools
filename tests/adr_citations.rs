@@ -9,7 +9,9 @@
 //! message of `nuc` copies from the bash names an ADR of another record and is not read
 //! (TEST-copies-keep-foreign-identifiers). An entry of the list that names no citation fails too,
 //! so the list shrinks when a citation goes. A tracked symbolic link is not followed, and a hook
-//! the blob list of `.githooks/` pins is not read.
+//! the blob list of `.githooks/` pins is not read, nor a file `.gitattributes` marks
+//! `linguist-generated`, such as the copies of the template's bash, which keep its words
+//! (TEST-copied-tables-record-the-bash).
 
 mod support;
 
@@ -190,10 +192,56 @@ fn tracked(root: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The files without those `.gitattributes` marks `linguist-generated`, as `docs/adr-refs` of `nuc`
+/// reads none of them: a copy of the template's bash among them cites the ADR on the checks that
+/// was in force at its release.
+fn ungenerated(root: &Path, mut files: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut child = Command::new("git")
+        .args([
+            "-C",
+            &root.display().to_string(),
+            "check-attr",
+            "-z",
+            "--stdin",
+            "linguist-generated",
+        ])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("git reads the attributes");
+    {
+        use std::io::Write;
+        let mut stdin = child.stdin.take().expect("the attributes read stdin");
+        for (path, _) in &files {
+            stdin
+                .write_all(path.as_bytes())
+                .and_then(|()| stdin.write_all(b"\0"))
+                .expect("a path is written");
+        }
+    }
+    let output = child.wait_with_output().expect("git reads the attributes");
+    assert!(output.status.success(), "git check-attr failed");
+    let fields: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .split('\0')
+        .map(str::to_owned)
+        .collect();
+    let generated: BTreeSet<String> = fields
+        .chunks(3)
+        .filter(|field| field.len() == 3 && (field[2] == "set" || field[2] == "true"))
+        .map(|field| field[0].clone())
+        .collect();
+    files.retain(|(path, _)| !generated.contains(path));
+    files
+}
+
 #[test]
 fn no_file_outside_the_record_cites_a_dead_adr_but_where_the_list_names_it() {
     let root = support::sources::root();
-    let found = left_behind(&unpinned(tracked(root)), &dead(root), &exempt(TEMPLATE));
+    let files = ungenerated(root, unpinned(tracked(root)));
+    let found = left_behind(&files, &dead(root), &exempt(TEMPLATE));
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 

@@ -111,7 +111,8 @@ and moves the rest by hand.
 ## ADR impact
 
 - Binding: NUC-releases-are-semver-tags §6, NUC-base-is-fixed, NUC-host-is-an-adapter,
-  NUC-checks-are-bash, API-toml-names-no-gate-workflows, SEC-bash-defaults-keep-the-step,
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc),
+  API-toml-names-no-gate-workflows, SEC-bash-defaults-keep-the-step,
   SEC-gate-runs-checks-on-files.
 - Before the implementation, a successor replaces each own ADR whose decision names the runner, a
   template script, or a path that moves. The first ticket found nine, and the maintainer accepted
