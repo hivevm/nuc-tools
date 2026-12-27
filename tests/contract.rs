@@ -7626,7 +7626,8 @@ fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
 
 /// On a tree whose head holds the template's ADR of the lanes accepted, a change of a risky path
 /// passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
-/// risky path and its deletion with routine, and a path outside the routine ones with routine.
+/// risky path and its deletion with routine, a rename from a normal path into a routine one with
+/// routine, and a path outside the routine ones with routine.
 /// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
 #[test]
 fn branch_ready_refuses_a_lane_below_its_paths() {
@@ -7642,7 +7643,7 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
     let output = checkout.nuc(&["branch", "ready"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     type Work = fn(&Fixture);
-    let cases: [(&str, Work, &str, &[&str]); 5] = [
+    let cases: [(&str, Work, &str, &[&str]); 6] = [
         (
             "routine",
             |c| {
@@ -7666,6 +7667,14 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
             },
             "routine",
             &["risky", ".github/ci.yml"],
+        ),
+        (
+            "rename-out",
+            |c| {
+                c.git(&["mv", "src/x.rs", "docs/x.rs"]);
+            },
+            "routine",
+            &["routine", "normal", "src/x.rs"],
         ),
         (
             "deletion",
@@ -7704,19 +7713,19 @@ fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
     let docs = |c: &Fixture| {
         c.write("docs/b.md", "b\n");
     };
-    let cases: [(&str, &[&str]); 3] = [
-        ("none", &[]),
-        ("two", &["routine", "normal"]),
-        ("fast", &["fast"]),
+    let cases: [(&str, &[&str], &str); 3] = [
+        ("none", &[], "Lane:"),
+        ("two", &["routine", "normal"], "2 Lane: trailers"),
+        ("fast", &["fast"], "Lane: fast"),
     ];
-    for (case, lanes) in cases {
+    for (case, lanes, words) in cases {
         let (checkout, _remote) = laned(
             &format!("branch-ready-lane-trailer-{case}"),
             Some("🟢 accepted"),
             docs,
             lanes,
         );
-        assert_lane_refused(&checkout, case, &["Lane:"]);
+        assert_lane_refused(&checkout, case, &[words]);
     }
     for (case, status) in [("absent", None), ("proposed", Some("🟡 proposed"))] {
         let (checkout, _remote) = laned(
