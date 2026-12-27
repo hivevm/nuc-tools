@@ -332,8 +332,14 @@ fn read_and_cite(
         Change::Delete => None,
     }));
     let blobs = read_blobs(root, &objects)?;
+    // A hook the new release's list pins is read for no citation, as one the list the plan
+    // leaves pins is not (API-upgrade-reads-no-pinned-hook).
+    let pinned_now = pin_list(now)
+        .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
+        .unwrap_or_default();
     let texts: BTreeMap<String, &[u8]> = kept
         .iter()
+        .filter(|(path, _)| !pinned_now.contains(*path))
         .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
         .collect();
     let judgments = upgrade::citations(&texts, &upgrade::base_identifiers(now), new);

@@ -5267,8 +5267,9 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 }
 
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
-/// hooks it pins the plan writes, whose lines it has to take up.
-/// Verifies: API-upgrade-from-v0-16-0
+/// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
+/// pins is read for no citation, though the list as the plan leaves it does not pin it.
+/// Verifies: API-upgrade-reads-no-pinned-hook
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5277,8 +5278,9 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
-    // The list as the plan leaves it is the project's, which pins pre-push alone, so the citation
-    // in the hook the plan writes is listed beside the project's own.
+    // The list as the plan leaves it is the project's, which pins pre-push alone; the hook the
+    // plan writes is pinned by the new release's list, so its citation is not listed, and the
+    // project's own is.
     assert_eq!(
         out.lines().collect::<Vec<_>>(),
         [
@@ -5287,10 +5289,6 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
              .githooks/nuc.blobs; the plan writes the hooks it pins (.githooks/pre-commit), so take \
              up their lines too, or hooks/pin fails [upgrade/file:both]"
                 .to_owned(),
-            format!(
-                ".githooks/pre-commit:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move \
-                 the citation by the map in its notes [upgrade/citation:removed]"
-            ),
             format!(
                 "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
                  citation by the map in its notes [upgrade/citation:removed]"
