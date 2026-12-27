@@ -17,9 +17,11 @@ pub const PINNED_HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// The `hook/` rules of each release of nuc-tools the table [`SHIMS`] carries, which a pin of that
-/// release lists, each once (API-hooks-pin-matches-its-release §2).
-pub const HOOK_RULES: [&str; 11] = [
+/// The `hook/` rules from release v0.11.0 to v0.16.0 of nuc-tools, which kept them unchanged, and
+/// which a pin of each of those releases lists, each once. A row once released never changes, so a
+/// later release that changes the rules names a list of its own, as [`SHIMS_0_11`] is for the blobs
+/// (API-hooks-pin-matches-its-release §2).
+pub const HOOK_RULES_0_11: [&str; 11] = [
     "hook/commit-docs",
     "hook/commit-on-main",
     "hook/concluded-merge-on-feat",
@@ -70,22 +72,22 @@ pub const SHIMS: &[Shims] = &[
     Shims {
         release: "0.11.0",
         blobs: SHIMS_0_11,
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
     Shims {
         release: "0.12.0",
         blobs: SHIMS_0_11,
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
     Shims {
         release: "0.13.0",
         blobs: SHIMS_0_11,
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
     Shims {
         release: "0.14.0",
         blobs: SHIMS_0_11,
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
     Shims {
         release: "0.15.0",
@@ -96,7 +98,7 @@ pub const SHIMS: &[Shims] = &[
             "d7f3fc08ee3bd6b1db17dc4e40ea0ff5cc893999",
             "50235709125deeb80d2352c2cd714392931d05c6",
         ],
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
     Shims {
         release: "0.16.0",
@@ -107,7 +109,7 @@ pub const SHIMS: &[Shims] = &[
             "4fbc9bcc8ad00561391dab7bae309e430998da6f",
             "eb0d113a371a06049289457966082c7ce39bfa08",
         ],
-        rules: &HOOK_RULES,
+        rules: &HOOK_RULES_0_11,
     },
 ];
 
