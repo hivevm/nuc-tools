@@ -54,7 +54,8 @@ pub const RULE: Rule = Rule {
               between the 'required-checks' markers of CONTRIBUTING.md name the jobs of \
               checks.yml, a job with a matrix by its check runs. A workflow that is no gate, under \
               'not_gates' of nuc.toml, may run its own commands, each script one the gate runs. \
-              Gate jobs may split the list by --only: then each check of it runs in some job.",
+              Gate jobs may split the list by --only: then each check of it runs in some job. A \
+              tree without .github/ reports nothing.",
     reads: &[
         Input::Contributing,
         Input::CheckLists,
@@ -71,6 +72,11 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
+    // A tree without `.github/` has no workflow to compare
+    // (API-tree-without-adapter-reports-nothing §3).
+    if lists.without_adapter {
+        return Vec::new();
+    }
     // Every tree the floor keeps is held to the list nuc carries, of the release it is read as
     // (API-rules-read-the-carried-list §3).
     let carried = inputs.release.unwrap_or_else(crate::placement::newest);
@@ -569,6 +575,7 @@ mod tests {
                     workflows,
                     scripts: Vec::new(),
                     hosts: Vec::new(),
+                    without_adapter: false,
                 },
                 toml: self
                     .not_gates
@@ -840,6 +847,29 @@ mod tests {
             Vec::<String>::new(),
             "rules = [] leaves every entry of rules off"
         );
+    }
+
+    /// On a tree without `.github/`, the rule reports nothing; with `.github/` and without
+    /// `checks.yml`, it fails with `absent`, as before.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn a_tree_without_the_adapter_has_no_check_lists_to_compare() {
+        let keys = |without_adapter: bool| -> Vec<String> {
+            let inputs = Inputs {
+                contributing: Some(GUIDE_TEXT.to_owned()),
+                check_lists: CheckLists {
+                    without_adapter,
+                    ..CheckLists::default()
+                },
+                ..Inputs::default()
+            };
+            check(&inputs)
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        };
+        assert_eq!(keys(true), Vec::<String>::new());
+        assert_eq!(keys(false), ["github/check-lists:absent"]);
     }
 
     /// Verifies: API-toml-names-no-gate-workflows

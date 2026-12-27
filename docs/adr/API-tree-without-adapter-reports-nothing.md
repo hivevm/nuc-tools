@@ -1,6 +1,6 @@
 # API-tree-without-adapter-reports-nothing: From template release v0.16.0, on a tree without `.github/`, `checks/declared` and the `github/` rules have no CI file to read and report nothing, and `nuc` notes that it reads none
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `checks/declared`, `github/check-lists`, `github/opens-no-issue`, and `github/template-identity` on a tree without `.github/`, the same reading in `nuc gate`, the note `nuc check` and `nuc gate` give there, their `nuc explain` texts, and the cases of `tests/tables.cases` this ADR moves

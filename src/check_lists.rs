@@ -28,9 +28,34 @@ pub struct CheckLists {
     /// Each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
     /// as `-f` finds it, in the order of the bytes of their paths.
     pub hosts: Vec<crate::host::Script>,
+    /// Whether the work tree has no file and no directory `.github`: a project on another host,
+    /// whose CI file no rule reads (API-tree-without-adapter-reports-nothing §2).
+    pub without_adapter: bool,
 }
 
 pub const CHECKS: &str = ".github/workflows/checks.yml";
+
+/// The directory of the GitHub adapter, which a project on another host deletes.
+pub const ADAPTER: &str = ".github";
+
+/// The rules that report nothing on a tree without [`ADAPTER`]
+/// (API-tree-without-adapter-reports-nothing §1).
+pub const WITHOUT_ADAPTER_RULES: &[&str] = &[
+    "checks/declared",
+    "github/check-lists",
+    "github/opens-no-issue",
+    "github/template-identity",
+];
+
+/// The line `nuc check` and `nuc gate` write once on the standard error where they run a rule of
+/// [`WITHOUT_ADAPTER_RULES`] on a tree without [`ADAPTER`]: no finding, no key, no change of the
+/// exit code (API-tree-without-adapter-reports-nothing §4).
+pub fn without_adapter_note(command: &str) -> String {
+    format!(
+        "{command}: the tree has no .github/, so no CI file is read and the declared checks are \
+         held to no job of CI (API-tree-without-adapter-reports-nothing §4)\n"
+    )
+}
 
 pub const CHECK_ALL: &str = "scripts/check-all.sh";
 

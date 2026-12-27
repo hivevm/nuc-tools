@@ -141,7 +141,15 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
+    let without_adapter = !Tree::new(root.clone())?.has_adapter();
     let checked = checked(root, |_| true)?;
+    let adapter_rule = checked
+        .rules
+        .iter()
+        .any(|rule| crate::check_lists::WITHOUT_ADAPTER_RULES.contains(&rule.id));
+    if without_adapter && adapter_rule {
+        eprint!("{}", crate::check_lists::without_adapter_note("nuc check"));
+    }
     print!("{}", checked.document(format));
     eprintln!("{}", checked.summary());
     Ok(if checked.findings.is_empty() {

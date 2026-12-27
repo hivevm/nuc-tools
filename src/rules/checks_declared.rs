@@ -53,9 +53,9 @@ pub const RULE: Rule = Rule {
               that names Windows or has its value on deeper lines, or of a job or a workflow \
               with a defaults: other than one that only sets run: shell: bash. \
               One step stands for every check, or with --only for those of its labels: nuc gate \
-              --ci with three variables in double quotes, such as \"$BASE\", where neither the \
+              --ci with three variables in double quotes, as \"$BASE\", where neither the \
               step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
-              gate fails a check without a step instead of running it.",
+              gate fails a check without a step. A tree without .github/ reports nothing.",
     reads: &[Input::Toml, Input::CheckLists],
     since: EARLIEST,
     check,
@@ -64,7 +64,13 @@ pub const RULE: Rule = Rule {
 const CHECKS: &str = ".github/workflows/checks.yml";
 
 fn check(inputs: &Inputs) -> Outcome {
-    let Some(config) = &inputs.toml else {
+    // A tree without `.github/` has no CI file to hold a check to
+    // (API-tree-without-adapter-reports-nothing §3).
+    let Some(config) = inputs
+        .toml
+        .as_ref()
+        .filter(|_| !inputs.check_lists.without_adapter)
+    else {
         return Outcome::default();
     };
     unmatched(&config.checks, inputs.check_lists.checks.as_deref())
@@ -915,6 +921,33 @@ mod tests {
         );
         let needs = key("needs", Some(""), vec![item(key("docs", None, vec![]))]);
         assert_eq!(read(text.as_bytes()).jobs[0].keys, [strategy, needs]);
+    }
+
+    /// On a tree without `.github/`, no declared check is held to a step; with `.github/` and
+    /// without `checks.yml`, each one is unmatched, as before.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn a_tree_without_the_adapter_holds_no_declared_check_to_a_step() {
+        let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"a\"\nrun = [\"cargo\", \
+                    \"a\"]\n\n[[check]]\nlabel = \"b\"\nrun = [\"cargo\", \"b\"]\n";
+        let config = crate::config::read(toml, crate::config::Version(0, 9, 0)).expect("read");
+        let keys = |without_adapter: bool| -> Vec<String> {
+            let inputs = Inputs {
+                toml: Some(config.clone()),
+                check_lists: crate::check_lists::CheckLists {
+                    without_adapter,
+                    ..crate::check_lists::CheckLists::default()
+                },
+                ..Inputs::default()
+            };
+            check(&inputs)
+                .findings
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        };
+        assert_eq!(keys(true), Vec::<String>::new());
+        assert_eq!(keys(false), ["checks/declared:unmatched"; 2]);
     }
 
     /// The labels of the two declared checks `a` and `b` that no step of the workflow runs.

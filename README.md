@@ -197,6 +197,15 @@ same way, `[github/check-lists:missed]` for one no job runs, and fails a label t
 the required checks name each job. At template release v0.16.0, a project that splits its gate jobs
 narrows NUC-host-is-an-adapter §4 in an ADR of its own.
 
+From 0.16.0, a project on another host may delete `.github/` and write a CI file of its own that
+runs `nuc gate --ci`, with every rule of the list on
+([API-tree-without-adapter-reports-nothing](docs/adr/API-tree-without-adapter-reports-nothing.md)).
+On a tree without a file or a directory `.github`, `checks/declared`, `github/check-lists`,
+`github/opens-no-issue`, and `github/template-identity` report nothing, and `nuc gate` runs each
+declared check, held to no job of CI. `nuc check` and `nuc gate` say so once on the standard error,
+in a line that is no finding and changes no exit code. A tree with `.github/` and without
+`checks.yml` fails as before.
+
 From 0.14.0, a table may hold `files`, an array of git pathspecs, `:!` magic and globs included.
 `nuc gate` appends the files `git ls-files` lists for them, tracked and untracked but not ignored,
 to `run`, each one argument and in git's order; where none matches, the check runs with `run`

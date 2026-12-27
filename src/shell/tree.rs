@@ -960,6 +960,12 @@ impl Tree {
         Ok(scripts)
     }
 
+    /// Whether the work tree has a file or a directory `.github`, a test of existence that reads
+    /// nothing (API-tree-without-adapter-reports-nothing §2).
+    pub(super) fn has_adapter(&self) -> bool {
+        fs::symlink_metadata(self.root.join(crate::check_lists::ADAPTER)).is_ok()
+    }
+
     /// The files of check 9: `checks.yml`, `check-all.sh`, the workflows as the bash's globs
     /// list them, and the scripts as `find -type f` lists them; and the scripts of each host's
     /// subdirectory of `scripts/` as `host_scripts` reads them.
@@ -975,6 +981,7 @@ impl Tree {
         let mut lists = crate::check_lists::CheckLists {
             checks: file(".github/workflows/checks.yml")?,
             check_all: file("scripts/check-all.sh")?,
+            without_adapter: !self.has_adapter(),
             ..crate::check_lists::CheckLists::default()
         };
         let dir = self.root.join(".github/workflows");

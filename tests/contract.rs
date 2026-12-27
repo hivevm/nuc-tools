@@ -9297,6 +9297,8 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
     let steps = |run: &str| {
         format!("jobs:\n  build:\n    steps:\n      - name: Format\n        run: {run}\n")
     };
+    // The adapter without its CI file: a tree without `.github/` holds no check to a step.
+    fixture.write(".github/CODEOWNERS", "* @owner\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert!(
@@ -9998,4 +10000,45 @@ fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
         blob,
         "tests/runners/{copy} is not {path}"
     );
+}
+
+/// A project on another host deletes `.github/`: with the rules of the adapter and
+/// `checks/declared` on, `nuc gate` and `nuc gate --ci` pass, run each declared check, and say
+/// once on the standard error that no CI file is read; `nuc check` says so once too. With
+/// `.github/` and without `checks.yml`, the gate fails each declared check, as before.
+/// Verifies: API-tree-without-adapter-reports-nothing
+#[test]
+fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_once() {
+    const NOTE: &str = "the tree has no .github/";
+    let fixture = Fixture::new("gate-without-adapter");
+    script(&fixture, "one", "echo ran > canary-one\necho first\n");
+    let rules = "\"checks/declared\", \"github/check-lists\", \"github/opens-no-issue\", \
+                 \"github/template-identity\"";
+    fixture
+        .write("README.md", README)
+        .write("docs/ARCHITECTURE.md", OVERVIEW)
+        .write(
+            "nuc.toml",
+            &declaring(rules, &table("One", &["bash", "scripts/one.sh"])),
+        );
+    fixture.commit("Another host");
+    for args in [&[][..], &["--ci", "", "", ""]] {
+        let output = gate(&fixture, true, args);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+        assert_eq!(ran(&fixture), ["one"], "{args:?}: {err}");
+        assert_eq!(err.matches(NOTE).count(), 1, "{args:?}: {err}");
+        std::fs::remove_file(fixture.root().join("canary-one")).expect("removed");
+    }
+    let output = fixture.nuc(&["check"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}{}", stdout(&output));
+    assert_eq!(err.matches(NOTE).count(), 1, "{err}");
+    fixture.write(".github/CODEOWNERS", "* @owner\n");
+    fixture.commit("The adapter without its CI file");
+    let output = gate(&fixture, true, &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(ran(&fixture).is_empty(), "{err}");
+    assert_eq!(err.matches(NOTE).count(), 0, "{err}");
 }

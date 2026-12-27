@@ -31,6 +31,17 @@ use crate::placement::{self, Placed};
 use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
 
+/// Whether the check runs a rule that reports nothing on a tree without `.github/`, which the
+/// note names (API-tree-without-adapter-reports-nothing §4).
+fn runs_an_adapter_rule(how: &How) -> bool {
+    match how {
+        How::InProcess(rules) | How::Partly { rules, .. } => rules
+            .iter()
+            .any(|rule| crate::check_lists::WITHOUT_ADAPTER_RULES.contains(rule)),
+        _ => false,
+    }
+}
+
 /// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
 /// <base> <head> [--only <label>]...`, in the repository `nuc` runs in, as [`read_options`] reads
 /// them.
@@ -53,23 +64,39 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         held,
         left,
     } = planned(&tree, &only, ci.as_ref())?;
-    // The workflow the declared checks are held to, read only where the file declares one.
-    // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read does.
-    let workflow = match &declared {
-        Ok(checks) if !checks.is_empty() || !held.is_empty() => {
-            tree.read_bytes(&root.join(gate::WORKFLOW))
-        }
-        _ => Ok(None),
-    };
-    let workflow = workflow
-        .as_ref()
-        .map(Option::as_deref)
-        .map_err(String::as_str);
-    plan.extend(gate::declared(
-        declared.as_deref().map_err(String::as_str),
-        workflow,
-    ));
-    plan.extend(gate::held(&held, workflow));
+    let adapter = tree.has_adapter();
+    let note = !adapter
+        && (declared.as_ref().is_ok_and(|checks| !checks.is_empty())
+            || !held.is_empty()
+            || plan.iter().any(|check| runs_an_adapter_rule(&check.how)));
+    if adapter {
+        // The workflow the declared checks are held to, read only where the file declares one.
+        // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read
+        // does.
+        let workflow = match &declared {
+            Ok(checks) if !checks.is_empty() || !held.is_empty() => {
+                tree.read_bytes(&root.join(gate::WORKFLOW))
+            }
+            _ => Ok(None),
+        };
+        let workflow = workflow
+            .as_ref()
+            .map(Option::as_deref)
+            .map_err(String::as_str);
+        plan.extend(gate::declared(
+            declared.as_deref().map_err(String::as_str),
+            workflow,
+        ));
+        plan.extend(gate::held(&held, workflow));
+    } else {
+        // Without `.github/`, each declared check runs and none is held to CI; those a run under
+        // `--only` leaves out run in no job here (API-tree-without-adapter-reports-nothing §3).
+        plan.extend(gate::unheld(declared.as_deref().map_err(String::as_str)));
+    }
+    if note {
+        let note = crate::check_lists::without_adapter_note("nuc gate");
+        let _ = std::io::stderr().write_all(note.as_bytes());
+    }
     if !left.is_empty() {
         let _ = std::io::stderr().write_all(gate::left_to_other_jobs(&left).as_bytes());
     }
@@ -994,6 +1021,21 @@ mod tests {
     /// Beside `--ci`, `--only` may be given once or more and selects each check it names, while
     /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
     /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
+    /// The note of a tree without `.github/` stands for a check that runs one of the rules of the
+    /// adapter or `checks/declared`, in-process or in part, and for no other.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn the_note_names_a_check_that_runs_a_rule_of_the_adapter() {
+        assert!(runs_an_adapter_rule(&How::InProcess(vec![
+            "github/check-lists"
+        ])));
+        assert!(runs_an_adapter_rule(&How::Partly {
+            rules: vec!["docs/links", "github/opens-no-issue"],
+            off: Vec::new(),
+        }));
+        assert!(!runs_an_adapter_rule(&How::InProcess(vec!["docs/links"])));
+    }
+
     /// `--only` alone is decided, and a label given twice is not.
     /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
     #[test]

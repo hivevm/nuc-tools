@@ -16,7 +16,7 @@ pub const RULE: Rule = Rule {
               the TODO that asks for a code owner, and the template's issue template for findings \
               about itself, .github/ISSUE_TEMPLATE/template-finding.md, is gone, since a finding \
               goes to the template's repository. A placeholder that survives the setup describes \
-              the template, not the project.",
+              the template, not the project. A tree without .github/ reports nothing.",
     reads: &[Input::SetupFile, Input::Identity],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -35,6 +35,14 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 mod tests {
     use super::*;
     use crate::identity::FINDING_FORM;
+
+    /// On a tree without `.github/`, there is no file of the identity to check, and the rule
+    /// reports nothing.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn a_tree_without_the_adapter_has_no_identity_to_check() {
+        assert!(keys(&[], false).is_empty());
+    }
 
     /// The file and the key of each finding on a tree with the files.
     fn keys(files: &[(&str, &str)], setup: bool) -> Vec<String> {

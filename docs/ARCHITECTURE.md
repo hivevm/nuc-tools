@@ -412,8 +412,12 @@ golden path and the test pattern an agent copies from are named here.
   plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
   selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
   declared check it leaves out to `checks.yml`, and `gate::lists::split_check_lists` adds
-  `github/check-lists`, so that each gate job of a split finds a check no job runs. `--changed`
-  selects no check: every entry and every declared check runs.
+  `github/check-lists`, so that each gate job of a split finds a check no job runs. On a tree
+  without `.github/`, which `Tree::has_adapter` tests for and `CheckLists::without_adapter`
+  carries, `gate::unheld` runs each declared check held to no step, the rules of
+  `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate` write the note
+  of `check_lists::without_adapter_note` once. `--changed` selects no check: every entry and every
+  declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in

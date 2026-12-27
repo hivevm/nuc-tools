@@ -329,6 +329,22 @@ pub fn declared(
     }
 }
 
+/// The declared checks of a tree without `.github/`, each run and held to no step of CI
+/// (API-tree-without-adapter-reports-nothing §3).
+pub fn unheld(checks: Result<&[Declared], &str>) -> Vec<Check> {
+    match checks {
+        Ok(checks) => checks
+            .iter()
+            .map(|check| Check {
+                label: check.label.clone(),
+                how: How::Declared(check.clone()),
+                sensor: check.sensor,
+            })
+            .collect(),
+        Err(why) => declared(Err(why), Ok(None)),
+    }
+}
+
 /// The declared checks a run under `--ci` with `--only` leaves to other jobs, held to the workflow
 /// all the same: each that no step of `checks.yml` runs fails with the finding of the rule
 /// `checks/declared`, and none of them runs (SEC-gate-jobs-split-declared-checks §10).
