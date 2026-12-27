@@ -20,6 +20,21 @@ const LABEL: &str = "ready-for-main";
 /// does not run (SEC-branch-merges-through-either-driver).
 pub const DRIVER: &str = "driver";
 
+/// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
+/// sections, breaks their order, or repeats one (API-ready-checks-handoff-sections).
+pub const SECTIONS: &str = "sections";
+
+/// The ID `nuc explain` names the subcommand by.
+pub const ID: &str = "branch/ready";
+
+/// What `nuc explain branch/ready` says.
+pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased onto origin/main \
+     and with its hand-off at its head (NUC-main-only-via-pr §8). Where the head holds the \
+     template's ADR on the hand-off's five sections accepted, the hand-off carries the headings ## \
+     Summary, ## Related, ## Tests, ## Doubts, and ## Review, each once and in this order, as \
+     .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
+     refused before the rebase with the reason sections (API-ready-checks-handoff-sections).";
+
 /// The subcommand.
 pub const COMMAND: Command = Command {
     name: "ready",
@@ -30,6 +45,7 @@ pub const COMMAND: Command = Command {
         FILTER,
         SUBMODULE,
         DRIVER,
+        SECTIONS,
         IDENTITY,
         SIGN,
         super::TRANSPORT,
@@ -101,6 +117,10 @@ pub trait Repo {
     fn empty_head(&mut self) -> Result<bool, Refusal>;
     /// The message of the head commit, `git log -1 --format=%B HEAD`.
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
+    /// The text of the template's ADR on the hand-off's sections at the head, the blob of
+    /// [`SECTIONS_ADR`] there, none where the head has no such file
+    /// (API-ready-checks-handoff-sections §1).
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
     /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
     /// attributes read from `onto`, no filter driver run, and no directory rename followed; on
     /// git's merge backend, whatever the clone sets.
@@ -199,6 +219,12 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
     // 2. The hand-off at the head, and its Measures line in the form the sensor reads.
     if let Some(end) = unhanded(repo)? {
         return Ok(end);
+    }
+
+    // The hand-off's five sections, where the head holds the template's ADR on them accepted;
+    // a refused branch is left as it was (API-ready-checks-handoff-sections).
+    if let Some(message) = unsectioned(repo)? {
+        return Err(refusal(SECTIONS, message));
     }
 
     // 3. The remote's main, taken up on the merge backend, which keeps the empty hand-off commit
@@ -341,6 +367,87 @@ fn unhanded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
         ));
     }
     Ok(None)
+}
+
+/// The path of the template's ADR on the hand-off's five sections. It is built from its parts,
+/// since this repository's record holds no such ADR for a citation of it to name.
+pub const SECTIONS_ADR: &str = concat!("docs/adr/", "NUC", "-handoff-has-five-sections.md");
+
+/// The five sections of a hand-off, in their order, as the template's ADR on them names them.
+const SECTION_NAMES: [&str; 5] = ["Summary", "Related", "Tests", "Doubts", "Review"];
+
+/// Why the hand-off at the head breaks its five sections, where the head holds the template's
+/// ADR on them with a `Status:` line that names it accepted; none where it keeps them or the ADR
+/// is not in force (API-ready-checks-handoff-sections §1, §2).
+fn unsectioned(repo: &mut impl Repo) -> Result<Option<String>, Refusal> {
+    let Some(adr) = repo.sections_adr()? else {
+        return Ok(None);
+    };
+    let header = crate::adr::named_header(&adr, None);
+    let accepted = header.field("Status").is_some_and(|status| {
+        crate::adr::status_emoji(status).0 == Some(crate::adr::STATUS_EMOJI[0])
+    });
+    if !accepted {
+        return Ok(None);
+    }
+    let message = repo.head_message()?;
+    let problems = section_problems(&headings(&message));
+    if problems.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "the hand-off breaks its five sections, ## Summary, ## Related, ## Tests, ## Doubts, and \
+         ## Review in this order: {}; write it in the form of .agents/skills/review/handoff.md",
+        problems.join("; ")
+    )))
+}
+
+/// The headings of the message: each line that starts with `## `, the rest of it with a trailing
+/// carriage return and blanks dropped.
+fn headings(message: &[u8]) -> Vec<String> {
+    crate::bash::awk_lines(message)
+        .into_iter()
+        .filter_map(|line| line.strip_prefix(b"## "))
+        .map(|rest| {
+            let rest = rest.strip_suffix(b"\r").unwrap_or(rest);
+            let end = rest.len()
+                - rest
+                    .iter()
+                    .rev()
+                    .take_while(|&&b| crate::bash::is_space(b))
+                    .count();
+            String::from_utf8_lossy(&rest[..end]).into_owned()
+        })
+        .collect()
+}
+
+/// What breaks the five sections among the headings: each one missing, each that stands before
+/// the one it follows, each counted at its first line, and each that stands more than once.
+fn section_problems(headings: &[String]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut last: Option<(usize, &str)> = None;
+    for name in SECTION_NAMES {
+        let at: Vec<usize> = headings
+            .iter()
+            .enumerate()
+            .filter(|(_, heading)| *heading == name)
+            .map(|(i, _)| i)
+            .collect();
+        let Some(&first) = at.first() else {
+            problems.push(format!("## {name} is missing"));
+            continue;
+        };
+        if at.len() > 1 {
+            problems.push(format!("## {name} stands {} times", at.len()));
+        }
+        match last {
+            Some((before, previous)) if first < before => {
+                problems.push(format!("## {name} stands before ## {previous}"));
+            }
+            _ => last = Some((first, name)),
+        }
+    }
+    problems
 }
 
 /// The lines of the message that `grep -E '^[-*+][[:space:]]+Measures:'` prints: a list mark, one

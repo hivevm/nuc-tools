@@ -363,7 +363,7 @@ it, and any other value is refused.
 - `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
   <path>]` port the template's git workflow scripts of the tree's release and change the
   repository as they do
-  ([API-branch-commands-keep-remote-hooks](docs/adr/API-branch-commands-keep-remote-hooks.md)).
+  ([API-branch-commands-check-the-handoff](docs/adr/API-branch-commands-check-the-handoff.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, and one whose head is no hand-off commit with a
   Measures line in form, rebases the branch onto `origin/main` on git's merge backend, and names

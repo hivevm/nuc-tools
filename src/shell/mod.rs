@@ -724,6 +724,10 @@ fn explain(id: &str) -> Result<u8, String> {
             (id == crate::gate::FIXUPS)
                 .then_some((crate::gate::FIXUPS, crate::gate::FIXUPS_EXPLAIN))
         })
+        .or_else(|| {
+            (id == crate::branch::ready::ID)
+                .then_some((crate::branch::ready::ID, crate::branch::ready::EXPLAIN))
+        })
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
     Ok(PASSED)

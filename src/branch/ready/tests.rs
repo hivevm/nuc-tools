@@ -29,6 +29,8 @@ struct Fake {
     reviewed: bool,
     empty_head: bool,
     message: String,
+    /// The template's ADR on the five sections at the head, none where it is absent.
+    sections_adr: Option<&'static str>,
     steps: Vec<String>,
 }
 
@@ -68,6 +70,7 @@ impl Default for Fake {
             reviewed: true,
             empty_head: true,
             message: hand_off(MEASURES),
+            sections_adr: None,
             steps: Vec::new(),
         }
     }
@@ -154,6 +157,9 @@ impl Repo for Fake {
     }
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
+    }
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self.sections_adr.map(|text| text.as_bytes().to_vec()))
     }
     fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         self.steps.push(format!("rebase {onto}"));
@@ -589,4 +595,171 @@ fn from_v0_14_4_a_measures_line_out_of_form_is_refused_before_the_rebase() {
         assert_eq!(outcome, Ok(refused(&refusal)), "{measures:?}");
         assert_eq!(steps, ["fetch"], "{measures:?}");
     }
+}
+
+/// The template's ADR on the five sections, accepted, proposed, and superseded.
+const ACCEPTED: &str = "# A hand-off has five sections\n\n\
+                        - **Status:** 🟢 accepted\n- **Date:** 2026-12-27\n\n## Context\n";
+const PROPOSED: &str = "# A hand-off has five sections\n\n\
+                        - **Status:** 🟡 proposed\n- **Date:** 2026-12-27\n\n## Context\n";
+const SUPERSEDED: &str = "# A hand-off has five sections\n\n\
+                          - **Status:** ⚪ superseded by [NUC-x](NUC-x.md)\n\
+                          - **Date:** 2026-12-27\n\n## Context\n";
+
+/// A hand-off whose headings are the ones given, in their order, its Measures line under Tests.
+fn sectioned(headings: &[&str]) -> String {
+    let mut message = "docs(handoff): the work\n\n".to_owned();
+    for heading in headings {
+        message.push_str(&format!("{heading}\n\nText.\n\n"));
+        if heading.trim_end() == "## Tests" {
+            message.push_str(&format!("{MEASURES}\n\n"));
+        }
+    }
+    message.push_str("Reviewed-tree: abc\n");
+    message
+}
+
+const FIVE: [&str; 5] = [
+    "## Summary",
+    "## Related",
+    "## Tests",
+    "## Doubts",
+    "## Review",
+];
+
+/// The five sections in their order pass, and so do other headings after Review or between
+/// them, and headings that end in a carriage return or blanks.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_with_its_five_sections_in_order_passes() {
+    let cases: [&[&str]; 4] = [
+        &FIVE,
+        &[
+            "## Summary",
+            "## Related",
+            "## Tests",
+            "## Doubts",
+            "## Review",
+            "## Proof",
+        ],
+        &[
+            "## Summary",
+            "## Notes",
+            "## Related",
+            "## Tests",
+            "## Doubts",
+            "## Review",
+        ],
+        &[
+            "## Summary\r",
+            "## Related  ",
+            "## Tests",
+            "## Doubts\t",
+            "## Review",
+        ],
+    ];
+    for headings in cases {
+        let (outcome, steps) = ready(Fake {
+            message: sectioned(headings),
+            sections_adr: Some(ACCEPTED),
+            ..Fake::default()
+        });
+        assert!(
+            matches!(&outcome, Ok(Outcome { end: End::Done, .. })),
+            "{headings:?}: {outcome:?}"
+        );
+        assert_eq!(steps, ["fetch", "rebase origin/main"], "{headings:?}");
+    }
+}
+
+/// A hand-off without one of the five, with two swapped, or with one twice is refused before the
+/// rebase, for the reason `sections`, naming the heading and the form.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
+    let cases: [(&[&str], &str); 4] = [
+        (
+            &["## Summary", "## Related", "## Tests", "## Review"],
+            "## Doubts",
+        ),
+        (
+            &[
+                "## Summary",
+                "## Related",
+                "## Doubts",
+                "## Tests",
+                "## Review",
+            ],
+            "## Tests",
+        ),
+        (
+            &[
+                "## Summary",
+                "## Related",
+                "## Tests",
+                "## Doubts",
+                "## Review",
+                "## Review",
+            ],
+            "## Review",
+        ),
+        (
+            &["## Related", "## Tests", "## Doubts", "## Review"],
+            "## Summary",
+        ),
+    ];
+    for (headings, named) in cases {
+        let (outcome, steps) = ready(Fake {
+            message: sectioned(headings),
+            sections_adr: Some(ACCEPTED),
+            ..Fake::default()
+        });
+        let refusal = outcome.expect_err(&format!("{headings:?} passes"));
+        assert_eq!(refusal.reason, SECTIONS, "{headings:?}");
+        assert!(
+            refusal.message.contains(named),
+            "{headings:?}: {}",
+            refusal.message
+        );
+        assert!(
+            refusal.message.contains(".agents/skills/review/handoff.md"),
+            "{}",
+            refusal.message
+        );
+        assert_eq!(steps, ["fetch"], "{headings:?}: the branch moved");
+    }
+}
+
+/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, a
+/// hand-off without them is decided as before.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
+    for adr in [None, Some(PROPOSED), Some(SUPERSEDED)] {
+        let (outcome, steps) = ready(Fake {
+            sections_adr: adr,
+            ..Fake::default()
+        });
+        assert!(
+            matches!(&outcome, Ok(Outcome { end: End::Done, .. })),
+            "{adr:?}: {outcome:?}"
+        );
+        assert_eq!(steps, ["fetch", "rebase origin/main"], "{adr:?}");
+    }
+}
+
+/// The check of the sections follows the one of the Measures line: a hand-off without either is
+/// refused for its Measures line, as the script refuses it.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn the_measures_line_is_checked_before_the_sections() {
+    let (outcome, _) = ready(Fake {
+        message: hand_off(""),
+        sections_adr: Some(ACCEPTED),
+        ..Fake::default()
+    });
+    assert!(
+        matches!(&outcome, Ok(Outcome { end: End::Refused(m), .. }) if m.contains("Measures:")),
+        "{outcome:?}"
+    );
 }

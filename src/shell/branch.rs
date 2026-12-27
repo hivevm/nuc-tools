@@ -1,5 +1,5 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-branch-commands-keep-remote-hooks). The shell
+//! the tree's release changes the repository (API-branch-commands-check-the-handoff). The shell
 //! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
 //! subcommand's core and takes its steps through git, and then prints the lines the core returns,
 //! the refusal on the standard error, and exits with the code the core decides
@@ -470,6 +470,15 @@ impl ready::Repo for BranchRepo<'_> {
         let (_, out) = git::status_and_output(self.root, &["log", "-1", "--format=%B", "HEAD"])
             .map_err(self.refusal(GIT))?;
         Ok(out)
+    }
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        // A blob read whole, through no text conversion; a head without the path is none.
+        let (code, out) = git::status_and_output(
+            self.root,
+            &["cat-file", "blob", &format!("HEAD:{}", ready::SECTIONS_ADR)],
+        )
+        .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then_some(out))
     }
     fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         let mut config = git::own_merge_driver(self.root).map_err(self.refusal(GIT))?;

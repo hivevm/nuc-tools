@@ -1,6 +1,6 @@
 # API-ready-checks-handoff-sections: `nuc branch ready` refuses a hand-off without the five sections, in their order, on a tree whose record holds the template's ADR of the sections
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the check of the hand-off at the head of a branch in `nuc branch ready`, its source in `src/branch/ready.rs`, its message and its key, and its tests
