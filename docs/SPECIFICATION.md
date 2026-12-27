@@ -164,12 +164,13 @@ from the threats below.
   `nuc` runs in-process and every hook reports the same findings as with it, but for what a process
   `nuc gate` spawns, and `nuc upgrade` writes the same files and lists the same findings.
 - **Q-12** — Reads stay inside: no command of `nuc` reads a file or lists a directory of the tree
-  that resolves outside the repository; a fixture whose link, symbolic link, or listed path leads
-  a read outside shows exit 2 and a message naming it. A test of existence, as the bash's `-e`,
-  follows the path and reads nothing. Git's own configuration, attribute, and exclude files are
-  git's to read. Outside the repository, `nuc` reads only what an ADR in force names: `nuc measure`
-  the transcripts of a harness in one directory, where a symbolic link shows exit 2 as in the tree
-  (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
+  that resolves outside the repository; a fixture whose link, symbolic link, or listed path leads a
+  read outside shows exit 2 and a message naming it. `nuc remap` shows exit 1 there, since its
+  exit 2 means references left (API-remap-names-its-differences). A test of existence, as the bash's
+  `-e`, follows the path and reads nothing. Git's own configuration, attribute, and exclude files
+  are git's to read. Outside the repository, `nuc` reads only what an ADR in force names:
+  `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows exit 2 as
+  in the tree (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
   (API-remap-keeps-the-script-contract §3).
 
 ## Non-Goals
