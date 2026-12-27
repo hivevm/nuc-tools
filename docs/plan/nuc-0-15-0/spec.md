@@ -51,7 +51,8 @@ the cut, or the parity trees of those releases.
   decides a tree up to v0.14.5 as that release's bash does, and the parity harness compares it
   with that bash on the pinned trees of its corpus. A tree held to the list, v0.15.0 on, is
   decided as the last runner of v0.15.0 decided it. That last part must stay: every verdict on
-  a tree of v0.15.0 or later, which the copied tables of TEST-tables-copied-from-last-runner and the
+  a tree of v0.15.0 or later, which the copied tables of
+  TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) and the
   parity tree of the last runner pin.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
   API-upgrade-from-v0-15-0, and from v0.15.0 to a later release by the paths the release changes.
@@ -186,7 +187,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
     before v0.15.0. Candidates: API-upgrade-from-v0-15-0, API-hook-fixups-v0-14-2,
-    API-releases-from-v0-15-0, TEST-parity-runs-as-declared-check, and the parts of
+    API-releases-from-v0-15-0,
+    TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
     DEV-checks-change-here-after-bash, ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists,
     and API-hook-checks-without-runner (now API-shims-cite-adr-in-force) that read the bash of a
     release. The ticket names the final set and the clause table.
@@ -206,5 +208,6 @@ v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.
 
 The binding ADRs also include API-sensors-ported-to-the-list, API-rules-read-list-without-scripts,
 API-toml-rules-and-hooks, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
-OPS-nuc-version-by-change, TEST-tables-copied-from-last-runner, and
+OPS-nuc-version-by-change,
+TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash), and
 TEST-copies-keep-foreign-identifiers.

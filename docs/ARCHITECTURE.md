@@ -417,7 +417,7 @@ golden path and the test pattern an agent copies from are named here.
   keys and subjects each case expects; a case that does not agree stands in `tests/tables.cases`,
   pending on the ticket that ports it, not ported,
   or decided by an ADR in force
-  ([TEST-tables-copied-from-last-runner](adr/TEST-tables-copied-from-last-runner.md)).
+  ([TEST-copied-tables-record-the-bash](adr/TEST-copied-tables-record-the-bash.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
   tag against the crate's version, writes the release commit, and moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a
@@ -437,7 +437,7 @@ golden path and the test pattern an agent copies from are named here.
   `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold the
   template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/` with
   their self-tests, and this project's own, each under the label its line of the runner had
-  ([OPS-toolchain-checks-held-for-gate](adr/OPS-toolchain-checks-held-for-gate.md)). CI
+  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
@@ -544,7 +544,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain
-  ([OPS-toolchain-checks-held-for-gate](adr/OPS-toolchain-checks-held-for-gate.md));
+  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

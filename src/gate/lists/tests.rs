@@ -9,7 +9,7 @@ use crate::rules::{self, comments_width};
 use crate::sense;
 
 /// The last runner, the template's `scripts/check-all.sh` at the commit of the copies of v0.15.0,
-/// which the list of v0.16.0 is cut from (TEST-tables-copied-from-last-runner).
+/// which the list of v0.16.0 is cut from (TEST-copied-tables-record-the-bash).
 const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at

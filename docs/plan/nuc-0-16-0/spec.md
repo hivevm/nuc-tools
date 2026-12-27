@@ -66,11 +66,14 @@ A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15
   tree with the reason `floor` and names `nuc` 0.14.0. The floor's contract tests and the
   placement's tests pin it. The same tests move to v0.16.0 and 0.15.0.
 - **The verdicts of v0.16.0 and later** must stay, but where an ADR of this plan changes them. The
-  copied tables of TEST-tables-copied-from-last-runner pin them and stay, as the record of the
-  bash. The parity tree of the last runner pins them too, and goes.
-- **The parity harness.** TEST-parity-runs-as-declared-check and OPS-toolchain-checks-held-for-gate
-  run it as a declared check, its self-test as another, and its shards as a required job of the
-  second workflow. The ruleset on `main` requires that job.
+  copied tables of TEST-tables-copied-from-last-runner, now TEST-copied-tables-record-the-bash, pin
+  them and stay, as the record of the bash. The parity tree of the last runner pins them too, and
+  goes.
+- **The parity harness.**
+  TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash) and
+  OPS-toolchain-checks-held-for-gate (now OPS-toolchain-checks-held-without-parity) ran it as
+  a declared check, its self-test as another, and its shards as a required job of the second
+  workflow. The ruleset on `main` requires that job.
 - **The declared checks in CI.** `checks/declared` and `github/check-lists` accept one step
   `nuc gate --ci` for every declared check, in one job (SEC-gate-runs-checks-on-files, clause
   8). The rule tests and the declared steps' tests pin it.
@@ -255,14 +258,15 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or NUC-checks-are-bash in force. Candidates: API-upgrade-from-v0-15-0,
   API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
-  TEST-tables-copied-from-last-runner where it reads the harness. The ticket names the final set
-  and the clause table.
+  TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
+  harness. The ticket names the final set and the clause table.
 - **The keys:** none. The keys no run can reach stay listed, as clause 6 of
   API-command-line-and-check-keys keeps them; the maintainer decided so on 2026-12-26.
 - **The parity harness:**
-  - a successor of TEST-parity-runs-as-declared-check that retires the harness;
-  - a successor of OPS-toolchain-checks-held-for-gate, whose clauses 6, 8, 10, and 11 name the
-    parity job, check, required check, and stamp;
+  - a successor of TEST-parity-runs-as-declared-check, TEST-copied-tables-record-the-bash, that
+    retires the harness;
+  - a successor of OPS-toolchain-checks-held-for-gate, OPS-toolchain-checks-held-without-parity,
+    whose clauses 6, 8, 10, and 11 name the parity job, check, required check, and stamp;
   - the void of each other clause that only names the harness, and a successor of each ADR whose
     duty changes with it. Such are clause 8 of the floor's
     ADR and clause 11 of API-gate-runs-runner-lists. Clauses 1 and 2 of

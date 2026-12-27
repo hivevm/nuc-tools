@@ -1,6 +1,6 @@
 # TEST-copied-tables-record-the-bash: The rules are tested against the copies of the fixture tables of the last runner of v0.15.0, the record of the bash, each pinned by its blob, with every case that does not agree listed as pending on a ticket, as not ported, or as decided by an ADR in force; the parity harness is retired
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, the mark of the copies in `.gitattributes`, the copy of the last runner `tests/runners/check-all.v0-15-0`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness

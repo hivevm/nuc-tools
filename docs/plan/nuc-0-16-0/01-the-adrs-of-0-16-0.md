@@ -15,12 +15,13 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
 2. **The keys.** None. The keys no run can reach after the floor stay listed, as clause 6 of
    API-command-line-and-check-keys keeps them. The maintainer decided so on 2026-12-26, so no
    successor of that clause is proposed.
-3. **The parity harness.** A successor of TEST-parity-runs-as-declared-check that retires the
+3. **The parity harness.** A successor of
+   TEST-parity-runs-as-declared-check, TEST-copied-tables-record-the-bash, that retires the
    harness and keeps the copied tables as the record of the bash. A successor of
-   OPS-toolchain-checks-held-for-gate without the parity job, check, required check, and stamp of
-   clauses 6, 8, 10, and 11. The void of each other clause that only names the harness, and a
-   successor of each ADR whose duty changes, API-gate-runs-runner-lists and
-   DEV-checks-change-here-after-bash among them.
+   OPS-toolchain-checks-held-for-gate, OPS-toolchain-checks-held-without-parity, without the
+   parity job, check, required check, and stamp of clauses 6, 8, 10, and 11. The void of each
+   other clause that only names the harness, and a successor of each ADR whose duty changes,
+   API-gate-runs-runner-lists and DEV-checks-change-here-after-bash among them.
 4. **The split of the declared checks (#227).** A successor of clause 8 of
    SEC-gate-runs-checks-on-files: `nuc gate --ci` takes a subset by label, `checks/declared`
    counts a check run by some job of the checks workflow, and `github/check-lists` accepts such
@@ -83,10 +84,13 @@ template's acceptance.
 
 - Touches: `docs/adr/`, `docs/adr/README.md`
 - ADRs: API-releases-from-v0-15-0, API-upgrade-from-v0-15-0, API-sensor-tests-cite-successor,
-  API-shims-cite-adr-in-force, API-command-line-and-check-keys, TEST-parity-runs-as-declared-check,
-  OPS-toolchain-checks-held-for-gate, API-gate-runs-runner-lists, DEV-checks-change-here-after-bash,
-  SEC-gate-runs-checks-on-files, API-shell-mode-holds-adapter-scripts,
-  TEST-tables-copied-from-last-runner, SEC-gates-run-a-released-nuc
+  API-shims-cite-adr-in-force, API-command-line-and-check-keys,
+  TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash),
+  OPS-toolchain-checks-held-for-gate (now OPS-toolchain-checks-held-without-parity),
+  API-gate-runs-runner-lists, DEV-checks-change-here-after-bash, SEC-gate-runs-checks-on-files,
+  API-shell-mode-holds-adapter-scripts,
+  TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash),
+  SEC-gates-run-a-released-nuc
 - The issues #240 with its comments, #227, #229 (point 8), and #236 with its comments
 - The template at v0.17.0: `docs/backlog/another-host-fails-the-gate.md`, and
   `NUC-host-is-an-adapter` and `NUC-checks-run-by-nuc`, read at the tag

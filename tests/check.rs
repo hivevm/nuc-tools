@@ -1,5 +1,6 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
-//! Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks OPS-toolchain-checks-held-for-gate
+//! Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
+//! Verifies: OPS-toolchain-checks-held-without-parity
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the

@@ -31,7 +31,7 @@ pin of this repository to it. Then this repository:
 
 - Touches: `nuc.toml`, `.githooks/`, `.github/workflows/`, `CONTRIBUTING.md`, `.devcontainer/`,
   `release/gate/`
-- OPS-toolchain-checks-held-for-gate or its successor, OPS-nuc-version-by-change, and
+- OPS-toolchain-checks-held-without-parity, OPS-nuc-version-by-change, and
   SEC-gates-run-a-released-nuc
 - The golden path: ticket 05 of nuc-0-15-0 and the pin of 0.15.0 (#239), in the history
 

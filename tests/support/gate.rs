@@ -108,7 +108,7 @@ pub fn stub(fixture: &Fixture, name: &str) {
 /// The last runner of the template, as `(<copy>, <path in the tree>, <blob>)`: the one of its
 /// `main` just before v0.15.0, the first release without `scripts/`.
 /// The list `nuc gate` carries for that release is cut from it
-/// (TEST-parity-runs-as-declared-check).
+/// (TEST-copied-tables-record-the-bash).
 pub const LAST_RUNNER: (&str, &str, &str) = (
     "check-all.v0-15-0",
     "scripts/check-all.sh",
