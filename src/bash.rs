@@ -295,13 +295,13 @@ pub fn bash_number(digits: &[u8]) -> Option<i64> {
 }
 
 /// The words `wc -w` counts in the bytes under `LC_ALL=C`, as GNU coreutils counts them from 9.5
-/// on with glibc and `POSIXLY_CORRECT` unset, as the parity harness runs it: each run of bytes
+/// on with glibc and `POSIXLY_CORRECT` unset, as the parity harness ran it: each run of bytes
 /// between the bytes of the space class of POSIX and the byte 0xA0, which `wc` from 8.31 on takes
 /// as a no-break space; any other byte is part of a word, a NUL byte, a control byte, and a byte of
 /// no ASCII character among them. Before 9.5, `wc` started no word on a byte that is no printable
 /// ASCII, so that a run of such bytes alone, as an em dash between spaces, was no word; with
 /// `POSIXLY_CORRECT` set, 0xA0 is part of a word; and in a UTF-8 locale, `wc` splits at Unicode's
-/// white space. `nuc` counts as the parity harness's `wc` does, the Dev Container's.
+/// white space. `nuc` counts as the parity harness's `wc` did, the Dev Container's.
 pub fn wc_words(text: &[u8]) -> u64 {
     let mut words = 0;
     let mut inside = false;

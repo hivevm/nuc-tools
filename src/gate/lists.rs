@@ -78,13 +78,13 @@ pub struct List<'a> {
 
 /// The lists this `nuc` carries, one for each release it knows that ships no runner.
 pub const LISTS: &[List<'static>] = &[List {
-    release: Version(0, 15, 0),
-    entries: V0_15_0,
+    release: Version(0, 16, 0),
+    entries: V0_16_0,
 }];
 
 /// The first release of `nuc` that carries the list of each release in [`LISTS`], which a
 /// `nuc.toml` of a tree held to it names in `minimum` at least.
-const CARRIED_SINCE: &[(Version, Version)] = &[(Version(0, 15, 0), Version(0, 12, 0))];
+const CARRIED_SINCE: &[(Version, Version)] = &[(Version(0, 16, 0), Version(0, 12, 0))];
 
 /// The first release of `nuc` that carries the list a tree of `release` is held to, none where
 /// `nuc` carries none for it.
@@ -121,12 +121,13 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
     }
 }
 
-/// The list of template release v0.15.0, the first that ships no `scripts/`: the checks of the
-/// last runner, the one of the template's `main` at the commit the parity corpus pins, each under
-/// that runner's label and in its order, `shell/mode` in an entry of its own
-/// (API-gate-runs-runner-lists §13, TEST-parity-runs-as-declared-check), and `comments/width`,
-/// which ports no check of the runner, in one of its own (API-rule-comments-width §8).
-const V0_15_0: &[Entry] = &[
+/// The list of template release v0.16.0, the earliest `nuc` decides, as `nuc` 0.15.0 carried it
+/// for v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
+/// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
+/// its order, `shell/mode` in an entry of its own (API-gate-runs-runner-lists §13), and
+/// `comments/width`, which ports no check of the runner, in one of its own
+/// (API-rule-comments-width §8).
+const V0_16_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
     entry("Boundary check", "scripts/check-boundary.sh"),

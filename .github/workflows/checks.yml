@@ -17,10 +17,7 @@ name: Checks
 # cargo-audit. The runner image ships rustup, which installs the toolchain rust-toolchain.toml
 # pins on the first cargo call.
 #
-# Two kinds of work run beside this job, in parity-and-platforms.yml: the parity harness, which
-# fetches the last runner of v0.15.0 and runs its bash, and the build on the platforms this job
-# does not run on.
-# The parity check leaves the comparison to that workflow where CI is set.
+# The build on the platforms this job does not run on runs beside it, in parity-and-platforms.yml.
 #
 # On a pull request the gate gets its range with --ci: the branch it goes into, its base, and its
 # head. The sensors nuc carries read it, and the fixups check fails a pull request into main that

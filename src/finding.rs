@@ -16,7 +16,7 @@ pub struct Finding {
 }
 
 /// The text form, one finding per line: `<file>[:<line>]: <rule ID>: <message> [<key>]`, the key
-/// `<rule ID>:<reason>`. The parity harness reads it back by this shape.
+/// `<rule ID>:<reason>`. The tests read it back by this shape.
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.line {

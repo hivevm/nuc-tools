@@ -271,7 +271,7 @@ fn the_table_names_no_release_by_a_literal() {
     assert!(!table.contains("Version("), "{table}");
 }
 
-/// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
+/// The table holds: each mapped rule is a rule `nuc` knows, which `tests/releases.tsv`
 /// places in the same script, not gone before v0.11.0; each sensor is one `nuc sense` knows,
 /// of its script under `scripts/` or a host's directory, its entries one after another; every
 /// rule that table places in a script of the table, and every sensor, stands in it; and the
@@ -279,7 +279,7 @@ fn the_table_names_no_release_by_a_literal() {
 /// Verifies: API-gate-runs-runner-lists, ARCH-rules-git-gate-runs-bash
 #[test]
 fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
-    let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
+    let rows: Vec<Vec<&str>> = include_str!("../../tests/releases.tsv")
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.split('\t').collect())
@@ -350,8 +350,7 @@ fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
 }
 
 /// The copies under `tests/passes/` of the template's tables of the scripts the table maps
-/// to a pass, each pinned in `tests/passes.blobs`, which `scripts/check-parity.sh` holds to
-/// the template's tag.
+/// to a pass, each pinned in `tests/passes.blobs`.
 const PASS_TABLES: [(&str, &str); 1] = [(
     "check-fixups.txt",
     include_str!("../../tests/passes/check-fixups.txt"),
@@ -444,7 +443,7 @@ fn unnamed<'a>(rows: &[Vec<&'a str>], table: &[(&str, Port)]) -> Vec<&'a str> {
 /// `docs/adr-refs`, `docs/prose-width`, or `budget/size` fails.
 #[test]
 fn the_table_without_a_rule_it_named_fails() {
-    let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
+    let rows: Vec<Vec<&str>> = include_str!("../../tests/releases.tsv")
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.split('\t').collect())

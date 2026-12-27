@@ -64,9 +64,8 @@ scripts/sensor-*.sh   # sensors: the unrun lines, a check of nuc.toml; the survi
                       # the review that no table declares
 scripts/test-*.sh     # self-tests of the checks, the sensors, and the scripts run by hand
 scripts/lib/          # what the own scripts share: the findings of a check (check.sh) and git
-                      # (git.sh), copies of template release v0.14.5; the scenarios of the parity
-                      # harness (*-parity.sh); the template's files the own checks leave out
-                      # (template-blobs.sh)
+                      # (git.sh), copies of template release v0.14.5; the template's files the own
+                      # checks leave out (template-blobs.sh)
 scripts/fixtures/     # the cases of a check as a table, which its self-test reads
 .githooks/            # git hooks, the pinned shims of nuc: nothing lands on main locally; checks
                       # before a commit, a merge, and a push; their blob list nuc.blobs
@@ -74,8 +73,8 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # of the template release, and checks/declared; the workflows that are no
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
-                      # parity-and-platforms.yml compares nuc with the bash checks and builds on
-                      # the other platforms of Q-4; release.yml publishes a release,
+                      # parity-and-platforms.yml builds on the other platforms of Q-4, its name
+                      # kept from the parity harness it ran; release.yml publishes a release,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule
 .github/              # Dependabot, issue & pull request templates, code owners, and the GitHub
@@ -97,9 +96,9 @@ action.yml            # the GitHub Action: installs the nuc of its release and r
 release/              # the release tooling: build, checksums, the installer, and the release commit;
                       # gate/ holds the checksums and version of the nuc the gates install
 tests/                # the integration tests, their fixture helpers and the readings of the
-                      # crate's sources in tests/support/, the corpus, tables, sensor and branch
-                      # scenarios, and take-ups of the parity harness in tests/parity/,
-                      # and the benchmark of Q-5 in tests/bench/
+                      # crate's sources in tests/support/, the copies of the template's tables,
+                      # the releases a rule's check changed at in releases.tsv, and the benchmark
+                      # of Q-5 in tests/bench/
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts, templates, and maps (claim.sh, remap.sh, ticket.md)
 .agents/lib/          # the library the scripts of the skills and of .github/scripts/ source
@@ -126,15 +125,6 @@ and `rest_args` refuses an argument it does not read. The rule `shell/root` of
 script `scripts/*.sh`, `.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the
 index is not 100755 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md),
 [API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)).
-
-The parity harness replays this repository's take-ups of template releases with `nuc upgrade`
-([API-upgrade-from-v0-15-0](docs/adr/API-upgrade-from-v0-15-0.md)). After a
-take-up lands, add a row to `tests/parity/take-ups.tsv`: the repository's URL, the commit before
-the take-up and the commit that ends it, each by its 40-hex name, and the template's URL,
-separated by tabs. Run `scripts/check-parity.sh --take-ups`. A path `nuc upgrade` writes otherwise
-than the take-up fails the replay; where the take-up was right to leave it, as an open ticket of
-the template's own plan, add a row to `tests/parity/take-up-differences.tsv` with the release, the
-path, and the reason.
 
 ## Dev Container
 
@@ -323,11 +313,7 @@ append conflicts.
 | `merge-adr-index` | nothing: it merges the rows of the ADR index from both sides, and stops on a conflict in its prose | merges the index as text, with a warning | a clone without the driver, which merges the index as text |
 
 `--changed` selects no check: every entry of the list `nuc` carries and every declared check runs.
-Outside CI, the parity harness leaves its comparison out of a change to documentation it does not
-read: under `docs/` or a `*.md` at the top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`,
-or `README.md`, as [`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1`
-runs it, and CI runs it on every pull request. A bypass
-is a deliberate act, not a default;
+A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
 On a tree that still has it, `scripts/test-git-hooks.sh` exercises every row, and asserts
@@ -459,9 +445,9 @@ for the settings of its own host:
   <!-- required-checks end -->
   job of the **Checks** workflow as a required status check (rulesets list checks as they report:
   a job by its name, a job with a matrix by one check run per entry, such as
-  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the three
-  check runs of the **Parity and platforms** workflow: `parity`, `portability (ubuntu-24.04-arm)`,
-  and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
+  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the two
+  check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
+  `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
   ([OPS-toolchain-checks-held-for-gate](docs/adr/OPS-toolchain-checks-held-for-gate.md));
   requires

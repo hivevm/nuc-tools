@@ -169,14 +169,6 @@ label = "Dependency audit"
 run = ["bash", "scripts/check-deps.sh"]
 
 [[check]]
-label = "Parity harness self-test"
-run = ["bash", "scripts/test-check-parity.sh"]
-
-[[check]]
-label = "Parity"
-run = ["bash", "scripts/check-parity.sh"]
-
-[[check]]
 label = "Hook latency benchmark self-test"
 run = ["bash", "scripts/test-bench-hook-latency.sh"]
 

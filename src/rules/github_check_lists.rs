@@ -585,8 +585,8 @@ mod tests {
         assert_eq!(
             tree.messages(),
             [
-                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
-                ".github/workflows/checks.yml: job 'build' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
+                ".github/workflows/checks.yml: job 'build' does not run the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
                 "CONTRIBUTING.md: required check 'test' is a job with a matrix, which reports as 'test (<values>)' — name each check run [github/check-lists:matrix]",
             ]
         );
@@ -718,7 +718,7 @@ mod tests {
         let publish = "jobs:\n  publish:\n    steps:\n      - run: cargo publish\n";
         let mut tree = Tree::new();
         tree.workflows = vec![(release.to_owned(), publish.to_owned())];
-        let inline = ".github/workflows/release.yml: job 'publish' does not run the list of template release v0.15.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]";
+        let inline = ".github/workflows/release.yml: job 'publish' does not run the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]";
         assert_eq!(tree.messages(), [inline]);
         tree.not_gates = Some(Vec::new());
         assert_eq!(tree.messages(), [inline]);
@@ -764,7 +764,7 @@ mod tests {
         assert_eq!(
             tree.messages(),
             [
-                "nuc.toml: no [[check]] runs 'scripts/release.sh' and no entry of template release v0.15.0 ports it, though a workflow under 'not_gates' runs it — CI and the local gate disagree [github/check-lists:unrun]"
+                "nuc.toml: no [[check]] runs 'scripts/release.sh' and no entry of template release v0.16.0 ports it, though a workflow under 'not_gates' runs it — CI and the local gate disagree [github/check-lists:unrun]"
             ]
         );
         let table = |program: &str, args: &[&str]| crate::config::Declared {

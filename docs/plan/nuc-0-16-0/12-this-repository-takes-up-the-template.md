@@ -37,8 +37,9 @@ patch gave 221 findings, in four groups:
 
 1. **Copies that keep the identifier.** `tests/tables/check-shell.txt` names NUC-checks-are-bash
    on four lines and is pinned by its blob. TEST-copies-keep-foreign-identifiers §2 keeps its
-   words. `tests/runners/check-all.v0-15-0` names it too, and ticket 02 deletes it. With v0.16.0
-   the lines read `inactive`, which the mark of `linguist-generated` exempts.
+   words. `tests/runners/check-all.v0-15-0` names it too. Ticket 02 keeps it, since the tests of
+   the list hold its labels to it (API-gate-runs-the-carried-list), so it takes the mark as well.
+   With v0.16.0 the lines read `inactive`, which the mark of `linguist-generated` exempts.
 2. **The code of `nuc`.** About 50 lines of `src/`, `tests/`, and `shims/` name it. Ticket 03
    removes them.
 3. **The proposed ADRs of ticket 01.** Six of them name it. This ticket may edit them, since they

@@ -1,24 +1,22 @@
 # The releases at which the bash check of each rule changed, read by tests/releases.rs and by
-# scripts/check-parity.sh. One row per rule of nuc, four or six fields separated by tabs: the rule
+# the tests of src/gate. One row per rule of nuc, four or six fields separated by tabs: the rule
 # ID; the script of the template that holds its bash check, in the last runner of v0.15.0; the
 # function of that script, or "-" for the whole script; the template releases at which that check
-# changed, the floor v0.15.0, the earliest release nuc decides, left out, separated by commas, or
-# "-" for none, or "gone" for a check the template dropped before the floor; and, for a rule that
-# checks some or every release alike although its check changed, the releases the reason covers,
-# separated by commas, or "-" for every release of the row, and the reason. The table keeps the
-# releases from v0.15.0 on (API-releases-from-v0-15-0 §8): a release after the floor at which a
-# check changes is decided by an ADR of this repository (DEV-checks-change-here-after-bash). A
-# release there that does not parse is refused, and so is a reason whose first word reads as a
-# release and is not one release followed by a word. A script that moved between releases names
-# its paths separated by commas, the first a tree has being its own. scripts/check-parity.sh reads
-# the first four fields, and turns on in the nuc.toml it writes every rule of a row that is no
-# sensor's and not gone. tests/releases.rs fails on a rule whose check changed at a release no
-# reason covers and that does not read the release the tree carries (API-releases-from-v0-15-0),
-# and on a unit test of a rule or a sensor that sets a release its row does not name as a change
-# no reason covers, the release just before such a change, or the floor. A row 'sense/<name>' is a
-# sensor's, its check the whole script of the sensor and each library under scripts/lib/ the
-# script sources, and its reason covers the releases that leave the report on the standard output
-# as it was; tests/releases.rs holds the other releases to those the sensor reports by
+# changed, v0.15.0 left out, the release of the copies, which the floor v0.16.0 checks as,
+# separated by commas, or "-" for none, or "gone" for a check the template dropped before the
+# floor; and, for a rule that checks some or every release alike although its check changed, the
+# releases the reason covers, separated by commas, or "-" for every release of the row, and the
+# reason. A release after the copies at which a check changes is decided by an ADR of this
+# repository (DEV-checks-change-here-after-bash). A release there that does not parse is refused,
+# and so is a reason whose first word reads as a release and is not one release followed by a
+# word. A script that moved between releases names its paths separated by commas, the first a tree
+# has being its own. tests/releases.rs fails on a rule whose check changed at a release no reason
+# covers and that does not read the release the tree carries (API-releases-from-v0-15-0), and on a
+# unit test of a rule or a sensor that sets a release its row does not name as a change no reason
+# covers, the release just before such a change, or the floor. A row 'sense/<name>' is a sensor's,
+# its check the whole script of the sensor and each library under scripts/lib/ the script sources,
+# and its reason covers the releases that leave the report on the standard output as it was;
+# tests/releases.rs holds the other releases to those the sensor reports by
 # (API-sensors-ported-to-the-list).
 
 docs/adr-index	scripts/check-docs.sh	check_adr_index	-

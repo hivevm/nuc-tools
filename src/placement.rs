@@ -30,15 +30,15 @@ pub enum Placed {
     Unreadable,
 }
 
-/// The template releases `nuc` knows, the earliest first: the floor, v0.15.0, and v0.16.0, which
-/// is checked by the list of v0.15.0 (API-releases-from-v0-15-0 §1, §3). Every other list of
-/// releases, in the source and in the data of the tests and the parity harness, is derived from it
-/// or held to it by a test.
-pub const KNOWN: &[Version] = &[Version(0, 15, 0), Version(0, 16, 0)];
+/// The template releases `nuc` knows, the earliest first: the floor, v0.16.0, and v0.17.0, which
+/// is checked by the list of v0.16.0 (API-releases-from-v0-15-0 §1, §3). Every other list of
+/// releases, in the source and in the data of the tests, is derived from it or held to it by a
+/// test.
+pub const KNOWN: &[Version] = &[Version(0, 16, 0), Version(0, 17, 0)];
 
 /// The release of `nuc` that takes a tree before the floor up to it, which each refusal of the
 /// floor names (API-releases-from-v0-15-0 §1).
-pub const TAKES_UP: Version = Version(0, 14, 0);
+pub const TAKES_UP: Version = Version(0, 15, 0);
 
 /// The reason each refusal of the floor ends its key in (API-releases-from-v0-15-0 §1).
 pub const FLOOR: &str = "floor";
@@ -196,7 +196,7 @@ mod tests {
         vec![
             of(Some(&naming(&format!("v{EARLIEST}")))),
             of(Some(&naming(&format!("v{past}")))),
-            of(Some(&naming("v0.14.1"))),
+            of(Some(&naming("v0.15.2"))),
             of(Some(&naming("unreleased"))),
             of(Some(&naming("none"))),
             of(Some("# Project\n")),
@@ -214,7 +214,7 @@ mod tests {
             [
                 Placed::At(EARLIEST),
                 Placed::At(past),
-                Placed::Before(Version(0, 14, 1)),
+                Placed::Before(Version(0, 15, 2)),
                 Placed::Unreleased,
                 Placed::NoLine,
                 Placed::NoLine,
@@ -240,7 +240,7 @@ mod tests {
                 Ok(EARLIEST),
             ),
             (Some(Checked::At(past)), Some(Checked::At(past)), Ok(past)),
-            (None, None, Err(Version(0, 14, 1))),
+            (None, None, Err(Version(0, 15, 2))),
             (
                 Some(Checked::Unreleased),
                 Some(Checked::Unreleased),
@@ -269,8 +269,8 @@ mod tests {
             (Placed::NoLine, "no Template release line names"),
             (Placed::NoReadme, "not found"),
             (
-                Placed::Before(Version(0, 14, 1)),
-                "v0.14.1 is before v0.15.0; nuc 0.14.0 takes the tree up",
+                Placed::Before(Version(0, 15, 2)),
+                "v0.15.2 is before v0.16.0; nuc 0.15.0 takes the tree up",
             ),
             (Placed::Unplaceable("v9x".to_owned()), "names v9x, which"),
         ] {

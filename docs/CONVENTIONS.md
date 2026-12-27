@@ -78,10 +78,7 @@ none. Few entries that hold beat many that are skimmed; which go is
   The author of a port must make it read only the files and the answers of git its bash reads, so
   that a file the bash never opens cannot refuse a run. The author must try each byte class that
   `nuc` reads as the bash does in the first place that can hold it:
-  - a variant of the parity harness, where a variant can write it and the bash reports it without
-    an error of its own;
-  - for a hook, a scenario of the hook harness;
-  - for a sensor, a scenario of `tests/parity/sensor-scenarios.sh`;
+  - a case of the copied tables, where one can write it;
   - else a fixture of `tests/check.rs`, for a hook of `tests/hooks.rs`, for a sensor of
     `tests/contract.rs`;
   - else a unit test, as for a digit that bash's arithmetic lacks the base for.

@@ -5,8 +5,8 @@
 # Names each line a change adds under src/ that no test runs: the lines the diff adds there that
 # the lcov report of cargo-llvm-cov counts as run zero times. It runs the test suite instrumented,
 # in cargo-llvm-cov's own target directory, and reports and never fails on what it names: a line a
-# test runs and asserts nothing on counts as run, and a line only the parity harness reaches reads
-# as unrun. The session that wrote the change judges each line before its review.
+# test runs and asserts nothing on counts as run. The session that wrote the change judges each
+# line before its review.
 #
 # The change is the diff from a base to the working tree, which is what the instrumented run
 # measured. Without a base, the merge base of HEAD with origin/main (else main) is used; CI passes

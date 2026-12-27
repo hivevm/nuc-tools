@@ -1,5 +1,5 @@
-//! The unit tests of the lists `nuc` carries: the list of v0.15.0, held to the last runner, the
-//! template's at the commit the parity corpus pins, and the decisions of a run on it.
+//! The unit tests of the lists `nuc` carries: the list of v0.16.0, held to the last runner of
+//! v0.15.0, the template's at the commit its copies are of, and the decisions of a run on it.
 
 use super::*;
 use crate::gate::{self, PORTED};
@@ -8,8 +8,8 @@ use crate::host::{file_name, is_self_test};
 use crate::rules::{self, comments_width};
 use crate::sense;
 
-/// The last runner, the template's `scripts/check-all.sh` at the commit the parity corpus pins for
-/// v0.15.0, which the list of that release is cut from (TEST-parity-runs-as-declared-check).
+/// The last runner, the template's `scripts/check-all.sh` at the commit of the copies of v0.15.0,
+/// which the list of v0.16.0 is cut from (TEST-tables-copied-from-last-runner).
 const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at
@@ -20,7 +20,7 @@ const LAST_HOSTS: [&str; 2] = [
 ];
 
 /// The release of the list the tests read, the one `nuc` carries.
-const RELEASE: Version = Version(0, 15, 0);
+const RELEASE: Version = Version(0, 16, 0);
 
 /// The release of the lists the tests of the decisions build, later than any `nuc` knows.
 const LATER: Version = Version(97, 1, 0);
@@ -38,10 +38,10 @@ const SILENT: [&str; 3] = [
     "docs/no-draft-on-main",
 ];
 
-/// The entries of the list of v0.15.0.
+/// The entries of the list of v0.16.0.
 fn entries() -> Vec<Entry> {
     let list = LISTS.iter().find(|list| list.release == RELEASE);
-    list.expect("nuc carries the list of v0.15.0")
+    list.expect("nuc carries the list of v0.16.0")
         .entries
         .to_vec()
 }
@@ -375,15 +375,15 @@ fn the_release_decides_which_list_a_run_takes() {
         );
         assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
-    // The binary carries the list of v0.15.0: a tree of that release, of v0.16.0, one past both,
+    // The binary carries the list of v0.16.0: a tree of that release, of v0.17.0, one past both,
     // and `unreleased` take it.
     let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
-    let carried = carried.expect("the list of v0.15.0");
+    let carried = carried.expect("the list of v0.16.0");
     let patch = Version(RELEASE.0, RELEASE.1, RELEASE.2 + 1);
     for placed in [
         Placed::At(RELEASE),
         Placed::At(patch),
-        Placed::At(Version(0, 16, 0)),
+        Placed::At(Version(0, 17, 0)),
         Placed::At(after(RELEASE)),
         Placed::Unreleased,
     ] {
@@ -466,12 +466,12 @@ fn each_list_names_the_first_nuc_that_carries_it() {
         assert!(since <= crate::config::Version(0, 14, 0), "{since}");
     }
     assert_eq!(
-        carried_since(crate::config::Version(0, 15, 0)),
+        carried_since(crate::config::Version(0, 16, 0)),
         Some(crate::config::Version(0, 12, 0))
     );
     assert_eq!(
-        carried_since(crate::config::Version(0, 15, 3)),
+        carried_since(crate::config::Version(0, 16, 3)),
         Some(crate::config::Version(0, 12, 0))
     );
-    assert_eq!(carried_since(crate::config::Version(0, 14, 5)), None);
+    assert_eq!(carried_since(crate::config::Version(0, 15, 5)), None);
 }

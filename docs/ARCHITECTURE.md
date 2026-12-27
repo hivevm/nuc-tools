@@ -39,13 +39,13 @@ runs as a hook, or CI. What crosses its boundary:
   changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
   the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit of its own that
   creates the ticket's branch there and nothing else.
-- **Beside it:** the template's bash scripts and hooks, the oracle the parity harness compares
-  `nuc` with, on a corpus of repositories fetched from GitHub; the reference shims, which have `nuc
-  gate` run the project's checks where `nuc hook` answers that they run; the release workflow, which
-  publishes the binaries the Action installs; the remote `origin` that `nuc branch` fetches
-  from, and the remote a claim pushes to; and `hivevm/features`, which is to take each release
-  into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to which
-  nothing here writes.
+- **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
+  the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
+  have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
+  workflow, which publishes the binaries the Action installs; the remote `origin` that `nuc branch`
+  fetches from, and the remote a claim pushes to; and `hivevm/features`, which is to take each
+  release into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to
+  which nothing here writes.
 
 The host crosses the boundary through its adapter alone: what the host reads and the scripts
 that call it, on GitHub under `.github/`. The core of the template, its checks, the git hooks, and
@@ -77,7 +77,7 @@ golden path and the test pattern an agent copies from are named here.
   criteria of the specification and of the identifiers the `Verifies:` markers cite in
   `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
-  each release from v0.15.0, the earliest `nuc` decides, alike
+  each release from v0.16.0, the earliest `nuc` decides, alike
   (API-releases-from-v0-15-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
@@ -87,7 +87,7 @@ golden path and the test pattern an agent copies from are named here.
   takes its list by the same reading, and so do the sensors rule-load and review-binding and `nuc
   upgrade`. A later release at which a check changes would be a constant beside `rules::RELEASES`,
   named for what changed there; the rule would read the release the tree carries and check as that
-  release does, and its row in `tests/parity/releases.tsv` would name the release. The three rules
+  release does, and its row in `tests/releases.tsv` would name the release. The three rules
   the numbered record retired, `docs/adr-numbering`, `docs/inherited-adrs`, and
   `docs/no-draft-on-main`, read nothing and report nothing; their IDs stay known, since a `nuc.toml`
   may still list them
@@ -98,7 +98,7 @@ golden path and the test pattern an agent copies from are named here.
   README, or one that cannot be read. `placement::refused` is the floor every command asks first,
   with the key of its own: a README before the earliest, and a tree with `scripts/check-all.sh`,
   which it tests for existence alone, are refused with the reason `placement::FLOOR`, naming `nuc`
-  0.14.0, which takes the tree up to v0.15.0 (API-releases-from-v0-15-0 §1). `placement::checked_as`
+  0.15.0, which takes the tree up to v0.16.0 (API-releases-from-v0-15-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -149,10 +149,10 @@ golden path and the test pattern an agent copies from are named here.
   up to the next one, as the bash's awk reads them, never as JSON. A file that is no object of JSON,
   by its strings and brackets alone, is a finding of its own, and no rule reads it. A file of the
   Dev Container with a NUL byte is not decided. `rules::OWN` holds the two rules of `nuc`'s own,
-  which port no bash check and so have no row in `tests/parity/releases.tsv`. `comments/width`
+  which port no bash check and so have no row in `tests/releases.tsv`. `comments/width`
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
-  that cannot break; the list of v0.15.0 runs it in an entry of its own, which the parity harness
-  compares with no line of the runner. `checks/declared` holds
+  that cannot break; the list of v0.16.0 runs it in an entry of its own, which holds it to no line
+  of the runner. `checks/declared` holds
   each check `nuc.toml` declares to the `run` key of a step of `checks.yml`, one line of the same
   words, read by the columns of the lines: a job's `steps:`, the items at the column of its first,
   and their own keys, every deeper line skipped; a step whose shell or directory a key of its own, a
@@ -166,18 +166,16 @@ golden path and the test pattern an agent copies from are named here.
   ([SEC-gate-runs-checks-on-files §8](adr/SEC-gate-runs-checks-on-files.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
-  the numbered names only to refuse a numbered file. `tests/parity/releases.tsv` names the releases
-  after v0.15.0 at which each rule's check changed, which the parity harness holds to the template's
-  trees and `tests/releases.rs` holds the rules to; a rule that checks some or every release alike
-  although its bash changed gives its reason there, after a field that names the releases the reason
-  covers, or `-` for all. The same test holds the unit tests of each rule and sensor to the releases
-  its row says it changed at and no reason covers, the template release just before each, and then
-  v0.15.0; a module without a row, as a rule of `nuc`'s own, to none. It reads a release where a
-  test passes it to a parameter of a function, closure, or method that takes one, or gives it for a
-  field or a binding named `release`, directly or through a variable, and no other version. The row
-  of a check the template dropped before v0.15.0, as those of the three retired rules, reads `gone`:
-  the harness compares nothing for it and fails a template tree of the corpus that still has its
-  function.
+  the numbered names only to refuse a numbered file. `tests/releases.tsv` names the releases
+  after v0.15.0 at which each rule's check changed, which `tests/releases.rs` holds the rules to; a
+  rule that checks some or every release alike although its bash changed gives its reason there,
+  after a field that names the releases the reason covers, or `-` for all. The same test holds the
+  unit tests of each rule and sensor to the releases its row says it changed at and no reason
+  covers, the template release just before each, and then v0.16.0; a module without a row, as a
+  rule of `nuc`'s own, to none. It reads a release where a test passes it to a parameter of a
+  function, closure, or method that takes one, or gives it for a field or a binding named
+  `release`, directly or through a variable, and no other version. The row
+  of a check the template dropped before v0.15.0, as those of the three retired rules, reads `gone`.
 - **Configuration** — `config` reads `nuc.toml` and selects the rules it turns on, or says why `nuc`
   refuses: missing, unreadable, a minimum above the running version, an unknown rule ID
   ([API-toml-rules-and-hooks](adr/API-toml-rules-and-hooks.md)), each refusal
@@ -325,9 +323,9 @@ golden path and the test pattern an agent copies from are named here.
   spliced into, the project's or the new release's where the plan writes it, or a refusal where the
   plan deletes it; the paths the summary counts, each once; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. A project whose README names a release before v0.15.0
+  and whether the take-up skips a release. A project whose README names a release before v0.16.0
   is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
-  each naming `nuc` 0.14.0, which takes it up to v0.15.0
+  each naming `nuc` 0.15.0, which takes it up to v0.16.0
   ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)); the rule `upgrade/runner` stays
   known, since a key is stable once listed, and reports nothing. `shell::upgrade` reads the trees
   and the blobs through git, refuses before the first write, and writes the plan in `write_plan`,
@@ -372,11 +370,11 @@ golden path and the test pattern an agent copies from are named here.
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
   port of the table `PORTED`, `List::plan` plans each in-process, and an entry of rules names those
   `nuc.toml` leaves off, or is skipped where it leaves all of them off. `lists::LISTS`, what the
-  binary carries, holds the list of v0.15.0, the first release without `scripts/`, which v0.16.0
-  is read as; its unit tests in `src/gate/lists/tests.rs` hold it to the last runner, the
-  template's at the commit the parity corpus pins
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md),
-  [TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)). The lists are a
+  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which v0.17.0 is
+  read as, and which is the list of v0.15.0, the first release without `scripts/`; its unit tests
+  in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit of the
+  copies, kept as `tests/runners/check-all.v0-15-0`
+  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
@@ -412,53 +410,12 @@ golden path and the test pattern an agent copies from are named here.
   whole list and leaves out each declared check but the one selected. `--changed` and `--ci` select
   no check: every entry and every declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
-- **Parity harness** — `scripts/check-parity.sh` holds `nuc` to the last runner of template release
-  v0.15.0, the one tree of the corpus, `nuc-last-runner-v0-15-0`, the template's `main` at the
-  commit the entry pins; every other entry is refused and never compared
-  ([API-releases-from-v0-15-0 §8](adr/API-releases-from-v0-15-0.md),
-  [TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)). The tree has
-  the runner, which `nuc` refuses, so no check of `nuc` runs on the tree itself: the parts run `nuc`
-  on the variant without `scripts/` of the tree, or on fixtures built from its bash. The
-  `nuc.toml` it writes turns on every rule of `tests/parity/releases.tsv` that is no sensor's and
-  not gone, and keeps the minimum and the `hook/` rules of the tree's own. It holds each pin of
-  `tests/tables.blobs` and `tests/passes.blobs` to the tree, or to the template's tag of its
-  release. Once the template has the tag of v0.15.0, `release_tags` holds its commit to a merge
-  whose first parent is the pin and whose second is a hand-off with an empty diff on one release
-  commit on the pin; all three trees are the variant without `scripts/` of the pin, whose Dev
-  Container lock names the Feature of the first `nuc` that carries the list
-  (`LAST_RUNNER_LOCK`). `scripts/lib/sensor-parity.sh` runs each sensor of
-  `tests/parity/sensors.tsv` with the bash and with `nuc sense` on the git states of
-  `tests/parity/sensor-scenarios.sh` built from the tree, both sides run in the fixture, and
-  compares the standard output byte for byte and the exit status; an exit that differs stands in
-  `tests/parity/sensor-exits.tsv` with its cause
-  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
-  `scripts/lib/branch-parity.sh` runs each subcommand of `tests/parity/branches.tsv` and the script
-  it ports on the fixtures of `tests/parity/branch-scenarios.sh`, each a checkout with a local bare
-  remote built once from the tree, and copied, so that both sides start alike. It compares the
-  standard output, the exit status, `HEAD`, the refs and the remote's, each by all of its history
-  but the committer's dates and, for a claim's commit, its author's date and its nonce, a rebase or
-  a merge in progress, the index, and the working tree
-  ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
-  `gate_without_scripts` of `scripts/lib/gate-parity.sh` runs `nuc gate` on the variant without
-  `scripts/` with git alone on the `PATH`, against the runner on the tree, label by label,
-  `Script modes` with the runner's `Shell lint` line (`GATE_CUT_FROM`)
-  ([TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)). It also
-  replays this repository's take-ups of `tests/parity/take-ups.tsv` with `nuc upgrade`, through
-  `scripts/lib/take-up-parity.sh`, and compares each path it writes with the take-up a human
-  committed, a difference `tests/parity/take-up-differences.tsv` lists with its reason aside;
-  `--take-ups` runs the replay alone. `--shard <k>/<n>` stays as the option by which CI's job runs
-  the comparison where `CI` is set, which a run without options leaves to that job: every shard
-  reads the tables, the corpus, and the release table, and fills and checks the cache, and only the
-  last runs the parts. CI runs it as one job, `parity`, one shard `1/1`. Run as `nuc gate` runs
-  it, outside CI, it leaves the comparison out where the change against `main` is documentation
-  it does not read, and says so: each path is under `docs/` or a `*.md` at the top, and none is
-  under `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`, or `README.md`, the first three of which the
-  sensor scenarios copy. `PARITY_ALWAYS` runs it there too.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
-  tables, copied under `tests/tables/` from the newest release `nuc` ports and pinned by their
-  blobs in `tests/tables.blobs`, runs `nuc check` on it, or `nuc sense plain-rules` for the
-  sensor's table, and compares the exit and the keys and subjects each case expects; a case that
-  does not agree stands in `tests/tables.cases`, pending on the ticket that ports it, not ported,
+  tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in
+  `tests/tables.blobs`, the record of the bash since the parity harness is retired, runs `nuc
+  check` on it, or `nuc sense plain-rules` for the sensor's table, and compares the exit and the
+  keys and subjects each case expects; a case that does not agree stands in `tests/tables.cases`,
+  pending on the ticket that ports it, not ported,
   or decided by an ADR in force
   ([TEST-tables-copied-from-last-runner](adr/TEST-tables-copied-from-last-runner.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
@@ -476,7 +433,7 @@ golden path and the test pattern an agent copies from are named here.
   `hooks/pin` fails on a hook that differs from its blob. The hooks run a released `nuc`, never the
   one being built ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and
   without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
-  template release v0.15.0: the rules `nuc.toml` turns on, in-process, and the checks its
+  template release v0.16.0: the rules `nuc.toml` turns on, in-process, and the checks its
   `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold the
   template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/` with
   their self-tests, and this project's own, each under the label its line of the runner had
@@ -485,16 +442,16 @@ golden path and the test pattern an agent copies from are named here.
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
   the Feature `ghcr.io/hivevm/features/nuc`, which its lock pins. The four workflows that are no
-  gate stand under `not_gates` of `nuc.toml`. One of them, `parity-and-platforms.yml`, runs
-  beside the job what does not fit one job on Linux: the parity harness, and
-  `scripts/check-build.sh` on Linux arm64 and Windows. Each of its jobs is a required check; the
-  declared parity check leaves the comparison to it where CI is set. On macOS, the build job of
+  gate stand under `not_gates` of `nuc.toml`. One of them, `parity-and-platforms.yml`, its name
+  kept from the parity harness it ran, runs beside the job what does not fit one job on Linux:
+  `scripts/check-build.sh` on Linux arm64 and Windows. Each of its check runs is a required check.
+  On macOS, the build job of
   the release workflow and of `release-test.yml` runs `scripts/check-build.sh` before it builds
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
   `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
-  Besides `scripts/check-build.sh` and `scripts/check-parity.sh`, the parity harness above, these
-  checks are this project's own: `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!`
-  of a process substitution, leaving the template's files by `scripts/template.blobs` out while
+  Besides `scripts/check-build.sh`, these checks are this project's own:
+  `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, leaving
+  the template's files by `scripts/template.blobs` out while
   unchanged (`scripts/lib/template-blobs.sh`), which `comments/width` holds all the same;
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`, and
   `scripts/check-dashboards.sh`, their Grafana dashboards;
@@ -548,7 +505,7 @@ golden path and the test pattern an agent copies from are named here.
      which `tests/bash_cases.rs` holds to the comments;
   2. what it needs to read, an `Input` the rule names in its `reads`, a field of the inputs, its
      type in the rule's module unless several rules read it, and the shell's reading of it;
-  3. its row in `tests/parity/releases.tsv`, the function it ports, or several,
+  3. its row in `tests/releases.tsv`, the function it ports, or several,
      and the releases it changed at.
 - **The test pattern** — `tests/check.rs`: a fixture repository built through git by
   `tests/support/`, whose `Fixture::new` turns `core.autocrlf`, background maintenance, and the
@@ -581,7 +538,7 @@ golden path and the test pattern an agent copies from are named here.
   through git with the built `nuc` or a stand-in, and calls `nuc hook` directly for every shim, on
   every platform of Q-4 (G-2, G-3, G-5, Q-1, Q-7 to Q-11). The tests of `nuc gate` in
   `tests/contract.rs` and `tests/hooks.rs` build their trees through `tests/support/gate.rs`, a tree
-  of v0.15.0 without `scripts/`; the last runner's copy under `tests/runners/`, held to its blob,
+  of v0.16.0 without `scripts/`; the last runner's copy under `tests/runners/`, held to its blob,
   is the one copy of a template script they keep. A copy holds a mark in place of each citation of
   an ADR this repository's record lacks or superseded, which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and

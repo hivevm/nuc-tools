@@ -137,18 +137,18 @@ mod tests {
     use super::*;
 
     /// Every subcommand refuses a tree below the floor, one with the runner included, with the
-    /// reason `floor` and naming `nuc` 0.14.0; a tree that names no release acts as the newest.
+    /// reason `floor` and naming `nuc` 0.15.0; a tree that names no release acts as the newest.
     /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_acts_as_the_newest() {
         for command in ALL {
             for (placed, runner) in [
-                (Placed::Before(Version(0, 14, 5)), false),
+                (Placed::Before(Version(0, 15, 2)), false),
                 (Placed::At(crate::rules::EARLIEST), true),
             ] {
                 let refusal = release(command, &placed, runner).expect_err("below the floor");
                 assert!(
-                    refusal.message.contains("nuc 0.14.0 takes the tree up"),
+                    refusal.message.contains("nuc 0.15.0 takes the tree up"),
                     "{refusal}"
                 );
                 assert_eq!(refusal.reason, placement::FLOOR);

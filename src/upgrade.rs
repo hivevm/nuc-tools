@@ -955,13 +955,13 @@ mod tests {
             .collect()
     }
 
-    const README: &str = "# P\n\n- **Template release:** v0.15.0 — the release of NUC.\n";
+    const README: &str = "# P\n\n- **Template release:** v0.16.0 — the release of NUC.\n";
 
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
-            releases(README, "v0.16.0"),
-            Ok((Version(0, 15, 0), Version(0, 16, 0)))
+            releases(README, "v0.17.0"),
+            Ok((Version(0, 16, 0), Version(0, 17, 0)))
         );
     }
 
@@ -970,32 +970,32 @@ mod tests {
         for readme in [
             "# P\n",
             "- **Template release:** unreleased\n",
-            "- **Template release:** v0.15.0, forked\n",
+            "- **Template release:** v0.16.0, forked\n",
         ] {
-            assert_eq!(releases(readme, "v0.16.0").unwrap_err().reason, "release");
+            assert_eq!(releases(readme, "v0.17.0").unwrap_err().reason, "release");
         }
     }
 
     /// Verifies: API-upgrade-from-v0-15-0
     #[test]
-    fn a_release_before_v0_15_0_is_refused() {
-        let readme = "- **Template release:** v0.14.5\n";
-        let refusal = releases(readme, "v0.15.0").unwrap_err();
+    fn a_release_before_v0_16_0_is_refused() {
+        let readme = "- **Template release:** v0.15.2\n";
+        let refusal = releases(readme, "v0.16.0").unwrap_err();
         assert_eq!(refusal.reason, "old");
         assert_eq!(
             refusal.message,
-            "the project carries v0.14.5, before v0.15.0, the earliest nuc takes up from: nuc \
-             0.14.0 takes it up to v0.15.0 first"
+            "the project carries v0.15.2, before v0.16.0, the earliest nuc takes up from: nuc \
+             0.15.0 takes it up to v0.16.0 first"
         );
-        let readme = "- **Template release:** v0.15.0\n";
-        assert!(releases(readme, "v0.16.0").is_ok());
+        let readme = "- **Template release:** v0.16.0\n";
+        assert!(releases(readme, "v0.17.0").is_ok());
     }
 
     #[test]
     fn the_new_release_is_a_tag_above_the_old() {
-        assert_eq!(releases(README, "v0.15.0").unwrap_err().reason, "order");
-        assert_eq!(releases(README, "v0.14.5").unwrap_err().reason, "order");
-        for argument in ["0.16.0", "v0.16", "v0.016.0", "v0.16.0-rc1", "main"] {
+        assert_eq!(releases(README, "v0.16.0").unwrap_err().reason, "order");
+        assert_eq!(releases(README, "v0.15.2").unwrap_err().reason, "order");
+        for argument in ["0.17.0", "v0.17", "v0.017.0", "v0.17.0-rc1", "main"] {
             assert_eq!(
                 releases(README, argument).unwrap_err().reason,
                 "usage",

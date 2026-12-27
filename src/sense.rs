@@ -26,8 +26,8 @@ use crate::placement::{self, Placed};
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
 /// (API-releases-from-v0-15-0 §1), or a later one where the bash before it needs more than
 /// git (API-sensors-ported-to-the-list); the releases after the first from which it reports as
-/// their bash does and the one before did not, which `tests/parity/releases.tsv` holds to the
-/// template's trees; and the reasons of its refusals, each the
+/// their bash does and the one before did not, which `tests/releases.tsv` names; and the reasons
+/// of its refusals, each the
 /// end of a key `sense/<name>:<reason>`.
 pub struct Sensor {
     pub name: &'static str,
@@ -226,7 +226,7 @@ mod tests {
     }
 
     /// Every sensor refuses a tree below the floor, one with the runner included, with the reason
-    /// `floor` and naming `nuc` 0.14.0; a tree that names no release reads as the newest.
+    /// `floor` and naming `nuc` 0.15.0; a tree that names no release reads as the newest.
     /// Verifies: API-releases-from-v0-15-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_reads_as_the_newest() {
@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(release(sensor, &Placed::At(earliest), false), Ok(earliest));
         for sensor in ALL {
             for (placed, runner) in [
-                (Placed::Before(Version(0, 14, 5)), false),
+                (Placed::Before(Version(0, 15, 2)), false),
                 (Placed::At(earliest), true),
                 (Placed::Unreleased, true),
             ] {
@@ -246,7 +246,7 @@ mod tests {
                 assert_eq!(refusal.reason, FLOOR);
                 let refusal = refusal.to_string();
                 assert!(
-                    refusal.contains("nuc 0.14.0 takes the tree up"),
+                    refusal.contains("nuc 0.15.0 takes the tree up"),
                     "{refusal}"
                 );
                 assert!(
