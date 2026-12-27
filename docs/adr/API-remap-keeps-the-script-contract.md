@@ -38,7 +38,8 @@ of `nuc`:
 Clause 7 of API-command-line-and-check-keys has every command exit 2 when it cannot decide.
 Clause 2 of `NUC-template-bash-moves-into-nuc` asks for the script's codes. So the codes of
 `nuc remap` are an exception to clause 7, as those of `nuc hook` and `nuc branch` are. Clause 7
-names each exception.
+names each exception. Its successor API-command-line-remap-and-lanes names `nuc remap` among
+them in its clause 7.
 
 The claim of a ticket was the first such port: `nuc branch claim`, decided by
 API-branch-commands-keep-remote-hooks. Its contract tests ran the scenarios of the script's
@@ -74,8 +75,9 @@ We will add the command `nuc remap [--check] <map file>`, which does what
    - with `--check`, each reference the map would move as `file:line: OLD -> NEW` on stdout;
    - each reference left, after the line `remap: references left to rewrite by hand:` on stderr;
    - each refusal as one line starting `remap: ` on stderr, and nothing on stdout.
-6. **The exit codes.** As the script's, an exception to clause 7 of
-   API-command-line-and-check-keys beside those of `nuc hook` and `nuc branch`:
+6. **The exit codes.** As the script's, an exception that clause 7 of
+   [API-command-line-remap-and-lanes](API-command-line-remap-and-lanes.md) names beside those of
+   `nuc hook` and `nuc branch`:
    - 0 when every reference moved, or, with `--check`, when none would move;
    - 2 when references are left for the hand and none would move;
    - 1 on a refusal, and with `--check` when a reference would move, also beside references left.
@@ -134,8 +136,8 @@ None.
   self-test, and the two files of `.agents/lib/` only it sources.
 - Negative: `nuc` holds a fourth table of exit codes, beside those of `nuc hook`, `nuc branch`, and
   the rest, and the skills keep reading exit 1 under `--check` as two causes.
-- Negative: clause 7 of API-command-line-and-check-keys names its exceptions. Until a successor of
-  that ADR names `nuc remap` among them, the two ADRs read apart on the exit codes of this command.
+- Neutral: the contract of the command line names `nuc remap` among the exceptions of its clause 7
+  only from API-command-line-remap-and-lanes on. Until that ADR holds, the two read apart.
 - Neutral: the handwork after a remap stays in the skills.
 
 ## Enforcement
