@@ -2,8 +2,7 @@
 
 ## What to build
 
-As the successor of the command line's ADR that ticket 01 lands (#236, point 7, and the floor of
-`nuc branch`):
+As API-command-line-and-claim-exits decides (#236, point 7, and the floor of `nuc branch`):
 
 - `nuc branch claim` exits 3 where another session claimed the ticket first, and the line
   `claim: … another session was first` stays as it reads. Its refusals keep exit 2: no committer, a
@@ -27,14 +26,13 @@ As the successor of the command line's ADR that ticket 01 lands (#236, point 7, 
 
 - Touches: `src/branch.rs`, `src/branch/claim.rs`, `src/branch/claim/tests.rs`,
   `src/shell/branch.rs`, `src/shell/mod.rs`, `tests/contract.rs`
-- API-command-line-and-claim-exits, the successor of API-command-line-remap-and-lanes that
-  ticket 01 proposes, and ARCH-branch-cores-act-through-shell
+- API-command-line-and-claim-exits, clauses 7, 8, and 11, and ARCH-branch-cores-act-through-shell
 - #236, point 7, and the comment that keeps the line of the lost race stable
 - The seam: the branch tests and the contract tests of the exit codes
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/05-another-host-has-a-green-gate.md
+- The acceptance of API-command-line-and-claim-exits
 
 ## Mode
 
@@ -42,5 +40,5 @@ with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets 
 on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the merge is the
 human's. The stop: two red runs of the gate on one cause.
 
-This ticket belongs to 0.17.0: the maintainer cut 0.16.0 to tickets 02 to 05 and 12 on
-2026-12-27. Its ADRs stay proposed until then.
+The maintainer took this ticket back into 0.16.0 on 2026-12-27, after #249. Its ADR is accepted
+before the work starts, and flips with the first test that cites it.

@@ -38,7 +38,11 @@ pin of this repository to it. Then this repository:
 
 ## Blocked by
 
-- None (can start immediately)
+- docs/plan/nuc-0-16-0/06-branch-exits-and-the-release-first.md
+- docs/plan/nuc-0-16-0/07-measure-form-and-explain-of-sensors.md
+- docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
+- the two changes without a ticket that spec.md names: the lane read at the merge base, and
+  `comments/width` without vendored files
 
 ## Mode
 
