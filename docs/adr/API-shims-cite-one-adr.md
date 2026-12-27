@@ -279,7 +279,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - The shim ignores the exit status of `--record` and lets the push pass, as the bash ignores a
     failed write of the record. A lost record costs only a second run of the checks.
 - **Findings:** a refusal is a finding in the line form of
-  [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md), its key included.
+  [API-command-line-and-check-keys](API-command-line-and-check-keys.md), its key included.
   - Its location for a hook is the ref it guards, such as `refs/heads/main`.
   - Its rule ID is in the area `hook/`.
   - The check a hook runs is a `hook/` rule as well. So a `nuc.toml` that turns it off keeps the
@@ -289,7 +289,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
 - **`nuc.toml` and the release:** the *Hooks* clause of
   [API-toml-rules-and-hooks](API-toml-rules-and-hooks.md) decides how `nuc
   hook` reads them, with and without `nuc.toml`. It is stated there only. The exit codes 3 and 4
-  and the ref as location are stated in API-command-line-and-claim-exits.
+  and the ref as location are stated in API-command-line-and-check-keys.
 - **Merge driver:** `.gitattributes` names the driver `adr-index` for `docs/adr/README.md`. The git
   configuration `merge.adr-index.driver` names its shim.
   - Git calls the shim with the base, ours, theirs, and the three labels.
@@ -328,7 +328,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - `[shim/<hook>:outside]` where git names no work tree.
 
   The list of keys beside the contract's test holds them with the keys of `nuc`. They are no keys of
-  a finding, so this ADR decides them, not clause 6 of API-command-line-and-claim-exits. A reason
+  a finding, so this ADR decides them, not clause 6 of API-command-line-and-check-keys. A reason
   here may join words of lower-case letters by hyphens. `[shim/<hook>:missing]` is dropped, since no
   shim refuses for a missing `nuc` alone any more. Its name is not used again.
 
@@ -482,7 +482,7 @@ We will have a reference shim in POSIX sh hand each hook to `nuc hook <name>`, r
   - a key goes, so the release is a minor
     ([OPS-nuc-version-by-change §3](OPS-nuc-version-by-change.md));
   - `nuc hook` has two exit codes more than every other command, as
-    [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md) states;
+    [API-command-line-and-check-keys](API-command-line-and-check-keys.md) states;
   - the hooks read `nuc.toml` differently from `nuc check`, as
     API-toml-rules-and-hooks states;
   - the checks a hook runs stay bash until they are ported, and a new shim needs a `nuc` that

@@ -8,14 +8,14 @@
 
 ## Context
 
-This ADR carries the decision of OPS-unrun-lines-as-declared-check over word for word, with one
-change. That record drew two things from NUC-checks-are-bash: the local gate and CI run the same
-checks, its clause 5; and a sensor that costs less than a full run is none of the three kinds its
-clause 7 keeps out of the gate. Its self-test cited NUC-checks-are-bash, as clause 4 asked of a
-sensor's self-test. Template release v0.17.0 removes NUC-checks-are-bash. The map of its notes
-moves clause 5 to clause 3 of `NUC-checks-run-by-nuc`, clause 7 to its clause 5, and clause
-4 to its clause 4. It does not carry
-the naming `sensor-*.sh` and the header form of clause 4.
+This ADR carries the decision of OPS-unrun-lines-as-declared-check over word for word, with the
+changes below. That record drew two things from NUC-checks-are-bash: the local gate and CI run the
+same checks, its clause 5; and a sensor that costs less than a full run is none of the three kinds
+its clause 7 keeps out of the gate. Its self-test cited NUC-checks-are-bash, as clause 4 asked of a
+sensor's self-test. Template release v0.16.0 supersedes NUC-checks-are-bash by
+`NUC-checks-run-by-nuc`, and v0.17.0 deletes its file. The map of the notes of v0.16.0 moves clause
+5 to clause 3 of `NUC-checks-run-by-nuc`, clause 7 to its clause 5, and clause 4 to its clause 4. It
+does not carry the naming `sensor-*.sh` and the header form of clause 4.
 
 `NUC-checks-run-by-nuc §4` asks the self-test of the template's sensor scripts to cite it, and
 `traceability/sensor-tests` asks the same of this repository's, by their name
@@ -112,13 +112,13 @@ change adds that no test runs.
   otherwise, it passes `PATH` and `SystemRoot` alone, as before.
 - **Its name and header:** the sensor is `scripts/sensor-unrun-lines.sh`, and its self-test
   `scripts/test-sensor-unrun-lines.sh` stands beside it. By that name `traceability/sensor-tests`
-  reads the self-test as a sensor's (API-sensor-tests-cite-one-adr). The first comment of the
-  sensor reads `# Sensor: unrun lines (<this ADR>).` It says that the sensor reports and never
-  fails on what it names.
+  reads the self-test as a sensor's (API-sensor-tests-cite-one-adr). The first line of the
+  sensor's header comment reads `# Sensor: unrun lines (<this ADR>).` It says what the sensor
+  counts, and that it reports and never fails on it.
 
 **Out of scope:**
 
-- coverage of the bash under `scripts/`, and of what the parity harness runs outside `cargo test`;
+- coverage of the bash under `scripts/`;
 - a threshold or a gate;
 - mutation testing, which
   [DEV-review-reads-mutants-on-instruction](DEV-review-reads-mutants-on-instruction.md) decides.
@@ -182,8 +182,7 @@ None.
     its first build. The pre-push hook runs the gate, so each push pays the run too, and the job
     `checks` takes longer.
   - A line run by a test that asserts nothing counts as run. The sensor shows what no test reaches,
-    not what no test decides. Lines reached only by the parity harness, which runs `nuc` outside
-    `cargo test`, read as unrun.
+    not what no test decides.
   - Outside the Dev Container, the sensor ends the gate with exit 2 until the tool is installed by
     hand. The pre-push hook refuses each push until then.
   - `nuc gate` shows a declared check as a check, not as a sensor: its last line, the count, where

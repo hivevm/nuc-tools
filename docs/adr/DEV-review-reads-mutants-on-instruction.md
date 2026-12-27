@@ -8,14 +8,14 @@
 
 ## Context
 
-This ADR carries the decision of DEV-review-reads-mutants-outside-gate over word for word, with one
-change. That record drew three things from NUC-checks-are-bash: the sensor's place outside the gate,
-as an extension of its clause 7; a sensor that does not fail on what it counts, its clause 4; and
-the self-tests that the hooks and CI run, its clause 5. Template release v0.17.0 removes
-NUC-checks-are-bash. The map of its notes moves clause 7 to clause 5 of `NUC-checks-run-by-nuc`,
-clause 4 to its clause 4, and clauses 5 and 6 to its clause 3. It does not carry the third kind of
-clause 7, a sensor that costs a full run of the checks, nor the naming `sensor-*.sh` and the header
-form of clause 4.
+This ADR carries the decision of DEV-review-reads-mutants-outside-gate over word for word, with the
+changes below. That record drew three things from NUC-checks-are-bash: the sensor's place outside
+the gate, as an extension of its clause 7; a sensor that does not fail on what it counts, its clause
+4; and the self-tests that the hooks and CI run, its clause 5. Template release v0.16.0 supersedes
+NUC-checks-are-bash by `NUC-checks-run-by-nuc`, and v0.17.0 deletes its file. The map of the notes
+of v0.16.0 moves clause 7 to clause 5 of `NUC-checks-run-by-nuc`, clause 4 to its clause 4, and
+clauses 5 and 6 to its clause 3. It does not carry the third kind of clause 7, a sensor that costs a
+full run of the checks, nor the naming `sensor-*.sh` and the header form of clause 4.
 
 `NUC-checks-run-by-nuc §5` keeps two kinds of the template's scripts on instruction, and its
 clause 6 binds only the scripts of the template's skills, library, and adapter. Its Latitude frees a
@@ -140,11 +140,11 @@ adds under `src/`.
    instruction ([API-toml-names-no-gate-workflows §4](API-toml-names-no-gate-workflows.md)). No job
    of `checks.yml` runs it. Its self-test `scripts/test-sensor-surviving-mutants.sh` is a check
    `nuc.toml` declares, which the hooks and CI run (`NUC-checks-run-by-nuc §3`).
-5. **On instruction, by this repository's own rule:** a sensor of this repository runs outside the
-   gate and `checks.yml` where its run grows with the change. The `review` skill names it. No
-   clause of the base decides a script of this repository outside the paths of
-   `NUC-checks-run-by-nuc §6`, so this rule extends none. This ADR names one such sensor, the one
-   of clause 1. Another takes an ADR of its own.
+5. **On instruction, by this repository's own rule:** the `review` skill names some sensors of
+   this repository whose run grows with the change. Such a sensor runs outside the gate and
+   `checks.yml`. No clause of the base decides where a script of this repository outside the paths
+   of `NUC-checks-run-by-nuc §6` runs, so this rule extends none. This ADR names one such sensor,
+   the one of clause 1. Another takes an ADR of its own.
 6. **Its directories:** its copies and its build live under `target/mutants/`. Its output lives
    there too. It runs one job, and the sensor's own lock on that directory refuses a second run.
 7. **The copies:** it passes `--copy-vcs true`, so git in a copy reads the copy's repository. It
@@ -160,8 +160,9 @@ adds under `src/`.
 9. **Its name and header:** the sensor is `scripts/sensor-surviving-mutants.sh`, and its self-test
    `scripts/test-sensor-surviving-mutants.sh` stands beside it. By that name
    `traceability/sensor-tests` reads the self-test as a sensor's
-   (API-sensor-tests-cite-one-adr). The first comment of the sensor reads `# Sensor: surviving
-   mutants (<this ADR>).` It says that the sensor reports and never fails on what it names.
+   (API-sensor-tests-cite-one-adr). The first line of its header comment reads `# Sensor:
+   surviving mutants (<this ADR>).` It says what the sensor counts, and that it reports and never
+   fails on it.
 
 **Out of scope:**
 - mutants of the bash under `scripts/`, and of lines outside `src/`;
@@ -188,8 +189,8 @@ None.
   alike.
 - **Failing on a survivor** — a survivor would block until a test catches it. But some mutants
   are equivalent: they change nothing the program does, and no test can catch them. A gate would
-  need a list of exceptions to defend. `NUC-checks-run-by-nuc §4` keeps a sensor from failing on
-  what it counts.
+  need a list of exceptions to defend. Clause 2 keeps it from failing on what it counts, as
+  `NUC-checks-run-by-nuc §4` keeps the template's sensors.
 - **Every mutant of `src/`** — finds the survivors older work left behind. But it costs a test run
   for each of the crate's mutants on every change, and reports what the change did not touch.
 - **Copies under `/tmp`, as the reviewers made them** — no option needed for the tests' temporary

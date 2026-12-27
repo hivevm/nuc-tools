@@ -103,7 +103,7 @@ with the checks `nuc.toml` declares.
    - On Unix, a check left running dies of SIGPIPE at its next write. A silent check runs on.
 4. **Output and exit codes.** Each finding of a check `nuc gate` runs in-process stands on the
    standard output, in the line form of
-   [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md).
+   [API-command-line-and-check-keys](API-command-line-and-check-keys.md).
    - Everything else stands on the standard error: each check's line in the order of the list, the
      slowest check, and the summary. With `--verbose`, the whole output of each check stands there
      as well.

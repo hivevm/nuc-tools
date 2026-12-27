@@ -173,7 +173,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   12) and the acceptance of the ADRs of ticket 01 land in one step, with the map. Tickets 04 and 05
   follow, and may run side by side in worktrees of their own. The branch is pushed after 03 and 12,
   and after 04 and 05, and each ticket's review runs beside the next ticket. The maintainer decided
-  so on 2026-12-27.
+  so on 2026-12-27. Of the eleven ADRs the maintainer accepts in that step, nine flip with ticket
+  12; SEC-gate-jobs-split-declared-checks flips with the first test of ticket 04, and
+  API-tree-without-adapter-reports-nothing with the first test of ticket 05.
 - **The take-up.** Ticket 12 takes up template v0.16.0, not v0.17.0. v0.16.0 keeps the file of
   NUC-checks-are-bash (now NUC-checks-run-by-nuc),
   superseded, so a citation of it in a pinned copy reads `inactive`, which a

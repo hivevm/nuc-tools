@@ -122,3 +122,11 @@ pull request. The stop: a gate that stays red in two attempts on one cause.
 It runs after tickets 02 and 03, and the ADRs of ticket 01 are accepted in the same step, as the
 maintainer decided on 2026-12-27. The take-up, the flips, and the map of ticket 01 land together.
 The branch is pushed after this step, the first milestone.
+
+The flip of this step takes nine ADRs of ticket 01; SEC-gate-jobs-split-declared-checks and
+API-tree-without-adapter-reports-nothing flip with tickets 04 and 05. Its map leaves
+SEC-gate-runs-checks-on-files unmapped, and the markers that would claim a clause tickets 04 or 05
+build stay on the old identifier. It adds `Verifies: DEV-checks-change-here-against-copies` to the
+test of `tests/tables.rs` that reads the `decided by` lines, since no map brings it. By the map of
+v0.16.0 it also moves `NUC-checks-are-bash §5` in OPS-toolchain-checks-held-without-parity to
+`NUC-checks-run-by-nuc §3`.

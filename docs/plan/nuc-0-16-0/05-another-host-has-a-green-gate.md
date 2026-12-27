@@ -34,3 +34,6 @@ on such a tree, or read the CI file the project names, whichever the ADR chose.
 with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
 on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the merge is the
 human's. The stop: two red runs of the gate on one cause.
+
+The maintainer accepted API-tree-without-adapter-reports-nothing with the batch on 2026-12-27. It is
+new, so no map brings it a marker: it flips with this ticket's first test, which cites it.

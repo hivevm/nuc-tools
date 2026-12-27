@@ -121,3 +121,10 @@ The acceptance of 0.16.0 leaves API-command-line-and-claim-exits and
 API-hooks-pin-matches-its-release proposed: their work, tickets 06 to 08, moves to 0.17.0, and the
 ADRs they supersede stay in force until then. The maintainer decided so on 2026-12-27. The
 acceptance checks that no ADR it flips to accepted cites either of them as binding.
+
+The maintainer accepts the other eleven in one step and decided on 2026-12-27 when each flips: nine
+with ticket 12, SEC-gate-jobs-split-declared-checks with the first test of ticket 04, and
+API-tree-without-adapter-reports-nothing with the first test of ticket 05. A test whose marker would
+move onto a clause that ticket 04 or 05 builds, such as clauses 2 and 7 of
+API-gate-runs-the-carried-list or clause 10 of SEC-gate-jobs-split-declared-checks, keeps the old
+identifier until that ticket.

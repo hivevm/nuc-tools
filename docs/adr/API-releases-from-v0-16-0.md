@@ -117,9 +117,9 @@ NUC-checks-are-bash is in force, is void.
       included.
     - Such a file is the hooks the pin holds, or a copy a project keeps as a record, as
       TEST-copied-tables-record-the-bash keeps the tables.
-    - Today the mark exempts a file from `inactive` only. The change is one of `docs/adr-refs`, and
-      the first release it decides is v0.16.0. No case of the copied tables moves for it, since no
-      copy marks a file.
+    - The change is one of `docs/adr-refs`, and the first release it decides is v0.16.0; before
+      it, the mark exempted a file from `inactive` only. No case of the copied tables moves for it,
+      since no copy marks a file.
 
 **Out of scope:**
 

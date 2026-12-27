@@ -187,7 +187,7 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - `nuc upgrade` writes no index, no ref, and no commit.
 - **Output:**
   - Each judgment is a finding line of
-    [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md) under one of three
+    [API-command-line-and-check-keys](API-command-line-and-check-keys.md) under one of three
     rules. `upgrade/citation` has the reason `removed`, and `upgrade/notes` the reason `skipped`.
   - `upgrade/file` has seven reasons. `template`: a path of the template's own work that the
     release adds, changes, or deletes. `both`: both sides changed the path. `deleted`: the project

@@ -267,7 +267,7 @@ a user, a shim, or a CI job. The gate jobs of CI may split the declared checks b
 
 - how a project deals its checks to its jobs, and which jobs it keeps;
 - the keys and the syntax that declare a check in `nuc.toml`, which
-  [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md) decides;
+  [API-command-line-and-check-keys](API-command-line-and-check-keys.md) decides;
 - the range `--ci` hands `nuc gate`, which
   [API-gate-runs-the-carried-list](API-gate-runs-the-carried-list.md) decides;
 - whether a derived project that splits needs an ADR of its own, which the template's base decides;

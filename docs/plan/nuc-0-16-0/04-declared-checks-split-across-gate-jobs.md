@@ -45,3 +45,8 @@ hivevm/nuc#174), as the ADR of ticket 01 says:
 with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
 on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the merge is the
 human's. The stop: two red runs of the gate on one cause.
+
+The maintainer accepted SEC-gate-jobs-split-declared-checks with the batch on 2026-12-27, and it
+flips with this ticket's first test. The same commit maps SEC-gate-runs-checks-on-files to it, and
+moves to their successors the markers that the flip of ticket 12 left on the old identifiers: the
+tests of `--only` beside `--ci` in `tests/contract.rs` and of the labels in `src/gate/lists.rs`.
