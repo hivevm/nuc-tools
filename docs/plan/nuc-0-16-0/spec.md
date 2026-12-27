@@ -151,6 +151,10 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   which ticket 04 renames, since a job of a split gate writes them. Tickets 09 to 11 wait for the
   template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
   decided on 2026-12-26; the template's v0.18.0 waits for them.
+- **The ports.** Tickets 14 and 15 port `remap.sh` and the merge driver of the ADR index, which
+  the template asks for v0.18.0 (#240). They are optional, wait for the template's ADR of the
+  ports, and move to 0.17.0 where they come late. The ports of `sensor-repo-settings.sh` and of the
+  setup scripts go to the plan of 0.17.0. The maintainer decided so on 2026-12-27.
 - **The ADRs that wait.** API-command-line-and-claim-exits and API-hooks-pin-matches-its-release
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
