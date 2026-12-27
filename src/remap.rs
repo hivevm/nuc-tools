@@ -1,5 +1,5 @@
 //! `nuc remap`: the port of `.agents/skills/normalize/remap.sh` of template release v0.17.0, with
-//! its contract (API-remap-keeps-the-script-contract). The core reads the arguments, judges the
+//! its contract (API-remap-names-its-differences). The core reads the arguments, judges the
 //! map, and rewrites the bytes of one file as the script's awk program rewrites them; the shell
 //! reads the map and the files, writes what changed, and prints.
 //!

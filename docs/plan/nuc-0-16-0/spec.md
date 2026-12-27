@@ -351,7 +351,7 @@ The tickets of the template's requests for v0.18.0 propose these in one batch, a
 template's acceptance of its ADRs and the maintainer's confirmation of
 `NUC-hooks-and-index-run-nuc`:
 
-- ticket 14: API-remap-keeps-the-script-contract;
+- ticket 14: API-remap-keeps-the-script-contract, which API-remap-names-its-differences supersedes;
 - tickets 09, 10, and 14:
   API-command-line-remap-and-lanes, a successor of API-command-line-and-check-keys.
   API-command-line-and-claim-exits supersedes it in its place;
@@ -366,7 +366,8 @@ template's acceptance of its ADRs and the maintainer's confirmation of
   `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
 - ticket 11: none, since `nuc` changes in nothing.
 
-The human accepts this batch together. API-remap-keeps-the-script-contract, the two ADRs of
+The human accepts this batch together.
+API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff cite clauses of
 API-command-line-remap-and-lanes as deciding, and none of them holds without it.
 

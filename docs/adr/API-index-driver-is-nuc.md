@@ -1,6 +1,6 @@
 # API-index-driver-is-nuc: The merge driver of the ADR index is `nuc hook merge-adr-index`, named by the git configuration with no shim between, `hooks/pin` pins the shim only where a tree carries it, and `devcontainer/git-settings` asks for the `nuc` command only where `.githooks/` holds the four other hooks and no shim
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the command line of the merge driver of `docs/adr/README.md` that `nuc` carries, the rule `hooks/pin` and the list of pinned hooks in `src/pin.rs`, the rule `devcontainer/git-settings` and its settings, their reasons, keys, and `nuc explain` texts, and their tests
