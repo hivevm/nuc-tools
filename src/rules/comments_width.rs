@@ -15,8 +15,9 @@ pub const RULE: Rule = Rule {
     explain: "A comment line of code is at most 100 columns, the width of docs/prose-width, so \
               that a diff shows the sentence that changed. It reads the files git lists, tracked \
               or new and not ignored, but those .gitattributes marks 'linguist-generated' or \
-              'linguist-vendored' and those the blob list of the hooks pins. In .rs, .ts, .tsx, .js, .jsx, .mjs, .cjs, \
-              .jsonc, and devcontainer.json a comment line starts with // after its indentation, \
+              'linguist-vendored' and those the blob list of the hooks pins. In .rs, .ts, \
+              .tsx, .js, .jsx, .mjs, .cjs, .jsonc, and devcontainer.json a comment line starts \
+              with // after its indentation, \
               or stands in a /* */ block; in .sh, .yml, .yaml, .toml, Dockerfile, CODEOWNERS, \
               and the files under .githooks/ it starts with #, a shebang on line 1 excepted. \
               Columns are characters. A line that cannot break, such as a link alone after its \

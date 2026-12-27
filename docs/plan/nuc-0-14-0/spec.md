@@ -207,8 +207,8 @@ Ticket 01 confirmed that they need no ADR.
 The binding ADRs also include API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-names-no-gate-workflows,
-the ADR of the upgrade across the cut (then
-API-upgrade-from-v0-15-0, then API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook),
+the ADR of the upgrade across the cut
+(then API-upgrade-from-v0-15-0, API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook),
 the ADR of the toolchain checks
 (now OPS-toolchain-checks-held-for-gate, then OPS-toolchain-checks-held-without-parity),
 the ADR of declared checks

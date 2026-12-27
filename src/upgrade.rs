@@ -90,8 +90,8 @@ pub const RUNNER_RULE: Rule = Rule {
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
               rule (API-upgrade-reads-no-pinned-hook). nuc 0.14.0 takes a project across the \
-              cut, the release without scripts/check-all.sh, and lists the run lines of its runner it \
-              cannot move into nuc.toml.",
+              cut, the release without scripts/check-all.sh, and lists the run lines of its \
+              runner it cannot move into nuc.toml.",
 };
 
 /// Every rule of `nuc upgrade`.
