@@ -1015,3 +1015,186 @@ fn gate_does_not_run_remap() {
     assert_eq!(code(&output), Some(0), "{out}");
     assert!(!out.contains("remap"), "{out}");
 }
+
+/// A refusal of the map prints the bytes of its line as the script prints them, a byte no
+/// character encodes among them.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_bad_line_of_the_map_is_printed_as_its_bytes() {
+    let d = repo("raw");
+    let maps = Outside::new(&d);
+    let map = maps.path("map-raw");
+    let mut line = format!("{} caf", id("one")).into_bytes();
+    line.extend_from_slice(b"\xe9\n");
+    fs::write(&map, &line).expect("the map is written");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1));
+    assert_eq!(
+        output.stderr,
+        b"remap: map line 1: 'caf\xe9' is no identifier and no '-'\n".to_vec()
+    );
+}
+
+/// Whether the file at `path`, its mode just taken away, still opens: under root it does, and a
+/// case that needs a file it cannot open has nothing to assert.
+#[cfg(unix)]
+fn opens_all_the_same(path: &Path, write: bool) -> bool {
+    fs::OpenOptions::new()
+        .read(!write)
+        .write(write)
+        .open(path)
+        .is_ok()
+}
+
+/// Sets the mode of the file at `path`.
+#[cfg(unix)]
+fn mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("the mode is set");
+}
+
+/// A file it cannot write refuses with exit 1 and its line; the file written before it stays
+/// written, and nothing stands on stdout, as for every refusal.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
+    let d = repo("unwritable");
+    let maps = Outside::new(&d);
+    d.write("a.md", &format!("{}\n", id("one")))
+        .write("z.md", &format!("{}\n", id("one")));
+    let locked = d.root().join("z.md");
+    mode(&locked, 0o444);
+    if opens_all_the_same(&locked, true) {
+        return;
+    }
+    let map = maps.map(
+        "map-unwritable",
+        &[&format!("{} {}", id("one"), id("four"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    mode(&locked, 0o644);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output), "", "a refusal prints nothing on stdout");
+    assert!(
+        stderr(&output).starts_with("remap: ") && stderr(&output).contains("z.md: unwritable — "),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        read(&d, "a.md"),
+        format!("{}\n", id("four")),
+        "written before"
+    );
+    assert_eq!(read(&d, "z.md"), format!("{}\n", id("one")));
+}
+
+/// A listed file, a blob list of the hooks, or a map it cannot read refuses with exit 1 and the
+/// line that names it, before any file is written; the script skips the first two and reads the
+/// map as empty.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
+    let d = repo("unreadable");
+    let maps = Outside::new(&d);
+    d.write("a.md", "a\n")
+        .write("b.md", &format!("{}\n", id("one")))
+        .write(".githooks/nuc.blobs", "");
+    let map = maps.map(
+        "map-unreadable",
+        &[&format!("{} {}", id("one"), id("four"))],
+    );
+    for (path, name) in [
+        (d.root().join("a.md"), "a.md"),
+        (d.root().join(".githooks/nuc.blobs"), "nuc.blobs"),
+        (PathBuf::from(&map), "map-unreadable"),
+    ] {
+        mode(&path, 0o000);
+        if opens_all_the_same(&path, false) {
+            mode(&path, 0o644);
+            return;
+        }
+        let output = d.nuc(&["remap", &map]);
+        mode(&path, 0o644);
+        assert_eq!(code(&output), Some(1), "{name}: {}", both(&output));
+        assert_eq!(stdout(&output), "", "{name}");
+        let err = stderr(&output);
+        assert!(
+            err.starts_with("remap: ")
+                && err.contains(&format!("{name}: unreadable — "))
+                && !err.contains("the map is empty"),
+            "{name}: {err}"
+        );
+        assert_eq!(read(&d, "b.md"), format!("{}\n", id("one")), "{name}");
+    }
+}
+
+/// A listed path below a directory that is now a symbolic link out of the repository refuses with
+/// exit 1, and the file it leads to stays; the script rewrites that file.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_path_out_through_a_linked_directory_refuses() {
+    let d = repo("linked-dir");
+    let maps = Outside::new(&d);
+    d.write("d/f.md", &format!("{}\n", id("one")));
+    d.git(&["add", "d/f.md"]);
+    fs::remove_dir_all(d.root().join("d")).expect("the directory goes");
+    let ext = maps.0.join("ext");
+    fs::create_dir_all(&ext).expect("the directory is made");
+    fs::write(ext.join("f.md"), format!("{}\n", id("one"))).expect("written");
+    std::os::unix::fs::symlink(&ext, d.root().join("d")).expect("the link is made");
+    let map = maps.map("map-linked", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("resolves outside the repository — not decided"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        fs::read_to_string(ext.join("f.md")).expect("reads"),
+        format!("{}\n", id("one")),
+        "the file outside stays"
+    );
+}
+
+/// A file whose first NUL byte stands past grep's first buffer is skipped all the same, as every
+/// file with a NUL byte is.
+/// Verifies: API-remap-names-its-differences
+#[test]
+fn a_nul_byte_past_the_first_buffer_skips_the_file() {
+    let d = repo("late-nul");
+    let maps = Outside::new(&d);
+    let mut late = format!("{}\n", id("one")).into_bytes();
+    late.extend(std::iter::repeat_n(b'x', 40 * 1024));
+    late.push(0);
+    fs::write(d.root().join("late.txt"), &late).expect("written");
+    d.write("README.md", &format!("{}\n", id("one")));
+    let map = maps.map("map-late", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\n");
+    assert_eq!(bytes(&d, "late.txt"), late, "the file stays");
+}
+
+/// The files changed are printed in the order of their bytes, as `LC_ALL=C` sorts them, whatever
+/// the locale.
+/// Verifies: API-remap-names-its-differences
+#[test]
+fn the_output_is_in_the_order_of_bytes() {
+    let d = repo("order");
+    let maps = Outside::new(&d);
+    for name in ["zed.md", "a_b.md", "_x.md", "Zed.md", "a-b.md", "README.md"] {
+        d.write(name, &format!("{}\n", id("one")));
+    }
+    let map = maps.map("map-order", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc_with(&[("LC_ALL", "en_US.UTF-8")], &["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(
+        stdout(&output),
+        "README.md\nZed.md\n_x.md\na-b.md\na_b.md\nzed.md\n"
+    );
+}
