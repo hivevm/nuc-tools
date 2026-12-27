@@ -11,7 +11,12 @@ on 2026-12-27 that it is no longer optional.
 
 The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
 accepted text of `NUC-template-bash-moves-into-nuc` needs, and builds only after the human's
-acceptance and against that text.
+acceptance and against that text. API-remap-keeps-the-script-contract names `nuc remap`, the
+prefix `remap: ` of its refusals, and the handwork left to the skills, as the maintainer confirmed
+on 2026-12-27. Its exit codes, 0, 2, and 1 as the script's, are an exception to clause 7 of the
+contract of the command line. API-command-line-remap-and-lanes, the successor of
+API-command-line-and-check-keys, names that exception, so the two ADRs agree from their acceptance
+on.
 
 ## Acceptance criteria
 
@@ -28,7 +33,8 @@ acceptance and against that text.
 - Touches: `src/cli.rs`, a module of its own under `src/`, `tests/contract.rs`
 - `.agents/skills/normalize/remap.sh` and `test-remap.sh` at template v0.17.0; section 5 of the
   propose-adr skill
-- `NUC-template-bash-moves-into-nuc`, as the template accepts it, and
+- `NUC-template-bash-moves-into-nuc`, as the template accepts it,
+  API-remap-keeps-the-script-contract, API-command-line-remap-and-lanes, and
   API-gate-runs-the-carried-list
 - The seam: a contract test on fixture trees, as the branch commands have
 

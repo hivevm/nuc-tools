@@ -54,9 +54,11 @@ A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the follo
 - the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
 - `nuc branch` refuses the release first, and `hooks/pin` fails a pin whose lines do not belong
   together;
-- once the template accepts its three ADRs, `nuc branch ready` refuses a hand-off without its five
-  sections or its lane. `nuc.toml` takes a `[lanes]` table, and the revision-due sensor counts to
-  150.
+- on a tree whose record holds the template's ADR of the sections or of the lanes, `nuc branch
+  ready` refuses a hand-off without its five sections or its lane, and `nuc.toml` takes a `[lanes]`
+  table;
+- `nuc remap` does what the template's `remap.sh` did, and `nuc hook merge-adr-index` is the
+  driver of the ADR index without a shim between, as v0.18.0 asks.
 
 A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
 0.16.0 carries no branch for
@@ -157,17 +159,20 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
   the command line, and the small fixes. The tickets of the three template ADRs come after the
   floor, each blocked by the template's acceptance.
-- **The release.** 0.16.0 goes out once tickets 02 to 05, 12, 14, and 15 are done; the maintainer
-  decided on 2026-12-27 that it waits for the two ports. The maintainer cut the scope on that day
-  too: tickets 06 to 08 move to 0.17.0, but for the gate labels of ticket 08,
-  which ticket 04 renames, since a job of a split gate writes them. Tickets 09 to 11 wait for the
-  template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
-  decided on 2026-12-26; the template's v0.18.0 waits for them.
+- **The release.** 0.16.0 goes out once tickets 02 to 05, 09, 10, 12, 14, and 15 are done; the
+  maintainer decided on 2026-12-27 that it waits for the two ports and for tickets 09 and 10.
+  The maintainer cut the scope on that day too: tickets 06 to 08 move to 0.17.0, but for the gate
+  labels of ticket 08, which ticket 04 renames, since a job of a split gate writes them.
+  The template accepted `NUC-handoff-has-five-sections` and `NUC-changes-take-three-lanes` at its
+  main on 2026-12-27 (44fab3e1), so tickets 09 and 10 come into 0.16.0. Ticket 11 closed without a
+  change of `nuc`:
+  the revision-due sensor reads its count from the `Last design revision` line of
+  `docs/ARCHITECTURE.md`, so the 150 of `NUC-template-work-is-paced` is the template's line alone.
 - **The ports.** Tickets 14 and 15 port `remap.sh` and the merge driver of the ADR index, which
   the template asks for v0.18.0 (#240). Ticket 14 builds against `NUC-template-bash-moves-into-nuc`
-  once the maintainer accepts it, and ticket 15 against the draft of `NUC-hooks-and-index-run-nuc`
-  on hivevm/nuc#188 once the maintainer confirms its text stands, since the template accepts that
-  ADR only with v0.18.0; the user decided so on 2026-12-27. Each ticket's own ADR of this
+  once the maintainer accepts it. Ticket 15 builds against the text of `NUC-hooks-and-index-run-nuc`
+  at the template's main, which the maintainer confirmed on 2026-12-27; the template accepts that
+  ADR only with v0.18.0. Each ticket's own ADR of this
   repository is accepted here as usual. 0.16.0 waits for both: the maintainer decided on 2026-12-27
   that they are no longer optional. The ports of `sensor-repo-settings.sh` and of the setup scripts
   go to the plan of 0.17.0, as the maintainer decided on 2026-12-27 too.
@@ -175,6 +180,11 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
   batch. The maintainer decided so on 2026-12-27.
+- **The contract of the command line in 0.16.0.** API-command-line-remap-and-lanes supersedes
+  API-command-line-and-check-keys now. It carries every clause word for word, and adds `nuc remap`
+  among the exceptions of clause 7, the table `[lanes]`, and the refusals of the hand-off in
+  clause 8. API-command-line-and-claim-exits then supersedes that successor in 0.17.0. The
+  maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
@@ -234,6 +244,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **The three template ADRs** are built against their accepted text, not the proposal. Where that
   text changes a check, the ticket proposes its ADR here first, under
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
+- **The gate of the new refusals.** `nuc` 0.16.0 knows template releases up to v0.17.0, so no
+  release can open the checks of the sections and the lane. Each runs where the branch's record
+  holds the template's ADR with an accepted status.
 
 ## Testing decisions
 
@@ -316,15 +329,19 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and
   the clauses on `nuc explain`, and says whether either needs an ADR or is a text alone.
 
-The tickets of the three template ADRs propose their own ADRs here after the template's acceptance,
-since the text can still change:
+The tickets of the template's requests for v0.18.0 propose these in one batch, after the
+template's acceptance of its ADRs and the maintainer's confirmation of
+`NUC-hooks-and-index-run-nuc`:
 
-- the five sections and the lane in `nuc branch ready`, against clause 8 of
-  API-command-line-and-check-keys;
-- a `[lanes]` table in `nuc.toml`, against clause 1 of API-command-line-and-check-keys and
-  API-toml-rules-and-hooks;
-- the revision-due sensor's count, under
-  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
+- ticket 14: API-remap-keeps-the-script-contract;
+- tickets 09, 10, and 14: API-command-line-remap-and-lanes, a successor of
+  API-command-line-and-check-keys. API-command-line-and-claim-exits supersedes it in its place;
+- ticket 09: API-ready-checks-handoff-sections;
+- ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
+  refuses no table, so it stays;
+- ticket 15: API-index-driver-is-nuc, and SEC-branch-merges-through-either-driver, a successor of
+  SEC-branch-merges-through-own-driver, which refuses a driver that names `nuc`;
+- ticket 11: none, since `nuc` changes in nothing.
 
 The specification names the parity corpus in G-1, G-9, Q-1, Q-2, and Q-6. The ticket of the floor
 drafts their restatement as a commit of its own, which the human lands or drops.
