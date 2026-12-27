@@ -40,7 +40,6 @@ without a ticket that spec.md names: the record and the lane read at the merge b
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/07-measure-form-and-explain-of-sensors.md
 - docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
 
 ## Mode

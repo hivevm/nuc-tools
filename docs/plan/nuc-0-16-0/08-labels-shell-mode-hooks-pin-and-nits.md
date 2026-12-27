@@ -31,7 +31,7 @@ The small fixes, as API-hooks-pin-matches-its-release says:
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/07-measure-form-and-explain-of-sensors.md
+- None (can start immediately)
 
 ## Mode
 
