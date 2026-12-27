@@ -171,7 +171,7 @@ from the threats below.
   are git's to read. Outside the repository, `nuc` reads only what an ADR in force names:
   `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows exit 2 as
   in the tree (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
-  (API-remap-keeps-the-script-contract §3).
+  (API-remap-names-its-differences §3).
 
 ## Non-Goals
 
