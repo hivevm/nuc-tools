@@ -149,9 +149,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **The release.** 0.16.0 may go out once tickets 02 to 08 are done, without 09 to 11, where the
   template accepts its three ADRs late. Those tickets then move to the next release, and the
   template's v0.18.0 waits for it. The maintainer decided so on 2026-12-26.
-- **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order. Two run on branches of
-  their own: this repository's take-up of a template release with `nuc` 0.15.0, which can run
-  early, and the pin of 0.16.0 after the release.
+- **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
+  take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
+  decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.16.0 decides template releases from v0.16.0 on.
   - A tree of v0.15.x is refused by each command that decides a tree, the hooks included, with

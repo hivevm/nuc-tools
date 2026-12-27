@@ -3,8 +3,9 @@
 ## What to build
 
 `nuc` 0.16.0 refuses a tree of v0.15.x, and this repository is on v0.15.0. Before the pin of
-ticket 13, it takes up a template release of v0.16.0 or later with `nuc` 0.15.0, on a branch of its
-own. It does not wait for the code tickets and may run as soon as its blocker is closed.
+ticket 13, it takes up a template release of v0.16.0 or later with `nuc` 0.15.0, in commits of its
+own on feat/nuc-0-16-0. It does not wait for the code tickets and may run as soon as its
+blocker is closed.
 
 The release is v0.17.0, the maintainer's choice of 2026-12-26.
 
@@ -40,10 +41,9 @@ The release is v0.17.0, the maintainer's choice of 2026-12-26.
 
 ## Mode
 
-with the human: the release to take up is the human's choice, and the merge is theirs. It runs on a
-branch of its own, not on feat/nuc-0-16-0. The stop: a gate that stays red in two attempts on one
-cause.
+with the human: the release to take up is the human's choice, and the merge is theirs. It runs on
+feat/nuc-0-16-0 in commits of its own, as the maintainer decided on 2026-12-27: one branch and one
+pull request. The stop: a gate that stays red in two attempts on one cause.
 
-It lands before the ADRs of ticket 01 are accepted, as the maintainer decided on 2026-12-27. The
-proposed ADRs of that ticket are not on this branch, so it leaves their links alone: ticket 01
-moves them once this ticket is on `main`.
+It comes before the ADRs of ticket 01 are accepted, as the maintainer decided on 2026-12-27. It
+leaves the links of those proposed ADRs alone: ticket 01 moves them at the acceptance.
