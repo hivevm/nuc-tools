@@ -83,7 +83,7 @@ runs where the record holds its template ADR with the status 🟢. It reads that
    merge base, and the check of the lane reads the `nuc.toml` there. What the branch does to those
    files changes nothing.
 2. **`origin/main` too.** Each check reads the same files at `origin/main` as well, before the
-   rebase, so a branch forked from an older `main` is judged by the record and the table `main`
+   rebase. A branch forked from an older `main` is so judged by the record and the table `main`
    holds now. A check runs where the merge base or `origin/main` holds its template ADR accepted,
    and it refuses where it refuses by either. The paths of the branch stay those since the merge
    base (B3). Where `origin/main` is the merge base, each file is read once.
@@ -294,7 +294,7 @@ The lane:
 
 - a branch forked before `main` took up the ADR of the lanes touches a risky path with no `Lane:`
   trailer. It exits 2 in one run with `[branch/ready:lane]`, and the branch is left as it was;
-- a branch forked before `main` took up the ADR of the sections, with a hand-off in the old form,
+- a branch forked before `main` took up the ADR of the sections has a hand-off in the old form. It
   exits 2 in one run with `[branch/ready:sections]`, and the branch is left as it was;
 - a branch whose merge base names a path normal while `origin/main` names it risky, with
   `Lane: normal`, exits 2 with `[branch/ready:lane]`;
