@@ -198,8 +198,8 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 - **Two changes without a ticket.** Each fits one session, so it needs no ticket file:
   - the record and the lane read at the merge base, and an empty string in `[lanes]` refused,
     after ticket 08. It implements API-ready-judges-at-the-base and clause 12 of
-    API-command-line-and-claim-exits. Done; the second judgment after the rebase waits for
-    API-ready-judges-after-the-rebase;
+    API-command-line-and-claim-exits. Done; the reading at `origin/main` too waits for
+    API-ready-judges-base-and-main;
   - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
     API-rule-comments-width-leaves-vendored. Done.
 - **The contract of the command line in 0.16.0.**
@@ -405,8 +405,8 @@ The reviews of ticket 08 and of the lane at the merge base led to three more:
   pinned by a SHA-256 name is not held to the table;
 - API-upgrade-reads-no-pinned-hook, which supersedes API-upgrade-from-v0-16-0: `upgrade/citation`
   reads no hook a pin list names;
-- API-ready-judges-after-the-rebase, which supersedes API-ready-judges-at-the-base: a branch
-  `ready` rebases is judged a second time after the rebase. It waits for the human.
+- API-ready-judges-base-and-main, which supersedes API-ready-judges-at-the-base: each check of
+  `ready` reads the record and the table at `origin/main` too, before the rebase.
 
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
