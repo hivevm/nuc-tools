@@ -3014,6 +3014,51 @@ fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_fi
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
 }
 
+/// `comments/width` leaves out a file `.gitattributes` marks `linguist-vendored`, set or true, and
+/// reads one the attribute leaves unset or false; `docs/prose-width` still reads a vendored file.
+/// Verifies: API-rule-comments-width-leaves-vendored
+#[test]
+fn comments_width_leaves_out_a_vendored_file_that_other_rules_still_read() {
+    let long = format!("# {}\n", "word ".repeat(24).trim_end());
+    for (name, attribute, findings) in [
+        ("width-vendored", "vendor/** linguist-vendored\n", 0),
+        (
+            "width-vendored-true",
+            "vendor/** linguist-vendored=true\n",
+            0,
+        ),
+        ("width-vendored-unset", "vendor/** -linguist-vendored\n", 1),
+        (
+            "width-vendored-false",
+            "vendor/** linguist-vendored=false\n",
+            1,
+        ),
+    ] {
+        let fixture = only(name, "comments/width", README);
+        fixture
+            .write("vendor/up/a.sh", &long)
+            .write(".gitattributes", attribute);
+        let output = fixture.nuc(&["check"]);
+        let out = stdout(&output);
+        assert_eq!(
+            out.lines().count(),
+            findings,
+            "{attribute}{out}{}",
+            stderr(&output)
+        );
+    }
+    let fixture = only("width-vendored-prose", "docs/prose-width", README);
+    fixture
+        .write("vendor/up/README.md", &format!("{}\n", "word ".repeat(24)))
+        .write(".gitattributes", "vendor/** linguist-vendored\n");
+    let output = fixture.nuc(&["check"]);
+    assert!(
+        stdout(&output).starts_with("vendor/up/README.md:1: docs/prose-width:"),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// The shims of this `nuc`, under `.githooks/` with no blob list to pin them, hold every comment
 /// line to 100 columns: a project that turns `comments/width` on is green on them whether it pins
 /// them or not (#229, point 6).

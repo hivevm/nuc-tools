@@ -157,8 +157,9 @@ golden path and the test pattern an agent copies from are named here.
   Dev Container with a NUL byte is not decided. `rules::OWN` holds the two rules of `nuc`'s own,
   which port no bash check and so have no row in `tests/releases.tsv`. `comments/width`
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
-  that cannot break; the list of v0.16.0 runs it in an entry of its own, which holds it to no line
-  of the runner. `checks/declared` holds
+  that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`); the
+  list of v0.16.0 runs it in an entry of its own, which holds it to no line of the runner.
+  `checks/declared` holds
   each check `nuc.toml` declares to the `run` key of a step of `checks.yml`, one line of the same
   words, read by the columns of the lines: a job's `steps:`, the items at the column of its first,
   and their own keys, every deeper line skipped; a step whose shell or directory a key of its own, a

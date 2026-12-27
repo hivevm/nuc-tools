@@ -88,6 +88,8 @@ pub struct Inputs {
     pub identity: std::collections::BTreeMap<String, Vec<u8>>,
     /// The text files that git's attributes mark `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
+    /// The text files that git's attributes mark `linguist-vendored`, as `set` or `true`.
+    pub vendored: std::collections::BTreeSet<String>,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -178,6 +180,8 @@ pub enum Input {
     Identity,
     /// The text files git's attributes mark generated.
     Generated,
+    /// The text files git's attributes mark vendored.
+    Vendored,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.

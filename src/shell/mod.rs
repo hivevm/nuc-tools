@@ -280,7 +280,10 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        inputs.generated = generated(&tree, &inputs.text_files);
+        inputs.generated = marked(&tree, &inputs.text_files, "linguist-generated");
+    }
+    if needs(Input::Vendored) {
+        inputs.vendored = marked(&tree, &inputs.text_files, "linguist-vendored");
     }
     read_by_git(&tree, &mut inputs, &needs)?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
@@ -355,13 +358,14 @@ fn summary(rules: usize, found: usize, notes: &[String]) -> String {
     line
 }
 
-/// The text files that git's attributes mark `linguist-generated`, as the bash asks
-/// `git check-attr --stdin` for them, a path a line, and reads its answer: a path git quotes is not
-/// one. `generated_files` asks for every text file, which `docs/adr-refs` and `docs/prose-width`
-/// read. A failure of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
-fn generated(
+/// The text files that git's attributes mark with `attribute`, `linguist-generated` or
+/// `linguist-vendored`, set or true, as the bash asks `git check-attr --stdin` for them, a path a
+/// line, and reads its answer: a path git quotes is not one. It asks for every text file. A failure
+/// of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
+fn marked(
     tree: &Tree,
     text_files: &BTreeMap<String, Vec<u8>>,
+    attribute: &str,
 ) -> std::collections::BTreeSet<String> {
     let mut paths = Vec::new();
     for file in text_files.keys() {
@@ -371,13 +375,13 @@ fn generated(
     if paths.is_empty() {
         return std::collections::BTreeSet::new();
     }
-    let args = ["check-attr", "--stdin", "linguist-generated"];
+    let args = ["check-attr", "--stdin", attribute];
     let answer = git::run_bytes_with_input(&tree.root, &args, &paths).unwrap_or_default();
     String::from_utf8_lossy(&answer)
         .lines()
         .filter_map(|line| {
             ["set", "true"].iter().find_map(|value| {
-                line.strip_suffix(&format!(": linguist-generated: {value}"))
+                line.strip_suffix(&format!(": {attribute}: {value}"))
                     .map(str::to_owned)
             })
         })

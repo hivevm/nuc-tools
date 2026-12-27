@@ -1,5 +1,6 @@
 //! The rule `comments/width`: a comment line of code is at most 100 columns, the width of
-//! `docs/prose-width`, where `nuc.toml` turns it on (API-rule-comments-width). It reads the `//`
+//! `docs/prose-width`, where `nuc.toml` turns it on (API-rule-comments-width). A file marked
+//! generated or vendored is left out (API-rule-comments-width-leaves-vendored). It reads the `//`
 //! family and the `#` family of files by their names, and lines, not the language: a line of a
 //! heredoc or a string literal that starts with the marker counts as a comment. It ports no bash
 //! check of the template.
@@ -14,15 +15,15 @@ pub const RULE: Rule = Rule {
     reasons: &["wide"],
     explain: "A comment line of code is at most 100 columns, the width of docs/prose-width, so \
               that a diff shows the sentence that changed. It reads the files git lists, tracked \
-              or new and not ignored, but those .gitattributes marks 'linguist-generated' and \
-              those the blob list of the hooks pins. In .rs, .ts, .tsx, .js, .jsx, .mjs, .cjs, \
+              or new and not ignored, but those .gitattributes marks 'linguist-generated' or \
+              'linguist-vendored' and those the blob list of the hooks pins. In .rs, .ts, .tsx, .js, .jsx, .mjs, .cjs, \
               .jsonc, and devcontainer.json a comment line starts with // after its indentation, \
               or stands in a /* */ block; in .sh, .yml, .yaml, .toml, Dockerfile, CODEOWNERS, \
               and the files under .githooks/ it starts with #, a shebang on line 1 excepted. \
               Columns are characters. A line that cannot break, such as a link alone after its \
               marker, the '# Inputs:' line of a self-test, and a comment after code pass. The \
               rule is off until the rules of nuc.toml name it.",
-    reads: &[Input::TextFiles, Input::Generated],
+    reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
     since: EARLIEST,
     check: outcome,
 };
@@ -120,7 +121,8 @@ fn outcome(inputs: &Inputs) -> Outcome {
         let Some(family) = family(file) else {
             continue;
         };
-        if inputs.generated.contains(file) {
+        // Upstream's comments are upstream's, as a generator's are its own.
+        if inputs.generated.contains(file) || inputs.vendored.contains(file) {
             continue;
         }
         let self_test = file.ends_with(".sh");
@@ -270,6 +272,18 @@ mod tests {
             found(&[("a.sh", &format!("# see [x]({url})\n"))]),
             [wide("a.sh", 1, 135)]
         );
+    }
+
+    /// Verifies: API-rule-comments-width-leaves-vendored
+    #[test]
+    fn a_vendored_file_is_not_read() {
+        let mut inputs = Inputs::default();
+        let text = format!("// {}\n", words(120));
+        inputs
+            .text_files
+            .insert("vendor/up.rs".to_owned(), text.into_bytes());
+        inputs.vendored.insert("vendor/up.rs".to_owned());
+        assert_eq!(outcome(&inputs), Outcome::default());
     }
 
     #[test]
