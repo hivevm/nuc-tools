@@ -454,7 +454,7 @@ for the settings of its own host:
   only, since squash folds the topics of a `feat/` branch into one, and rebase writes new
   commits in place of those a review saw
   ([NUC-main-only-via-pr §4](docs/adr/NUC-main-only-via-pr.md)); requires the
-  <!-- required-checks begin — compared with the workflow's jobs by check-github.sh -->
+  <!-- required-checks begin — compared with the workflow's jobs by the rule github/check-lists -->
   `checks`
   <!-- required-checks end -->
   job of the **Checks** workflow as a required status check (rulesets list checks as they report:
