@@ -154,6 +154,17 @@ impl Refusal {
         }
     }
 
+    /// The message before the key, for a refusal that ends in a key of its own.
+    pub fn text(&self) -> String {
+        struct Text<'a>(&'a Refusal);
+        impl fmt::Display for Text<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.message(f)
+            }
+        }
+        Text(self).to_string()
+    }
+
     /// The message before the key.
     fn message(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -408,6 +419,28 @@ fn lanes_key(n: usize, key: &str, twice: bool) -> Refusal {
     }
 }
 
+/// The pathspecs of the key `key` of `[lanes]` on line `n`, an array that may span lines; an
+/// empty string is no pathspec and refuses the file (API-command-line-and-claim-exits §12).
+fn lanes_paths<'a>(
+    n: usize,
+    value: &'a str,
+    key: &str,
+    lines: &mut impl Iterator<Item = (usize, &'a str)>,
+) -> Result<Vec<String>, Refusal> {
+    let paths = parse_array(n, value, key, lines)?;
+    if paths.iter().any(String::is_empty) {
+        return Err(Refusal::Unreadable(
+            n,
+            if key == "routine" {
+                "an entry of 'routine' of [lanes] is the empty string, which is no pathspec"
+            } else {
+                "an entry of 'risky' of [lanes] is the empty string, which is no pathspec"
+            },
+        ));
+    }
+    Ok(paths)
+}
+
 /// The keys of `text` and its tables read into `keys` and `tables`, or the first line this `nuc`
 /// cannot read.
 fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), Refusal> {
@@ -467,7 +500,8 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
             if slot.is_some() {
                 return Err(lanes_key(n, key, true));
             }
-            *slot = Some(parse_array(n, value, key, &mut lines)?);
+            let paths = lanes_paths(n, value, key, &mut lines)?;
+            *slot = Some(paths);
             continue;
         }
         if let Some(table) = tables.last_mut() {
@@ -1241,8 +1275,8 @@ mod tests {
     }
 
     /// A second table `[lanes]`, a key it does not know, a key set twice, a value of another
-    /// type, a top key after it, and a `minimum` before the first nuc that reads it are refused as
-    /// unreadable, naming the table and the key.
+    /// type, an empty string among its paths, a top key after it, and a `minimum` before the
+    /// first nuc that reads it are refused as unreadable, naming the table and the key.
     /// Verifies: API-command-line-and-claim-exits
     #[test]
     fn a_malformed_lanes_is_refused_naming_the_table_and_the_key() {
@@ -1258,6 +1292,13 @@ mod tests {
                 "'routine' of [lanes]",
             ),
             ("0.16.0", "[lanes]\nrisky = [1]\n", 4, "'risky' of [lanes]"),
+            ("0.16.0", "[lanes]\nrisky = [\"\"]\n", 4, "the empty string"),
+            (
+                "0.16.0",
+                "[lanes]\nroutine = [\n  \"docs/\",\n  \"\",\n]\n",
+                4,
+                "'routine' of [lanes] is the empty string",
+            ),
             (
                 "0.16.0",
                 "[lanes]\nrisky = [\"a\"\n",
