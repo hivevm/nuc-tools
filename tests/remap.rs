@@ -1199,7 +1199,8 @@ fn a_nul_byte_past_the_first_buffer_skips_the_file() {
 fn the_output_is_in_the_order_of_bytes() {
     let d = repo("order");
     let maps = Outside::new(&d);
-    for name in ["zed.md", "a_b.md", "_x.md", "Zed.md", "a-b.md", "README.md"] {
+    // No two names differ by case alone, since the file systems of Windows and macOS fold it.
+    for name in ["zed.md", "a_b.md", "_x.md", "Yak.md", "a-b.md", "README.md"] {
         d.write(name, &format!("{}\n", id("one")));
     }
     let map = maps.map("map-order", &[&format!("{} {}", id("one"), id("four"))]);
@@ -1207,6 +1208,6 @@ fn the_output_is_in_the_order_of_bytes() {
     assert_eq!(code(&output), Some(0), "{}", both(&output));
     assert_eq!(
         stdout(&output),
-        "README.md\nZed.md\n_x.md\na-b.md\na_b.md\nzed.md\n"
+        "README.md\nYak.md\n_x.md\na-b.md\na_b.md\nzed.md\n"
     );
 }
