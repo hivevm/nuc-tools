@@ -68,11 +68,14 @@ The project then drops its own checks for the same things. This repository does 
 
 Existing projects move by choice. A new key or a new rule takes effect only where the project's
 `nuc.toml` writes it. The three changed checks decide otherwise only on a tree held to the list,
-and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-here-after-bash §4).
+and the release notes of 0.14.0 name them with their ADRs
+(DEV-checks-change-here-after-bash §4 (now DEV-checks-change-here-against-copies)).
 
 ## Goals served
 
-- G-1, G-9, and Q-2, through DEV-checks-change-here-after-bash: the checks of a release without
+- G-1, G-9, and Q-2, through
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies): the checks of a
+  release without
   bash change only by an ADR of this repository.
 - G-4: `nuc upgrade` writes a `nuc.toml` that passes the project's checks and names the `nuc` it
   needs.
@@ -142,8 +145,9 @@ and the release notes of 0.14.0 name them with their ADRs (DEV-checks-change-her
   - it lists `comments/width`, and drops its comment-width check and that check's self-test;
   - it declares its own ShellCheck by `files`, and drops its script and that script's self-test;
   - it declares the unrun-lines sensor with `sensor = true`;
-  - it moves from OPS-toolchain-checks-declared-for-gate to OPS-toolchain-checks-held-for-gate,
-    the successor that takes the hold on the scripts of `not_gates` back into its enforcement.
+  - it moves to the successor of its ADR,
+    OPS-toolchain-checks-held-for-gate (now OPS-toolchain-checks-held-without-parity), the successor
+    that takes the hold on the scripts of `not_gates` back into its enforcement.
 
 ## Testing decisions
 
@@ -185,18 +189,23 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 - API-command-line-and-check-keys, the successor of API-command-line-and-exits, which adds `files`,
   `sensor`, and `alone` to the `[[check]]` table and carries every other clause word for word;
 - API-rule-comments-width, for `comments/width`;
-- under DEV-checks-change-here-after-bash §2, API-citations-refuse-a-repeated-identifier,
+- under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies),
+  API-citations-refuse-a-repeated-identifier,
   API-tests-kept-reads-every-ignore, and API-not-gates-scripts-held, for `traceability/citations`,
   `tests-kept`, and `github/check-lists`. Each names the first release, v0.15.0, and the parity
   rows it moves.
 
-The successor of OPS-toolchain-checks-declared-for-gate, OPS-toolchain-checks-held-for-gate, follows
-in the last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay within
-API-upgrade-across-the-cut, now superseded by API-upgrade-from-v0-15-0, which names the raise of
-`minimum` as a follow-up. Ticket 01 confirmed that they need no ADR.
+The successor of the ADR of the toolchain checks,
+OPS-toolchain-checks-held-for-gate (now OPS-toolchain-checks-held-without-parity), follows in the
+last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay within
+API-upgrade-across-the-cut (then API-upgrade-from-v0-15-0, now API-upgrade-from-v0-16-0), which
+names the raise of `minimum` as a follow-up. Ticket 01 confirmed that they need no ADR.
 
-The binding ADRs also include API-gate-runs-runner-lists, API-rules-read-list-without-scripts,
-API-toml-names-no-gate-workflows, API-upgrade-across-the-cut (now API-upgrade-from-v0-15-0),
-OPS-toolchain-checks-declared-for-gate (now OPS-toolchain-checks-held-for-gate),
+The binding ADRs also include API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
+API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
+API-toml-names-no-gate-workflows,
+API-upgrade-across-the-cut (then API-upgrade-from-v0-15-0, now API-upgrade-from-v0-16-0),
+the ADR of the toolchain checks
+(now OPS-toolchain-checks-held-for-gate, then OPS-toolchain-checks-held-without-parity),
 SEC-gate-executes-declared-checks (now SEC-gate-runs-checks-on-files), and
-TEST-tables-copied-from-last-runner.
+TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash).

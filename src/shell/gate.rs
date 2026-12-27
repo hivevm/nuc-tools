@@ -1,5 +1,5 @@
-//! `nuc gate` (API-gate-runs-runner-lists): refuses a tree below the floor
-//! (API-releases-from-v0-15-0 §1), reads the list `nuc` carries for the release the tree carries
+//! `nuc gate` (API-gate-runs-the-carried-list): refuses a tree below the floor
+//! (API-releases-from-v0-16-0 §1), reads the list `nuc` carries for the release the tree carries
 //! and `nuc.toml`, has the core plan the run, holds the lock, runs the checks of the plan side by
 //! side, as many at once as `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense`
 //! sensor on a thread each, or as the program a check of `nuc.toml` declares, prints the findings
@@ -7,7 +7,7 @@
 //! list, each check's as soon as it and every check before it have ended, and exits 0, 1, or 2. It
 //! installs no signal handler: Ctrl-C reaches its processes through the foreground process group,
 //! and the operating system releases the lock however the run ends
-//! (API-gate-runs-runner-lists §8).
+//! (API-gate-runs-the-carried-list §3).
 //! It is the one module of `nuc` that spawns a process other than git: the program of each check
 //! `nuc.toml` declares, found on an absolute entry of the `PATH`, with its arguments, never through
 //! a shell (SEC-gate-runs-checks-on-files).
@@ -96,8 +96,8 @@ struct Planned {
 }
 
 /// The plan of the list `nuc` carries for the release the tree carries, as `lists::source`
-/// decides, once the floor kept the tree (API-gate-runs-runner-lists §13,
-/// API-releases-from-v0-15-0 §1).
+/// decides, once the floor kept the tree (API-gate-runs-the-carried-list §1,
+/// API-releases-from-v0-16-0 §1).
 fn planned(tree: &Tree, only: Option<&str>, ci: Option<&Range<'_>>) -> Result<Planned, String> {
     let placed = placed(tree);
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
@@ -454,7 +454,7 @@ fn sensed(root: &Path, name: &str, args: &[String]) -> Verdict {
 
 /// The findings and the verdict of the fixups check on the commits of a pull request into `main`,
 /// those `head` reaches and `base` does not; or why it cannot judge them, as where either names no
-/// commit (API-gate-runs-runner-lists §14).
+/// commit (API-gate-runs-the-carried-list §6).
 fn fixups(root: &Path, base: &str, head: &str) -> Result<(Vec<u8>, Verdict), String> {
     let commit = |name: &str| {
         let peeled = format!("{name}^{{commit}}");
@@ -874,7 +874,7 @@ mod tests {
     /// rules runs, to fail on the file, and is not skipped; `--ci` reaches the fixups entry;
     /// `--only` leaves the one check it names, of the list or declared; and a declared check with
     /// the label of an entry is not decided.
-    /// Verifies: API-gate-runs-runner-lists, Q-1
+    /// Verifies: API-gate-runs-the-carried-list, Q-1
     #[test]
     fn a_carried_list_is_planned_under_what_nuc_toml_says() {
         let entry = |label, port| lists::Entry {
@@ -942,7 +942,7 @@ mod tests {
     /// An entry all of whose rules are off is skipped without a time, for that; one with a rule on
     /// runs and names the others beside its verdict, here in a directory without a `nuc.toml`,
     /// which fails it.
-    /// Verifies: API-gate-runs-runner-lists
+    /// Verifies: API-gate-runs-the-carried-list
     #[test]
     fn an_entry_is_skipped_without_its_rules_and_names_those_left_off() {
         let root = PathBuf::from("src");
@@ -988,7 +988,7 @@ mod tests {
     }
 
     /// A pass ends as it starts, without a process, as passed with its line and a time
-    /// (API-gate-runs-runner-lists §4).
+    /// (API-gate-runs-the-carried-list §1).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.

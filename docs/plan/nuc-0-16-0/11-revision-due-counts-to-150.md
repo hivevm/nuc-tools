@@ -6,7 +6,7 @@ The part of `NUC-template-work-is-paced` that the template asks of `nuc` for v0.
 `nuc sense revision-due` reports a design revision due after 150 changes, on a tree of the release
 the accepted text names. The ticket builds against the text the template accepts.
 
-The ticket first proposes, through `propose-adr`, an ADR under DEV-checks-change-here-after-bash
+The ticket first proposes, through `propose-adr`, an ADR under DEV-checks-change-here-against-copies
 with the sensor's name and its first release, since the change makes the sensor report otherwise
 than the last bash. It builds only after the human's acceptance.
 
@@ -20,7 +20,8 @@ than the last bash. It builds only after the human's acceptance.
 ## Read first
 
 - Touches: `src/sense/revision_due.rs`, `src/placement.rs`, `tests/tables.cases`
-- `NUC-template-work-is-paced` as the template accepts it, DEV-checks-change-here-after-bash, and
+- `NUC-template-work-is-paced` as the template accepts it, DEV-checks-change-here-against-copies,
+  and
   API-sensors-ported-to-the-list
 - The seam: the sensor's tests
 

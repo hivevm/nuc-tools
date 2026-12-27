@@ -9,7 +9,15 @@ pin of this repository to it. Then this repository:
 - takes the shims of 0.16.0 into `.githooks/`, and their blobs into `.githooks/nuc.blobs` under
   their release;
 - uses what 0.16.0 adds where it fits this repository, such as gate jobs split by label;
-- drops what the floor and the retired harness left in its own scripts, workflows, and texts.
+- drops what the floor and the retired harness left in its own scripts, workflows, and texts;
+- then takes up template v0.17.0 in a take-up of its own, as the maintainer decided on
+  2026-12-27. With 0.16.0, `docs/adr-refs` skips the hooks the pin holds and each file
+  `.gitattributes` marks `linguist-generated`, so the deletion of the file of
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  leaves the marked copies green. The first run of ticket 12, in
+  `.scratch/t12-take-up-v0-17-0-wip.patch`, is its guide: the claim script, its self-test, and its
+  library go, and with them the "Claim self-test" table of `nuc.toml` and their paths in the own
+  ShellCheck check.
 
 ## Acceptance criteria
 
@@ -17,19 +25,21 @@ pin of this repository to it. Then this repository:
 - [ ] Given `CONTRIBUTING.md` and the workflows, when `github/check-lists` runs, then the required
       checks match the jobs, and the ruleset on `main` names the same.
 - [ ] Given `.githooks/`, when `hooks/pin` and `hooks/toml` run, then they report nothing.
+- [ ] Given the take-up of v0.17.0, when `nuc gate` of `nuc` 0.16.0 runs, then it passes, and the
+      README's `Template release` line names v0.17.0.
 
 ## Read first
 
 - Touches: `nuc.toml`, `.githooks/`, `.github/workflows/`, `CONTRIBUTING.md`, `.devcontainer/`,
   `release/gate/`
-- OPS-toolchain-checks-held-for-gate or its successor, OPS-nuc-version-by-change, and
+- OPS-toolchain-checks-held-without-parity, OPS-nuc-version-by-change, and
   SEC-gates-run-a-released-nuc
 - The golden path: ticket 05 of nuc-0-15-0 and the pin of 0.15.0 (#239), in the history
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
-- docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md
+- docs/plan/nuc-0-16-0/04-declared-checks-split-across-gate-jobs.md
+- docs/plan/nuc-0-16-0/05-another-host-has-a-green-gate.md
 
 ## Mode
 

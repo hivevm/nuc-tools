@@ -27,8 +27,9 @@ Authority runs **specification → accepted ADRs → task**
    `nuc gate` locally before pushing
    ([§5](AGENTS.md#5-quality-bar--definition-of-done)). It runs the same checks CI runs on every
    pull request, and where `nuc` is installed, the repository's git hooks run its list for you
-   ([Git hooks](#git-hooks)). They need bash 4.4 or later and coreutils, already in the Dev
-   Container. Two kinds of check need more, and the Dev Container installs both. The checks
+   ([Git hooks](#git-hooks)). Its declared self-tests need bash 4.4 or later and coreutils,
+   already in the Dev Container. Two kinds of check need more, and the Dev Container installs
+   both. The checks
    `ShellCheck` and `Own ShellCheck` of [`nuc.toml`](nuc.toml) need
    [ShellCheck](https://www.shellcheck.net); elsewhere they fail until it is installed, and CI
    installs the pinned one. The unrun lines sensor needs
@@ -36,9 +37,9 @@ Authority runs **specification → accepted ADRs → task**
    `llvm-tools-preview`. Without them the sensor exits 2, so the gate fails and the pre-push hook
    refuses each push. Outside the container, install cargo-llvm-cov by its own instructions and run
    `rustup component add llvm-tools-preview`. On macOS, whose bash is 3.2, install a current one,
-   such as Homebrew's. On Windows they run under Git Bash in a clone made with
-   `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and not copies; links
-   need the Developer Mode of Windows. `ln -s` makes a link there under
+   such as Homebrew's. On Windows the template's scripts and `nuc` run under Git Bash in a clone
+   made with `git clone -c core.symlinks=true`, so that `.claude/skills/` holds links and not
+   copies; links need the Developer Mode of Windows. `ln -s` makes a link there under
    `MSYS=winsymlinks:nativestrict`; without such a setting it copies, and the documentation check
    refuses the copy.
 3. **Open a pull request** against `main` and fill in the PR template.
@@ -64,9 +65,8 @@ scripts/sensor-*.sh   # sensors: the unrun lines, a check of nuc.toml; the survi
                       # the review that no table declares
 scripts/test-*.sh     # self-tests of the checks, the sensors, and the scripts run by hand
 scripts/lib/          # what the own scripts share: the findings of a check (check.sh) and git
-                      # (git.sh), copies of template release v0.14.5; the scenarios of the parity
-                      # harness (*-parity.sh); the template's files the own checks leave out
-                      # (template-blobs.sh)
+                      # (git.sh), copies of template release v0.14.5; the template's files the own
+                      # checks leave out (template-blobs.sh)
 scripts/fixtures/     # the cases of a check as a table, which its self-test reads
 .githooks/            # git hooks, the pinned shims of nuc: nothing lands on main locally; checks
                       # before a commit, a merge, and a push; their blob list nuc.blobs
@@ -74,8 +74,8 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # of the template release, and checks/declared; the workflows that are no
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
-                      # parity-and-platforms.yml compares nuc with the bash checks and builds on
-                      # the other platforms of Q-4; release.yml publishes a release,
+                      # parity-and-platforms.yml builds on the other platforms of Q-4, its name
+                      # kept from the parity harness it ran; release.yml publishes a release,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule
 .github/              # Dependabot, issue & pull request templates, code owners, and the GitHub
@@ -92,14 +92,14 @@ Cargo.lock            # the resolved dependencies, built with --locked
 rust-toolchain.toml   # the pinned Rust toolchain
 deny.toml             # what cargo deny allows: advisories, bans, licenses, sources
 src/                  # the library's functional core, its shell in src/shell/, and the binary
-shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-shims-cite-adr-in-force)
+shims/                # the reference shims: POSIX sh hooks that hand each to 'nuc hook' (API-shims-cite-one-adr)
 action.yml            # the GitHub Action: installs the nuc of its release and runs it
 release/              # the release tooling: build, checksums, the installer, and the release commit;
                       # gate/ holds the checksums and version of the nuc the gates install
 tests/                # the integration tests, their fixture helpers and the readings of the
-                      # crate's sources in tests/support/, the corpus, tables, sensor and branch
-                      # scenarios, and take-ups of the parity harness in tests/parity/,
-                      # and the benchmark of Q-5 in tests/bench/
+                      # crate's sources in tests/support/, the copies of the template's tables,
+                      # the releases a rule's check changed at in releases.tsv, and the benchmark
+                      # of Q-5 in tests/bench/
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts, templates, and maps (claim.sh, remap.sh, ticket.md)
 .agents/lib/          # the library the scripts of the skills and of .github/scripts/ source
@@ -108,8 +108,9 @@ tests/                # the integration tests, their fixture helpers and the rea
 .claude/settings.json # Claude Code permissions: deny reading .env files (see SECURITY.md)
 ```
 
-The checks, the git hooks, and the scripts of the skills with their library are the core. It
-needs git and bash, and no host or its CLI. Its hooks hand their work to `nuc` where it is installed
+The git hooks, the scripts of the skills with their library, and a project's own scripts under
+`scripts/` are the core. It needs git and bash, and no host or its CLI. Its hooks hand their work
+to `nuc` where it is installed
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). The host adapter is what the host
 reads and the scripts that call the host: for GitHub, `.github/`. A
 project on another host deletes that adapter and writes one CI file of its own that installs `nuc`
@@ -118,23 +119,17 @@ and runs `nuc gate --ci`
 `boundary/core` fails on a core script that calls the host's CLI or
 names the adapter's directory.
 
-A script `scripts/*.sh` of the project, other than its self-tests, takes its root as the
-template's do ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md)): it reads its own
-repository, or another one only as `--root <dir>`, through `enter_root` of `scripts/lib/root.sh`,
-and `rest_args` refuses an argument it does not read. The rule `shell/root` of
-`scripts/check-shell.sh` fails on one that does not. The rule `shell/mode` fails on a tracked
-script `scripts/*.sh`, `.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the
-index is not 100755 ([NUC-checks-are-bash §9](docs/adr/NUC-checks-are-bash.md),
-[API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)).
-
-The parity harness replays this repository's take-ups of template releases with `nuc upgrade`
-([API-upgrade-from-v0-15-0](docs/adr/API-upgrade-from-v0-15-0.md)). After a
-take-up lands, add a row to `tests/parity/take-ups.tsv`: the repository's URL, the commit before
-the take-up and the commit that ends it, each by its 40-hex name, and the template's URL,
-separated by tabs. Run `scripts/check-parity.sh --take-ups`. A path `nuc upgrade` writes otherwise
-than the take-up fails the replay; where the take-up was right to leave it, as an open ticket of
-the template's own plan, add a row to `tests/parity/take-up-differences.tsv` with the release, the
-path, and the reason.
+A script of a skill, `.agents/skills/<name>/*.sh`, or of the adapter, `.github/scripts/*.sh`,
+does what [NUC-checks-run-by-nuc §6](docs/adr/NUC-checks-run-by-nuc.md) asks. It sources the
+bash floor `.agents/lib/bash.sh` first, a self-test through `.agents/lib/selftest.sh`. It reads
+its own repository, or another one only as `--root <dir>`, and a script other than a self-test
+refuses an argument it does not read; `enter_root` and `rest_args` of `.agents/lib/root.sh` do
+both for a script that takes `--root`. The declared ShellCheck lints each, and the review holds
+the rest. The rule `shell/mode` fails on a tracked script `scripts/*.sh`,
+`.agents/skills/<name>/*.sh`, or `.github/scripts/*.sh` whose mode in the index is not 100755
+([API-shell-mode-holds-adapter-scripts](docs/adr/API-shell-mode-holds-adapter-scripts.md)). A
+project's own scripts outside the paths of the clause are not bound by it, as its Latitude says;
+`shell/mode` and `boundary/core` still hold those under `scripts/`.
 
 ## Dev Container
 
@@ -323,15 +318,11 @@ append conflicts.
 | `merge-adr-index` | nothing: it merges the rows of the ADR index from both sides, and stops on a conflict in its prose | merges the index as text, with a warning | a clone without the driver, which merges the index as text |
 
 `--changed` selects no check: every entry of the list `nuc` carries and every declared check runs.
-Outside CI, the parity harness leaves its comparison out of a change to documentation it does not
-read: under `docs/` or a `*.md` at the top, but not `docs/adr/`, `docs/GLOSSARY.md`, `AGENTS.md`,
-or `README.md`, as [`scripts/check-parity.sh`](scripts/check-parity.sh) says. `PARITY_ALWAYS=1`
-runs it, and CI runs it on every pull request. A bypass
-is a deliberate act, not a default;
+A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.
-On a tree that still has it, `scripts/test-git-hooks.sh` exercises every row, and asserts
-each refusal by its key.
+The tests of `nuc-tools` assert each refusal and each warning of the table by its exit code and
+its key, with `nuc` and without it ([NUC-hooks-run-nuc §6](docs/adr/NUC-hooks-run-nuc.md)).
 
 ## Integration branches
 
@@ -459,11 +450,11 @@ for the settings of its own host:
   <!-- required-checks end -->
   job of the **Checks** workflow as a required status check (rulesets list checks as they report:
   a job by its name, a job with a matrix by one check run per entry, such as
-  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the three
-  check runs of the **Parity and platforms** workflow: `parity`, `portability (ubuntu-24.04-arm)`,
-  and `portability (windows-latest)`, which no check compares with its matrices. macOS is no
+  `checks (ubuntu-latest)`, which this list then names instead of the job), and beside it the two
+  check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
+  `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-held-for-gate](docs/adr/OPS-toolchain-checks-held-for-gate.md));
+  ([OPS-toolchain-checks-held-without-parity](docs/adr/OPS-toolchain-checks-held-without-parity.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
@@ -480,7 +471,7 @@ for the settings of its own host:
 
 `.github/scripts/sensor-repo-settings.sh`
 reads these settings through `gh` and reports each one that differs from this list. It runs on a
-human's instruction ([NUC-checks-are-bash §7](docs/adr/NUC-checks-are-bash.md)).
+human's instruction ([NUC-checks-run-by-nuc §5](docs/adr/NUC-checks-run-by-nuc.md)).
 
 ## Reporting security issues
 

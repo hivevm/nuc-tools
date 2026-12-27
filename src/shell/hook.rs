@@ -1,5 +1,5 @@
 //! `nuc hook <name>`: the git state a hook decides on, read through git, and the answer the
-//! reference shim acts on (API-shims-cite-adr-in-force). It runs no command but git and no
+//! reference shim acts on (API-shims-cite-one-adr). It runs no command but git and no
 //! script of the repository (Q-7): where a hook's check runs, it exits 3, or 4 for the
 //! documentation check of `pre-commit`, and the shim runs it.
 
@@ -74,7 +74,7 @@ fn commit_hook(name: &str, args: &[&str], decide: Decide) -> Result<u8, String> 
 }
 
 /// Whether the work tree at `root` has a `nuc.toml`, whose checks `nuc gate` runs by the list
-/// `nuc` carries (API-shims-cite-adr-in-force); a test of existence, which reads nothing
+/// `nuc` carries (API-shims-cite-one-adr); a test of existence, which reads nothing
 /// (Q-12). Without a work tree there is none.
 fn has_checks(root: Option<&Path>) -> bool {
     root.is_some_and(|root| root.join("nuc.toml").is_file())
@@ -338,7 +338,7 @@ fn reference_transaction(args: &[&str]) -> Result<u8, String> {
     same_git_dir(&dir)?;
     // Only a move of main is decided, so the floor refuses only there, before `nuc.toml` is read:
     // a transaction this hook passes on any tree stays passed, and `git fetch` keeps working on a
-    // tree below the floor (API-releases-from-v0-15-0 §1).
+    // tree below the floor (API-releases-from-v0-16-0 §1).
     floor(work_tree(&dir)?.as_deref())?;
     let on = turned_on(Some(&dir))?;
     let refs = git::run(
@@ -472,7 +472,7 @@ fn same_git_dir(dir: &Path) -> Result<(), String> {
 /// Not decided where the floor refuses the work tree at `root`: its README names a release before
 /// the floor, or the runner lies in it, whatever its README names. Every hook refuses as its
 /// refusals do, fail closed, under the one key [`placement::HOOK_KEY`]
-/// (API-releases-from-v0-15-0 §1). Without a work tree there is no tree to refuse. A README that
+/// (API-releases-from-v0-16-0 §1). Without a work tree there is no tree to refuse. A README that
 /// cannot be read is not decided (Q-12).
 fn floor(root: Option<&Path>) -> Result<(), String> {
     let Some(root) = root else {

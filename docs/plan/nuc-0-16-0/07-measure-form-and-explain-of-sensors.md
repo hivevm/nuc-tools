@@ -37,3 +37,6 @@ Points 8 and 9 of #236:
 with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
 on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the merge is the
 human's. The stop: two red runs of the gate on one cause.
+
+This ticket belongs to 0.17.0: the maintainer cut 0.16.0 to tickets 02 to 05 and 12 on
+2026-12-27. Its ADRs stay proposed until then.

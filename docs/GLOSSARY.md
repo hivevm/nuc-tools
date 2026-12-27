@@ -17,7 +17,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   ([NUC-releases-are-semver-tags §4](adr/NUC-releases-are-semver-tags.md)).
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
-  ([API-releases-from-v0-15-0](adr/API-releases-from-v0-15-0.md)).
+  ([API-releases-from-v0-16-0](adr/API-releases-from-v0-16-0.md)).
 - **check** — A mechanical test of a repository's tree or history that fails a commit, a push, or
   CI on a finding.
 - **sensor** — A mechanical reading of a repository that reports what it counts and fails on
@@ -34,17 +34,18 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   after the bash check its rules port.
 - **parity** — The state in which `nuc` and the bash scripts of the same template release report
   the same findings and exit status on the same tree.
-- **parity harness** — The test that runs the bash scripts of the last runner and `nuc` on the tree
-  of the corpus, its variant, and fixtures built from it, and compares their reports and exit
-  status.
+- **parity harness** — The test that ran the bash scripts of the last runner and `nuc` on the tree
+  of the corpus, its variant, and fixtures built from it, and compared their reports and exit
+  status. It is retired from `nuc` 0.16.0 on, since no release it decides ships bash; the copies of
+  the template's tables are the record of the bash
+  ([TEST-copied-tables-record-the-bash](adr/TEST-copied-tables-record-the-bash.md)).
 - **bait repository** — The fixture of `tests/support/bait.rs`: a checkout, with a bare remote and a
   submodule, whose configuration and attributes name each command a repository can have git run.
   Each such command writes a file when it runs, and the table of `tests/isolation.rs` runs every
   command of `nuc` against the fixture and fails where one of those files appears.
-- **corpus** — The tree of the template the parity harness runs on: its last runner, of v0.15.0.
+- **corpus** — The tree of the template the parity harness ran on: its last runner, of v0.15.0.
 - **variant** — The copy of the corpus tree without `scripts/`, as a release without the runner
-  has it, on which the parity harness runs `nuc gate` against the runner on the tree
-  ([TEST-parity-runs-as-declared-check](adr/TEST-parity-runs-as-declared-check.md)).
+  has it, on which the parity harness ran `nuc gate` against the runner on the tree.
 - **base** — The files of a template release a derived project never edits: `AGENTS.md`,
   `docs/adr/NUC.blobs`, and each `docs/adr/NUC-*.md`
   ([NUC-base-is-fixed §2](adr/NUC-base-is-fixed.md)). Not the base of a diff or a rebase in git,
@@ -52,7 +53,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)).
+  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.

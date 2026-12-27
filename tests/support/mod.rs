@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(coverage))]
 const PASSED: &[&str] = &["PATH", "SystemRoot"];
 /// Built for coverage, also `LLVM_PROFILE_FILE`, so that the `nuc` a test runs writes its profile
-/// where cargo-llvm-cov reads it, not into the fixture (OPS-unrun-lines-as-declared-check).
+/// where cargo-llvm-cov reads it, not into the fixture (OPS-unrun-lines-declared-in-toml).
 #[cfg(coverage)]
 const PASSED: &[&str] = &["PATH", "SystemRoot", "LLVM_PROFILE_FILE"];
 
@@ -64,7 +64,7 @@ pub const NUC: &str = env!("CARGO_BIN_EXE_nuc");
 pub const CONFIG: &str = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
 
 /// A README whose Template release line names a release.
-pub const README: &str = "# Fixture\n\n- **Template release:** v0.15.0\n";
+pub const README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
 
 /// The `HOME` of every git and `nuc` a test runs: an empty directory of this test process's own,
 /// outside any repository, so that no global configuration reaches a fixture. No hook runs when a

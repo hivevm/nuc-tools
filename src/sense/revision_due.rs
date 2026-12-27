@@ -5,7 +5,7 @@
 //! for the commit that set its date, the count of the changes outside `docs/` since, and, where
 //! the revision is due, the top-level entries those changes touched. The report is the bash's,
 //! byte for byte: the first line, and where it is due one line per entry that still exists. It is
-//! the bash's report under `LC_ALL=C`, as the parity harness runs it: the bash sets no locale, and
+//! the bash's report under `LC_ALL=C`, as the parity harness ran it: the bash sets no locale, and
 //! in another its `sort` orders tied entries, and `[[:space:]]` matches bytes, otherwise.
 //!
 //! The count leaves out the changes a closed spec covers and the fixups, and the report says how

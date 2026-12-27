@@ -3,7 +3,8 @@
 //! script an ADR in force names is one its header lists. The template and the superseded and
 //! rejected ADRs are not read. A citation of a superseded or rejected ADR outside `docs/adr/` names
 //! on its line, outside a code span, the successor its status names; a file `.gitattributes` marks
-//! `linguist-generated` is exempt. An identifier no file matches fails at most once a line too.
+//! `linguist-generated` is not read, nor a hook the blob list of the hooks pins. An identifier no
+//! file matches fails at most once a line too.
 //! From v0.14.4, a sentence of a proposed ADR that cites another ADR and holds the word proposed or
 //! accepted fails as well.
 
@@ -21,13 +22,14 @@ pub const RULE: Rule = Rule {
               that exists in docs/adr/. A follow-up that does not exist yet is described by topic, \
               never by an identifier. A reference has no letter, digit, '-', or '_' beside it, and \
               a Markdown code span is not read. The template and superseded or rejected ADRs are \
-              not read: they describe a state that does not exist. Each rule key of \
+              not read. Each rule key of \
               scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
               header lists, an old key included; a tree without the script has no header. A \
               citation of a superseded or rejected ADR outside docs/adr/ names on its line, \
               outside a code span, the successor its status names; a rejected ADR has none, so its \
               citation fails. docs/SPECIFICATION.md is no exception; only a human lands its \
-              change. A file .gitattributes marks 'linguist-generated' is exempt. Each identifier \
+              change. A file .gitattributes marks 'linguist-generated' is not read, nor a pinned \
+              hook. Each identifier \
               fails at most once a line. A proposed ADR fails a sentence that cites \
               another ADR and holds 'proposed' or 'accepted'.",
     reads: &[
@@ -105,11 +107,16 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let headers = adr::named_headers(&inputs.adr);
     let mut found = Vec::new();
     for (path, text) in &inputs.text_files {
-        if path == "docs/adr/template.md" || inactive.contains(path.as_str()) {
+        // A generated file keeps the words of another tree, which a later release may outlive
+        // (API-releases-from-v0-16-0 §13); the hooks the pin holds are no text file of the tree.
+        if path == "docs/adr/template.md"
+            || inactive.contains(path.as_str())
+            || inputs.generated.contains(path)
+        {
             continue;
         }
-        // The record keeps its text, and a tool writes a generated file.
-        let held = !path.starts_with("docs/adr/") && !inputs.generated.contains(path);
+        // The record keeps its text.
+        let held = !path.starts_with("docs/adr/");
         for (n, raw) in bash::awk_lines(text).into_iter().enumerate() {
             if !adr::holds_reference(raw, &categories) {
                 continue;

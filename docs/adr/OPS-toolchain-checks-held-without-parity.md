@@ -1,11 +1,11 @@
 # OPS-toolchain-checks-held-without-parity: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh` as checks `nuc.toml` declares, CI's checks in `nuc gate --ci` of the one job of `checks.yml`, the platforms Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release and of its test, the scripts of the workflows that are no gate held to a declared check, and no parity job, check, or stamp
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, the parity check `nuc.toml` declared and its self-test, which go, the stamp of the last full comparison under `.scratch/`, which goes, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
 - **Supersedes:** [OPS-toolchain-checks-held-for-gate](OPS-toolchain-checks-held-for-gate.md)
-- **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-are-bash §5](NUC-checks-are-bash.md)
+- **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)
 - **Role:** toolchain
 
 ## Context
@@ -93,8 +93,7 @@ The catalogue entry *Toolchain* offers three forms:
 - *Mutation testing on a schedule* fits a quality goal that asks for tests that decide, as Q-1
   does.
 
-A design revision has since called for mutation testing, which
-[DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) decides. None has
+A design revision has since called for mutation testing, which an ADR of its own decides. None has
 called for a duplication tool.
 
 `cargo deny check` and `cargo audit` both fetch the RustSec advisory database, so the script that
@@ -111,7 +110,7 @@ toolchain.
 
 **The one job.** Template release v0.13.1 runs a project's checks in one job of CI, which calls the
 runner, and from v0.15.0 `nuc gate --ci` ([NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md)).
-The required checks name that job alone ([NUC-checks-are-bash §5](NUC-checks-are-bash.md)). This
+The required checks name that job alone ([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)). This
 repository ran each group of checks in a job of its own until it took up v0.13.3.
 
 Two kinds of its work do not fit one job on Linux:
@@ -199,7 +198,7 @@ harness.
 - the copies of the bash's tables, which TEST-copied-tables-record-the-bash decides;
 - what the release workflow publishes, and how, beyond the step of clause 7;
 - the workflows that publish or measure, which are no gates, beyond clauses 7, 9, and 13;
-- mutation testing, which DEV-review-reads-mutants-outside-gate decides;
+- mutation testing, a decision of its own;
 - a duplication tool;
 - the test layout and harness, a decision of its own.
 
@@ -242,13 +241,12 @@ None.
   template lists each platform's result for the human who merges. It reminds rather than decides,
   and a reminder is read or skipped like the result it repeats.
 - **`check-deps.sh` in CI only, and weekly** — keeps the network out of the pre-push hook. But a job
-  outside the gate breaks the lists NUC-checks-are-bash §5 holds together, and a push would reach
+  outside the gate breaks the lists NUC-checks-run-by-nuc §3 holds together, and a push would reach
   CI unaudited.
 - **Skip the audit when the network is down** — a pass on a database never fetched is the silent
   pass Q-1 forbids.
 - **Mutation testing as a check of the gate** — a run of the tests per mutant would hold up every
-  push. [DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) has the
-  review read it instead.
+  push. The review reads the surviving mutants instead.
 - **Mutation testing on a schedule** — it runs whatever changed, and its report reaches a session
   long after the change. The review of a change reads its own mutants instead.
 - **A duplication tool (jscpd)** — none yet. The design revision adds it if duplication shows up.
@@ -333,8 +331,6 @@ None.
   between the markers. Its test of the scripts of a workflow under `not_gates` holds the last
   sentence of clause 9.
 - The rule `checks/declared` of `nuc` holds that each declared check has its step.
-- `tests/declared_steps.rs` holds clause 8: it fails where a table `[[check]]` of `nuc.toml` runs
-  `scripts/check-parity.sh` or its self-test.
 - The golden path's tests in `tests/check.rs` cite this ADR with a `Verifies:` marker.
 - `tests/declared_steps.rs` reads this repository's `nuc.toml` and `checks.yml`, and cites this
   ADR. It fails where a declared check whose program is `cargo` names a toolchain. It also fails
@@ -346,7 +342,8 @@ None.
   of `release-test.yml` lacks a step on macOS that runs `scripts/check-build.sh` before the build.
 
 **Not mechanically decidable:** the review holds that the second workflow has no second job. It
-holds that no file writes or reads a stamp, clause 11. It also holds that the list after the
+holds that no file writes or reads a stamp, clause 11, and that no table `[[check]]` runs a
+parity harness, clause 8. It also holds that the list after the
 markers matches its matrices. It holds that the values of the matrix
 `os` of `portability` match the platforms Q-4 names. Clauses 6 and 7 except Linux x64 and macOS. A
 maintainer holds the ruleset against `CONTRIBUTING.md`, since no test of this repository reaches it.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sensor: surviving mutants (DEV-review-reads-mutants-outside-gate).
+# Sensor: surviving mutants (DEV-review-reads-mutants-on-instruction).
 #
 # Names each mutant of the lines a change adds under src/ that survives the tests, as
 # cargo-mutants names it, and counts them. It reports and never fails on what it names: some
@@ -50,7 +50,7 @@ base="$CHANGE_BASE"
 change="$(git rev-parse --short "$base")..working tree"
 
 if ! cargo mutants --version >/dev/null 2>&1; then
-  echo "$name: cargo-mutants is not installed, so no mutant is decided — on Linux, install it with .devcontainer/install-cargo-mutants.sh <dir>; elsewhere, with 'cargo install --locked' at the version its '--version' prints (DEV-review-reads-mutants-outside-gate)." >&2
+  echo "$name: cargo-mutants is not installed, so no mutant is decided — on Linux, install it with .devcontainer/install-cargo-mutants.sh <dir>; elsewhere, with 'cargo install --locked' at the version its '--version' prints (DEV-review-reads-mutants-on-instruction)." >&2
   exit 2
 fi
 

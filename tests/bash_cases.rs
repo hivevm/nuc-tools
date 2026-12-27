@@ -1,6 +1,6 @@
 //! The unit tests held to the cases of the template's bash self-tests that keep them inline.
 //!
-//! Verifies: API-releases-from-v0-15-0
+//! Verifies: API-releases-from-v0-16-0
 //!
 //! The copies of the template's fixture tables hold the rules to the template's cases
 //! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
@@ -17,7 +17,7 @@
 //! the scripts lack, on a case of a rule no such comment in that rule's module names, and on a
 //! comment that names no case of the list. A name the script assembles, as the one of a case inside
 //! a loop, is listed and named as the script writes it. It fails as well on a list under
-//! `tests/bash_cases/` frozen at a release before v0.15.0, the earliest `nuc` decides, whose cases
+//! `tests/bash_cases/` frozen at a release before v0.15.0, the release of the copies, whose cases
 //! describe behaviour no tree reaches.
 
 mod support;
@@ -26,7 +26,6 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use nuc::config::Version;
-use nuc::rules;
 use support::sources::{root, rule_id, rule_modules, rust_files};
 
 const LIST: &str = include_str!("bash_cases.tsv");
@@ -39,11 +38,14 @@ const SCRIPTS: [(&str, &str); 0] = [];
 /// The directory of the frozen case lines.
 const FROZEN: &str = "tests/bash_cases";
 
+/// The release of the copies: the last runner of v0.15.0, which the lists may be frozen at.
+const COPIED: Version = Version(0, 15, 0);
+
 /// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
-/// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before the
-/// earliest `nuc` decides, the first of `rules::RELEASES` (API-releases-from-v0-15-0).
+/// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before
+/// [`COPIED`], the release of the copies (API-releases-from-v0-16-0).
 fn frozen_too_early(names: &[String]) -> Vec<String> {
-    let floor = rules::RELEASES[0];
+    let floor = COPIED;
     let mut found = Vec::new();
     for name in names {
         let release = name.rsplit_once(".v").and_then(|(_, release)| {
@@ -60,7 +62,7 @@ fn frozen_too_early(names: &[String]) -> Vec<String> {
                 "{FROZEN}/{name}: the name does not end in its release, '.v<major>-<minor>-<patch>'"
             )),
             Some(release) if release < floor => found.push(format!(
-                "{FROZEN}/{name}: frozen at v{release}, before v{floor}, the earliest release nuc decides"
+                "{FROZEN}/{name}: frozen at v{release}, before v{floor}, the release of the copies"
             )),
             Some(_) => {}
         }
@@ -297,11 +299,11 @@ fn a_list_frozen_before_v0_15_0_fails_naming_its_release() {
         frozen_too_early(&names),
         [
             "tests/bash_cases/test-check-docs.v0-8-1: frozen at v0.8.1, before v0.15.0, \
-             the earliest release nuc decides",
+             the release of the copies",
             "tests/bash_cases/test-check-hooks.v0-14-2: frozen at v0.14.2, before v0.15.0, \
-             the earliest release nuc decides",
+             the release of the copies",
             "tests/bash_cases/test-check-x.v0-14-1: frozen at v0.14.1, before v0.15.0, \
-             the earliest release nuc decides",
+             the release of the copies",
             "tests/bash_cases/test-check-x: the name does not end in its release, \
              '.v<major>-<minor>-<patch>'",
             "tests/bash_cases/test-check-x.v0-11: the name does not end in its release, \

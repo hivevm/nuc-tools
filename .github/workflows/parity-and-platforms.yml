@@ -1,11 +1,11 @@
 name: Parity and platforms
 
-# The two kinds of work that do not fit the one job of checks.yml, each check run a required check
-# of its own in CONTRIBUTING.md: the parity harness, which fetches the corpus and runs the bash of
-# its tree, and the build on Linux arm64 and Windows, where nuc gate does not run, since
-# the checks it runs are bash, not written for Windows. macOS, the last platform of Q-4,
-# runs in the build of a release and of its test instead
-# (OPS-toolchain-checks-held-for-gate §7).
+# The work that does not fit the one job of checks.yml, each check run a required check of its own
+# in CONTRIBUTING.md: the build on Linux arm64 and Windows, where nuc gate does not run, since the
+# checks it runs are bash, not written for Windows. macOS, the last platform of Q-4, runs in the
+# build of a release and of its test instead (OPS-toolchain-checks-held-without-parity §7). The
+# parity harness that gave the file its name is gone; the name stays, so that no link and no
+# required check moves (OPS-toolchain-checks-held-without-parity §6).
 #
 # Each job runs its script itself, which the rule github/check-lists forbids a job of a gate:
 # not_gates of nuc.toml names this workflow, so the rule does not read it. The jobs gate all the
@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   # The build of scripts/check-build.sh on Linux arm64 and Windows, one required check run per
-  # entry of the matrix (OPS-toolchain-checks-held-for-gate §6); fail-fast is off so that one
+  # entry of the matrix (OPS-toolchain-checks-held-without-parity §6); fail-fast is off so that one
   # red
   # platform does not hide another. The runner images ship rustup, which installs the toolchain
   # rust-toolchain.toml pins; on Windows the script runs in the Git Bash the image ships.
@@ -66,19 +66,3 @@ jobs:
         shell: bash
         run: bash scripts/check-build.sh
 
-  # The parity harness (TEST-parity-runs-as-declared-check, API-releases-from-v0-15-0 §8, Q-2): nuc
-  # held to the last runner of v0.15.0, the one tree of the corpus, a required check run of its
-  # own. It fetches the tree and builds nuc with the toolchain rust-toolchain.toml pins; Linux only.
-  # One job runs the whole harness, as its one shard, 1/1: the corpus holds one tree, and its parts
-  # take about five minutes. The harness's self-test runs in the job of checks.yml.
-  parity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Hold nuc to the last runner of v0.15.0
-        run: bash scripts/check-parity.sh --shard 1/1

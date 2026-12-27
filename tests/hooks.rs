@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-check-keys API-shims-cite-adr-in-force
-//! Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
+//! Verifies: API-command-line-and-check-keys API-shims-cite-one-adr
+//! Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -10,7 +10,7 @@
 //! of `pre-commit` only on 4, and refuses a red or unrunnable check; `nuc hook` refuses a commit
 //! and a merge on `main` and on a `feat/` branch at its ref, answers 4 on a commit that concludes
 //! no merge where the tree has a `nuc.toml`, and runs no script itself. Every hook refuses a tree
-//! below the floor, one whose README names a release before v0.15.0 or that has the runner, fail
+//! below the floor, one whose README names a release before v0.16.0 or that has the runner, fail
 //! closed. Every shim stops with a `nuc` older than `nuc.toml` requires, on a panic, and where git
 //! names no work tree, and decides with no bash on the `PATH`. Without `nuc` it refuses only what
 //! would change `main`, and warns of the rest (G-5, Q-4). Without `nuc.toml` every `hook/` rule
@@ -73,8 +73,11 @@ fn stand_in(fixture: &Fixture, code: &str) -> PathBuf {
     dir
 }
 
-/// The clause a red refusal cites on a tree without the successor of NUC-checks-are-bash.
-const OLD_CLAUSE: &str = "NUC-checks-are-bash §6";
+/// The clause a red refusal cites on every tree: clause 3 of the ADR on the checks, spelt in two
+/// parts, as the record of this repository lacks it.
+fn clause() -> String {
+    format!("{} §3", support::cat_id("NUC", "checks-run-by-nuc"))
+}
 
 /// A fixture with one commit on `main` and the shims as its hooks.
 fn shimmed(name: &str) -> Fixture {
@@ -132,8 +135,8 @@ const OVERVIEW: &str =
 const WORKFLOW: &str =
     "jobs:\n  checks:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
 
-/// Give the fixture the tree of v0.15.0 without a runner whose checks `nuc gate` runs from the
-/// list `nuc` carries and from `nuc.toml`: a README that names v0.15.0, an overview whose design
+/// Give the fixture the tree of v0.16.0 without a runner whose checks `nuc gate` runs from the
+/// list `nuc` carries and from `nuc.toml`: a README that names v0.16.0, an overview whose design
 /// revision is not due, a workflow that runs `nuc gate --ci`, and a `nuc.toml` that turns on every
 /// hook rule that ports a bash hook, `docs/links` where the fixture has `DOCS.md`, and declares
 /// `scripts/checks.sh`, run by bash, as the check `Checks` where the fixture has it.
@@ -422,7 +425,8 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     assert!(
         both(&output).contains(&format!(
             "pre-commit: refused — the documentation check is red, and the checks pass before a \
-             commit ({OLD_CLAUSE})"
+             commit ({})",
+            clause()
         )) && both(&output).contains("[hook/commit-docs:red]"),
         "{}",
         both(&output)
@@ -451,18 +455,17 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
-/// On a project of template release v0.16.0, whose record has the successor of
-/// NUC-checks-are-bash in its place, the refusal of a red documentation check cites the clause of
-/// the successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
-/// Verifies: API-shims-cite-adr-in-force
+/// On a project of template release v0.17.0, whose record has the ADR on the checks, the refusal
+/// of a red documentation check cites its clause 3 (#229, points 3 and 7).
+/// Verifies: API-shims-cite-one-adr
 #[test]
-fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
+fn a_refusal_of_pre_commit_on_a_tree_of_v0_17_0_cites_the_successor() {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
     let fixture = shimmed_only("hooks-docs-v0-16-0", "pre-commit");
     fixture.git(&["switch", "-q", "-c", "feature"]);
     docs(&fixture, 1);
     fixture
-        .write("README.md", &carrying("v0.16.0"))
+        .write("README.md", &carrying("v0.17.0"))
         .write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
     let output = commit(&fixture, Some(&built()));
     assert!(!output.status.success(), "a red documentation check passed");
@@ -482,13 +485,13 @@ fn carrying(release: &str) -> String {
 }
 
 // `nuc hook pre-commit` answers 4 on a commit that concludes no merge wherever the tree has a
-// `nuc.toml`, whatever release from v0.15.0 on its README names, and without a README; and 0
+// `nuc.toml`, whatever release from v0.16.0 on its README names, and without a README; and 0
 // without a `nuc.toml`, whose tree has no checks for `nuc gate` to run.
 #[test]
 fn pre_commit_answers_4_on_a_commit_that_concludes_no_merge_whatever_release_the_tree_names() {
     for readme in [
-        Some("v0.15.0"),
         Some("v0.16.0"),
+        Some("v0.17.0"),
         Some("v99.0.0"),
         Some("unreleased"),
         None,
@@ -516,12 +519,12 @@ fn pre_commit_answers_4_on_a_commit_that_concludes_no_merge_whatever_release_the
     let fixture = shimmed("hooks-answer-merge-v0-16-0");
     checks(&fixture, 0);
     docs(&fixture, 0);
-    fixture.write("README.md", &carrying("v0.16.0"));
+    fixture.write("README.md", &carrying("v0.17.0"));
     conflicted(&fixture);
     assert_eq!(
         decide(&fixture).status.code(),
         Some(3),
-        "a concluded merge on v0.16.0"
+        "a concluded merge on v0.17.0"
     );
 }
 
@@ -979,7 +982,7 @@ fn says(output: &Output, hook: &str, kind: &str, key: &str) {
 
 /// Without `nuc` each hook passes what leaves `main` alone and runs no check: with one warning in
 /// its key, and `reference-transaction` without a word.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[test]
 fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     for (hook, key) in [
@@ -1001,7 +1004,7 @@ fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     }
 }
 
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[test]
 fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_passes() {
     let fixture = shimmed_only("hooks-absent-main-commit", "pre-commit");
@@ -1046,7 +1049,7 @@ fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_pass
 
 /// Without `nuc` the local `main` moves to a commit `origin/main` lacks, without a word. The same
 /// move with `nuc` is refused first, which shows that git runs the shim.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[test]
 fn every_update_of_a_ref_passes_without_nuc() {
     let fixture = shimmed_only("hooks-absent-main-moves", "reference-transaction");
@@ -1070,7 +1073,7 @@ fn every_update_of_a_ref_passes_without_nuc() {
 }
 
 /// A last line without a newline, as another caller than git may hand the shim, counts too.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[cfg(unix)]
 #[test]
 fn a_push_line_without_a_newline_is_read_without_nuc() {
@@ -1111,7 +1114,7 @@ fn a_push_line_without_a_newline_is_read_without_nuc() {
 /// Without `nuc` a push is refused by its remote ref alone: where the line of `main` is not the
 /// last, where its local ref holds blanks, and where it deletes; a local `main` pushed to another
 /// branch, and a branch whose name only starts with `main`, pass.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[test]
 fn a_push_to_the_remotes_main_is_refused_without_nuc() {
     let pushed = |name: &str, refspecs: &[&str]| {
@@ -1167,7 +1170,7 @@ fn a_push_to_the_remotes_main_is_refused_without_nuc() {
 
 /// Without `nuc` the driver merges the index as git merges any text: edits apart merge, and rows
 /// both sides add conflict, with the labels git hands the driver.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[test]
 fn the_index_merges_as_text_without_nuc() {
     let index = "docs/adr/README.md";
@@ -1203,7 +1206,7 @@ fn the_index_merges_as_text_without_nuc() {
     );
 }
 
-/// Verifies: API-shims-cite-adr-in-force, API-toml-refusals-keyed, G-5
+/// Verifies: API-shims-cite-one-adr, API-toml-refusals-keyed, G-5
 #[test]
 fn every_shim_stops_with_a_nuc_too_old() {
     for hook in every_shim() {
@@ -1480,8 +1483,8 @@ fn stand_in_code(nuc: &str) -> String {
 }
 
 /// Runs the case of the shims' table numbered `n`, and asserts its exit code and its key; the
-/// refusal of a red check cites the clause that runs the checks: of the successor of
-/// NUC-checks-are-bash where the tree has it as a file (`successor`), of the old ADR otherwise.
+/// refusal of a red check cites the clause that runs the checks, whether the tree has the file of
+/// its ADR (`successor`) or not.
 #[cfg(unix)]
 fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
@@ -1494,11 +1497,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
     if successor {
         fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
     }
-    let cited = if successor {
-        format!("({new} §3)")
-    } else {
-        format!("({OLD_CLAUSE})")
-    };
+    let cited = format!("({})", clause());
     if case.place != "main" {
         fixture.git(&["switch", "-q", "-c", "feature"]);
     }
@@ -1560,12 +1559,12 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
 }
 
 /// Every refusal and every warning of every shim, each by its exit code and its key, with a
-/// stand-in `nuc` and without one (NUC-hooks-run-nuc §6 at template release v0.16.0, #229,
+/// stand-in `nuc` and without one (NUC-hooks-run-nuc §6 at template release v0.17.0, #229,
 /// point 5); a run that passes or passes on the refusal of `nuc` writes no key. The table is held
 /// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
 /// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
 /// a conflict, where the other shims exit 1.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-one-adr, G-5
 #[cfg(unix)]
 #[test]
 fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
@@ -1605,13 +1604,12 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
     }
 }
 
-/// Each of the four refusals of a red check cites §3 of the successor of NUC-checks-are-bash where
-/// the tree has the successor as a file, and NUC-checks-are-bash §6 where it does not: the shims
-/// are one text for a record of v0.15.0, which lacks the successor, and one of v0.16.0 on.
-/// Verifies: API-shims-cite-adr-in-force
+/// Each of the four refusals of a red check cites §3 of the ADR on the checks, whether the tree has
+/// its file or not: every tree `nuc` decides has that ADR in force (API-releases-from-v0-16-0).
+/// Verifies: API-shims-cite-one-adr
 #[cfg(unix)]
 #[test]
-fn the_red_refusals_cite_the_adr_on_the_checks_the_tree_has() {
+fn the_red_refusals_cite_the_adr_on_the_checks_on_every_tree() {
     let red: Vec<(usize, ShimCase)> = shim_cases()
         .into_iter()
         .enumerate()
@@ -1664,7 +1662,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-one-adr
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");
@@ -1672,7 +1670,7 @@ fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     assert!(!output.status.success(), "a red check passed the push");
     assert!(
         both(&output).contains("pre-push: refused — the checks are red")
-            && both(&output).contains(&format!("({OLD_CLAUSE})"))
+            && both(&output).contains(&format!("({})", clause()))
             && both(&output).contains("[hook/push-checks:red]"),
         "{}",
         both(&output)
@@ -2182,11 +2180,11 @@ fn a_push_records_its_own_tree_while_another_push_runs_from_the_same_worktree() 
 }
 
 /// A push of a branch that carries a draft ADR, an ADR, and a draft that is no Markdown, on a tree
-/// of v0.15.0, the floor, and of `unreleased`, passes with green checks and says nothing of
+/// of v0.16.0, the floor, and of `unreleased`, passes with green checks and says nothing of
 /// drafts, as the bash hooks of v0.11.0 and later did.
 #[test]
 fn a_push_of_drafts_gives_no_notice_on_any_release() {
-    for release in ["v0.15.0", "unreleased"] {
+    for release in ["v0.16.0", "unreleased"] {
         let fixture = pushing(&format!("hooks-push-drafts-{release}"), "exit 0");
         fixture.write("README.md", &carrying(release));
         fixture.write("docs/adr/draft-x.md", "");
@@ -2279,7 +2277,7 @@ fn passes(output: &Output, case: &str) {
 /// Verifies: API-hook-fixups-v0-14-2
 #[test]
 fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
-    let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.15.0")), Some(FIXUPS_ON));
+    let fixture = fixup_tree("hooks-fixups", Some(&carrying("v0.16.0")), Some(FIXUPS_ON));
     empty(&fixture, "work");
     empty(&fixture, "fixup! work");
     let (_, one) = hashes(&fixture, "HEAD");
@@ -2329,7 +2327,7 @@ fn a_branch_bound_for_main_that_carries_fixups_is_refused_once_for_each() {
 fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
     let fixture = fixup_tree(
         "hooks-fixups-record",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     fixture.commit("fixup! work");
@@ -2362,7 +2360,7 @@ fn a_fixup_is_refused_on_a_clean_tree_the_record_holds() {
 fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
     let fixture = fixup_tree(
         "hooks-fixups-shim",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     fixture.git(&[
@@ -2406,7 +2404,7 @@ fn the_shim_refuses_the_push_of_a_fixup_bound_for_main() {
 fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
     let fixture = fixup_tree(
         "hooks-fixups-fork",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "fixup! work");
@@ -2428,7 +2426,7 @@ fn origin_main_bounds_the_commits_of_a_push_to_any_remote() {
 fn a_push_from_a_bare_repository_judges_no_fixup() {
     let fixture = fixup_tree(
         "hooks-fixups-bare",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     fixture.commit("with the README and nuc.toml");
@@ -2455,7 +2453,7 @@ fn a_push_from_a_bare_repository_judges_no_fixup() {
 fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
     let fixture = fixup_tree(
         "hooks-fixups-pass",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "work");
@@ -2504,7 +2502,7 @@ fn a_ticket_or_feat_branch_a_deletion_and_what_is_no_fixup_pass() {
 fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_count() {
     let fixture = fixup_tree(
         "hooks-fixups-bounds",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     fixture.git(&["switch", "-q", "main"]);
@@ -2543,16 +2541,16 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
     hints(&output, "git rebase -i --autosquash --root");
 }
 
-/// No release the floor keeps decides whether the rule refuses: a tree of v0.15.0 and one of
-/// v0.16.0 refuse alike, and so do a tree of `unreleased`, one whose README names no release, and
+/// No release the floor keeps decides whether the rule refuses: a tree of v0.16.0 and one of
+/// v0.17.0 refuse alike, and so do a tree of `unreleased`, one whose README names no release, and
 /// one without a README, since no `hook/` rule reads it.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-15-0, API-toml-rules-and-hooks
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn the_rule_refuses_on_every_release_and_without_a_release_line() {
     let readmes = [
-        ("v0.15.0", Some(carrying("v0.15.0"))),
         ("v0.16.0", Some(carrying("v0.16.0"))),
+        ("v0.17.0", Some(carrying("v0.17.0"))),
         ("unreleased", Some(carrying("unreleased"))),
         ("no line", Some("# X\n".to_owned())),
         (
@@ -2583,16 +2581,16 @@ fn refuses_the_fixup(fixture: &Fixture) {
 
 /// A README whose link leads outside the repository, one the hook may not read, and one with a
 /// NUL byte are not decided by `nuc hook pre-push`: the rule reads no README, but the floor reads
-/// it before any rule decides, and a README it cannot read may name a release before v0.15.0, so
-/// the hook fails closed (API-releases-from-v0-15-0 §1, Q-1, Q-12).
+/// it before any rule decides, and a README it cannot read may name a release before v0.16.0, so
+/// the hook fails closed (API-releases-from-v0-16-0 §1, Q-1, Q-12).
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-15-0, Q-12
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-16-0, Q-12
 #[cfg(unix)]
 #[test]
 fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
     let fixture = fixup_tree("hooks-fixups-readme-outside", None, Some(FIXUPS_ON));
     let outside = fixture.beside("outside");
-    std::fs::write(&outside, carrying("v0.15.0")).expect("the outside file");
+    std::fs::write(&outside, carrying("v0.16.0")).expect("the outside file");
     std::os::unix::fs::symlink(&outside, fixture.root().join("README.md")).expect("a link");
     empty(&fixture, "fixup! work");
     let output = push_head(&fixture, "refs/heads/fix/x");
@@ -2606,7 +2604,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
     use std::os::unix::fs::PermissionsExt;
     let fixture = fixup_tree(
         "hooks-fixups-readme-unreadable",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     let readme = fixture.root().join("README.md");
@@ -2631,7 +2629,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
 
     let fixture = fixup_tree(
         "hooks-fixups-readme-nul",
-        Some("# X\n\0\n- **Template release:** v0.15.0\n"),
+        Some("# X\n\0\n- **Template release:** v0.16.0\n"),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "fixup! work");
@@ -2642,7 +2640,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
 /// The rule ships off: a `nuc.toml` that does not list it, and a tree without one, refuse nothing
 /// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-15-0, API-toml-rules-and-hooks
+/// Verifies: API-hook-fixups-v0-14-2, API-releases-from-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     for (case, toml) in [
@@ -2654,7 +2652,7 @@ fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     ] {
         let fixture = fixup_tree(
             &format!("hooks-fixups-{case}"),
-            Some(&carrying("v0.15.0")),
+            Some(&carrying("v0.16.0")),
             toml,
         );
         empty(&fixture, "fixup! work");
@@ -2676,7 +2674,7 @@ fn the_rule_refuses_only_where_nuc_toml_lists_it() {
 fn a_first_paragraph_of_fixup_and_rework_on_two_lines_is_a_fixup() {
     let fixture = fixup_tree(
         "hooks-fixups-paragraph",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     empty(&fixture, "fixup!\nrework");
@@ -2716,7 +2714,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
     let missing = "1".repeat(40);
     let fixture = fixup_tree(
         "hooks-fixups-missing",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     not_decided(
@@ -2762,7 +2760,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
     );
     let fixture = fixup_tree(
         "hooks-fixups-missing-ticket",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     passes(
@@ -2771,7 +2769,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
     );
     let fixture = fixup_tree(
         "hooks-fixups-missing-main",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some("minimum = \"0.0.0\"\nrules = [\"hook/push-to-main\", \"hook/push-fixups\"]\n"),
     );
     let (head, _) = hashes(&fixture, "HEAD");
@@ -2797,7 +2795,7 @@ fn a_judged_ref_whose_commits_git_cannot_list_is_not_decided() {
 fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
     let fixture = fixup_tree(
         "hooks-fixups-bytes",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     let tree = stdout(&fixture.git(&["rev-parse", "HEAD^{tree}"]))
@@ -2829,7 +2827,7 @@ fn a_fixup_whose_subject_is_no_utf8_is_refused_all_the_same() {
 fn the_subjects_are_read_as_utf8_whatever_encoding_the_repository_asks_for() {
     let fixture = fixup_tree(
         "hooks-fixups-encoding",
-        Some(&carrying("v0.15.0")),
+        Some(&carrying("v0.16.0")),
         Some(FIXUPS_ON),
     );
     fixture.git(&["config", "i18n.logOutputEncoding", "UTF-16"]);
@@ -2869,7 +2867,7 @@ fn the_template_s_cases_of_a_pull_request_into_main_agree_as_pushes() {
         run += 1;
         let fixture = Fixture::new(&format!("hooks-fixups-case-{run}"));
         fixture
-            .write("README.md", &carrying("v0.15.0"))
+            .write("README.md", &carrying("v0.16.0"))
             .write("nuc.toml", FIXUPS_ON);
         empty(&fixture, "start");
         support::replay_history(&fixture, name, history);
@@ -3277,28 +3275,28 @@ fn nuc_hook_runs_no_script_of_the_repository_for_any_shim() {
 }
 
 /// Every hook refuses a tree below the floor where it decides, fail closed: a tree whose README
-/// names v0.14.5, and a tree with the runner whose README names v0.15.0 or `unreleased`, each with
-/// the message that names nuc 0.14.0 and ends in the key `[hook/run:floor]`, exit 2, which every
+/// names v0.15.5, and a tree with the runner whose README names v0.16.0 or `unreleased`, each with
+/// the message that names nuc 0.15.0 and ends in the key `[hook/run:floor]`, exit 2, which every
 /// shim refuses; `reference-transaction` on a move of `main`, the one update it decides. The floor
-/// is asked before `nuc.toml`, which a tree of v0.14.5 may hold in a form this nuc cannot read. A
-/// tree of v0.15.0 without the runner is kept.
-/// Verifies: API-releases-from-v0-15-0
+/// is asked before `nuc.toml`, which a tree of v0.15.5 may hold in a form this nuc cannot read. A
+/// tree of v0.16.0 without the runner is kept.
+/// Verifies: API-releases-from-v0-16-0
 #[test]
 fn every_hook_refuses_a_tree_below_the_floor() {
-    let advice = "nuc 0.14.0 takes the tree up to v0.15.0, the earliest release this nuc decides \
+    let advice = "nuc 0.15.0 takes the tree up to v0.16.0, the earliest release this nuc decides \
                   — not decided";
-    let before = format!("README.md: template release v0.14.5 is before v0.15.0; {advice}");
+    let before = format!("README.md: template release v0.15.5 is before v0.16.0; {advice}");
     let runner = format!(
-        "scripts/check-all.sh: the tree has the runner, which no release from v0.15.0 on ships; \
+        "scripts/check-all.sh: the tree has the runner, which no release from v0.16.0 on ships; \
          {advice}"
     );
     for hook in every_shim() {
         for (case, release, has_runner, refusal) in [
-            ("before", "v0.14.5", false, Some(&before)),
-            ("runner", "v0.15.0", true, Some(&runner)),
+            ("before", "v0.15.5", false, Some(&before)),
+            ("runner", "v0.16.0", true, Some(&runner)),
             ("runner-unreleased", "unreleased", true, Some(&runner)),
-            ("before-newer", "v0.14.5", false, Some(&before)),
-            ("kept", "v0.15.0", false, None),
+            ("before-newer", "v0.15.5", false, Some(&before)),
+            ("kept", "v0.16.0", false, None),
         ] {
             let fixture = shimmed_only(&format!("hooks-floor-{hook}-{case}"), &hook);
             fixture.write("README.md", &carrying(release));
@@ -3474,7 +3472,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
 /// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
 /// shims that run no check never.
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-one-adr
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
     let docs = "gate|--only|Documentation consistency|--verbose|";
@@ -3521,7 +3519,7 @@ fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
 /// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
 /// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
 /// `nuc` before, as `every_shim_stops_with_a_nuc_too_old` shows.
-/// Verifies: API-shims-cite-adr-in-force, G-5, Q-1
+/// Verifies: API-shims-cite-one-adr, G-5, Q-1
 #[test]
 fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
     for (hook, answer, key) in [
@@ -3597,17 +3595,17 @@ fn through_the_shims(fixture: &Fixture) -> [Output; 3] {
 }
 
 /// On a tree with a `nuc.toml` that turns the rules on, a commit, a merge, and a push run their
-/// checks. Where the README names v0.15.0, a release after it, or `unreleased`, `nuc gate` runs
-/// the list `nuc` carries for v0.15.0. Where it names no release, or there is none, `nuc gate` has
+/// checks. Where the README names v0.16.0, a release after it, or `unreleased`, `nuc gate` runs
+/// the list `nuc` carries for v0.16.0. Where it names no release, or there is none, `nuc gate` has
 /// no list, so the shims refuse red. Where `nuc.toml` is missing, and where it turns the rules
 /// off, each passes.
-/// Verifies: API-shims-cite-adr-in-force, G-2, Q-1
+/// Verifies: API-shims-cite-one-adr, G-2, Q-1
 #[test]
 fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
     let newest = format!("v{}", nuc::placement::newest());
     let named = |release: &str| Some(carrying(release));
     for (case, readme) in [
-        ("floor", named("v0.15.0")),
+        ("floor", named("v0.16.0")),
         ("listed", named(&newest)),
         ("newer", named("v99.0.0")),
         ("unreleased", named("unreleased")),
@@ -3664,7 +3662,7 @@ fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
 
 /// The commit that concludes a conflicted merge answers 3 on a tree with a `nuc.toml`, and a
 /// commit on `main` is refused at its ref before any check.
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-one-adr
 #[test]
 fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
     let fixture = shimmed("hooks-runnerless-concluded");
@@ -3683,8 +3681,8 @@ fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
 
 /// A README no hook can read, one with a NUL byte, is not decided by `pre-commit` and `pre-push`
 /// whatever rules `nuc.toml` turns on: the floor reads it before any rule decides, and it may name
-/// a release before v0.15.0 (API-releases-from-v0-15-0 §1, Q-1).
-/// Verifies: API-shims-cite-adr-in-force, API-releases-from-v0-15-0, Q-1
+/// a release before v0.16.0 (API-releases-from-v0-16-0 §1, Q-1).
+/// Verifies: API-shims-cite-one-adr, API-releases-from-v0-16-0, Q-1
 #[test]
 fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
     let unreadable = "a\0b\n";
@@ -3708,11 +3706,11 @@ fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
     }
 }
 
-/// A tree the record holds passes a push, whatever release from v0.15.0 on the README names.
-/// Verifies: API-shims-cite-adr-in-force
+/// A tree the record holds passes a push, whatever release from v0.16.0 on the README names.
+/// Verifies: API-shims-cite-one-adr
 #[test]
 fn a_recorded_tree_is_pushed_without_its_checks() {
-    for readme in [carrying("v0.15.0"), carrying("v99.0.0")] {
+    for readme in [carrying("v0.16.0"), carrying("v99.0.0")] {
         let fixture = runnerless("hooks-runnerless-recorded", Some(&readme), Some(CHECKS_ON));
         std::fs::write(
             fixture.root().join(".git/checks-green-trees"),
@@ -3725,13 +3723,13 @@ fn a_recorded_tree_is_pushed_without_its_checks() {
     }
 }
 
-/// With no bash on the `PATH`, on a tree of v0.15.0 held to the list `nuc` carries, whose
+/// With no bash on the `PATH`, on a tree of v0.16.0 held to the list `nuc` carries, whose
 /// documentation check runs in-process, the shims pass a commit and a push on a green tree and
 /// refuse each on a red one, with the check's findings and the key of the hook rule: the commit
 /// runs the check through `--only`, the push runs the list, which holds no self-test. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a check run as bash would fail.
-/// Verifies: API-shims-cite-adr-in-force, API-gate-runs-runner-lists, G-11, Q-4
+/// Verifies: API-shims-cite-one-adr, API-gate-runs-the-carried-list, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3812,7 +3810,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
 /// A stand-in `nuc hook` answers 3, so that the shim runs the check `nuc.toml` declares, which a
 /// commit that concludes no merge, the only one that can be partial, does not run.
-/// Verifies: API-shims-cite-adr-in-force, SEC-gate-runs-checks-on-files
+/// Verifies: API-shims-cite-one-adr, SEC-gate-runs-checks-on-files
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

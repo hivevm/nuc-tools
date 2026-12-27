@@ -1,0 +1,43 @@
+# Ticket: nuc merges the ADR index as a git merge driver
+
+## What to build
+
+The port the template asks of `nuc` for v0.18.0 (#240, the maintainer's answers of 2026-12-27):
+`nuc` is the git merge driver of `docs/adr/README.md`, in place of the shim
+`.githooks/merge-adr-index`, which v0.18.0 deletes. The git configuration names `nuc` directly.
+Without `nuc` on the PATH, git reports a conflict on the index and leaves our side in the file;
+there is no shell fallback. It is optional: 0.16.0 may release without it, and it then moves to
+0.17.0.
+
+The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
+accepted text needs, and builds only after the human's acceptance and against that text. The same
+ticket adds the test the answer on #240 promised: on a tree without `.sh` files, `shell/mode`
+reports nothing.
+
+## Acceptance criteria
+
+- [ ] Given two branches that each add a row to the index, when git merges them with `nuc` as the
+      driver, then the merged index holds both rows in the order of the record, as the shim's
+      merge does.
+- [ ] Given a merge of the index that the driver cannot decide, when it runs, then it exits non-zero
+      and git reports the conflict.
+- [ ] Given a tree without `.sh` files, when `nuc check` runs, then `shell/mode` reports nothing.
+
+## Read first
+
+- Touches: `src/cli.rs`, a module of its own under `src/`, `tests/contract.rs`,
+  `src/rules/shell_mode.rs`
+- `.githooks/merge-adr-index` at template v0.17.0, and how CONTRIBUTING.md enables it
+- The template's ADR of the ports, as the template accepts it
+- The seam: a contract test that runs `git merge` on a fixture repository
+
+## Blocked by
+
+- docs/plan/nuc-0-16-0/14-nuc-remaps-adr-citations.md
+
+## Mode
+
+with the human: it starts only once the template's maintainer accepts the ADR of the ports, linked
+on #240. The ADR of this repository is the human's to accept, and the session stops after the
+proposal until the human says "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop
+two red runs of the gate on one cause.

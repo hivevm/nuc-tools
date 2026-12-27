@@ -72,7 +72,7 @@ expect() {
 
 # expect_refused <name> [args...] — run the check with the arguments; it must stop with exit 2 and
 # name the argument it does not read: a root given as a first argument is refused, not read as
-# the root (NUC-checks-are-bash §9).
+# the root (NUC-checks-run-by-nuc §6).
 expect_refused() {
   local name="$1" out rc
   shift
@@ -96,12 +96,12 @@ echo '        run: cargo run --locked -- check' >> "$d/.github/workflows/checks.
 expect fail "'cargo run' in a job" "$d" "checks.yml:8: 'cargo run'"
 
 d="$(gates second-workflow)"
-printf 'jobs:\n  parity:\n    steps:\n      - run: cargo run --locked -- check\n' > "$d/.github/workflows/parity-and-platforms.yml"
+printf 'jobs:\n  portability:\n    steps:\n      - run: cargo run --locked -- check\n' > "$d/.github/workflows/parity-and-platforms.yml"
 expect fail "'cargo run' in a job of the second workflow" "$d" "parity-and-platforms.yml:4: 'cargo run'"
 # shellcheck disable=SC2016 # the variables are the workflow's
-printf 'jobs:\n  parity:\n    steps:\n      - run: nuc gate --ci "$A" "$B" "$C"\n' > "$d/.github/workflows/parity-and-platforms.yml"
+printf 'jobs:\n  portability:\n    steps:\n      - run: nuc gate --ci "$A" "$B" "$C"\n' > "$d/.github/workflows/parity-and-platforms.yml"
 expect fail "a job of the second workflow that runs the gate without installing nuc" "$d" \
-  "parity-and-platforms.yml:4: the job 'parity' runs nuc gate without installing"
+  "parity-and-platforms.yml:4: the job 'portability' runs nuc gate without installing"
 
 d="$(gates cargo-toolchain-run)"
 echo 'cargo +stable -q run -- check' >> "$d/scripts/check-x.sh"
@@ -172,10 +172,10 @@ echo '"$CARGO_TARGET_DIR/debug/nuc" check' >> "$d/scripts/check-x.sh"
 expect fail "a binary under another target directory" "$d" "a path under a target directory"
 
 d="$(gates build-tests-not-read)"
-printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n' > "$d/scripts/check-build.sh"
 # shellcheck disable=SC2016 # the variable is the gate's
-printf '#!/usr/bin/env bash\n"$ROOT/target/debug/nuc" check\n' > "$d/scripts/check-parity.sh"
-expect pass "the two tests of the build run the build" "$d"
+printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n"$ROOT/target/debug/nuc" check\n' \
+  > "$d/scripts/check-build.sh"
+expect pass "the test of the build runs the build" "$d"
 
 # The hooks on a released nuc (SEC-gates-run-a-released-nuc §2, §3).
 zero="$(printf '0%.0s' {1..40})"

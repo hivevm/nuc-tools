@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# Sensor: unrun lines (OPS-unrun-lines-as-declared-check).
+# Sensor: unrun lines (OPS-unrun-lines-declared-in-toml).
 #
 # Names each line a change adds under src/ that no test runs: the lines the diff adds there that
 # the lcov report of cargo-llvm-cov counts as run zero times. It runs the test suite instrumented,
 # in cargo-llvm-cov's own target directory, and reports and never fails on what it names: a line a
-# test runs and asserts nothing on counts as run, and a line only the parity harness reaches reads
-# as unrun. The session that wrote the change judges each line before its review.
+# test runs and asserts nothing on counts as run. The session that wrote the change judges each
+# line before its review.
 #
 # The change is the diff from a base to the working tree, which is what the instrumented run
 # measured. Without a base, the merge base of HEAD with origin/main (else main) is used; CI passes
@@ -107,7 +107,7 @@ short_base="$(git rev-parse --short "$base")"
 
 if [[ -z "$lcov" ]]; then
   if ! cargo llvm-cov --version >/dev/null 2>&1; then
-    echo "$name: cargo-llvm-cov is not installed, so no line is decided — on Linux, install it with .devcontainer/install-cargo-llvm-cov.sh <dir>; elsewhere, by cargo-llvm-cov's own instructions, with 'rustup component add llvm-tools-preview' (OPS-unrun-lines-as-declared-check)." >&2
+    echo "$name: cargo-llvm-cov is not installed, so no line is decided — on Linux, install it with .devcontainer/install-cargo-llvm-cov.sh <dir>; elsewhere, by cargo-llvm-cov's own instructions, with 'rustup component add llvm-tools-preview' (OPS-unrun-lines-declared-in-toml)." >&2
     exit 2
   fi
   # A change that adds no line under src/ leaves the report nothing to decide, so the suite does
@@ -115,7 +115,7 @@ if [[ -z "$lcov" ]]; then
   # where no run shows it missing, so that the absence of either never passes.
   if [[ ! -s "$tmp/added" ]]; then
     if ! grep -q '^llvm-tools' <<<"$(cd "$ROOT" && rustup component list --installed 2>/dev/null)"; then
-      echo "$name: rustup lists no llvm-tools for the pinned toolchain, so no line is decided — run 'rustup component add llvm-tools-preview' (OPS-unrun-lines-as-declared-check)." >&2
+      echo "$name: rustup lists no llvm-tools for the pinned toolchain, so no line is decided — run 'rustup component add llvm-tools-preview' (OPS-unrun-lines-declared-in-toml)." >&2
       exit 2
     fi
     echo "$name ($short_base..working tree): the change adds no line under src/, so no suite runs."

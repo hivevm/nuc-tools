@@ -42,7 +42,9 @@ calls it lists, and the checks behave the same on Linux, macOS, and Windows with
 
 Port the bash scripts one by one, each proved by a parity harness against the bash of the
 matching template release, on the template and on derived repositories. The bash scripts stayed
-in the template up to v0.15.0, which ships the list `nuc` carries in their place. A script `nuc`
+in the template up to v0.15.0, which ships the list `nuc` carries in their place. From v0.16.0 on
+no release ships bash: the harness is retired, and the copies of the fixture tables of the last
+runner of v0.15.0 are the record of the bash. A script `nuc`
 does not port leaves with them, the shell lint among them; a project that wants one keeps its copy
 or declares the check in `nuc.toml`. The hooks switch check by check, through `nuc gate`, as each
 reaches parity.
@@ -56,16 +58,16 @@ that test exists the criterion is pending work, and the traceability check lists
 Only a normalization renumbers them
 ([NUC-decisions-cite-tests §1](adr/NUC-decisions-cite-tests.md)).
 
-1. **G-1** — When a derived project runs `nuc check`, it reports the same findings as the bash
-   checks of the template release the project carries report on the same tree, from v0.14.2 on,
-   or refuses a tree the bash would read otherwise than by its bytes, or a tree of an earlier
-   release (Q-1); a release that ships no bash is held as Q-2 says.
+1. **G-1** — When a derived project runs `nuc check` on a tree of template release v0.16.0 or
+   later, it reports the findings the bash checks of the last runner of v0.15.0 report on the same
+   tree, as Q-2 holds them, or refuses a tree the bash would read otherwise than by its bytes, or a
+   tree of an earlier release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
-   which refuses or passes exactly as the bash hook of that release does, and as that of v0.14.2
-   on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
-   `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and without a runner, a hook
-   runs its check through `nuc gate`, unless the README names a release that `nuc` knows to ship a
-   runner.
+   which refuses or passes exactly as the bash hook of the last runner of v0.15.0 does, and
+   refuses a tree of an earlier release than v0.16.0; a `hook/` rule that ports no bash hook
+   refuses only where `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and
+   without a runner, a hook runs its check through `nuc gate`, unless the README names a release
+   that `nuc` knows to ship a runner.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -85,10 +87,10 @@ Only a normalization renumbers them
    sessions on that branch read and wrote, each request counted toward the branch its message
    names, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
-   git, it prints the report the bash sensor of the release the project carries prints on the
-   same tree, byte for byte, from v0.14.2 on, or stops with exit 2 where it cannot decide or the
-   release is earlier, configuration of the caller's environment that names no command aside; a
-   release that ships no bash is held as Q-2 says.
+   git, on a tree of template release v0.16.0 or later, it prints the report its contract test
+   expects, which the bash sensor of the last runner of v0.15.0 printed on a twin of that tree, or
+   stops with exit 2 where it cannot decide or the release is earlier, configuration of the
+   caller's environment that names no command aside.
 10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
     `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
     tree, the remote's refs, and the standard output as the template's script of the release the
@@ -112,15 +114,12 @@ from the threats below.
 - **Q-1** — Integrity of the gates: a check or hook never passes when it could not decide, but for
   a hook without `nuc`, which G-5 decides. For each class of failure — git missing or failing, an
   unreadable or malformed input, an unknown rule, an internal error or panic — a fixture shows a
-  non-zero exit and a message naming the cause; on every tree of the parity corpus and every
-  variant, `nuc` exits 0 only where the bash reports no finding of a ported rule.
-- **Q-2** — Parity with the bash checks during the migration: the parity harness reports zero
-  differences in findings and exit status between `nuc` and the bash scripts of the template
-  release each repository carries, on the template and on every repository of the corpus, for
-  every ported check, hook, and script, except an exit of a sensor that an accepted ADR lists with
-  its cause, and a self-test `nuc gate` leaves to CI, which agrees where the runner's run of it
-  passes. A release that ships no bash is held to the last release that did, but where an
-  accepted ADR of this repository changes a check.
+  non-zero exit and a message naming the cause; on every case of the copied fixture tables, `nuc`
+  exits 0 only where the bash reported no finding of a ported rule.
+- **Q-2** — Agreement with the record of the bash: on every case of the copied fixture tables of
+  the last runner of v0.15.0, each pinned by its blob, `nuc` reports the keys, subjects, and exit
+  the case expects. A case that does not agree is listed with its cause: pending on a ticket, not
+  ported, or decided by an accepted ADR of this repository that changes the check.
 - **Q-3** — Supply chain: every release artifact carries a SHA-256 checksum and a
   build-provenance attestation that `gh attestation verify` accepts; a rebuild of the tag in CI
   yields the published checksum for each target; `cargo deny check` and `cargo audit` pass on
@@ -133,10 +132,10 @@ from the threats below.
 - **Q-5** — Hook latency: `nuc hook reference-transaction` adds at most 2 ms median per call over
   a no-op hook on Linux x64, measured over 1,000 updates of a branch other than `main`; an update
   of `main` is measured and reported beside it.
-- **Q-6** — Compatibility: a tool update never turns a green project red. Every repository of the
-  corpus that passes with the last release of `nuc` passes with the new one under an unchanged
-  `nuc.toml` and template release; a new check ships off, and only a template release turns it
-  on.
+- **Q-6** — Compatibility: a tool update never turns a green project red. Every case of the copied
+  fixture tables and every contract fixture that passes with the last release of `nuc` passes with
+  the new one under an unchanged `nuc.toml` and template release, but where an accepted ADR of this
+  repository names the change; a new check ships off, and only a template release turns it on.
 - **Q-7** — No execution of repository content: fixtures carrying content that would run if
   interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks of
   the remote that `nuc branch claim` pushes to, which run as they run for the script's push
@@ -258,14 +257,12 @@ What is believed true today and would invalidate the decisions above if it turne
 expected scale, the shape of the data, who operates the result, which dependency stays
 maintained.
 
-- The bash scripts of each template release stay runnable as the parity oracle, on Linux with
-  bash 4.4 or later and the GNU tools, for as long as parity is measured.
-- The repositories of the parity corpus stay readable to the harness, each on template release
-  v0.14.2 or later, and the template at v0.11.1 for the hook scenarios alone.
-- Projects run the checks, sensors, and hooks of `nuc` from template release v0.14.2 on. A
-  project on an earlier release takes up v0.14.2 with `nuc` 0.8 first, or pins `nuc` 0.8 until
-  it does; `nuc upgrade` takes up a project from v0.14.2 on. `nuc check`, `nuc sense`, and
-  `nuc branch` decide a tree of v0.14.2 or later and refuse an earlier one (Q-1).
+- The fixture tables of the last runner of v0.15.0 record what the bash decided, and no later
+  release changes them: the template ships no bash from v0.16.0 on.
+- Projects run the checks, sensors, and hooks of `nuc` from template release v0.16.0 on. A
+  project on an earlier release takes up v0.16.0 with `nuc` 0.15.0 first, or pins `nuc` 0.15.0
+  until it does; `nuc upgrade` takes up a project from v0.16.0 on. `nuc check`, `nuc sense`, and
+  `nuc branch` decide a tree of v0.16.0 or later and refuse an earlier one (Q-1).
 - A git CLI is present wherever `nuc` runs, and its output is stable across the versions in use;
   a git before 2.45.0 does not decide a partial clone (SEC-git-transport-on-users-route).
 - `nuc` reads the template release a project carries from the `Template release` line of its

@@ -44,7 +44,7 @@ fn check(inputs: &Inputs) -> Outcome {
     };
     let at = crate::budget::LIST;
     // A project counts only the base, the template's in every project
-    // (API-rules-read-list-without-scripts).
+    // (API-rules-read-the-carried-list).
     let base_only = !inputs.setup_file;
     let no_items = no_items(budget);
     let mut findings = Vec::new();
@@ -212,7 +212,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
     /// skipped and a line of the base still counts; in the template each counts.
-    /// Verifies: API-rules-read-list-without-scripts
+    /// Verifies: API-rules-read-the-carried-list
     #[test]
     fn a_project_held_to_the_list_counts_only_the_base() {
         let items = [("AGENTS.md", "a"), (".agents/skills/a/", "w w w")];
@@ -229,7 +229,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`, and the findings
     /// name it.
-    /// Verifies: API-rules-read-list-without-scripts
+    /// Verifies: API-rules-read-the-carried-list
     #[test]
     fn a_moved_list_is_named_by_its_path() {
         let inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
@@ -244,7 +244,7 @@ mod tests {
     /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
     /// setup removes it: a skill of the template it changed counts in full, on a tree held to the
     /// list too. A pin.
-    /// Verifies: API-rules-read-list-without-scripts
+    /// Verifies: API-rules-read-the-carried-list
     #[test]
     fn a_project_in_its_setup_counts_every_line() {
         let items = [

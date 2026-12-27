@@ -9,7 +9,7 @@
 //! system's configuration sets, and whatever line endings the parent's global configuration asks
 //! for, which reaches no fixture. Built without coverage, the cleared environment passes `PATH` and
 //! `SystemRoot` from the parent and nothing else, `LLVM_PROFILE_FILE` included.
-//! Verifies: OPS-unrun-lines-as-declared-check
+//! Verifies: OPS-unrun-lines-declared-in-toml
 
 mod support;
 

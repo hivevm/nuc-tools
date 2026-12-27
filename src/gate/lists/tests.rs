@@ -1,5 +1,5 @@
-//! The unit tests of the lists `nuc` carries: the list of v0.15.0, held to the last runner, the
-//! template's at the commit the parity corpus pins, and the decisions of a run on it.
+//! The unit tests of the lists `nuc` carries: the list of v0.16.0, held to the last runner of
+//! v0.15.0, the template's at the commit its copies are of, and the decisions of a run on it.
 
 use super::*;
 use crate::gate::{self, PORTED};
@@ -8,8 +8,8 @@ use crate::host::{file_name, is_self_test};
 use crate::rules::{self, comments_width};
 use crate::sense;
 
-/// The last runner, the template's `scripts/check-all.sh` at the commit the parity corpus pins for
-/// v0.15.0, which the list of that release is cut from (TEST-parity-runs-as-declared-check).
+/// The last runner, the template's `scripts/check-all.sh` at the commit of the copies of v0.15.0,
+/// which the list of v0.16.0 is cut from (TEST-copied-tables-record-the-bash).
 const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at
@@ -20,7 +20,7 @@ const LAST_HOSTS: [&str; 2] = [
 ];
 
 /// The release of the list the tests read, the one `nuc` carries.
-const RELEASE: Version = Version(0, 15, 0);
+const RELEASE: Version = Version(0, 16, 0);
 
 /// The release of the lists the tests of the decisions build, later than any `nuc` knows.
 const LATER: Version = Version(97, 1, 0);
@@ -38,10 +38,10 @@ const SILENT: [&str; 3] = [
     "docs/no-draft-on-main",
 ];
 
-/// The entries of the list of v0.15.0.
+/// The entries of the list of v0.16.0.
 fn entries() -> Vec<Entry> {
     let list = LISTS.iter().find(|list| list.release == RELEASE);
-    list.expect("nuc carries the list of v0.15.0")
+    list.expect("nuc carries the list of v0.16.0")
         .entries
         .to_vec()
 }
@@ -125,8 +125,8 @@ fn ported(script: &str) -> Option<Port> {
 /// `checks/declared`, which runs beside the list; the `hook/` rules are none of `rules::ALL`. Each
 /// label but those of `shell/mode` and `comments/width` is the last runner's, in its order, with
 /// the port of its script and the words of its line, and each check of the runner the list lacks is
-/// one of [`LEFT_OUT`] or a self-test.
-/// Verifies: API-gate-runs-runner-lists
+/// one of [`LEFT_OUT`] or a self-test. It carries no marker until ticket 04 of nuc-0-16-0 renames
+/// the entries of the GitHub adapter, which clause 7 of API-gate-runs-the-carried-list labels.
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -186,7 +186,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets
 /// a range; with one, each sensor gets the words of its line after its own arguments, and the
 /// fixups check all three, which it judges into `main` alone. `nuc sense` takes each.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
     let on = every_rule(&entries());
@@ -260,7 +260,7 @@ fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
 /// An entry runs the rules `nuc.toml` turns on and names the others; with none on it is skipped,
 /// for that. Where `nuc.toml` cannot be read, every entry of rules runs whole, so that it fails on
 /// the file.
-/// Verifies: API-gate-runs-runner-lists, Q-1
+/// Verifies: API-gate-runs-the-carried-list, Q-1
 #[test]
 fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     let mut on = every_rule(&entries());
@@ -334,8 +334,8 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
-/// Verifies: API-gate-runs-runner-lists, API-rules-read-list-without-scripts, Q-1
-/// Verifies: API-releases-from-v0-15-0
+/// Verifies: API-gate-runs-the-carried-list, API-rules-read-the-carried-list, Q-1
+/// Verifies: API-releases-from-v0-16-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
@@ -375,15 +375,15 @@ fn the_release_decides_which_list_a_run_takes() {
         );
         assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
-    // The binary carries the list of v0.15.0: a tree of that release, of v0.16.0, one past both,
+    // The binary carries the list of v0.16.0: a tree of that release, of v0.17.0, one past both,
     // and `unreleased` take it.
     let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
-    let carried = carried.expect("the list of v0.15.0");
+    let carried = carried.expect("the list of v0.16.0");
     let patch = Version(RELEASE.0, RELEASE.1, RELEASE.2 + 1);
     for placed in [
         Placed::At(RELEASE),
         Placed::At(patch),
-        Placed::At(Version(0, 16, 0)),
+        Placed::At(Version(0, 17, 0)),
         Placed::At(after(RELEASE)),
         Placed::Unreleased,
     ] {
@@ -395,7 +395,7 @@ fn the_release_decides_which_list_a_run_takes() {
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     let entries = entries();
@@ -416,7 +416,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 
 /// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
 /// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
-/// Verifies: API-shims-cite-adr-in-force, Q-1
+/// Verifies: API-shims-cite-one-adr, Q-1
 #[test]
 fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;
@@ -458,7 +458,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-from-v0-15-0
+/// Verifies: API-upgrade-from-v0-16-0
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {
@@ -466,12 +466,12 @@ fn each_list_names_the_first_nuc_that_carries_it() {
         assert!(since <= crate::config::Version(0, 14, 0), "{since}");
     }
     assert_eq!(
-        carried_since(crate::config::Version(0, 15, 0)),
+        carried_since(crate::config::Version(0, 16, 0)),
         Some(crate::config::Version(0, 12, 0))
     );
     assert_eq!(
-        carried_since(crate::config::Version(0, 15, 3)),
+        carried_since(crate::config::Version(0, 16, 3)),
         Some(crate::config::Version(0, 12, 0))
     );
-    assert_eq!(carried_since(crate::config::Version(0, 14, 5)), None);
+    assert_eq!(carried_since(crate::config::Version(0, 15, 5)), None);
 }

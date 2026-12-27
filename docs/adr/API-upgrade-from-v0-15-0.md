@@ -1,6 +1,6 @@
 # API-upgrade-from-v0-15-0: `nuc upgrade <tag>` takes up a template release from v0.15.0 on, replaces the base, takes up each other file the project left as its release had it but the template's own plan and backlog, moves the release line, writes only the working tree, lists every other change as a finding, and judges a `nuc.toml` only where there is one
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-upgrade-from-v0-16-0
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, its `upgrade/` rules and keys, and its refusals, and the paths of the template's own plan and backlog it leaves out

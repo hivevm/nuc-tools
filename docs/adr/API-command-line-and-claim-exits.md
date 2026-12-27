@@ -1,16 +1,18 @@
-# API-command-line-and-claim-exits: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, each a label, a vector, and the optional keys `files`, `sensor`, and `alone`, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n> + <n> cached`, `nuc sense` a sensor's report, `nuc branch` its script's lines after it decides the tree's release, `nuc explain` the reason of a rule or a sensor, and exits 0, 1, or 2, `nuc hook` also 3 or 4, and a lost claim of `nuc branch claim` 3
+# API-command-line-and-claim-exits: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, each a label, a vector, and the optional keys `files`, `sensor`, and `alone`, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n> + <n> cached`, `nuc sense` a sensor's report, `nuc branch` its script's lines after it decides the tree's release, `nuc explain` the reason of a rule or a sensor, and exits 0, 1, or 2, `nuc hook` also 3 or 4, and a lost claim of `nuc branch claim` 3, and `nuc branch` ports the template's git workflow scripts and runs no hook of the repository
 
 - **Status:** 🟡 proposed
-- **Date:** 2026-12-26
+- **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
-- **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, the exit codes, the names `nuc explain` takes and what it prints for a sensor, and how `nuc gate` orders and shows a declared check by its keys
-- **Supersedes:** [API-command-line-and-check-keys](API-command-line-and-check-keys.md)
+- **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, the exit codes, the names `nuc explain` takes and what it prints for a sensor, and how `nuc gate` orders and shows a declared check by its keys, the subcommands `ready`, `drop`, and `claim` of `nuc branch`, their source in the shell and in the core, and the git calls through which they fetch, rebase, switch, merge, create, delete, or push a branch
+- **Supersedes:** [API-command-line-and-check-keys](API-command-line-and-check-keys.md), [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md)
 
 ## Context
 
 This ADR carries the decision of API-command-line-and-check-keys over word for word, with four
 changes, found by the template while it replaced `claim.sh` by `nuc branch claim`
-(nuc-tools#236, points 7 to 9, and hivevm/nuc#184):
+(nuc-tools#236, points 7 to 9, and hivevm/nuc#184). It also carries the decision of
+API-branch-commands-keep-remote-hooks over word for word, as clause 11, with the one change the
+last item names:
 
 - **The lost claim.** `nuc branch claim` exits 2 both where another session was first and on a
   refusal of its own: no committer, a signer the repository names, a missing `nuc.toml`, a usage
@@ -32,9 +34,16 @@ changes, found by the template while it replaced `claim.sh` by `nuc branch claim
 - **`nuc explain` of a sensor.** `nuc explain plain-rules` answers that no such rule is known, and
   nothing in `nuc` says what a sensor reads or reports. This contract has `nuc explain` take a rule
   ID only. Clause 10 is added, and the line of the out of scope that named it changes.
+- **The branch commands.** API-branch-commands-keep-remote-hooks says in its *Output and exit*:
+  "The exit codes are those of the bash". A lost claim exits 3 now, where `claim.sh` exited 2. The
+  maintainer decided on 2026-12-27 that this ADR supersedes that one too, since a change of a clause
+  of an ADR in force of this repository is a supersession
+  (NUC-decisions-are-proposed-then-accepted §6). Clause 11 carries it, with the exit of a lost
+  claim excepted.
 
 The parity harness that compared `nuc branch` with its scripts is retired
-(TEST-copied-tables-record-the-bash), so the Enforcement no longer names it.
+(TEST-copied-tables-record-the-bash), so the Enforcement no longer names it. The contract tests
+assert the output and the exit code the scripts had, as clause 11 decides them.
 
 The rest of this section is the context of API-command-line-and-check-keys, as it stood.
 
@@ -54,7 +63,7 @@ take-ups of v0.15.0, this repository's and a derived project's:
 The maintainer decided on 2026-12-26 that a table names a pathspec `files`, which `nuc gate`
 expands by git, and the keys `sensor = true` and `alone = true`. A sensor is shown as the runner
 showed one, and its exit still decides, as under the runner. What `nuc gate` may execute for
-`files` is decided in SEC-gate-executes-declared-checks.
+`files` is decided in SEC-gate-jobs-split-declared-checks.
 
 The contract's clause on `nuc branch` once named one divergence from the scripts: outside a git
 working tree, `nuc branch claim` exited 2 where `claim.sh` exits 1. The claim contract of the
@@ -137,6 +146,52 @@ sensors that need only git as `nuc sense <name>`. A sensor reports no finding ei
 report in prose, which a session reads and the template's check run shows by its first line. The
 standard output, kept for findings and measures, has no room for it.
 
+
+The context of API-branch-commands-keep-remote-hooks, as it stood:
+
+The template ships three scripts that change the repository rather than read it:
+
+- `scripts/ready-for-main.sh` refuses a branch that carries a fixup or a merge commit
+  `origin/main` lacks. It fetches `origin` and rebases the branch onto `origin/main`.
+- `scripts/drop-merged-branch.sh` fetches `origin`, switches to `main`, takes up `origin/main` by
+  a fast-forward, and deletes the merged branch.
+- `.agents/skills/work-tickets/claim.sh` creates a ticket's branch at `main`. With a remote named,
+  it first pushes an empty commit that creates the branch there and nothing else.
+
+All three are bash. A project on macOS or Windows without bash cannot run them, and the vision of
+the specification is checks and workflows that need no bash. They are the steps
+[NUC-main-only-via-pr](NUC-main-only-via-pr.md) decides.
+[NUC-main-only-via-pr §2](NUC-main-only-via-pr.md) lets a human instruct each of them and lets the
+harness ADR grant the claim as a standing instruction.
+[NUC-main-only-via-pr §4](NUC-main-only-via-pr.md) and
+[NUC-main-only-via-pr §5](NUC-main-only-via-pr.md) decide what `ready` and `drop` do to `main`
+and to a `feat/` branch.
+
+Before these commands, every command of `nuc` only read the working tree and the refs, but for `nuc
+upgrade`. Four forces bear on one that writes:
+
+- **Hooks.** A rebase, a switch, and a merge run the repository's hooks. Q-7 forbids `nuc` to run
+  repository content, and SEC-git-transport-on-users-route points `core.hooksPath` at the null
+  device on every call. The bash runs the hooks. The claim's push skips the pre-push hook already.
+- **Filters.** A switch and a rebase write the working tree through the filters the configuration
+  makes active. SEC-repository-commands-neutralized-in-submodules neutralizes them on a read. On a
+  write that would put other bytes into the working tree than git would, such as a pointer of a
+  large-file filter in place of the file.
+- **Transport.** A fetch and a push reach the remote through a credential helper or an SSH command
+  of the user's configuration. A key which makes a git command of `nuc` run another command joins
+  the list of neutralized keys. A neutralized helper leaves a push to a private remote without
+  credentials. So SEC-git-transport-on-users-route has a clause of its own for the transport.
+- **Network.** Q-11 forbids network access in checks, hooks, and take-ups. These commands are none
+  of them, and the bash needs the remote for each.
+
+The claim's push to a remote on the same machine starts `git receive-pack` in the repository it
+reaches. It runs without the keys of `nuc`'s call, so that repository's hooks and configuration run,
+as they do for the bash's push and as a server's do. The first form of this decision said that a
+hook the bash's git runs does not run. It did not tell the hooks of the repository `nuc` runs in
+from those of the remote. Each attempt to neutralize the remote's repository from outside left
+another hook or command of it running. Writing into it directly gave up the push that the decision
+names.
+
 ## Decision
 
 We will hold every command of `nuc` to one contract for `nuc.toml`, the standard output, and the
@@ -162,7 +217,7 @@ exit codes, as the clauses below decide.
      The reason `old` names a running `nuc` older than the file. Here the file is wrong, not the
      `nuc`.
    - `run` holds at least one string. Its first string is the program, the rest its arguments.
-   - SEC-gate-executes-declared-checks refuses some programs and arguments, such as a path as
+   - SEC-gate-jobs-split-declared-checks refuses some programs and arguments, such as a path as
      the program or an argument with a space. Each refuses the run as unreadable. The refusal names
      the label and the cause.
    - The tables are the declared checks in the order of the file. `nuc gate` lists and starts them
@@ -181,8 +236,8 @@ exit codes, as the clauses below decide.
    - The message of a refusal a newer `nuc` resolves names how to install or update it.
    - The line is omitted where the rule names none, as for a missing file.
    - `nuc gate` writes the findings of the checks it runs in-process on the standard output.
-     Everything else it prints stands on the standard error, as clause 9 of
-     [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides.
+     Everything else it prints stands on the standard error, as clause 4 of
+     [API-gate-runs-the-carried-list](API-gate-runs-the-carried-list.md) decides.
 4. **`nuc measure`:** it writes its measures on the standard output and nothing else there.
    - By default the last line is `tokens <fresh> + <cache reads> cached`, the part of the Measures
      line to paste. A breakdown or a draft it is asked for stands before that line.
@@ -193,7 +248,7 @@ exit codes, as the clauses below decide.
    - Its refusals go to the standard error, as every refusal does.
 5. **`nuc sense`:** it writes the sensor's report on the standard output and nothing else there.
    The report is byte for byte the bash's, as
-   [API-sensors-ported-by-git](API-sensors-ported-by-git.md) decides. Its
+   [API-sensors-ported-to-the-list](API-sensors-ported-to-the-list.md) decides. Its
    refusals go to the standard error. Each refusal of its own ends in a key
    `[sense/<name>:<reason>]`. A name it does not know ends in `[sense/unknown:name]`.
 6. **The key:** every finding, of `nuc check` and of `nuc hook` alike, carries a reason. The
@@ -211,10 +266,10 @@ exit codes, as the clauses below decide.
    - Every cause that keeps `nuc` from deciding exits 2, one code for all of them.
    - A panic exits 101, non-zero as well.
    - `nuc hook` exits 3 and 4 where
-     [API-hook-checks-without-runner](API-hook-checks-without-runner.md) says. Its `--record` exits
-     0 or 2.
+     [API-shims-cite-one-adr](API-shims-cite-one-adr.md) says. Its `--record` exits 0 or 2.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, as clause 8
-     decides. No other command exits 3 or 4.
+     decides. No command but `nuc hook` exits 4, and none but `nuc hook` and `nuc branch claim`
+     exits 3.
    - `nuc measure` exits 0 where it printed its measures and 2 where it cannot. It never exits 1,
      since it reports no finding.
    - `nuc sense` exits 0 where it printed the report, 1 where a `--require` fails, and 2 where it
@@ -222,8 +277,7 @@ exit codes, as the clauses below decide.
    - `nuc branch` exits as clause 8 decides.
 8. **`nuc branch`:** each subcommand writes on the standard output what its script prints there,
    byte for byte, and nothing else. It reports no finding.
-   - [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides
-     what the script prints there, git's own output of a step included.
+   - Clause 11 decides what the script prints there, git's own output of a step included.
    - Its refusals go to the standard error, as every refusal does.
    - It exits 0 where it is done.
    - It exits 1 where the subcommand refuses as its script does, or a step stops. Such an exit
@@ -256,11 +310,11 @@ exit codes, as the clauses below decide.
 9. **The optional keys of a declared check.** A table may hold any of three keys more.
    - `files` is an array of strings that may span lines and end in a comma, with at least one
      string. Each string is a git pathspec, its magic such as `:!` included.
-   - `nuc gate` expands `files` as SEC-gate-executes-declared-checks decides. It appends the files
+   - `nuc gate` expands `files` as SEC-gate-jobs-split-declared-checks decides. It appends the files
      to the vector of `run`, in the order git lists them. Where no file matches, the check runs with
      `run` alone.
    - A string of `files` is no argument of `run`. The refusal of a character a shell reads, which
-     SEC-gate-executes-declared-checks decides for an argument, does not read it.
+     SEC-gate-jobs-split-declared-checks decides for an argument, does not read it.
    - `sensor` is `true` or `false`. A check with `sensor = true` is shown as the runner showed a
      sensor: `sensor: <label>`, its first line, and how many lines follow. Its exit decides as the
      exit of any other check does.
@@ -283,17 +337,48 @@ exit codes, as the clauses below decide.
     - It exits 0 where it knows the name. It exits 2 on a name it does not know, a key among them.
     - A sensor's name holds no `/`, and a rule ID holds one, so no name names both.
 
+11. **The branch commands.** `nuc branch` ports the template's three git workflow scripts as
+    subcommands that change the repository as the bash does. They run no hook of the repository
+    `nuc` runs in.
+    - **Names:** `nuc branch ready` ports `scripts/ready-for-main.sh`. `nuc branch drop` ports
+      `scripts/drop-merged-branch.sh`. `nuc branch claim <ticket> [<remote>]` ports the
+      work-tickets skill's `claim.sh`.
+    - **Arguments:** each subcommand takes the arguments of its script with the same meaning. It
+      takes `--repo <path>` in place of `--root <dir>`, as every `nuc` command does, and refuses
+      `--root`.
+    - **Effect:** a run leaves the refs, `HEAD`, the index, and the working tree as the bash leaves
+      them on the same repository. It leaves the remote's refs as the bash leaves them too. A step
+      that stops, such as a rebase on a conflict, stops in the state the bash stops in.
+    - **Output and exit:** the standard output carries what the bash prints there, byte for byte.
+      The exit codes are those of the bash: 0 done, 1 refused or stopped, 2 an argument or a state
+      not decided. A lost claim is the exception: it exits 3, as clause 8 decides. A refusal of
+      `nuc`'s own ends in a key `[branch/<name>:<reason>]`.
+    - **Hooks:** every git call runs with `core.hooksPath` at the null device, as every call of
+      `nuc` does. A hook of the repository `nuc` runs in does not run, though the bash's git runs
+      it. The hooks and the configuration of the repository a push reaches are the remote's. That
+      holds also where it lies on the same machine: they run as they run for the bash's push.
+    - **Filters:** where a filter the configuration makes active covers a path the command would
+      write, `nuc` refuses before the first write, exit 2, key `[branch/<name>:filter]`.
+    - **Push:** only `nuc branch claim` with a remote pushes, the one push the bash makes, with
+      `--no-verify` and the lease of the bash. It adds `--no-follow-tags` and
+      `--no-recurse-submodules`, which the bash does not pass: no tag and no submodule goes with
+      the branch, whatever the configuration asks. `ready` and `drop` push nothing and name the
+      push, as the bash does.
+    - **Release:** on every tree `nuc` decides, a subcommand acts as the script of the last runner
+      of v0.15.0. The key `[branch/<name>:release]` stays listed (clause 6), and no run reaches it.
+
 **Out of scope:**
 
-- what a declared check may run and how it is spawned, which SEC-gate-executes-declared-checks
+- what a declared check may run and how it is spawned, which SEC-gate-jobs-split-declared-checks
   decides;
 - the JSON and SARIF formats of G-7;
 - options a rule may take;
 - the wording of the messages, which may change in any release, but for the labels that open
   the lines of `nuc branch`, which clause 8 names;
 - the wording of what `nuc explain` prints, which is prose, beyond what clause 10 decides;
-- what `nuc branch` does to the repository and when it refuses, which
-  API-branch-commands-keep-remote-hooks and the ADRs it names decide.
+- which configuration keys a fetch and a push of `nuc branch` leave in effect for the transport,
+  which [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
+- `remap.sh` of the normalize skill.
 
 ## Latitude
 
@@ -410,6 +495,34 @@ None.
   widen the contract, and the hooks and CI only ask whether to stop.
 - **JSON as the only output** — the line form is what a terminal, an editor's `file:line` jump,
   and the bash checks' own users read; JSON and SARIF stand beside it under `--format`.
+- **Narrow API-branch-commands-keep-remote-hooks for the lost claim** — no restatement of it. But
+  NUC-decisions-are-proposed-then-accepted §6 has a project change an ADR in force only by
+  superseding it, and the maintainer chose so on 2026-12-27.
+
+The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them:
+
+- **Run the repository's hooks, as the bash does** — the effect would match the bash's in every
+  case. But Q-7 would need an exception for every command that writes, and a hook could then run
+  whatever a branch committed. The hooks the template ships guard commits and pushes, and these
+  commands make neither, apart from the claim. Its commit is written by `git commit-tree`, which
+  runs no hook, and its push skips its hook in the bash too.
+- **Neutralize the remote's repository too** — no hook would run on either side. A push hands the
+  remote's receive-pack none of the keys of the call, so each hook and command its configuration
+  names would need a key of its own; and writing into it directly instead of pushing gives up the
+  push and its lease that the claim ports.
+- **Write through the filters** — keeps a repository with a large-file filter working. It runs a
+  command the configuration names, against SEC-repository-commands-neutralized-in-submodules. The
+  refusal names the cause, and the bash stays for such a repository until a later ADR decides.
+- **Top-level commands `nuc ready`, `nuc drop`, `nuc claim`** — shorter. Three commands at the top
+  level crowd the usage line, and a fourth workflow step would add a fifth. One group keeps them
+  together.
+- **Leave the claim's push to the human** — `nuc` would push nothing at all. The claim's push is
+  the one a harness ADR may grant as a standing instruction, and a dispatcher without bash could not
+  claim across clones.
+- **Keep the scripts as POSIX sh** — no port at all, and no parity harness. The template owns the
+  scripts and decides on its bash in `NUC-checks-run-by-nuc §6`, NUC-checks-are-bash before
+  v0.16.0. The port lets a project drop them once the template switches over, as for the checks and
+  the sensors.
 
 ## Sources / Prior art
 
@@ -430,6 +543,16 @@ None.
   whose exit codes clause 8 keeps.
 - `src/branch.rs`, `src/branch/`, and `src/shell/branch.rs`: the ends of a run of `nuc branch`, the
   code each maps to, and the reasons of each subcommand, as they stand on 2026-12-18.
+- [git-rebase(1)](https://git-scm.com/docs/git-rebase): the stop on a conflict, and the hooks it
+  runs.
+- [git-push(1)](https://git-scm.com/docs/git-push): `--force-with-lease=<ref>:` with an empty
+  expectation, and `--no-verify`.
+- [githooks(5)](https://git-scm.com/docs/githooks): the hooks `rebase`, `switch`, and `merge` run.
+- [gitattributes(5), *filter*](https://git-scm.com/docs/gitattributes#_filter): smudge and clean on
+  checkout.
+- [gitcredentials(7)](https://git-scm.com/docs/gitcredentials): the helpers a push runs.
+- The scripts themselves and their self-tests: `scripts/test-ready-for-main.sh`,
+  `scripts/test-drop-merged-branch.sh`.
 
 ## Consequences
 
@@ -438,8 +561,8 @@ None.
   form (G-6, Q-2); a finding names its cause by a word that stays, in `nuc` as in the bash, so the
   rules can be tested against the template's tables. `nuc measure` writes a figure to paste where
   a shell pipes it, and `nuc sense` a report a session reads, in the same contract of exit codes.
-  The contract now says of `nuc branch` what API-branch-commands-keep-remote-hooks says, so no two
-  ADRs in force disagree on one command. A caller of the scripts keeps its branches on 1 and 2.
+  The contract and clause 11 say of `nuc branch` what the command does, in one ADR, so no two ADRs
+  in force disagree on one command. A caller of the scripts keeps its branches on 1 and 2.
 - Negative / trade-offs: the rule ID stands twice on every line. Every reader of the old line,
   the parity harness and the tests among them, moves to the key in the change that adds it, and a
   script of a project that matched the end of a line sees a longer one. The reasons `nuc` names
@@ -457,6 +580,8 @@ None.
   now share the code 3, each for its own meaning.
 - Negative: a hand-off that pasted the sum of `nuc measure` gets the split by default. A caller that
   read the sum as the last line of the default gets the split there.
+- Negative: `--split` now prints the default and the sum after it, so the option's name says less
+  than its effect. It keeps the output a caller of `--split` read.
 - Positive: a tree below the floor is refused by the floor in `nuc branch`, whatever its
   `nuc.toml` holds, and the refusal names the way up.
 - Positive: `nuc explain` answers for each sensor, so a session needs no source to learn what one
@@ -469,10 +594,18 @@ None.
 - Negative: a check with `alone = true` adds its own time to the gate's, since nothing runs beside
   it.
 - Negative: the vector a check with `files` runs is known only when the gate runs. A step of
-  `checks.yml` runs it only as `nuc gate --ci`, as SEC-gate-executes-declared-checks decides.
+  `checks.yml` runs it only as `nuc gate --ci`, as SEC-gate-jobs-split-declared-checks decides.
 - Follow-ups: the list of keys kept beside the contract's test holds no key of `nuc branch`, though
   the list holds those of `nuc sense`. Whether the keys `branch/<name>:<reason>` join it, and the
   test that holds the list reads them from the reasons of each subcommand, is open.
+- Positive: a project runs the integration steps and the claim without bash (Q-4).
+- Positive: Q-7 holds for every command, the writing ones included, but for the hooks of the remote
+  that the claim pushes to, which Q-7 excepts.
+- Negative: a hook of the project's own that runs on a rebase, a switch, or a merge does not run
+  under `nuc`. A repository with an active filter keeps the bash for these steps.
+- Negative: `nuc` writes to the repository and, for the claim, to a remote. A defect now costs a
+  state, not a report. Each contract test runs on a fixture repository with a local bare remote,
+  never on the network.
 
 ## Enforcement
 
@@ -492,7 +625,7 @@ check each clause.
   - `nuc gate` exits 2 on a label equal to a line of the runner's list;
   - every command, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` among them, refuses a
     malformed table, not `nuc gate` alone (Q-1);
-  - a program or an argument SEC-gate-executes-declared-checks refuses makes the file unreadable,
+  - a program or an argument SEC-gate-jobs-split-declared-checks refuses makes the file unreadable,
     with a message naming the label;
   - `minimum` or `rules` after the first table refuses as unreadable;
   - a table under a `minimum` below the first release that reads tables refuses with
@@ -508,7 +641,8 @@ check each clause.
   - a finding is the line form, its key included, on the standard output;
   - the summary is on the standard error;
   - the exit codes are 0, 1, and 2 for a clean tree, a finding, and a refusal;
-  - no command but `nuc hook` exits 3 or 4, and `nuc branch claim` 3 on a lost claim alone.
+  - no command but `nuc hook` exits 4, and none but `nuc hook` and `nuc branch claim` exits 3,
+    the latter on a lost claim alone.
 - It checks `nuc measure` and `nuc sense`:
   - `nuc measure` ends its standard output in `tokens <n> + <n> cached` and exits 0;
   - `nuc measure --split` ends it in that line and then `tokens <n>`, their sum;
@@ -540,7 +674,11 @@ check each clause.
   and a name it does not know, a key among them, exits 2.
 - `tests/hooks.rs` checks that `nuc hook` exits 3 or 4 only where a shim runs a check. It checks
   that a refusal of `nuc hook` names the ref it guards as its location and ends in its key.
-- The contract tests of `nuc branch` compare its standard output and its exit code with the
-  scripts'. The exit of a lost claim is the exception.
-  API-branch-commands-keep-remote-hooks decides what the scripts printed. The tests do not read the
-  standard error for it, where a key would stand.
+- The contract tests of `nuc branch` assert the standard output and the exit code that clause 11
+  decides. Each matches the scripts', but the exit of a lost claim. The tests do not read the
+  standard error for it, where a key would stand. They also check clause 11:
+  - each subcommand with `--root` exits 2;
+  - a hook in the repository's hooks directory writes a canary, and `ready`, `drop`, and `claim`
+    leave the canary uncreated;
+  - an active filter covers a path the switch of `drop` would write. `drop` exits 2 with the key
+    `[branch/drop:filter]` and leaves `HEAD` and the working tree as they were;

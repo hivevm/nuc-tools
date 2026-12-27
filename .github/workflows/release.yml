@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
       # The release tooling's own tests run first: a tool that is wrong publishes nothing worth
       # trusting. Not on macOS, whose bash 3.2 is below the floor of the self-tests
-      # (NUC-checks-are-bash §1); the Linux and Windows builds run them.
+      # (NUC-checks-run-by-nuc §6); the Linux and Windows builds run them.
       - name: Self-test the release tooling
         if: runner.os != 'macOS'
         shell: bash
@@ -55,7 +55,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
       # The test suite on macOS, before its binary is built
-      # (OPS-toolchain-checks-held-for-gate §7):
+      # (OPS-toolchain-checks-held-without-parity §7):
       # no pull request waits for a macOS runner, so a release does. scripts/check-build.sh sources
       # no bash floor, so the bash 3.2 of macOS runs it.
       - name: Format, lint, build, and test on macOS

@@ -25,7 +25,7 @@ fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
 /// A check of the plan that never ended fails at the end of the run, shown in its place in
 /// the list with the checks after it that ended, and named under the failed ones, so that a
 /// run whose other checks all passed does not pass.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn a_check_that_never_ended_fails_the_run() {
     let passed = |label: &str| Ran {
@@ -63,7 +63,7 @@ fn a_check_that_never_ended_fails_the_run() {
 /// Each check's findings and line are due once it and every check before it in the list have
 /// ended, in the order of the list, whatever order the checks end in; what is due, put
 /// together, and the end are byte for byte the report of a run that printed it at the end.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
     let check = |label: &str, seconds: u64, verdict: Verdict| Ran {
@@ -259,7 +259,7 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
 
 /// The table names no release by a literal: every entry ports its script from the earliest
 /// release `nuc` decides on.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_table_names_no_release_by_a_literal() {
     let source = include_str!("../gate.rs");
@@ -271,15 +271,15 @@ fn the_table_names_no_release_by_a_literal() {
     assert!(!table.contains("Version("), "{table}");
 }
 
-/// The table holds: each mapped rule is a rule `nuc` knows, which `tests/parity/releases.tsv`
+/// The table holds: each mapped rule is a rule `nuc` knows, which `tests/releases.tsv`
 /// places in the same script, not gone before v0.11.0; each sensor is one `nuc sense` knows,
 /// of its script under `scripts/` or a host's directory, its entries one after another; every
 /// rule that table places in a script of the table, and every sensor, stands in it; and the
 /// shell lint is none of them.
-/// Verifies: API-gate-runs-runner-lists, ARCH-rules-git-gate-runs-bash
+/// Verifies: API-gate-runs-the-carried-list, ARCH-rules-git-gate-runs-bash
 #[test]
 fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
-    let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
+    let rows: Vec<Vec<&str>> = include_str!("../../tests/releases.tsv")
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.split('\t').collect())
@@ -350,8 +350,7 @@ fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
 }
 
 /// The copies under `tests/passes/` of the template's tables of the scripts the table maps
-/// to a pass, each pinned in `tests/passes.blobs`, which `scripts/check-parity.sh` holds to
-/// the template's tag.
+/// to a pass, each pinned in `tests/passes.blobs`.
 const PASS_TABLES: [(&str, &str); 1] = [(
     "check-fixups.txt",
     include_str!("../../tests/passes/check-fixups.txt"),
@@ -389,7 +388,7 @@ fn passes_without_a_pull_request(table: &str) -> Result<usize, String> {
 /// The table of the fixups check holds it to a pass: its one case without arguments passes by
 /// the key `history/check:none`, as do its cases into another branch. A copy whose case
 /// without arguments fails, or that has none, does not.
-/// Verifies: API-gate-runs-runner-lists
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn a_pass_is_held_to_the_cases_of_its_table_without_a_pull_request() {
     let (_, text) = PASS_TABLES[0];
@@ -444,7 +443,7 @@ fn unnamed<'a>(rows: &[Vec<&'a str>], table: &[(&str, Port)]) -> Vec<&'a str> {
 /// `docs/adr-refs`, `docs/prose-width`, or `budget/size` fails.
 #[test]
 fn the_table_without_a_rule_it_named_fails() {
-    let rows: Vec<Vec<&str>> = include_str!("../../tests/parity/releases.tsv")
+    let rows: Vec<Vec<&str>> = include_str!("../../tests/releases.tsv")
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.split('\t').collect())

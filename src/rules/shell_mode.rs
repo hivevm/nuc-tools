@@ -1,9 +1,10 @@
 //! The rule `shell/mode` of the template's `scripts/check-shell.sh`: a tracked script
 //! `scripts/*.sh`, `scripts/host/<host>/*.sh`, or a skill's
-//! `.agents/skills/<name>/*.sh`, has the mode 100755 in git's index (NUC-checks-are-bash §9), and
-//! so has a script of the adapter, `.github/scripts/*.sh` (API-shell-mode-holds-adapter-scripts).
-//! A finding cites the clause of the ADR on the checks the record has in force, or of its successor
-//! by the map of template release v0.16.0.
+//! `.agents/skills/<name>/*.sh`, has the mode 100755 in git's index, and so has a script of the
+//! adapter, `.github/scripts/*.sh` (API-shell-mode-holds-adapter-scripts). A finding cites the
+//! clause that binds its path: §6 of the ADR on the checks for a script of a skill or of the
+//! adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a project's own script
+//! (API-releases-from-v0-16-0 §11).
 //! It is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
 //! (ARCH-rules-git-gate-runs-bash).
 
@@ -15,8 +16,8 @@ pub const RULE_ID: &str = "shell/mode";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["exec"],
-    // The successor is spelt in two parts: this repository's record lacks it, and
-    // `docs/adr-refs` reads a whole identifier as a citation of the record.
+    // The ADR is spelt in two parts: this repository's record lacks it, and `docs/adr-refs` reads
+    // a whole identifier as a citation of the record.
     explain: concat!(
         "A tracked script of the GitHub adapter, .github/scripts/*.sh, a skill's \
          .agents/skills/<name>/*.sh, or a project's own script has the mode 100755 in git's \
@@ -26,10 +27,10 @@ pub const RULE: Rule = Rule {
          directory, or .github/scripts/, a symbolic link, a file git does not track, and a file \
          in conflict are not held. A script of a host's subdirectory, scripts/host/<host>/*.sh, \
          is held as one of scripts/, and a file below it, such as a fixture, is not. A finding \
-         cites NUC-",
-        "checks-run-by-nuc §6 where the tree's docs/adr/NUC-checks-are-bash.md reads superseded \
-         by it, or is absent while that successor's file is in docs/adr/, and \
-         NUC-checks-are-bash §9 otherwise."
+         for a script of a skill or of the adapter cites NUC-",
+        "checks-run-by-nuc §6; one for a project's own script cites \
+         API-shell-mode-holds-adapter-scripts §2 of nuc-tools, since no clause of the template's \
+         binds it."
     ),
     reads: &[Input::IndexModes],
     since: EARLIEST,
@@ -38,6 +39,10 @@ pub const RULE: Rule = Rule {
 
 /// The directory of the GitHub adapter's scripts, from template release v0.15.0 on.
 pub const ADAPTER_SCRIPTS: &str = ".github/scripts/";
+
+/// The clause that holds a project's own script, `scripts/*.sh` or `scripts/host/<host>/*.sh`,
+/// which no clause of the template's binds (API-releases-from-v0-16-0 §11).
+pub const OWN_SCRIPTS: &str = "API-shell-mode-holds-adapter-scripts §2 of nuc-tools";
 
 /// One entry of `git ls-files -s` for the pathspecs the bash names: the path, its mode, and its
 /// stage.
@@ -81,8 +86,7 @@ pub fn fails(entry: &IndexEntry) -> bool {
 
 fn check(inputs: &Inputs) -> Outcome {
     let mut findings = Vec::new();
-    // Clause 9 of the ADR on the checks, or the clause of its successor it moved to.
-    let cited = inputs.checks_adr.cite(9).expect("clause 9 has a successor");
+    let template = format!("{} §6", super::traceability_sensor_tests::CHECKS_ADR);
     for entry in inputs.index_modes.iter().filter(|entry| fails(entry)) {
         let Some(quoted) = quoted(&entry.path) else {
             return Outcome {
@@ -93,6 +97,11 @@ fn check(inputs: &Inputs) -> Outcome {
                 )),
                 ..Outcome::default()
             };
+        };
+        let cited = if entry.path.starts_with("scripts/") {
+            OWN_SCRIPTS
+        } else {
+            &template
         };
         findings.push(Finding {
             rule: RULE_ID,
@@ -199,36 +208,28 @@ mod tests {
         );
     }
 
-    /// Where the successor of the ADR on the checks stands in its place, superseded or absent, a
-    /// finding cites its §6, to which clause 9 moved; where the old ADR is in force, or neither
-    /// file is there, its §9 as before.
+    /// A finding cites the clause that binds its path: §6 of the ADR on the checks for a script of
+    /// a skill or of the adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a
+    /// project's own script, which no clause of the template's binds (API-releases-from-v0-16-0
+    /// §11).
+    /// Verifies: API-releases-from-v0-16-0
     #[test]
-    fn the_message_cites_the_clause_of_the_adr_on_the_checks_in_force() {
-        use crate::rules::traceability_sensor_tests::{CHECKS_ADR, ChecksAdr, SUCCESSOR_ADR};
-        let record = |status: Option<String>, successor_adr: bool| ChecksAdr {
-            checks_adr: status.map(|s| format!("# {CHECKS_ADR}: T\n\n{s}").into_bytes()),
-            successor_adr,
-        };
-        let superseded =
-            format!("- **Status:** ⚪ superseded by [{SUCCESSOR_ADR}]({SUCCESSOR_ADR}.md)\n");
-        let accepted = "- **Status:** 🟢 accepted\n".to_owned();
-        for (checks_adr, cited) in [
-            (
-                record(Some(superseded), true),
-                format!("({SUCCESSOR_ADR} §6)"),
-            ),
-            (record(None, true), format!("({SUCCESSOR_ADR} §6)")),
-            (record(Some(accepted), true), format!("({CHECKS_ADR} §9)")),
-            (record(None, false), format!("({CHECKS_ADR} §9)")),
+    fn the_message_cites_the_clause_that_binds_the_path() {
+        use crate::rules::traceability_sensor_tests::CHECKS_ADR;
+        for (path, cited) in [
+            (".agents/skills/s/a.sh", format!("{CHECKS_ADR} §6")),
+            (".github/scripts/a.sh", format!("{CHECKS_ADR} §6")),
+            ("scripts/a.sh", OWN_SCRIPTS.to_owned()),
+            ("scripts/host/h/a.sh", OWN_SCRIPTS.to_owned()),
         ] {
             let inputs = Inputs {
-                index_modes: vec![entry("scripts/a.sh", "100644", "0")],
-                checks_adr,
+                index_modes: vec![entry(path, "100644", "0")],
                 ..Inputs::default()
             };
             let message = &check(&inputs).findings[0].message;
-            assert!(message.contains(&cited), "{message}");
+            assert!(message.contains(&format!("({cited})")), "{path}: {message}");
         }
+        assert!(RULE.explain.contains(OWN_SCRIPTS), "{}", RULE.explain);
     }
 
     #[test]
@@ -239,9 +240,11 @@ mod tests {
         };
         assert_eq!(
             check(&inputs).findings[0].message,
-            "is tracked with mode 100644, not 100755 (NUC-checks-are-bash §9), so a direct call \
-             is refused — a script is run, and git keeps its executable bit: git update-index \
-             --chmod=+x -- scripts/a.sh"
+            format!(
+                "is tracked with mode 100644, not 100755 ({OWN_SCRIPTS}), so a direct call is \
+                 refused — a script is run, and git keeps its executable bit: git update-index \
+                 --chmod=+x -- scripts/a.sh"
+            )
         );
         for odd in ["scripts/a b.sh", "scripts/a,b.sh", "scripts/a\u{fffd}.sh"] {
             let inputs = Inputs {

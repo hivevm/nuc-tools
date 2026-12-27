@@ -1,6 +1,6 @@
 # API-releases-from-v0-15-0: `nuc` decides the template releases from v0.15.0 on, refuses every other tree naming `nuc` 0.14.0, places a tree at the newest release it knows at or before the tree's, and keeps only the tree of the last runner of v0.15.0 for parity
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-releases-from-v0-16-0
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the earliest release `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, `nuc hook`, and `nuc upgrade` decide, the list of the releases `nuc` knows in `src/placement.rs`, the release a rule and a sensor check a tree as, the blobs of the template's scripts `nuc` carries, the rows of `tests/parity/releases.tsv`, the trees `tests/parity/corpus.toml` pins, the hook scenarios under `tests/parity/`, and the releases of the copies of the template's tables under `tests/tables/`

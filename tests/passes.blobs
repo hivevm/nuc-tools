@@ -1,8 +1,7 @@
 # The blob of each copy under tests/passes/ at the tag of the template release it was copied
-# from, read by the test of the gate's table in src/gate.rs and by scripts/check-parity.sh
-# For a release without scripts/, the tag is the commit of its last runner, which
-# tests/parity/corpus.toml pins with the key last-runner.
-# (API-gate-runs-runner-lists §4): the fixture table of each script nuc gate passes
+# from, read by the test of the gate's table in src/gate.rs. For a release without scripts/, the
+# tag is the commit of its last runner, ebf7c7a7 of the template's main for v0.15.0.
+# (API-gate-runs-the-carried-list §1): the fixture table of each script nuc gate passes
 # without arguments, whose cases without a pull request hold that its bash passes so.
 # '<release> <blob> <file>' a line, the file named as in the template's scripts/fixtures/.
 

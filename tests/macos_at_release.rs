@@ -1,5 +1,5 @@
 //! Where this repository's CI runs the test suite on macOS.
-//! Verifies: OPS-toolchain-checks-held-for-gate
+//! Verifies: OPS-toolchain-checks-held-without-parity
 //!
 //! No pull request waits for a macOS runner: the matrix of the job `portability` of
 //! `.github/workflows/parity-and-platforms.yml` names none. The build job of the release workflow

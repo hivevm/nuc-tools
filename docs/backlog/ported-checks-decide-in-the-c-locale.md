@@ -2,7 +2,7 @@
 
 Observed: on 2026-12-17, in the work on tickets 14 and 15 of `nuc-v0-13`. `nuc` decides
 `budget/size` and `boundary/core` as their bash checks do with GNU tools under `LC_ALL=C`, as the
-parity harness runs them. The template's `scripts/check-budget.sh` and `scripts/check-boundary.sh`
+parity harness ran them. The template's `scripts/check-budget.sh` and `scripts/check-boundary.sh`
 set no locale. Its CI runs them on the runner image ubuntu-26.04, whose `wc` is that of uutils and
 whose locale is `C.UTF-8`, as GitHub documents the image; no session confirmed the locale. There
 the bash decides otherwise:

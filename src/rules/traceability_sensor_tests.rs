@@ -1,9 +1,8 @@
 //! Part 4 of the template's `scripts/check-traceability.sh`: every `scripts/sensor-<name>.sh` has
 //! its self-test `scripts/test-sensor-<name>.sh`, and that self-test carries a marker citing the
-//! ADR that decides the checks (NUC-checks-are-bash §4), or its successor of template release
-//! v0.16.0 where the record has that in force (API-sensor-tests-cite-successor). `and` joins the
-//! identifiers of a marker, and a sensor of a host's subdirectory,
-//! `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory.
+//! ADR that decides the checks, [`CHECKS_ADR`], on every tree `nuc` decides
+//! (API-releases-from-v0-16-0). `and` joins the identifiers of a marker, and a sensor of a host's
+//! subdirectory, `scripts/host/<host>/sensor-<name>.sh`, has its self-test in the same directory.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
@@ -15,18 +14,16 @@ pub const RULE_ID: &str = "traceability/sensor-tests";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["adr", "absent", "uncited"],
-    // The successor is spelt in two parts: this repository's record lacks it, and
-    // `docs/adr-refs` reads a whole identifier as a citation of the record.
+    // The ADR is spelt in two parts: this repository's record lacks it, and `docs/adr-refs` reads
+    // a whole identifier as a citation of the record.
     explain: concat!(
         "Every sensor of a project's own has its self-test, and that self-test carries a \
-         'Verifies:' marker citing the ADR that decides the checks, whichever else it cites: NUC-",
-        "checks-run-by-nuc where the tree's docs/adr/NUC-checks-are-bash.md reads superseded \
-         by it, or is absent while that successor's file is in docs/adr/, and \
-         NUC-checks-are-bash otherwise (API-sensor-tests-cite-successor). A sensor is a script \
+         'Verifies:' marker citing the ADR that decides the checks, NUC-",
+        "checks-run-by-nuc, whichever else it cites. A sensor is a script \
          scripts/sensor-<name>.sh, and its self-test is scripts/test-sensor-<name>.sh. A sensor \
          reports what no check fails on, so nothing else notices it reporting wrong; its \
          self-test is what does, and the citation ties it to the decision. A tree with a sensor \
-         and without the file of the ADR asked fails once. A sensor of a host's subdirectory, \
+         and without the file of that ADR fails once. A sensor of a host's subdirectory, \
          scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in the \
          same directory."
     ),
@@ -41,72 +38,18 @@ pub const RULE: Rule = Rule {
     },
 };
 
-/// The ADR that decides the checks, which the self-test of each sensor cites while it is in force.
-pub const CHECKS_ADR: &str = "NUC-checks-are-bash";
-
-/// The successor of [`CHECKS_ADR`] from template release v0.16.0 on, which the self-test of each
-/// sensor cites where the record has it in force (API-sensor-tests-cite-successor §2).
-pub const SUCCESSOR_ADR: &str = concat!("NUC-", "checks-run-by-nuc");
+/// The ADR that decides the checks, which the self-test of each sensor cites, spelt in two parts
+/// as the record of this repository lacks it.
+pub const CHECKS_ADR: &str = concat!("NUC-", "checks-run-by-nuc");
 
 /// What the shell reads of the sensors: each path git lists as tracked or new and not ignored that
 /// is a file and that [`is_sensor`] holds as a sensor, in git's order, with whether its
-/// [`self_test`] is a file. The record it cites is [`Inputs::checks_adr`], read where there is a
-/// sensor.
+/// [`self_test`] is a file; and whether [`CHECKS_ADR`] is a file of `docs/adr/`, read where there
+/// is a sensor.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sensors {
     pub sensors: Vec<(String, bool)>,
-}
-
-/// The ADR on the checks as a record holds it, which the shell reads for a rule whose findings
-/// cite it: the bytes of [`CHECKS_ADR`] where it is a file of `docs/adr/`, and whether
-/// [`SUCCESSOR_ADR`] is one.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ChecksAdr {
-    pub checks_adr: Option<Vec<u8>>,
-    pub successor_adr: bool,
-}
-
-impl ChecksAdr {
-    /// The ADR on the checks in force, and whether it is a file of `docs/adr/`:
-    /// [`SUCCESSOR_ADR`] where the status of [`CHECKS_ADR`] reads superseded by it, or where
-    /// [`CHECKS_ADR`] is absent and [`SUCCESSOR_ADR`] a file; [`CHECKS_ADR`] otherwise
-    /// (API-sensor-tests-cite-successor §2).
-    pub fn asked(&self) -> (&'static str, bool) {
-        let superseded = self.checks_adr.as_deref().is_some_and(|text| {
-            crate::adr::named_header(text, None)
-                .field("Status")
-                .and_then(|status| crate::adr::named_successor(status, &["NUC".to_owned()]))
-                .is_some_and(|successor| successor == SUCCESSOR_ADR)
-        });
-        if superseded || (self.checks_adr.is_none() && self.successor_adr) {
-            (SUCCESSOR_ADR, self.successor_adr)
-        } else {
-            (CHECKS_ADR, self.checks_adr.is_some())
-        }
-    }
-
-    /// The citation of clause `clause` of [`CHECKS_ADR`] by the ADR in force: the clause itself
-    /// where that is [`CHECKS_ADR`], else the clause of [`SUCCESSOR_ADR`] the map of template
-    /// release v0.16.0 moves it to, §1, §2, and §9 to §6, §3, §5, and §6 to §3, §4 to §4, and §7
-    /// to §5; none for §8, which has no successor.
-    pub fn cite(&self, clause: u8) -> Option<String> {
-        match self.asked().0 {
-            CHECKS_ADR => Some(format!("{CHECKS_ADR} §{clause}")),
-            _ => successor_clause(clause).map(|moved| format!("{SUCCESSOR_ADR} §{moved}")),
-        }
-    }
-}
-
-/// The clause of [`SUCCESSOR_ADR`] that clause `clause` of [`CHECKS_ADR`] moved to, by the map of
-/// template release v0.16.0; none for §8 and for a clause the ADR does not have.
-fn successor_clause(clause: u8) -> Option<u8> {
-    match clause {
-        1 | 2 | 9 => Some(6),
-        3 | 5 | 6 => Some(3),
-        4 => Some(4),
-        7 => Some(5),
-        _ => None,
-    }
+    pub checks_adr: bool,
 }
 
 /// Whether the path is a sensor: a script `held_script` holds whose name matches `sensor-*.sh`, an
@@ -134,8 +77,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     {
         return Vec::new();
     }
-    let (asked, present) = inputs.checks_adr.asked();
-    if !present {
+    let asked = CHECKS_ADR;
+    if !inputs.sensors.checks_adr {
         return vec![finding(
             "adr",
             format!("docs/adr/{asked}.md"),
@@ -174,28 +117,13 @@ mod tests {
     use super::*;
     use crate::testing::{cat_id, mark};
 
-    /// The status line of NUC-checks-are-bash in force.
-    const IN_FORCE: &str = "- **Status:** 🟢 accepted\n";
-
+    /// The inputs of a tree with the sensors, whose record has the file of [`CHECKS_ADR`] where
+    /// `checks_adr` says so.
     fn inputs(sensors: &[(&str, bool)], checks_adr: bool, marks: &[(&str, &str)]) -> Inputs {
-        record(sensors, checks_adr.then_some(IN_FORCE), false, marks)
-    }
-
-    /// The inputs of a record whose NUC-checks-are-bash has the text `checks`, or is no file, and
-    /// whose [`SUCCESSOR_ADR`] is a file where `successor` says so.
-    fn record(
-        sensors: &[(&str, bool)],
-        checks: Option<&str>,
-        successor: bool,
-        marks: &[(&str, &str)],
-    ) -> Inputs {
         Inputs {
             sensors: Sensors {
                 sensors: sensors.iter().map(|&(p, t)| (p.to_owned(), t)).collect(),
-            },
-            checks_adr: ChecksAdr {
-                checks_adr: checks.map(|text| format!("# {CHECKS_ADR}: T\n\n{text}").into_bytes()),
-                successor_adr: successor,
+                checks_adr,
             },
             markers: marks
                 .iter()
@@ -251,6 +179,21 @@ mod tests {
         );
     }
 
+    /// The ADR on the checks is asked on every tree: a self-test that cites another ADR, the one
+    /// the ADR on the checks superseded among them, is uncited (API-releases-from-v0-16-0).
+    /// Verifies: API-sensor-tests-cite-one-adr
+    #[test]
+    fn the_adr_on_the_checks_is_asked_on_every_tree() {
+        let old = cat_id("NUC", "checks-are-bash");
+        let sensor = [("scripts/sensor-x.sh", true)];
+        let run = |id: &str| check(&inputs(&sensor, true, &[("scripts/test-sensor-x.sh", id)]));
+        assert!(run(CHECKS_ADR).is_empty());
+        assert!(run(&format!("G-1 and {CHECKS_ADR}")).is_empty());
+        let found = run(&old);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].reason, "uncited");
+    }
+
     #[test]
     fn sensors_without_the_adr_on_the_checks_fail_once_and_no_sensor_passes() {
         let without = inputs(
@@ -264,6 +207,11 @@ mod tests {
         assert_eq!(
             reasons(&without),
             [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
+        );
+        assert!(
+            check(&without)[0].message.starts_with(CHECKS_ADR),
+            "{}",
+            check(&without)[0].message
         );
         assert!(reasons(&inputs(&[], false, &[])).is_empty());
     }
@@ -288,88 +236,6 @@ mod tests {
         assert_eq!(
             self_test("scripts/host/h/sensor-x.sh"),
             "scripts/host/h/test-sensor-x.sh"
-        );
-    }
-
-    /// The status line of NUC-checks-are-bash superseded by its successor.
-    fn superseded() -> String {
-        format!("- **Status:** ⚪ superseded by [{SUCCESSOR_ADR}]({SUCCESSOR_ADR}.md)\n")
-    }
-
-    /// Verifies: API-sensor-tests-cite-successor
-    #[test]
-    fn a_record_whose_checks_adr_is_superseded_asks_the_successor() {
-        let status = superseded();
-        let sensor = [("scripts/sensor-x.sh", true)];
-        let run = |checks: Option<&str>, successor: bool, id: &str| {
-            check(&record(
-                &sensor,
-                checks,
-                successor,
-                &[("scripts/test-sensor-x.sh", id)],
-            ))
-        };
-        // The successor cited, whichever else is cited, passes.
-        assert!(run(Some(&status), true, SUCCESSOR_ADR).is_empty());
-        assert!(run(Some(&status), true, &format!("G-1 and {SUCCESSOR_ADR}")).is_empty());
-        // The old ADR alone is uncited, the message naming the successor.
-        let found = run(Some(&status), true, CHECKS_ADR);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].reason, "uncited");
-        assert_eq!(found[0].file, "scripts/test-sensor-x.sh");
-        assert_eq!(
-            found[0].message,
-            format!(
-                "does not cite {SUCCESSOR_ADR} — the self-test of a sensor cites the ADR that \
-                 decides the checks"
-            )
-        );
-        // The old ADR absent and the successor a file, as v0.17.0 lays the record out.
-        assert!(run(None, true, SUCCESSOR_ADR).is_empty());
-        assert_eq!(run(None, true, CHECKS_ADR)[0].reason, "uncited");
-        // The successor asked but no file: the tree fails once with `adr`, naming it.
-        let found = run(Some(&status), false, SUCCESSOR_ADR);
-        assert_eq!(
-            found
-                .iter()
-                .map(|f| (f.reason, f.file.as_str()))
-                .collect::<Vec<_>>(),
-            [("adr", format!("docs/adr/{SUCCESSOR_ADR}.md").as_str())]
-        );
-        assert!(
-            found[0].message.starts_with(SUCCESSOR_ADR),
-            "{}",
-            found[0].message
-        );
-    }
-
-    /// Verifies: API-sensor-tests-cite-successor
-    #[test]
-    fn a_record_whose_checks_adr_is_in_force_asks_it_as_before() {
-        let sensor = [("scripts/sensor-x.sh", true)];
-        for status in [
-            IN_FORCE,
-            "- **Status:** 🟡 proposed\n",
-            "- **Status:** ⚪ superseded\n",
-        ] {
-            for successor in [false, true] {
-                let old = [("scripts/test-sensor-x.sh", CHECKS_ADR)];
-                assert!(check(&record(&sensor, Some(status), successor, &old)).is_empty());
-                let new = [("scripts/test-sensor-x.sh", SUCCESSOR_ADR)];
-                let found = check(&record(&sensor, Some(status), successor, &new));
-                assert_eq!(found.len(), 1, "{status} {successor}");
-                assert_eq!(found[0].reason, "uncited");
-                assert!(
-                    found[0].message.contains(CHECKS_ADR),
-                    "{}",
-                    found[0].message
-                );
-            }
-        }
-        // Neither file: once with `adr`, naming NUC-checks-are-bash.
-        assert_eq!(
-            reasons(&record(&sensor, None, false, &[])),
-            [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
         );
     }
 
@@ -399,40 +265,11 @@ mod tests {
                  cites {CHECKS_ADR}"
             )
         );
-        found.checks_adr.checks_adr = None;
+        found.sensors.checks_adr = false;
         assert_eq!(
             reasons(&found),
             [("adr", format!("docs/adr/{CHECKS_ADR}.md"))]
         );
-    }
-
-    /// Each clause of the ADR on the checks is cited as it stands while that ADR is in force,
-    /// and by the clause of its successor the map of v0.16.0 moves it to where the successor
-    /// stands in its place; §8 has none there.
-    #[test]
-    fn a_clause_of_the_adr_on_the_checks_is_cited_by_the_map() {
-        let old = ChecksAdr::default();
-        let new = ChecksAdr {
-            checks_adr: None,
-            successor_adr: true,
-        };
-        for (clause, moved) in [
-            (1, Some(6)),
-            (2, Some(6)),
-            (3, Some(3)),
-            (4, Some(4)),
-            (5, Some(3)),
-            (6, Some(3)),
-            (7, Some(5)),
-            (8, None),
-            (9, Some(6)),
-        ] {
-            assert_eq!(old.cite(clause), Some(format!("{CHECKS_ADR} §{clause}")));
-            assert_eq!(
-                new.cite(clause),
-                moved.map(|m| format!("{SUCCESSOR_ADR} §{m}"))
-            );
-        }
     }
 
     // A self-test cites the ADR on the checks by a marker that joins it by `and`.
