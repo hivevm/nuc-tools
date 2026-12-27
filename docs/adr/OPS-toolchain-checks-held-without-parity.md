@@ -94,8 +94,8 @@ The catalogue entry *Toolchain* offers three forms:
   does.
 
 A design revision has since called for mutation testing, which
-[DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) decides. None has
-called for a duplication tool.
+[DEV-review-reads-mutants-on-instruction](DEV-review-reads-mutants-on-instruction.md) decides. None
+has called for a duplication tool.
 
 `cargo deny check` and `cargo audit` both fetch the RustSec advisory database, so the script that
 runs them needs the network. The pre-push hook runs every check of the gate, so it needs the
@@ -199,7 +199,7 @@ harness.
 - the copies of the bash's tables, which TEST-copied-tables-record-the-bash decides;
 - what the release workflow publishes, and how, beyond the step of clause 7;
 - the workflows that publish or measure, which are no gates, beyond clauses 7, 9, and 13;
-- mutation testing, which DEV-review-reads-mutants-outside-gate decides;
+- mutation testing, which DEV-review-reads-mutants-on-instruction decides;
 - a duplication tool;
 - the test layout and harness, a decision of its own.
 
@@ -247,8 +247,8 @@ None.
 - **Skip the audit when the network is down** — a pass on a database never fetched is the silent
   pass Q-1 forbids.
 - **Mutation testing as a check of the gate** — a run of the tests per mutant would hold up every
-  push. [DEV-review-reads-mutants-outside-gate](DEV-review-reads-mutants-outside-gate.md) has the
-  review read it instead.
+  push. [DEV-review-reads-mutants-on-instruction](DEV-review-reads-mutants-on-instruction.md) has
+  the review read it instead.
 - **Mutation testing on a schedule** — it runs whatever changed, and its report reaches a session
   long after the change. The review of a change reads its own mutants instead.
 - **A duplication tool (jscpd)** — none yet. The design revision adds it if duplication shows up.

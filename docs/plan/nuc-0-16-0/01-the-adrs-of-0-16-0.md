@@ -53,7 +53,14 @@ a change folded into a sibling where it is the natural home:
 - DEV-checks-change-here-against-copies supersedes DEV-checks-change-here-after-bash;
 - API-upgrade-from-v0-16-0 supersedes API-upgrade-from-v0-15-0;
 - API-sensor-tests-cite-one-adr supersedes API-sensor-tests-cite-successor;
-- API-command-line-and-claim-exits also supersedes API-branch-commands-keep-remote-hooks.
+- API-command-line-and-claim-exits also supersedes API-branch-commands-keep-remote-hooks;
+- DEV-review-reads-mutants-on-instruction supersedes DEV-review-reads-mutants-outside-gate;
+- OPS-unrun-lines-declared-in-toml supersedes OPS-unrun-lines-as-declared-check.
+
+The last two follow from the take-up of v0.17.0. Both drew the naming and the header form of their
+sensors from clause 4 of NUC-checks-are-bash, and the first its place outside the gate from clause
+7. The map of the release carries neither the naming nor that kind of clause 7. Each successor
+decides them by itself, as the maintainer decided on 2026-12-27.
 
 The three template ADRs are not part of this batch: their tickets propose their own ADRs after the
 template's acceptance.
@@ -94,10 +101,10 @@ template's acceptance.
 with the human: the human accepts each ADR, and the session stops after the proposal until the human
 says "<ID> ist angenommen". The batch is reviewed in one round.
 
-The acceptance waits for the commits of
-docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md on feat/nuc-0-16-0, as the
-maintainer decided on 2026-12-27. Until then this repository's record has NUC-checks-are-bash in
-force, which API-gate-runs-the-carried-list no longer narrows. Once ticket 12 is in, the acceptance
-moves the links of the batch to the base of v0.17.0. OPS-toolchain-checks-held-without-parity
-narrows, and SEC-gate-jobs-split-declared-checks extends, NUC-checks-are-bash §5. Both then name
+The acceptance is one step with docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md,
+after tickets 02 and 03 are on feat/nuc-0-16-0, as the maintainer decided on 2026-12-27. Until then
+this repository's record has NUC-checks-are-bash in force, which API-gate-runs-the-carried-list no
+longer narrows. In that step the take-up and the flips land together, and the links of the batch
+move to the base of v0.17.0. OPS-toolchain-checks-held-without-parity narrows, and
+SEC-gate-jobs-split-declared-checks extends, NUC-checks-are-bash §5. Both then name
 `NUC-checks-run-by-nuc §3`, to which the map of v0.16.0 moves that clause.

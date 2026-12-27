@@ -46,10 +46,15 @@ As the ADRs of ticket 01 say:
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/01-the-adrs-of-0-16-0.md
+- None (can start immediately)
 
 ## Mode
 
 with the human: DEV-one-agent-one-ticket allows no unattended work. The tickets are worked in order
 on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve, the ruleset and
 the merge are the human's. The stop: two red runs of the gate on one cause.
+
+It builds against the proposed ADRs of ticket 01, which two rounds of review read. Their acceptance
+comes with ticket 12, after this ticket and ticket 03, as the maintainer decided on 2026-12-27. So
+ticket 01 cannot block it. A change the human makes at the acceptance comes back to this ticket's
+code.

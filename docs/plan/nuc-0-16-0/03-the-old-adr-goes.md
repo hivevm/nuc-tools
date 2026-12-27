@@ -15,6 +15,20 @@ ADR says, the code that asks for the old one goes:
 - the keys that no run can reach any more stay listed, and `tests/contract.unshown` names each
   with its reason.
 
+Ticket 12 takes up v0.17.0 after this ticket, and that release deletes the file of
+NUC-checks-are-bash. From then on, `docs/adr-refs` fails each line outside the record that names it
+as `unmatched`. The ticket-12 run of 2026-12-27 found these files naming it, by line count:
+
+- `shims/pre-commit`, `shims/pre-merge-commit`, `shims/pre-push`, one each
+  (`checks_clause="NUC-checks-are-bash §6"`);
+- `src/hook.rs` 1, `src/rules/shell_mode.rs` 4, `src/rules/traceability_coverage.rs` 3,
+  `src/rules/traceability_sensor_tests.rs` 8, `src/shell/tree.rs` 1;
+- `tests/check.rs` 22, `tests/contract.rs` 2, `tests/hooks.rs` 6.
+
+Each goes or names the successor. A test that must still write the old identifier into a fixture
+builds it at run time, as TEST-copies-keep-foreign-identifiers §5 asks. The copied tables are ticket
+12's.
+
 ## Acceptance criteria
 
 - [ ] Given the source and the shims, when they are searched for NUC-checks-are-bash, then only the

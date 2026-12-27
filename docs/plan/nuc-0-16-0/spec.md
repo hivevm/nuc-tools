@@ -152,6 +152,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
+- **The order.** Tickets 02 and 03 come first. Then the take-up of v0.17.0 (ticket 12) and the
+  acceptance of the ADRs of ticket 01 land in one step, with the map. The maintainer decided so on
+  2026-12-27.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.16.0 decides template releases from v0.16.0 on.
   - A tree of v0.15.x is refused by each command that decides a tree, the hooks included, with
