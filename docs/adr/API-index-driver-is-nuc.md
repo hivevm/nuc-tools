@@ -1,4 +1,4 @@
-# API-index-driver-is-nuc: The merge driver of the ADR index is `nuc hook merge-adr-index`, named by the git configuration with no shim between, and `hooks/pin` and `devcontainer/git-settings` ask for the shim only where a tree still carries it
+# API-index-driver-is-nuc: The merge driver of the ADR index is `nuc hook merge-adr-index`, named by the git configuration with no shim between, `hooks/pin` pins the shim only where a tree carries it, and `devcontainer/git-settings` asks for the `nuc` command only where `.githooks/` holds the four other hooks and no shim
 
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-27
@@ -27,15 +27,16 @@ read the shim:
 
 A tree of v0.18.0 fails both. `nuc` 0.16.0 knows template releases up to v0.17.0, so it cannot tell
 v0.18.0 by its release. A tree's `.githooks/` can tell: a tree that ships the shim still pins it,
-and a tree without it names `nuc`. This repository goes on shipping `shims/merge-adr-index`
-([API-shims-cite-one-adr](API-shims-cite-one-adr.md)) for the releases that carry it. The change of
-the two rules is decided here, as
+and a tree whose `.githooks/` holds the four other hooks and no shim names `nuc`. This repository
+goes on shipping `shims/merge-adr-index` ([API-shims-cite-one-adr](API-shims-cite-one-adr.md)) for
+the releases that carry it. The change of the two rules is decided here, as
 [DEV-checks-change-here-against-copies](DEV-checks-change-here-against-copies.md) asks.
 
 ## Decision
 
-We will name `nuc hook merge-adr-index %O %A %B %S %X %Y` as the driver's command line, and have
-both rules ask for the shim only where a tree carries it.
+We will name `nuc hook merge-adr-index %O %A %B %S %X %Y` as the driver's command line. `hooks/pin`
+will pin the shim only where a tree carries it. `devcontainer/git-settings` will ask for the `nuc`
+command only where `.githooks/` holds the four other hooks and no shim.
 
 1. **The command.** The command line the configuration names is
    `nuc hook merge-adr-index %O %A %B %S %X %Y`, as `nuc` has carried it since 0.12.0. Its exit

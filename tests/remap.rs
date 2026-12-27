@@ -1162,16 +1162,24 @@ fn a_path_out_through_a_linked_directory_refuses() {
 }
 
 /// A file whose first NUL byte stands past grep's first buffer is skipped all the same, as every
-/// file with a NUL byte is.
+/// file with a NUL byte is. The NUL stands past 128 KiB, beyond the first buffer of the greps in
+/// use, so the script's `grep -Iq .` reads the file as text where a grep is at hand.
 /// Verifies: API-remap-names-its-differences
 #[test]
 fn a_nul_byte_past_the_first_buffer_skips_the_file() {
     let d = repo("late-nul");
     let maps = Outside::new(&d);
     let mut late = format!("{}\n", id("one")).into_bytes();
-    late.extend(std::iter::repeat_n(b'x', 40 * 1024));
+    late.extend(std::iter::repeat_n(b'x', 256 * 1024));
     late.push(0);
     fs::write(d.root().join("late.txt"), &late).expect("written");
+    if let Ok(grep) = std::process::Command::new("grep")
+        .args(["-Iq", "."])
+        .arg(d.root().join("late.txt"))
+        .output()
+    {
+        assert_eq!(grep.status.code(), Some(0), "the script's grep reads the file as text");
+    }
     d.write("README.md", &format!("{}\n", id("one")));
     let map = maps.map("map-late", &[&format!("{} {}", id("one"), id("four"))]);
     let output = d.nuc(&["remap", &map]);

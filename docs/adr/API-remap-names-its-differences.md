@@ -12,14 +12,16 @@ changes. Clause 8 is added, and the last sentence of clause 6 points to it.
 
 The review of ticket 14 of the plan of `nuc` 0.16.0 ran the script of template release v0.17.0 and
 `nuc remap` side by side, on 300 random trees and maps and on hand-written cases. They agreed on
-every random tree. The hand-written cases found five more kinds of difference, beyond the two
-that clause 6 named, `--repo` and the panic's exit:
+every random tree. The hand-written cases and the review found seven more, beyond the two that
+clause 6 named, `--repo` and the panic's exit:
 
-- a listed file it cannot read or write, and a blob list of the hooks it cannot read, refuse;
+- a listed file it cannot read, and a blob list of the hooks it cannot read, refuse;
+- a file it cannot write refuses;
 - the output is sorted by bytes, not in the locale;
 - a path that leads out of the repository through a directory that is a symbolic link is refused;
 - every file with a NUL byte is skipped, not only one with a NUL byte in grep's first buffer;
-- a map it cannot read prints its own line.
+- a map it cannot read prints its own line;
+- what git or the file system cannot decide refuses, where the script goes on.
 
 In each, the port does what the rest of `nuc` does, and the script does what bash does by default.
 The maintainer decided on 2026-12-27 that `nuc remap` keeps its behaviour, and that the record names
@@ -29,7 +31,6 @@ it refused; the port now writes every file before it prints the first path, so a
 nothing on stdout, as clause 5 says.
 
 The rest of this context is that of API-remap-keeps-the-script-contract.
-
 
 The template ships `.agents/skills/normalize/remap.sh`. It applies a map of ADR identifiers,
 clauses, and criteria to every reference in the tree. The normalize skill runs it for a
@@ -122,7 +123,6 @@ We will add the command `nuc remap [--check] <map file>`, which does what
 7. **On instruction.** `nuc remap` changes the repository. It is no check, no sensor, and no entry
    of the list `nuc gate` runs. It runs on the instruction of a human or a skill, as the script did
    (NUC-checks-run-by-nuc §5).
-
 8. **The differences from the script.** Where `nuc remap` and the script differ, `nuc remap` does
    as this clause says. The take-up names each difference, as clause 2 of
    `NUC-template-bash-moves-into-nuc` asks:
@@ -143,10 +143,17 @@ We will add the command `nuc remap [--check] <map file>`, which does what
      a directory that is now a symbolic link out of the repository. The script rewrites the file
      it leads to, outside the repository.
    - It skips every file with a NUL byte, as clause 4 says. The script's `grep -Iq .` stops at its
-     first match. So it reads only the first buffer, about 32 KiB, and rewrites a file whose first
-     NUL byte stands past it.
+     first match. So it reads only grep's first buffer, whose size depends on the grep, and
+     rewrites a file whose first NUL byte stands past it.
    - A map it cannot read refuses with exit 1 and the line `remap: <path>: unreadable — <why>`.
      The script prints bash's error and then the line `remap: the map is empty`.
+   - What git or the file system cannot decide refuses with exit 1 and a line that names it. One
+     such case is a top of the repository git cannot name. Another is a `git ls-files` that
+     fails, where the script lists no file and exits 0. A third is a `.githooks/nuc.blobs` that
+     resolves outside the repository, which the script reads.
+   - The refusals of a read that leads outside the repository exit 1, not 2: exit 2 means
+     references left, as clause 5 says. Q-12 of the specification names `nuc remap` as its
+     exception for this.
 
 **Out of scope:**
 
@@ -210,7 +217,7 @@ None.
 - Neutral: the contract of the command line names `nuc remap` among the exceptions of its clause 7
   from API-command-line-remap-and-lanes on. The two take effect in one step.
 - Neutral: the handwork after a remap stays in the skills.
-- Negative: the take-up names eight differences, not two, and a derived project that relied on the
+- Negative: the take-up names nine differences, not two, and a derived project that relied on the
   script's silence over an unreadable file now sees a refusal.
 
 ## Enforcement
@@ -228,5 +235,5 @@ None.
   - an unreadable listed file, an unreadable blob list, and an unreadable map;
   - an unwritable file, with nothing on stdout;
   - a path out of the repository through a directory that is a symbolic link;
-  - a file whose NUL byte stands past the first 32 KiB;
+  - a file whose first NUL byte stands past 128 KiB, which the script reads and rewrites;
   - the order of bytes.
