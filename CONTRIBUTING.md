@@ -273,10 +273,10 @@ The hooks are the reference shims of `nuc`, the binary of
 [`.githooks/nuc.blobs`](.githooks/nuc.blobs) names
 ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)). Each hands its decision to
 `nuc hook <name>` and runs the checks where `nuc` answers that they run, by `nuc gate`. It runs
-the list `nuc` carries for the template release; a tree that still has the runner
-`scripts/check-all.sh`, or names a release before v0.15.0, it refuses, and `nuc` 0.14.0 takes such
-a tree up first. The rule
-`hooks/pin` fails on a hook that differs from its blob.
+the list `nuc` carries for the template release and the checks `nuc.toml` declares, as
+[NUC-checks-run-by-nuc §3](docs/adr/NUC-checks-run-by-nuc.md) says; a tree that still has the
+runner `scripts/check-all.sh`, or names a release before v0.16.0, it refuses, and `nuc` 0.15.0
+takes such a tree up first. The rule `hooks/pin` fails on a hook that differs from its blob.
 Where `nuc` is installed, a hook needs one no older than the `minimum` of [`nuc.toml`](nuc.toml).
 Its `rules` turn on every `hook/` rule, none of which a project removes. They also turn on each
 rule of the list `nuc` carries for the template release, which `nuc gate` runs itself. Its
@@ -318,6 +318,8 @@ append conflicts.
 | `merge-adr-index` | nothing: it merges the rows of the ADR index from both sides, and stops on a conflict in its prose | merges the index as text, with a warning | a clone without the driver, which merges the index as text |
 
 `--changed` selects no check: every entry of the list `nuc` carries and every declared check runs.
+CI runs the same on every pull request and on `main`
+([NUC-checks-run-by-nuc §3](docs/adr/NUC-checks-run-by-nuc.md)).
 A bypass is a deliberate act, not a default;
 [NUC-main-only-via-pr §6](docs/adr/NUC-main-only-via-pr.md) says when an agent may. Each refusal
 says what to do instead.

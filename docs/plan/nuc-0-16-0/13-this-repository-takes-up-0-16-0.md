@@ -40,6 +40,7 @@ pin of this repository to it. Then this repository:
 
 - docs/plan/nuc-0-16-0/04-declared-checks-split-across-gate-jobs.md
 - docs/plan/nuc-0-16-0/05-another-host-has-a-green-gate.md
+- docs/plan/nuc-0-16-0/15-nuc-merges-the-adr-index.md
 
 ## Mode
 

@@ -28,9 +28,34 @@ pub struct CheckLists {
     /// Each `scripts/host/<host>/<name>.sh` the bash's glob lists that is a file
     /// as `-f` finds it, in the order of the bytes of their paths.
     pub hosts: Vec<crate::host::Script>,
+    /// Whether the work tree has no file and no directory `.github`: a project on another host,
+    /// whose CI file no rule reads (API-tree-without-adapter-reports-nothing §2).
+    pub without_adapter: bool,
 }
 
 pub const CHECKS: &str = ".github/workflows/checks.yml";
+
+/// The directory of the GitHub adapter, which a project on another host deletes.
+pub const ADAPTER: &str = ".github";
+
+/// The rules that report nothing on a tree without [`ADAPTER`]
+/// (API-tree-without-adapter-reports-nothing §1).
+pub const WITHOUT_ADAPTER_RULES: &[&str] = &[
+    "checks/declared",
+    "github/check-lists",
+    "github/opens-no-issue",
+    "github/template-identity",
+];
+
+/// The line `nuc check` and `nuc gate` write once on the standard error where they run a rule of
+/// [`WITHOUT_ADAPTER_RULES`] on a tree without [`ADAPTER`]: no finding, no key, no change of the
+/// exit code (API-tree-without-adapter-reports-nothing §4).
+pub fn without_adapter_note(command: &str) -> String {
+    format!(
+        "{command}: the tree has no .github/, so no CI file is read and the declared checks are \
+         held to no job of CI (API-tree-without-adapter-reports-nothing §4)\n"
+    )
+}
 
 pub const CHECK_ALL: &str = "scripts/check-all.sh";
 
@@ -435,48 +460,174 @@ pub fn walk(text: &[u8]) -> Walk<'_> {
     walk
 }
 
-/// Whether the line is a one-line step that runs the runner's list by `nuc gate --ci`, as the
-/// template's bash of v0.14.5 matches it:
-/// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
-/// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`.
+/// Whether the line is a one-line step that runs the list by `nuc gate --ci`, as
+/// [`gate_ci_only`] reads it, by the whole list or by labels.
 pub fn gate_ci_step(line: &[u8]) -> bool {
+    gate_ci_only(line).is_some()
+}
+
+/// The labels of the options `--only` of a one-line step `nuc gate --ci`, none for a step that
+/// runs every check, and `None` for a line that is no such step. The step is the line the
+/// template's bash of v0.14.5 matches,
+/// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
+/// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`, with
+/// none or more options `--only <label>` after its three values and before the last `--verbose`,
+/// each label one word as [`only_label`] reads it. The value of the `run:` may stand in YAML
+/// quotes, as [`run_value`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
+pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
+    let value = run_key(line)?;
+    gate_ci_command(&run_value(value, &[])?)
+}
+
+/// The text after the `run:` of a line that opens with it, an item's `- ` before it allowed, and
+/// one blank or more after it.
+pub fn run_key(line: &[u8]) -> Option<&[u8]> {
     let mut s = skip_spaces(line);
     if let Some(rest) = s.strip_prefix(b"-") {
-        match spaces_then(rest) {
-            Some(rest) => s = rest,
-            None => return false,
-        }
+        s = spaces_then(rest)?;
     }
-    let Some(mut s) = s
-        .strip_prefix(b"run:")
-        .and_then(|s| space_then(s, b"nuc"))
-        .and_then(|s| space_then(s, b"gate"))
-    else {
-        return false;
+    spaces_then(s.strip_prefix(b"run:")?)
+}
+
+/// The value of a `run:`, as YAML reads it, from the text after its colon and the lines of
+/// content below it, where the value is one line: a plain scalar as it stands, the scalar of a
+/// single- or double-quoted string, where a double-quoted one escapes only `"` and `\`, and the
+/// one line of a block scalar `|` or `>`. A comment may follow a quoted string or the indicator of
+/// a block. `None` for any other form, such as a plain or quoted scalar that goes on below
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn run_value(value: &[u8], below: &[&[u8]]) -> Option<Vec<u8>> {
+    let value = trim_spaces(value);
+    // After the closing quote: nothing, or a comment after a blank.
+    let ends = |after: &[u8]| {
+        let rest = skip_spaces(after);
+        rest.is_empty() || (rest.len() < after.len() && rest[0] == b'#')
     };
+    match value.first() {
+        Some(b'|' | b'>') => {
+            let indicator = value[1..]
+                .strip_prefix(b"-")
+                .or(value[1..].strip_prefix(b"+"));
+            let indicator = indicator.unwrap_or(&value[1..]);
+            let header = skip_spaces(indicator);
+            let blank = header.len() < indicator.len() || indicator.is_empty();
+            let [line] = below else {
+                return None;
+            };
+            (header.is_empty() || (blank && header[0] == b'#')).then(|| trim_spaces(line).to_vec())
+        }
+        Some(b'\'') if below.is_empty() => {
+            let mut out = Vec::new();
+            let mut i = 1;
+            while i < value.len() {
+                match (value[i], value.get(i + 1)) {
+                    (b'\'', Some(b'\'')) => {
+                        out.push(b'\'');
+                        i += 2;
+                    }
+                    (b'\'', _) => return ends(&value[i + 1..]).then_some(out),
+                    (b, _) => {
+                        out.push(b);
+                        i += 1;
+                    }
+                }
+            }
+            None
+        }
+        Some(b'"') if below.is_empty() => {
+            let mut out = Vec::new();
+            let mut i = 1;
+            while i < value.len() {
+                match (value[i], value.get(i + 1)) {
+                    (b'\\', Some(&escaped @ (b'"' | b'\\'))) => {
+                        out.push(escaped);
+                        i += 2;
+                    }
+                    (b'\\', _) => return None,
+                    (b'"', _) => return ends(&value[i + 1..]).then_some(out),
+                    (b, _) => {
+                        out.push(b);
+                        i += 1;
+                    }
+                }
+            }
+            None
+        }
+        Some(_) if below.is_empty() => Some(value.to_vec()),
+        _ => None,
+    }
+}
+
+/// The text without its leading and trailing spaces.
+fn trim_spaces(s: &[u8]) -> &[u8] {
+    let s = skip_spaces(s);
+    let end = s.iter().rposition(|&b| !is_space(b)).map_or(0, |at| at + 1);
+    &s[..end]
+}
+
+/// The labels of the options `--only` of a command `nuc gate --ci`, the value of a `run:`, none
+/// for a command that runs every check, and `None` for any other: `nuc gate`, `--verbose` or not,
+/// `--ci` and three variables in double quotes, none or more options `--only <label>`, each label
+/// one word as [`only_label`] reads it, and `--verbose` or not, the words apart by blanks. Both
+/// `checks/declared` and `github/check-lists` read a gate step by it
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
+    let mut s = skip_spaces(command)
+        .strip_prefix(b"nuc")
+        .and_then(|s| space_then(s, b"gate"))?;
     if let Some(rest) = space_then(s, b"--verbose") {
         s = rest;
     }
-    let Some(mut s) = space_then(s, b"--ci") else {
-        return false;
-    };
+    let mut s = space_then(s, b"--ci")?;
     for _ in 0..3 {
-        let Some(rest) = spaces_then(s).and_then(|s| s.strip_prefix(b"\"$")) else {
-            return false;
-        };
+        let rest = spaces_then(s).and_then(|s| s.strip_prefix(b"\"$"))?;
         let name = rest
             .iter()
             .take_while(|&&b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
             .count();
-        let Some(rest) = rest[name..].strip_prefix(b"\"").filter(|_| name > 0) else {
-            return false;
-        };
-        s = rest;
+        s = rest[name..].strip_prefix(b"\"").filter(|_| name > 0)?;
+    }
+    let mut labels = Vec::new();
+    while let Some(rest) = space_then(s, b"--only").and_then(spaces_then) {
+        let (label, after) = only_label(rest)?;
+        labels.push(label);
+        s = after;
     }
     if let Some(rest) = space_then(s, b"--verbose") {
         s = rest;
     }
-    skip_spaces(s).is_empty()
+    skip_spaces(s).is_empty().then_some(labels)
+}
+
+/// The label of an option `--only` that opens `s`, and the text after it, where it is one word in
+/// one of three forms: the label as it stands, of characters no POSIX shell reads specially; the
+/// label in double quotes, without `"`, `$`, a backtick, a backslash, or a line break; or the label
+/// in single quotes, without `'` or a line break. A space or the end follows the word
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn only_label(s: &[u8]) -> Option<(String, &[u8])> {
+    let (label, after) = match s.first()? {
+        quote @ (b'"' | b'\'') => {
+            let inner = &s[1..];
+            let end = inner.iter().position(|b| b == quote)?;
+            let label = &inner[..end];
+            let barred: &[u8] = if *quote == b'"' { b"$`\\\n\r" } else { b"\n\r" };
+            if label.iter().any(|b| barred.contains(b)) {
+                return None;
+            }
+            (label, &inner[end + 1..])
+        }
+        _ => {
+            let end = s.iter().position(|&b| is_space(b)).unwrap_or(s.len());
+            let word = &s[..end];
+            if !word.iter().all(|&b| crate::config::is_plain(char::from(b))) {
+                return None;
+            }
+            (word, &s[end..])
+        }
+    };
+    if after.first().is_some_and(|&b| !is_space(b)) {
+        return None;
+    }
+    Some((String::from_utf8(label.to_vec()).ok()?, after))
 }
 
 /// The text after its leading spaces.
@@ -679,6 +830,80 @@ mod tests {
             ("      - - run: nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
         ] {
             assert_eq!(gate_ci_step(line.as_bytes()), is, "{line:?}");
+        }
+    }
+
+    /// The value of a `run:` as YAML reads it where it is one line: plain, single-quoted with `''`
+    /// for a quote, double-quoted with `\"` and `\\`, a comment after the closing quote, and a
+    /// block `|` or `>` of one line; any other form is none.
+    /// Verifies: SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn a_run_value_is_read_in_its_yaml_forms_where_it_is_one_line() {
+        let value = |text: &str, below: &[&str]| {
+            let below: Vec<&[u8]> = below.iter().map(|l| l.as_bytes()).collect();
+            run_value(text.as_bytes(), &below).map(|v| String::from_utf8(v).expect("UTF-8"))
+        };
+        let one = |text: &str| value(text, &[]);
+        assert_eq!(one(" a b ").as_deref(), Some("a b"));
+        assert_eq!(one(" 'it''s: \"x\"' ").as_deref(), Some("it's: \"x\""));
+        assert_eq!(
+            one(" \"say \\\"x\\\" \\\\\" # c").as_deref(),
+            Some("say \"x\" \\")
+        );
+        assert_eq!(value(" |", &["  cmd: a  "]).as_deref(), Some("cmd: a"));
+        assert_eq!(value(" >- # c", &["cmd"]).as_deref(), Some("cmd"));
+        for (text, below) in [
+            (" 'open", &[][..]),
+            (" \"open", &[]),
+            (" 'x' y", &[]),
+            (" 'x'# c", &[]),
+            (" \"\\n\"", &[]),
+            (" plain", &["more"]),
+            (" 'x'", &["more"]),
+            (" |", &["a", "b"]),
+            (" |", &[]),
+            (" |2", &["a"]),
+            (" |# c", &["a"]),
+        ] {
+            assert_eq!(value(text, below), None, "{text:?} {below:?}");
+        }
+        assert_eq!(
+            gate_ci_only(
+                b"  - run: 'nuc gate --ci \"$A\" \"$B\" \"$C\" --only \"github: adapter check\"'"
+            ),
+            Some(vec!["github: adapter check".to_owned()])
+        );
+    }
+
+    /// A step `nuc gate --ci` may name checks by `--only` after its three values, each label one
+    /// word in one of three forms; a label in another form, or `--only` before `--ci`, makes the
+    /// line no gate step.
+    /// Verifies: SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn a_gate_ci_step_takes_labels_by_only() {
+        let ci = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"";
+        for (rest, labels) in [
+            ("", Some(vec![])),
+            (" --only docs", Some(vec!["docs"])),
+            (" --only docs --verbose", Some(vec!["docs"])),
+            (
+                " --only \"Budget check\"  --only 'Fixups check'",
+                Some(vec!["Budget check", "Fixups check"]),
+            ),
+            ("\t--only\ta", Some(vec!["a"])),
+            (" --only \"a$b\"", None),
+            (" --only 'a", None),
+            (" --only a\"b\"", None),
+            (" --only \"a\"b", None),
+            (" --only a;b", None),
+            (" --only", None),
+            (" --onlya", None),
+            (" --verbose --only a", None),
+        ] {
+            let line = format!("{ci}{rest}");
+            let want =
+                labels.map(|l: Vec<&str>| l.into_iter().map(str::to_owned).collect::<Vec<_>>());
+            assert_eq!(gate_ci_only(line.as_bytes()), want, "{line:?}");
         }
     }
 

@@ -15,8 +15,9 @@ use super::{EARLIEST, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::bash::{find, is_space};
 use crate::check_lists::{
-    CHECKS, GUIDE, TOML, finding_of, gate_ci_step, indented_key, job_line, key_at, key_line,
-    line_script, not_gates_declared, required_checks, skip_spaces, strategy_matrix,
+    CHECKS, GUIDE, TOML, finding_of, gate_ci_command, gate_ci_only, indented_key, job_line, key_at,
+    key_line, line_script, not_gates_declared, required_checks, run_key, run_value, skip_spaces,
+    strategy_matrix,
 };
 use crate::config::Version;
 use crate::finding::Finding;
@@ -42,6 +43,8 @@ pub const RULE: Rule = Rule {
         "shell",
         "operator",
         "runner",
+        "missed",
+        "label",
     ],
     explain: "Every job of a workflow under .github/workflows/ runs the list nuc carries on a \
               one-line 'run: nuc gate --ci' step, and runs no other script itself: a second list \
@@ -51,7 +54,9 @@ pub const RULE: Rule = Rule {
               gate that is skipped, or fails and passes, decides nothing. The required checks \
               between the 'required-checks' markers of CONTRIBUTING.md name the jobs of \
               checks.yml, a job with a matrix by its check runs. A workflow that is no gate, under \
-              'not_gates' of nuc.toml, may run its own commands, each script one the gate runs.",
+              'not_gates' of nuc.toml, may run its own commands, each script one the gate runs. \
+              Gate jobs may split the list by --only: then each check of it runs in some job. A \
+              tree without .github/ reports nothing.",
     reads: &[
         Input::Contributing,
         Input::CheckLists,
@@ -68,6 +73,11 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
+    // A tree without `.github/` has no workflow to compare
+    // (API-tree-without-adapter-reports-nothing §3).
+    if lists.without_adapter {
+        return Vec::new();
+    }
     // Every tree the floor keeps is held to the list nuc carries, of the release it is read as
     // (API-rules-read-the-carried-list §3).
     let carried = inputs.release.unwrap_or_else(crate::placement::newest);
@@ -93,6 +103,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let not_gate = not_gates_declared(RULE_ID, declared, lists, &mut found);
     let mut workflows = Workflows {
         list,
+        whole: false,
+        named: Vec::new(),
         jobs: Vec::new(),
         matrix_jobs: Vec::new(),
         published: Vec::new(),
@@ -112,6 +124,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         return found;
     }
     held_to_tables(inputs, list, &workflows.published, &mut found);
+    held_to_jobs(inputs, &workflows, &mut found);
     required_checks(
         RULE_ID,
         text.as_bytes(),
@@ -156,6 +169,58 @@ fn held_to_tables(
     }
 }
 
+/// Where the gate steps of `checks.yml` split the list by `--only`, and none runs it whole, each
+/// entry of the list runs in some job by its label, or is `missed`; one whose rules `nuc.toml`
+/// all leaves off needs none. A label of `--only` that names no entry and no check `nuc.toml`
+/// declares is `label` (API-rules-read-the-carried-list §3).
+fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>) {
+    if workflows.named.is_empty() {
+        return;
+    }
+    let Some(list) = crate::gate::lists::list_for(workflows.list) else {
+        return;
+    };
+    let config = inputs.toml.as_ref();
+    let on = |rule: &&str| config.is_none_or(|config| config.rules.iter().any(|on| on == rule));
+    let named = |label: &str| workflows.named.iter().any(|named| named == label);
+    for entry in list.entries.iter().filter(|_| !workflows.whole) {
+        let off = match entry.port {
+            crate::gate::Port::Rules(rules) => !rules.iter().any(on),
+            _ => false,
+        };
+        if !off && !named(entry.label) {
+            found.push(finding(
+                "missed",
+                CHECKS,
+                format!(
+                    "no job runs the check '{}' of the list of template release v{}, by the whole \
+                     list or by its label after --only — a check of the local gate that no job \
+                     runs holds nowhere in CI (API-rules-read-the-carried-list §3)",
+                    entry.label, list.release
+                ),
+            ));
+        }
+    }
+    let declared = config.map_or(&[][..], |config| config.checks.as_slice());
+    let mut seen: Vec<&str> = Vec::new();
+    for label in &workflows.named {
+        let known = list.entries.iter().any(|entry| entry.label == label)
+            || declared.iter().any(|check| check.label == *label);
+        if !known && !seen.contains(&label.as_str()) {
+            seen.push(label);
+            found.push(finding(
+                "label",
+                CHECKS,
+                format!(
+                    "a gate step runs --only '{label}', which names no check of the list and none \
+                     nuc.toml declares — the step runs nothing it means to \
+                     (API-rules-read-the-carried-list §3)"
+                ),
+            ));
+        }
+    }
+}
+
 /// The scripts an entry of the list of `release` ports, by the table of the scripts `nuc gate`
 /// ports; none for a release without a list.
 fn ported_by(release: Version) -> Vec<&'static [u8]> {
@@ -174,6 +239,10 @@ fn ported_by(release: Version) -> Vec<&'static [u8]> {
 /// the tree is held to.
 struct Workflows {
     list: Version,
+    /// Whether a gate step of `checks.yml` runs the whole list.
+    whole: bool,
+    /// The labels of `--only` of the gate steps of `checks.yml`, in their order.
+    named: Vec<String>,
     jobs: Vec<Vec<u8>>,
     matrix_jobs: Vec<Vec<u8>>,
     published: Vec<Vec<u8>>,
@@ -235,7 +304,13 @@ impl Workflows {
         };
         let mut in_jobs = false;
         let mut key: Option<&[u8]> = None;
-        for line in read_lines(text) {
+        let lines = read_lines(text);
+        // The line of a block scalar of one line that is a gate step, read with its `run:`.
+        let mut skip = None;
+        for (at, &line) in lines.iter().enumerate() {
+            if skip == Some(at) {
+                continue;
+            }
             if line.starts_with(b"jobs:") {
                 in_jobs = true;
                 continue;
@@ -273,8 +348,14 @@ impl Workflows {
             {
                 r.workflows.matrix_jobs.push(r.job.to_vec());
             }
-            if gate_ci_step(line) {
-                r.ran(line);
+            if let Some(labels) = gate_ci_only(line) {
+                r.ran(line, is_checks, labels);
+                continue;
+            }
+            if let Some((labels, content)) = block_gate(&lines, at) {
+                r.ran(line, is_checks, labels);
+                r.run_col = None;
+                skip = Some(content);
                 continue;
             }
             let Some((script, _)) = line_script(line) else {
@@ -284,6 +365,32 @@ impl Workflows {
         }
         r.job_done();
     }
+}
+
+/// The labels of a gate step whose `run:` on line `at` is a block scalar, `|` or `>`, of one line
+/// of content deeper than the `run:`, and the index of that line; `None` for any other line. Its
+/// command is read as a one-line `run:` is (SEC-gate-jobs-split-declared-checks §8).
+fn block_gate(lines: &[&[u8]], at: usize) -> Option<(Vec<String>, usize)> {
+    let line = lines[at];
+    let value = run_key(line)?;
+    if !matches!(skip_spaces(value).first(), Some(b'|' | b'>')) {
+        return None;
+    }
+    let col = find(line, b"run:")?;
+    // A `#` line deeper than the `run:` is content of the block in YAML, not a comment.
+    let content = |l: &&[u8]| !skip_spaces(l).is_empty();
+    let deeper = |l: &[u8]| l.iter().take_while(|&&b| b == b' ').count() > col;
+    let mut below = lines[at + 1..]
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| content(l))
+        .take_while(|(_, l)| deeper(l));
+    let (first, text) = below.next()?;
+    if below.next().is_some() {
+        return None;
+    }
+    let command = run_value(value, &[text])?;
+    Some((gate_ci_command(&command)?, at + 1 + first))
 }
 
 impl<'a> Reading<'a, '_> {
@@ -341,8 +448,15 @@ impl<'a> Reading<'a, '_> {
     }
 
     /// A run of the list on the line: the job runs it, the step is a gate step, and the next line
-    /// must not carry it on deeper than its `run:`.
-    fn ran(&mut self, line: &[u8]) {
+    /// must not carry it on deeper than its `run:`. In `checks.yml`, its labels of `--only` are
+    /// the entries it runs, none for the whole list (API-rules-read-the-carried-list §3).
+    fn ran(&mut self, line: &[u8], is_checks: bool, labels: Vec<String>) {
+        if is_checks {
+            if labels.is_empty() {
+                self.workflows.whole = true;
+            }
+            self.workflows.named.extend(labels);
+        }
         self.runner += 1;
         self.step_gate = true;
         self.run_col = find(line, b"run:");
@@ -500,6 +614,7 @@ mod tests {
                     workflows,
                     scripts: Vec::new(),
                     hosts: Vec::new(),
+                    without_adapter: false,
                 },
                 toml: self
                     .not_gates
@@ -707,6 +822,128 @@ mod tests {
         assert_eq!(tree.messages(), [absent(GUIDE)]);
         tree.checks = None;
         assert_eq!(tree.messages(), [absent(CHECKS)]);
+    }
+
+    /// Gate jobs that split the list by `--only` run it together: every entry by its label in
+    /// some job of `checks.yml` passes, each entry no job names is `missed`, and a label that
+    /// names no entry and no declared check is `label`. A step that runs the whole list leaves
+    /// nothing missed; an entry whose rules `nuc.toml` all leaves off needs no job; and each such
+    /// job is named as a required check. A label holds `: `, so the step that names it stands in
+    /// YAML quotes or as a block scalar, each read as its one line.
+    /// Verifies: API-rules-read-the-carried-list, SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn gate_jobs_that_split_the_list_run_every_entry_by_its_label() {
+        let list = crate::gate::lists::list_for(EARLIEST).expect("a list");
+        let gate = "nuc gate --ci \"$A\" \"$B\" \"$C\"";
+        let step = |labels: &[&str]| {
+            let only: Vec<String> = labels.iter().map(|l| format!(" --only \"{l}\"")).collect();
+            format!("      - run: '{gate}{}'\n", only.concat())
+        };
+        let labels: Vec<&str> = list.entries.iter().map(|entry| entry.label).collect();
+        let (first, rest) = labels.split_at(3);
+        let mut tree = Tree::new();
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n{}  more:\n    steps:\n{}",
+            step(first),
+            step(rest)
+        ));
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `more`"));
+        assert_eq!(tree.messages(), Vec::<String>::new());
+        let block = |labels: &[&str], indicator: &str| {
+            let only: Vec<String> = labels.iter().map(|l| format!(" --only '{l}'")).collect();
+            format!(
+                "      - run: {indicator}\n          {gate}{}\n",
+                only.concat()
+            )
+        };
+        let double = |labels: &[&str]| {
+            let only: Vec<String> = labels
+                .iter()
+                .map(|l| format!(" --only \\\"{l}\\\""))
+                .collect();
+            let gate = gate.replace('"', "\\\"");
+            format!("      - run: \"{gate}{}\" # by label\n", only.concat())
+        };
+        for (docs, more) in [
+            (block(first, "|"), block(rest, ">-")),
+            (double(first), double(rest)),
+        ] {
+            tree.checks = Some(format!(
+                "jobs:\n  docs:\n    steps:\n{docs}  more:\n    steps:\n{more}"
+            ));
+            assert_eq!(tree.messages(), Vec::<String>::new(), "{docs}{more}");
+        }
+        // A block of two lines is no step of the gate: neither job runs the list.
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n      - run: |\n          {gate}\n          true\n"
+        ));
+        tree.contributing = Some(GUIDE_TEXT.to_owned());
+        assert_eq!(tree.keys(), ["github/check-lists:inline"]);
+        // A `#` line in a block is content: `>-` folds it into a comment before the command.
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n      - run: >-\n          # c\n          {gate}\n"
+        ));
+        assert_eq!(tree.keys(), ["github/check-lists:inline"]);
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `more`"));
+        let (dropped, kept) = rest.split_last().expect("an entry");
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n{}  more:\n    steps:\n{}",
+            step(first),
+            step(&[kept, &["nothing here"]].concat())
+        ));
+        assert_eq!(
+            tree.keys(),
+            ["github/check-lists:missed", "github/check-lists:label"]
+        );
+        let messages = tree.messages();
+        assert!(
+            messages[0].contains(&format!("the check '{dropped}' of the list")),
+            "{messages:?}"
+        );
+        assert!(
+            messages[1].contains("--only 'nothing here'"),
+            "{messages:?}"
+        );
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n      - run: {gate}\n  more:\n    steps:\n{}",
+            step(first)
+        ));
+        assert_eq!(tree.keys(), Vec::<String>::new());
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n{}",
+            step(&labels[1..])
+        ));
+        tree.contributing = Some(GUIDE_TEXT.to_owned());
+        assert_eq!(tree.keys(), ["github/check-lists:missed"]);
+        tree.not_gates = Some(Vec::new());
+        assert_eq!(
+            tree.keys(),
+            Vec::<String>::new(),
+            "rules = [] leaves every entry of rules off"
+        );
+    }
+
+    /// On a tree without `.github/`, the rule reports nothing; with `.github/` and without
+    /// `checks.yml`, it fails with `absent`, as before.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn a_tree_without_the_adapter_has_no_check_lists_to_compare() {
+        let keys = |without_adapter: bool| -> Vec<String> {
+            let inputs = Inputs {
+                contributing: Some(GUIDE_TEXT.to_owned()),
+                check_lists: CheckLists {
+                    without_adapter,
+                    ..CheckLists::default()
+                },
+                ..Inputs::default()
+            };
+            check(&inputs)
+                .into_iter()
+                .map(|f| format!("{}:{}", f.rule, f.reason))
+                .collect()
+        };
+        assert_eq!(keys(true), Vec::<String>::new());
+        assert_eq!(keys(false), ["github/check-lists:absent"]);
     }
 
     /// `not_gates` of `nuc.toml` frees a workflow from the gate, each entry checked at

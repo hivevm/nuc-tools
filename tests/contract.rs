@@ -7934,7 +7934,7 @@ fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_th
 /// `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, which `git rev-parse --local-env-vars` does not
 /// name, stay, and are inert without the count: the git the script runs sees neither decoy's
 /// configuration. It runs from the root, with the arguments of its line.
-/// Verifies: SEC-gate-runs-checks-on-files, Q-9
+/// Verifies: SEC-gate-jobs-split-declared-checks, Q-9
 #[test]
 fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
     let fixture = bash_tree(
@@ -8480,7 +8480,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
 /// directory: its lock lies in the common git directory, and the home and the temporary directory
 /// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
-/// Verifies: SEC-gate-runs-checks-on-files, API-gate-runs-the-carried-list, Q-8
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list, Q-8
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
@@ -8619,7 +8619,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-runs-checks-on-files, API-command-line-and-check-keys, Q-1
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -8652,7 +8652,7 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 /// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
 /// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
 /// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
-/// Verifies: SEC-gate-runs-checks-on-files, API-gate-runs-the-carried-list
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
@@ -8685,7 +8685,7 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
 /// is kept. A pathspec
 /// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
 /// before (a pin).
-/// Verifies: SEC-gate-runs-checks-on-files, API-command-line-and-check-keys, Q-7
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys, Q-7
 #[cfg(unix)]
 #[test]
 fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
@@ -8946,7 +8946,7 @@ fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
 /// in, and a relative one each hold a `cargo` that would write a canary, or on Windows a
 /// `cargo.exe` that is no program. On Windows `nuc` refuses a program `tool.cmd` before anything
 /// runs.
-/// Verifies: SEC-gate-runs-checks-on-files, Q-7
+/// Verifies: SEC-gate-jobs-split-declared-checks, Q-7
 #[test]
 fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
     let fixture = declared_tree(
@@ -9004,7 +9004,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-runs-checks-on-files, API-command-line-and-check-keys
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -9030,7 +9030,7 @@ fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
 /// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
 /// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
 /// as a check that cannot run.
-/// Verifies: SEC-gate-runs-checks-on-files, API-gate-runs-the-carried-list, Q-1
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list, Q-1
 #[test]
 fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
     let tables = format!(
@@ -9281,10 +9281,11 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 
 /// The rule of the fourth list: a declared check whose program and arguments no step of
 /// `checks.yml` runs is a finding naming its label, at the line of its table; a step whose `run`
-/// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
-/// a `$` matches no declared check, and neither does one in a block, one that goes on, one of a
-/// step with its own `shell:` or `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-runs-checks-on-files, API-command-line-and-check-keys
+/// is one line of those words, split at spaces, matches it, plain, in YAML quotes, or as a block
+/// of one line; a `run` whose words hold a quote, a backslash, or a `$` matches no declared
+/// check, and neither does one over more lines, one of a step with its own `shell:` or
+/// `working-directory:`, nor a workflow other than `checks.yml`.
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -9297,6 +9298,8 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
     let steps = |run: &str| {
         format!("jobs:\n  build:\n    steps:\n      - name: Format\n        run: {run}\n")
     };
+    // The adapter without its CI file: a tree without `.github/` holds no check to a step.
+    fixture.write(".github/CODEOWNERS", "* @owner\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert!(
@@ -9305,7 +9308,12 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "{}",
         stdout(&output)
     );
-    for run in ["cargo fmt --all --check", "cargo  fmt --all --check  "] {
+    for run in [
+        "cargo fmt --all --check",
+        "cargo  fmt --all --check  ",
+        "'cargo fmt --all --check'",
+        "|\n          cargo fmt --all --check",
+    ] {
         fixture.write(".github/workflows/checks.yml", &steps(run));
         let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(0), "{run}: {}", stdout(&output));
@@ -9316,7 +9324,7 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "cargo fmt --all --check \\",
         "cargo fmt $ALL --check",
         "cargo fmt --all",
-        "|\n          cargo fmt --all --check",
+        "|\n          cargo fmt --all\n          --check",
         "cargo fmt --all --check\n          --verbose",
         "cargo fmt --all --check\n        shell: pwsh",
         "cargo fmt --all --check\n        working-directory: sub",
@@ -9342,7 +9350,7 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
 /// Only `nuc gate` executes a declared check (Q-7): on a tree that declares one whose program
 /// writes a canary, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` each run with the
 /// program on the `PATH`, and the canary is not created; `nuc gate` then creates it.
-/// Verifies: SEC-gate-runs-checks-on-files, Q-7
+/// Verifies: SEC-gate-jobs-split-declared-checks, Q-7
 #[cfg(unix)]
 #[test]
 fn no_command_but_gate_runs_a_declared_check() {
@@ -9430,8 +9438,8 @@ fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
 /// whatever `nuc.toml` turns on: a declared check no step runs as one line of its words fails with
 /// the rule's finding, on the standard output and in its block, and does not run; one with its
 /// step runs. A gate that ran it first would let the local gate pass what CI never runs
-/// (SEC-gate-runs-checks-on-files §8).
-/// Verifies: SEC-gate-runs-checks-on-files, Q-1
+/// (SEC-gate-jobs-split-declared-checks §8).
+/// Verifies: SEC-gate-jobs-split-declared-checks, Q-1
 #[cfg(unix)]
 #[test]
 fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
@@ -9525,7 +9533,7 @@ fn a_defaults_of_bash_alone_leaves_the_gate_step_standing() {
 /// One step `nuc gate --ci` of `checks.yml` runs every declared check: `nuc check` reports none of
 /// the two, and `nuc gate` runs both. With an `if:` on the step, or as `nuc gate` alone, it counts
 /// for neither, and none runs.
-/// Verifies: SEC-gate-runs-checks-on-files, API-gate-runs-the-carried-list
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
 #[cfg(unix)]
 #[test]
 fn one_step_of_nuc_gate_ci_counts_for_every_declared_check() {
@@ -9854,12 +9862,12 @@ fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
     );
 }
 
-/// `--ci` without its three values, given twice, or beside `--changed` or `--only`, in either
-/// order, is not decided: the usage stands on the standard error, and nothing runs. It carries no
-/// marker until ticket 04 of nuc-0-16-0 builds `--only` beside `--ci`, which clause 2 of
-/// API-gate-runs-the-carried-list decides otherwise.
+/// `--ci` without its three values, given twice, or beside `--changed`, in either order, is not
+/// decided: the usage stands on the standard error, and nothing runs. `--only` beside it is
+/// decided ([`gate_ci_only_runs_its_subset_and_names_what_it_leaves`]).
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
-fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed_or_only() {
+fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed() {
     let fixture = list_tree("gate-ci-refused", "v0.16.0", &[]);
     for args in [
         &["--ci"][..],
@@ -9872,8 +9880,6 @@ fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed_or_only() 
         &["--ci", "main", "b", "h", "--changed"],
         &["--changed", "--ci", "main", "b", "h"],
         &["--changed", "--ci", "", "", ""],
-        &["--ci", "main", "b", "h", "--only", "Fixups check"],
-        &["--only", "Fixups check", "--ci", "main", "b", "h"],
     ] {
         let output = gate(&fixture, true, args);
         let err = stderr(&output);
@@ -9882,6 +9888,99 @@ fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed_or_only() 
         assert_eq!(stdout(&output), "", "{args:?}");
     }
     assert!(nuc::gate::USAGE.contains("--ci <target> <base> <head>"));
+}
+
+/// `nuc gate --ci` with `--only`, once or more, in either order with `--ci`, runs exactly the
+/// checks of its labels and names on the standard error the checks it leaves to other jobs. A
+/// label given twice is not decided, and so is `--only` given twice without `--ci`.
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+#[test]
+fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
+    let fixture = only_tree("gate-ci-only");
+    for args in [
+        &["--ci", "", "", "", "--only", "One", "--only", "Two words"][..],
+        &["--only", "One", "--ci", "", "", "", "--only", "Two words"],
+    ] {
+        let output = gate(&fixture, true, args);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+        assert_eq!(ran(&fixture), ["one", "two"], "{args:?}: {err}");
+        assert!(
+            err.starts_with("nuc gate: --only leaves "),
+            "{args:?}: {err}"
+        );
+        let left = err.lines().next().expect("a line");
+        assert!(left.ends_with(" Three"), "{left}");
+        assert!(!left.contains("Documentation consistency"), "{left}");
+        assert!(
+            !left.contains("One") && !left.contains("Two words"),
+            "{left}"
+        );
+        for name in ["one", "two"] {
+            std::fs::remove_file(fixture.root().join(format!("canary-{name}"))).expect("removed");
+        }
+    }
+    for (args, named) in [
+        (
+            &["--ci", "", "", "", "--only", "One", "--only", "One"][..],
+            "the label 'One' is given twice",
+        ),
+        (&["--only", "One", "--only", "Three"], "usage: nuc gate"),
+        (
+            &["--ci", "", "", "", "--only", "One", "--only", "Nowhere"],
+            "no check carries the label 'Nowhere'",
+        ),
+    ] {
+        let output = gate(&fixture, true, args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.contains(named), "{args:?}: {err}");
+        assert_eq!(ran(&fixture), Vec::<String>::new(), "{args:?}");
+    }
+}
+
+/// Under `--ci` with `--only`, a declared check the run leaves out is still held to
+/// `checks.yml`: where no job runs it, by its words or its label, the run fails it with the
+/// finding of `checks/declared`, and runs it not. A split whose jobs together name every declared
+/// check passes.
+/// Verifies: SEC-gate-jobs-split-declared-checks
+#[test]
+fn gate_ci_only_holds_every_declared_check_to_some_job() {
+    let fixture = only_tree("gate-ci-only-held");
+    let split = |labels: &[&[&str]]| {
+        let mut yml = String::from("jobs:\n");
+        for (n, labels) in labels.iter().enumerate() {
+            let only: Vec<String> = labels.iter().map(|l| format!(" --only '{l}'")).collect();
+            yml.push_str(&format!(
+                "  j{n}:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"{}\n",
+                only.concat()
+            ));
+        }
+        yml
+    };
+    fixture.write(
+        ".github/workflows/checks.yml",
+        &split(&[&["One"], &["Two words"]]),
+    );
+    let output = gate(&fixture, true, &["--ci", "", "", "", "--only", "One"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(ran(&fixture), ["one"], "{err}");
+    assert!(
+        stdout(&output).contains("[checks/declared:unmatched]"),
+        "{}",
+        stdout(&output)
+    );
+    assert!(err.contains("FAILED:\n  - Three\n"), "{err}");
+    std::fs::remove_file(fixture.root().join("canary-one")).expect("removed");
+    fixture.write(
+        ".github/workflows/checks.yml",
+        &split(&[&["One"], &["Two words", "Three"]]),
+    );
+    let output = gate(&fixture, true, &["--ci", "", "", "", "--only", "One"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(ran(&fixture), ["one"], "{err}");
 }
 
 /// The copy of the last runner under `tests/runners/`, restored, is the blob
@@ -9911,4 +10010,97 @@ fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
         blob,
         "tests/runners/{copy} is not {path}"
     );
+}
+
+/// A project on another host deletes `.github/`: with the rules of the adapter and
+/// `checks/declared` on, `nuc gate` and `nuc gate --ci` pass, run each declared check, and say
+/// once on the standard error that no CI file is read; `nuc check` says so once too. With
+/// `.github/` and without `checks.yml`, the gate fails each declared check, as before.
+/// Verifies: API-tree-without-adapter-reports-nothing
+#[test]
+fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_once() {
+    const NOTE: &str = "the tree has no .github/";
+    let fixture = Fixture::new("gate-without-adapter");
+    script(&fixture, "one", "echo ran > canary-one\necho first\n");
+    let rules = "\"checks/declared\", \"github/check-lists\", \"github/opens-no-issue\", \
+                 \"github/template-identity\"";
+    fixture
+        .write("README.md", README)
+        .write("docs/ARCHITECTURE.md", OVERVIEW)
+        .write(
+            "nuc.toml",
+            &declaring(rules, &table("One", &["bash", "scripts/one.sh"])),
+        );
+    fixture.commit("Another host");
+    for args in [&[][..], &["--ci", "", "", ""]] {
+        let output = gate(&fixture, true, args);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{args:?}: {err}");
+        assert_eq!(ran(&fixture), ["one"], "{args:?}: {err}");
+        assert_eq!(err.matches(NOTE).count(), 1, "{args:?}: {err}");
+        std::fs::remove_file(fixture.root().join("canary-one")).expect("removed");
+    }
+    let output = fixture.nuc(&["check"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(0), "{err}{}", stdout(&output));
+    assert_eq!(err.matches(NOTE).count(), 1, "{err}");
+    fixture.write(".github/CODEOWNERS", "* @owner\n");
+    fixture.commit("The adapter without its CI file");
+    let output = gate(&fixture, true, &[]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert!(ran(&fixture).is_empty(), "{err}");
+    assert_eq!(err.matches(NOTE).count(), 0, "{err}");
+}
+
+/// Under `--ci` with `--only` and `github/check-lists` on, a split of `checks.yml` whose jobs miss
+/// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
+/// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
+/// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
+/// Verifies: API-rules-read-the-carried-list, SEC-gate-jobs-split-declared-checks
+#[test]
+fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
+    let fixture = only_tree("gate-ci-only-missed");
+    let rules = "\"github/check-lists\", \"checks/declared\"";
+    let tables: String = [("One", "one"), ("Two words", "two"), ("Three", "three")]
+        .iter()
+        .map(|(label, name)| table(label, &["bash", &format!("scripts/{name}.sh")]))
+        .collect();
+    let guide =
+        "# Contributing\n\n<!-- required-checks -->\n- `a`\n- `b`\n<!-- /required-checks -->\n";
+    let step = |labels: &[&str]| {
+        let only: Vec<String> = labels.iter().map(|l| format!(" --only '{l}'")).collect();
+        format!(
+            "    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"{}\n",
+            only.concat()
+        )
+    };
+    fixture
+        .write("nuc.toml", &declaring(rules, &tables))
+        .write("CONTRIBUTING.md", guide)
+        .write(
+            ".github/workflows/checks.yml",
+            &format!(
+                "jobs:\n  a:\n{}  b:\n{}",
+                step(&["One", "Two words", "Nowhere"]),
+                step(&["Three", "Nowhere"])
+            ),
+        );
+    fixture.commit("A split that misses an entry");
+    let output = gate(&fixture, true, &["--ci", "", "", "", "--only", "One"]);
+    let err = untimed(&stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(ran(&fixture), ["one"], "{err}");
+    assert!(out.contains("[github/check-lists:missed]"), "{out}");
+    assert_eq!(
+        out.matches("[github/check-lists:label]").count(),
+        1,
+        "{out}"
+    );
+    let output = fixture.nuc(&["check"]);
+    let out = stdout(&output);
+    assert_eq!(code(&output), Some(1), "{out}");
+    assert!(out.contains("[github/check-lists:missed]"), "{out}");
+    assert!(!out.contains("[checks/declared:"), "{out}");
 }

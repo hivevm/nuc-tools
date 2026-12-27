@@ -160,7 +160,9 @@ github/check-lists:direct
 github/check-lists:gate
 github/check-lists:inline
 github/check-lists:jobless
+github/check-lists:label
 github/check-lists:matrix
+github/check-lists:missed
 github/check-lists:nomatrix
 github/check-lists:nonworkflow
 github/check-lists:operator

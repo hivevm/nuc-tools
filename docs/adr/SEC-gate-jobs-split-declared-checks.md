@@ -1,6 +1,6 @@
 # SEC-gate-jobs-split-declared-checks: `nuc gate` alone executes repository content: the scripts of `scripts/check-all.sh` it does not port and the checks `nuc.toml` declares as argument vectors, with the files git lists for their pathspecs that the work tree has, each spawned directly and never through `sh -c`, on the call of a user, a shim, or a job of CI that runs a released `nuc`, and the gate jobs of `checks.yml` may split the declared checks between them by label
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, the jobs of CI that run `nuc gate --ci`, the option `--only` of `nuc gate --ci`, the rule `github/check-lists` where it reads a gate job that runs a subset, the cases of `tests/tables.cases` this ADR moves, and the canary tests of Q-7
@@ -94,7 +94,7 @@ alone, with command-running configuration neutralized
 [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) leaves each rule that runs a
 process to the bash for that reason.
 
-[API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) has `nuc gate` run what
+[API-gate-runs-the-carried-list](API-gate-runs-the-carried-list.md) has `nuc gate` run what
 the hooks ran through `scripts/check-all.sh`. Part of it `nuc` runs in-process. The rest is a
 process: a script of the repository by bash, and a check the project declares. Each is repository
 content. The maintainer decided on 2026-12-13 that a project declares its own checks in `nuc.toml`,

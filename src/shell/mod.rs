@@ -43,7 +43,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -142,6 +142,13 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
     };
     let root = git::toplevel(&start)?;
     let checked = checked(root, |_| true)?;
+    let adapter_rule = checked
+        .rules
+        .iter()
+        .any(|rule| crate::check_lists::WITHOUT_ADAPTER_RULES.contains(&rule.id));
+    if checked.without_adapter && adapter_rule {
+        eprint!("{}", crate::check_lists::without_adapter_note("nuc check"));
+    }
     print!("{}", checked.document(format));
     eprintln!("{}", checked.summary());
     Ok(if checked.findings.is_empty() {
@@ -156,6 +163,8 @@ struct Checked {
     rules: Vec<&'static rules::Rule>,
     findings: Vec<Finding>,
     notes: Vec<String>,
+    /// Whether the tree has no `.github/` (API-tree-without-adapter-reports-nothing §1).
+    without_adapter: bool,
 }
 
 impl Checked {
@@ -286,6 +295,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         rules: selected,
         findings,
         notes,
+        without_adapter: !tree.has_adapter(),
     })
 }
 

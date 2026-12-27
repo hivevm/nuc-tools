@@ -160,8 +160,9 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument holds
 ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a shell
 reads specially
-([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)). Every command
-refuses a table it cannot read, `[config/toml:unreadable]`. The rule `checks/declared` holds each
+([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+Every command refuses a table it cannot read, `[config/toml:unreadable]`. The rule
+`checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
 same words, so that CI runs it as well. The step must run its words as `nuc gate` does, from the
 root without a shell between. So a step that sets its own `shell:` or `working-directory:`, even
@@ -181,9 +182,32 @@ job, or the workflow that is no plain lower-case name, such as `"if":`; only `on
 job needs a POSIX shell: leave Windows out of a `runs-on:` that an expression decides, since the
 rule does not see it there. Any other `run` of `nuc gate`, and a step that runs it through the
 Action, counts for none
-([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)). `nuc gate`
-holds each declared check to it whatever `rules` turns on: one without its step fails with that
-finding and does not run.
+([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+`nuc gate` holds each declared check to it whatever `rules` turns on: one without its step fails
+with that finding and does not run.
+
+From 0.16.0, gate jobs may split the declared checks between them. A step
+`nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA" --only <label>`, with one option `--only` or more after
+the three words, runs the checks its labels name, and counts for those alone; several jobs together
+run every check. A label is one word: as it stands, of the characters a declared argument holds; in
+double quotes, without `"`, `$`, a backtick, or a backslash; or in single quotes, without `'`.
+Both rules read the `run:` as YAML gives its value: plain, in YAML quotes, or a block `|` or `>` of
+one line. A label that holds `: `, as `github: adapter check` does, needs the quotes or the block,
+such as `run: 'nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA" --only "github: adapter check"'`.
+`github/check-lists` holds each entry of the list `nuc` carries to some job of `checks.yml` the
+same way, `[github/check-lists:missed]` for one no job runs, and fails a label that names no check,
+`[github/check-lists:label]`. Each job then runs `nuc gate --ci` with its own `--only` options, and
+the required checks name each job. At template release v0.16.0, a project that splits its gate jobs
+narrows NUC-host-is-an-adapter §4 in an ADR of its own.
+
+From 0.16.0, a project on another host may delete `.github/` and write a CI file of its own that
+runs `nuc gate --ci`, with every rule of the list on
+([API-tree-without-adapter-reports-nothing](docs/adr/API-tree-without-adapter-reports-nothing.md)).
+On a tree without a file or a directory `.github`, `checks/declared`, `github/check-lists`,
+`github/opens-no-issue`, and `github/template-identity` report nothing, and `nuc gate` runs each
+declared check, held to no job of CI. `nuc check` and `nuc gate` say so once on the standard error,
+in a line that is no finding and changes no exit code. A tree with `.github/` and without
+`checks.yml` fails as before.
 
 From 0.14.0, a table may hold `files`, an array of git pathspecs, `:!` magic and globs included.
 `nuc gate` appends the files `git ls-files` lists for them, tracked and untracked but not ignored,
@@ -192,7 +216,7 @@ alone. From 0.15.0, a path the work tree lacks or holds as a directory is left o
 tracked file deleted and not yet staged. Write the `--` the program needs before its files at the
 end of `run`. A file with the key names `minimum` 0.14.0 or later, and a `files` that is no array
 of strings, or an empty one, is refused. A check with `files` stands only in a step `nuc gate --ci`
-([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)):
+([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)):
 
 ```toml
 [[check]]
@@ -236,31 +260,37 @@ it, and any other value is refused.
   finding of `checks/declared`, on the standard output, instead of running; where `checks.yml`
   cannot be read, each declared check fails. It finds each program on an absolute entry of the
   `PATH` alone, `<name>.exe` on Windows, and spawns it with no shell between
-  ([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)); a program it cannot
-  start fails. `--changed` selects no check: every entry and every declared check runs. With
+  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md));
+  a program it cannot start fails. `--changed` selects no check: every entry and every declared
+  check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
   list or a declared check, as a full run runs it; it takes the lock and prints the summary as a
   full run does ([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md)).
   The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
   a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
-  entry
-  takes a range gets the base, the base and the head, or all three, as the last runner passed
-  them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose subject
-  starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at the
-  commit, and where `<base>` or `<head>` names no commit; without a pull request into `main` it
-  passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
+  entry takes a range gets the base, the base and the head, or all three, as the last runner
+  passed them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
+  subject starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at
+  the commit, and where `<base>` or `<head>` names no commit; without a pull request into `main`
+  it passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
   `nuc.toml` cannot list it. An empty `<target>`, as on a push, is no pull request: each check runs
-  without a range. A CI job may run `nuc gate --ci` as the gate of a change under these conditions
-  alone ([SEC-gate-runs-checks-on-files](docs/adr/SEC-gate-runs-checks-on-files.md)), since it
-  executes what the change brings: the job runs a released `nuc`, verified against the checksums of
+  without a range. Beside `--ci`, `--only <label>` may stand once or more: the run starts the checks
+  it names, and first names on the standard error the checks it leaves to other jobs. Every
+  declared check is still held to `checks.yml`, and `github/check-lists` runs where `nuc.toml` turns
+  it on, so each job finds a check that no job runs. A CI job may run `nuc gate --ci` as the gate of
+  a change under these conditions alone
+  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)), since
+  it executes what the change brings: the job runs a released `nuc`, verified against the
+  checksums of
   its release, never one built from the change; it holds no secret and no token with write access;
   and on GitHub it does not run on `pull_request_target`. The findings stand on the standard output
   as `nuc check` writes them. Each check's line, the slowest check, and the summary stand on the
   standard error, a sensor by its first line; with `--verbose`, all each check printed, byte for
   byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be
   read among them, and 2 where it cannot decide: an unknown argument, `--only` without a label or
-  given twice, `--ci` without its three values, given twice, or beside `--changed` or `--only`, a
+  given twice without `--ci`, a label given twice beside it, `--ci` without its three values,
+  given twice, or beside `--changed`, a
   tree below the floor (see below), a README that names no release `nuc` carries a list for, a
   `[[check]]` table it cannot read, a declared check with the label of an entry of the list, an
   `--only` label that no check or two checks carry, or one while `nuc.toml` cannot be read, which
@@ -396,18 +426,19 @@ it, and any other value is refused.
   lacks, and the notes of the releases a take-up skips. Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
-  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.15.0, and `floor` for one
-  with `scripts/check-all.sh`, each naming `nuc` 0.14.0, which takes it up to v0.15.0.
+  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one
+  with `scripts/check-all.sh`, each naming `nuc` 0.15.0, which takes it up to v0.16.0.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.15.0 and v0.16.0, the newest it knows; v0.16.0 is held to
-the list of v0.15.0. It checks a tree that names a later release, or `unreleased`, as the newest
+`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to
+the list of v0.16.0. It checks a tree that names a later release, or `unreleased`, as the newest
 ([API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). That is its floor: every
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
-reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.14.0, which takes the tree up to
-v0.15.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
-takes up v0.14.2 with `nuc` 0.8 first, and v0.15.0 with `nuc` 0.14.0 then.
+reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to
+v0.16.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
+takes up v0.14.2 with `nuc` 0.8 first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc`
+0.15.0 then.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,
@@ -443,7 +474,7 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. It is off until `nuc.toml` names it, and the list
-of v0.15.0 runs it under `Comment line width`, skipped while it is off
+of v0.16.0 runs it under `Comment line width`, skipped while it is off
 ([API-rule-comments-width](docs/adr/API-rule-comments-width.md)).
 
 ### Git hooks

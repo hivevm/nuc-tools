@@ -18,7 +18,8 @@ pub const RULE: Rule = Rule {
               the issues endpoint through 'gh api', curl, or wget, the GraphQL mutation \
               createIssue, or a script or action that creates one. Only a human sends a finding \
               about the template, and no file of the template sends anything. A command continued \
-              over lines is read as one, and a comment line is not read.",
+              over lines is read as one, and a comment line is not read. A tree without .github/ \
+              reports nothing.",
     reads: &[Input::TextFiles, Input::SetupFile],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
@@ -49,6 +50,24 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// On a tree without `.github/`, the rule has no file to read and reports nothing, though a
+    /// file elsewhere holds a mutation.
+    /// Verifies: API-tree-without-adapter-reports-nothing
+    #[test]
+    fn a_tree_without_the_adapter_opens_no_issue() {
+        let inputs = Inputs {
+            setup_file: true,
+            text_files: [(
+                "ci/other-host.yml",
+                "mutation { createIssue (input: {}) }\n",
+            )]
+            .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
+            .into(),
+            ..Inputs::default()
+        };
+        assert!(check(&inputs).is_empty());
+    }
 
     /// The GraphQL mutation and a POST by curl under `.github/` end in their keys.
     #[test]

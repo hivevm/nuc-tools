@@ -35,8 +35,8 @@ measure.rs read fs::read
 # (API-upgrade-from-v0-16-0).
 upgrade.rs list_below read_dir
 # Opens the lock of nuc gate, a file in its directory in the common git directory, or where
-# NUC_GATE_LOCK names, the user's own choice (SEC-gate-runs-checks-on-files §6); the lock holds
-# that file as its field, which names its type.
+# NUC_GATE_LOCK names, the user's own choice (SEC-gate-jobs-split-declared-checks §6); the lock
+# holds that file as its field, which names its type.
 gate.rs Lock::take OpenOptions
 gate.rs <module> File
 # Reads the process id of the run that holds the lock, from the file pid in its directory.
