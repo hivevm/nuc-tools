@@ -1,0 +1,685 @@
+//! `nuc remap`: the port of `.agents/skills/normalize/remap.sh` of template release v0.17.0, with
+//! its contract (API-remap-keeps-the-script-contract). The core reads the arguments, judges the
+//! map, and rewrites the bytes of one file as the script's awk program rewrites them; the shell
+//! reads the map and the files, writes what changed, and prints.
+//!
+//! The script's awk runs under `LC_ALL=C`, so every reading here is of bytes: the clause sign `§`
+//! is the two bytes of its UTF-8, and a byte no character encodes passes through as it was.
+
+use std::collections::HashMap;
+
+use crate::bash::{awk_fields, awk_lines, contains, find, read_pair};
+
+/// The clause sign as the bytes of its UTF-8.
+const SIGN: &[u8] = "§".as_bytes();
+
+/// The line of the script that every refusal and every list of its own starts with.
+pub const PREFIX: &str = "remap: ";
+
+/// The line before the references left for the hand, on the standard error.
+pub const LEFT_HEADING: &str = "remap: references left to rewrite by hand:";
+
+/// The arguments of a run, as the script's loop reads them.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Arguments<'a> {
+    /// `--check`, wherever it stands.
+    pub check: bool,
+    /// The map, empty where none is named: the shell refuses it as no map file.
+    pub map: &'a str,
+    /// The repository `--repo` names, which the script does not read.
+    pub repo: Option<&'a str>,
+}
+
+/// The arguments read in order, or the refusal of the first the script refuses: an option it does
+/// not read, or a second map. `--repo` takes the argument after it, once.
+pub fn arguments<'a>(args: &[&'a str]) -> Result<Arguments<'a>, String> {
+    let mut read = Arguments {
+        check: false,
+        map: "",
+        repo: None,
+    };
+    let mut rest = args.iter();
+    while let Some(&arg) = rest.next() {
+        if arg == "--check" {
+            read.check = true;
+        } else if arg == "--repo" && read.repo.is_none() {
+            match rest.next() {
+                Some(&repo) => read.repo = Some(repo),
+                None => return Err(format!("{PREFIX}unknown argument '{arg}'")),
+            }
+        } else if arg.starts_with('-') {
+            return Err(format!("{PREFIX}unknown argument '{arg}'"));
+        } else if !read.map.is_empty() {
+            return Err(format!("{PREFIX}one map file only, not also '{arg}'"));
+        } else {
+            read.map = arg;
+        }
+    }
+    Ok(read)
+}
+
+/// The refusal of a map path that names no file.
+pub fn no_map(map: &str) -> String {
+    format!("{PREFIX}'{map}' is no map file")
+}
+
+/// The refusal outside a git working tree.
+pub const OUTSIDE: &str = "remap: not inside a git repository";
+
+/// A judged map: what each old identifier, clause, or criterion maps to, its targets joined by
+/// one space as the script's awk joins its fields.
+#[derive(Debug, Default)]
+pub struct Map {
+    adr: HashMap<Vec<u8>, Vec<u8>>,
+    crit: HashMap<Vec<u8>, Vec<u8>>,
+}
+
+/// Whether the bytes are a criterion, `^[GQ]-[0-9]+$`.
+fn is_criterion(word: &[u8]) -> bool {
+    matches!(word, [b'G' | b'Q', b'-', digits @ ..] if !digits.is_empty() && digits.iter().all(u8::is_ascii_digit))
+}
+
+/// Whether the bytes start as a criterion does for the awk program, `^[GQ]-`.
+fn starts_as_criterion(word: &[u8]) -> bool {
+    matches!(word, [b'G' | b'Q', b'-', ..])
+}
+
+/// Whether the bytes are an identifier or a clause, the script's `^ID(§[0-9]+)?$` with the
+/// identifier `[A-Z]{2,5}-[a-z0-9]+(-[a-z0-9]+){1,4}`.
+fn is_identifier_or_clause(word: &[u8]) -> bool {
+    let (id, clause) = match find(word, SIGN) {
+        Some(at) => (&word[..at], Some(&word[at + SIGN.len()..])),
+        None => (word, None),
+    };
+    if let Some(clause) = clause
+        && (clause.is_empty() || !clause.iter().all(u8::is_ascii_digit))
+    {
+        return false;
+    }
+    let category = id.iter().take_while(|b| b.is_ascii_uppercase()).count();
+    if !(2..=5).contains(&category) || id.get(category) != Some(&b'-') {
+        return false;
+    }
+    let parts: Vec<&[u8]> = id[category + 1..].split(|&b| b == b'-').collect();
+    (2..=5).contains(&parts.len())
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part
+                    .iter()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+}
+
+/// Whether the bytes hold the clause sign, as the script's `*§*`.
+fn has_sign(word: &[u8]) -> bool {
+    contains(word, SIGN)
+}
+
+/// The identifier of a target, without its clause: the bytes before the first clause sign.
+fn word(target: &[u8]) -> &[u8] {
+    find(target, SIGN).map_or(target, |at| &target[..at])
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// The map judged as the script judges it before it touches a file: every bad line one refusal
+/// `remap: map line <n>: <why>`, then each successor that is itself mapped, then a map without a
+/// line to apply. The lines are read as `while IFS= read -r line || [[ -n $line ]]` reads them.
+pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
+    let mut errors = Vec::new();
+    let mut seen: Vec<Vec<u8>> = Vec::new();
+    let mut olds: Vec<Vec<u8>> = Vec::new();
+    let mut news: Vec<Vec<u8>> = Vec::new();
+    let mut map = Map::default();
+    for (n, line) in awk_lines(bytes).into_iter().enumerate() {
+        let n = n + 1;
+        let mut err = |why: String| errors.push(format!("{PREFIX}map line {n}: {why}"));
+        let line: Vec<u8> = line.iter().copied().filter(|&b| b != 0).collect();
+        let lead = line
+            .iter()
+            .position(|&b| !crate::bash::is_space(b))
+            .unwrap_or(line.len());
+        if lead == line.len() || line[lead] == b'#' {
+            continue;
+        }
+        let (old, new) = read_pair(&line);
+        let targets = awk_fields(&new);
+        if targets.is_empty() {
+            err("expected 'OLD NEW'".to_owned());
+            continue;
+        }
+        if is_criterion(&old) {
+            let single = targets.len() == 1
+                && (new == b"-" || (is_criterion(&new) && new.first() == old.first()));
+            if !single {
+                err(format!(
+                    "'{}' is no single '{}-n' and no '-'",
+                    text(&new),
+                    char::from(old[0])
+                ));
+            }
+            map.crit.insert(old.clone(), targets.join(&b' '));
+        } else if is_identifier_or_clause(&old) {
+            if new != b"-" {
+                for target in &targets {
+                    if !is_identifier_or_clause(target) {
+                        err(format!("'{}' is no identifier and no '-'", text(target)));
+                        continue;
+                    }
+                    if has_sign(target) && (!has_sign(&old) || targets.len() > 1) {
+                        err(format!(
+                            "'{}' is a clause, which only a clause maps to, and alone",
+                            text(target)
+                        ));
+                    }
+                    news.push(target.to_vec());
+                }
+            }
+            if has_sign(&old) && targets.len() > 1 {
+                err("a clause maps to one clause or to '-'".to_owned());
+            }
+            if !olds.contains(&old) {
+                olds.push(old.clone());
+            }
+            map.adr.insert(old.clone(), targets.join(&b' '));
+        } else {
+            err(format!(
+                "'{}' is no identifier, clause, or criterion",
+                text(&old)
+            ));
+            continue;
+        }
+        if seen.contains(&old) {
+            err(format!("{} is mapped twice", text(&old)));
+        }
+        seen.push(old);
+    }
+    // A successor that is itself mapped, whole or by a clause, would move again on the next run.
+    for t in &news {
+        for o in &olds {
+            if t == o || word(t) == o.as_slice() || (!has_sign(t) && word(o) == t.as_slice()) {
+                errors.push(format!(
+                    "{PREFIX}map line ?: {} is mapped and is a successor: an identifier is never used twice, so a map has no chain or cycle",
+                    text(t)
+                ));
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    if seen.is_empty() {
+        return Err(vec![format!("{PREFIX}the map is empty")]);
+    }
+    Ok(map)
+}
+
+/// Which kinds of reference a file may have rewritten, by its path, as the script sets them.
+#[derive(Clone, Copy, Debug)]
+pub struct Kinds {
+    /// ADR identifiers and clauses: not under `docs/adr/`.
+    pub adr: bool,
+    /// Criteria: not in `docs/SPECIFICATION.md`.
+    pub crit: bool,
+    /// Criteria on every line, not only on a marker line: in Markdown.
+    pub all_crit: bool,
+}
+
+impl Kinds {
+    /// The kinds of the file at the path git lists.
+    pub fn of(path: &[u8]) -> Self {
+        Self {
+            adr: !path.starts_with(b"docs/adr/"),
+            crit: path != b"docs/SPECIFICATION.md",
+            all_crit: path.ends_with(b".md"),
+        }
+    }
+}
+
+/// A file rewritten: its new bytes, and the lines of `--check`'s moves and of the references left,
+/// each `file:line: …`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Rewritten {
+    pub bytes: Vec<u8>,
+    pub moves: Vec<Vec<u8>>,
+    pub left: Vec<Vec<u8>>,
+}
+
+/// Whether the byte makes a match part of a longer word, `[A-Za-z0-9_-]`.
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
+}
+
+/// The count of the bytes from the start that pass the test.
+fn run_of(bytes: &[u8], test: impl Fn(u8) -> bool) -> usize {
+    bytes.iter().take_while(|&&b| test(b)).count()
+}
+
+/// The length of the longest match at the start of the bytes of
+/// `[A-Z][A-Z]+-[a-z0-9]+(-[a-z0-9]+)*( §[0-9]+)?|[GQ]-[0-9]+`, none where neither matches.
+fn match_at(bytes: &[u8]) -> Option<usize> {
+    let slug = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    let caps = run_of(bytes, |b| b.is_ascii_uppercase());
+    if caps >= 2 && bytes.get(caps) == Some(&b'-') {
+        let first = run_of(&bytes[caps + 1..], slug);
+        if first > 0 {
+            let mut end = caps + 1 + first;
+            while bytes.get(end) == Some(&b'-') {
+                let part = run_of(&bytes[end + 1..], slug);
+                if part == 0 {
+                    break;
+                }
+                end += 1 + part;
+            }
+            let rest = &bytes[end..];
+            if rest.first() == Some(&b' ') && rest[1..].starts_with(SIGN) {
+                let digits = run_of(&rest[1 + SIGN.len()..], |b| b.is_ascii_digit());
+                if digits > 0 {
+                    end += 1 + SIGN.len() + digits;
+                }
+            }
+            return Some(end);
+        }
+    }
+    if matches!(bytes, [b'G' | b'Q', b'-', ..]) {
+        let digits = run_of(&bytes[2..], |b| b.is_ascii_digit());
+        if digits > 0 {
+            return Some(2 + digits);
+        }
+    }
+    None
+}
+
+/// The leftmost match in the bytes, as awk's `match` finds it: its start and its length.
+fn scan(bytes: &[u8]) -> Option<(usize, usize)> {
+    (0..bytes.len()).find_map(|at| match_at(&bytes[at..]).map(|len| (at, len)))
+}
+
+/// The bytes from the 0-based start on, empty past the end, as awk's `substr(s, start + 1)`.
+fn from(bytes: &[u8], start: usize) -> &[u8] {
+    bytes.get(start..).unwrap_or_default()
+}
+
+/// One line of a file, rewritten as the script's awk rewrites it.
+struct Line<'a> {
+    map: &'a Map,
+    path: &'a [u8],
+    number: usize,
+    orig: &'a [u8],
+    marker: bool,
+    check: bool,
+    moves: &'a mut Vec<Vec<u8>>,
+    left: &'a mut Vec<Vec<u8>>,
+}
+
+impl Line<'_> {
+    /// The start of a listed line, `file:line: `.
+    fn at(&self) -> Vec<u8> {
+        let mut line = self.path.to_vec();
+        line.extend(format!(":{}: ", self.number).as_bytes());
+        line
+    }
+
+    /// Whether the original line names the identifier as a word, as the awk's `has` finds it: each
+    /// occurrence tested in what is left after the one before.
+    fn has(&self, id: &[u8]) -> bool {
+        if id.is_empty() {
+            return false;
+        }
+        let mut s = self.orig;
+        while let Some(at) = find(s, id) {
+            let before = at == 0 || !is_word_byte(s[at - 1]);
+            let after = s.get(at + id.len()).is_none_or(|&b| !is_word_byte(b));
+            if before && after {
+                return true;
+            }
+            s = &s[at + id.len()..];
+        }
+        false
+    }
+
+    /// The replacement of `tok` mapped to `to`: itself where it is left for the hand, and listed;
+    /// empty where a marker already names a successor of an ADR.
+    fn resolve(&mut self, tok: &[u8], to: &[u8]) -> Vec<u8> {
+        let dedupe = self.marker && !starts_as_criterion(tok);
+        if to == b"-" || to.contains(&b' ') {
+            if dedupe && to != b"-" && awk_fields(to).iter().any(|part| self.has(word(part))) {
+                return Vec::new();
+            }
+            let mut line = self.at();
+            line.extend(tok);
+            if to == b"-" {
+                line.extend(b" has no successor");
+            } else {
+                line.extend(b" is split into ");
+                line.extend(to);
+            }
+            self.left.push(line);
+            return tok.to_vec();
+        }
+        if dedupe && self.has(word(to)) {
+            return Vec::new();
+        }
+        to.to_vec()
+    }
+
+    /// The line rewritten, match by match.
+    fn rewrite(&mut self, kinds: Kinds) -> Vec<u8> {
+        let map = self.map;
+        let do_crit = kinds.crit && (kinds.all_crit || self.marker);
+        let mut line = self.orig.to_vec();
+        let mut out: Vec<u8> = Vec::new();
+        while let Some((at, mut len)) = scan(&line) {
+            let mut tok = line[at..at + len].to_vec();
+            let before = at.checked_sub(1).map(|i| line[i]);
+            let after = line.get(at + len).copied();
+            let mut rep = tok.clone();
+            if before.is_some_and(is_word_byte) || after.is_some_and(is_word_byte) {
+                // part of a longer word
+            } else if starts_as_criterion(&tok) {
+                if do_crit && let Some(to) = map.crit.get(&tok) {
+                    rep = self.resolve(&tok, to);
+                }
+            } else if kinds.adr {
+                let (id, clause) = match find(&tok, b" \xc2\xa7") {
+                    Some(sp) => (tok[..sp].to_vec(), tok[sp + 3..].to_vec()),
+                    None => (tok.clone(), Vec::new()),
+                };
+                let key = [id.as_slice(), SIGN, clause.as_slice()].concat();
+                if let Some(to) = map.adr.get(&key).filter(|_| !clause.is_empty()) {
+                    let r = self.resolve(&tok, to);
+                    if r != tok {
+                        rep = if r.is_empty() {
+                            Vec::new()
+                        } else {
+                            // awk's `substr(r, index(r, "§") + 2)`: past the sign, or from the
+                            // second byte where there is none.
+                            let start = find(&r, SIGN).map_or(1, |at| at + SIGN.len());
+                            [word(&r), b" ", SIGN, from(&r, start)].concat()
+                        };
+                        // The file of a link whose text is this citation moves with it.
+                        if !r.is_empty() {
+                            line = moved_link(&line, at + len, &id, word(&r));
+                        }
+                    }
+                } else if let Some(to) = map.adr.get(&id) {
+                    let r = self.resolve(&id, to);
+                    if r != id {
+                        rep = if r.is_empty() || clause.is_empty() {
+                            r
+                        } else {
+                            [r.as_slice(), b" ", SIGN, clause.as_slice()].concat()
+                        };
+                    }
+                } else if !clause.is_empty() {
+                    // only the identifier is a match; the clause after it is text
+                    len = id.len();
+                    tok.clone_from(&id);
+                    rep = id;
+                }
+            }
+            if rep.is_empty() && !tok.is_empty() {
+                // A dropped identifier takes one separator with it: the one before, or after a
+                // colon the one after.
+                let mut pre = line[..at].to_vec();
+                let mut post = line[at + len..].to_vec();
+                let joined = [out.as_slice(), pre.as_slice()].concat();
+                let blanks = joined
+                    .iter()
+                    .rev()
+                    .take_while(|&&b| b == b' ' || b == b'\t')
+                    .count();
+                if joined.len() > blanks && joined[joined.len() - blanks - 1] == b':' {
+                    let strip = run_of(&post, |b| b == b' ' || b == b',');
+                    post.drain(..strip);
+                } else {
+                    let strip = pre
+                        .iter()
+                        .rev()
+                        .take_while(|&&b| b == b' ' || b == b',')
+                        .count();
+                    pre.truncate(pre.len() - strip);
+                }
+                line = [pre, post].concat();
+                if self.check {
+                    let mut moved = self.at();
+                    moved.extend(&tok);
+                    moved.extend(b" -> (dropped, its successor is named)");
+                    self.moves.push(moved);
+                }
+                continue;
+            }
+            if rep != tok && self.check {
+                let mut moved = self.at();
+                moved.extend(&tok);
+                moved.extend(b" -> ");
+                moved.extend(&rep);
+                self.moves.push(moved);
+            }
+            out.extend(&line[..at]);
+            out.extend(&rep);
+            line.drain(..at + len);
+        }
+        out.extend(line);
+        out
+    }
+}
+
+/// The line with the file of the link after `end` moved from `id` to `to`: where the bytes from
+/// `end` on match `^\]\([A-Za-z0-9._/-]*ID\.md`, longest, the `ID.md` that ends the match becomes
+/// `TO.md`.
+fn moved_link(line: &[u8], end: usize, id: &[u8], to: &[u8]) -> Vec<u8> {
+    let rest = &line[end..];
+    if !rest.starts_with(b"](") {
+        return line.to_vec();
+    }
+    let path = run_of(&rest[2..], |b| {
+        b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-')
+    });
+    let file = [id, b".md"].concat();
+    let run = &rest[2..2 + path];
+    let Some(at) = (0..=run.len().saturating_sub(file.len()))
+        .rev()
+        .find(|&at| run[at..].starts_with(&file))
+    else {
+        return line.to_vec();
+    };
+    let matched = 2 + at + file.len();
+    [&line[..end], &rest[..2 + at], to, b".md", &rest[matched..]].concat()
+}
+
+/// The bytes of the file at `path` rewritten by the map, as the script's awk writes them: each
+/// line as awk reads it, a missing final newline kept. With `check`, the moves are listed.
+pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
+    let kinds = Kinds::of(path);
+    let mut moves = Vec::new();
+    let mut left = Vec::new();
+    let lines: Vec<Vec<u8>> = awk_lines(bytes)
+        .into_iter()
+        .enumerate()
+        .map(|(n, orig)| {
+            Line {
+                map,
+                path,
+                number: n + 1,
+                orig,
+                marker: contains(orig, b"Verifies:"),
+                check,
+                moves: &mut moves,
+                left: &mut left,
+            }
+            .rewrite(kinds)
+        })
+        .collect();
+    let mut out = lines.join(&b'\n');
+    if !lines.is_empty() && bytes.last() == Some(&b'\n') {
+        out.push(b'\n');
+    }
+    Rewritten {
+        bytes: out,
+        moves,
+        left,
+    }
+}
+
+/// Whether the script reads the file at all: `grep -Iq .` finds a line in it, so it is neither
+/// empty, nor of newlines alone, nor holds a NUL byte.
+pub fn is_text(bytes: &[u8]) -> bool {
+    !bytes.contains(&0) && bytes.iter().any(|&b| b != b'\n')
+}
+
+/// How a run ends, by the script's exit: 1 where `--check` found a move, 2 where references are
+/// left, else 0.
+pub fn exit(check: bool, changed: bool, left: bool) -> u8 {
+    if check && changed {
+        1
+    } else if left {
+        2
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(word: &str) -> String {
+        format!("{}-rule-{word}", "SEC")
+    }
+
+    #[test]
+    fn a_match_is_the_longest_at_the_leftmost_start() {
+        let one = id("one");
+        let line = format!("x {one} §3 and G-12.");
+        let (at, len) = scan(line.as_bytes()).expect("a match");
+        assert_eq!(&line[at..at + len], format!("{one} §3"));
+        assert_eq!(match_at(b"G-12."), Some(4));
+        assert_eq!(match_at(b"G-x"), None);
+        assert_eq!(match_at(b"AB-"), None);
+    }
+
+    #[test]
+    fn the_identifier_reading_follows_the_script() {
+        assert!(is_identifier_or_clause(id("one").as_bytes()));
+        assert!(is_identifier_or_clause(
+            format!("{}§2", id("one")).as_bytes()
+        ));
+        assert!(!is_identifier_or_clause(
+            format!("{}§", id("one")).as_bytes()
+        ));
+        assert!(!is_identifier_or_clause(b"ABCDEF-a-b"));
+        assert!(!is_identifier_or_clause(b"AB-a"));
+        assert!(!is_identifier_or_clause(b"AB-a-b-c-d-e-f"));
+        assert!(is_criterion(b"Q-3"));
+        assert!(!is_criterion(b"Q-"));
+    }
+
+    #[test]
+    fn a_clause_mapped_to_an_identifier_reads_as_the_awk_reads_it() {
+        let map = read_map(format!("{}§3 {}\n", id("one"), id("two")).as_bytes()).expect("valid");
+        let line = format!("{} §3\n", id("one"));
+        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        // awk's substr past an index of 0 starts at the second byte.
+        let two = id("two");
+        assert_eq!(out.bytes, format!("{two} §{}\n", &two[1..]).into_bytes());
+    }
+
+    #[test]
+    fn repo_without_its_path_and_a_bad_target_are_refused() {
+        assert_eq!(
+            arguments(&["map", "--repo"]),
+            Err("remap: unknown argument '--repo'".to_owned())
+        );
+        let errors = read_map(format!("{} x-bad\n", id("one")).as_bytes()).expect_err("refused");
+        assert_eq!(
+            errors,
+            ["remap: map line 1: 'x-bad' is no identifier and no '-'"]
+        );
+    }
+
+    #[test]
+    fn a_slug_ends_before_a_hyphen_with_nothing_after_it() {
+        assert_eq!(match_at(b"AB-a-"), Some(4));
+        assert_eq!(match_at(b"AB-a-b-"), Some(6));
+    }
+
+    #[test]
+    fn a_marker_drops_a_clause_whose_successor_it_names_past_a_longer_word() {
+        let map = read_map(format!("{}§3 {}§1\n", id("one"), id("two")).as_bytes()).expect("valid");
+        // The first occurrence of the successor is part of a longer word, the second is a word.
+        let line = format!(
+            "{v}: X{two} {two} §1, {one} §3\n",
+            v = concat!("Verif", "ies"),
+            one = id("one"),
+            two = id("two")
+        );
+        let out = rewrite(&map, b"t.sh", line.as_bytes(), true);
+        assert_eq!(
+            out.bytes,
+            format!(
+                "{}: X{two} {two} §1\n",
+                concat!("Verif", "ies"),
+                two = id("two")
+            )
+            .into_bytes()
+        );
+        assert_eq!(
+            out.moves,
+            [format!(
+                "t.sh:1: {} §3 -> (dropped, its successor is named)",
+                id("one")
+            )
+            .into_bytes()]
+        );
+    }
+
+    #[test]
+    fn a_link_to_another_file_keeps_its_file_when_its_clause_moves() {
+        let map = read_map(format!("{}§3 {}§1\n", id("one"), id("two")).as_bytes()).expect("valid");
+        let line = format!("[{} §3](other.md)\n", id("one"));
+        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        assert_eq!(
+            out.bytes,
+            format!("[{} §1](other.md)\n", id("two")).into_bytes()
+        );
+    }
+
+    #[test]
+    fn a_clause_without_successor_is_left_and_listed() {
+        let map = read_map(format!("{}§3 -\n", id("one")).as_bytes()).expect("valid");
+        let line = format!("{} §3\n", id("one"));
+        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        assert_eq!(out.bytes, line.as_bytes());
+        assert_eq!(
+            out.left,
+            [format!("a.md:1: {} §3 has no successor", id("one")).into_bytes()]
+        );
+    }
+
+    #[test]
+    fn an_empty_identifier_is_named_nowhere() {
+        let map = Map::default();
+        let (mut moves, mut left) = (Vec::new(), Vec::new());
+        let line = Line {
+            map: &map,
+            path: b"a.md",
+            number: 1,
+            orig: b"text",
+            marker: false,
+            check: false,
+            moves: &mut moves,
+            left: &mut left,
+        };
+        assert!(!line.has(b""));
+    }
+
+    #[test]
+    fn the_exit_follows_the_script() {
+        assert_eq!(exit(true, true, true), 1);
+        assert_eq!(exit(false, true, true), 2);
+        assert_eq!(exit(true, false, false), 0);
+    }
+}

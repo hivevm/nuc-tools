@@ -1,13 +1,13 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
-//! (API-command-line-and-check-keys, SEC-gate-jobs-split-declared-checks).
+//! (API-command-line-remap-and-lanes, SEC-gate-jobs-split-declared-checks).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
 //! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
 //! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings, and
 //! optionally `files`, an array of git pathspecs, and `sensor` and `alone`, each `true` or
-//! `false` (API-command-line-and-check-keys §9).
+//! `false` (API-command-line-remap-and-lanes §9).
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
 use std::fmt;
@@ -57,11 +57,11 @@ pub struct Config {
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
 /// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
-/// (API-command-line-and-check-keys).
+/// (API-command-line-remap-and-lanes).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
 /// The first release of `nuc` that reads the optional keys of a `[[check]]` table: a file whose
-/// table holds one names it in `minimum` at least (API-command-line-and-check-keys §9).
+/// table holds one names it in `minimum` at least (API-command-line-remap-and-lanes §9).
 pub const KEYS_SINCE: Version = Version(0, 14, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
@@ -120,7 +120,7 @@ pub enum Refusal {
     /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
     /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
     /// that names a path makes the file wrong. Its reason is the unreadable file's
-    /// (API-command-line-and-check-keys).
+    /// (API-command-line-remap-and-lanes).
     Check(usize, String, bool),
 }
 
@@ -220,7 +220,7 @@ impl Named for HookRule {
 /// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
 /// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
 /// key this `nuc` does not know, refuses it as too old rather than as unreadable
-/// (API-command-line-and-check-keys).
+/// (API-command-line-remap-and-lanes).
 pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });
@@ -984,7 +984,7 @@ mod tests {
     /// written; absent, it reads as none. Another type, an entry that is no string, an empty array,
     /// the key twice, and a `minimum` before the first nuc that reads it are refused as unreadable,
     /// naming the label where the table has one, though it stands after the key.
-    /// Verifies: API-command-line-and-check-keys
+    /// Verifies: API-command-line-remap-and-lanes
     #[test]
     fn files_reads_the_pathspecs_as_written_and_is_refused_naming_the_check() {
         let text = tables(
@@ -1050,7 +1050,7 @@ mod tests {
     /// `sensor` and `alone` read `true` or `false`, each `false` without its key; any other
     /// value, the key twice, and a `minimum` before the first nuc that reads them are refused as
     /// unreadable, naming the check and the key.
-    /// Verifies: API-command-line-and-check-keys
+    /// Verifies: API-command-line-remap-and-lanes
     #[test]
     fn sensor_and_alone_read_true_or_false_and_any_other_value_is_refused() {
         let check = |keys: &str| format!("[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n{keys}\n");

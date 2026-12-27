@@ -41,3 +41,7 @@ gate.rs Lock::take OpenOptions
 gate.rs <module> File
 # Reads the process id of the run that holds the lock, from the file pid in its directory.
 gate.rs holder fs::read
+# Reads the map of nuc remap from the working directory, inside the repository or outside it, and
+# resolves its directory to know it among the files it rewrites; the one argument of nuc remap read
+# outside the repository (API-remap-keeps-the-script-contract §3).
+remap.rs read_map fs::read canonicalize

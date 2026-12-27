@@ -1,6 +1,6 @@
 //! The core of `nuc branch ready` on a fake repository, a case for each of the readiness script's
 //! self-test and for each refusal of `nuc`'s own. Verifies: ARCH-branch-cores-act-through-shell
-//! Verifies: SEC-branch-merges-through-own-driver
+//! Verifies: SEC-branch-merges-through-either-driver
 
 use super::*;
 

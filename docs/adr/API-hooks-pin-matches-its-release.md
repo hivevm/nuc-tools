@@ -30,12 +30,15 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
 1. **The rule and the first release.** The rule is `hooks/pin`. The change decides from template
    release v0.16.0 on, on every tree `nuc` decides.
 2. **The table.** `nuc` carries, for each release of nuc-tools that ships `shims/`, two things:
-   - the blob of each of the five hooks in that release's `shims/`;
+   - the blob of each hook in that release's `shims/`, the five hooks or the four without
+     `merge-adr-index`;
    - the `hook/` rules of that release.
 
    A release adds its own row in the change that releases it. A row once released never changes.
 3. **The blobs.** The rule fails a pin where a hook it lists has a blob other than that hook's in
-   the release the `release` line names. The reason is `blob`, and the finding names the hook.
+   the release the `release` line names. The reason is `blob`, and the finding names the hook. A
+   pin of the four hooks without `merge-adr-index`, as API-index-driver-is-nuc §2 allows, is held
+   to the blobs of the four it lists.
 4. **The rule lines.** The rule fails a pin whose `rule hook/…` lines are not the `hook/` rules of
    that release, each once. The reason is `rule`, and the finding names each rule missing or extra.
 5. **An unknown release.** The rule fails a pin whose `release` line names a release the table
@@ -48,8 +51,8 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
 8. **The copied tables.** The base of the copy `check-hooks` in `tests/tables.rs` writes stand-in
    hooks and pins them as a release whose `hook/` rules they do not match. Under clauses 3 and 4,
    every case that keeps that base would fail with `blob` and `rule`.
-   - So the runner's base must pin a release the table carries. It writes each of the five hooks as
-     that release's shim, and lists that release's `hook/` rules, so that its pin matches.
+   - So the runner's base must pin a release the table carries. It writes each hook that release's
+     `shims/` holds as that shim, and lists that release's `hook/` rules, so that its pin matches.
    - The cases then build their pins from that base, and no case moves for the base.
    - Each case the change moves after all is listed in `tests/tables.cases` as decided by this ADR,
      with its cause.

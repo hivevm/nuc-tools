@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-check-keys API-shims-cite-one-adr
+//! Verifies: API-command-line-remap-and-lanes API-shims-cite-one-adr
 //! Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -3006,17 +3006,23 @@ fn a_ref_name_that_is_no_utf8_is_no_malformed_update() {
 /// An ADR index merged by the driver `.gitattributes` names, its command the repository's shim;
 /// `feature` and `feat/x` each append a row and set the rule as told, with `feat/x` checked out.
 fn indexed(fixture: &Fixture, rule_feature: &str, rule_feat_x: &str) {
-    let index = "docs/adr/README.md";
     let shim = shims()
         .join("merge-adr-index")
         .display()
         .to_string()
         .replace('\\', "/");
-    fixture.git(&[
-        "config",
-        "merge.adr-index.driver",
+    indexed_by(
+        fixture,
         &format!("{shim} %O %A %B %S %X %Y"),
-    ]);
+        rule_feature,
+        rule_feat_x,
+    );
+}
+
+/// The ADR index of [`indexed`], merged by the driver whose command is `driver`.
+fn indexed_by(fixture: &Fixture, driver: &str, rule_feature: &str, rule_feat_x: &str) {
+    let index = "docs/adr/README.md";
+    fixture.git(&["config", "merge.adr-index.driver", driver]);
     fixture
         .write(".gitattributes", "docs/adr/README.md merge=adr-index\n")
         .write(
@@ -3058,6 +3064,40 @@ fn the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
         std::fs::read_to_string(fixture.root().join("docs/adr/README.md")).expect("the index");
     assert!(index.starts_with("<<<<<<< HEAD\nRule: three.\n"), "{index}");
     assert!(index.contains("\n>>>>>>> feature\n"), "{index}");
+}
+
+/// The command of `nuc` itself as the index's driver, with no shim under the hooks: the merge keeps
+/// both rows and exits 0, and a rule both sides changed exits non-zero, git reporting the conflict.
+/// Verifies: API-index-driver-is-nuc
+#[test]
+fn nuc_as_the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
+    const DRIVER: &str = "nuc hook merge-adr-index %O %A %B %S %X %Y";
+    let bare = |name: &str| {
+        let fixture = Fixture::new(name);
+        fixture.git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+        fixture
+    };
+    let fixture = bare("hooks-nuc-driver-rows");
+    indexed_by(&fixture, DRIVER, "one", "one");
+    let output = git_hooked(&fixture, Some(&built()), &[], MERGE);
+    assert!(output.status.success(), "{}", both(&output));
+    assert_eq!(
+        std::fs::read_to_string(fixture.root().join("docs/adr/README.md")).expect("the index"),
+        "Rule: one.\n\n| ADR |\n|-----|\n| [0001](0001-a.md) |\n| [draft-c](draft-c.md) |\n| [0002](0002-b.md) |\nAfter: one.\n"
+    );
+
+    let fixture = bare("hooks-nuc-driver-prose");
+    indexed_by(&fixture, DRIVER, "two", "three");
+    let output = git_hooked(&fixture, Some(&built()), &[], MERGE);
+    assert!(!output.status.success(), "a rule both sides changed merged");
+    assert!(
+        both(&output).contains("CONFLICT (content): Merge conflict in docs/adr/README.md"),
+        "{}",
+        both(&output)
+    );
+    let index =
+        std::fs::read_to_string(fixture.root().join("docs/adr/README.md")).expect("the index");
+    assert!(index.starts_with("<<<<<<< HEAD\nRule: three.\n"), "{index}");
 }
 
 /// Verifies: SEC-git-transport-on-users-route, Q-9

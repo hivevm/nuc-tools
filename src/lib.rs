@@ -20,6 +20,7 @@ pub mod markdown;
 pub mod measure;
 pub mod pin;
 pub mod placement;
+pub mod remap;
 pub mod rules;
 pub mod sense;
 pub mod shell;

@@ -359,7 +359,7 @@ fn without_git_on_the_path_it_refuses_and_names_how_to_install_it() {
 fn a_panic_is_an_internal_error_that_names_its_cause_and_never_passes() {
     let fixture = Fixture::project("panic", CONFIG, README);
     let output = fixture.nuc_with(&[("NUC_TEST_PANIC", "1")], &["check"]);
-    // API-command-line-and-check-keys: a panic exits 101, non-zero as the refusals are.
+    // API-command-line-remap-and-lanes: a panic exits 101, non-zero as the refusals are.
     assert_eq!(code(&output), Some(101), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     let err = stderr(&output);
@@ -2434,6 +2434,34 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
     assert_eq!(stdout(&fixture.nuc(&["check"])), want);
     fixture.git(&["update-index", "--chmod=+x", "--", "scripts/a.sh"]);
     assert_eq!(code(&fixture.nuc(&["check"])), Some(0));
+}
+
+/// A tree without a `.sh` file, as one is that ships no shim of the index's driver and no script
+/// of its own, passes `shell/mode`: the files it tracks under the paths the rule holds, without the
+/// executable bit, are no scripts.
+/// Verifies: API-index-driver-is-nuc
+#[test]
+fn a_tree_without_a_shell_script_passes_shell_mode() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
+    let fixture = Fixture::project("shell-mode-none", config, README);
+    fixture.write("scripts/README.md", "# scripts\n");
+    fixture.write(".agents/skills/s/SKILL.md", "# s\n");
+    fixture.write(".github/scripts/README.md", "# adapter\n");
+    fixture.write(".githooks/pre-commit", "#!/bin/sh\n");
+    fixture.git(&["add", "-A"]);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    assert!(
+        !stdout(&output).contains("shell/mode:"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 /// A project with only the skill pointer rule on and the skill `review` under `.agents/skills/`.

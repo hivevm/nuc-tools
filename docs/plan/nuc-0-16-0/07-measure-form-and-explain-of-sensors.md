@@ -23,8 +23,8 @@ Points 8 and 9 of #236:
 
 - Touches: `src/measure.rs`, `src/shell/measure.rs`, `tests/measure.rs`, `src/shell/mod.rs`,
   `src/sense.rs`, `src/sense/`, `tests/contract.rs`
-- The successor of API-command-line-and-check-keys that ticket 01 lands, and what ticket 01 says
-  of `nuc explain`
+- API-command-line-and-claim-exits, the successor of API-command-line-remap-and-lanes that
+  ticket 01 proposes, and what ticket 01 says of `nuc explain`
 - #236, points 8 and 9, with the correction to point 8
 - The seam: the measure tests, and the contract tests of `nuc explain`
 

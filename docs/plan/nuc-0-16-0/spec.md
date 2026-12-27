@@ -47,16 +47,22 @@ A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the follo
 - it may run its declared checks in several gate jobs of its checks workflow, each a subset by
   label, as long as every declared check runs in one of them;
 - on another host without `.github/`, its gate passes without an ADR of its own;
+- the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
+- on a tree whose head names the template's ADR of the sections or of the lanes accepted (🟢),
+  `nuc branch ready` refuses a hand-off without its five sections or its lane. Each refusal exits
+  2 and ends in its key, `[branch/ready:sections]` or `[branch/ready:lane]`, and `nuc explain
+  branch/ready` names both. `nuc.toml` takes a `[lanes]` table;
+- `nuc remap` does what the template's `remap.sh` did, and `nuc hook merge-adr-index` is the
+  driver of the ADR index without a shim between, as v0.18.0 asks.
+
+The rest of what #236 asks comes with `nuc` 0.17.0, in tickets 06 to 08:
+
 - `nuc branch claim` exits 3 where another session was first, and keeps 2 for a refusal of its
-  own, as every command does; the release notes name the new code;
+  own, as every command does; the release notes of 0.17.0 name the new code;
 - `nuc measure` prints the hand-off's form, `tokens <n> + <n> cached`, by default;
 - `nuc explain` says, for each sensor `nuc sense` ports, what it reads and what it reports;
-- the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
 - `nuc branch` refuses the release first, and `hooks/pin` fails a pin whose lines do not belong
-  together;
-- once the template accepts its three ADRs, `nuc branch ready` refuses a hand-off without its five
-  sections or its lane. `nuc.toml` takes a `[lanes]` table, and the revision-due sensor counts to
-  150.
+  together.
 
 A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
 0.16.0 carries no branch for
@@ -86,19 +92,20 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
   API-gate-runs-runner-lists (now clause 1 of API-gate-runs-the-carried-list) has such a project
   leave the `github/` rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the
   list on, so the two disagree.
-- **The command line.** API-command-line-and-check-keys decides `nuc measure`'s last line, the exits
-  of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract tests,
-  the branch tests, and the measure tests pin them.
-- **The keys.** Clause 6 of API-command-line-and-check-keys keeps each listed key, and the contract
+- **The command line.** API-command-line-remap-and-lanes decides `nuc measure`'s last line, the
+  exits of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract
+  tests, the branch tests, and the measure tests pin them.
+- **The keys.** Clause 6 of API-command-line-remap-and-lanes keeps each listed key, and the contract
   test counts the keys no run shows. Dropping one is a change of that clause.
 - **What must stay:**
   - every `nuc.toml` that reads today, and every rule ID it may name;
   - every verdict on a tree of v0.16.0 or later that no ADR of this plan changes;
-  - the line `claim: … another session was first`, whose exit becomes 3.
+  - the line `claim: … another session was first`, whose exit becomes 3 in 0.17.0.
 
 A project on v0.16.0 or later moves by updating `nuc`. A project on v0.15.x stays on `nuc` 0.15.0
-until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the new exit code of
-`nuc branch claim`, and each changed check with its ADR.
+until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the two refusals of
+`nuc branch ready` with their keys, `nuc remap` with its one difference from the script, and each
+changed check with its ADR. Those of 0.17.0 name the new exit code of `nuc branch claim`.
 
 ## Goals served
 
@@ -107,8 +114,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   release without bash changes only by an ADR of this repository. Q-2 no longer has a harness to
   measure it; see the ADR impact.
 - G-6: `nuc explain` gives the reason of each sensor too, and each message cites what binds it.
-- G-8: `nuc measure` prints the form the hand-off takes.
-- G-10: `nuc branch` exits with a code that says why it stopped.
+- G-8: `nuc measure` prints the form the hand-off takes, in 0.17.0.
+- G-10: `nuc branch` exits with a code that says why it stopped: `ready` with a key of the hand-off
+  in 0.16.0, and a lost claim with 3 in 0.17.0.
 - G-11: the gate runs the declared checks across the jobs a project chooses, and on every host.
 - Q-1: a check never passes a declared check that no job runs, and `hooks/pin` fails a pin whose
   lines disagree.
@@ -157,17 +165,20 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
   the command line, and the small fixes. The tickets of the three template ADRs come after the
   floor, each blocked by the template's acceptance.
-- **The release.** 0.16.0 goes out once tickets 02 to 05, 12, 14, and 15 are done; the maintainer
-  decided on 2026-12-27 that it waits for the two ports. The maintainer cut the scope on that day
-  too: tickets 06 to 08 move to 0.17.0, but for the gate labels of ticket 08,
-  which ticket 04 renames, since a job of a split gate writes them. Tickets 09 to 11 wait for the
-  template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
-  decided on 2026-12-26; the template's v0.18.0 waits for them.
+- **The release.** 0.16.0 goes out once tickets 02 to 05, 09, 10, 12, 14, and 15 are done; the
+  maintainer decided on 2026-12-27 that it waits for the two ports and for tickets 09 and 10.
+  The maintainer cut the scope on that day too: tickets 06 to 08 move to 0.17.0, but for the gate
+  labels of ticket 08, which ticket 04 renames, since a job of a split gate writes them.
+  The template accepted `NUC-handoff-has-five-sections` and `NUC-changes-take-three-lanes` at its
+  main on 2026-12-27 (44fab3e1), so tickets 09 and 10 come into 0.16.0. Ticket 11 closed without a
+  change of `nuc`:
+  the revision-due sensor reads its count from the `Last design revision` line of
+  `docs/ARCHITECTURE.md`, so the 150 of `NUC-template-work-is-paced` is the template's line alone.
 - **The ports.** Tickets 14 and 15 port `remap.sh` and the merge driver of the ADR index, which
   the template asks for v0.18.0 (#240). Ticket 14 builds against `NUC-template-bash-moves-into-nuc`
-  once the maintainer accepts it, and ticket 15 against the draft of `NUC-hooks-and-index-run-nuc`
-  on hivevm/nuc#188 once the maintainer confirms its text stands, since the template accepts that
-  ADR only with v0.18.0; the user decided so on 2026-12-27. Each ticket's own ADR of this
+  once the maintainer accepts it. Ticket 15 builds against the text of `NUC-hooks-and-index-run-nuc`
+  at the template's main, which the maintainer confirmed on 2026-12-27; the template accepts that
+  ADR only with v0.18.0. Each ticket's own ADR of this
   repository is accepted here as usual. 0.16.0 waits for both: the maintainer decided on 2026-12-27
   that they are no longer optional. The ports of `sensor-repo-settings.sh` and of the setup scripts
   go to the plan of 0.17.0, as the maintainer decided on 2026-12-27 too.
@@ -175,6 +186,14 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
   batch. The maintainer decided so on 2026-12-27.
+- **The contract of the command line in 0.16.0.**
+  API-command-line-remap-and-lanes supersedes API-command-line-and-check-keys now. It carries
+  every clause word for word, and adds `nuc remap` among the exceptions of clause 7, the table
+  `[lanes]`, and the refusals of the hand-off in clause 8. API-branch-commands-check-the-handoff
+  supersedes API-branch-commands-keep-remote-hooks now too. It carries every clause word for word
+  but the release item, and makes the two refusals of the hand-off the exception where `ready`
+  leaves the bash. API-command-line-and-claim-exits then supersedes both successors in 0.17.0. The
+  maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
@@ -217,16 +236,18 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   of its own. The ADR chooses between the forms point 8 asks: the rules report nothing on such a
   tree, or they read a CI file the project names.
 - **`nuc branch claim`** exits 3 where another session was first, and its refusals keep exit 2.
-  The line of the lost claim stays as it reads. The maintainer decided so on 2026-12-26.
-- **`nuc branch`** decides the tree's release before it reads `nuc.toml`.
+  The line of the lost claim stays as it reads. The maintainer decided so on 2026-12-26. It comes
+  in 0.17.0.
+- **`nuc branch`** decides the tree's release before it reads `nuc.toml`, in 0.17.0.
 - **`nuc measure`** prints `tokens <n> + <n> cached` by default, or says which form the hand-off
-  takes. The ADR chooses.
-- **`nuc explain`** covers each sensor `nuc sense` ports: what it reads and what it reports.
+  takes. The ADR chooses. It comes in 0.17.0.
+- **`nuc explain`** covers each sensor `nuc sense` ports: what it reads and what it reports, in
+  0.17.0. In 0.16.0 it takes `branch/ready`, whose text names the two reasons of the hand-off.
 - **The gate entries** `github: check-github.sh` and `github: sensor-action-refs.sh` take labels
   that name no script.
 - **`shell/mode`** cites, for a project's own scripts, a clause that binds them, in ticket 03.
 - **`hooks/pin`** fails a pin whose `release` line does not match its blobs, and one whose rule
-  lines do not match that release.
+  lines do not match that release, in 0.17.0.
 - **The review nits of 0.15.0** land as tests:
   - the contract test of the hooks' pin judgment asserts the whole output;
   - a case pins that a `linguist-generated` file is still read for citations;
@@ -234,6 +255,14 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **The three template ADRs** are built against their accepted text, not the proposal. Where that
   text changes a check, the ticket proposes its ADR here first, under
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
+- **The gate of the new refusals.** `nuc` 0.16.0 knows template releases up to v0.17.0, so no
+  release can open the checks of the sections and the lane. Each runs where the branch's head holds
+  the template's ADR and its `Status:` line names it accepted (🟢). A proposed status leaves it
+  off.
+- **The keys of the hand-off.** Each refusal exits 2 and ends in `[branch/ready:sections]` or
+  `[branch/ready:lane]`, as clause 8 of API-command-line-remap-and-lanes decides. They are the
+  first keys of `nuc branch` in `tests/contract.rule-keys`. The maintainer decided so on
+  2026-12-27.
 
 ## Testing decisions
 
@@ -246,9 +275,11 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the status "decided by <ADR>" for each case that moves.
 - **The split and another host** are tested at the seam of `nuc gate` and the two rules, with
   workflows of two gate jobs, and with a tree without `.github/`.
-- **The command line** is tested in the contract tests. They cover each exit code of
-  `nuc branch claim` with its key, the default output of `nuc measure`, and `nuc explain` of each
-  sensor name.
+- **The command line** is tested in the contract tests. In 0.16.0 they cover the two refusals of
+  `nuc branch ready`, each with exit 2 and its key, the two keys in the list, `nuc explain
+  branch/ready`, and `nuc remap` against the cases of the script's self-test. In 0.17.0 they cover
+  each exit code of `nuc branch claim` with its key, the default output of `nuc measure`, and
+  `nuc explain` of each sensor name.
 - **The template ADRs** are tested at the branch command's seam on fixture hand-offs, and at the
   sensor's seam for the count.
 - **The release** is proven by `nuc gate` on this tree, and by the template's run with a branch of
@@ -283,7 +314,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
   harness. The ticket names the final set and the clause table.
 - **The keys:** none. The keys no run can reach stay listed, as clause 6 of
-  API-command-line-and-check-keys keeps them; the maintainer decided so on 2026-12-26.
+  API-command-line-remap-and-lanes keeps them; the maintainer decided so on 2026-12-26.
 - **The parity harness:**
   - a successor of TEST-parity-runs-as-declared-check, TEST-copied-tables-record-the-bash, that
     retires the harness;
@@ -303,7 +334,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   `checks/declared` and `github/check-lists`, and a successor of
   API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), whose clause 13 has such a
   project turn the rules off.
-- **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
+- **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-remap-and-lanes. It
   decides the exit code of a lost claim of `nuc branch claim`, the default form of `nuc measure`,
   and the release decided before `nuc.toml`.
 - **The labels:** a successor of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
@@ -316,15 +347,27 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and
   the clauses on `nuc explain`, and says whether either needs an ADR or is a text alone.
 
-The tickets of the three template ADRs propose their own ADRs here after the template's acceptance,
-since the text can still change:
+The tickets of the template's requests for v0.18.0 propose these in one batch, after the
+template's acceptance of its ADRs and the maintainer's confirmation of
+`NUC-hooks-and-index-run-nuc`:
 
-- the five sections and the lane in `nuc branch ready`, against clause 8 of
-  API-command-line-and-check-keys;
-- a `[lanes]` table in `nuc.toml`, against clause 1 of API-command-line-and-check-keys and
-  API-toml-rules-and-hooks;
-- the revision-due sensor's count, under
-  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
+- ticket 14: API-remap-keeps-the-script-contract;
+- tickets 09, 10, and 14:
+  API-command-line-remap-and-lanes, a successor of API-command-line-and-check-keys.
+  API-command-line-and-claim-exits supersedes it in its place;
+- tickets 09 and 10: API-branch-commands-check-the-handoff, a successor of
+  API-branch-commands-keep-remote-hooks, with the two refusals of the hand-off as its exception.
+  API-command-line-and-claim-exits supersedes it in its place;
+- ticket 09: API-ready-checks-handoff-sections;
+- ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
+  refuses no table, so it stays;
+- ticket 15: API-index-driver-is-nuc, and a successor of the ADR that refuses a driver naming
+  `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
+- ticket 11: none, since `nuc` changes in nothing.
+
+The human accepts this batch together. API-remap-keeps-the-script-contract, the two ADRs of
+`nuc branch ready`, and API-branch-commands-check-the-handoff cite clauses of
+API-command-line-remap-and-lanes as deciding, and none of them holds without it.
 
 The specification names the parity corpus in G-1, G-9, Q-1, Q-2, and Q-6. The ticket of the floor
 drafts their restatement as a commit of its own, which the human lands or drops.

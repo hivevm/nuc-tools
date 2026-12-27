@@ -207,6 +207,16 @@ fn claimable(bait: &Bait) {
     bait.git(&["push", "-q", "origin", "main"]);
 }
 
+/// The checkout with a map of `nuc remap` beside its files, new and untracked, that maps an
+/// identifier no file cites: the run lists the tree through git, reads each file it does not skip,
+/// and changes none.
+fn remappable(bait: &Bait) {
+    bait.checkout.write(
+        "remap.map",
+        &format!("{}-rule-absent {}-rule-other\n", "SEC", "SEC"),
+    );
+}
+
 /// The files of v0.16.0 of a template taken up on a branch of its own, both tags of the template
 /// fetched: the state `nuc upgrade` takes v0.17.0 up in.
 fn upgradable(bait: &Bait) {
@@ -923,6 +933,8 @@ const ROWS: &[Row] = &[
             "[upgrade/run:changed]",
         )
     },
+    // `nuc remap` lists and reads the tree through git and runs nothing of it.
+    row(&["remap", "remap.map"], remappable, &[], 0, ""),
     row(
         &["explain", "docs/template-release"],
         on_main,
