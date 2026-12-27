@@ -1,6 +1,6 @@
 # API-command-line-remap-and-lanes: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, each a label, a vector, and the optional keys `files`, `sensor`, and `alone`, and a table `[lanes]` of routine and risky paths, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n>`, `nuc sense` a sensor's report, `nuc branch` its script's lines, and exits 0, 1, or 2, `nuc hook` also 3 or 4, and `nuc remap` as its script does
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables and the table `[lanes]` among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, and the exit codes, `nuc remap`'s among them, and how `nuc gate` orders and shows a declared check by its keys

@@ -145,7 +145,7 @@ fails `[github/check-lists:nonworkflow]`. A `nuc` before 0.13.0 refuses the key.
 
 After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
 `nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-and-check-keys](docs/adr/API-command-line-and-check-keys.md)):
+([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -389,7 +389,7 @@ it, and any other value is refused.
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
   `claim` exits 2 where its script exits 1
-  ([API-command-line-and-check-keys](docs/adr/API-command-line-and-check-keys.md)). A repository
+  ([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)). A repository
   keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-own-driver](docs/adr/SEC-branch-merges-through-own-driver.md)):
@@ -428,6 +428,19 @@ it, and any other value is refused.
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
   `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one
   with `scripts/check-all.sh`, each naming `nuc` 0.15.0, which takes it up to v0.16.0.
+- `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
+  criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
+  release v0.17.0 does, with its contract
+  ([API-remap-keeps-the-script-contract](docs/adr/API-remap-keeps-the-script-contract.md)). The
+  map is a file of lines `OLD NEW`, read from the working directory; the files are those
+  `git ls-files` lists, but the map, a symbolic link, a file with a NUL byte, and a file the hooks'
+  blob list pins. No ADR identifier moves under `docs/adr/`, and no criterion in
+  `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
+  `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
+  `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
+  reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
+  standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
+  `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
 - `nuc --version` prints the version.
 
 `nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to

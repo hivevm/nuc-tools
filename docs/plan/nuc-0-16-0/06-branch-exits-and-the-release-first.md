@@ -27,8 +27,8 @@ As the successor of the command line's ADR that ticket 01 lands (#236, point 7, 
 
 - Touches: `src/branch.rs`, `src/branch/claim.rs`, `src/branch/claim/tests.rs`,
   `src/shell/branch.rs`, `src/shell/mod.rs`, `tests/contract.rs`
-- The successor of API-command-line-and-check-keys that ticket 01 lands, and
-  ARCH-branch-cores-act-through-shell
+- API-command-line-and-claim-exits, the successor of API-command-line-remap-and-lanes that
+  ticket 01 proposes, and ARCH-branch-cores-act-through-shell
 - #236, point 7, and the comment that keeps the line of the lost race stable
 - The seam: the branch tests and the contract tests of the exit codes
 

@@ -1,0 +1,1017 @@
+//! `nuc remap` on fixture repositories: each case of `test-remap.sh` of template release v0.17.0,
+//! run against the command in its own repository with its map, and the cases of the ADR besides.
+//! Verifies: API-remap-keeps-the-script-contract
+//!
+//! The identifiers in the fixtures are assembled at run time, as the self-test assembles them: a
+//! literal one would be a reference that the rules docs/adr-refs and traceability/citations hold
+//! against this repository. Where the self-test greps the output of a run with both streams in one
+//! file, a case here reads both streams together; where it reads one stream, the case reads that
+//! one.
+
+mod support;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Output;
+
+use support::gate::gate_fixture;
+use support::{Fixture, stderr, stdout};
+
+/// The clause sign, as the self-test names it.
+const S: &str = "§";
+
+/// The word of a marker, assembled so that this file holds no marker of the fixtures.
+fn v() -> String {
+    format!("{}ies", "Verif")
+}
+
+/// The identifier `SEC-rule-<word>`, as the self-test's `id` prints it.
+fn id(word: &str) -> String {
+    format!("{}-rule-{word}", "SEC")
+}
+
+fn code(output: &Output) -> Option<i32> {
+    output.status.code()
+}
+
+/// Both streams of a run, the standard output first, as the self-test's `> out 2>&1` reads them
+/// where the order between them does not matter to the case.
+fn both(output: &Output) -> String {
+    format!("{}{}", stdout(output), stderr(output))
+}
+
+/// A repository with the self-test's ADR record of three files and its specification.
+fn repo(name: &str) -> Fixture {
+    let fixture = Fixture::new(&format!("remap-{name}"));
+    fixture
+        .write(
+            &format!("docs/adr/{}.md", id("one")),
+            &format!(
+                "# {}: a\n\nSee [{}]({}.md).\n",
+                id("one"),
+                id("two"),
+                id("two")
+            ),
+        )
+        .write(
+            &format!("docs/adr/{}.md", id("two")),
+            &format!("# {}: b\n\nRests on G-1.\n", id("two")),
+        )
+        .write(
+            &format!("docs/adr/{}.md", id("three")),
+            &format!("# {}: c\n", id("three")),
+        )
+        .write(
+            "docs/SPECIFICATION.md",
+            "# Spec\n\n- **G-1** — one\n- **G-2** — two\n",
+        );
+    fixture
+}
+
+/// A directory outside the repository for the maps of a case, removed when it is dropped.
+struct Outside(PathBuf);
+
+impl Outside {
+    fn new(fixture: &Fixture) -> Self {
+        let dir = fixture.beside("maps");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("the directory of the maps is made");
+        Self(dir)
+    }
+
+    /// The map `name` of the lines, each ended by a newline, as the self-test's `printf '%s\n'`
+    /// writes it.
+    fn map(&self, name: &str, lines: &[&str]) -> String {
+        let path = self.0.join(name);
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        fs::write(&path, text).expect("the map is written");
+        path.to_str().expect("a UTF-8 path").to_owned()
+    }
+
+    fn path(&self, name: &str) -> String {
+        self.0.join(name).to_str().expect("a UTF-8 path").to_owned()
+    }
+}
+
+impl Drop for Outside {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn read(fixture: &Fixture, path: &str) -> String {
+    fs::read_to_string(fixture.root().join(path)).expect("the file reads")
+}
+
+fn bytes(fixture: &Fixture, path: &str) -> Vec<u8> {
+    fs::read(fixture.root().join(path)).expect("the file reads")
+}
+
+fn has_line(text: &str, line: &str) -> bool {
+    text.lines().any(|l| l == line)
+}
+
+/// An ADR moved to a new identifier: a citation, a clause, a link and its file, and a marker; then
+/// a second run of the same map changes nothing, and `--check` finds nothing to move.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing() {
+    let d = repo("move");
+    let maps = Outside::new(&d);
+    d.write(
+        "README.md",
+        &format!(
+            "Read [{}](docs/adr/{}.md), then {} {S}3.\n",
+            id("one"),
+            id("one"),
+            id("one")
+        ),
+    )
+    .write(
+        "src/test.sh",
+        &format!("# {}: {} {}\n", v(), id("one"), id("two")),
+    )
+    .write(
+        "notes.md",
+        &format!("Not {}-x, x{}, nor _{}.\n", id("one"), id("one"), id("one")),
+    );
+    let map = maps.map("map-move", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    let out = both(&output);
+    assert_eq!(code(&output), Some(0), "a move exits 0: {out}");
+    assert!(
+        read(&d, "README.md").contains(&format!(
+            "Read [{}](docs/adr/{}.md), then {} {S}3.",
+            id("four"),
+            id("four"),
+            id("four")
+        )),
+        "a move rewrites the identifier, its link, and a clause"
+    );
+    assert!(
+        read(&d, "src/test.sh").contains(&format!("{}: {} {}", v(), id("four"), id("two"))),
+        "a move rewrites a marker"
+    );
+    assert!(
+        read(&d, "notes.md").contains(&format!(
+            "Not {}-x, x{}, nor _{}.",
+            id("one"),
+            id("one"),
+            id("one")
+        )),
+        "a longer identifier or word is left alone, on either side"
+    );
+    assert!(
+        has_line(&out, "README.md") && has_line(&out, "src/test.sh"),
+        "a move prints the files it changed: {out}"
+    );
+    let record = read(&d, &format!("docs/adr/{}.md", id("one")));
+    assert!(
+        has_line(&record, &format!("# {}: a", id("one")))
+            && record.contains(&format!("[{}]({}.md)", id("two"), id("two"))),
+        "the record under docs/adr/ is left as it was"
+    );
+
+    let before = bytes(&d, "README.md");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "a second run exits 0");
+    assert_eq!(
+        bytes(&d, "README.md"),
+        before,
+        "a second run changes nothing"
+    );
+    assert_eq!(both(&output), "", "a second run prints nothing");
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "--check after the map exits 0: {}",
+        both(&output)
+    );
+}
+
+/// `--check` lists what the map would move, changes nothing, and exits 1, before or after the
+/// map; a second map is refused; a reference it would leave is listed beside a move.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn check_lists_the_moves_changes_nothing_and_exits_one() {
+    let d = repo("check");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("See {}.\n", id("one")));
+    let map = maps.map("map-check", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", "--check", &map]);
+    let out = both(&output);
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "--check exits 1 when something would move: {out}"
+    );
+    assert!(
+        out.contains(&format!("README.md:1: {} -> {}", id("one"), id("four"))),
+        "--check names the reference: {out}"
+    );
+    assert!(
+        has_line(&read(&d, "README.md"), &format!("See {}.", id("one"))),
+        "--check changes nothing"
+    );
+    let output = d.nuc(&["remap", &map, "--check"]);
+    assert!(
+        code(&output) == Some(1)
+            && has_line(&read(&d, "README.md"), &format!("See {}.", id("one"))),
+        "--check after the map exits 1 and changes nothing: {}",
+        both(&output)
+    );
+    let output = d.nuc(&["remap", &map, &map]);
+    assert!(
+        code(&output) == Some(1)
+            && both(&output).contains("one map file only")
+            && has_line(&read(&d, "README.md"), &format!("See {}.", id("one"))),
+        "a second map exits 1 and changes nothing: {}",
+        both(&output)
+    );
+    d.write(
+        "README.md",
+        &format!("See {} and {}.\n", id("seven"), id("three")),
+    );
+    let map = maps.map(
+        "map-check",
+        &[
+            &format!("{} {} {}", id("seven"), id("one"), id("two")),
+            &format!("{} {}", id("three"), id("four")),
+        ],
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    let out = both(&output);
+    assert!(
+        code(&output) == Some(1)
+            && out.contains(&format!("README.md:1: {} -> {}", id("three"), id("four")))
+            && out.contains(&format!("README.md:1: {} is split into", id("seven"))),
+        "--check lists what it would leave beside what it would move: {out}"
+    );
+}
+
+/// A clause moved to another ADR: the citation and the file of its link move together, and the
+/// other clauses of the old ADR stay.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
+    let d = repo("clause");
+    let maps = Outside::new(&d);
+    d.write(
+        "README.md",
+        &format!(
+            "[{} {S}3](docs/adr/{}.md) and {} {S}4.\n",
+            id("one"),
+            id("one"),
+            id("one")
+        ),
+    );
+    let map = maps.map(
+        "map-clause",
+        &[&format!("{}{S}3 {}{S}1", id("one"), id("five"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "a clause map exits 0: {}",
+        both(&output)
+    );
+    assert!(
+        read(&d, "README.md").contains(&format!(
+            "[{} {S}1](docs/adr/{}.md) and {} {S}4.",
+            id("five"),
+            id("five"),
+            id("one")
+        )),
+        "a clause moves with the file of its link, and another clause stays: {}",
+        read(&d, "README.md")
+    );
+}
+
+/// A split: references are left for the hand and listed, but a marker that already names one of
+/// the successors drops the old identifier.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
+    let d = repo("split");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("See {}.\n", id("seven")))
+        .write(
+            "src/test.sh",
+            &format!(
+                "# {}: {} {}\n# {}: {}, {}\n",
+                v(),
+                id("seven"),
+                id("one"),
+                v(),
+                id("two"),
+                id("seven")
+            ),
+        );
+    let map = maps.map(
+        "map-split",
+        &[&format!("{} {} {}", id("seven"), id("one"), id("two"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    let out = both(&output);
+    assert_eq!(code(&output), Some(2), "a split exits 2: {out}");
+    assert!(
+        out.contains(&format!(
+            "README.md:1: {} is split into {} {}",
+            id("seven"),
+            id("one"),
+            id("two")
+        )),
+        "a split lists the reference with its successors: {out}"
+    );
+    assert!(
+        has_line(&read(&d, "README.md"), &format!("See {}.", id("seven"))),
+        "a split leaves the reference"
+    );
+    let test = read(&d, "src/test.sh");
+    assert!(
+        has_line(&test, &format!("# {}: {}", v(), id("one")))
+            && has_line(&test, &format!("# {}: {}", v(), id("two"))),
+        "a marker that names a successor drops the old identifier: {test}"
+    );
+}
+
+/// A marker that already names the successor of a move drops the old identifier too, and the old
+/// one dropped first takes the separator after it.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_marker_that_already_names_the_successor_keeps_it_once() {
+    let d = repo("marker");
+    let maps = Outside::new(&d);
+    d.write(
+        "src/test.sh",
+        &format!("# {}: {} {}\n", v(), id("four"), id("three")),
+    );
+    let map = maps.map("map-marker", &[&format!("{} {}", id("three"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert!(
+        code(&output) == Some(0)
+            && has_line(
+                &read(&d, "src/test.sh"),
+                &format!("# {}: {}", v(), id("four"))
+            ),
+        "a marker that already names the successor keeps it once: {} {}",
+        both(&output),
+        read(&d, "src/test.sh")
+    );
+    d.write(
+        "src/test.sh",
+        &format!("# {}: {}, {}\n", v(), id("three"), id("four")),
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert!(
+        code(&output) == Some(0)
+            && has_line(
+                &read(&d, "src/test.sh"),
+                &format!("# {}: {}", v(), id("four"))
+            ),
+        "an old identifier dropped first in a marker takes the separator after it: {} {}",
+        both(&output),
+        read(&d, "src/test.sh")
+    );
+}
+
+/// A chain or a cycle among ADR identifiers is refused, with and without `--check`, and so is an
+/// option the command does not read, such as the `--record` the script once had; a refused map
+/// changes nothing.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
+    let d = repo("chain");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("{}\n", id("one")));
+    let cases: [(&str, Vec<String>, bool); 4] = [
+        (
+            "a cycle of ADR identifiers",
+            vec![
+                format!("{} {}", id("one"), id("two")),
+                format!("{} {}", id("two"), id("one")),
+            ],
+            true,
+        ),
+        (
+            "a chain of ADR identifiers",
+            vec![
+                format!("{} {}", id("one"), id("two")),
+                format!("{} {}", id("two"), id("three")),
+            ],
+            false,
+        ),
+        (
+            "a successor whose clause is mapped",
+            vec![
+                format!("{} {}", id("one"), id("two")),
+                format!("{}{S}2 {}{S}1", id("two"), id("three")),
+            ],
+            true,
+        ),
+        (
+            "a clause whose successor's identifier is mapped",
+            vec![
+                format!("{}{S}3 {}{S}1", id("one"), id("two")),
+                format!("{} {}", id("two"), id("three")),
+            ],
+            true,
+        ),
+    ];
+    for (name, lines, names) in &cases {
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let map = maps.map("map-chain", &lines);
+        for check in [false, true] {
+            let args: Vec<&str> = if check {
+                vec!["remap", "--check", &map]
+            } else {
+                vec!["remap", &map]
+            };
+            let output = d.nuc(&args);
+            let out = both(&output);
+            assert_eq!(
+                code(&output),
+                Some(1),
+                "{name} exits 1 (--check {check}): {out}"
+            );
+            assert!(!names || out.contains("never used twice"), "{name}: {out}");
+            assert_eq!(
+                stdout(&output),
+                "",
+                "{name}: nothing on the standard output"
+            );
+        }
+    }
+    assert!(
+        has_line(&read(&d, "README.md"), &id("one")),
+        "a refused map changes nothing"
+    );
+    let map = maps.map("map-record", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", "--record", &map]);
+    assert!(
+        code(&output) == Some(1)
+            && both(&output).contains("remap: unknown argument '--record'")
+            && has_line(&read(&d, "README.md"), &id("one")),
+        "an option it does not read exits 1 and changes nothing: {}",
+        both(&output)
+    );
+}
+
+/// Under `--check`, exit 1 is both a refusal and a move; what the command prints tells them
+/// apart. A refusal prints nothing on stdout and only `remap: ` lines on stderr, and changes
+/// nothing. A move prints `file:line: OLD -> NEW` on stdout, and a reference left follows the line
+/// `remap: references left to rewrite by hand:` on stderr, though the exit says only the move.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
+    let d = repo("apart");
+    let maps = Outside::new(&d);
+    d.write(
+        "README.md",
+        &format!("See {} and {}.\n", id("one"), id("two")),
+    );
+    let ok = maps.map("map-ok", &[&format!("{} {}", id("one"), id("four"))]);
+    let bad = maps.map("map-bad", &["not a map line"]);
+    let missing = maps.path("no-such-map");
+    let nogit = maps.0.join("nogit");
+    fs::create_dir_all(&nogit).expect("the directory outside git is made");
+    let before = read(&d, "README.md");
+    let refused = |name: &str, dir: &Path, args: &[&str]| {
+        let output = support::cleared(&mut std::process::Command::new(support::NUC))
+            .current_dir(dir)
+            .arg("remap")
+            .arg("--check")
+            .args(args)
+            .output()
+            .expect("nuc runs");
+        let err = stderr(&output);
+        assert!(
+            code(&output) == Some(1)
+                && stdout(&output).is_empty()
+                && !err.is_empty()
+                && err.lines().all(|line| line.starts_with("remap: "))
+                && read(&d, "README.md") == before,
+            "{name}: exit 1, nothing on stdout, only 'remap: ' on stderr, nothing changed: {:?} {} {err}",
+            code(&output),
+            stdout(&output)
+        );
+    };
+    refused("an unknown option", d.root(), &["--record", &ok]);
+    refused("a second map", d.root(), &[&ok, &ok]);
+    refused("no map file", d.root(), &[&missing]);
+    refused("no map named", d.root(), &[]);
+    refused("an invalid map", d.root(), &[&bad]);
+    refused("no git repository", &nogit, &[&ok]);
+    let map = maps.map(
+        "map-both",
+        &[
+            &format!("{} {}", id("one"), id("four")),
+            &format!("{} -", id("two")),
+        ],
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert!(
+        code(&output) == Some(1)
+            && stdout(&output).contains(&format!("README.md:1: {} -> {}", id("one"), id("four"))),
+        "a move and a reference left under --check exit 1, the move on stdout: {}",
+        both(&output)
+    );
+    let err = stderr(&output);
+    let mut lines = err.lines();
+    assert_eq!(
+        lines.next(),
+        Some("remap: references left to rewrite by hand:"),
+        "{err}"
+    );
+    assert!(
+        lines.any(|line| line.contains(&id("two"))),
+        "a reference left is listed on stderr after its heading, though the exit says the move: {err}"
+    );
+}
+
+/// A swap of two criteria: in Markdown, on a marker line, and in an ADR; never in the
+/// specification and never on another line of a file that is not Markdown.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
+    let d = repo("criteria");
+    let maps = Outside::new(&d);
+    d.write("README.md", "G-1 before G-2, not XG-1.\n").write(
+        "src/test.sh",
+        &format!("# {}: G-1 G-2\nlabel = \"G-1\"\n", v()),
+    );
+    let map = maps.map("map-criteria", &["G-1 G-2", "G-2 G-1"]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "a criteria swap exits 0: {}",
+        both(&output)
+    );
+    assert!(
+        read(&d, "README.md").contains("G-2 before G-1, not XG-1."),
+        "a criteria swap moves them in Markdown, and leaves a longer word alone"
+    );
+    let test = read(&d, "src/test.sh");
+    assert!(
+        test.contains(&format!("{}: G-2 G-1", v())),
+        "a criteria swap moves a marker's identifiers"
+    );
+    assert!(
+        test.contains("label = \"G-1\""),
+        "a criterion on a line without a marker stays outside Markdown"
+    );
+    assert!(
+        read(&d, &format!("docs/adr/{}.md", id("two"))).contains("Rests on G-2."),
+        "a criterion cited in an ADR moves"
+    );
+    assert!(
+        read(&d, "docs/SPECIFICATION.md").contains("- **G-1** — one"),
+        "the specification is left as it was"
+    );
+}
+
+/// An ADR with no successor: its references stay and are listed, a link's among them, and the
+/// rest still moves.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
+    let d = repo("noheir");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("{}, {}.\n", id("one"), id("three")))
+        .write(
+            "index.md",
+            &format!("See [{}]({}.md).\n", id("three"), id("three")),
+        );
+    let map = maps.map(
+        "map-noheir",
+        &[
+            &format!("{} {}", id("one"), id("four")),
+            &format!("{} -", id("three")),
+        ],
+    );
+    let output = d.nuc(&["remap", &map]);
+    let out = both(&output);
+    assert_eq!(
+        code(&output),
+        Some(2),
+        "a reference to an ADR with no successor exits 2: {out}"
+    );
+    assert!(
+        out.contains(&format!("README.md:1: {} has no successor", id("three"))),
+        "a reference to an ADR with no successor is listed: {out}"
+    );
+    assert!(
+        read(&d, "README.md").contains(&format!("{}, {}.", id("four"), id("three"))),
+        "the other references still move"
+    );
+    assert!(
+        out.contains(&format!("index.md:1: {} has no successor", id("three"))),
+        "a link to an ADR with no successor is listed: {out}"
+    );
+}
+
+/// A file git ignores is left alone.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn an_ignored_file_is_left_alone() {
+    let d = repo("ignored");
+    let maps = Outside::new(&d);
+    d.write(".gitignore", "notes.md\n")
+        .write("notes.md", &format!("{}\n", id("one")));
+    let map = maps.map("map-ignored", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert!(
+        code(&output) == Some(0) && has_line(&read(&d, "notes.md"), &id("one")),
+        "an ignored file is left alone: {}",
+        both(&output)
+    );
+}
+
+/// A hook the hooks' blob list pins is another repository's file and is left alone; a hook it
+/// does not pin moves like any other file.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
+    let d = repo("pinned");
+    let maps = Outside::new(&d);
+    d.write(
+        ".githooks/pre-push",
+        &format!("#!/bin/sh\n# {} {S}1\n", id("one")),
+    )
+    .write(".githooks/own", &format!("#!/bin/sh\n# {}\n", id("one")))
+    .write(
+        ".githooks/nuc.blobs",
+        &format!("release v1.0.0\n{} pre-push\n", "0".repeat(40)),
+    );
+    let map = maps.map("map-pinned", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert!(
+        code(&output) == Some(0)
+            && has_line(
+                &read(&d, ".githooks/pre-push"),
+                &format!("# {} {S}1", id("one"))
+            ),
+        "a pinned hook is left alone: {}",
+        both(&output)
+    );
+    assert!(
+        has_line(&read(&d, ".githooks/own"), &format!("# {}", id("four"))),
+        "a hook the blob list does not pin moves"
+    );
+}
+
+/// A release's map, applied from where the tree ships it: a whole ADR moves, a split is left for
+/// the hand, and the map file itself, which names both, stays as it was.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
+    let d = repo("shipped");
+    let shipped = ".agents/skills/normalize/map-release.txt";
+    d.write(
+        shipped,
+        &format!(
+            "{} {}\n{} {} {}\n",
+            id("three"),
+            id("four"),
+            id("seven"),
+            id("one"),
+            id("two")
+        ),
+    )
+    .write(
+        "README.md",
+        &format!("See {} and {}.\n", id("three"), id("seven")),
+    );
+    let before = bytes(&d, shipped);
+    let output = d.nuc(&["remap", shipped]);
+    assert_eq!(
+        code(&output),
+        Some(2),
+        "a release's map exits 2 on a split: {}",
+        both(&output)
+    );
+    assert!(
+        has_line(
+            &read(&d, "README.md"),
+            &format!("See {} and {}.", id("four"), id("seven"))
+        ),
+        "a release's map moves a whole ADR and leaves a split"
+    );
+    assert_eq!(
+        bytes(&d, shipped),
+        before,
+        "a release's map leaves its own file as it was"
+    );
+}
+
+/// A file the map does not change keeps its bytes, a binary one and one without a final newline
+/// among them, and a file it changes keeps a missing final newline.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn files_keep_their_bytes_and_a_missing_final_newline() {
+    let d = repo("bytes");
+    let maps = Outside::new(&d);
+    fs::write(d.root().join("seed.bin"), [1u8, 2, 255]).expect("written");
+    d.write("drawing.txt", "no final newline")
+        .write("open.md", &format!("see {}", id("one")));
+    let map = maps.map("map-bytes", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "a map over files without a final newline exits 0"
+    );
+    assert_eq!(
+        bytes(&d, "seed.bin"),
+        [1u8, 2, 255],
+        "a binary file the map does not change keeps its bytes"
+    );
+    assert_eq!(
+        read(&d, "drawing.txt"),
+        "no final newline",
+        "a text file the map does not change keeps its bytes"
+    );
+    assert_eq!(
+        both(&output),
+        "open.md\n",
+        "only the file the map changes is printed"
+    );
+    assert_eq!(
+        read(&d, "open.md"),
+        format!("see {}", id("four")),
+        "a changed file keeps a missing final newline"
+    );
+}
+
+/// An invalid map changes nothing, each kind of bad line refused with exit 1.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn an_invalid_map_exits_one_and_changes_nothing() {
+    let d = repo("invalid");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("{}\n", id("one")));
+    let cases: [(&str, Vec<String>, &str); 8] = [
+        (
+            "a criterion mapped across kinds",
+            vec![format!("{} {}", id("one"), id("four")), "G-1 Q-1".into()],
+            "",
+        ),
+        (
+            "an ADR mapped twice",
+            vec![
+                format!("{} {}", id("one"), id("four")),
+                format!("{} {}", id("one"), id("five")),
+            ],
+            "mapped twice",
+        ),
+        ("a line without NEW", vec![id("one")], ""),
+        (
+            "an empty map",
+            vec!["# only a comment".into()],
+            "the map is empty",
+        ),
+        (
+            "a clause mapped to two",
+            vec![format!(
+                "{}{S}3 {}{S}1 {}{S}1",
+                id("one"),
+                id("two"),
+                id("three")
+            )],
+            "only a clause maps to, and alone",
+        ),
+        (
+            "a clause mapped to two identifiers",
+            vec![format!("{}{S}3 {} {}", id("one"), id("two"), id("three"))],
+            "a clause maps to one clause",
+        ),
+        (
+            "an identifier mapped to a clause",
+            vec![format!("{} {}{S}1", id("one"), id("two"))],
+            "only a clause maps to",
+        ),
+        (
+            "a numbered ADR file in a map",
+            vec![format!("0001-alpha.md {}", id("four"))],
+            "is no identifier",
+        ),
+    ];
+    for (name, lines, says) in &cases {
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let map = maps.map("map-invalid", &lines);
+        let output = d.nuc(&["remap", &map]);
+        let out = both(&output);
+        assert!(
+            code(&output) == Some(1) && out.contains(says),
+            "{name} exits 1: {out}"
+        );
+        assert!(
+            has_line(&read(&d, "README.md"), &id("one")),
+            "{name}: an invalid map changes nothing"
+        );
+    }
+}
+
+/// Outside a repository the command refuses, with exit 1 and its line.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn outside_a_repository_the_command_refuses() {
+    let d = repo("bare");
+    let maps = Outside::new(&d);
+    let map = maps.map("map-bare", &[&format!("{} {}", id("one"), id("four"))]);
+    let bare = maps.0.join("bare");
+    fs::create_dir_all(&bare).expect("the directory is made");
+    let output = support::cleared(&mut std::process::Command::new(support::NUC))
+        .current_dir(&bare)
+        .args(["remap", &map])
+        .output()
+        .expect("nuc runs");
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "outside a repository the command exits 1"
+    );
+    assert_eq!(stderr(&output), "remap: not inside a git repository\n");
+    assert_eq!(stdout(&output), "");
+}
+
+/// Under `docs/adr/` no ADR identifier or clause moves, but a criterion does; in
+/// `docs/SPECIFICATION.md` no criterion moves, but an identifier does.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
+    let d = repo("record");
+    let maps = Outside::new(&d);
+    let record = format!("docs/adr/{}.md", id("three"));
+    d.write(
+        &record,
+        &format!(
+            "# {}: c\n\nAfter {} {S}2, on G-1.\n",
+            id("three"),
+            id("one")
+        ),
+    )
+    .write(
+        "docs/SPECIFICATION.md",
+        &format!("# Spec\n\n- **G-1** — one, by {}\n", id("one")),
+    );
+    let map = maps.map(
+        "map-record",
+        &[&format!("{} {}", id("one"), id("four")), "G-1 G-2"],
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(
+        read(&d, &record),
+        format!(
+            "# {}: c\n\nAfter {} {S}2, on G-2.\n",
+            id("three"),
+            id("one")
+        )
+    );
+    assert_eq!(
+        read(&d, "docs/SPECIFICATION.md"),
+        format!("# Spec\n\n- **G-1** — one, by {}\n", id("four"))
+    );
+}
+
+/// A symbolic link, a file with a NUL byte, and the map file in the tree stay as they were; the
+/// file a link names outside the repository is not written through it.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
+    let d = repo("skipped");
+    let maps = Outside::new(&d);
+    let outside = maps.0.join("outside.md");
+    fs::write(&outside, format!("{}\n", id("one"))).expect("written");
+    let mut nul = format!("{}\n", id("one")).into_bytes();
+    nul.push(0);
+    fs::write(d.root().join("nul.txt"), &nul).expect("written");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, d.root().join("link.md")).expect("the link is made");
+    d.write("src/map.txt", &format!("{} {}\n", id("one"), id("four")))
+        .write("README.md", &format!("{}\n", id("one")));
+    // Run below the top: the map's relative path is read from the working directory.
+    let output = d.nuc_in("src", &["remap", "map.txt"]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\n");
+    assert_eq!(read(&d, "README.md"), format!("{}\n", id("four")));
+    assert_eq!(bytes(&d, "nul.txt"), nul, "a file with a NUL byte stays");
+    assert_eq!(
+        read(&d, "src/map.txt"),
+        format!("{} {}\n", id("one"), id("four")),
+        "the map stays"
+    );
+    assert_eq!(
+        fs::read_to_string(&outside).expect("reads"),
+        format!("{}\n", id("one")),
+        "the file a link names stays"
+    );
+    #[cfg(unix)]
+    assert!(
+        fs::symlink_metadata(d.root().join("link.md"))
+            .expect("the link stays")
+            .file_type()
+            .is_symlink()
+    );
+}
+
+/// An empty map is refused with exit 1 and its `remap: ` line, and an invalid one prints one
+/// `remap: ` line per bad line.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
+    let d = repo("lines");
+    let maps = Outside::new(&d);
+    let map = maps.map("map-empty", &["", "# a comment", "   "]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1));
+    assert_eq!(stderr(&output), "remap: the map is empty\n");
+    let map = maps.map(
+        "map-bad",
+        &[
+            &id("one"),
+            &format!("{} {}", id("two"), id("four")),
+            "G-1 Q-2",
+            "# fine",
+            "bad words",
+        ],
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1));
+    assert_eq!(
+        stderr(&output),
+        "remap: map line 1: expected 'OLD NEW'\n\
+         remap: map line 3: 'Q-2' is no single 'G-n' and no '-'\n\
+         remap: map line 5: 'bad' is no identifier, clause, or criterion\n"
+    );
+    assert_eq!(stdout(&output), "");
+}
+
+/// A tree whose `nuc.toml` cannot be read is remapped as any other: the command reads none; and
+/// `--repo` names the repository while the map's path is read from the working directory.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
+    let d = repo("toml");
+    let maps = Outside::new(&d);
+    d.write("nuc.toml", &format!("minimum = [\n# {}\n", id("one")))
+        .write("README.md", &format!("{}\n", id("one")));
+    fs::write(
+        maps.0.join("map"),
+        format!("{} {}\n", id("one"), id("four")),
+    )
+    .expect("written");
+    let output = support::cleared(&mut std::process::Command::new(support::NUC))
+        .current_dir(&maps.0)
+        .args(["remap", "map", "--repo"])
+        .arg(d.root())
+        .output()
+        .expect("nuc runs");
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\nnuc.toml\n");
+    assert_eq!(
+        read(&d, "nuc.toml"),
+        format!("minimum = [\n# {}\n", id("four"))
+    );
+}
+
+/// `--check` names an old identifier it would drop beside its successor.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn check_names_an_identifier_it_would_drop() {
+    let d = repo("dropped");
+    let maps = Outside::new(&d);
+    d.write(
+        "src/test.sh",
+        &format!("# {}: {} {}\n", v(), id("four"), id("three")),
+    );
+    let map = maps.map("map-dropped", &[&format!("{} {}", id("three"), id("four"))]);
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "src/test.sh:1: {} -> (dropped, its successor is named)\n",
+            id("three")
+        )
+    );
+    assert_eq!(
+        read(&d, "src/test.sh"),
+        format!("# {}: {} {}\n", v(), id("four"), id("three"))
+    );
+}
+
+/// `nuc gate` does not run `nuc remap`: no line of the list it prints names it.
+/// Verifies: API-remap-keeps-the-script-contract
+#[test]
+fn gate_does_not_run_remap() {
+    let fixture = gate_fixture("remap-gate", "");
+    let output = fixture.nuc(&["gate", "--verbose"]);
+    let out = both(&output);
+    assert_eq!(code(&output), Some(0), "{out}");
+    assert!(!out.contains("remap"), "{out}");
+}

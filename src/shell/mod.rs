@@ -7,6 +7,7 @@ mod gate;
 pub mod git;
 mod hook;
 mod measure;
+mod remap;
 mod sense;
 mod tree;
 mod upgrade;
@@ -34,20 +35,20 @@ const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
 /// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
-/// (API-command-line-and-check-keys).
+/// (API-command-line-remap-and-lanes).
 const RUN_CHECK: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
-/// documentation check now (API-command-line-and-check-keys).
+/// documentation check now (API-command-line-remap-and-lanes).
 const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc explain <rule ID> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
-/// and ends the process with exit 101, never a pass (API-command-line-and-check-keys, Q-1).
+/// and ends the process with exit 101, never a pass (API-command-line-remap-and-lanes, Q-1).
 pub fn main() -> ExitCode {
     panic::set_hook(Box::new(|info| {
         let at = info
@@ -86,6 +87,7 @@ fn run() -> ExitCode {
         ["branch", name, options @ ..] => branch::run(name, options),
         ["gate", options @ ..] => gate::run(options),
         ["upgrade", rest @ ..] => upgrade::run(rest),
+        ["remap", rest @ ..] => remap::run(rest),
         ["explain", id] => explain(id),
         ["--version"] => {
             println!("nuc {}", env!("CARGO_PKG_VERSION"));

@@ -586,6 +586,18 @@ impl Tree {
         self.is_file_inside(&self.root.join(format!("docs/adr/{CHECKS_ADR}.md")))
     }
 
+    /// The root as the file system resolves it, within which every path read must resolve.
+    pub(super) fn real_root(&self) -> &Path {
+        &self.inside
+    }
+
+    /// Every path git lists, the tracked ones and the new ones it does not ignore, one a line, as
+    /// `nuc remap`'s script reads `git ls-files` with `while read`: a path git quotes stays quoted
+    /// and names no file.
+    pub(super) fn listed_lines(&self) -> Result<Vec<Vec<u8>>, String> {
+        self.listed(Listing::Lines, Files::TrackedAndNew)
+    }
+
     /// Every path git lists, the tracked ones and with `files` the new ones it does not ignore,
     /// as a bash script asks for them: separated by NUL bytes with `-z`, so that no path is
     /// quoted, or by lines, so that a path git quotes stays quoted and names no file.

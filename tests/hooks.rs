@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-check-keys API-shims-cite-one-adr
+//! Verifies: API-command-line-remap-and-lanes API-shims-cite-one-adr
 //! Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!

@@ -92,10 +92,10 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
   API-gate-runs-runner-lists (now clause 1 of API-gate-runs-the-carried-list) has such a project
   leave the `github/` rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the
   list on, so the two disagree.
-- **The command line.** API-command-line-and-check-keys decides `nuc measure`'s last line, the exits
-  of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract tests,
-  the branch tests, and the measure tests pin them.
-- **The keys.** Clause 6 of API-command-line-and-check-keys keeps each listed key, and the contract
+- **The command line.** API-command-line-remap-and-lanes decides `nuc measure`'s last line, the
+  exits of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract
+  tests, the branch tests, and the measure tests pin them.
+- **The keys.** Clause 6 of API-command-line-remap-and-lanes keeps each listed key, and the contract
   test counts the keys no run shows. Dropping one is a change of that clause.
 - **What must stay:**
   - every `nuc.toml` that reads today, and every rule ID it may name;
@@ -186,13 +186,14 @@ changed check with its ADR. Those of 0.17.0 name the new exit code of `nuc branc
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
   batch. The maintainer decided so on 2026-12-27.
-- **The contract of the command line in 0.16.0.** API-command-line-remap-and-lanes supersedes
-  API-command-line-and-check-keys now. It carries every clause word for word, and adds `nuc remap`
-  among the exceptions of clause 7, the table `[lanes]`, and the refusals of the hand-off in
-  clause 8. API-branch-commands-check-the-handoff supersedes API-branch-commands-keep-remote-hooks
-  now too. It carries every clause word for word but the release item, and makes the two refusals
-  of the hand-off the exception where `ready` leaves the bash. API-command-line-and-claim-exits
-  then supersedes both successors in 0.17.0. The maintainer decided so on 2026-12-27.
+- **The contract of the command line in 0.16.0.**
+  API-command-line-remap-and-lanes supersedes API-command-line-and-check-keys now. It carries
+  every clause word for word, and adds `nuc remap` among the exceptions of clause 7, the table
+  `[lanes]`, and the refusals of the hand-off in clause 8. API-branch-commands-check-the-handoff
+  supersedes API-branch-commands-keep-remote-hooks now too. It carries every clause word for word
+  but the release item, and makes the two refusals of the hand-off the exception where `ready`
+  leaves the bash. API-command-line-and-claim-exits then supersedes both successors in 0.17.0. The
+  maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
@@ -313,7 +314,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
   harness. The ticket names the final set and the clause table.
 - **The keys:** none. The keys no run can reach stay listed, as clause 6 of
-  API-command-line-and-check-keys keeps them; the maintainer decided so on 2026-12-26.
+  API-command-line-remap-and-lanes keeps them; the maintainer decided so on 2026-12-26.
 - **The parity harness:**
   - a successor of TEST-parity-runs-as-declared-check, TEST-copied-tables-record-the-bash, that
     retires the harness;
@@ -333,7 +334,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   `checks/declared` and `github/check-lists`, and a successor of
   API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), whose clause 13 has such a
   project turn the rules off.
-- **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
+- **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-remap-and-lanes. It
   decides the exit code of a lost claim of `nuc branch claim`, the default form of `nuc measure`,
   and the release decided before `nuc.toml`.
 - **The labels:** a successor of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
@@ -351,8 +352,9 @@ template's acceptance of its ADRs and the maintainer's confirmation of
 `NUC-hooks-and-index-run-nuc`:
 
 - ticket 14: API-remap-keeps-the-script-contract;
-- tickets 09, 10, and 14: API-command-line-remap-and-lanes, a successor of
-  API-command-line-and-check-keys. API-command-line-and-claim-exits supersedes it in its place;
+- tickets 09, 10, and 14:
+  API-command-line-remap-and-lanes, a successor of API-command-line-and-check-keys.
+  API-command-line-and-claim-exits supersedes it in its place;
 - tickets 09 and 10: API-branch-commands-check-the-handoff, a successor of
   API-branch-commands-keep-remote-hooks, with the two refusals of the hand-off as its exception.
   API-command-line-and-claim-exits supersedes it in its place;

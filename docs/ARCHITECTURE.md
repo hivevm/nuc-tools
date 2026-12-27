@@ -21,24 +21,26 @@ runs as a hook, or CI. What crosses its boundary:
   about the tree, git run as a process; for `nuc hook`, the arguments and the standard input git
   hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and the
   three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
-  directory outside the repository; for `nuc upgrade`, the template's release tags a
-  maintainer fetched into `refs/template/`; for `nuc branch`, the refs and objects its fetch brings
-  from the remote `origin`, or from the remote the claim names; and for `nuc gate`, the range
-  `--ci` hands it, `nuc.toml` with its declared checks, `checks.yml`, the README's release, the
-  list `nuc` carries, `NUC_GATE_JOBS`, `NUC_GATE_LOCK` and `NUC_GATE_LOCK_HOLDER` for its lock, the
-  commits and changed paths of the range, and the output and exit code of each declared program.
-  The tree, the tags, the fetched refs, and the transcripts are untrusted input.
-- **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary,
-  the notices of a hook, and every refusal on the standard error; and the exit code. `nuc check`
-  and `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green
-  trees in the git directory, and the merge driver writes the merged index over ours, after git
-  merged the prose in a scratch directory it makes fresh in the git directory and removes. `nuc
-  gate` writes its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc
-  upgrade` writes and deletes files of the working tree, and nothing else: no index, no ref, no
-  commit. `nuc branch` prints on the standard output what the script it ports prints there, and
-  changes the refs, `HEAD`, the index, and the working tree as that script does; its fetch writes
-  the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit of its own that
-  creates the ticket's branch there and nothing else.
+  directory outside the repository; for `nuc upgrade`, the template's release tags a maintainer
+  fetched into `refs/template/`; for `nuc remap`, its map, read from the working directory, inside
+  the repository or outside it; for `nuc branch`, the refs and objects its fetch brings from the
+  remote `origin`, or from the remote the claim names; and for `nuc gate`, the range `--ci` hands
+  it, `nuc.toml` with its declared checks, `checks.yml`, the README's release, the list `nuc`
+  carries, `NUC_GATE_JOBS`, `NUC_GATE_LOCK` and `NUC_GATE_LOCK_HOLDER` for its lock, the commits and
+  changed paths of the range, and the output and exit code of each declared program. The tree, the
+  tags, the fetched refs, and the transcripts are untrusted input.
+- **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary, the
+  notices of a hook, and every refusal on the standard error; and the exit code. `nuc check` and
+  `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green trees
+  in the git directory, and the merge driver writes the merged index over ours, after git merged the
+  prose in a scratch directory it makes fresh in the git directory and removes. `nuc gate` writes
+  its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
+  and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
+  rewrites files of the working tree that git lists, and nothing else, and prints what its script
+  prints, with its exit codes. `nuc branch` prints on the standard output what the script it ports
+  prints there, and changes the refs, `HEAD`, the index, and the working tree as that script does;
+  its fetch writes the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit
+  of its own that creates the ticket's branch there and nothing else.
 - **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
@@ -186,7 +188,7 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
   and the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-and-check-keys, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-remap-and-lanes, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
@@ -329,10 +331,20 @@ golden path and the test pattern an agent copies from are named here.
   ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)); the rule `upgrade/runner` stays
   known, since a key is stable once listed, and reports nothing. `shell::upgrade` reads the trees
   and the blobs through git, refuses before the first write, and writes the plan in `write_plan`,
-  the one writer of the working tree, naming what it wrote where a write fails after the first. The
+  the one writer of the take-up, naming what it wrote where a write fails after the first. The
   rules and the plan of `src/upgrade.rs` are the third kind of decision beside the rules and the
   hooks
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+- **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
+  with its contract
+  ([API-remap-keeps-the-script-contract](adr/API-remap-keeps-the-script-contract.md)): it reads
+  the arguments, judges the map into one refusal line per bad line, and rewrites the bytes of one
+  file as the script's awk program does under `LC_ALL=C`, match by match, with the moves `--check`
+  lists and the references left for the hand. `shell::remap` reads the map from the working
+  directory in `read_map`, the tree's files as `git ls-files` lists them, each it does not skip
+  through the tree, and writes those the core changed in `write_file`, after every file was read.
+  It reads no `nuc.toml`, prints on the streams the script prints on, and exits 0, 2, or 1 as the
+  script does. `nuc gate` never runs it.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-branch-commands-keep-remote-hooks](adr/API-branch-commands-keep-remote-hooks.md)).
@@ -543,7 +555,8 @@ golden path and the test pattern an agent copies from are named here.
   annotated tag per release and a project derived from it, are built by
   `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract and the
   rule IDs that stay (G-6). `tests/formats.rs` and `tests/measure.rs` run `--format` and
-  `nuc measure` end to end, and `tests/git_cli.rs` runs git under the cleared environment against
+  `nuc measure` end to end, `tests/remap.rs` runs each case of the template's `test-remap.sh` of
+  v0.17.0 against `nuc remap`, and `tests/git_cli.rs` runs git under the cleared environment against
   the keys `tests/git_cli.neutralized` lists; `tests/fixtures.rs` runs the fixture helpers under a
   decoy environment; `tests/devcontainer.rs` reads the Dev Container's definition; and the
   fixtures of `nuc branch` are built by `tests/support/branch.rs`. `tests/hooks.rs` runs the shims
