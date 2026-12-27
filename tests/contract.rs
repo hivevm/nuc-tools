@@ -5243,26 +5243,60 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     );
 }
 
+/// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
+/// reads it for an identifier that matches no ADR, which a removed ADR becomes.
+/// Verifies: API-upgrade-from-v0-16-0
+#[test]
+fn upgrade_lists_a_citation_in_a_file_marked_generated() {
+    let (gone, _) = recut_ids();
+    let (_template, project) = pinned_recut(None);
+    project
+        .write(".gitattributes", "scripts/own.sh linguist-generated\n")
+        .commit("Mark the script generated");
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(
+        out.lines().collect::<Vec<_>>(),
+        [format!(
+            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
+             citation by the map in its notes [upgrade/citation:removed]"
+        )],
+        "{out}"
+    );
+}
+
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up.
 /// Verifies: API-upgrade-from-v0-16-0
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
+    let (gone, _) = recut_ids();
     let own_pin = format!("{} pre-push\nrelease v0.13.0\n", "c".repeat(40));
     let (_template, project) = pinned_recut(Some(&own_pin));
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
-    let blobs = out
-        .lines()
-        .find(|line| line.starts_with(".githooks/nuc.blobs: "))
-        .unwrap_or_else(|| panic!("{out}"));
+    // The list as the plan leaves it is the project's, which pins pre-push alone, so the citation
+    // in the hook the plan writes is listed beside the project's own.
     assert_eq!(
-        blobs,
-        ".githooks/nuc.blobs: upgrade/file: v0.17.0 changed it since v0.16.0, and so did the \
-         project; merge it by hand: git diff refs/template/v0.16.0 refs/template/v0.17.0 -- \
-         .githooks/nuc.blobs; the plan writes the hooks it pins (.githooks/pre-commit), so take up \
-         their lines too, or hooks/pin fails [upgrade/file:both]"
+        out.lines().collect::<Vec<_>>(),
+        [
+            ".githooks/nuc.blobs: upgrade/file: v0.17.0 changed it since v0.16.0, and so did the \
+             project; merge it by hand: git diff refs/template/v0.16.0 refs/template/v0.17.0 -- \
+             .githooks/nuc.blobs; the plan writes the hooks it pins (.githooks/pre-commit), so take \
+             up their lines too, or hooks/pin fails [upgrade/file:both]"
+                .to_owned(),
+            format!(
+                ".githooks/pre-commit:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move \
+                 the citation by the map in its notes [upgrade/citation:removed]"
+            ),
+            format!(
+                "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
+                 citation by the map in its notes [upgrade/citation:removed]"
+            ),
+        ],
+        "{out}"
     );
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }

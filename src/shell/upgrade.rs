@@ -463,3 +463,32 @@ fn write_plan(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::upgrade::Kind;
+
+    /// The hooks' blob list of a release is read only where it is a regular file: a link's object
+    /// is its target, and a submodule's a commit, which `git cat-file --batch` reads as no blob
+    /// and so would refuse the take-up as not decided.
+    #[test]
+    fn the_blob_list_of_a_release_is_read_only_where_it_is_a_regular_file() {
+        // The modes `git ls-tree` writes for a file, an executable, a link, and a submodule.
+        for (mode, read) in [
+            ("100644", true),
+            ("100755", true),
+            ("120000", false),
+            ("160000", false),
+        ] {
+            let kind = Kind::of_mode(mode).expect("a mode of a tree's entry");
+            let entry = Entry {
+                kind,
+                object: "a".repeat(40),
+            };
+            let tree = Tree::from([(crate::pin::LIST.to_owned(), entry.clone())]);
+            assert_eq!(pin_list(&tree), read.then_some(&entry), "{kind:?}");
+        }
+        assert_eq!(pin_list(&Tree::new()), None);
+    }
+}
