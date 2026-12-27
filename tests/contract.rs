@@ -7733,9 +7733,28 @@ fn laned_with(
     work: impl FnOnce(&Fixture),
     lanes: &[&str],
 ) -> (Fixture, Fixture) {
+    laned_on(
+        name,
+        |c| {
+            c.write("nuc.toml", toml);
+        },
+        status,
+        work,
+        lanes,
+    )
+}
+
+/// As [`laned`], with the `nuc.toml` of `main` written by `base`, or none.
+fn laned_on(
+    name: &str,
+    base: impl FnOnce(&Fixture),
+    status: Option<&str>,
+    work: impl FnOnce(&Fixture),
+    lanes: &[&str],
+) -> (Fixture, Fixture) {
     let checkout = Fixture::new(name);
+    base(&checkout);
     checkout
-        .write("nuc.toml", toml)
         .write("README.md", support::branch::RELEASE)
         .write(".github/ci.yml", "ci\n")
         .write("docs/a.md", "a\n")
@@ -7800,8 +7819,8 @@ fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
     assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head, "{case}");
 }
 
-/// On a tree whose head holds the template's ADR of the lanes accepted, a change of a risky path
-/// passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
+/// On a tree whose merge base holds the template's ADR of the lanes accepted, a change of a risky
+/// path passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
 /// risky path and its deletion with routine, a rename from a normal path into a routine one with
 /// routine, and a path outside the routine ones with routine.
 /// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
@@ -7881,8 +7900,8 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
 }
 
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
-/// refused where the ADR of the lanes is accepted, and passes where the head holds it proposed
-/// or not at all.
+/// refused where the ADR of the lanes is accepted, and passes where the merge base holds it
+/// proposed or not at all.
 /// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
 #[test]
 fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
@@ -7996,6 +8015,80 @@ fn branch_ready_takes_the_table_of_the_merge_base() {
         &["risky"],
     );
     assert_lane_refused(&checkout, "unreadable", &["merge base", "empty string"]);
+    // A merge base without nuc.toml names no paths, so a risky path of the branch's own table
+    // passes with normal.
+    let (checkout, _remote) = laned_on(
+        "branch-ready-lane-base-none",
+        |_| {},
+        Some("🟢 accepted"),
+        |c| {
+            c.write("nuc.toml", &laned_toml())
+                .write(".github/ci.yml", "changed\n");
+        },
+        &["normal"],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "none: {}", stderr(&output));
+    // A nuc.toml at the merge base that is no UTF-8 cannot be read.
+    let (checkout, _remote) = laned_on(
+        "branch-ready-lane-base-bytes",
+        |c| {
+            std::fs::write(c.root().join("nuc.toml"), b"minimum = \"0.16.0\"\n\xff\n")
+                .expect("the bytes are written");
+        },
+        Some("🟢 accepted"),
+        |c| {
+            c.write("nuc.toml", &laned_toml());
+        },
+        &["risky"],
+    );
+    assert_lane_refused(&checkout, "bytes", &["merge base", "not UTF-8"]);
+}
+
+/// The table at the merge base is read for its paths alone: a rule there that this `nuc` does
+/// not know, which the branch drops, refuses no lane.
+/// Verifies: API-ready-judges-at-the-base
+#[test]
+fn branch_ready_reads_the_base_table_without_its_rules() {
+    let retired = laned_toml().replace("rules = []", "rules = [\"old/retired-rule\"]");
+    let (checkout, _remote) = laned_with(
+        "branch-ready-lane-base-retired",
+        &retired,
+        Some("🟢 accepted"),
+        |c| {
+            c.write("nuc.toml", &laned_toml())
+                .write(".github/ci.yml", "changed\n");
+        },
+        &["risky"],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
+/// What the checks read is the merge base's, not `origin/main`'s: where `main` moves on past the
+/// merge base and takes the ADR of the lanes back to proposed, a lane below its paths is still
+/// refused.
+/// Verifies: API-ready-judges-at-the-base
+#[test]
+fn branch_ready_reads_the_merge_base_not_origin_main() {
+    let (checkout, _remote) = laned(
+        "branch-ready-lane-base-moved",
+        Some("🟢 accepted"),
+        |c| {
+            c.write(".github/ci.yml", "changed\n");
+        },
+        &["routine"],
+    );
+    checkout.git(&["switch", "-q", "main"]);
+    checkout.write(
+        nuc::branch::ready::LANES_ADR,
+        "# Changes take three lanes\n\n- **Status:** 🟡 proposed\n- **Date:** 2026-12-27\n\n\
+         ## Context\n",
+    );
+    checkout.commit("main moves on");
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "feat/work"]);
+    assert_lane_refused(&checkout, "moved", &["routine", "risky", ".github/ci.yml"]);
 }
 
 /// Routine paths alone pass with routine, and so does a change of the README that adds and

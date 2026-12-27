@@ -393,8 +393,8 @@ After #249 a second batch decides tickets 06 to 08 and the two changes without a
   It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place, and its
   clause 12 refuses an empty pathspec;
 - API-hooks-pin-matches-its-release, for ticket 08;
-- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections (now
-  API-ready-judges-at-the-base) and API-ready-checks-the-lane (now API-ready-judges-at-the-base);
+- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections, and
+  API-ready-judges-at-the-base, which supersedes API-ready-checks-the-lane, as one ADR;
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
 
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of

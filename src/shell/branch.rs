@@ -498,7 +498,9 @@ impl ready::Repo for BranchRepo<'_> {
         let Ok(text) = String::from_utf8(blob) else {
             return Ok(Err("it is not UTF-8".to_owned()));
         };
-        Ok(config::read(&text, super::running())
+        // The minimum and the form alone, not the rule IDs: a branch that drops a rule this `nuc`
+        // no longer knows is judged by the table, not refused by the rules (§B4).
+        Ok(config::load(&text, super::running())
             .map(|config| config.lanes)
             .map_err(|refusal| refusal.text()))
     }

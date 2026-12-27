@@ -420,7 +420,9 @@ fn lanes_key(n: usize, key: &str, twice: bool) -> Refusal {
 }
 
 /// The pathspecs of the key `key` of `[lanes]` on line `n`, an array that may span lines; an
-/// empty string is no pathspec and refuses the file (API-command-line-and-claim-exits §12).
+/// empty string is no pathspec and refuses the file (API-command-line-and-claim-exits §12). The
+/// refusal names the line of the key, since the array is read whole before its strings are, and a
+/// line of the key is where the reader looks for the table's entry.
 fn lanes_paths<'a>(
     n: usize,
     value: &'a str,

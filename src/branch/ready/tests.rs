@@ -789,8 +789,8 @@ fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
     }
 }
 
-/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, a
-/// hand-off without them is decided as before.
+/// Where the merge base holds no ADR on the five sections, or holds it proposed or superseded,
+/// a hand-off without them is decided as before.
 /// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
@@ -978,8 +978,8 @@ fn the_readme_s_release_line_alone_is_routine() {
     }
 }
 
-/// Where the head holds no ADR of the lanes, or holds it proposed, a hand-off without its lane
-/// and with a risky path is decided as before.
+/// Where the merge base holds no ADR of the lanes, or holds it proposed, a hand-off without its
+/// lane and with a risky path is decided as before.
 /// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
@@ -1020,7 +1020,9 @@ fn an_unreadable_table_at_the_merge_base_refuses_the_lane() {
         ..Fake::default()
     });
     let message = lane_refusal(outcome, &steps);
-    for word in ["merge base <base>", "the empty string"] {
-        assert!(message.contains(word), "{message}");
-    }
+    assert_eq!(
+        message,
+        "the nuc.toml at the merge base <base> cannot be read, so its table [lanes] names no lane \
+         for the paths of the branch: nuc.toml:4: unreadable — the empty string"
+    );
 }

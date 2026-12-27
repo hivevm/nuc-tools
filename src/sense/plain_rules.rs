@@ -22,8 +22,8 @@ pub const SENSOR: Sensor = Sensor {
     explain: "It reads `AGENTS.md` and the ADR files under `docs/adr/` that a change \
                   touches, with their added lines, the glossary, and the ADR index. It reports \
                   each sentence over 25 words that holds an added line, each soft modal verb, \
-                  and each word the glossary lists under _Avoid:_ on an added line. With `--require`, it fails on a soft modal verb or an avoided word \
-                  in a project ADR, and on a long sentence in a project ADR that is proposed at \
+                  and each word the glossary lists under _Avoid:_ on an added line. With \
+                  `--require`, it fails on a soft modal verb or an avoided word in a project ADR, and on a long sentence in a project ADR that is proposed at \
                   the change, at its base, or at a commit of it.",
     since: crate::rules::EARLIEST,
     changes: &[],

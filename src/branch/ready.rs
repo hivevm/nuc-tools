@@ -35,9 +35,9 @@ pub const ID: &str = "branch/ready";
 /// What `nuc explain branch/ready` says.
 pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased onto origin/main \
      and with its hand-off at its head (NUC-main-only-via-pr §8). Where its merge base with \
-     origin/main holds the template's ADR on the hand-off's five sections accepted, the hand-off carries the headings ## \
-     Summary, ## Related, ## Tests, ## Doubts, and ## Review, each once and in this order, as \
-     .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
+     origin/main holds the template's ADR on the hand-off's five sections accepted, the \
+     hand-off carries the headings ## Summary, ## Related, ## Tests, ## Doubts, and ## Review, \
+     each once and in this order, as .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
      refused before the rebase with the reason sections (API-ready-judges-at-the-base). \
      Where it holds the template's ADR of the lanes accepted, the hand-off names one trailer \
      Lane: routine, normal, or risky, no lower than [lanes] of the nuc.toml there calls for by \
@@ -262,7 +262,7 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
     if repo.is_ancestor("origin/main", "HEAD")? {
         lines.push(format!("{LABEL}: {branch} already contains origin/main."));
     } else {
-        guard(repo)?;
+        guard(repo, &base)?;
         if !repo.rebase("origin/main")? {
             return refused(
                 "the rebase onto origin/main stopped; resolve, git add, and git rebase --continue, \
@@ -289,16 +289,15 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
 
 /// The refusals of `nuc`'s own before the rebase onto `origin/main`, which writes the paths that
 /// differ from `HEAD` to it and those the branch changed since it left it, and merges those both
-/// sides changed.
-fn guard(repo: &mut impl Repo) -> Result<(), Refusal> {
+/// sides changed; `base` is the merge base of `HEAD` with `origin/main`.
+fn guard(repo: &mut impl Repo, base: &str) -> Result<(), Refusal> {
     if let Some(why) = repo.unpinned()? {
         return Err(refusal(DRIVER, why));
     }
-    let base = repo.merge_base("HEAD", "origin/main")?;
-    if let Some(path) = repo.rewritten(&base, "origin/main")? {
+    if let Some(path) = repo.rewritten(base, "origin/main")? {
         return Err(filtered(&path));
     }
-    if let Some(why) = repo.driven(&base, "origin/main")? {
+    if let Some(why) = repo.driven(base, "origin/main")? {
         return Err(refusal(DRIVER, why));
     }
     if !repo.identified()? {
@@ -477,7 +476,8 @@ fn unlaned(repo: &mut impl Repo, base: &str) -> Result<Option<String>, Refusal> 
         Ok(lanes) => lanes,
         Err(why) => {
             return Ok(Some(format!(
-                "the nuc.toml at the merge base {base} cannot be read, so its table [lanes] names                  no lane for the paths of the branch: {why}"
+                "the nuc.toml at the merge base {base} cannot be read, so its table [lanes] \
+                 names no lane for the paths of the branch: {why}"
             )));
         }
     };
