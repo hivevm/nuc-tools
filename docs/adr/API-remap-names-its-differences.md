@@ -12,8 +12,8 @@ changes. Clause 8 is added, and the last sentence of clause 6 points to it.
 
 The review of ticket 14 of the plan of `nuc` 0.16.0 ran the script of template release v0.17.0 and
 `nuc remap` side by side, on 300 random trees and maps and on hand-written cases. They agreed on
-every random tree. The hand-written cases found five more differences, beyond the two that clause
-6 named, `--repo` and the panic's exit:
+every random tree. The hand-written cases found five more kinds of difference, beyond the two
+that clause 6 named, `--repo` and the panic's exit:
 
 - a listed file it cannot read or write, and a blob list of the hooks it cannot read, refuse;
 - the output is sorted by bytes, not in the locale;
@@ -210,7 +210,7 @@ None.
 - Neutral: the contract of the command line names `nuc remap` among the exceptions of its clause 7
   from API-command-line-remap-and-lanes on. The two take effect in one step.
 - Neutral: the handwork after a remap stays in the skills.
-- Negative: the take-up names seven differences, not two, and a derived project that relied on the
+- Negative: the take-up names eight differences, not two, and a derived project that relied on the
   script's silence over an unreadable file now sees a refusal.
 
 ## Enforcement
