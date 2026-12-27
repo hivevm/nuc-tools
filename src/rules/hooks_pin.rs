@@ -29,7 +29,8 @@ pub const RULE: Rule = Rule {
               .githooks/merge-adr-index pins the four other hooks alone. Each hook it pins is a \
               file whose blob, as git would store it with its line endings converted, is the one \
               listed. The blobs and the rule lines must be those of the release the list names: \
-              each hook it lists has that release's blob in its shims/, and its 'rule' lines are \
+              each hook it lists by a SHA-1 name has that release's blob in its shims/, one \
+              listed by a SHA-256 name is not held to the release, and its 'rule' lines are \
               that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
               does not know, fails as unknown. A hook edited by hand would decide unseen.",
     reads: &[Input::HookList, Input::HookBlobs],
@@ -138,6 +139,9 @@ fn check(inputs: &Inputs) -> Outcome {
     findings.into()
 }
 
+/// The length of a SHA-1 object name in hex, the names the table of the shims holds.
+const SHA1_LEN: usize = 40;
+
 /// The findings of a pin held to the release its `release` line names, by the table `nuc`
 /// carries: the release is one of its rows, each hook it lists has that release's blob, and its
 /// rule lines are that release's `hook/` rules, each once
@@ -155,7 +159,8 @@ fn held_to_the_release(list: &crate::pin::List, release: &str) -> Vec<Finding> {
     };
     let mut findings = Vec::new();
     for (hook, listed) in &list.listed {
-        if shims.blob(hook) != Some(listed.as_str()) {
+        // The table holds the SHA-1 names alone; a hook a SHA-256 name pins is not held to it.
+        if listed.len() == SHA1_LEN && shims.blob(hook) != Some(listed.as_str()) {
             findings.push(finding(
                 "blob",
                 LIST,
@@ -291,6 +296,36 @@ mod tests {
                 ".githooks/nuc.blobs: names no blob for the hook 'merge-adr-index' — every hook is \
               pinned (NUC-hooks-run-nuc §2) [unlisted]"
             ]
+        );
+    }
+
+    /// A pin in a repository of SHA-256 objects lists each hook by a SHA-256 name, which the table
+    /// does not hold: no hook is held to the table, and the rule lines still are.
+    /// Verifies: API-hooks-pin-matches-sha1-blobs
+    #[test]
+    fn a_hook_pinned_by_a_sha256_name_is_not_held_to_the_table() {
+        let mut text = format!("# The pin\nrelease v{RELEASE}\n");
+        let mut blobs = BTreeMap::new();
+        for (n, hook) in PINNED_HOOKS.iter().enumerate() {
+            let name = format!("{n}").repeat(64);
+            text.push_str(&format!("{name} {hook}\n"));
+            blobs.insert((*hook).to_owned(), Some(name));
+        }
+        let rules: String = row(RELEASE)
+            .rules
+            .iter()
+            .map(|rule| format!("rule {rule}\n"))
+            .collect();
+        assert_eq!(
+            keys(Some(&(text.clone() + &rules)), blobs.clone()),
+            Vec::<String>::new()
+        );
+        // The rule lines are held all the same.
+        let missing = keys(Some(&text), blobs);
+        assert!(!missing.is_empty(), "no rule line is missing");
+        assert!(
+            missing.iter().all(|key| key.ends_with("[rule]")),
+            "{missing:?}"
         );
     }
 
