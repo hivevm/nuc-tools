@@ -28,7 +28,7 @@ Points 8 and 9 of #236:
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/06-branch-exits-and-the-release-first.md
+- None (can start immediately)
 
 ## Mode
 
