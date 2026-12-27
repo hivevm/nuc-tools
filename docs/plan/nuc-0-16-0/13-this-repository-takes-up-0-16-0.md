@@ -3,7 +3,9 @@
 ## What to build
 
 This ticket starts only after the release of 0.16.0, which the human approves, its Feature, and the
-pin of this repository to it. Then this repository:
+pin of this repository to it. The release waits for tickets 06 to 08 and for the two changes
+without a ticket that spec.md names: the lane read at the merge base, and `comments/width` without
+vendored files. Then this repository:
 
 - names `minimum` 0.16.0;
 - takes the shims of 0.16.0 into `.githooks/`, and their blobs into `.githooks/nuc.blobs` under
@@ -41,8 +43,6 @@ pin of this repository to it. Then this repository:
 - docs/plan/nuc-0-16-0/06-branch-exits-and-the-release-first.md
 - docs/plan/nuc-0-16-0/07-measure-form-and-explain-of-sensors.md
 - docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
-- the two changes without a ticket that spec.md names: the lane read at the merge base, and
-  `comments/width` without vendored files
 
 ## Mode
 

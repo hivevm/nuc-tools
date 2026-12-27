@@ -32,7 +32,7 @@ As API-command-line-and-claim-exits decides (#236, point 7, and the floor of `nu
 
 ## Blocked by
 
-- The acceptance of API-command-line-and-claim-exits
+- None (can start immediately)
 
 ## Mode
 
