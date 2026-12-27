@@ -60,7 +60,7 @@ pub struct Config {
 
 /// The pathspecs of the table `[lanes]`, each key as written and none where it is absent
 /// (API-command-line-and-claim-exits §12). Which lane they call for, `nuc branch ready` decides
-/// (API-ready-checks-the-lane §4).
+/// (API-ready-judges-at-the-base §B4).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lanes {
     pub routine: Vec<String>,

@@ -239,7 +239,7 @@ table names `minimum` 0.16.0 or later
 ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). `nuc branch
 ready` reads the table, and the template's ADR of the lanes accepted, at the merge base of the
 branch with `origin/main`, so a branch cannot lower its own lane
-([API-ready-checks-the-lane](docs/adr/API-ready-checks-the-lane.md)):
+([API-ready-judges-at-the-base](docs/adr/API-ready-judges-at-the-base.md)):
 
 ```toml
 [lanes]

@@ -688,7 +688,7 @@ const FIVE: [&str; 5] = [
 
 /// The five sections in their order pass, and so do other headings after Review or between
 /// them, and headings that end in a carriage return or blanks.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_with_its_five_sections_in_order_passes() {
     let cases: [&[&str]; 4] = [
@@ -733,7 +733,7 @@ fn a_hand_off_with_its_five_sections_in_order_passes() {
 
 /// A hand-off without one of the five, with two swapped, or with one twice is refused before the
 /// rebase, for the reason `sections`, naming the heading and the form.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
     let cases: [(&[&str], &str); 4] = [
@@ -791,7 +791,7 @@ fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
 
 /// Where the head holds no ADR on the five sections, or holds it proposed or superseded, a
 /// hand-off without them is decided as before.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
     for adr in [None, Some(PROPOSED), Some(SUPERSEDED)] {
@@ -809,7 +809,7 @@ fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
 
 /// The check of the sections follows the one of the Measures line: a hand-off without either is
 /// refused for its Measures line, as the script refuses it.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn the_measures_line_is_checked_before_the_sections() {
     let (outcome, _) = ready(Fake {
@@ -856,7 +856,7 @@ fn lane_refusal(outcome: Result<Outcome, Refusal>, steps: &[String]) -> String {
 
 /// A risky path passes with the lane risky; with routine or normal it is refused before the
 /// rebase, naming the lane named, the lane called for, and the path.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_risky_path_asks_for_the_lane_risky() {
     let paths = ["docs/a.md", ".github/workflows/ci.yml", "src/x.rs"];
@@ -873,7 +873,7 @@ fn a_risky_path_asks_for_the_lane_risky() {
 
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
 /// refused.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_names_exactly_one_lane_of_the_three() {
     let cases: [&[&str]; 4] = [&[], &["routine", "risky"], &["fast"], &["Routine"]];
@@ -885,7 +885,7 @@ fn a_hand_off_names_exactly_one_lane_of_the_three() {
 }
 
 /// Both paths of a rename count, and so does a deleted path: a risky one with routine is refused.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_renamed_or_deleted_risky_path_asks_for_the_lane_risky() {
     for paths in [
@@ -900,7 +900,7 @@ fn a_renamed_or_deleted_risky_path_asks_for_the_lane_risky() {
 
 /// Routine paths alone, and an empty branch, pass with routine; a path outside the routine ones
 /// calls for normal, which normal and risky meet and routine does not.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn routine_paths_pass_with_routine_and_any_other_path_asks_for_normal() {
     for paths in [&["docs/a.md", "docs/b/c.md"][..], &[][..]] {
@@ -921,7 +921,7 @@ fn routine_paths_pass_with_routine_and_any_other_path_asks_for_normal() {
 
 /// A key of `[lanes]` without paths matches no path, and so does the table absent: a branch of
 /// paths calls for normal.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_lane_without_paths_matches_no_path() {
     let (outcome, steps) = ready(Fake {
@@ -946,7 +946,7 @@ fn a_lane_without_paths_matches_no_path() {
 /// A branch whose only path is the README passes with routine where its diff adds and removes
 /// only lines of the template release, though no routine pathspec names it; another line asks
 /// for normal.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn the_readme_s_release_line_alone_is_routine() {
     let release = [
@@ -980,7 +980,7 @@ fn the_readme_s_release_line_alone_is_routine() {
 
 /// Where the head holds no ADR of the lanes, or holds it proposed, a hand-off without its lane
 /// and with a risky path is decided as before.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
     for adr in [None, Some(LANES_PROPOSED)] {
@@ -995,7 +995,7 @@ fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
 
 /// The check of the lane follows the one of the sections: a hand-off that breaks both is refused
 /// for its sections.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn the_sections_are_checked_before_the_lane() {
     let (outcome, _) = ready(Fake {
@@ -1009,7 +1009,7 @@ fn the_sections_are_checked_before_the_lane() {
 
 /// The table of the lanes is read at the merge base, and a `nuc.toml` there that cannot be read
 /// refuses the lane, naming the merge base and why, before the rebase.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-at-the-base
 #[test]
 fn an_unreadable_table_at_the_merge_base_refuses_the_lane() {
     let (outcome, steps) = ready(Fake {

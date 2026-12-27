@@ -375,9 +375,9 @@ template's acceptance of its ADRs and the maintainer's confirmation of
 - tickets 09 and 10: API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
   a successor of the ADR of the branch commands, with the two refusals of the hand-off as its
   exception;
-- ticket 09: API-ready-checks-handoff-sections;
-- ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
-  refuses no table, so it stays;
+- ticket 09: API-ready-checks-handoff-sections, now API-ready-judges-at-the-base;
+- ticket 10: API-ready-checks-the-lane, now API-ready-judges-at-the-base.
+  API-toml-rules-and-hooks names what `nuc.toml` holds and refuses no table, so it stays;
 - ticket 15: API-index-driver-is-nuc, and a successor of the ADR that refuses a driver naming
   `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
 - ticket 11: none, since `nuc` changes in nothing.
@@ -393,8 +393,8 @@ After #249 a second batch decides tickets 06 to 08 and the two changes without a
   It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place, and its
   clause 12 refuses an empty pathspec;
 - API-hooks-pin-matches-its-release, for ticket 08;
-- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections and
-  API-ready-checks-the-lane;
+- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections (now
+  API-ready-judges-at-the-base) and API-ready-checks-the-lane (now API-ready-judges-at-the-base);
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
 
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of

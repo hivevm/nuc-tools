@@ -22,11 +22,11 @@ const LABEL: &str = "ready-for-main";
 pub const DRIVER: &str = "driver";
 
 /// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
-/// sections, breaks their order, or repeats one (API-ready-checks-handoff-sections).
+/// sections, breaks their order, or repeats one (API-ready-judges-at-the-base).
 pub const SECTIONS: &str = "sections";
 
 /// The reason the subcommand refuses with where the hand-off names no lane, or one below the lane
-/// the paths of the branch call for (API-ready-checks-the-lane).
+/// the paths of the branch call for (API-ready-judges-at-the-base).
 pub const LANE: &str = "lane";
 
 /// The ID `nuc explain` names the subcommand by.
@@ -38,10 +38,10 @@ pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased o
      origin/main holds the template's ADR on the hand-off's five sections accepted, the hand-off carries the headings ## \
      Summary, ## Related, ## Tests, ## Doubts, and ## Review, each once and in this order, as \
      .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
-     refused before the rebase with the reason sections (API-ready-checks-handoff-sections). \
+     refused before the rebase with the reason sections (API-ready-judges-at-the-base). \
      Where it holds the template's ADR of the lanes accepted, the hand-off names one trailer \
      Lane: routine, normal, or risky, no lower than [lanes] of the nuc.toml there calls for by \
-     the paths of the branch; else the reason is lane (API-ready-checks-the-lane).";
+     the paths of the branch; else the reason is lane (API-ready-judges-at-the-base).";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -140,7 +140,7 @@ pub trait Repo {
     /// The values of the head's trailers `Lane:`, as git reads its trailers, in their order.
     fn lanes(&mut self) -> Result<Vec<String>, Refusal>;
     /// The paths `git diff --name-only --no-renames <base> HEAD -- <pathspecs>` lists, every
-    /// path the branch changes where `pathspecs` is empty (API-ready-checks-the-lane §3).
+    /// path the branch changes where `pathspecs` is empty (API-ready-judges-at-the-base §B3).
     fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal>;
     /// The lines the diff of `README.md` from `base` to `HEAD` adds or removes, without their
     /// mark.

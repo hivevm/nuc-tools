@@ -379,11 +379,11 @@ golden path and the test pattern an agent copies from are named here.
   ([SEC-branch-merges-through-either-driver](adr/SEC-branch-merges-through-either-driver.md)).
   Before the rebase, `src/branch/ready.rs` also refuses a hand-off without the five sections in
   their order, where the merge base holds the template's ADR of the sections accepted
-  ([API-ready-checks-handoff-sections](adr/API-ready-checks-handoff-sections.md)), and one without
+  ([API-ready-judges-at-the-base](adr/API-ready-judges-at-the-base.md)), and one without
   a single trailer `Lane:` or with a lane below the one `[lanes]` of the `nuc.toml` at the merge
   base calls for by the paths of the branch, where the merge base holds the template's ADR of the
-  lanes accepted ([API-ready-checks-the-lane](adr/API-ready-checks-the-lane.md)); `nuc explain
-  branch/ready` gives both. What the branch does to those files changes neither check.
+  lanes accepted ([API-ready-judges-at-the-base](adr/API-ready-judges-at-the-base.md)); `nuc
+  explain branch/ready` gives both. What the branch does to those files changes neither check.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
