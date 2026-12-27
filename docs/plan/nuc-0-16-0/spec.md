@@ -157,15 +157,17 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
   the command line, and the small fixes. The tickets of the three template ADRs come after the
   floor, each blocked by the template's acceptance.
-- **The release.** 0.16.0 goes out once tickets 02 to 05 and 12 are done. The maintainer cut the
-  scope so on 2026-12-27: tickets 06 to 08 move to 0.17.0, but for the gate labels of ticket 08,
+- **The release.** 0.16.0 goes out once tickets 02 to 05, 12, 14, and 15 are done; the maintainer
+  decided on 2026-12-27 that it waits for the two ports. The maintainer cut the scope on that day
+  too: tickets 06 to 08 move to 0.17.0, but for the gate labels of ticket 08,
   which ticket 04 renames, since a job of a split gate writes them. Tickets 09 to 11 wait for the
   template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
   decided on 2026-12-26; the template's v0.18.0 waits for them.
 - **The ports.** Tickets 14 and 15 port `remap.sh` and the merge driver of the ADR index, which
-  the template asks for v0.18.0 (#240). They are optional, wait for the template's ADR of the
-  ports, and move to 0.17.0 where they come late. The ports of `sensor-repo-settings.sh` and of the
-  setup scripts go to the plan of 0.17.0. The maintainer decided so on 2026-12-27.
+  the template asks for v0.18.0 (#240). They wait for the template's ADRs of the ports, and 0.16.0
+  waits for them: the maintainer decided on 2026-12-27 that they are no longer optional. The ports
+  of `sensor-repo-settings.sh` and of the setup scripts go to the plan of 0.17.0, as the maintainer
+  decided on 2026-12-27 too.
 - **The ADRs that wait.** API-command-line-and-claim-exits and API-hooks-pin-matches-its-release
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the

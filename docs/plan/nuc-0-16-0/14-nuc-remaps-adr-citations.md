@@ -6,8 +6,8 @@ The port the template asks of `nuc` for v0.18.0 (#240, the maintainer's answers 
 a command of `nuc` that does what `.agents/skills/normalize/remap.sh` does, so that v0.18.0 can
 delete the script and its self-test. It keeps the map format and the output of `remap.sh --check`:
 moves on stdout, refusals and references left on stderr, exit 1 on a move. The normalize and
-propose-adr skills then change only in their command. It is optional: 0.16.0 may release without
-it, and it then moves to 0.17.0.
+propose-adr skills then change only in their command. 0.16.0 waits for it: the maintainer decided
+on 2026-12-27 that it is no longer optional.
 
 The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
 accepted text needs, and builds only after the human's acceptance and against that text.
@@ -41,4 +41,4 @@ with the human: it starts only once the template's maintainer accepts the ADRs o
 linked on #240, since the ticket builds against the accepted text. The ADR of this repository is the
 human's to accept, and the session stops after the proposal until the human says
 "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the gate on
-one cause.
+one cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0.

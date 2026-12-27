@@ -8,8 +8,8 @@ The port the template asks of `nuc` for v0.18.0 (#240, the maintainer's answers 
 Without `nuc` on the PATH, git reports a conflict on the index and leaves our side in the file;
 there is no shell fallback. As the template said on #240, the configuration is set only where `nuc`
 is on the PATH. For a release that ships the driver, `hooks/pin` holds four shims in place of five,
-and `devcontainer/git-settings` reads the driver's command as `nuc` names it. It is optional: 0.16.0
-may release without it, and it then moves to 0.17.0.
+and `devcontainer/git-settings` reads the driver's command as `nuc` names it. 0.16.0 waits for it:
+the maintainer decided on 2026-12-27 that it is no longer optional.
 
 The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
 accepted text needs, and builds only after the human's acceptance and against that text. The same
@@ -46,4 +46,5 @@ with the human: it starts only once the template's maintainer accepts the ADRs o
 `NUC-template-bash-moves-into-nuc` and `NUC-hooks-and-index-run-nuc`, proposed on hivevm/nuc#188 and
 linked on #240. The ADR of this repository is the human's to accept, and the session stops after the
 proposal until the human says "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop
-two red runs of the gate on one cause.
+two red runs of the gate on one cause. The release of 0.16.0 waits for this ticket; it does not move
+to 0.17.0.
