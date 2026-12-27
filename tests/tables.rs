@@ -160,6 +160,38 @@ fn each_copy_is_the_blob_its_line_names() {
     );
 }
 
+/// Each copy under `tests/tables/`, and the copy of the last runner, is marked
+/// `linguist-generated` by `.gitattributes`, so that `docs/adr-refs` leaves the identifiers of the
+/// bash it records alone.
+/// Verifies: TEST-copied-tables-record-the-bash
+#[test]
+fn each_copy_is_marked_linguist_generated() {
+    let root = support::sources::root();
+    let mut paths: Vec<String> = fs::read_dir(root.join("tests/tables"))
+        .expect("tests/tables/ is read")
+        .map(|entry| {
+            let name = entry.expect("an entry").file_name();
+            format!("tests/tables/{}", name.to_string_lossy())
+        })
+        .collect();
+    paths.sort();
+    paths.push(format!("tests/runners/{}", support::gate::LAST_RUNNER.0));
+    let mut args = vec!["check-attr", "linguist-generated", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let output = support::git_in(root, &args);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let marks = stdout(&output);
+    let unmarked: Vec<&str> = marks
+        .lines()
+        .filter(|line| !line.ends_with(": linguist-generated: set"))
+        .collect();
+    assert!(
+        unmarked.is_empty(),
+        "mark each copy 'linguist-generated' in .gitattributes:\n{}",
+        unmarked.join("\n")
+    );
+}
+
 /// One case of a table: its rule, if the table names one, whether it passes, the expected field,
 /// its name, and its steps, the table's notation of identifiers read.
 #[derive(Debug, Clone)]

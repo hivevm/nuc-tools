@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, the mark of the copies in `.gitattributes`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
+- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, the mark of the copies in `.gitattributes`, the copy of the last runner `tests/runners/check-all.v0-15-0`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
 - **Supersedes:** [TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md), [TEST-tables-copied-from-last-runner](TEST-tables-copied-from-last-runner.md)
 
 ## Context
@@ -79,20 +79,23 @@ listed in one of three ways:
      the other.
    - No check reads the template's repository for the copies. They were checked against the commit
      when they were taken, and the blobs hold them since.
-   - `.gitattributes` marks each copy under `tests/tables/` `linguist-generated`. A copy keeps the
-     identifiers of the bash it records, as TEST-copies-keep-foreign-identifiers §2 asks. A later
-     release may supersede or delete the ADR of such an identifier, and the line must not fail
-     `docs/adr-refs`.
-     API-releases-from-v0-16-0 §13 has the rule pass such a file.
-   - This is not the case API-budget-holds-adrs-in-force rejected for `docs/budget.txt`. The
-     budget names the ADRs in force and drops the line of one superseded, so the mark would hide a
-     line that must go. A copy names what the bash named, and no line of it may go.
+   - `.gitattributes` marks each copy under `tests/tables/`, and the copy of the last runner
+     `tests/runners/check-all.v0-15-0`, `linguist-generated`. A copy keeps the identifiers of the
+     bash it records, as TEST-copies-keep-foreign-identifiers §2 asks. A later template release may
+     supersede the ADR such an identifier names, and the line must not fail `docs/adr-refs` then.
+     The rule exempts a marked file from `inactive`. Whether it also exempts one from `unmatched`,
+     where a release deletes the ADR's file, is the rule's to decide, not this ADR's.
+   - This is not the case API-budget-holds-adrs-in-force rejected for `docs/budget.txt`. That list
+     is this repository's own text. It names the ADRs in force and drops the line of one
+     superseded, so the mark would hide a line that must go. A copy is not this repository's text.
+     No hand edits it, as no hand edits a file a tool writes, and its blob holds it. Every rule
+     that honours the mark then leaves it out, and rightly: no rule of this repository's prose
+     reads another record's words.
 3. **The runner.**
    - For each case, it builds the tree the table's header and the case's steps describe, through
      the real git CLI.
-   - It runs the rules of `nuc`, or the sensor of the table, as a tree of v0.16.0, the earliest
-     release `nuc` decides. A tree of v0.16.0 is checked as the last runner of v0.15.0 checked a
-     tree (API-releases-from-v0-16-0 §2).
+   - It runs the rules of `nuc`, or the sensor of the table, as a tree of the earliest release
+     `nuc` decides. A tree of that release is checked as the last runner of v0.15.0 checked a tree.
    - It compares the exit and each expected key and subject, by the reading the table's header
      gives.
    - It runs no step that the table's header does not describe, and no script a step writes.
@@ -135,18 +138,23 @@ listed in one of three ways:
      - the rows `bind_sub_*` of the harness that the Enforcement of
        SEC-repository-commands-neutralized-in-submodules names;
      - the tree under `tests/parity/` and the harness that TEST-copies-keep-foreign-identifiers
-       names.
+       names;
+     - the comparison of `nuc branch` with the scripts in the Enforcement of
+       API-command-line-and-check-keys, and in the *Applies to*, the Consequences, and the
+       Enforcement of API-branch-commands-keep-remote-hooks. A successor of each changes their exit
+       codes, and the comparison holds no duty in the meantime.
    - A clause whose duty would have to change in its words, not only lose them, is not voided here.
      An ADR that supersedes its ADR changes it. Such are DEV-checks-change-here-against-copies,
-     API-gate-runs-the-carried-list, API-command-line-and-claim-exits for the comparison of
-     `nuc branch`, API-sensor-tests-cite-one-adr, and API-upgrade-from-v0-16-0 for the replay of
-     the take-ups.
+     API-gate-runs-the-carried-list, API-sensor-tests-cite-one-adr, and API-upgrade-from-v0-16-0
+     for the replay of the take-ups.
 
 **Out of scope:**
 
 - the tables of checks `nuc` does not port;
 - which rules `nuc` ports;
-- the release before which `nuc` refuses a tree, which API-releases-from-v0-16-0 decides;
+- the release before which `nuc` refuses a tree, a decision of its own;
+- the list of copied self-test cases `tests/bash_cases.tsv` and its test, which the ADR of the
+  releases `nuc` knows decides;
 - the jobs of CI beside the harness, which OPS-toolchain-checks-held-without-parity decides.
 
 ## Latitude
@@ -213,6 +221,13 @@ The alternatives of TEST-tables-copied-from-last-runner, as it weighed them:
   specification needs its words moved, which only the human lands.
 - Negative / trade-offs: until the next normalization, the ADRs clause 6 voids still name the
   harness, and a reader reads this one beside them.
+- Negative / trade-offs: the maintainer accepts this ADR ahead of the ADRs clause 6 names as
+  superseding, since the harness went before them. Until those are in force, their predecessors
+  still name the harness as a duty no change can meet: DEV-checks-change-here-after-bash §2,
+  API-gate-runs-runner-lists §11, API-sensor-tests-cite-successor, and API-upgrade-from-v0-15-0.
+  The maintainer named this gap on 2026-12-27. It lasts only on the branch that lands both, and
+  `main` never holds it. API-command-line-and-check-keys stays in force longer; clause 6 voids its
+  comparison of `nuc branch`.
 - Follow-ups: the restatement of G-1, G-9, Q-1, Q-2, and Q-6 in the specification, without the
   corpus; whether the empty list of inline cases and its test go.
 
@@ -226,8 +241,9 @@ The alternatives of TEST-tables-copied-from-last-runner, as it weighed them:
 - a listed case that agrees;
 - a line of that list that names no case;
 - a pending case whose ticket file does not exist;
-- a decided case whose ADR has no file under `docs/adr/` or whose status is not accepted.
-- a copy under `tests/tables/` that `.gitattributes` does not mark `linguist-generated`.
+- a decided case whose ADR has no file under `docs/adr/` or whose status is not accepted;
+- a copy under `tests/tables/`, or the copy of the last runner, that `.gitattributes` does not
+  mark `linguist-generated`.
 
 A table `[[check]]` whose script is gone fails the gate, as a check that cannot run.
 
