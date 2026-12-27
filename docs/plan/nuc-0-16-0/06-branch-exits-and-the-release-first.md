@@ -1,14 +1,13 @@
-# Ticket: nuc branch claim exits 2 only for a lost race, and nuc branch decides the release first
+# Ticket: nuc branch claim exits 3 for a lost race, and nuc branch decides the release first
 
 ## What to build
 
 As the successor of the command line's ADR that ticket 01 lands (#236, point 7, and the floor of
 `nuc branch`):
 
-- `nuc branch claim` exits with the code of its own for each refusal of its own: no committer, a
-  signer the repository names, a missing `nuc.toml`, a usage error. Exit 2 means only that another
-  session claimed the ticket first, and the line `claim: … another session was first` stays as it
-  reads;
+- `nuc branch claim` exits 3 where another session claimed the ticket first, and the line
+  `claim: … another session was first` stays as it reads. Its refusals keep exit 2: no committer, a
+  signer the repository names, a missing `nuc.toml`, a usage error;
 - each subcommand of `nuc branch` decides the tree's release before it reads `nuc.toml`, so a tree
   below the floor is refused by the floor, whatever its `nuc.toml` holds;
 - the release notes of 0.16.0 name the new code, which the hand-off drafts.
@@ -16,11 +15,11 @@ As the successor of the command line's ADR that ticket 01 lands (#236, point 7, 
 ## Acceptance criteria
 
 - [ ] Given a repository without a committer in git's configuration, when `nuc branch claim` runs,
-      then it exits with the new code and the key `[branch/claim:identity]`, not 2.
-- [ ] Given a ticket another session claimed first, when `nuc branch claim` runs, then it exits 2
+      then it exits 2 with the key `[branch/claim:identity]`, as before.
+- [ ] Given a ticket another session claimed first, when `nuc branch claim` runs, then it exits 3
       with the line of today and no key.
 - [ ] Given a usage error and a tree without `nuc.toml`, when `nuc branch claim` runs, then each
-      exits with the code the ADR names, with its key.
+      exits 2 with its key, as before.
 - [ ] Given a tree of v0.15.0 with a `nuc.toml` that cannot be read, when each subcommand of
       `nuc branch` runs, then it refuses with the floor's key, not `[config/toml:…]`.
 
