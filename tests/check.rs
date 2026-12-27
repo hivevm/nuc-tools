@@ -512,7 +512,10 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
 /// Verifies: API-budget-holds-adrs-in-force
 #[test]
 fn budget_needs_no_line_of_a_superseded_adr() {
-    let (old, new) = ("NUC-checks-are-bash", cat_id("NUC", "checks-run-by-nuc"));
+    let (old, new) = (
+        cat_id("NUC", "checks-are-bash"),
+        cat_id("NUC", "checks-run-by-nuc"),
+    );
     let adr = |id: &str, status: &str| {
         format!("# {id}: x\n\n- **Status:** {status}\n\n## Decision\n\nd d\n")
     };
@@ -535,7 +538,7 @@ fn budget_needs_no_line_of_a_superseded_adr() {
             .write("docs/budget.txt", &list)
             .write(
                 &format!("docs/adr/{old}.md"),
-                &adr(old, &format!("⚪ superseded by [{new}]({new}.md)")),
+                &adr(&old, &format!("⚪ superseded by [{new}]({new}.md)")),
             )
             .write(&format!("docs/adr/{new}.md"), &adr(&new, "🟢 accepted"))
             .write(
@@ -1590,6 +1593,36 @@ fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
     }
 }
 
+/// `docs/adr-refs` reports nothing on a file a release may outlive: a hook the blob list of the
+/// hooks pins, and a file `.gitattributes` marks `linguist-generated`, even where a line names an
+/// ADR the tree lacks. The same line in a file that is neither fails as `unmatched`.
+/// Verifies: API-releases-from-v0-16-0
+#[test]
+fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks() {
+    let gone = cat_id("SEC", "gone-rule");
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
+    let fixture = Fixture::project("adr-refs-outlived", config, README);
+    let blob = "0".repeat(40);
+    let line = format!("# See {gone}.\n");
+    fixture
+        .write(".githooks/nuc.blobs", &format!("{blob} pre-push\n"))
+        .write(".githooks/pre-push", &line)
+        .write("tests/tables/copy.txt", &line)
+        .write(".gitattributes", "tests/tables/** linguist-generated\n")
+        .write("notes.txt", &line);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "notes.txt:1: docs/adr-refs: reference '{gone}' matches no ADR file in docs/adr/ \
+             [docs/adr-refs:unmatched]\n"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
 /// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
 /// `scripts/host/`: a check without a table is `absent`, one whose self-test names its table only
 /// in a comment `unread`, and one without a self-test `untested`.
@@ -2386,24 +2419,17 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
     fixture.write("scripts/lib/b.sh", "# sourced\n");
     fixture.git(&["add", "-A"]);
     fixture.git(&["update-index", "--chmod=-x", "--", "scripts/a.sh"]);
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(
-        stdout(&output),
-        "scripts/a.sh: shell/mode: is tracked with mode 100644, not 100755 \
-         (NUC-checks-are-bash §9), so a direct call is refused — a script is run, and git keeps \
-         its executable bit: git update-index --chmod=+x -- scripts/a.sh [shell/mode:exec]\n",
-        "{}",
-        stderr(&output)
-    );
-    // A record where the successor stands in place of the ADR on the checks: the finding cites
-    // the clause clause 9 moved to by the map of template release v0.17.0 (#229, point 7).
+    // The finding cites §6 of the ADR on the checks, whether the record has its file or not.
     let new = cat_id("NUC", "checks-run-by-nuc");
-    fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
-    assert!(
-        stdout(&fixture.nuc(&["check"])).contains(&format!("not 100755 ({new} §6), so")),
-        "{}",
-        stdout(&fixture.nuc(&["check"]))
+    let want = format!(
+        "scripts/a.sh: shell/mode: is tracked with mode 100644, not 100755 ({new} §6), so a \
+         direct call is refused — a script is run, and git keeps its executable bit: git \
+         update-index --chmod=+x -- scripts/a.sh [shell/mode:exec]\n"
     );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), want, "{}", stderr(&output));
+    fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
+    assert_eq!(stdout(&fixture.nuc(&["check"])), want);
     fixture.git(&["update-index", "--chmod=+x", "--", "scripts/a.sh"]);
     assert_eq!(code(&fixture.nuc(&["check"])), Some(0));
 }
@@ -3083,21 +3109,19 @@ fn the_criteria_rule_is_explained() {
 #[test]
 fn a_sensor_without_its_self_test_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
-    for (release, one) in [("v0.16.0", "has one"), ("unreleased", "has one")] {
+    let new = cat_id("NUC", "checks-run-by-nuc");
+    for release in ["v0.16.0", "unreleased"] {
         let expected = format!(
             "scripts/sensor-a.sh: traceability/sensor-tests: has no self-test \
-             scripts/test-sensor-a.sh — each sensor {one} that cites NUC-checks-are-bash \
+             scripts/test-sensor-a.sh — each sensor has one that cites {new} \
              [traceability/sensor-tests:absent]\n"
         );
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sensor-tests-{release}"), config, &readme);
-        fixture.write(
-            "docs/adr/NUC-checks-are-bash.md",
-            "# NUC-checks-are-bash: x\n",
-        );
+        fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
         fixture.write("scripts/sensor-a.sh", "#!/usr/bin/env bash\n");
         fixture.write("scripts/sensor-b.sh", "#!/usr/bin/env bash\n");
-        fixture.write("scripts/test-sensor-b.sh", &mark("NUC-checks-are-bash"));
+        fixture.write("scripts/test-sensor-b.sh", &mark(&new));
         let output = fixture.nuc(&["check"]);
         assert_eq!(stdout(&output), expected, "{release}: {}", stderr(&output));
     }
@@ -3248,19 +3272,23 @@ fn and_joins_the_identifiers_of_a_marker() {
     }
 }
 
-/// The self-test of a sensor cites the ADR that decides the checks in the tree's own record: the
-/// successor where NUC-checks-are-bash reads superseded by it or is absent beside it, and
-/// NUC-checks-are-bash where it is in force, as before. The rules on citations agree.
+/// The self-test of a sensor cites the ADR that decides the checks on every tree of v0.16.0 on,
+/// whether the ADR it superseded is still a file or not; a self-test that cites only the
+/// superseded one, or neither, fails. The rules on citations agree.
 /// Verifies: API-sensor-tests-cite-successor
 #[test]
 fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\", \
                   \"traceability/citations\", \"docs/adr-refs\"]\n";
-    let (old, new) = ("NUC-checks-are-bash", cat_id("NUC", "checks-run-by-nuc"));
+    let (old, new) = (
+        cat_id("NUC", "checks-are-bash"),
+        cat_id("NUC", "checks-run-by-nuc"),
+    );
+    let other = cat_id("SEC", "host-socket-closed");
     let adr = |id: &str, status: &str| format!("# {id}: x\n\n- **Status:** {status}\n");
-    let superseded = adr(old, &format!("⚪ superseded by [{new}]({new}.md)"));
+    let superseded = adr(&old, &format!("⚪ superseded by [{new}]({new}.md)"));
     let accepted_new = adr(&new, "🟢 accepted");
-    let accepted_old = adr(old, "🟢 accepted");
+    let accepted_other = adr(&other, "🟢 accepted");
     let uncited = |id: &str| {
         vec![format!(
             "scripts/test-sensor-x.sh: traceability/sensor-tests: does not cite {id} — the \
@@ -3268,45 +3296,38 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
              [traceability/sensor-tests:uncited]"
         )]
     };
+    let with_old = vec![
+        (old.clone(), &superseded),
+        (new.clone(), &accepted_new),
+        (other.clone(), &accepted_other),
+    ];
+    let without_old = vec![
+        (new.clone(), &accepted_new),
+        (other.clone(), &accepted_other),
+    ];
     // The release, the record, the ADR the self-test cites, and the lines `nuc check` gives.
-    type Case<'a> = (&'a str, Vec<(String, &'a str)>, &'a str, Vec<String>);
+    type Case<'a> = (&'a str, Vec<(String, &'a String)>, String, Vec<String>);
     let cases: Vec<Case> = vec![
-        (
-            "v0.17.0",
-            vec![(old.to_owned(), &superseded), (new.clone(), &accepted_new)],
-            &new,
-            vec![],
-        ),
-        ("v0.18.0", vec![(new.clone(), &accepted_new)], &new, vec![]),
-        ("v0.18.0", vec![(new.clone(), &accepted_new)], old, {
+        ("v0.16.0", with_old.clone(), new.clone(), vec![]),
+        ("v0.17.0", without_old.clone(), new.clone(), vec![]),
+        ("v0.16.0", with_old.clone(), other.clone(), uncited(&new)),
+        ("v0.17.0", without_old.clone(), other.clone(), uncited(&new)),
+        ("v0.16.0", with_old, old.clone(), {
             let mut lines = vec![
                 format!(
-                    "scripts/test-sensor-x.sh:1: docs/adr-refs: reference '{old}' matches no \
-                     ADR file in docs/adr/ [docs/adr-refs:unmatched]"
+                    "scripts/test-sensor-x.sh:1: docs/adr-refs: cites '{old}', which is \
+                     superseded by {new} — cite the successor on this line \
+                     (NUC-adrs-are-named-by-category §6) [docs/adr-refs:inactive]"
                 ),
                 format!(
-                    "scripts/test-sensor-x.sh:1: traceability/citations: cites '{old}', which \
-                     does not exist in docs/adr/ [traceability/citations:missing]"
+                    "scripts/test-sensor-x.sh:1: traceability/citations: cites '{old}', which is \
+                     superseded or rejected — a test cannot verify a decision no longer in force \
+                     [traceability/citations:inactive]"
                 ),
             ];
             lines.extend(uncited(&new));
             lines
         }),
-        (
-            "v0.16.0",
-            vec![(old.to_owned(), &accepted_old)],
-            old,
-            vec![],
-        ),
-        (
-            "v0.16.0",
-            vec![
-                (old.to_owned(), &accepted_old),
-                (new.clone(), &accepted_new),
-            ],
-            &new,
-            uncited(old),
-        ),
     ];
     for (i, (release, record, cited, want)) in cases.into_iter().enumerate() {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
@@ -3319,7 +3340,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
         fixture
             .write("docs/adr/README.md", &index)
             .write("scripts/sensor-x.sh", "#!/usr/bin/env bash\n")
-            .write("scripts/test-sensor-x.sh", &mark(cited));
+            .write("scripts/test-sensor-x.sh", &mark(&cited));
         let output = fixture.nuc(&["check"]);
         let lines: Vec<String> = stdout(&output).lines().map(str::to_owned).collect();
         assert_eq!(lines, want, "{i} {release} {cited}: {}", stderr(&output));
@@ -3328,8 +3349,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
 
 /// The record's ADR on the checks is read only where the tree has a sensor, and through the
 /// guard: linked outside the repository, it refuses nothing on a tree without a sensor and is not
-/// decided on one with a sensor, the successor too; a directory in its place is no file, as `-f`
-/// finds it.
+/// decided on one with a sensor; a directory in its place is no file, as `-f` finds it.
 /// Verifies: API-sensor-tests-cite-successor
 #[cfg(unix)]
 #[test]
@@ -3338,49 +3358,28 @@ fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {
     let outside = Fixture::new("checks-adr-outside");
     outside.write("adr.md", "# x\n\n- **Status:** 🟢 accepted\n");
     let new = cat_id("NUC", "checks-run-by-nuc");
+    let absent = format!("docs/adr/{new}.md traceability/sensor-tests:adr");
     // The name, the ADR linked outside or a directory, whether the tree has a sensor, the exit
     // code, and the keys or the refusal `nuc check` gives.
-    let cases: [(&str, &str, bool, bool, i32, &str); 5] = [
-        ("unsensed", "NUC-checks-are-bash", true, false, 0, ""),
-        (
-            "sensed",
-            "NUC-checks-are-bash",
-            true,
-            true,
-            2,
-            "outside the repository",
-        ),
-        ("successor", &new, true, true, 2, "outside the repository"),
-        (
-            "directory",
-            "NUC-checks-are-bash",
-            false,
-            true,
-            1,
-            "docs/adr/NUC-checks-are-bash.md traceability/sensor-tests:adr",
-        ),
-        (
-            "unsensed-directory",
-            "NUC-checks-are-bash",
-            false,
-            false,
-            0,
-            "",
-        ),
+    let cases: [(&str, bool, bool, i32, &str); 4] = [
+        ("unsensed", true, false, 0, ""),
+        ("sensed", true, true, 2, "outside the repository"),
+        ("directory", false, true, 1, &absent),
+        ("unsensed-directory", false, false, 0, ""),
     ];
-    for (name, id, linked, sensed, want, said) in cases {
+    for (name, linked, sensed, want, said) in cases {
         let fixture = Fixture::project(&format!("checks-adr-{name}"), config, README);
-        let path = fixture.root().join(format!("docs/adr/{id}.md"));
+        let path = fixture.root().join(format!("docs/adr/{new}.md"));
         std::fs::create_dir_all(path.parent().expect("docs/adr/")).expect("docs/adr/");
         if linked {
             std::os::unix::fs::symlink(outside.root().join("adr.md"), &path).expect("a link");
         } else {
-            fixture.write(&format!("docs/adr/{id}.md/x"), "x\n");
+            fixture.write(&format!("docs/adr/{new}.md/x"), "x\n");
         }
         if sensed {
             fixture
                 .write("scripts/sensor-x.sh", "#!/usr/bin/env bash\n")
-                .write("scripts/test-sensor-x.sh", &mark("NUC-checks-are-bash"));
+                .write("scripts/test-sensor-x.sh", &mark(&new));
         }
         let output = fixture.nuc(&["check"]);
         let (out, err) = (stdout(&output), stderr(&output));
@@ -3411,17 +3410,15 @@ fn a_host_s_sensor_needs_its_self_test_beside_it() {
     ] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("host-sensor-{release}"), config, &readme);
+        let new = cat_id("NUC", "checks-run-by-nuc");
         fixture
-            .write(
-                "docs/adr/NUC-checks-are-bash.md",
-                "# NUC-checks-are-bash: x\n",
-            )
+            .write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"))
             .write("scripts/host/github/sensor-x.sh", "#!/usr/bin/env bash\n")
             .write(
                 "scripts/host/github/fixtures/sensor-y.sh",
                 "#!/usr/bin/env bash\n",
             )
-            .write("scripts/test-sensor-x.sh", &mark("NUC-checks-are-bash"));
+            .write("scripts/test-sensor-x.sh", &mark(&new));
         let output = fixture.nuc(&["check"]);
         assert_eq!(
             keys(&stdout(&output)),
@@ -3499,10 +3496,12 @@ fn shell_mode_holds_the_adapter_s_scripts() {
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        ".github/scripts/x.sh: shell/mode: is tracked with mode 100644, not 100755 \
-         (NUC-checks-are-bash §9), so a direct call is refused — a script is run, and git keeps \
-         its executable bit: git update-index --chmod=+x -- .github/scripts/x.sh \
-         [shell/mode:exec]\n"
+        format!(
+            ".github/scripts/x.sh: shell/mode: is tracked with mode 100644, not 100755 ({} §6), \
+             so a direct call is refused — a script is run, and git keeps its executable bit: git \
+             update-index --chmod=+x -- .github/scripts/x.sh [shell/mode:exec]\n",
+            cat_id("NUC", "checks-run-by-nuc")
+        )
     );
     chmod("+");
     let output = fixture.nuc(&["check"]);

@@ -105,13 +105,11 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
 pub const PUSH_CHECKS: HookRule = HookRule {
     id: "hook/push-checks",
     reasons: &[],
-    // The successor is spelt in two parts: this repository's record lacks it, and
-    // `docs/adr-refs` reads a whole identifier as a citation of the record.
+    // The ADR is spelt in two parts: this repository's record lacks it, and `docs/adr-refs` reads
+    // a whole identifier as a citation of the record.
     explain: concat!(
         "the checks pass before anything is pushed (NUC-",
-        "checks-run-by-nuc §3 where the tree has docs/adr/NUC-",
-        "checks-run-by-nuc.md as a file, and NUC-checks-are-bash §6 where it does not, as the \
-         shim's refusal cites them), so the pre-push hook has nuc gate \
+        "checks-run-by-nuc §3, as the shim's refusal cites it), so the pre-push hook has nuc gate \
          --changed run the checks of the list nuc carries and those nuc.toml declares before a \
          push that sends a ref, unless they passed before on the clean tree it pushes, and \
          refuses the push while they are red"

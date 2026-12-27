@@ -406,14 +406,13 @@ fn explained() -> Vec<(&'static str, &'static str)> {
 }
 
 /// No `nuc explain` text leads with a path of `scripts/`, which no template release from v0.16.0
-/// ships: its first sentence names what holds on a tree without the runner (#229, point 7). A
-/// text that cites NUC-checks-are-bash names its successor beside it, with when each applies, and
-/// so does each shim that cites the old ADR (#229, points 3 and 7; API-shims-cite-adr-in-force).
+/// ships: its first sentence names what holds on a tree without the runner (#229, point 7). No text
+/// and no shim cites the ADR the ADR on the checks superseded, since every tree `nuc` decides has
+/// the successor in force (API-releases-from-v0-16-0).
 /// Verifies: G-6
 #[test]
-fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
-    let old = "NUC-checks-are-bash";
-    let new = support::cat_id("NUC", "checks-run-by-nuc");
+fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr() {
+    let old = support::cat_id("NUC", "checks-are-bash");
     for (id, text) in explained() {
         let first = text.split(". ").next().unwrap_or(text);
         let words = first.split(|c: char| c.is_whitespace() || "(,:'\"".contains(c));
@@ -423,20 +422,13 @@ fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr_alone() {
                 .any(|word| word.starts_with("scripts/") || word.starts_with("<dir>/")),
             "nuc explain {id} leads with a path of scripts/: {first}"
         );
-        assert!(
-            !text.contains(old) || text.contains(&new),
-            "nuc explain {id} cites {old} without its successor: {text}"
-        );
+        assert!(!text.contains(&old), "nuc explain {id} cites {old}: {text}");
     }
     let dir = support::sources::root().join("shims");
     for entry in std::fs::read_dir(&dir).expect("shims/ is listed") {
         let path = entry.expect("an entry").path();
         let text = std::fs::read_to_string(&path).expect("a shim is read");
-        assert!(
-            !text.contains(old) || text.contains("checks-run-by-nuc"),
-            "{} cites {old} without its successor",
-            path.display()
-        );
+        assert!(!text.contains(&old), "{} cites {old}", path.display());
     }
 }
 

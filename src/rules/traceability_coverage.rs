@@ -10,14 +10,14 @@ use crate::finding::Finding;
 use crate::traceability;
 use std::collections::BTreeSet;
 
-use super::traceability_sensor_tests::{CHECKS_ADR, ChecksAdr, SUCCESSOR_ADR};
+use super::traceability_sensor_tests::CHECKS_ADR;
 
 pub const RULE_ID: &str = "traceability/coverage";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unreasoned", "uncited"],
-    // The successor is spelt in two parts: this repository's record lacks it, and
+    // The ADR on the checks is spelt in two parts: this repository's record lacks it, and
     // `docs/adr-refs` reads a whole identifier as a citation of the record.
     explain: concat!(
         "Every accepted ADR is cited by at least one 'Verifies:' marker in a file git does \
@@ -30,8 +30,8 @@ pub const RULE: Rule = Rule {
          by its name. A marker joins its identifiers by spaces, commas, or 'and'. The \
          exemption counts in the section Enforcement alone. A NUC- ADR a test of nuc cites \
          counts as cited where its file is the blob docs/adr/NUC.blobs lists, and so does NUC-",
-        "checks-run-by-nuc where it stands in place of NUC-checks-are-bash, superseded or absent: \
-         the tests of nuc that cite the old ADR count for it."
+        "checks-run-by-nuc, the ADR on the checks: the tests of nuc that cite the ADR it \
+         superseded count for it."
     ),
     reads: &[
         Input::Markers,
@@ -144,25 +144,15 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 }
 
 /// The `NUC-` ADRs the tests of `nuc` cite, on a tree held to the list `nuc` carries: each its
-/// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it, and the successor of the
-/// ADR on the checks where it stands in place of that ADR, superseded or absent, as its tests cite
-/// the old one (#229, point 3). A `NUC-` ADR the project changed counts only by a marker of the
-/// tree.
+/// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it, and the ADR on the checks,
+/// for which the tests that cite the ADR it superseded stand until this repository's record has it
+/// (#229, point 3). A `NUC-` ADR the project changed counts only by a marker of the tree.
 fn cited_by_nuc(inputs: &Inputs) -> Vec<String> {
     let (Ok(blobs), Some(list)) = (&inputs.base.blobs, &inputs.base.list) else {
         return Vec::new();
     };
     let listed = crate::adr::base_list(list);
-    // The ADR on the checks in force: where the successor stands in place of the old one, the
-    // tests that cite the old one count for the successor.
-    let in_force = ChecksAdr {
-        checks_adr: inputs.adr.get(&format!("{CHECKS_ADR}.md")).cloned(),
-        successor_adr: inputs.adr.contains_key(&format!("{SUCCESSOR_ADR}.md")),
-    }
-    .asked()
-    .0;
-    let counts =
-        |id: &str| CITED_BY_NUC.contains(&id) || (id == SUCCESSOR_ADR && in_force == SUCCESSOR_ADR);
+    let counts = |id: &str| CITED_BY_NUC.contains(&id) || id == CHECKS_ADR;
     blobs
         .iter()
         .filter(|(name, blob)| listed.get(name) == Some(blob))
@@ -449,14 +439,12 @@ mod tests {
         assert_eq!(tree("b0"), [uncited(cited), uncited(&other)]);
     }
 
-    /// Where the successor of NUC-checks-are-bash stands in its place, superseded by it or
-    /// absent beside it, the tests of `nuc` that cite the old ADR count for the successor, whose
-    /// file is the listed blob: no project is asked to cite it. Where the old ADR is in force,
-    /// the successor counts for nothing by them, and a successor the project changed counts only
-    /// by a marker of the tree (#229, point 3).
+    /// The ADR on the checks counts by the tests of `nuc` where its file is the listed blob, on
+    /// every tree, whatever else the record holds: no project is asked to cite it. One the project
+    /// changed counts only by a marker of the tree (#229, point 3).
     #[test]
-    fn the_successor_of_the_adr_on_the_checks_counts_by_the_tests_of_nuc() {
-        use crate::rules::traceability_sensor_tests::{CHECKS_ADR, SUCCESSOR_ADR};
+    fn the_adr_on_the_checks_counts_by_the_tests_of_nuc() {
+        let old = cat_id("NUC", "checks-are-bash");
         let adr = |id: &str, status: &str| {
             (
                 format!("{id}.md"),
@@ -467,35 +455,27 @@ mod tests {
                 .into_bytes(),
             )
         };
-        let superseded = format!("⚪ superseded by [{SUCCESSOR_ADR}]({SUCCESSOR_ADR}.md)");
         let uncited = format!(
-            "docs/adr/{SUCCESSOR_ADR}.md: {SUCCESSOR_ADR} is accepted but no test cites it — add \
+            "docs/adr/{CHECKS_ADR}.md: {CHECKS_ADR} is accepted but no test cites it — add \
              a 'Verifies' marker or declare it not mechanically decidable in its Enforcement \
              section"
         );
-        let tree = |old: Option<&str>, listed: &str| {
+        let tree = |old_status: Option<&str>, listed: &str| {
             let mut inputs = inputs(SPEC, &[], "");
-            inputs.adr = old
-                .map(|status| adr(CHECKS_ADR, status))
+            inputs.adr = old_status
+                .map(|status| adr(&old, status))
                 .into_iter()
-                .chain([adr(SUCCESSOR_ADR, "🟢 accepted")])
+                .chain([adr(CHECKS_ADR, "🟢 accepted")])
                 .collect();
-            let mut blobs = vec![(format!("{SUCCESSOR_ADR}.md"), "b2".to_owned())];
-            let mut list = format!("{listed} {SUCCESSOR_ADR}.md\n");
-            if old.is_some() {
-                blobs.push((format!("{CHECKS_ADR}.md"), "b1".to_owned()));
-                list.push_str(&format!("b1 {CHECKS_ADR}.md\n"));
-            }
             inputs.base = crate::rules::docs_base_blobs::Base {
-                blobs: Ok(blobs),
-                list: Some(list.into_bytes()),
+                blobs: Ok(vec![(format!("{CHECKS_ADR}.md"), "b2".to_owned())]),
+                list: Some(format!("{listed} {CHECKS_ADR}.md\n").into_bytes()),
             };
             messages(&inputs)
         };
-        assert!(CITED_BY_NUC.contains(&CHECKS_ADR));
-        assert_eq!(tree(Some(&superseded), "b2"), Vec::<String>::new());
-        assert_eq!(tree(None, "b2"), Vec::<String>::new());
+        let superseded = format!("⚪ superseded by [{CHECKS_ADR}]({CHECKS_ADR}.md)");
+        assert!(tree(Some(&superseded), "b2").is_empty());
+        assert!(tree(None, "b2").is_empty());
         assert_eq!(tree(None, "b0"), std::slice::from_ref(&uncited));
-        assert_eq!(tree(Some("🟢 accepted"), "b2"), [uncited]);
     }
 }

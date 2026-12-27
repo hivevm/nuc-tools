@@ -72,6 +72,14 @@ What the map does not carry:
 No repository setting changed between v0.15.0 and v0.17.0: only the comment on the required
 checks did. The take-up compares v0.15.0 with v0.16.0 again.
 
+What ticket 03 left for this ticket, since this repository's record lacks the file of
+`NUC-checks-run-by-nuc` until the take-up:
+
+- the markers of `tests/check.rs` that cite NUC-checks-are-bash move to `NUC-checks-run-by-nuc`,
+  and `CITED_BY_NUC` of `src/rules/traceability_coverage.rs` names the successor in its place;
+- the nine cases of `tests/tables.cases` pending on this ticket, of `check-traceability` and
+  `check-shell`, stand as decided by API-releases-from-v0-16-0 §12 once it is accepted.
+
 ## Acceptance criteria
 
 - [ ] Given the take-up, when `nuc gate` of `nuc` 0.15.0 runs, then it passes.

@@ -574,27 +574,16 @@ impl Tree {
             let tested = self.root.join(self_test(path)).is_file();
             sensors.push((path.to_owned(), tested));
         }
-        Ok(Sensors { sensors })
+        Ok(Sensors {
+            sensors,
+            checks_adr: false,
+        })
     }
 
-    /// The ADR on the checks as the record holds it: the bytes of NUC-checks-are-bash where
-    /// `docs/adr/` holds it as a file, and whether it holds its successor as one, each through the
-    /// guard.
-    pub(super) fn read_checks_adr(
-        &self,
-    ) -> Result<rules::traceability_sensor_tests::ChecksAdr, String> {
-        use rules::traceability_sensor_tests::{CHECKS_ADR, ChecksAdr, SUCCESSOR_ADR};
-        let adr = |id: &str| self.root.join(format!("docs/adr/{id}.md"));
-        let checks = adr(CHECKS_ADR);
-        let checks_adr = if self.is_file_inside(&checks)? {
-            self.read_bytes(&checks)?
-        } else {
-            None
-        };
-        Ok(ChecksAdr {
-            checks_adr,
-            successor_adr: self.is_file_inside(&adr(SUCCESSOR_ADR))?,
-        })
+    /// Whether `docs/adr/` holds the ADR on the checks as a file, through the guard.
+    pub(super) fn read_checks_adr(&self) -> Result<bool, String> {
+        use rules::traceability_sensor_tests::CHECKS_ADR;
+        self.is_file_inside(&self.root.join(format!("docs/adr/{CHECKS_ADR}.md")))
     }
 
     /// Every path git lists, the tracked ones and with `files` the new ones it does not ignore,

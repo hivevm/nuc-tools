@@ -73,8 +73,11 @@ fn stand_in(fixture: &Fixture, code: &str) -> PathBuf {
     dir
 }
 
-/// The clause a red refusal cites on a tree without the successor of NUC-checks-are-bash.
-const OLD_CLAUSE: &str = "NUC-checks-are-bash §6";
+/// The clause a red refusal cites on every tree: clause 3 of the ADR on the checks, spelt in two
+/// parts, as the record of this repository lacks it.
+fn clause() -> String {
+    format!("{} §3", support::cat_id("NUC", "checks-run-by-nuc"))
+}
 
 /// A fixture with one commit on `main` and the shims as its hooks.
 fn shimmed(name: &str) -> Fixture {
@@ -422,7 +425,8 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     assert!(
         both(&output).contains(&format!(
             "pre-commit: refused — the documentation check is red, and the checks pass before a \
-             commit ({OLD_CLAUSE})"
+             commit ({})",
+            clause()
         )) && both(&output).contains("[hook/commit-docs:red]"),
         "{}",
         both(&output)
@@ -451,9 +455,8 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
     let _ = std::fs::remove_dir_all(bin);
 }
 
-/// On a project of template release v0.17.0, whose record has the successor of
-/// NUC-checks-are-bash in its place, the refusal of a red documentation check cites the clause of
-/// the successor that clause 6 of the old ADR moved to (#229, points 3 and 7).
+/// On a project of template release v0.17.0, whose record has the ADR on the checks, the refusal
+/// of a red documentation check cites its clause 3 (#229, points 3 and 7).
 /// Verifies: API-shims-cite-adr-in-force
 #[test]
 fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
@@ -1480,8 +1483,8 @@ fn stand_in_code(nuc: &str) -> String {
 }
 
 /// Runs the case of the shims' table numbered `n`, and asserts its exit code and its key; the
-/// refusal of a red check cites the clause that runs the checks: of the successor of
-/// NUC-checks-are-bash where the tree has it as a file (`successor`), of the old ADR otherwise.
+/// refusal of a red check cites the clause that runs the checks, whether the tree has the file of
+/// its ADR (`successor`) or not.
 #[cfg(unix)]
 fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
@@ -1494,11 +1497,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
     if successor {
         fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
     }
-    let cited = if successor {
-        format!("({new} §3)")
-    } else {
-        format!("({OLD_CLAUSE})")
-    };
+    let cited = format!("({})", clause());
     if case.place != "main" {
         fixture.git(&["switch", "-q", "-c", "feature"]);
     }
@@ -1605,9 +1604,8 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
     }
 }
 
-/// Each of the four refusals of a red check cites §3 of the successor of NUC-checks-are-bash where
-/// the tree has the successor as a file, and NUC-checks-are-bash §6 where it does not: the shims
-/// are one text for a record of v0.16.0, which lacks the successor, and one of v0.17.0 on.
+/// Each of the four refusals of a red check cites §3 of the ADR on the checks, whether the tree has
+/// its file or not: every tree `nuc` decides has that ADR in force (API-releases-from-v0-16-0).
 /// Verifies: API-shims-cite-adr-in-force
 #[cfg(unix)]
 #[test]
@@ -1672,7 +1670,7 @@ fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     assert!(!output.status.success(), "a red check passed the push");
     assert!(
         both(&output).contains("pre-push: refused — the checks are red")
-            && both(&output).contains(&format!("({OLD_CLAUSE})"))
+            && both(&output).contains(&format!("({})", clause()))
             && both(&output).contains("[hook/push-checks:red]"),
         "{}",
         both(&output)
