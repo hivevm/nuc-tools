@@ -8,6 +8,7 @@
 
 use super::{Command, ENVIRONMENT, End, FILTER, IDENTITY, Outcome, Refusal, SIGN, SUBMODULE};
 use crate::bash;
+use crate::config;
 
 /// The form of the Measures line, as the script names it in its refusals.
 const FORM: &str =
@@ -20,6 +21,28 @@ const LABEL: &str = "ready-for-main";
 /// does not run (SEC-branch-merges-through-either-driver).
 pub const DRIVER: &str = "driver";
 
+/// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
+/// sections, breaks their order, or repeats one (API-ready-checks-handoff-sections).
+pub const SECTIONS: &str = "sections";
+
+/// The reason the subcommand refuses with where the hand-off names no lane, or one below the lane
+/// the paths of the branch call for (API-ready-checks-the-lane).
+pub const LANE: &str = "lane";
+
+/// The ID `nuc explain` names the subcommand by.
+pub const ID: &str = "branch/ready";
+
+/// What `nuc explain branch/ready` says.
+pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased onto origin/main \
+     and with its hand-off at its head (NUC-main-only-via-pr §8). Where the head holds the \
+     template's ADR on the hand-off's five sections accepted, the hand-off carries the headings ## \
+     Summary, ## Related, ## Tests, ## Doubts, and ## Review, each once and in this order, as \
+     .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
+     refused before the rebase with the reason sections (API-ready-checks-handoff-sections). \
+     Where it holds the template's ADR of the lanes accepted, the hand-off names one trailer \
+     Lane: routine, normal, or risky, no lower than [lanes] of nuc.toml calls for by the paths \
+     of the branch; else the reason is lane (API-ready-checks-the-lane).";
+
 /// The subcommand.
 pub const COMMAND: Command = Command {
     name: "ready",
@@ -30,6 +53,8 @@ pub const COMMAND: Command = Command {
         FILTER,
         SUBMODULE,
         DRIVER,
+        SECTIONS,
+        LANE,
         IDENTITY,
         SIGN,
         super::TRANSPORT,
@@ -101,6 +126,21 @@ pub trait Repo {
     fn empty_head(&mut self) -> Result<bool, Refusal>;
     /// The message of the head commit, `git log -1 --format=%B HEAD`.
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
+    /// The text of the template's ADR on the hand-off's sections at the head, the blob of
+    /// [`SECTIONS_ADR`] there, none where the head has no such file
+    /// (API-ready-checks-handoff-sections §1).
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
+    /// The text of the template's ADR of the lanes at the head, the blob of [`LANES_ADR`] there,
+    /// none where the head has no such file (API-ready-checks-the-lane §1).
+    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
+    /// The values of the head's trailers `Lane:`, as git reads its trailers, in their order.
+    fn lanes(&mut self) -> Result<Vec<String>, Refusal>;
+    /// The paths `git diff --name-only --no-renames <base> HEAD -- <pathspecs>` lists, every
+    /// path the branch changes where `pathspecs` is empty (API-ready-checks-the-lane §3).
+    fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal>;
+    /// The lines the diff of `README.md` from `base` to `HEAD` adds or removes, without their
+    /// mark.
+    fn readme_lines(&mut self, base: &str) -> Result<Vec<Vec<u8>>, Refusal>;
     /// The step `git rebase -q <onto>`, the template's ADR-index driver run as `nuc` itself, its
     /// attributes read from `onto`, no filter driver run, and no directory rename followed; on
     /// git's merge backend, whatever the clone sets.
@@ -108,10 +148,11 @@ pub trait Repo {
 }
 
 /// The run, as the script takes it: the lines it prints and how it ends, a refusal of
-/// `nuc`'s own before the step it guards among the ends.
-pub fn run(repo: &mut impl Repo) -> Outcome {
+/// `nuc`'s own before the step it guards among the ends. `lanes` is the table `[lanes]` of
+/// `nuc.toml`.
+pub fn run(repo: &mut impl Repo, lanes: &config::Lanes) -> Outcome {
     let mut lines = Vec::new();
-    let end = steps(repo, &mut lines).unwrap_or_else(End::NotDecided);
+    let end = steps(repo, lanes, &mut lines).unwrap_or_else(End::NotDecided);
     Outcome { lines, end }
 }
 
@@ -136,7 +177,11 @@ fn listed(headline: String, commits: &[String]) -> End {
 }
 
 /// The steps of the run, the lines they print pushed onto `lines`.
-fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> {
+fn steps(
+    repo: &mut impl Repo,
+    lanes: &config::Lanes,
+    lines: &mut Vec<String>,
+) -> Result<End, Refusal> {
     let refused = |message: &str| Ok(End::Refused(message.to_owned()));
     // A stopped rebase detaches HEAD, so it is named before the detached HEAD.
     if repo.rebasing()? {
@@ -199,6 +244,18 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
     // 2. The hand-off at the head, and its Measures line in the form the sensor reads.
     if let Some(end) = unhanded(repo)? {
         return Ok(end);
+    }
+
+    // The hand-off's five sections, where the head holds the template's ADR on them accepted;
+    // a refused branch is left as it was (API-ready-checks-handoff-sections).
+    if let Some(message) = unsectioned(repo)? {
+        return Err(refusal(SECTIONS, message));
+    }
+
+    // The lane of the hand-off, where the head holds the template's ADR of the lanes accepted;
+    // a refused branch is left as it was (API-ready-checks-the-lane).
+    if let Some(message) = unlaned(repo, lanes)? {
+        return Err(refusal(LANE, message));
     }
 
     // 3. The remote's main, taken up on the merge backend, which keeps the empty hand-off commit
@@ -341,6 +398,177 @@ fn unhanded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
         ));
     }
     Ok(None)
+}
+
+/// The path of the template's ADR on the hand-off's five sections. It is built from its parts,
+/// since this repository's record holds no such ADR for a citation of it to name.
+pub const SECTIONS_ADR: &str = concat!("docs/adr/", "NUC", "-handoff-has-five-sections.md");
+
+/// The five sections of a hand-off, in their order, as the template's ADR on them names them.
+const SECTION_NAMES: [&str; 5] = ["Summary", "Related", "Tests", "Doubts", "Review"];
+
+/// Why the hand-off at the head breaks its five sections, where the head holds the template's
+/// ADR on them with a `Status:` line that names it accepted; none where it keeps them or the ADR
+/// is not in force (API-ready-checks-handoff-sections §1, §2).
+fn unsectioned(repo: &mut impl Repo) -> Result<Option<String>, Refusal> {
+    if !accepted(repo.sections_adr()?) {
+        return Ok(None);
+    }
+    let message = repo.head_message()?;
+    let problems = section_problems(&headings(&message));
+    if problems.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "the hand-off breaks its five sections, ## Summary, ## Related, ## Tests, ## Doubts, and \
+         ## Review in this order: {}; write it in the form of .agents/skills/review/handoff.md",
+        problems.join("; ")
+    )))
+}
+
+/// Whether the ADR is there with a `Status:` line whose first emoji names it accepted.
+fn accepted(adr: Option<Vec<u8>>) -> bool {
+    adr.is_some_and(|adr| {
+        crate::adr::named_header(&adr, None)
+            .field("Status")
+            .is_some_and(|status| {
+                crate::adr::status_emoji(status).0 == Some(crate::adr::STATUS_EMOJI[0])
+            })
+    })
+}
+
+/// The path of the template's ADR of the lanes, built from its parts as [`SECTIONS_ADR`] is.
+pub const LANES_ADR: &str = concat!("docs/adr/", "NUC", "-changes-take-three-lanes.md");
+
+/// The ID of the template's ADR of the lanes, which a refusal names.
+const LANES_ID: &str = concat!("NUC", "-changes-take-three-lanes");
+
+/// The lanes, from the lowest to the highest (API-ready-checks-the-lane §5).
+const LANES: [&str; 3] = ["routine", "normal", "risky"];
+
+/// The line of the README a change of which alone is routine, as `nuc` reads the release from it.
+const RELEASE_LINE: &[u8] = b"- **Template release:** ";
+
+/// Why the hand-off's lane is refused, where the head holds the template's ADR of the lanes
+/// accepted: it names none, two, or no lane of the three, or one below the lane its paths call for
+/// by `lanes`; none where it meets it or the ADR is not in force (API-ready-checks-the-lane).
+fn unlaned(repo: &mut impl Repo, lanes: &config::Lanes) -> Result<Option<String>, Refusal> {
+    if !accepted(repo.lanes_adr()?) {
+        return Ok(None);
+    }
+    let form = format!(
+        "name one lane, routine, normal, or risky, in a trailer Lane: of the hand-off ({LANES_ID} \
+         §1)"
+    );
+    let named = match repo.lanes()?.as_slice() {
+        [one] => one.clone(),
+        values => {
+            return Ok(Some(format!(
+                "the hand-off carries {} Lane: trailers, not one; {form}",
+                values.len()
+            )));
+        }
+    };
+    let Some(rank) = LANES.iter().position(|lane| *lane == named) else {
+        return Ok(Some(format!(
+            "the hand-off's trailer Lane: {named} names no lane; {form}"
+        )));
+    };
+    let (called, path) = called_for(repo, lanes)?;
+    if rank >= called {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "the hand-off names the lane {named}, and the path {} calls for {}; no change takes a lane \
+         below its paths ({LANES_ID} §2), so name {} or above in its trailer Lane:",
+        path.unwrap_or_default(),
+        LANES[called],
+        LANES[called]
+    )))
+}
+
+/// The lane the paths of the branch call for by `lanes`, as its rank in [`LANES`], and one path
+/// that calls for it above routine (API-ready-checks-the-lane §3, §4).
+fn called_for(
+    repo: &mut impl Repo,
+    lanes: &config::Lanes,
+) -> Result<(usize, Option<String>), Refusal> {
+    let base = repo.merge_base("HEAD", "origin/main")?;
+    let paths = repo.changed(&base, &[])?;
+    if paths.is_empty() {
+        return Ok((0, None));
+    }
+    // A key without paths matches no path, where git would list every path for none.
+    if !lanes.risky.is_empty()
+        && let Some(path) = repo.changed(&base, &lanes.risky)?.into_iter().next()
+    {
+        return Ok((2, Some(path)));
+    }
+    let routine = if lanes.routine.is_empty() {
+        Vec::new()
+    } else {
+        repo.changed(&base, &lanes.routine)?
+    };
+    let Some(other) = paths.iter().find(|path| !routine.contains(path)) else {
+        return Ok((0, None));
+    };
+    if paths == ["README.md"]
+        && repo
+            .readme_lines(&base)?
+            .iter()
+            .all(|line| line.starts_with(RELEASE_LINE))
+    {
+        return Ok((0, None));
+    }
+    Ok((1, Some(other.clone())))
+}
+
+/// The headings of the message: each line that starts with `## `, the rest of it with a trailing
+/// carriage return and blanks dropped.
+fn headings(message: &[u8]) -> Vec<String> {
+    crate::bash::awk_lines(message)
+        .into_iter()
+        .filter_map(|line| line.strip_prefix(b"## "))
+        .map(|rest| {
+            let rest = rest.strip_suffix(b"\r").unwrap_or(rest);
+            let end = rest.len()
+                - rest
+                    .iter()
+                    .rev()
+                    .take_while(|&&b| crate::bash::is_space(b))
+                    .count();
+            String::from_utf8_lossy(&rest[..end]).into_owned()
+        })
+        .collect()
+}
+
+/// What breaks the five sections among the headings: each one missing, each that stands before
+/// the one it follows, each counted at its first line, and each that stands more than once.
+fn section_problems(headings: &[String]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut last: Option<(usize, &str)> = None;
+    for name in SECTION_NAMES {
+        let at: Vec<usize> = headings
+            .iter()
+            .enumerate()
+            .filter(|(_, heading)| *heading == name)
+            .map(|(i, _)| i)
+            .collect();
+        let Some(&first) = at.first() else {
+            problems.push(format!("## {name} is missing"));
+            continue;
+        };
+        if at.len() > 1 {
+            problems.push(format!("## {name} stands {} times", at.len()));
+        }
+        match last {
+            Some((before, previous)) if first < before => {
+                problems.push(format!("## {name} stands before ## {previous}"));
+            }
+            _ => last = Some((first, name)),
+        }
+    }
+    problems
 }
 
 /// The lines of the message that `grep -E '^[-*+][[:space:]]+Measures:'` prints: a list mark, one

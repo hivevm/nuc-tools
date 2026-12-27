@@ -1,5 +1,5 @@
 //! `nuc remap`: the port of `.agents/skills/normalize/remap.sh` of template release v0.17.0, with
-//! its contract (API-remap-keeps-the-script-contract). The core reads the arguments, judges the
+//! its contract (API-remap-names-its-differences). The core reads the arguments, judges the
 //! map, and rewrites the bytes of one file as the script's awk program rewrites them; the shell
 //! reads the map and the files, writes what changed, and prints.
 //!
@@ -120,14 +120,16 @@ fn word(target: &[u8]) -> &[u8] {
     find(target, SIGN).map_or(target, |at| &target[..at])
 }
 
-fn text(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
+/// The line of a refusal from its parts, each the bytes the script prints, so that a byte no
+/// character encodes passes through as it was.
+fn refusal(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
 }
 
 /// The map judged as the script judges it before it touches a file: every bad line one refusal
 /// `remap: map line <n>: <why>`, then each successor that is itself mapped, then a map without a
 /// line to apply. The lines are read as `while IFS= read -r line || [[ -n $line ]]` reads them.
-pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
+pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
     let mut errors = Vec::new();
     let mut seen: Vec<Vec<u8>> = Vec::new();
     let mut olds: Vec<Vec<u8>> = Vec::new();
@@ -135,7 +137,8 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
     let mut map = Map::default();
     for (n, line) in awk_lines(bytes).into_iter().enumerate() {
         let n = n + 1;
-        let mut err = |why: String| errors.push(format!("{PREFIX}map line {n}: {why}"));
+        let head = format!("{PREFIX}map line {n}: ");
+        let mut err = |why: &[u8]| errors.push(refusal(&[head.as_bytes(), why]));
         let line: Vec<u8> = line.iter().copied().filter(|&b| b != 0).collect();
         let lead = line
             .iter()
@@ -147,52 +150,56 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
         let (old, new) = read_pair(&line);
         let targets = awk_fields(&new);
         if targets.is_empty() {
-            err("expected 'OLD NEW'".to_owned());
+            err(b"expected 'OLD NEW'");
             continue;
         }
         if is_criterion(&old) {
             let single = targets.len() == 1
                 && (new == b"-" || (is_criterion(&new) && new.first() == old.first()));
             if !single {
-                err(format!(
-                    "'{}' is no single '{}-n' and no '-'",
-                    text(&new),
-                    char::from(old[0])
-                ));
+                err(&refusal(&[
+                    b"'",
+                    &new,
+                    b"' is no single '",
+                    &old[..1],
+                    b"-n' and no '-'",
+                ]));
             }
             map.crit.insert(old.clone(), targets.join(&b' '));
         } else if is_identifier_or_clause(&old) {
             if new != b"-" {
                 for target in &targets {
                     if !is_identifier_or_clause(target) {
-                        err(format!("'{}' is no identifier and no '-'", text(target)));
+                        err(&refusal(&[b"'", target, b"' is no identifier and no '-'"]));
                         continue;
                     }
                     if has_sign(target) && (!has_sign(&old) || targets.len() > 1) {
-                        err(format!(
-                            "'{}' is a clause, which only a clause maps to, and alone",
-                            text(target)
-                        ));
+                        err(&refusal(&[
+                            b"'",
+                            target,
+                            b"' is a clause, which only a clause maps to, and alone",
+                        ]));
                     }
                     news.push(target.to_vec());
                 }
             }
             if has_sign(&old) && targets.len() > 1 {
-                err("a clause maps to one clause or to '-'".to_owned());
+                err(b"a clause maps to one clause or to '-'");
             }
             if !olds.contains(&old) {
                 olds.push(old.clone());
             }
             map.adr.insert(old.clone(), targets.join(&b' '));
         } else {
-            err(format!(
-                "'{}' is no identifier, clause, or criterion",
-                text(&old)
-            ));
+            err(&refusal(&[
+                b"'",
+                &old,
+                b"' is no identifier, clause, or criterion",
+            ]));
             continue;
         }
         if seen.contains(&old) {
-            err(format!("{} is mapped twice", text(&old)));
+            err(&refusal(&[&old, b" is mapped twice"]));
         }
         seen.push(old);
     }
@@ -200,10 +207,12 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
     for t in &news {
         for o in &olds {
             if t == o || word(t) == o.as_slice() || (!has_sign(t) && word(o) == t.as_slice()) {
-                errors.push(format!(
-                    "{PREFIX}map line ?: {} is mapped and is a successor: an identifier is never used twice, so a map has no chain or cycle",
-                    text(t)
-                ));
+                errors.push(refusal(&[
+                    PREFIX.as_bytes(),
+                    b"map line ?: ",
+                    t,
+                    b" is mapped and is a successor: an identifier is never used twice, so a map has no chain or cycle",
+                ]));
             }
         }
     }
@@ -211,7 +220,7 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<String>> {
         return Err(errors);
     }
     if seen.is_empty() {
-        return Err(vec![format!("{PREFIX}the map is empty")]);
+        return Err(vec![refusal(&[PREFIX.as_bytes(), b"the map is empty"])]);
     }
     Ok(map)
 }
@@ -596,7 +605,7 @@ mod tests {
         let errors = read_map(format!("{} x-bad\n", id("one")).as_bytes()).expect_err("refused");
         assert_eq!(
             errors,
-            ["remap: map line 1: 'x-bad' is no identifier and no '-'"]
+            [b"remap: map line 1: 'x-bad' is no identifier and no '-'".to_vec()]
         );
     }
 

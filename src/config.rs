@@ -7,7 +7,8 @@
 //! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
 //! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings, and
 //! optionally `files`, an array of git pathspecs, and `sensor` and `alone`, each `true` or
-//! `false` (API-command-line-remap-and-lanes §9).
+//! `false` (API-command-line-remap-and-lanes §9), and before or after them one table `[lanes]`,
+//! with the keys `routine` and `risky`, each an array of git pathspecs (§10).
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
 use std::fmt;
@@ -53,6 +54,17 @@ pub struct Config {
     pub not_gates: Vec<String>,
     /// The checks the file declares, in its order.
     pub checks: Vec<Declared>,
+    /// The paths of the lanes under `[lanes]`, none without the table.
+    pub lanes: Lanes,
+}
+
+/// The pathspecs of the table `[lanes]`, each key as written and none where it is absent
+/// (API-command-line-remap-and-lanes §10). Which lane they call for, `nuc branch ready` decides
+/// (API-ready-checks-the-lane §4).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lanes {
+    pub routine: Vec<String>,
+    pub risky: Vec<String>,
 }
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
@@ -63,6 +75,10 @@ pub const TABLES_SINCE: Version = Version(0, 3, 0);
 /// The first release of `nuc` that reads the optional keys of a `[[check]]` table: a file whose
 /// table holds one names it in `minimum` at least (API-command-line-remap-and-lanes §9).
 pub const KEYS_SINCE: Version = Version(0, 14, 0);
+
+/// The first release of `nuc` that reads the table `[lanes]`: a file with it names it in
+/// `minimum` at least (API-command-line-remap-and-lanes §10).
+pub const LANES_SINCE: Version = Version(0, 16, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
 /// names them, the pathspecs of its `files`, none without the key, whether it is a sensor or runs
@@ -248,12 +264,14 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
     let mut rules = None;
     let mut not_gates = None;
     let mut tables: Vec<Table> = Vec::new();
+    let mut lanes: Option<LanesTable> = None;
     // A line this `nuc` cannot read after the first table is a refusal of the tables. Only a key
     // or a header it does not know may be a newer `nuc`'s.
     let keys = Keys {
         minimum: &mut minimum,
         rules: &mut rules,
         not_gates: &mut not_gates,
+        lanes: &mut lanes,
     };
     if let Err(refusal) = read_keys(text, keys, &mut tables) {
         return Err(match refusal {
@@ -304,6 +322,18 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
             false,
         ));
     }
+    if let Some(table) = &lanes
+        && minimum < LANES_SINCE
+    {
+        return Err(Refusal::Check(
+            table.line,
+            format!(
+                "the table [lanes] needs 'minimum' at {LANES_SINCE} at least, the first nuc that \
+                 reads it, and 'minimum' is {minimum_text}"
+            ),
+            false,
+        ));
+    }
     if let Some(first) = checks.first()
         && minimum < TABLES_SINCE
     {
@@ -322,24 +352,60 @@ fn parse(text: &str, windows: bool) -> Result<Config, Refusal> {
         rules,
         not_gates: not_gates.unwrap_or_default(),
         checks,
+        lanes: lanes.map_or_else(Lanes::default, |table| Lanes {
+            routine: table.routine.unwrap_or_default(),
+            risky: table.risky.unwrap_or_default(),
+        }),
     })
 }
 
 /// The refusal of a line that is no comment, no `key = value`, and no header.
-const NO_KEY: &str = "a line is neither a comment, 'key = value', nor '[[check]]'";
+const NO_KEY: &str = "a line is neither a comment, 'key = value', '[[check]]', nor '[lanes]'";
 
-/// The refusal of a header other than `[[check]]`, which a newer `nuc` may know.
-const UNKNOWN_HEADER: &str = "a table other than [[check]]";
+/// The refusal of a header other than `[[check]]` and `[lanes]`, which a newer `nuc` may know.
+const UNKNOWN_HEADER: &str = "a table other than [[check]] and [lanes]";
 
 /// The refusal of a key a table does not know, which a newer `nuc` may.
 const UNKNOWN_KEY: &str =
     "a key other than 'label', 'run', 'files', 'sensor', and 'alone' in a [[check]] table";
+
+/// The refusal of a key of the top of the file after the first table.
+const TOP_FIRST: &str =
+    "'minimum', 'rules', and 'not_gates' stand before the first table, [[check]] or [lanes]";
 
 /// The keys at the top of the file, each as read so far.
 struct Keys<'k> {
     minimum: &'k mut Option<(Version, String)>,
     rules: &'k mut Option<Vec<String>>,
     not_gates: &'k mut Option<Vec<String>>,
+    lanes: &'k mut Option<LanesTable>,
+}
+
+/// The table `[lanes]` as read: its line and the keys it set.
+struct LanesTable {
+    line: usize,
+    routine: Option<Vec<String>>,
+    risky: Option<Vec<String>>,
+}
+
+/// The refusal of a key the table `[lanes]` does not know, or sets twice, naming it. A key it
+/// does not know may be a newer `nuc`'s.
+fn lanes_key(n: usize, key: &str, twice: bool) -> Refusal {
+    if twice {
+        Refusal::Check(
+            n,
+            format!("the table [lanes] sets the key '{key}' twice"),
+            false,
+        )
+    } else {
+        Refusal::Check(
+            n,
+            format!(
+                "the table [lanes] holds the key '{key}', and it holds 'routine' and 'risky' alone"
+            ),
+            true,
+        )
+    }
 }
 
 /// The keys of `text` and its tables read into `keys` and `tables`, or the first line this `nuc`
@@ -349,7 +415,10 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
         minimum,
         rules,
         not_gates,
+        lanes,
     } = keys;
+    // Whether the lines read belong to the table `[lanes]`, until the next table.
+    let mut in_lanes = false;
     let mut lines = text.split('\n').enumerate().map(|(i, line)| (i + 1, line));
     while let Some((n, line)) = lines.next() {
         let line = strip_comment(line).trim();
@@ -361,6 +430,26 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
                 line: n,
                 ..Table::default()
             });
+            in_lanes = false;
+            continue;
+        }
+        if line == "[lanes]" {
+            if let Some(first) = lanes {
+                return Err(Refusal::Check(
+                    n,
+                    format!(
+                        "a second [lanes] table, after the one on line {}; the file holds one",
+                        first.line
+                    ),
+                    false,
+                ));
+            }
+            *lanes = Some(LanesTable {
+                line: n,
+                routine: None,
+                risky: None,
+            });
+            in_lanes = true;
             continue;
         }
         if line.starts_with('[') {
@@ -368,6 +457,19 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
         }
         let (key, value) = line.split_once('=').ok_or(Refusal::Unreadable(n, NO_KEY))?;
         let (key, value) = (key.trim(), value.trim());
+        if in_lanes && let Some(table) = lanes.as_mut() {
+            let slot = match key {
+                "routine" => &mut table.routine,
+                "risky" => &mut table.risky,
+                "minimum" | "rules" | "not_gates" => return Err(Refusal::Unreadable(n, TOP_FIRST)),
+                _ => return Err(lanes_key(n, key, false)),
+            };
+            if slot.is_some() {
+                return Err(lanes_key(n, key, true));
+            }
+            *slot = Some(parse_array(n, value, key, &mut lines)?);
+            continue;
+        }
         if let Some(table) = tables.last_mut() {
             match key {
                 "label" if table.label.is_none() => table.label = Some(parse_label(n, value)?),
@@ -383,11 +485,7 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
                     return Err(Refusal::Unreadable(n, "a key is set twice"));
                 }
                 "minimum" | "rules" | "not_gates" => {
-                    return Err(Refusal::Unreadable(
-                        n,
-                        "'minimum', 'rules', and 'not_gates' stand before the first [[check]] \
-                         table",
-                    ));
+                    return Err(Refusal::Unreadable(n, TOP_FIRST));
                 }
                 _ => return Err(Refusal::Unreadable(n, UNKNOWN_KEY)),
             }
@@ -631,6 +729,18 @@ fn parse_array<'a>(
             "'files' is not closed by ']'",
             "text after the closing ']' of 'files'",
             "an entry of 'files' is not a string",
+        ),
+        "routine" => (
+            "'routine' of [lanes] is not an array",
+            "'routine' of [lanes] is not closed by ']'",
+            "text after the closing ']' of 'routine' of [lanes]",
+            "an entry of 'routine' of [lanes] is not a string",
+        ),
+        "risky" => (
+            "'risky' of [lanes] is not an array",
+            "'risky' of [lanes] is not closed by ']'",
+            "text after the closing ']' of 'risky' of [lanes]",
+            "an entry of 'risky' of [lanes] is not a string",
         ),
         "not_gates" => (
             "'not_gates' is not an array",
@@ -1105,6 +1215,76 @@ mod tests {
         }
     }
 
+    /// The table `[lanes]` reads its keys `routine` and `risky` as the pathspecs written, before
+    /// or after the tables of the checks, a key absent and the table absent as no paths.
+    /// Verifies: API-command-line-remap-and-lanes
+    #[test]
+    fn lanes_reads_the_pathspecs_of_routine_and_risky_and_none_without_them() {
+        let check = "[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n";
+        let lanes = "[lanes] # the paths of the lanes\nroutine = [\n  \"docs/**\", # prose\n  \
+                     \":!docs/adr/**\",\n]\nrisky = [\".github/**\"]\n";
+        for text in [
+            tables("0.16.0", lanes),
+            tables("0.16.0", &format!("{lanes}{check}")),
+            tables("0.16.0", &format!("{check}{lanes}")),
+        ] {
+            let config = parse(&text, false).expect("read");
+            assert_eq!(config.lanes.routine, ["docs/**", ":!docs/adr/**"], "{text}");
+            assert_eq!(config.lanes.risky, [".github/**"], "{text}");
+        }
+        let config = parse(&tables("0.16.0", "[lanes]\nrisky = []\n"), false).expect("read");
+        assert_eq!(config.lanes, Lanes::default());
+        let config = parse(&tables("0.16.0", "[lanes]\n"), false).expect("read");
+        assert_eq!(config.lanes, Lanes::default());
+        let config = parse(&tables("0.3.0", check), false).expect("read");
+        assert_eq!(config.lanes, Lanes::default());
+    }
+
+    /// A second table `[lanes]`, a key it does not know, a key set twice, a value of another
+    /// type, a top key after it, and a `minimum` before the first nuc that reads it are refused as
+    /// unreadable, naming the table and the key.
+    /// Verifies: API-command-line-remap-and-lanes
+    #[test]
+    fn a_malformed_lanes_is_refused_naming_the_table_and_the_key() {
+        for (minimum, tail, line, cause) in [
+            ("0.16.0", "[lanes]\nfast = []\n", 4, "[lanes]"),
+            ("0.16.0", "[lanes]\nfast = []\n", 4, "'fast'"),
+            ("0.16.0", "[lanes]\nrisky = []\nrisky = []\n", 5, "'risky'"),
+            ("0.16.0", "[lanes]\nrisky = []\nrisky = []\n", 5, "[lanes]"),
+            (
+                "0.16.0",
+                "[lanes]\nroutine = \"docs\"\n",
+                4,
+                "'routine' of [lanes]",
+            ),
+            ("0.16.0", "[lanes]\nrisky = [1]\n", 4, "'risky' of [lanes]"),
+            (
+                "0.16.0",
+                "[lanes]\nrisky = [\"a\"\n",
+                5,
+                "'risky' of [lanes]",
+            ),
+            ("0.16.0", "[lanes]\n[lanes]\n", 4, "a second [lanes]"),
+            ("0.16.0", "[lanes]\nrules = []\n", 4, "[lanes]"),
+            (
+                "0.15.0",
+                "[lanes]\n",
+                3,
+                "[lanes] needs 'minimum' at 0.16.0",
+            ),
+        ] {
+            let text = tables(minimum, tail);
+            let refusal = parse(&text, false).expect_err(tail);
+            let (Refusal::Check(n, ..) | Refusal::Unreadable(n, _)) = refusal else {
+                panic!("{tail:?}: {refusal:?}");
+            };
+            assert_eq!(n, line, "{tail:?}: {refusal}");
+            let shown = refusal.to_string();
+            assert!(shown.contains(cause), "{tail:?}: {shown}");
+            assert!(shown.ends_with("[config/toml:unreadable]"), "{shown}");
+        }
+    }
+
     #[test]
     fn an_argument_a_shell_reads_otherwise_is_refused_naming_the_check_and_the_character() {
         for (arg, named) in [
@@ -1246,6 +1426,7 @@ mod tests {
             rules: rules.iter().map(|r| (*r).to_owned()).collect(),
             not_gates: Vec::new(),
             checks: Vec::new(),
+            lanes: Lanes::default(),
         };
         assert_eq!(
             known(&config(&["docs/template-release", "hook/commit-on-main"])),

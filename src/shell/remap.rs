@@ -1,5 +1,5 @@
 //! `nuc remap [--check] <map file> [--repo <path>]`: the shell of the port of the normalize
-//! skill's `remap.sh` (API-remap-keeps-the-script-contract). It reads the map from the working
+//! skill's `remap.sh` (API-remap-names-its-differences). It reads the map from the working
 //! directory, finds the top of the repository, lists the files as the script lists them, reads
 //! each it does not skip, writes those the core changed, and prints what the script prints, on the
 //! same streams. It reads no `nuc.toml`, as the script reads none, and exits with the script's
@@ -25,7 +25,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         Err(lines) => {
             let mut err = io::stderr().lock();
             for line in lines {
-                let _ = writeln!(err, "{line}");
+                let _ = err.write_all(&[line.as_slice(), b"\n"].concat());
             }
             Ok(REFUSED)
         }
@@ -39,9 +39,9 @@ struct Written {
     bytes: Vec<u8>,
 }
 
-/// The run, or the lines of its refusal.
-fn remapped(args: &[&str]) -> Result<u8, Vec<String>> {
-    let one = |why: String| vec![why];
+/// The run, or the lines of its refusal, each the bytes the script prints.
+fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
+    let one = |why: String| vec![why.into_bytes()];
     let arguments = remap::arguments(args).map_err(one)?;
     let check = arguments.check;
     let (map_bytes, map_path) = if arguments.map.is_empty() {
@@ -97,6 +97,9 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<String>> {
         let Some(path) = git::relative_path(&tree.root, &raw) else {
             continue;
         };
+        // The script's `-f` and `-L` on the path as git lists it. Only the path's own metadata is
+        // read here: `Tree::read_bytes` below resolves it and refuses one outside the repository
+        // before a byte of it is read.
         if !path.is_file() || path.is_symlink() {
             continue;
         }
@@ -120,9 +123,13 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<String>> {
             }
         }
     }
-    let mut out = io::stdout().lock();
-    for file in written {
+    // Every file is written before the first path is printed, so that a refusal to write leaves
+    // nothing on stdout (API-remap-names-its-differences §8).
+    for file in &written {
         write_file(&file.path, &file.bytes).map_err(undecided)?;
+    }
+    let mut out = io::stdout().lock();
+    for file in &written {
         let _ = out.write_all(&[file.listed.as_slice(), b"\n"].concat());
     }
     if check {
@@ -144,7 +151,7 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<String>> {
 /// The bytes of the map at `path`, read from the working directory where it is relative, and where
 /// it stands, its directory resolved, as the script names it by `pwd -P`; none where it is no
 /// file, as `-f` finds it. The map may stand outside the repository: its path is the one
-/// argument of `nuc remap` read outside it (API-remap-keeps-the-script-contract §3).
+/// argument of `nuc remap` read outside it (API-remap-names-its-differences §3).
 fn read_map(path: &Path) -> Result<Option<(Vec<u8>, PathBuf)>, String> {
     if !path.is_file() {
         return Ok(None);

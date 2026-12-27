@@ -29,6 +29,18 @@ struct Fake {
     reviewed: bool,
     empty_head: bool,
     message: String,
+    /// The template's ADR on the five sections at the head, none where it is absent.
+    sections_adr: Option<&'static str>,
+    /// The template's ADR of the lanes at the head, none where it is absent.
+    lanes_adr: Option<&'static str>,
+    /// The values of the hand-off's trailers `Lane:`.
+    lane: Vec<&'static str>,
+    /// The paths of the branch since its merge base.
+    paths: Vec<&'static str>,
+    /// The lines the README's diff adds or removes.
+    readme: Vec<&'static str>,
+    /// The table `[lanes]` of `nuc.toml`.
+    table: config::Lanes,
     steps: Vec<String>,
 }
 
@@ -68,6 +80,15 @@ impl Default for Fake {
             reviewed: true,
             empty_head: true,
             message: hand_off(MEASURES),
+            sections_adr: None,
+            lanes_adr: None,
+            lane: Vec::new(),
+            paths: Vec::new(),
+            readme: Vec::new(),
+            table: config::Lanes {
+                routine: vec!["docs/".to_owned(), "README.md".to_owned()],
+                risky: vec![".github/".to_owned()],
+            },
             steps: Vec::new(),
         }
     }
@@ -155,6 +176,38 @@ impl Repo for Fake {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
     }
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self.sections_adr.map(|text| text.as_bytes().to_vec()))
+    }
+    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self.lanes_adr.map(|text| text.as_bytes().to_vec()))
+    }
+    fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
+        Ok(self.lane.iter().map(|s| (*s).to_owned()).collect())
+    }
+    fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal> {
+        assert_eq!(base, "<base>");
+        // A pathspec of the fake matches the paths it starts; no key asks git with none, which
+        // would list every path.
+        assert!(
+            pathspecs.is_empty() || !pathspecs.iter().any(String::is_empty),
+            "{pathspecs:?}"
+        );
+        Ok(self
+            .paths
+            .iter()
+            .filter(|path| pathspecs.is_empty() || pathspecs.iter().any(|s| path.starts_with(s)))
+            .map(|path| (*path).to_owned())
+            .collect())
+    }
+    fn readme_lines(&mut self, base: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        assert_eq!(base, "<base>");
+        Ok(self
+            .readme
+            .iter()
+            .map(|line| line.as_bytes().to_vec())
+            .collect())
+    }
     fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         self.steps.push(format!("rebase {onto}"));
         Ok(self.rebases)
@@ -163,7 +216,8 @@ impl Repo for Fake {
 
 /// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
 fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let outcome = run(&mut fake);
+    let table = fake.table.clone();
+    let outcome = run(&mut fake, &table);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -492,7 +546,7 @@ fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_branch_is_rebased() {
             message: hand_off(measures),
             ..Fake::default()
         };
-        let outcome = run(&mut fake);
+        let outcome = run(&mut fake, &config::Lanes::default());
         assert_eq!(outcome.end, End::Done, "{measures:?}");
         assert!(
             fake.steps.iter().any(|step| step == "rebase origin/main"),
@@ -589,4 +643,355 @@ fn from_v0_14_4_a_measures_line_out_of_form_is_refused_before_the_rebase() {
         assert_eq!(outcome, Ok(refused(&refusal)), "{measures:?}");
         assert_eq!(steps, ["fetch"], "{measures:?}");
     }
+}
+
+/// The template's ADR on the five sections, accepted, proposed, and superseded.
+const ACCEPTED: &str = "# A hand-off has five sections\n\n\
+                        - **Status:** 🟢 accepted\n- **Date:** 2026-12-27\n\n## Context\n";
+const PROPOSED: &str = "# A hand-off has five sections\n\n\
+                        - **Status:** 🟡 proposed\n- **Date:** 2026-12-27\n\n## Context\n";
+const SUPERSEDED: &str = "# A hand-off has five sections\n\n\
+                          - **Status:** ⚪ superseded by [NUC-x](NUC-x.md)\n\
+                          - **Date:** 2026-12-27\n\n## Context\n";
+
+/// A hand-off whose headings are the ones given, in their order, its Measures line under Tests.
+fn sectioned(headings: &[&str]) -> String {
+    let mut message = "docs(handoff): the work\n\n".to_owned();
+    for heading in headings {
+        message.push_str(&format!("{heading}\n\nText.\n\n"));
+        if heading.trim_end() == "## Tests" {
+            message.push_str(&format!("{MEASURES}\n\n"));
+        }
+    }
+    message.push_str("Reviewed-tree: abc\n");
+    message
+}
+
+const FIVE: [&str; 5] = [
+    "## Summary",
+    "## Related",
+    "## Tests",
+    "## Doubts",
+    "## Review",
+];
+
+/// The five sections in their order pass, and so do other headings after Review or between
+/// them, and headings that end in a carriage return or blanks.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_with_its_five_sections_in_order_passes() {
+    let cases: [&[&str]; 4] = [
+        &FIVE,
+        &[
+            "## Summary",
+            "## Related",
+            "## Tests",
+            "## Doubts",
+            "## Review",
+            "## Proof",
+        ],
+        &[
+            "## Summary",
+            "## Notes",
+            "## Related",
+            "## Tests",
+            "## Doubts",
+            "## Review",
+        ],
+        &[
+            "## Summary\r",
+            "## Related  ",
+            "## Tests",
+            "## Doubts\t",
+            "## Review",
+        ],
+    ];
+    for headings in cases {
+        let (outcome, steps) = ready(Fake {
+            message: sectioned(headings),
+            sections_adr: Some(ACCEPTED),
+            ..Fake::default()
+        });
+        assert!(
+            matches!(&outcome, Ok(Outcome { end: End::Done, .. })),
+            "{headings:?}: {outcome:?}"
+        );
+        assert_eq!(steps, ["fetch", "rebase origin/main"], "{headings:?}");
+    }
+}
+
+/// A hand-off without one of the five, with two swapped, or with one twice is refused before the
+/// rebase, for the reason `sections`, naming the heading and the form.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
+    let cases: [(&[&str], &str); 4] = [
+        (
+            &["## Summary", "## Related", "## Tests", "## Review"],
+            "## Doubts",
+        ),
+        (
+            &[
+                "## Summary",
+                "## Related",
+                "## Doubts",
+                "## Tests",
+                "## Review",
+            ],
+            "## Tests",
+        ),
+        (
+            &[
+                "## Summary",
+                "## Related",
+                "## Tests",
+                "## Doubts",
+                "## Review",
+                "## Review",
+            ],
+            "## Review",
+        ),
+        (
+            &["## Related", "## Tests", "## Doubts", "## Review"],
+            "## Summary",
+        ),
+    ];
+    for (headings, named) in cases {
+        let (outcome, steps) = ready(Fake {
+            message: sectioned(headings),
+            sections_adr: Some(ACCEPTED),
+            ..Fake::default()
+        });
+        let refusal = outcome.expect_err(&format!("{headings:?} passes"));
+        assert_eq!(refusal.reason, SECTIONS, "{headings:?}");
+        assert!(
+            refusal.message.contains(named),
+            "{headings:?}: {}",
+            refusal.message
+        );
+        assert!(
+            refusal.message.contains(".agents/skills/review/handoff.md"),
+            "{}",
+            refusal.message
+        );
+        assert_eq!(steps, ["fetch"], "{headings:?}: the branch moved");
+    }
+}
+
+/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, a
+/// hand-off without them is decided as before.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
+    for adr in [None, Some(PROPOSED), Some(SUPERSEDED)] {
+        let (outcome, steps) = ready(Fake {
+            sections_adr: adr,
+            ..Fake::default()
+        });
+        assert!(
+            matches!(&outcome, Ok(Outcome { end: End::Done, .. })),
+            "{adr:?}: {outcome:?}"
+        );
+        assert_eq!(steps, ["fetch", "rebase origin/main"], "{adr:?}");
+    }
+}
+
+/// The check of the sections follows the one of the Measures line: a hand-off without either is
+/// refused for its Measures line, as the script refuses it.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn the_measures_line_is_checked_before_the_sections() {
+    let (outcome, _) = ready(Fake {
+        message: hand_off(""),
+        sections_adr: Some(ACCEPTED),
+        ..Fake::default()
+    });
+    assert!(
+        matches!(&outcome, Ok(Outcome { end: End::Refused(m), .. }) if m.contains("Measures:")),
+        "{outcome:?}"
+    );
+}
+
+/// The template's ADR of the lanes, accepted and proposed.
+const LANES_ACCEPTED: &str = "# Changes take three lanes\n\n\
+                              - **Status:** 🟢 accepted\n- **Date:** 2026-12-27\n\n## Context\n";
+const LANES_PROPOSED: &str = "# Changes take three lanes\n\n\
+                              - **Status:** 🟡 proposed\n- **Date:** 2026-12-27\n\n## Context\n";
+
+/// The run on a branch of the paths given, its hand-off naming the lanes given, where the head
+/// holds the template's ADR of the lanes accepted.
+fn laned(lane: &[&'static str], paths: &[&'static str]) -> (Result<Outcome, Refusal>, Vec<String>) {
+    ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: lane.to_vec(),
+        paths: paths.to_vec(),
+        ..Fake::default()
+    })
+}
+
+/// Whether the run passed and rebased the branch.
+fn passed(outcome: &Result<Outcome, Refusal>, steps: &[String]) -> bool {
+    matches!(outcome, Ok(Outcome { end: End::Done, .. }))
+        && steps == ["fetch", "rebase origin/main"]
+}
+
+/// The refusal of the lane, the branch left as it was.
+fn lane_refusal(outcome: Result<Outcome, Refusal>, steps: &[String]) -> String {
+    let refusal = outcome.expect_err("passes");
+    assert_eq!(refusal.reason, LANE, "{}", refusal.message);
+    assert_eq!(steps, ["fetch"], "the branch moved");
+    refusal.message
+}
+
+/// A risky path passes with the lane risky; with routine or normal it is refused before the
+/// rebase, naming the lane named, the lane called for, and the path.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn a_risky_path_asks_for_the_lane_risky() {
+    let paths = ["docs/a.md", ".github/workflows/ci.yml", "src/x.rs"];
+    let (outcome, steps) = laned(&["risky"], &paths);
+    assert!(passed(&outcome, &steps), "{outcome:?}");
+    for named in ["routine", "normal"] {
+        let (outcome, steps) = laned(&[named], &paths);
+        let message = lane_refusal(outcome, &steps);
+        for word in [named, "risky", ".github/workflows/ci.yml"] {
+            assert!(message.contains(word), "{named}: {message}");
+        }
+    }
+}
+
+/// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
+/// refused.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn a_hand_off_names_exactly_one_lane_of_the_three() {
+    let cases: [&[&str]; 4] = [&[], &["routine", "risky"], &["fast"], &["Routine"]];
+    for lane in cases {
+        let (outcome, steps) = laned(lane, &["docs/a.md"]);
+        let message = lane_refusal(outcome, &steps);
+        assert!(message.contains("Lane:"), "{lane:?}: {message}");
+    }
+}
+
+/// Both paths of a rename count, and so does a deleted path: a risky one with routine is refused.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn a_renamed_or_deleted_risky_path_asks_for_the_lane_risky() {
+    for paths in [
+        &[".github/old.yml", "docs/new.yml"][..],
+        &[".github/gone.yml"][..],
+    ] {
+        let (outcome, steps) = laned(&["routine"], paths);
+        let message = lane_refusal(outcome, &steps);
+        assert!(message.contains(".github/"), "{paths:?}: {message}");
+    }
+}
+
+/// Routine paths alone, and an empty branch, pass with routine; a path outside the routine ones
+/// calls for normal, which normal and risky meet and routine does not.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn routine_paths_pass_with_routine_and_any_other_path_asks_for_normal() {
+    for paths in [&["docs/a.md", "docs/b/c.md"][..], &[][..]] {
+        let (outcome, steps) = laned(&["routine"], paths);
+        assert!(passed(&outcome, &steps), "{paths:?}: {outcome:?}");
+    }
+    let paths = ["docs/a.md", "src/x.rs"];
+    for lane in ["normal", "risky"] {
+        let (outcome, steps) = laned(&[lane], &paths);
+        assert!(passed(&outcome, &steps), "{lane}: {outcome:?}");
+    }
+    let (outcome, steps) = laned(&["routine"], &paths);
+    let message = lane_refusal(outcome, &steps);
+    for word in ["routine", "normal", "src/x.rs"] {
+        assert!(message.contains(word), "{message}");
+    }
+}
+
+/// A key of `[lanes]` without paths matches no path, and so does the table absent: a branch of
+/// paths calls for normal.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn a_lane_without_paths_matches_no_path() {
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["routine"],
+        paths: vec![".github/ci.yml"],
+        table: config::Lanes::default(),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert!(message.contains("normal"), "{message}");
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["normal"],
+        paths: vec![".github/ci.yml"],
+        table: config::Lanes::default(),
+        ..Fake::default()
+    });
+    assert!(passed(&outcome, &steps), "{outcome:?}");
+}
+
+/// A branch whose only path is the README passes with routine where its diff adds and removes
+/// only lines of the template release, though no routine pathspec names it; another line asks
+/// for normal.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn the_readme_s_release_line_alone_is_routine() {
+    let release = [
+        "- **Template release:** v0.16.0",
+        "- **Template release:** v0.17.0",
+    ];
+    for (readme, routine) in [
+        (&release[..], true),
+        (
+            &["- **Template release:** v0.17.0", "More text."][..],
+            false,
+        ),
+        (&["- Template release: v0.17.0"][..], false),
+    ] {
+        let (outcome, steps) = ready(Fake {
+            lanes_adr: Some(LANES_ACCEPTED),
+            lane: vec!["routine"],
+            paths: vec!["README.md"],
+            readme: readme.to_vec(),
+            table: config::Lanes::default(),
+            ..Fake::default()
+        });
+        if routine {
+            assert!(passed(&outcome, &steps), "{readme:?}: {outcome:?}");
+        } else {
+            let message = lane_refusal(outcome, &steps);
+            assert!(message.contains("README.md"), "{message}");
+        }
+    }
+}
+
+/// Where the head holds no ADR of the lanes, or holds it proposed, a hand-off without its lane
+/// and with a risky path is decided as before.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
+    for adr in [None, Some(LANES_PROPOSED)] {
+        let (outcome, steps) = ready(Fake {
+            lanes_adr: adr,
+            paths: vec![".github/ci.yml"],
+            ..Fake::default()
+        });
+        assert!(passed(&outcome, &steps), "{adr:?}: {outcome:?}");
+    }
+}
+
+/// The check of the lane follows the one of the sections: a hand-off that breaks both is refused
+/// for its sections.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn the_sections_are_checked_before_the_lane() {
+    let (outcome, _) = ready(Fake {
+        sections_adr: Some(ACCEPTED),
+        lanes_adr: Some(LANES_ACCEPTED),
+        paths: vec![".github/ci.yml"],
+        ..Fake::default()
+    });
+    assert_eq!(outcome.expect_err("passes").reason, SECTIONS);
 }

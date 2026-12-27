@@ -27,6 +27,6 @@ upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::writ
 gate.rs Lock::take fs::create_dir_all fs::write
 gate.rs Lock::drop fs::remove_file
 # Writes the files of the working tree nuc remap changed, each at the path git lists below the root,
-# which is no symbolic link and was read inside the repository (API-remap-keeps-the-script-contract
+# which is no symbolic link and was read inside the repository (API-remap-names-its-differences
 # §4).
 remap.rs write_file fs::write

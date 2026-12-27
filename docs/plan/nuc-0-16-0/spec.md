@@ -189,11 +189,11 @@ changed check with its ADR. Those of 0.17.0 name the new exit code of `nuc branc
 - **The contract of the command line in 0.16.0.**
   API-command-line-remap-and-lanes supersedes API-command-line-and-check-keys now. It carries
   every clause word for word, and adds `nuc remap` among the exceptions of clause 7, the table
-  `[lanes]`, and the refusals of the hand-off in clause 8. API-branch-commands-check-the-handoff
-  supersedes API-branch-commands-keep-remote-hooks now too. It carries every clause word for word
-  but the release item, and makes the two refusals of the hand-off the exception where `ready`
-  leaves the bash. API-command-line-and-claim-exits then supersedes both successors in 0.17.0. The
-  maintainer decided so on 2026-12-27.
+  `[lanes]`, and the refusals of the hand-off in clause 8.
+  API-branch-commands-check-the-handoff supersedes API-branch-commands-keep-remote-hooks now too.
+  It carries every clause word for word but the release item, and makes the two refusals of the
+  hand-off the exception where `ready` leaves the bash. API-command-line-and-claim-exits then
+  supersedes both successors in 0.17.0. The maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
@@ -351,12 +351,13 @@ The tickets of the template's requests for v0.18.0 propose these in one batch, a
 template's acceptance of its ADRs and the maintainer's confirmation of
 `NUC-hooks-and-index-run-nuc`:
 
-- ticket 14: API-remap-keeps-the-script-contract;
+- ticket 14: API-remap-keeps-the-script-contract, which API-remap-names-its-differences supersedes;
 - tickets 09, 10, and 14:
   API-command-line-remap-and-lanes, a successor of API-command-line-and-check-keys.
   API-command-line-and-claim-exits supersedes it in its place;
-- tickets 09 and 10: API-branch-commands-check-the-handoff, a successor of
-  API-branch-commands-keep-remote-hooks, with the two refusals of the hand-off as its exception.
+- tickets 09 and 10:
+  API-branch-commands-check-the-handoff, a successor of API-branch-commands-keep-remote-hooks,
+  with the two refusals of the hand-off as its exception.
   API-command-line-and-claim-exits supersedes it in its place;
 - ticket 09: API-ready-checks-handoff-sections;
 - ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
@@ -365,7 +366,8 @@ template's acceptance of its ADRs and the maintainer's confirmation of
   `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
 - ticket 11: none, since `nuc` changes in nothing.
 
-The human accepts this batch together. API-remap-keeps-the-script-contract, the two ADRs of
+The human accepts this batch together.
+API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff cite clauses of
 API-command-line-remap-and-lanes as deciding, and none of them holds without it.
 

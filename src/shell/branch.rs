@@ -1,5 +1,5 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-branch-commands-keep-remote-hooks). The shell
+//! the tree's release changes the repository (API-branch-commands-check-the-handoff). The shell
 //! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
 //! subcommand's core and takes its steps through git, and then prints the lines the core returns,
 //! the refusal on the standard error, and exits with the code the core decides
@@ -56,7 +56,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         .read(&tree.root.join("nuc.toml"))
         .map_err(config::unreadable)?
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
-    config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
+    let config = config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
     let Some(command) = branch::find(name) else {
         return Err(super::usage());
     };
@@ -70,7 +70,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
-        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo, &config.lanes),
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {
@@ -470,6 +470,83 @@ impl ready::Repo for BranchRepo<'_> {
         let (_, out) = git::status_and_output(self.root, &["log", "-1", "--format=%B", "HEAD"])
             .map_err(self.refusal(GIT))?;
         Ok(out)
+    }
+    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        // A blob read whole, through no text conversion; a head without the path is none.
+        let (code, out) = git::status_and_output(
+            self.root,
+            &["cat-file", "blob", &format!("HEAD:{}", ready::SECTIONS_ADR)],
+        )
+        .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then_some(out))
+    }
+    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+        let (code, out) = git::status_and_output(
+            self.root,
+            &["cat-file", "blob", &format!("HEAD:{}", ready::LANES_ADR)],
+        )
+        .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then_some(out))
+    }
+    fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
+        // Each value unfolded, a NUL between two, none printed where the head has none.
+        let out = git::run_bytes(
+            self.root,
+            &[
+                "log",
+                "-1",
+                "--format=%(trailers:key=Lane,valueonly,unfold,separator=%x00)",
+                "HEAD",
+            ],
+        )
+        .map_err(self.refusal(GIT))?;
+        let out = out.strip_suffix(b"\n").unwrap_or(&out);
+        if out.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(out
+            .split(|&b| b == 0)
+            .map(|value| String::from_utf8_lossy(value).into_owned())
+            .collect())
+    }
+    fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal> {
+        let mut args = vec!["--name-only", "-z", "--no-renames", base, "HEAD", "--"];
+        args.extend(pathspecs.iter().map(String::as_str));
+        let names = git::diff(self.root, &[], git::Diff::Diff, &args).map_err(self.refusal(GIT))?;
+        Ok(names
+            .split(|&b| b == 0)
+            .filter(|name| !name.is_empty())
+            .map(|name| String::from_utf8_lossy(name).into_owned())
+            .collect())
+    }
+    fn readme_lines(&mut self, base: &str) -> Result<Vec<Vec<u8>>, Refusal> {
+        let diff = git::diff(
+            self.root,
+            &[],
+            git::Diff::Diff,
+            &[
+                "--no-renames",
+                "--no-color",
+                "-U0",
+                base,
+                "HEAD",
+                "--",
+                "README.md",
+            ],
+        )
+        .map_err(self.refusal(GIT))?;
+        // The lines after the first hunk's header that add or remove, their mark dropped; the
+        // file's header stands before it.
+        let mut in_hunks = false;
+        let mut lines = Vec::new();
+        for line in diff.split(|&b| b == b'\n') {
+            if line.starts_with(b"@@") {
+                in_hunks = true;
+            } else if in_hunks && let Some((b'+' | b'-', rest)) = line.split_first() {
+                lines.push(rest.to_vec());
+            }
+        }
+        Ok(lines)
     }
     fn rebase(&mut self, onto: &str) -> Result<bool, Refusal> {
         let mut config = git::own_merge_driver(self.root).map_err(self.refusal(GIT))?;

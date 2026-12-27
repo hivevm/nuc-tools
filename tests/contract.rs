@@ -402,6 +402,7 @@ fn explained() -> Vec<(&'static str, &'static str)> {
         .chain(nuc::hook::ALL.iter().map(|rule| (rule.id, rule.explain)))
         .chain(nuc::upgrade::ALL.iter().map(|rule| (rule.id, rule.explain)))
         .chain([(nuc::gate::FIXUPS, nuc::gate::FIXUPS_EXPLAIN)])
+        .chain([(nuc::branch::ready::ID, nuc::branch::ready::EXPLAIN)])
         .collect()
 }
 
@@ -531,6 +532,14 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
         )
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
+        .chain(
+            [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
+                (
+                    format!("branch/{}", nuc::branch::ready::COMMAND.name),
+                    reason.to_owned(),
+                )
+            }),
+        )
         .chain(
             [
                 nuc::placement::CHECK_KEY,
@@ -5285,7 +5294,7 @@ fn branch_canary(merged: &support::branch::Merged) -> (String, std::path::PathBu
 
 /// `nuc branch drop` fetches the local bare remote over `file`, takes up `origin/main` by a
 /// fast-forward, deletes the merged branch, and names the deletion of the remote's.
-/// Verifies: API-branch-commands-keep-remote-hooks SEC-git-transport-on-users-route
+/// Verifies: API-branch-commands-check-the-handoff SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
     let merged = support::branch::Merged::new("branch-drop", support::branch::RELEASE);
@@ -5299,7 +5308,7 @@ fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
 }
 
 /// `--repo` names the repository; the script's `--root` and any other argument exit 2.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_drop_takes_repo_and_refuses_root() {
     let merged = support::branch::Merged::new("branch-root", support::branch::RELEASE);
@@ -5324,7 +5333,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10
+/// Verifies: API-branch-commands-check-the-handoff G-10
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -5354,7 +5363,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-remap-and-lanes §8
+/// Verifies: API-branch-commands-check-the-handoff G-10 API-command-line-remap-and-lanes §8
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5731,7 +5740,7 @@ fn branch_drop_names_a_transport_key_with_a_space_in_full() {
 }
 
 /// A submodule checked out is refused before any step: a status would ask its own git.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_drop_refuses_a_submodule_checked_out() {
     let merged = support::branch::Merged::new("branch-submodule", support::branch::RELEASE);
@@ -5782,7 +5791,7 @@ fn branch_drop_fetches_from_the_first_of_two_urls() {
 
 /// A filter driver that only smudges runs as the switch writes a file, so `nuc branch drop`
 /// refuses it as it refuses one that cleans.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_drop_refuses_a_filter_that_only_smudges() {
     let merged = support::branch::Merged::new("branch-smudge", support::branch::RELEASE);
@@ -5836,7 +5845,7 @@ fn a_filter_that_only_smudges_is_quieted_for_a_step_and_left_to_a_status_and_a_h
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
 /// branch that contains `origin/main` already has `nuc branch ready` write nothing, so a tracked
 /// path under such a driver passes, as it passes the script.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
     let checkout = Fixture::project(
@@ -6033,7 +6042,7 @@ fn remote_branch(origin: &str, branch: &str) -> Option<String> {
 
 /// `nuc branch claim` creates the ticket's branch at `main` and prints it; with a remote, it pushes
 /// a commit of its own on top of the remote's `main` first, which the local branch then points at.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim");
@@ -6076,7 +6085,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
 /// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10 API-command-line-remap-and-lanes §8
+/// Verifies: API-branch-commands-check-the-handoff G-10 API-command-line-remap-and-lanes §8
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -6190,7 +6199,7 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10
+/// Verifies: API-branch-commands-check-the-handoff G-10
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -6290,7 +6299,7 @@ fn branch_claim_passes_a_signer_nothing_asks_for() {
 
 /// The script reads an empty remote as none, and no argument past the remote; so does `nuc branch
 /// claim`.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_claim_reads_its_arguments_as_the_script_does() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-arguments");
@@ -6471,7 +6480,7 @@ fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
 }
 
 /// The claim pushes the ticket's branch and nothing else: no tag `push.followTags` would add.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_claim_pushes_the_branch_alone() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-follow-tags");
@@ -6511,7 +6520,7 @@ fn branch_claim_fetches_no_bundle() {
 
 /// The claim script takes a URL in place of a remote's name, and so does `nuc branch claim`: it
 /// fetches the remote's `main` from it and pushes the claim there.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_claim_claims_on_a_remote_named_by_its_url() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-url");
@@ -6671,7 +6680,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-either-driver
+/// Verifies: API-branch-commands-check-the-handoff SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -6778,7 +6787,7 @@ fn branch_ready_refuses_another_merge_driver() {
 }
 
 /// A rebase that conflicts stops as the script's does: exit 1, the rebase in progress.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
     let diverged =
@@ -6805,7 +6814,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10
+/// Verifies: API-branch-commands-check-the-handoff G-10
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -6836,7 +6845,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the floor are each refused before the rebase.
-/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-either-driver
+/// Verifies: API-branch-commands-check-the-handoff SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -6889,7 +6898,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-branch-commands-keep-remote-hooks G-10
+/// Verifies: API-branch-commands-check-the-handoff G-10
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
@@ -7212,7 +7221,7 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
 /// only `origin/main` brings, also where its driver only smudges, and one a commit of the branch
 /// adds and a later one deletes.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     for case in ["brought", "smudged", "between"] {
@@ -7271,7 +7280,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
 
 /// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
 /// it starts, rather than stopping in its middle.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 /// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_without_a_committer() {
@@ -7301,7 +7310,7 @@ fn branch_ready_refuses_without_a_committer() {
 /// The last line names the host's step that marks the pull request ready, as the readiness script
 /// words it, on v0.16.0 and on a tree that says `unreleased`. Each line is the one the template's
 /// `scripts/ready-for-main.sh` of the last runner prints on the same fixture.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_names_the_host_s_step() {
     for release in ["v0.16.0", "unreleased"] {
@@ -7343,7 +7352,7 @@ fn hand_off(checkout: &Fixture) {
 /// On a tree that says `unreleased`, a branch whose head is no hand-off commit is
 /// refused and stays where it was; with the hand-off, the rebase keeps it at the head even where
 /// the clone sets `rebase.backend=apply`, whose rebase stops at an empty commit.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend() {
     let readme = "# Fixture\n\n- **Template release:** unreleased\n";
@@ -7369,6 +7378,449 @@ fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend()
     assert_eq!(subject, b"docs(handoff): the work\n");
     let origin = checkout.git(&["rev-parse", "origin/main"]).stdout;
     assert_eq!(checkout.git(&["rev-parse", "HEAD~2"]).stdout, origin);
+}
+
+/// The template's ADR on the hand-off's five sections, with the status given, committed at the
+/// branch's head before its hand-off.
+fn commit_sections_adr(checkout: &Fixture, status: &str) {
+    checkout
+        .write(
+            nuc::branch::ready::SECTIONS_ADR,
+            &format!(
+                "# A hand-off has five sections\n\n- **Status:** {status}\n- **Date:** 2026-12-27\n\n## Context\n"
+            ),
+        )
+        .commit("the ADR on the sections");
+}
+
+/// A hand-off commit at the head whose body holds the headings given, its Measures line under
+/// the first.
+fn hand_off_with(checkout: &Fixture, headings: &[&str]) {
+    let rev = |rev: &str| {
+        support::stdout(&checkout.git(&["rev-parse", rev]))
+            .trim()
+            .to_owned()
+    };
+    let mut message = "docs(handoff): the work\n\n".to_owned();
+    for heading in headings {
+        message.push_str(&format!("{heading}\n\nText.\n\n"));
+    }
+    message.push_str("- Measures: checks 12 s | review rounds 2 | repeats 1 | tokens -\n\n");
+    message.push_str(&format!(
+        "Reviewed-tree: {}\nReviewed-base: {}",
+        rev("HEAD^{tree}"),
+        rev("HEAD~1")
+    ));
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+}
+
+/// On a tree whose head holds the template's ADR on the five sections accepted, `nuc branch
+/// ready` passes a hand-off with the five in their order and a sixth after Review, and refuses one
+/// without a section, with two swapped, or with Review twice: exit 2, nothing on the standard
+/// output, a line that opens with `nuc:`, names the heading, and ends in the key, `HEAD` unmoved.
+/// Verifies: API-ready-checks-handoff-sections API-branch-commands-check-the-handoff
+#[test]
+fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
+    let five = [
+        "## Summary",
+        "## Related",
+        "## Tests",
+        "## Doubts",
+        "## Review",
+    ];
+    let cases: [(&str, &[&str], Option<&str>); 5] = [
+        ("five", &five, None),
+        (
+            "sixth",
+            &[
+                "## Summary",
+                "## Related",
+                "## Tests",
+                "## Doubts",
+                "## Review",
+                "## Proof",
+            ],
+            None,
+        ),
+        (
+            "missing",
+            &["## Summary", "## Related", "## Tests", "## Review"],
+            Some("## Doubts"),
+        ),
+        (
+            "swapped",
+            &[
+                "## Summary",
+                "## Related",
+                "## Doubts",
+                "## Tests",
+                "## Review",
+            ],
+            Some("## Tests"),
+        ),
+        (
+            "twice",
+            &[
+                "## Summary",
+                "## Related",
+                "## Tests",
+                "## Doubts",
+                "## Review",
+                "## Review",
+            ],
+            Some("## Review"),
+        ),
+    ];
+    for (case, headings, named) in cases {
+        let diverged = support::branch::Diverged::new(
+            &format!("branch-ready-sections-{case}"),
+            support::branch::RELEASE,
+            false,
+        );
+        let checkout = &diverged.checkout;
+        commit_sections_adr(checkout, "🟢 accepted");
+        hand_off_with(checkout, headings);
+        let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = checkout.nuc(&["branch", "ready"]);
+        let Some(named) = named else {
+            assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+            continue;
+        };
+        assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{case}");
+        let err = stderr(&output);
+        assert!(err.starts_with("nuc:"), "{case}: {err}");
+        assert!(err.contains(named), "{case}: {err}");
+        assert!(
+            err.trim_end().ends_with("[branch/ready:sections]"),
+            "{case}: {err}"
+        );
+        assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head, "{case}");
+        assert_eq!(diverged.head().as_deref(), Some("feat/work"), "{case}");
+    }
+}
+
+/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, `nuc
+/// branch ready` decides a hand-off without them as before.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn branch_ready_passes_a_hand_off_without_sections_where_the_adr_is_not_accepted() {
+    for (case, status) in [
+        ("absent", None),
+        ("proposed", Some("🟡 proposed")),
+        ("superseded", Some("⚪ superseded by [NUC-x](NUC-x.md)")),
+    ] {
+        let diverged = support::branch::Diverged::new(
+            &format!("branch-ready-sections-off-{case}"),
+            support::branch::RELEASE,
+            false,
+        );
+        if let Some(status) = status {
+            commit_sections_adr(&diverged.checkout, status);
+        }
+        hand_off(&diverged.checkout);
+        let output = diverged.checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+}
+
+/// `nuc explain branch/ready` gives a reason that names the refusal of the sections, while
+/// `nuc.toml` knows no such rule.
+/// Verifies: API-ready-checks-handoff-sections G-6
+#[test]
+fn branch_ready_is_explained_with_its_sections() {
+    let fixture = Fixture::new("contract-explain-branch-ready");
+    let output = fixture.nuc(&["explain", "branch/ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(out.starts_with("branch/ready: "), "{out}");
+    assert!(out.contains("sections"), "{out}");
+}
+
+/// The `nuc.toml` of the fixtures of the lane: no rule, and `[lanes]` with routine and risky
+/// paths.
+fn laned_toml() -> String {
+    format!(
+        "minimum = \"{}\"\nrules = []\n\n[lanes] # the paths of the lanes\nroutine = [\n  \
+         \"docs/\",\n]\nrisky = [\".github/\", \"src/core/**\"]\n",
+        nuc::config::LANES_SINCE
+    )
+}
+
+/// A checkout on `feat/work` and its bare remote: `main` holds the `nuc.toml` of the lane, the
+/// README of the release, `.github/ci.yml`, `docs/a.md`, `src/x.rs`, and the template's ADR of
+/// the lanes with the status given, none for none, pushed to `origin`. The branch's work is made by
+/// `work` and committed, then its hand-off with the trailers `Lane:` given.
+fn laned(
+    name: &str,
+    status: Option<&str>,
+    work: impl FnOnce(&Fixture),
+    lanes: &[&str],
+) -> (Fixture, Fixture) {
+    let checkout = Fixture::new(name);
+    checkout
+        .write("nuc.toml", &laned_toml())
+        .write("README.md", support::branch::RELEASE)
+        .write(".github/ci.yml", "ci\n")
+        .write("docs/a.md", "a\n")
+        .write("src/x.rs", "x\n");
+    if let Some(status) = status {
+        checkout.write(
+            nuc::branch::ready::LANES_ADR,
+            &format!(
+                "# Changes take three lanes\n\n- **Status:** {status}\n- **Date:** 2026-12-27\n\n\
+                 ## Context\n"
+            ),
+        );
+    }
+    checkout.commit("main");
+    let remote = Fixture::new(&format!("{name}-remote"));
+    let origin = remote.root().join("origin.git");
+    let origin_path = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin_path],
+    );
+    checkout.git(&["remote", "add", "origin", origin_path]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    work(&checkout);
+    checkout.git(&["add", "-A"]);
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", "the work"]);
+    let rev = |rev: &str| {
+        support::stdout(&checkout.git(&["rev-parse", rev]))
+            .trim()
+            .to_owned()
+    };
+    let mut message = format!(
+        "docs(handoff): the work\n\n## Proof\n\n- Measures: checks 12 s | review rounds 2 | \
+         repeats 1 | tokens -\n\nReviewed-tree: {}\nReviewed-base: {}",
+        rev("HEAD^{tree}"),
+        rev("HEAD~1")
+    );
+    for lane in lanes {
+        message.push_str(&format!("\nLane: {lane}"));
+    }
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+    (checkout, remote)
+}
+
+/// The refusal of the lane: exit 2, nothing on the standard output, a line that opens with
+/// `nuc:`, names each word given, and ends in the key, `HEAD` unmoved.
+fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
+    let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
+    let output = checkout.nuc(&["branch", "ready"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{case}: {err}");
+    assert_eq!(stdout(&output), "", "{case}");
+    assert!(err.starts_with("nuc:"), "{case}: {err}");
+    for word in words {
+        assert!(err.contains(word), "{case}: {err}");
+    }
+    assert!(
+        err.trim_end().ends_with("[branch/ready:lane]"),
+        "{case}: {err}"
+    );
+    assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head, "{case}");
+}
+
+/// On a tree whose head holds the template's ADR of the lanes accepted, a change of a risky path
+/// passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
+/// risky path and its deletion with routine, a rename from a normal path into a routine one with
+/// routine, and a path outside the routine ones with routine.
+/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+#[test]
+fn branch_ready_refuses_a_lane_below_its_paths() {
+    let accepted = Some("🟢 accepted");
+    let (checkout, _remote) = laned(
+        "branch-ready-lane-risky",
+        accepted,
+        |c| {
+            c.write(".github/ci.yml", "changed\n");
+        },
+        &["risky"],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    type Work = fn(&Fixture);
+    let cases: [(&str, Work, &str, &[&str]); 6] = [
+        (
+            "routine",
+            |c| {
+                c.write(".github/ci.yml", "changed\n");
+            },
+            "routine",
+            &["routine", "risky", ".github/ci.yml"],
+        ),
+        (
+            "normal",
+            |c| {
+                c.write("src/core/y.rs", "y\n");
+            },
+            "normal",
+            &["normal", "risky", "src/core/y.rs"],
+        ),
+        (
+            "rename",
+            |c| {
+                c.git(&["mv", ".github/ci.yml", "docs/ci.yml"]);
+            },
+            "routine",
+            &["risky", ".github/ci.yml"],
+        ),
+        (
+            "rename-out",
+            |c| {
+                c.git(&["mv", "src/x.rs", "docs/x.rs"]);
+            },
+            "routine",
+            &["routine", "normal", "src/x.rs"],
+        ),
+        (
+            "deletion",
+            |c| {
+                c.git(&["rm", "-q", ".github/ci.yml"]);
+            },
+            "routine",
+            &["risky", ".github/ci.yml"],
+        ),
+        (
+            "outside",
+            |c| {
+                c.write("docs/b.md", "b\n").write("src/x.rs", "changed\n");
+            },
+            "routine",
+            &["routine", "normal", "src/x.rs"],
+        ),
+    ];
+    for (case, work, lane, words) in cases {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-{case}"),
+            accepted,
+            work,
+            &[lane],
+        );
+        assert_lane_refused(&checkout, case, words);
+    }
+}
+
+/// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
+/// refused where the ADR of the lanes is accepted, and passes where the head holds it proposed
+/// or not at all.
+/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+#[test]
+fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
+    let docs = |c: &Fixture| {
+        c.write("docs/b.md", "b\n");
+    };
+    let cases: [(&str, &[&str], &str); 3] = [
+        ("none", &[], "Lane:"),
+        ("two", &["routine", "normal"], "2 Lane: trailers"),
+        ("fast", &["fast"], "Lane: fast"),
+    ];
+    for (case, lanes, words) in cases {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-trailer-{case}"),
+            Some("🟢 accepted"),
+            docs,
+            lanes,
+        );
+        assert_lane_refused(&checkout, case, &[words]);
+    }
+    for (case, status) in [("absent", None), ("proposed", Some("🟡 proposed"))] {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-off-{case}"),
+            status,
+            |c| {
+                c.write(".github/ci.yml", "changed\n");
+            },
+            &[],
+        );
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+}
+
+/// Routine paths alone pass with routine, and so does a change of the README that adds and
+/// removes only its line `- **Template release:** `; another line of the README with routine is
+/// refused.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn branch_ready_passes_routine_paths_and_the_release_line_with_routine() {
+    let release = support::branch::RELEASE.replace("v0.16.0", "v0.17.0");
+    let passes: [(&str, &[(&str, &str)]); 2] = [
+        ("docs", &[("docs/a.md", "changed\n"), ("docs/b.md", "b\n")]),
+        ("release", &[("README.md", &release)]),
+    ];
+    for (case, files) in passes {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-pass-{case}"),
+            Some("🟢 accepted"),
+            |c| {
+                for (path, text) in files {
+                    c.write(path, text);
+                }
+            },
+            &["routine"],
+        );
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+    let (checkout, _remote) = laned(
+        "branch-ready-lane-readme",
+        Some("🟢 accepted"),
+        |c| {
+            c.write(
+                "README.md",
+                &format!("{}\nMore.\n", support::branch::RELEASE),
+            );
+        },
+        &["routine"],
+    );
+    assert_lane_refused(&checkout, "readme", &["normal", "README.md"]);
+}
+
+/// `nuc explain branch/ready` names the refusal of the lane.
+/// Verifies: API-ready-checks-the-lane G-6
+#[test]
+fn branch_ready_is_explained_with_its_lane() {
+    let fixture = Fixture::new("contract-explain-branch-ready-lane");
+    let output = fixture.nuc(&["explain", "branch/ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(out.contains("Lane:") && out.contains("lane"), "{out}");
+}
+
+/// A `nuc.toml` with `[lanes]` reads for `nuc check`; a malformed one is refused as unreadable,
+/// naming the table and the key, and exits 2.
+/// Verifies: API-command-line-remap-and-lanes API-toml-refusals-keyed
+#[test]
+fn check_reads_lanes_and_refuses_a_malformed_one() {
+    let fixture = Fixture::project("check-lanes", &laned_toml(), support::branch::RELEASE);
+    let output = fixture.nuc(&["check"]);
+    assert_ne!(code(&output), Some(2), "{}", stderr(&output));
+    let minimum = nuc::config::LANES_SINCE;
+    for (tail, words) in [
+        ("[lanes]\nfast = []\n", &["[lanes]", "'fast'"][..]),
+        ("[lanes]\nrisky = []\nrisky = []\n", &["[lanes]", "'risky'"]),
+        ("[lanes]\nroutine = \"docs/\"\n", &["'routine' of [lanes]"]),
+        ("[lanes]\n[lanes]\n", &["a second [lanes]"]),
+    ] {
+        fixture.write(
+            "nuc.toml",
+            &format!("minimum = \"{minimum}\"\nrules = []\n{tail}"),
+        );
+        let output = fixture.nuc(&["check"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{tail:?}: {err}");
+        for word in words {
+            assert!(err.contains(word), "{tail:?}: {err}");
+        }
+        assert!(
+            err.trim_end().ends_with("[config/toml:unreadable]"),
+            "{tail:?}: {err}"
+        );
+    }
 }
 
 /// A hand-off commit that changes a path is no hand-off, as the script's
@@ -7418,7 +7870,7 @@ fn branch_ready_from_v0_14_4_refuses_a_hand_off_with_a_diff_and_runs_no_diff_dri
 /// A branch whose head is the empty hand-off commit keeps it at its head through the
 /// rebase onto a moved `origin/main`, as the readiness script's `git rebase` keeps a commit that
 /// starts empty: its message and its trailers stay, and it changes no path.
-/// Verifies: API-branch-commands-keep-remote-hooks
+/// Verifies: API-branch-commands-check-the-handoff
 #[test]
 fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
     let diverged = support::branch::Diverged::new("branch-ready-hand-off", RELEASE_LINE, false);

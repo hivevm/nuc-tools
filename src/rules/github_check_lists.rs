@@ -625,6 +625,7 @@ mod tests {
                         rules: Vec::new(),
                         not_gates,
                         checks: self.declared.clone(),
+                        lanes: crate::config::Lanes::default(),
                     }),
                 ..Inputs::default()
             };

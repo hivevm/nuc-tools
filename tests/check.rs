@@ -3694,6 +3694,56 @@ fn the_hooks_their_blob_list_and_nuc_toml_pass() {
     assert_eq!(code(&output), Some(1), "{}", stdout(&output));
 }
 
+/// A tree whose `.githooks/` holds the four other hooks and no shim of the index's driver pins
+/// the four alone, and its Dev Container names the command of `nuc` as the driver.
+/// Verifies: API-index-driver-is-nuc
+#[test]
+fn a_tree_without_the_shim_pins_four_hooks_and_names_nuc_as_the_driver() {
+    let fixture = pinned_hooks("hooks-four", "0.2.2");
+    std::fs::remove_file(fixture.root().join(".githooks/merge-adr-index")).expect("removed");
+    edit(&fixture, ".githooks/nuc.blobs", |t| {
+        t.lines()
+            .filter(|l| !l.ends_with(" merge-adr-index"))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    });
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.2.2\"\nrules = [\"hooks/pin\", \"devcontainer/git-settings\"]\n",
+    );
+    let post = |driver: &str| {
+        format!(
+            "{{\n  \"postStartCommand\": \"git config core.hooksPath .githooks && git config \
+             merge.ff false && git config pull.ff only && git config merge.adr-index.driver \
+             '{driver} %O %A %B %S %X %Y'\"\n}}\n"
+        )
+    };
+    fixture.write(
+        ".devcontainer/devcontainer.json",
+        &post("nuc hook merge-adr-index"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    assert!(
+        stderr(&output).contains("nuc check passed (2 rules)"),
+        "{}",
+        stderr(&output)
+    );
+    fixture.write(
+        ".devcontainer/devcontainer.json",
+        &post(".githooks/merge-adr-index"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".devcontainer/devcontainer.json: devcontainer/git-settings: postStartCommand does not \
+         run 'git config merge.adr-index.driver 'nuc hook merge-adr-index %O %A %B %S %X %Y'' \
+         — the git hooks and the merge settings they rely on are enabled on every start \
+         (NUC-container-hides-host-daemon §6) [devcontainer/git-settings:absent]\n"
+    );
+}
+
 /// A change a case makes to the fixture.
 type Change<'a> = &'a dyn Fn(&Fixture);
 

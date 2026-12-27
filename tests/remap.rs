@@ -1,6 +1,6 @@
 //! `nuc remap` on fixture repositories: each case of `test-remap.sh` of template release v0.17.0,
 //! run against the command in its own repository with its map, and the cases of the ADR besides.
-//! Verifies: API-remap-keeps-the-script-contract
+//! Verifies: API-remap-names-its-differences
 //!
 //! The identifiers in the fixtures are assembled at run time, as the self-test assembles them: a
 //! literal one would be a reference that the rules docs/adr-refs and traceability/citations hold
@@ -113,7 +113,7 @@ fn has_line(text: &str, line: &str) -> bool {
 
 /// An ADR moved to a new identifier: a citation, a clause, a link and its file, and a marker; then
 /// a second run of the same map changes nothing, and `--check` finds nothing to move.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing() {
     let d = repo("move");
@@ -192,7 +192,7 @@ fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing(
 
 /// `--check` lists what the map would move, changes nothing, and exits 1, before or after the
 /// map; a second map is refused; a reference it would leave is listed beside a move.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn check_lists_the_moves_changes_nothing_and_exits_one() {
     let d = repo("check");
@@ -252,7 +252,7 @@ fn check_lists_the_moves_changes_nothing_and_exits_one() {
 
 /// A clause moved to another ADR: the citation and the file of its link move together, and the
 /// other clauses of the old ADR stay.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
     let d = repo("clause");
@@ -291,7 +291,7 @@ fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
 
 /// A split: references are left for the hand and listed, but a marker that already names one of
 /// the successors drops the old identifier.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
     let d = repo("split");
@@ -339,7 +339,7 @@ fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
 
 /// A marker that already names the successor of a move drops the old identifier too, and the old
 /// one dropped first takes the separator after it.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_marker_that_already_names_the_successor_keeps_it_once() {
     let d = repo("marker");
@@ -380,7 +380,7 @@ fn a_marker_that_already_names_the_successor_keeps_it_once() {
 /// A chain or a cycle among ADR identifiers is refused, with and without `--check`, and so is an
 /// option the command does not read, such as the `--record` the script once had; a refused map
 /// changes nothing.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
     let d = repo("chain");
@@ -463,7 +463,7 @@ fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
 /// apart. A refusal prints nothing on stdout and only `remap: ` lines on stderr, and changes
 /// nothing. A move prints `file:line: OLD -> NEW` on stdout, and a reference left follows the line
 /// `remap: references left to rewrite by hand:` on stderr, though the exit says only the move.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
     let d = repo("apart");
@@ -533,7 +533,7 @@ fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
 
 /// A swap of two criteria: in Markdown, on a marker line, and in an ADR; never in the
 /// specification and never on another line of a file that is not Markdown.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
     let d = repo("criteria");
@@ -575,7 +575,7 @@ fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
 
 /// An ADR with no successor: its references stay and are listed, a link's among them, and the
 /// rest still moves.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
     let d = repo("noheir");
@@ -614,7 +614,7 @@ fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
 }
 
 /// A file git ignores is left alone.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn an_ignored_file_is_left_alone() {
     let d = repo("ignored");
@@ -632,7 +632,7 @@ fn an_ignored_file_is_left_alone() {
 
 /// A hook the hooks' blob list pins is another repository's file and is left alone; a hook it
 /// does not pin moves like any other file.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
     let d = repo("pinned");
@@ -665,7 +665,7 @@ fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
 
 /// A release's map, applied from where the tree ships it: a whole ADR moves, a split is left for
 /// the hand, and the map file itself, which names both, stays as it was.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
     let d = repo("shipped");
@@ -709,7 +709,7 @@ fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
 
 /// A file the map does not change keeps its bytes, a binary one and one without a final newline
 /// among them, and a file it changes keeps a missing final newline.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn files_keep_their_bytes_and_a_missing_final_newline() {
     let d = repo("bytes");
@@ -747,7 +747,7 @@ fn files_keep_their_bytes_and_a_missing_final_newline() {
 }
 
 /// An invalid map changes nothing, each kind of bad line refused with exit 1.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn an_invalid_map_exits_one_and_changes_nothing() {
     let d = repo("invalid");
@@ -816,7 +816,7 @@ fn an_invalid_map_exits_one_and_changes_nothing() {
 }
 
 /// Outside a repository the command refuses, with exit 1 and its line.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn outside_a_repository_the_command_refuses() {
     let d = repo("bare");
@@ -840,7 +840,7 @@ fn outside_a_repository_the_command_refuses() {
 
 /// Under `docs/adr/` no ADR identifier or clause moves, but a criterion does; in
 /// `docs/SPECIFICATION.md` no criterion moves, but an identifier does.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
     let d = repo("record");
@@ -880,7 +880,7 @@ fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
 
 /// A symbolic link, a file with a NUL byte, and the map file in the tree stay as they were; the
 /// file a link names outside the repository is not written through it.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
     let d = repo("skipped");
@@ -921,7 +921,7 @@ fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
 
 /// An empty map is refused with exit 1 and its `remap: ` line, and an invalid one prints one
 /// `remap: ` line per bad line.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
     let d = repo("lines");
@@ -953,7 +953,7 @@ fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
 
 /// A tree whose `nuc.toml` cannot be read is remapped as any other: the command reads none; and
 /// `--repo` names the repository while the map's path is read from the working directory.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
     let d = repo("toml");
@@ -980,7 +980,7 @@ fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
 }
 
 /// `--check` names an old identifier it would drop beside its successor.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn check_names_an_identifier_it_would_drop() {
     let d = repo("dropped");
@@ -1006,7 +1006,7 @@ fn check_names_an_identifier_it_would_drop() {
 }
 
 /// `nuc gate` does not run `nuc remap`: no line of the list it prints names it.
-/// Verifies: API-remap-keeps-the-script-contract
+/// Verifies: API-remap-names-its-differences
 #[test]
 fn gate_does_not_run_remap() {
     let fixture = gate_fixture("remap-gate", "");
@@ -1014,4 +1014,200 @@ fn gate_does_not_run_remap() {
     let out = both(&output);
     assert_eq!(code(&output), Some(0), "{out}");
     assert!(!out.contains("remap"), "{out}");
+}
+
+/// A refusal of the map prints the bytes of its line as the script prints them, a byte no
+/// character encodes among them.
+/// Verifies: API-remap-names-its-differences
+#[test]
+fn a_bad_line_of_the_map_is_printed_as_its_bytes() {
+    let d = repo("raw");
+    let maps = Outside::new(&d);
+    let map = maps.path("map-raw");
+    let mut line = format!("{} caf", id("one")).into_bytes();
+    line.extend_from_slice(b"\xe9\n");
+    fs::write(&map, &line).expect("the map is written");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1));
+    assert_eq!(
+        output.stderr,
+        b"remap: map line 1: 'caf\xe9' is no identifier and no '-'\n".to_vec()
+    );
+}
+
+/// Whether the file at `path`, its mode just taken away, still opens: under root it does, and a
+/// case that needs a file it cannot open has nothing to assert.
+#[cfg(unix)]
+fn opens_all_the_same(path: &Path, write: bool) -> bool {
+    fs::OpenOptions::new()
+        .read(!write)
+        .write(write)
+        .open(path)
+        .is_ok()
+}
+
+/// Sets the mode of the file at `path`.
+#[cfg(unix)]
+fn mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("the mode is set");
+}
+
+/// A file it cannot write refuses with exit 1 and its line; the file written before it stays
+/// written, and nothing stands on stdout, as for every refusal.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
+    let d = repo("unwritable");
+    let maps = Outside::new(&d);
+    d.write("a.md", &format!("{}\n", id("one")))
+        .write("z.md", &format!("{}\n", id("one")));
+    let locked = d.root().join("z.md");
+    mode(&locked, 0o444);
+    if opens_all_the_same(&locked, true) {
+        return;
+    }
+    let map = maps.map(
+        "map-unwritable",
+        &[&format!("{} {}", id("one"), id("four"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    mode(&locked, 0o644);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output), "", "a refusal prints nothing on stdout");
+    assert!(
+        stderr(&output).starts_with("remap: ") && stderr(&output).contains("z.md: unwritable — "),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        read(&d, "a.md"),
+        format!("{}\n", id("four")),
+        "written before"
+    );
+    assert_eq!(read(&d, "z.md"), format!("{}\n", id("one")));
+}
+
+/// A listed file, a blob list of the hooks, or a map it cannot read refuses with exit 1 and the
+/// line that names it, before any file is written; the script skips the first two and reads the
+/// map as empty.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
+    let d = repo("unreadable");
+    let maps = Outside::new(&d);
+    d.write("a.md", "a\n")
+        .write("b.md", &format!("{}\n", id("one")))
+        .write(".githooks/nuc.blobs", "");
+    let map = maps.map(
+        "map-unreadable",
+        &[&format!("{} {}", id("one"), id("four"))],
+    );
+    for (path, name) in [
+        (d.root().join("a.md"), "a.md"),
+        (d.root().join(".githooks/nuc.blobs"), "nuc.blobs"),
+        (PathBuf::from(&map), "map-unreadable"),
+    ] {
+        mode(&path, 0o000);
+        if opens_all_the_same(&path, false) {
+            mode(&path, 0o644);
+            return;
+        }
+        let output = d.nuc(&["remap", &map]);
+        mode(&path, 0o644);
+        assert_eq!(code(&output), Some(1), "{name}: {}", both(&output));
+        assert_eq!(stdout(&output), "", "{name}");
+        let err = stderr(&output);
+        assert!(
+            err.starts_with("remap: ")
+                && err.contains(&format!("{name}: unreadable — "))
+                && !err.contains("the map is empty"),
+            "{name}: {err}"
+        );
+        assert_eq!(read(&d, "b.md"), format!("{}\n", id("one")), "{name}");
+    }
+}
+
+/// A listed path below a directory that is now a symbolic link out of the repository refuses with
+/// exit 1, and the file it leads to stays; the script rewrites that file.
+/// Verifies: API-remap-names-its-differences
+#[cfg(unix)]
+#[test]
+fn a_path_out_through_a_linked_directory_refuses() {
+    let d = repo("linked-dir");
+    let maps = Outside::new(&d);
+    d.write("d/f.md", &format!("{}\n", id("one")));
+    d.git(&["add", "d/f.md"]);
+    fs::remove_dir_all(d.root().join("d")).expect("the directory goes");
+    let ext = maps.0.join("ext");
+    fs::create_dir_all(&ext).expect("the directory is made");
+    fs::write(ext.join("f.md"), format!("{}\n", id("one"))).expect("written");
+    std::os::unix::fs::symlink(&ext, d.root().join("d")).expect("the link is made");
+    let map = maps.map("map-linked", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("resolves outside the repository — not decided"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        fs::read_to_string(ext.join("f.md")).expect("reads"),
+        format!("{}\n", id("one")),
+        "the file outside stays"
+    );
+}
+
+/// A file whose first NUL byte stands past grep's first buffer is skipped all the same, as every
+/// file with a NUL byte is. The NUL stands past 128 KiB, beyond the first buffer of the greps in
+/// use, so the script's `grep -Iq .` reads the file as text where a grep is at hand.
+/// Verifies: API-remap-names-its-differences
+#[test]
+fn a_nul_byte_past_the_first_buffer_skips_the_file() {
+    let d = repo("late-nul");
+    let maps = Outside::new(&d);
+    let mut late = format!("{}\n", id("one")).into_bytes();
+    late.extend(std::iter::repeat_n(b'x', 256 * 1024));
+    late.push(0);
+    fs::write(d.root().join("late.txt"), &late).expect("written");
+    if let Ok(grep) = std::process::Command::new("grep")
+        .args(["-Iq", "."])
+        .arg(d.root().join("late.txt"))
+        .output()
+    {
+        assert_eq!(
+            grep.status.code(),
+            Some(0),
+            "the script's grep reads the file as text"
+        );
+    }
+    d.write("README.md", &format!("{}\n", id("one")));
+    let map = maps.map("map-late", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\n");
+    assert_eq!(bytes(&d, "late.txt"), late, "the file stays");
+}
+
+/// The files changed are printed in the order of their bytes, as `LC_ALL=C` sorts them, whatever
+/// the locale.
+/// Verifies: API-remap-names-its-differences
+#[test]
+fn the_output_is_in_the_order_of_bytes() {
+    let d = repo("order");
+    let maps = Outside::new(&d);
+    // No two names differ by case alone, since the file systems of Windows and macOS fold it.
+    for name in ["zed.md", "a_b.md", "_x.md", "Yak.md", "a-b.md", "README.md"] {
+        d.write(name, &format!("{}\n", id("one")));
+    }
+    let map = maps.map("map-order", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc_with(&[("LC_ALL", "en_US.UTF-8")], &["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(
+        stdout(&output),
+        "README.md\nYak.md\n_x.md\na-b.md\na_b.md\nzed.md\n"
+    );
 }
