@@ -193,7 +193,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`: without it the
     /// rule reports it `absent`, and each finding of a list names it.
-    /// Verifies: API-rules-read-list-without-scripts
+    /// Verifies: API-rules-read-the-carried-list
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
         let tree = budget(None, &[("AGENTS.md", "a")]);
@@ -267,7 +267,7 @@ mod tests {
     /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
     /// setup removes it, as its bash reads it: its own skill without a line is missing, with the
     /// list at docs/budget.txt too, since the rule reads no release. A pin.
-    /// Verifies: API-rules-read-list-without-scripts
+    /// Verifies: API-rules-read-the-carried-list
     #[test]
     fn a_project_in_its_setup_is_read_as_the_template() {
         let tree = budget(

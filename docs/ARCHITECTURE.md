@@ -78,12 +78,12 @@ golden path and the test pattern an agent copies from are named here.
   `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
   each release from v0.16.0, the earliest `nuc` decides, alike
-  (API-releases-from-v0-15-0); `github/check-lists` alone reads the release, for the list `nuc`
+  (API-releases-from-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
   read what takes the scripts' place there, and `budget/size` counts only the base where
   `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
-  ([API-rules-read-list-without-scripts](adr/API-rules-read-list-without-scripts.md)). `nuc gate`
+  ([API-rules-read-the-carried-list](adr/API-rules-read-the-carried-list.md)). `nuc gate`
   takes its list by the same reading, and so do the sensors rule-load and review-binding and `nuc
   upgrade`. A later release at which a check changes would be a constant beside `rules::RELEASES`,
   named for what changed there; the rule would read the release the tree carries and check as that
@@ -98,7 +98,7 @@ golden path and the test pattern an agent copies from are named here.
   README, or one that cannot be read. `placement::refused` is the floor every command asks first,
   with the key of its own: a README before the earliest, and a tree with `scripts/check-all.sh`,
   which it tests for existence alone, are refused with the reason `placement::FLOOR`, naming `nuc`
-  0.15.0, which takes the tree up to v0.16.0 (API-releases-from-v0-15-0 §1). `placement::checked_as`
+  0.15.0, which takes the tree up to v0.16.0 (API-releases-from-v0-16-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -196,15 +196,15 @@ golden path and the test pattern an agent copies from are named here.
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4. A hook runs
   a check only on a tree with a `nuc.toml`
-  ([API-shims-cite-adr-in-force](adr/API-shims-cite-adr-in-force.md)). Every hook reads the
+  ([API-shims-cite-one-adr](adr/API-shims-cite-one-adr.md)). Every hook reads the
   README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
-  (API-releases-from-v0-15-0). Without `nuc` a shim decides in sh,
+  (API-releases-from-v0-16-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-shims-cite-adr-in-force](adr/API-shims-cite-adr-in-force.md)). The rules of
+  ([API-shims-cite-one-adr](adr/API-shims-cite-one-adr.md)). The rules of
   `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
   refuses on every tree where it is on, and reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
@@ -306,14 +306,14 @@ golden path and the test pattern an agent copies from are named here.
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree below the floor is refused through
   `placement::refused`, with the key `sense/<name>:floor`; every sensor reports alike from the
-  floor on ([API-releases-from-v0-15-0](adr/API-releases-from-v0-15-0.md)). For rule-load,
+  floor on ([API-releases-from-v0-16-0](adr/API-releases-from-v0-16-0.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree and compares no blob. It exits 2 where the port refuses
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)): from the README
+  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -326,7 +326,7 @@ golden path and the test pattern an agent copies from are named here.
   and whether the take-up skips a release. A project whose README names a release before v0.16.0
   is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
   each naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-from-v0-15-0](adr/API-upgrade-from-v0-15-0.md)); the rule `upgrade/runner` stays
+  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)); the rule `upgrade/runner` stays
   known, since a key is stable once listed, and reports nothing. `shell::upgrade` reads the trees
   and the blobs through git, refuses before the first write, and writes the plan in `write_plan`,
   the one writer of the working tree, naming what it wrote where a write fails after the first. The
@@ -363,7 +363,8 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)): its plan and its report, its
+  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)): its plan and its
+  report, its
   unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
   `src/gate/lists.rs`, once `placement::refused` kept the tree: the list of the release the README
   names, read as the latest `nuc` carries at or before it, or for `unreleased` the newest; a tree
@@ -374,7 +375,7 @@ golden path and the test pattern an agent copies from are named here.
   read as, and which is the list of v0.15.0, the first release without `scripts/`; its unit tests
   in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit of the
   copies, kept as `tests/runners/check-all.v0-15-0`
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)). The lists are a
+  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
@@ -382,7 +383,8 @@ golden path and the test pattern an agent copies from are named here.
   fixups check to `gate::fixups`, on the commits of a pull request into `main` that
   `git::subjects` lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups`
   that no `nuc.toml` lists, and to a pass that runs no process without one
-  ([API-gate-runs-runner-lists](adr/API-gate-runs-runner-lists.md)), the table naming no release by
+  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)), the table naming no
+  release by
   a literal. The report of a run on the standard error is worded as the last runner worded it.
   `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
   as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
@@ -483,12 +485,12 @@ golden path and the test pattern an agent copies from are named here.
 
   Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
-  of them ([OPS-unrun-lines-as-declared-check](adr/OPS-unrun-lines-as-declared-check.md)). The Dev
+  of them ([OPS-unrun-lines-declared-in-toml](adr/OPS-unrun-lines-declared-in-toml.md)). The Dev
   Container and the job `checks` install the cargo-llvm-cov it runs by
   `.devcontainer/install-cargo-llvm-cov.sh`, which pins it by checksum.
   `scripts/sensor-surviving-mutants.sh` runs cargo-mutants over the same change and names each
   mutant that survives the tests
-  ([DEV-review-reads-mutants-outside-gate](adr/DEV-review-reads-mutants-outside-gate.md)).
+  ([DEV-review-reads-mutants-on-instruction](adr/DEV-review-reads-mutants-on-instruction.md)).
   It costs a run of the tests per mutant, so the `review` skill names it as a step, and no gate
   runs it. Its copies, build, and output stand under `target/mutants/`. The Dev Container alone
   installs its tool, by `.devcontainer/install-cargo-mutants.sh`.
@@ -515,7 +517,7 @@ golden path and the test pattern an agent copies from are named here.
   asserted. Of the parent's variables it passes `PATH` and `SystemRoot`, and in a build with
   `cfg(coverage)` `LLVM_PROFILE_FILE` as well, so that the `nuc` a test runs writes its profile
   where cargo-llvm-cov reads it, not into the fixture
-  ([OPS-unrun-lines-as-declared-check](adr/OPS-unrun-lines-as-declared-check.md));
+  ([OPS-unrun-lines-declared-in-toml](adr/OPS-unrun-lines-declared-in-toml.md));
   an ADR identifier, a marker, or a section reference a test writes but does not mean comes from
   `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
   that reads this repository's own tree takes its root from `tests/support/sources.rs`, which fails

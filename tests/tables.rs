@@ -13,7 +13,7 @@
 //!
 //! The trees of the record and the GitHub tables are built without the runner
 //! `scripts/check-all.sh` their headers name, which `nuc` refuses on any tree
-//! (API-releases-from-v0-15-0), and a step that removes it removes nothing; a case whose steps
+//! (API-releases-from-v0-16-0), and a step that removes it removes nothing; a case whose steps
 //! write the runner stands in the list as decided by that ADR, and must still exit 2 with the key
 //! `check/run:floor`.
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
@@ -42,7 +42,7 @@
 //! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
 //! and a `nuc.toml` that turns on `budget/list` and `budget/size`, but its list, the header's
 //! `scripts/budget.txt`, lies at `docs/budget.txt`, where a tree without the runner holds it, and
-//! the case's subjects name it there (API-rules-read-list-without-scripts). It is staged nowhere,
+//! the case's subjects name it there (API-rules-read-the-carried-list). It is staged nowhere,
 //! since the bash's tree is not under git; its passing cases stand in the list as the Dev
 //! Container table's do.
 //! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
@@ -549,7 +549,7 @@ struct Step<'a> {
 const INDEX: &str = "docs/adr/README.md";
 
 /// The runner of the template before v0.15.0, which the tables' trees hold and `nuc` refuses on
-/// any tree (API-releases-from-v0-15-0): the trees are built without it.
+/// any tree (API-releases-from-v0-16-0): the trees are built without it.
 const RUNNER: &str = "scripts/check-all.sh";
 
 /// One step of the record table, as `step` of the template's self-test; the short hash of the
@@ -1479,7 +1479,7 @@ fn budget_step(fixture: &Fixture, step: &str) {
 
 /// The list of the budget table's header, `scripts/budget.txt`, at the path the trees from
 /// v0.15.0 on hold it, which the case's tree holds it at and its subjects name in its place
-/// (API-rules-read-list-without-scripts).
+/// (API-rules-read-the-carried-list).
 const BUDGET_LIST: &str = "docs/budget.txt";
 
 /// The case of the budget table: an empty list, its steps, and `nuc check` with the two rules of
@@ -1529,7 +1529,7 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
 
 /// The case of the GitHub adapter's table: the base its header describes, its gate step `nuc gate
 /// --ci` in place of the runner's call, since no tree from v0.15.0 on has the runner
-/// (API-releases-from-v0-15-0 §1), its steps, which are steps of the record table too, and the
+/// (API-releases-from-v0-16-0 §1), its steps, which are steps of the record table too, and the
 /// stand-in README, all staged. A case that writes the runner's call itself stays decided.
 fn github_tree(fixture: &Fixture, steps: &[String]) {
     fixture
@@ -1818,7 +1818,7 @@ fn decided_refusal(status: Option<&str>, code: Option<i32>, err: &str) -> Option
 
 /// The ADR by which `nuc` refuses a tree that holds the runner, with exit 2 and the key
 /// `check/run:floor` on the standard error.
-const FLOOR: &str = "API-releases-from-v0-15-0";
+const FLOOR: &str = "API-releases-from-v0-16-0";
 
 /// The key of that refusal.
 const FLOOR_KEY: &str = "[check/run:floor]";
@@ -1842,6 +1842,9 @@ fn decided_floor(status: Option<&str>, code: Option<i32>, err: &str) -> Option<S
 /// The rules `nuc` leaves to the bash (ARCH-rules-git-gate-runs-bash).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
+/// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case
+/// decided otherwise names an ADR in force with its reason.
+/// Verifies: DEV-checks-change-here-against-copies
 #[cfg(unix)]
 #[test]
 fn every_case_agrees_or_is_listed() {

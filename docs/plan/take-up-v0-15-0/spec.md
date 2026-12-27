@@ -118,5 +118,6 @@ and moves the rest by hand.
   template script, or a path that moves. The first ticket found nine, and the maintainer accepted
   them on 2026-12-25; the commit that accepts them carries their map. OPS-crates-pass-deny-and-audit
   needs none, since the script it names is the project's own and stays.
-- The ADRs that decide what nuc does in a derived project, such as API-gate-runs-runner-lists,
+- The ADRs that decide what nuc does in a derived project, such as
+  API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
   name the runner of such a project and stay.

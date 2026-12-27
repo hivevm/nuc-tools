@@ -1,6 +1,6 @@
 //! The fixtures of `nuc upgrade`: a template repository with an annotated tag per release, and a
 //! project derived from its first release with the tags fetched into `refs/template/`, as the
-//! normalize skill fetches them (API-upgrade-from-v0-15-0).
+//! normalize skill fetches them (API-upgrade-from-v0-16-0).
 
 use super::{Fixture, stderr};
 

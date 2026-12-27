@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-from-v0-15-0
+/// Verifies: API-upgrade-from-v0-16-0
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -916,7 +916,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-from-v0-15-0
+/// Verifies: Q-8, API-upgrade-from-v0-16-0
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(
@@ -1247,7 +1247,7 @@ fn spawns(source: &str) -> Vec<String> {
 /// - `Command` stands only in a `use` or as `Command::new(`;
 /// - each start takes a name bound to what `resolve(&<name>.program)` returned, the program of a
 ///   check `nuc.toml` declares; it starts no bash, since no tree it decides has the runner whose
-///   scripts it ran (API-releases-from-v0-15-0);
+///   scripts it ran (API-releases-from-v0-16-0);
 /// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another

@@ -225,8 +225,8 @@ it, and any other value is refused.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
   last runner in their order under its labels
-  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md),
-  [API-releases-from-v0-15-0](docs/adr/API-releases-from-v0-15-0.md)). It runs each in-process: the
+  ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md),
+  [API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
   modes, and comment width checks as their rules of `nuc check`, the sensors as `nuc sense` with
   the entry's arguments, and the fixups check. An entry all of whose rules `nuc.toml` leaves off is
@@ -240,10 +240,11 @@ it, and any other value is refused.
   start fails. `--changed` selects no check: every entry and every declared check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
   list or a declared check, as a full run runs it; it takes the lock and prints the summary as a
-  full run does ([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md)).
+  full run does ([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md)).
   The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
   a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
-  ([API-gate-runs-runner-lists](docs/adr/API-gate-runs-runner-lists.md)): each sensor whose entry
+  ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
+  entry
   takes a range gets the base, the base and the head, or all three, as the last runner passed
   them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose subject
   starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at the
@@ -381,7 +382,7 @@ it, and any other value is refused.
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-from-v0-15-0](docs/adr/API-upgrade-from-v0-15-0.md)). On a branch
+  ([API-upgrade-from-v0-16-0](docs/adr/API-upgrade-from-v0-16-0.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -401,7 +402,7 @@ it, and any other value is refused.
 
 `nuc` decides the template releases v0.15.0 and v0.16.0, the newest it knows; v0.16.0 is held to
 the list of v0.15.0. It checks a tree that names a later release, or `unreleased`, as the newest
-([API-releases-from-v0-15-0](docs/adr/API-releases-from-v0-15-0.md)). That is its floor: every
+([API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). That is its floor: every
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
 reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.14.0, which takes the tree up to
@@ -449,7 +450,7 @@ of v0.15.0 runs it under `Comment line width`, skipped while it is off
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
-([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md),
+([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
@@ -460,8 +461,8 @@ concludes a conflicted merge and before a push, and `nuc gate --only "Documentat
 commit off `main` and on a merge. On a tree with a `nuc.toml`, where `nuc` carries no list for the
 release, the hook refuses red; without a `nuc.toml` it passes without a check. A hook refuses a tree
 below the floor, and a README it cannot read, with exit 2
-([API-shims-cite-adr-in-force](docs/adr/API-shims-cite-adr-in-force.md),
-[API-releases-from-v0-15-0](docs/adr/API-releases-from-v0-15-0.md)).
+([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md),
+[API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds

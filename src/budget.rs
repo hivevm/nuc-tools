@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::bash::{awk_lines, byte_words, is_space};
 
 /// The list of the counts, under the root: from template release v0.15.0, which ships no
-/// `scripts/`, it stands in `docs/` (API-rules-read-list-without-scripts §4).
+/// `scripts/`, it stands in `docs/` (API-rules-read-the-carried-list §4).
 pub const LIST: &str = "docs/budget.txt";
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is

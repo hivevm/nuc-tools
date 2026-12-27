@@ -7,7 +7,7 @@
 //! (API-toml-names-no-gate-workflows), while each script it runs is one a `run` of a `[[check]]`
 //! table names or an entry of the list ports, and any other is the finding `unrun` at `nuc.toml`
 //! (API-not-gates-scripts-held). Every tree the floor keeps is held to the list
-//! (API-releases-from-v0-15-0 §1).
+//! (API-releases-from-v0-16-0 §1).
 //!
 //! The walk of the jobs, their matrices, and their steps' scripts, and the reading of the required
 //! checks stand in `src/check_lists.rs`; the rule decides from them what its bash decided.
@@ -69,7 +69,7 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let lists = &inputs.check_lists;
     // Every tree the floor keeps is held to the list nuc carries, of the release it is read as
-    // (API-rules-read-list-without-scripts §3).
+    // (API-rules-read-the-carried-list §3).
     let carried = inputs.release.unwrap_or_else(crate::placement::newest);
     let list = crate::gate::lists::list_for(carried).map_or(EARLIEST, |list| list.release);
     let (Some(checks), Some(text)) = (&lists.checks, inputs.contributing.as_deref()) else {
@@ -188,7 +188,7 @@ struct Workflows {
 // step runs a script only where its line opens with the `run:`. Only a `nuc gate --ci` step runs
 // the list nuc carries, every workflow that `not_gates` of `nuc.toml` does not name is a gate, and
 // a `bash scripts/check-all.sh` step is a script run beside it
-// (API-rules-read-list-without-scripts §3, API-toml-names-no-gate-workflows §2).
+// (API-rules-read-the-carried-list §3, API-toml-names-no-gate-workflows §2).
 
 /// The job keys that keep a gate job from deciding.
 const JOB_KEYS: [&[u8]; 3] = [b"if", b"continue-on-error", b"needs"];
@@ -573,7 +573,7 @@ mod tests {
     /// A job that runs a script beside the list, the runner's step among them, a job that does
     /// not run the list, and a matrix job named by its bare name, in the words of the bash of
     /// v0.15.0; a `checks.yml` without jobs stops the rule before the required checks.
-    /// Verifies: API-releases-from-v0-15-0 API-rules-read-list-without-scripts
+    /// Verifies: API-releases-from-v0-16-0 API-rules-read-the-carried-list
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let gate = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
@@ -605,7 +605,7 @@ mod tests {
     /// A gate step's own `if:` or `continue-on-error:` and its job's `if:`,
     /// `continue-on-error:`, or `needs:` are `optional`, its own `shell:` or `working-directory:`
     /// is `shell`, each once per key, in the words of the bash of v0.15.0.
-    /// Verifies: API-releases-from-v0-15-0
+    /// Verifies: API-releases-from-v0-16-0
     #[test]
     fn a_gate_step_or_job_that_may_be_skipped_is_optional() {
         let checks = "jobs:\n  docs:\n    needs: build\n    if: always()\n    continue-on-error: true\n    steps:\n      - uses: actions/checkout@v4\n      - if: always()\n        continue-on-error: true\n        shell: bash\n        working-directory: x\n        run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
@@ -642,7 +642,7 @@ mod tests {
 
     /// A `shell:` under `defaults:` of the job or of the workflow is no key of the step, nor a
     /// key of a step that does not run the list, and a deeper item is no step.
-    /// Verifies: API-releases-from-v0-15-0
+    /// Verifies: API-releases-from-v0-16-0
     #[test]
     fn a_shell_of_the_defaults_or_another_step_passes() {
         let mut tree = Tree::new();
@@ -655,7 +655,7 @@ mod tests {
 
     /// A run of the list whose value goes on on a deeper line is `operator`; a comment or a
     /// blank line between waits for the next line, and one no deeper than the `run:` passes.
-    /// Verifies: API-releases-from-v0-15-0
+    /// Verifies: API-releases-from-v0-16-0
     #[test]
     fn a_run_of_the_list_that_goes_on_on_a_deeper_line_fails() {
         let mut tree = Tree::new();
@@ -674,7 +674,7 @@ mod tests {
     /// A tree of `unreleased` is held to the newest list, as `nuc gate` runs it, a patch release
     /// to the list of its minor release, and a tree without `checks.yml` or the guide reports
     /// `absent`.
-    /// Verifies: API-rules-read-list-without-scripts API-releases-from-v0-15-0
+    /// Verifies: API-rules-read-the-carried-list API-releases-from-v0-16-0
     #[test]
     fn every_tree_is_held_to_the_list_nuc_carries() {
         let mut tree = Tree::new();

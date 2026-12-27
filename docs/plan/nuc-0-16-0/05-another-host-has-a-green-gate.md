@@ -20,7 +20,7 @@ on such a tree, or read the CI file the project names, whichever the ADR chose.
 
 - Touches: `src/rules/checks_declared.rs`, `src/rules/github_check_lists.rs`, `src/host.rs`,
   `src/gate/lists.rs`, `tests/tables.cases`
-- The ADR ticket 01 lands for another host, and clause 13 of API-gate-runs-runner-lists
+- The ADR ticket 01 lands for another host, and clause 13 of API-gate-runs-the-carried-list
 - The template at v0.17.0: `docs/backlog/another-host-fails-the-gate.md`, and the section
   *Another host* of `TEMPLATE-SETUP.md`
 - The seam: the two rules, and `nuc gate` on a tree without `.github/`

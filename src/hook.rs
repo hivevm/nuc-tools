@@ -1,8 +1,8 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-shims-cite-adr-in-force). The shell reads the state;
+//! the bash hook of the release does (API-shims-cite-one-adr). The shell reads the state;
 //! these functions decide on it, and the reference shim runs the project's check where they say it
 //! runs. The rules decide every tree alike and read no release; the shell refuses a tree below
-//! the floor before any of them decides (API-releases-from-v0-15-0 §1).
+//! the floor before any of them decides (API-releases-from-v0-16-0 §1).
 
 use crate::branch::ready::is_fixup;
 use crate::finding::Finding;
@@ -167,7 +167,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-shims-cite-adr-in-force).
+/// (API-shims-cite-one-adr).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,

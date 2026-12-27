@@ -31,7 +31,7 @@ pub const BINDING: &str = "binding";
 
 /// The reason of a run where the tree's binding ADRs sensor, or a library it sources, was not the
 /// template's file by its blob: `nuc` carries no blob of a template script from the floor on
-/// (API-releases-from-v0-15-0 §7), so no run reports it, and the key stays, as a key stays once
+/// (API-releases-from-v0-16-0 §7), so no run reports it, and the key stays, as a key stays once
 /// listed.
 pub const BLOB: &str = "blob";
 

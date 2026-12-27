@@ -1,6 +1,6 @@
 # API-gate-runs-the-carried-list: `nuc gate` runs the list `nuc` carries for the tree's template release, in-process and without bash, with the checks `nuc.toml` declares, takes a pull request's range as `--ci`, takes `--only` more than once beside `--ci`, and labels the two entries of the GitHub adapter by what they run
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the list of checks it carries for each template release it knows, in `src/gate/lists.rs`, the labels of its entries and those of the GitHub adapter among them, what `nuc gate` shows for them, its options, `--only` and the range of a pull request among them, its lock, its job control, its output and exit codes, and the release notes that name a changed label

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # The one cargo-mutants the sensor of the surviving mutants runs
-# (DEV-review-reads-mutants-outside-gate). The Dev Container installs it on creation, by an entry of
-# its own in the postCreateCommand of devcontainer.json whose failure leaves the creation to pass.
+# (DEV-review-reads-mutants-on-instruction). The Dev Container installs it on creation, by an entry
+# of its own in the postCreateCommand of devcontainer.json whose failure leaves the creation to
+# pass.
 # No job of CI installs it, since none runs the sensor. The version and the checksum of its release
 # archive are written here and nowhere else: a change of version is a change of this file.
 #

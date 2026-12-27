@@ -1,6 +1,6 @@
 # API-sensor-tests-cite-successor: From template release v0.15.0, `traceability/sensor-tests` asks the self-test of a sensor to cite `NUC-checks-run-by-nuc` where the tree's NUC-checks-are-bash reads superseded by it
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-sensor-tests-cite-one-adr
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `traceability/sensor-tests` on a tree held to the list `nuc` carries, the ADR it asks a sensor's self-test to cite, its reasons and `nuc explain` text, and the cases of `tests/tables.cases` it moves

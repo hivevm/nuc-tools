@@ -1,6 +1,6 @@
 # DEV-checks-change-here-against-copies: From the first template release without bash, an ADR of this repository decides each change of a check, measured against the copied tables of the last bash
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** every change of a rule, a sensor, a hook, or an entry of a list `nuc` carries that decides a template release which ships no bash, the copied cases such a change moves and their lines in `tests/tables.cases`, and how a change of this repository's checks reaches the template's `NUC-` texts

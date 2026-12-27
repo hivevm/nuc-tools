@@ -48,5 +48,7 @@ human's. The stop: two red runs of the gate on one cause.
 
 The maintainer accepted SEC-gate-jobs-split-declared-checks with the batch on 2026-12-27, and it
 flips with this ticket's first test. The same commit maps SEC-gate-runs-checks-on-files to it, and
-moves to their successors the markers that the flip of ticket 12 left on the old identifiers: the
-tests of `--only` beside `--ci` in `tests/contract.rs` and of the labels in `src/gate/lists.rs`.
+gives back a marker to the two tests the flip with ticket 12 left without one, since they still
+assert the old behaviour: the test of `--ci` beside `--only` in `tests/contract.rs` and the test of
+the labels of the last runner in `src/gate/lists/tests.rs`. Once they assert this ticket's
+behaviour, they cite API-gate-runs-the-carried-list.

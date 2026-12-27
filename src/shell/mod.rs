@@ -187,7 +187,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let tree = Tree::new(root)?;
     // Where the README places the tree, read once, for every use of it. The floor is asked first,
     // before `nuc.toml`, so that a tree below it is refused naming the nuc that takes it up
-    // whatever its `nuc.toml` says, or without one (API-releases-from-v0-15-0 §1).
+    // whatever its `nuc.toml` says, or without one (API-releases-from-v0-16-0 §1).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let placed = placement::of(readme.as_deref());
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
@@ -215,7 +215,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     let mut unspelled = std::collections::BTreeSet::new();
     // The tree is placed nowhere without a README, for a tag nuc cannot place, or for a line that
     // names no release unless the Template release rule fails the run on it, whatever rules are
-    // turned on (API-releases-from-v0-15-0 §5).
+    // turned on (API-releases-from-v0-16-0 §5).
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
@@ -404,7 +404,7 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
-/// it at, the latest it knows at or before the tree's (API-releases-from-v0-15-0 §2, §3); none for
+/// it at, the latest it knows at or before the tree's (API-releases-from-v0-16-0 §2, §3); none for
 /// `unreleased` and for a README that names no release.
 fn release_for_rules(checked: placement::Checked) -> Option<Version> {
     match checked {

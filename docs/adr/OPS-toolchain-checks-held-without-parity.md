@@ -5,7 +5,7 @@
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, the parity check `nuc.toml` declared and its self-test, which go, the stamp of the last full comparison under `.scratch/`, which goes, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
 - **Supersedes:** [OPS-toolchain-checks-held-for-gate](OPS-toolchain-checks-held-for-gate.md)
-- **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-are-bash §5](NUC-checks-are-bash.md)
+- **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)
 - **Role:** toolchain
 
 ## Context
@@ -110,7 +110,7 @@ toolchain.
 
 **The one job.** Template release v0.13.1 runs a project's checks in one job of CI, which calls the
 runner, and from v0.15.0 `nuc gate --ci` ([NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md)).
-The required checks name that job alone ([NUC-checks-are-bash §5](NUC-checks-are-bash.md)). This
+The required checks name that job alone ([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)). This
 repository ran each group of checks in a job of its own until it took up v0.13.3.
 
 Two kinds of its work do not fit one job on Linux:
@@ -241,7 +241,7 @@ None.
   template lists each platform's result for the human who merges. It reminds rather than decides,
   and a reminder is read or skipped like the result it repeats.
 - **`check-deps.sh` in CI only, and weekly** — keeps the network out of the pre-push hook. But a job
-  outside the gate breaks the lists NUC-checks-are-bash §5 holds together, and a push would reach
+  outside the gate breaks the lists NUC-checks-run-by-nuc §3 holds together, and a push would reach
   CI unaudited.
 - **Skip the audit when the network is down** — a pass on a database never fetched is the silent
   pass Q-1 forbids.

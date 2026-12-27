@@ -24,7 +24,7 @@ use crate::placement::{self, Placed};
 
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
-/// (API-releases-from-v0-15-0 §1), or a later one where the bash before it needs more than
+/// (API-releases-from-v0-16-0 §1), or a later one where the bash before it needs more than
 /// git (API-sensors-ported-to-the-list); the releases after the first from which it reports as
 /// their bash does and the one before did not, which `tests/releases.tsv` names; and the reasons
 /// of its refusals, each the
@@ -81,11 +81,11 @@ pub fn find(name: &str) -> Option<&'static Sensor> {
     ALL.iter().find(|sensor| sensor.name == name)
 }
 
-/// The reason every sensor refuses a tree below the floor with (API-releases-from-v0-15-0 §1).
+/// The reason every sensor refuses a tree below the floor with (API-releases-from-v0-16-0 §1).
 pub const FLOOR: &str = placement::FLOOR;
 
 /// The refusal of the floor for `sensor` on a tree as `placed`, `runner` where
-/// `scripts/check-all.sh` is a file in it (API-releases-from-v0-15-0 §1).
+/// `scripts/check-all.sh` is a file in it (API-releases-from-v0-16-0 §1).
 pub fn floor(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<(), Refusal> {
     placement::below_floor(placed, runner).map_or(Ok(()), |message| {
         Err(Refusal {
@@ -98,7 +98,7 @@ pub fn floor(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<(), Refus
 
 /// The release a sensor reports as, where `placement::acted_as` places the tree, `runner` where
 /// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
-/// included (API-releases-from-v0-15-0 §1), and below the sensor's first release
+/// included (API-releases-from-v0-16-0 §1), and below the sensor's first release
 /// (API-sensors-ported-to-the-list).
 pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
     floor(sensor, placed, runner)?;
@@ -130,7 +130,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
 /// `rule-load` among them.
-/// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-runner-lists §4);
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-the-carried-list §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
@@ -227,7 +227,7 @@ mod tests {
 
     /// Every sensor refuses a tree below the floor, one with the runner included, with the reason
     /// `floor` and naming `nuc` 0.15.0; a tree that names no release reads as the newest.
-    /// Verifies: API-releases-from-v0-15-0
+    /// Verifies: API-releases-from-v0-16-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_reads_as_the_newest() {
         let sensor = &revision_due::SENSOR;

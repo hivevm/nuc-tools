@@ -64,7 +64,8 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
 
 ## Existing behaviour
 
-- **The floor.** API-releases-from-v0-15-0 has `nuc` decide each release from v0.15.0 on. A tree of
+- **The floor.** API-releases-from-v0-15-0 (now API-releases-from-v0-16-0) has `nuc` decide each
+  release from v0.15.0 on. A tree of
   v0.15.0 is decided as the last runner of v0.15.0 decided it. Each command refuses an earlier
   tree with the reason `floor` and names `nuc` 0.14.0. The floor's contract tests and the
   placement's tests pin it. The same tests move to v0.16.0 and 0.15.0.
@@ -80,7 +81,8 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
 - **The declared checks in CI.** `checks/declared` and `github/check-lists` accept one step
   `nuc gate --ci` for every declared check, in one job (SEC-gate-runs-checks-on-files, clause
   8). The rule tests and the declared steps' tests pin it.
-- **Another host.** Clause 13 of API-gate-runs-runner-lists has such a project leave the `github/`
+- **Another host.** Clause 13 of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list) has
+  such a project leave the `github/`
   rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the list on, so the two
   disagree.
 - **The command line.** API-command-line-and-check-keys decides `nuc measure`'s last line, the exits
@@ -99,7 +101,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 
 ## Goals served
 
-- G-1, G-9, and Q-2, through DEV-checks-change-here-after-bash: each check of a release without
+- G-1, G-9, and Q-2, through
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies): each check of a
+  release without
   bash changes only by an ADR of this repository. Q-2 no longer has a harness to measure it; see
   the ADR impact.
 - G-6: `nuc explain` gives the reason of each sensor too, and each message cites what binds it.
@@ -224,7 +228,7 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   - a case pins the filter of the pin list to regular files.
 - **The three template ADRs** are built against their accepted text, not the proposal. Where that
   text changes a check, the ticket proposes its ADR here first, under
-  DEV-checks-change-here-after-bash.
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
 
 ## Testing decisions
 
@@ -263,11 +267,14 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
-- **The floor:** a successor of API-releases-from-v0-15-0, at v0.16.0, which refuses a tree of
+- **The floor:** a successor of API-releases-from-v0-15-0 (now API-releases-from-v0-16-0), at
+  v0.16.0, which refuses a tree of
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates: API-upgrade-from-v0-15-0,
-  API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
+  NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates:
+  API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0),
+  API-sensor-tests-cite-successor (now API-sensor-tests-cite-one-adr) (clause 2),
+  API-shims-cite-adr-in-force (now API-shims-cite-one-adr) (its fallback), and
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
   harness. The ticket names the final set and the clause table.
 - **The keys:** none. The keys no run can reach stay listed, as clause 6 of
@@ -279,23 +286,30 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     whose clauses 6, 8, 10, and 11 name the parity job, check, required check, and stamp;
   - the void of each other clause that only names the harness, and a successor of each ADR whose
     duty changes with it. Such are clause 8 of the floor's
-    ADR and clause 11 of API-gate-runs-runner-lists. Clauses 1 and 2 of
-    DEV-checks-change-here-after-bash name the harness and its rows.
+    ADR and clause 11 of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list). Clauses 1
+    and 2 of
+    DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) name the harness
+    and its rows.
     SEC-gates-run-a-released-nuc names the second workflow in its *Applies to*. The ticket names
     the final set.
 - **The split (#227):** a successor of clause 8 of SEC-gate-runs-checks-on-files, with the
   alternatives of #227.
-- **Another host (#229, point 8):** an ADR under DEV-checks-change-here-after-bash for
-  `checks/declared` and `github/check-lists`, and a successor of API-gate-runs-runner-lists, whose
+- **Another host (#229, point 8):** an ADR under
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) for
+  `checks/declared` and `github/check-lists`, and a successor of
+  API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), whose
   clause 13 has such a project turn the rules off.
 - **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
   decides the exit code of a lost claim of `nuc branch claim`, the default form of `nuc measure`,
   and the release decided before `nuc.toml`.
-- **The labels:** a successor of API-gate-runs-runner-lists, whose clause 13 keeps the label of the
+- **The labels:** a successor of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
+  whose clause 13 keeps the label of the
   host loop.
 - **Supersession, not narrowing:** the maintainer decided on 2026-12-27 that each change of a clause
   of an accepted ADR of this repository is a supersession. Ticket 01 lists the successors.
-- **`hooks/pin`:** an ADR under DEV-checks-change-here-after-bash, with its rule ID and first
+- **`hooks/pin`:** an ADR under
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies), with its rule ID
+  and first
   release.
 - **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and
   the clauses on `nuc explain`, and says whether either needs an ADR or is a text alone.
@@ -307,11 +321,13 @@ since the text can still change:
   API-command-line-and-check-keys;
 - a `[lanes]` table in `nuc.toml`, against clause 1 of API-command-line-and-check-keys and
   API-toml-rules-and-hooks;
-- the revision-due sensor's count, under DEV-checks-change-here-after-bash.
+- the revision-due sensor's count, under
+  DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies).
 
 The specification names the parity corpus in G-1, G-9, Q-1, Q-2, and Q-6. The ticket of the floor
 drafts their restatement as a commit of its own, which the human lands or drops.
 
-The binding ADRs also include API-sensors-ported-to-the-list, API-rules-read-list-without-scripts,
+The binding ADRs also include API-sensors-ported-to-the-list,
+API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-names-no-gate-workflows, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
 OPS-nuc-version-by-change, SEC-gates-run-a-released-nuc, and TEST-copies-keep-foreign-identifiers.
