@@ -167,9 +167,10 @@ from the threats below.
   that resolves outside the repository; a fixture whose link, symbolic link, or listed path leads
   a read outside shows exit 2 and a message naming it. A test of existence, as the bash's `-e`,
   follows the path and reads nothing. Git's own configuration, attribute, and exclude files are
-  git's to read. Outside the repository, `nuc` reads only what API-reads-outside-measure-alone
-  names: `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows
-  exit 2 as in the tree.
+  git's to read. Outside the repository, `nuc` reads only what an ADR in force names: `nuc measure`
+  the transcripts of a harness in one directory, where a symbolic link shows exit 2 as in the tree
+  (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
+  (API-remap-keeps-the-script-contract §3).
 
 ## Non-Goals
 
