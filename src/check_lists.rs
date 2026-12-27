@@ -435,48 +435,82 @@ pub fn walk(text: &[u8]) -> Walk<'_> {
     walk
 }
 
-/// Whether the line is a one-line step that runs the runner's list by `nuc gate --ci`, as the
-/// template's bash of v0.14.5 matches it:
-/// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
-/// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`.
+/// Whether the line is a one-line step that runs the list by `nuc gate --ci`, as
+/// [`gate_ci_only`] reads it, by the whole list or by labels.
 pub fn gate_ci_step(line: &[u8]) -> bool {
+    gate_ci_only(line).is_some()
+}
+
+/// The labels of the options `--only` of a one-line step `nuc gate --ci`, none for a step that
+/// runs every check, and `None` for a line that is no such step. The step is the line the
+/// template's bash of v0.14.5 matches,
+/// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
+/// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`, with
+/// none or more options `--only <label>` after its three values and before the last `--verbose`,
+/// each label one word as [`only_label`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
+pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
     let mut s = skip_spaces(line);
     if let Some(rest) = s.strip_prefix(b"-") {
-        match spaces_then(rest) {
-            Some(rest) => s = rest,
-            None => return false,
-        }
+        s = spaces_then(rest)?;
     }
-    let Some(mut s) = s
+    let mut s = s
         .strip_prefix(b"run:")
         .and_then(|s| space_then(s, b"nuc"))
-        .and_then(|s| space_then(s, b"gate"))
-    else {
-        return false;
-    };
+        .and_then(|s| space_then(s, b"gate"))?;
     if let Some(rest) = space_then(s, b"--verbose") {
         s = rest;
     }
-    let Some(mut s) = space_then(s, b"--ci") else {
-        return false;
-    };
+    let mut s = space_then(s, b"--ci")?;
     for _ in 0..3 {
-        let Some(rest) = spaces_then(s).and_then(|s| s.strip_prefix(b"\"$")) else {
-            return false;
-        };
+        let rest = spaces_then(s).and_then(|s| s.strip_prefix(b"\"$"))?;
         let name = rest
             .iter()
             .take_while(|&&b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
             .count();
-        let Some(rest) = rest[name..].strip_prefix(b"\"").filter(|_| name > 0) else {
-            return false;
-        };
-        s = rest;
+        s = rest[name..].strip_prefix(b"\"").filter(|_| name > 0)?;
+    }
+    let mut labels = Vec::new();
+    while let Some(rest) = space_then(s, b"--only").and_then(spaces_then) {
+        let (label, after) = only_label(rest)?;
+        labels.push(label);
+        s = after;
     }
     if let Some(rest) = space_then(s, b"--verbose") {
         s = rest;
     }
-    skip_spaces(s).is_empty()
+    skip_spaces(s).is_empty().then_some(labels)
+}
+
+/// The label of an option `--only` that opens `s`, and the text after it, where it is one word in
+/// one of three forms: the label as it stands, of characters no POSIX shell reads specially; the
+/// label in double quotes, without `"`, `$`, a backtick, a backslash, or a line break; or the label
+/// in single quotes, without `'` or a line break. A space or the end follows the word
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn only_label(s: &[u8]) -> Option<(String, &[u8])> {
+    let (label, after) = match s.first()? {
+        quote @ (b'"' | b'\'') => {
+            let inner = &s[1..];
+            let end = inner.iter().position(|b| b == quote)?;
+            let label = &inner[..end];
+            let barred: &[u8] = if *quote == b'"' { b"$`\\\n\r" } else { b"\n\r" };
+            if label.iter().any(|b| barred.contains(b)) {
+                return None;
+            }
+            (label, &inner[end + 1..])
+        }
+        _ => {
+            let end = s.iter().position(|&b| is_space(b)).unwrap_or(s.len());
+            let word = &s[..end];
+            if !word.iter().all(|&b| crate::config::is_plain(char::from(b))) {
+                return None;
+            }
+            (word, &s[end..])
+        }
+    };
+    if after.first().is_some_and(|&b| !is_space(b)) {
+        return None;
+    }
+    Some((String::from_utf8(label.to_vec()).ok()?, after))
 }
 
 /// The text after its leading spaces.
@@ -679,6 +713,38 @@ mod tests {
             ("      - - run: nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
         ] {
             assert_eq!(gate_ci_step(line.as_bytes()), is, "{line:?}");
+        }
+    }
+
+    /// A step `nuc gate --ci` may name checks by `--only` after its three values, each label one
+    /// word in one of three forms; a label in another form, or `--only` before `--ci`, makes the
+    /// line no gate step.
+    /// Verifies: SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn a_gate_ci_step_takes_labels_by_only() {
+        let ci = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"";
+        for (rest, labels) in [
+            ("", Some(vec![])),
+            (" --only docs", Some(vec!["docs"])),
+            (" --only docs --verbose", Some(vec!["docs"])),
+            (
+                " --only \"github: adapter check\"  --only 'Fixups check'",
+                Some(vec!["github: adapter check", "Fixups check"]),
+            ),
+            ("\t--only\ta", Some(vec!["a"])),
+            (" --only \"a$b\"", None),
+            (" --only 'a", None),
+            (" --only a\"b\"", None),
+            (" --only \"a\"b", None),
+            (" --only a;b", None),
+            (" --only", None),
+            (" --onlya", None),
+            (" --verbose --only a", None),
+        ] {
+            let line = format!("{ci}{rest}");
+            let want =
+                labels.map(|l: Vec<&str>| l.into_iter().map(str::to_owned).collect::<Vec<_>>());
+            assert_eq!(gate_ci_only(line.as_bytes()), want, "{line:?}");
         }
     }
 

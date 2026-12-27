@@ -326,7 +326,7 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
 /// does not hold: `comments/width` (API-rule-comments-width), and the
-/// rule of the fourth list (SEC-gate-runs-checks-on-files §8).
+/// rule of the fourth list (SEC-gate-jobs-split-declared-checks §8).
 pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 
 /// The rule with the ID, if this `nuc` knows it.

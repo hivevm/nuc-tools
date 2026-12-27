@@ -125,8 +125,9 @@ fn ported(script: &str) -> Option<Port> {
 /// `checks/declared`, which runs beside the list; the `hook/` rules are none of `rules::ALL`. Each
 /// label but those of `shell/mode` and `comments/width` is the last runner's, in its order, with
 /// the port of its script and the words of its line, and each check of the runner the list lacks is
-/// one of [`LEFT_OUT`] or a self-test. It carries no marker until ticket 04 of nuc-0-16-0 renames
-/// the entries of the GitHub adapter, which clause 7 of API-gate-runs-the-carried-list labels.
+/// one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the labels of
+/// what they run, as [`RELABELLED`] gives them, and no label names a script.
+/// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -150,7 +151,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     };
     assert_eq!(LAST_RUNNER.matches("host_scripts \"$ROOT\"").count(), 1);
     let hosts = LAST_HOSTS.map(|script| Line {
-        label: format!("github: {}", file_name(script)),
+        label: relabelled(&format!("github: {}", file_name(script))),
         script: script.to_owned(),
         args: Vec::new(),
     });
@@ -181,6 +182,32 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let labels: std::collections::BTreeSet<&str> =
         entries.iter().map(|entry| entry.label).collect();
     assert_eq!(labels.len(), entries.len(), "a label names one entry");
+    for entry in &entries {
+        assert!(
+            !entry.label.contains(".sh"),
+            "{} names a script",
+            entry.label
+        );
+    }
+}
+
+/// The labels the last runner gave the checks of the GitHub adapter, and the labels the list
+/// gives them, by what they run (API-gate-runs-the-carried-list §7).
+const RELABELLED: [(&str, &str); 2] = [
+    ("github: check-github.sh", "github: adapter check"),
+    (
+        "github: sensor-action-refs.sh",
+        "github: action refs sensor",
+    ),
+];
+
+/// The label of the list for a label of the last runner.
+fn relabelled(label: &str) -> String {
+    RELABELLED
+        .iter()
+        .find(|(old, _)| *old == label)
+        .map_or(label, |(_, new)| new)
+        .to_owned()
 }
 
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets

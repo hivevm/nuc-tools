@@ -183,9 +183,9 @@ and the release notes of 0.14.0 name them with their ADRs
 
 Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 
-- SEC-gate-executes-declared-checks (now SEC-gate-runs-checks-on-files), of SEC-gate-judges-in-ci,
-  which lets `nuc gate` expand `files` by git and holds a check with `files` to the step
-  `nuc gate --ci`;
+- the successor of the ADR of the gate in CI, which lets `nuc gate` expand `files` by git and holds
+  a check with `files` to the step `nuc gate --ci`
+  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks);
 - API-command-line-and-check-keys, the successor of API-command-line-and-exits, which adds `files`,
   `sensor`, and `alone` to the `[[check]]` table and carries every other clause word for word;
 - API-rule-comments-width, for `comments/width`;
@@ -207,5 +207,6 @@ API-toml-names-no-gate-workflows,
 API-upgrade-across-the-cut (then API-upgrade-from-v0-15-0, now API-upgrade-from-v0-16-0),
 the ADR of the toolchain checks
 (now OPS-toolchain-checks-held-for-gate, then OPS-toolchain-checks-held-without-parity),
-SEC-gate-executes-declared-checks (now SEC-gate-runs-checks-on-files), and
+the ADR of declared checks
+(now SEC-gate-runs-checks-on-files, then SEC-gate-jobs-split-declared-checks), and
 TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash).

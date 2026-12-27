@@ -79,8 +79,9 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
   a declared check, its self-test as another, and its shards as a required job of the second
   workflow. The ruleset on `main` requires that job.
 - **The declared checks in CI.** `checks/declared` and `github/check-lists` accept one step
-  `nuc gate --ci` for every declared check, in one job (SEC-gate-runs-checks-on-files, clause
-  8). The rule tests and the declared steps' tests pin it.
+  `nuc gate --ci` for every declared check, in one job
+  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks, clause 8). The rule
+  tests and the declared steps' tests pin it.
 - **Another host.** Clause 13 of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list) has
   such a project leave the `github/`
   rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the list on, so the two
@@ -292,8 +293,9 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     and its rows.
     SEC-gates-run-a-released-nuc names the second workflow in its *Applies to*. The ticket names
     the final set.
-- **The split (#227):** a successor of clause 8 of SEC-gate-runs-checks-on-files, with the
-  alternatives of #227.
+- **The split (#227):** a successor of clause 8 of the ADR of declared checks
+  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks), with the alternatives
+  of #227.
 - **Another host (#229, point 8):** an ADR under
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) for
   `checks/declared` and `github/check-lists`, and a successor of

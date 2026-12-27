@@ -160,10 +160,10 @@ golden path and the test pattern an agent copies from are named here.
   and a `runs-on:` whose value stands on deeper lines, which is not read, counts as Windows. One
   step `nuc gate --ci` with three quoted variables counts for every declared check, but where it or
   its job has an `if:` or a `continue-on-error:`, or its job a `needs:`
-  ([SEC-gate-runs-checks-on-files](adr/SEC-gate-runs-checks-on-files.md)). `nuc gate`
+  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)). `nuc gate`
   decides the same through `checks_declared::unmatched`, which `gate::declared` calls before a
   declared check runs
-  ([SEC-gate-runs-checks-on-files §8](adr/SEC-gate-runs-checks-on-files.md)).
+  ([SEC-gate-jobs-split-declared-checks §8](adr/SEC-gate-jobs-split-declared-checks.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file. `tests/releases.tsv` names the releases
@@ -399,18 +399,21 @@ golden path and the test pattern an agent copies from are named here.
   rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
   `nuc` that spawns a process other than git
-  ([SEC-gate-runs-checks-on-files](adr/SEC-gate-runs-checks-on-files.md)): after the list, the
-  program of each check `nuc.toml` declares, found on the first absolute entry of the `PATH` that
-  holds it, `.exe` appended on Windows, spawned directly from the root with its arguments, without
-  the variables `git rev-parse --local-env-vars` names, its output kept in one pipe and passed on
-  as bytes. `src/config.rs` reads the `[[check]]` tables, refuses a program or an argument the ADR
-  refuses, and alone builds a `config::Declared`, whose program is the one name `shell::gate`
-  resolves; the structural tests hold both. `gate::declared` puts the checks after the list, each
-  that no step of `checks.yml` runs failed with the finding of `checks/declared` instead of run, and
-  `gate::clash` refuses one with the label of an entry of the list. With `--only`, `gate::only`
-  refuses a label no check or two checks carry, and the shell keeps the one check of the plan of the
-  whole list and leaves out each declared check but the one selected. `--changed` and `--ci` select
-  no check: every entry and every declared check runs.
+  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)):
+  after the list, the program of each check `nuc.toml` declares, found on the first absolute entry
+  of the `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
+  arguments, without the variables `git rev-parse --local-env-vars` names, its output kept in one
+  pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables, refuses a program or an
+  argument the ADR refuses, and alone builds a `config::Declared`, whose program is the one name
+  `shell::gate` resolves; the structural tests hold both. `gate::declared` puts the checks after the
+  list, each that no step of `checks.yml` runs failed with the finding of `checks/declared` instead
+  of run, and `gate::clash` refuses one with the label of an entry of the list. With `--only`,
+  `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
+  plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
+  selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
+  declared check it leaves out to `checks.yml`, and `gate::lists::split_check_lists` adds
+  `github/check-lists`, so that each gate job of a split finds a check no job runs. `--changed`
+  selects no check: every entry and every declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in

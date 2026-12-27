@@ -1,12 +1,12 @@
-//! The fourth list (SEC-gate-runs-checks-on-files §8): each check `nuc.toml` declares stands as
-//! the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
+//! The fourth list (SEC-gate-jobs-split-declared-checks §8): each check `nuc.toml` declares stands
+//! as the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
 //! as `config::is_plain` reads it. A `run` with a quote, a backslash, a `$`, or another character
 //! a shell reads specially matches no check: the rule reads no shell syntax. One step runs every
 //! declared check: `nuc gate --ci` with three variables in double quotes, where neither the step
 //! nor its job has an `if:` or a `continue-on-error:`, and its job no `needs:`
-//! (SEC-gate-runs-checks-on-files §8).
+//! (SEC-gate-jobs-split-declared-checks §8).
 //!
 //! It reads the YAML by its lines and their columns, not as YAML. A job is a key under `jobs:`,
 //! its keys stand at the column of its first line, and `steps:` counts only at that column. A step
@@ -34,6 +34,7 @@
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
+use crate::check_lists;
 use crate::config::{Declared, is_plain};
 use crate::finding::Finding;
 
@@ -51,9 +52,9 @@ pub const RULE: Rule = Rule {
               does a step with its own shell: or working-directory:, of a job with a runs-on: \
               that names Windows or has its value on deeper lines, or of a job or a workflow \
               with a defaults: other than one that only sets run: shell: bash. \
-              One step stands for every check: nuc gate --ci with three \
-              variables in double quotes, such as \"$BASE\", and --verbose before --ci or at the \
-              end, where neither the step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
+              One step stands for every check, or with --only for those of its labels: nuc gate \
+              --ci with three variables in double quotes, such as \"$BASE\", where neither the \
+              step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
               gate fails a check without a step instead of running it.",
     reads: &[Input::Toml, Input::CheckLists],
     since: EARLIEST,
@@ -74,20 +75,25 @@ fn check(inputs: &Inputs) -> Outcome {
 }
 
 /// The declared checks no step of the workflow `checks.yml`, none where it is absent, runs, in
-/// their order: a step runs one as one line of its words, or every one as `nuc gate --ci`. A check
-/// with `files` runs only in a step `nuc gate --ci`, since its files are known only when the gate
-/// runs (SEC-gate-runs-checks-on-files §8).
+/// their order: a step runs one as one line of its words, or as `nuc gate --ci`, every one without
+/// `--only` and those its labels name with it. Several jobs may each run a subset. A check with
+/// `files` runs only in a step `nuc gate --ci`, since its files are known only when the gate runs
+/// (SEC-gate-jobs-split-declared-checks §8, §10).
 pub fn unmatched<'a>(checks: &'a [Declared], workflow: Option<&[u8]>) -> Vec<&'a Declared> {
     let workflow = workflow.map(read).unwrap_or_default();
     let steps = steps_at_root(&workflow);
-    if runs_the_gate(&workflow, &steps) {
+    let gates = gate_steps(&workflow, &steps);
+    if gates.iter().any(Vec::is_empty) {
         return Vec::new();
     }
     let runs = step_runs(&steps);
     checks
         .iter()
         .filter(|check| {
-            !check.files.is_empty() || !runs.iter().any(|run| run.iter().copied().eq(check.words()))
+            let by_label = gates.iter().flatten().any(|label| *label == check.label);
+            let by_words = check.files.is_empty()
+                && runs.iter().any(|run| run.iter().copied().eq(check.words()));
+            !by_label && !by_words
         })
         .collect()
 }
@@ -103,7 +109,7 @@ pub fn finding(check: &Declared) -> Finding {
             message: format!(
                 "the check '{}' holds 'files', which only a step of {CHECKS} that runs nuc gate \
                  --ci runs, and no step there runs it — a check nuc gate runs and no job runs \
-                 holds locally and nowhere in CI (SEC-gate-runs-checks-on-files §8)",
+                 holds locally and nowhere in CI (SEC-gate-jobs-split-declared-checks §8)",
                 check.label
             ),
         };
@@ -115,8 +121,9 @@ pub fn finding(check: &Declared) -> Finding {
         line: Some(check.line),
         message: format!(
             "the check '{}' stands as no step of {CHECKS} whose run is '{}', and no step \
-             there runs nuc gate --ci for every check — a check nuc gate runs and no job runs \
-             holds locally and nowhere in CI (SEC-gate-runs-checks-on-files §8)",
+             there runs nuc gate --ci for every check or by its label — a check nuc gate runs \
+             and no job runs holds locally and nowhere in CI (SEC-gate-jobs-split-declared-checks \
+             §8)",
             check.label,
             check.words().collect::<Vec<_>>().join(" ")
         ),
@@ -472,38 +479,92 @@ fn step_runs<'a>(steps: &[(&Job, &'a Step)]) -> Vec<Vec<&'a str>> {
         .collect()
 }
 
-/// Whether one of the steps of the workflow runs `nuc gate --ci`, and with it every declared check:
-/// neither the step nor its job has an `if:`, which may skip it, or a `continue-on-error:`, which
-/// hides its failure, and its job has no `needs:`, since it is skipped with a job it needs
-/// (SEC-gate-runs-checks-on-files §8). Since the one step stands for every check, each key of
-/// the step, its job, and the workflow has a plain name: YAML reads `"if":` and `if :` as `if:`,
-/// and this reading does not.
-fn runs_the_gate(workflow: &Workflow, steps: &[(&Job, &Step)]) -> bool {
+/// The labels of `--only` of each step of the workflow that runs `nuc gate --ci`, none for a step
+/// that runs every declared check: neither the step nor its job has an `if:`, which may skip it,
+/// or a `continue-on-error:`, which hides its failure, and its job has no `needs:`, since it is
+/// skipped with a job it needs (SEC-gate-jobs-split-declared-checks §8). Since a step may stand for
+/// every check, each key of the step, its job, and the workflow has a plain name: YAML reads
+/// `"if":` and `if :` as `if:`, and this reading does not.
+fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
     let holds =
         |keys: &[Key]| keys.iter().all(Key::is_plain) && !has(keys, &["if", "continue-on-error"]);
     let top = |key: &Key| {
         // YAML 1.1 reads a bare `on` as a boolean, so it is often quoted; `---` opens the document.
         key.is_plain() || key.is("\"on\"") || key.is("'on'") || key.name == "---"
     };
-    workflow.keys.iter().all(top)
-        && steps.iter().any(|(job, step)| {
-            holds(&job.keys)
-                && !has(&job.keys, &["needs"])
-                && holds(&step.keys)
-                && step.words().is_some_and(|words| is_gate_ci(&words))
-        })
+    if !workflow.keys.iter().all(top) {
+        return Vec::new();
+    }
+    steps
+        .iter()
+        .filter(|(job, step)| holds(&job.keys) && !has(&job.keys, &["needs"]) && holds(&step.keys))
+        .filter_map(|(_, step)| step.run().and_then(gate_ci))
+        .collect()
 }
 
-/// Whether the words are `nuc gate --ci` and three variables in double quotes, `--verbose` once
-/// before `--ci` or at the end, or not at all.
-fn is_gate_ci(words: &[&str]) -> bool {
-    let range = match words {
-        ["nuc", "gate", "--verbose", "--ci", range @ ..]
-        | ["nuc", "gate", "--ci", range @ .., "--verbose"]
-        | ["nuc", "gate", "--ci", range @ ..] => range,
-        _ => return false,
+/// The labels of the options `--only` of a `run` that is `nuc gate --ci` and three variables in
+/// double quotes, `--verbose` once before `--ci` or at the end, or not at all, then none or more
+/// options `--only <label>`, each label one word as [`check_lists::only_label`] reads it; none for
+/// a `run` that runs every check, and `None` for any other `run`
+/// (SEC-gate-jobs-split-declared-checks §8).
+fn gate_ci(run: &str) -> Option<Vec<String>> {
+    let mut rest = run.as_bytes();
+    let mut word = || -> Option<&[u8]> {
+        let start = rest.iter().position(|&b| b != b' ')?;
+        let len = rest[start..]
+            .iter()
+            .position(|&b| b == b' ')
+            .unwrap_or(rest.len() - start);
+        let word = &rest[start..start + len];
+        rest = &rest[start + len..];
+        Some(word)
     };
-    range.len() == 3 && range.iter().all(|word| is_quoted_variable(word))
+    let mut lead = false;
+    if word()? != b"nuc" || word()? != b"gate" {
+        return None;
+    }
+    let mut next = word()?;
+    if next == b"--verbose" {
+        lead = true;
+        next = word()?;
+    }
+    if next != b"--ci" {
+        return None;
+    }
+    for _ in 0..3 {
+        let value = std::str::from_utf8(word()?).ok()?;
+        if !is_quoted_variable(value) {
+            return None;
+        }
+    }
+    let mut labels = Vec::new();
+    let mut trailing = false;
+    loop {
+        let at = rest.iter().position(|&b| b != b' ');
+        let Some(at) = at else { break };
+        let tail = &rest[at..];
+        if let Some(after) = tail.strip_prefix(b"--only ") {
+            let after = &after[after.iter().position(|&b| b != b' ')?..];
+            let (label, left) = check_lists::only_label(after)?;
+            if left.first().is_some_and(|&b| b != b' ') {
+                return None;
+            }
+            labels.push(label);
+            rest = left;
+        } else if tail == b"--verbose" || tail.starts_with(b"--verbose ") {
+            if lead || trailing {
+                return None;
+            }
+            trailing = true;
+            rest = &tail[b"--verbose".len()..];
+        } else {
+            return None;
+        }
+        if trailing && rest.iter().any(|&b| b != b' ') {
+            return None;
+        }
+    }
+    Some(labels)
 }
 
 /// Whether the word is a variable in double quotes, such as `"$BASE"`: its name capital letters,
@@ -670,13 +731,15 @@ mod tests {
             let workflow = read(text.as_bytes());
             let steps = steps_at_root(&workflow);
             // The gate's words hold quotes and `$`, so they match no declared check's words.
-            step_runs(text.as_bytes()) == [vec!["cargo", "fmt"]] && runs_the_gate(&workflow, &steps)
+            step_runs(text.as_bytes()) == [vec!["cargo", "fmt"]]
+                && gate_steps(&workflow, &steps).iter().any(Vec::is_empty)
         };
         // Whether either step counts: the declared check's words, or `nuc gate --ci`.
         let counts = |text: &str| {
             let workflow = read(text.as_bytes());
             let steps = steps_at_root(&workflow);
-            !step_runs(text.as_bytes()).is_empty() || runs_the_gate(&workflow, &steps)
+            !step_runs(text.as_bytes()).is_empty()
+                || gate_steps(&workflow, &steps).iter().any(Vec::is_empty)
         };
         for value in ["bash", "'bash'", "\"bash\"", "bash  "] {
             let defaults = format!("defaults:\n  run:\n    shell: {value}\n");
@@ -870,7 +933,7 @@ mod tests {
     /// One step of the words `nuc gate --ci` and three variables in double quotes runs every
     /// declared check, `--verbose` before `--ci` or at the end; every other `run` that names
     /// `nuc gate`, and a step through the Action, runs none.
-    /// Verifies: SEC-gate-runs-checks-on-files
+    /// Verifies: SEC-gate-jobs-split-declared-checks
     #[test]
     fn a_step_nuc_gate_ci_of_three_quoted_variables_runs_every_declared_check() {
         let step = |keys: &str| left(&format!("jobs:\n  a:\n    steps:\n      - {keys}\n"));
@@ -887,7 +950,6 @@ mod tests {
             "nuc gate --verbose",
             "nuc gate --changed --ci \"$A\" \"$B\" \"$C\"",
             "nuc gate --only a --ci \"$A\" \"$B\" \"$C\"",
-            "nuc gate --ci \"$A\" \"$B\" \"$C\" --only a",
             "nuc gate --verbose --ci \"$A\" \"$B\" \"$C\" --verbose",
             "nuc gate --ci --verbose \"$A\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A\" \"$B\"",
@@ -915,10 +977,59 @@ mod tests {
         assert_eq!(step(action), ["a", "b"]);
     }
 
+    /// Gate jobs may split the declared checks by label: a step `nuc gate --ci` with options
+    /// `--only` runs the checks its labels name, in one of the three forms of a label, and no
+    /// other. Two jobs that each run a subset run every check, a check no job names is left, and a
+    /// step that may be skipped counts for none. A label in a form a shell reads otherwise, or an
+    /// option `--only` before `--ci`, makes the step none.
+    /// Verifies: SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn gate_steps_with_only_run_the_declared_checks_of_their_labels() {
+        let jobs = |steps: &[&str]| {
+            let mut yml = String::from("jobs:\n");
+            for (n, step) in steps.iter().enumerate() {
+                yml.push_str(&format!("  j{n}:\n    steps:\n      - {step}\n"));
+            }
+            left(&yml)
+        };
+        let only = |labels: &str| format!("run: {CI} {labels}");
+        assert!(jobs(&[&only("--only a"), &only("--only b")]).is_empty());
+        assert!(jobs(&[&only("--only a --only b")]).is_empty());
+        assert!(jobs(&[&only("--only \"a\" --only 'b' --verbose")]).is_empty());
+        assert_eq!(jobs(&[&only("--only a")]), ["b"]);
+        assert_eq!(jobs(&[&only("--only c")]), ["a", "b"]);
+        assert_eq!(
+            jobs(&[
+                &only("--only a"),
+                &format!("if: always()\n        {}", only("--only b"))
+            ]),
+            ["b"]
+        );
+        for labels in [
+            "--only \"a$b\"",
+            "--only a;b",
+            "--only \"a",
+            "--only a\"b\"",
+            "--only",
+            "--onlya",
+            "--only a --verbose --only b",
+        ] {
+            assert_eq!(jobs(&[&only(labels)]), ["a", "b"], "{labels}");
+        }
+        let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"two words\"\nrun = \
+                    [\"cargo\", \"a\"]\n";
+        let config = crate::config::read(toml, crate::config::Version(0, 9, 0)).expect("read");
+        let yml = format!(
+            "jobs:\n  a:\n    steps:\n      - {}\n",
+            only("--only 'two words'")
+        );
+        assert!(unmatched(&config.checks, Some(yml.as_bytes())).is_empty());
+    }
+
     /// A declared check whose own words name `nuc gate` is run by a step of the same words, as
     /// any declared check is; such a step runs no other. The rule reads no `on:`: a step of a
     /// workflow that only `workflow_dispatch` triggers counts as well.
-    /// Verifies: SEC-gate-runs-checks-on-files
+    /// Verifies: SEC-gate-jobs-split-declared-checks
     #[test]
     fn a_declared_nuc_gate_matches_its_own_words_and_no_trigger_is_read() {
         let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"g\"\nrun = [\"nuc\", \
@@ -940,7 +1051,7 @@ mod tests {
 
     /// A declared check with `files` runs only in a step `nuc gate --ci`: a step of its own words
     /// does not run it, since its files are known only when the gate runs.
-    /// Verifies: SEC-gate-runs-checks-on-files
+    /// Verifies: SEC-gate-jobs-split-declared-checks
     #[test]
     fn a_declared_check_with_files_is_run_by_a_step_nuc_gate_ci_alone() {
         let toml = "minimum = \"0.14.0\"\nrules = []\n\n[[check]]\nlabel = \"f\"\nrun = [\"lint\"]\n\
@@ -968,7 +1079,7 @@ mod tests {
     /// What may keep the step from running, from failing the job, or from running as `nuc` alone
     /// from the root keeps it from counting; a check beside it with a step of its own is judged by
     /// that step, an `if:` on it as before.
-    /// Verifies: SEC-gate-runs-checks-on-files
+    /// Verifies: SEC-gate-jobs-split-declared-checks
     #[test]
     fn a_step_nuc_gate_ci_that_may_not_run_or_not_fail_runs_no_declared_check() {
         for (workflow, job, step) in [

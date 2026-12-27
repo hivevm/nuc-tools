@@ -126,7 +126,8 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
 /// its order, `shell/mode` in an entry of its own (API-gate-runs-the-carried-list §1), and
 /// `comments/width`, which ports no check of the runner, in one of its own
-/// (API-rule-comments-width §8).
+/// (API-rule-comments-width §8). The two entries of the GitHub adapter are labelled by what they
+/// run (API-gate-runs-the-carried-list §7).
 const V0_16_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
@@ -177,11 +178,11 @@ const V0_16_0: &[Entry] = &[
         range: None,
     },
     entry(
-        "github: check-github.sh",
+        "github: adapter check",
         "scripts/host/github/check-github.sh",
     ),
     entry(
-        "github: sensor-action-refs.sh",
+        "github: action refs sensor",
         "scripts/host/github/sensor-action-refs.sh",
     ),
 ];
@@ -290,6 +291,31 @@ fn ruled(rules: &[&'static str], turned_on: Option<&[String]>) -> How {
         (_, true) => How::InProcess(on),
         (true, false) => How::Off(off),
         (false, false) => How::Partly { rules: on, off },
+    }
+}
+
+/// The label of the check a run under `--ci` with `--only` adds for `github/check-lists`.
+pub const SPLIT_CHECK_LISTS: &str = "github/check-lists of the split";
+
+/// The check of `github/check-lists` a run under `--ci` with `--only` adds to its `plan`, where
+/// `nuc.toml` turns the rule on and no check of the plan runs it already, so that each gate job
+/// finds an entry of the list that no job runs (SEC-gate-jobs-split-declared-checks §10).
+pub fn split_check_lists(plan: &[Check], turned_on: Option<&[String]>) -> Option<Check> {
+    let rule = crate::rules::github_check_lists::RULE_ID;
+    let runs = |how: &How| match how {
+        How::InProcess(rules) | How::Partly { rules, .. } => rules.contains(&rule),
+        _ => false,
+    };
+    if plan.iter().any(|check| runs(&check.how)) {
+        return None;
+    }
+    match ruled(&[rule], turned_on) {
+        How::Off(_) => None,
+        how => Some(Check {
+            label: SPLIT_CHECK_LISTS.to_owned(),
+            how,
+            sensor: false,
+        }),
     }
 }
 

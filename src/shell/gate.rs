@@ -10,7 +10,7 @@
 //! (API-gate-runs-the-carried-list §3).
 //! It is the one module of `nuc` that spawns a process other than git: the program of each check
 //! `nuc.toml` declares, found on an absolute entry of the `PATH`, with its arguments, never through
-//! a shell (SEC-gate-runs-checks-on-files).
+//! a shell (SEC-gate-jobs-split-declared-checks).
 
 use std::env;
 use std::ffi::OsString;
@@ -32,7 +32,8 @@ use super::tree::Tree;
 use super::{FOUND, PASSED, git, running, sense};
 
 /// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
-/// <base> <head>`, in the repository `nuc` runs in, as [`read_options`] reads them.
+/// <base> <head> [--only <label>]...`, in the repository `nuc` runs in, as [`read_options`] reads
+/// them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let Options { verbose, only, ci } = read_options(options)?;
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
@@ -46,20 +47,32 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&here)?;
     let tree = Tree::new(root.clone())?;
-    let Planned { mut plan, declared } = planned(&tree, only, ci.as_ref())?;
+    let Planned {
+        mut plan,
+        declared,
+        held,
+        left,
+    } = planned(&tree, &only, ci.as_ref())?;
     // The workflow the declared checks are held to, read only where the file declares one.
     // One that cannot be read fails each declared check, as a `nuc.toml` that cannot be read does.
     let workflow = match &declared {
-        Ok(checks) if !checks.is_empty() => tree.read_bytes(&root.join(gate::WORKFLOW)),
+        Ok(checks) if !checks.is_empty() || !held.is_empty() => {
+            tree.read_bytes(&root.join(gate::WORKFLOW))
+        }
         _ => Ok(None),
     };
+    let workflow = workflow
+        .as_ref()
+        .map(Option::as_deref)
+        .map_err(String::as_str);
     plan.extend(gate::declared(
         declared.as_deref().map_err(String::as_str),
-        workflow
-            .as_ref()
-            .map(Option::as_deref)
-            .map_err(String::as_str),
+        workflow,
     ));
+    plan.extend(gate::held(&held, workflow));
+    if !left.is_empty() {
+        let _ = std::io::stderr().write_all(gate::left_to_other_jobs(&left).as_bytes());
+    }
     let as_process = plan
         .iter()
         .any(|check| matches!(check.how, How::Declared(_)));
@@ -89,16 +102,20 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
 }
 
 /// The checks of the list as planned, those `--only` leaves out dropped, and the checks `nuc.toml`
-/// declares that the run holds to the workflow, or why they cannot be read.
+/// declares that the run holds to the workflow, or why they cannot be read. Under `--ci` with
+/// `--only`, the declared checks it leaves out are `held` to the workflow all the same, and `left`
+/// names every check it leaves to other jobs (SEC-gate-jobs-split-declared-checks §10).
 struct Planned {
     plan: Vec<gate::Check>,
     declared: Result<Vec<config::Declared>, String>,
+    held: Vec<config::Declared>,
+    left: Vec<String>,
 }
 
 /// The plan of the list `nuc` carries for the release the tree carries, as `lists::source`
 /// decides, once the floor kept the tree (API-gate-runs-the-carried-list §1,
 /// API-releases-from-v0-16-0 §1).
-fn planned(tree: &Tree, only: Option<&str>, ci: Option<&Range<'_>>) -> Result<Planned, String> {
+fn planned(tree: &Tree, only: &[&str], ci: Option<&Range<'_>>) -> Result<Planned, String> {
     let placed = placed(tree);
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
     let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
@@ -113,21 +130,26 @@ fn planned(tree: &Tree, only: Option<&str>, ci: Option<&Range<'_>>) -> Result<Pl
 fn own(
     list: &List<'_>,
     toml: Toml,
-    only: Option<&str>,
+    only: &[&str],
     ci: Option<&Range<'_>>,
 ) -> Result<Planned, String> {
-    selected(toml, list.entries, only, |on| list.plan(on, ci))
+    selected(toml, list.entries, only, ci.is_some(), |on| {
+        list.plan(on, ci)
+    })
 }
 
 /// The `plan` of the list by the rules `nuc.toml` turns on, with the checks it declares. `--only`
-/// selects from the plan of the whole list, since a self-test's skip depends on how another line
-/// runs; a declared check it leaves out is neither held to the workflow nor run. A label of the
-/// list that a declared check carries, and one of `--only` that names no one check, are not
-/// decided.
+/// selects from the plan of the whole list, by each of its labels. Without `--ci`, a declared
+/// check it leaves out is neither held to the workflow nor run. Under `--ci`, every declared check
+/// is held to the workflow all the same, and `github/check-lists` runs where `nuc.toml` turns it
+/// on, so that each gate job finds a check no job runs (SEC-gate-jobs-split-declared-checks §10).
+/// A label of the list that a declared check carries, one of `--only` that names no one check, and
+/// one given twice are not decided.
 fn selected(
     toml: Toml,
     list: &[impl gate::Labelled],
-    only: Option<&str>,
+    only: &[&str],
+    ci: bool,
     plan: impl FnOnce(Option<&[String]>) -> Vec<gate::Check>,
 ) -> Result<Planned, String> {
     let Toml {
@@ -137,17 +159,45 @@ fn selected(
     if let Ok(checks) = &declared {
         gate::clash(list, checks)?;
     }
-    if let Some(label) = only {
+    for (n, label) in only.iter().enumerate() {
+        if only[..n].contains(label) {
+            return Err(format!(
+                "--only: the label '{label}' is given twice — not decided"
+            ));
+        }
         gate::only(list, declared.as_deref().map_err(String::as_str), label)?;
     }
     let mut plan = plan(turned_on.as_deref());
-    if let Some(label) = only {
-        plan.retain(|check| check.label == label);
+    let mut held = Vec::new();
+    let mut left = Vec::new();
+    if !only.is_empty() {
+        let (kept, dropped): (Vec<_>, Vec<_>) = plan
+            .into_iter()
+            .partition(|check| only.contains(&check.label.as_str()));
+        plan = kept;
+        if ci {
+            left.extend(dropped.into_iter().map(|check| check.label));
+        }
         if let Ok(checks) = &mut declared {
-            checks.retain(|check| check.label == label);
+            let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(checks)
+                .into_iter()
+                .partition(|check| only.contains(&check.label.as_str()));
+            *checks = kept;
+            if ci {
+                left.extend(dropped.iter().map(|check| check.label.clone()));
+                held = dropped;
+            }
+        }
+        if ci {
+            plan.extend(lists::split_check_lists(&plan, turned_on.as_deref()));
         }
     }
-    Ok(Planned { plan, declared })
+    Ok(Planned {
+        plan,
+        declared,
+        held,
+        left,
+    })
 }
 
 /// The findings of each check due on the standard output and its line on the standard error, one
@@ -161,23 +211,24 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--verbose`, the label of `--only`, and the three values of `--ci`.
+/// The options of a run: `--verbose`, the labels of `--only`, and the three values of `--ci`.
 struct Options<'a> {
     verbose: bool,
-    only: Option<&'a str>,
+    only: Vec<&'a str>,
     ci: Option<Range<'a>>,
 }
 
-/// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` once
-/// with its label as the next argument, `--ci` once with its three values as the next arguments,
-/// whatever they are, and beside neither `--changed` nor `--only`; anything else is not decided,
-/// with the usage. `--changed` selects no check; the shims still pass it, and it is read only to
-/// refuse it beside `--ci`.
+/// The options read, `--changed` and `--verbose` as often as the runner takes them, `--only` with
+/// its label as the next argument, once or, beside `--ci`, more often, `--ci` once with its three
+/// values as the next arguments, whatever they are, and not beside `--changed`; anything else is
+/// not decided, with the usage. `--changed` selects no check; the shims still pass it, and it is
+/// read only to refuse it beside `--ci` (API-gate-runs-the-carried-list §2,
+/// SEC-gate-jobs-split-declared-checks §10).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut changed = false;
     let mut read = Options {
         verbose: false,
-        only: None,
+        only: Vec::new(),
         ci: None,
     };
     let mut options = options.iter();
@@ -185,8 +236,9 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
         match *option {
             "--changed" => changed = true,
             "--verbose" => read.verbose = true,
-            "--only" if read.only.is_none() => {
-                read.only = Some(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
+            "--only" => {
+                read.only
+                    .push(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
             }
             "--ci" if read.ci.is_none() => {
                 let mut value = || {
@@ -204,7 +256,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             _ => return Err(gate::USAGE.to_owned()),
         }
     }
-    if read.ci.is_some() && (changed || read.only.is_some()) {
+    if (read.ci.is_some() && changed) || (read.ci.is_none() && read.only.len() > 1) {
         return Err(gate::USAGE.to_owned());
     }
     Ok(read)
@@ -530,7 +582,7 @@ struct Processes {
 
 /// The files of a declared check's `files`, none without the key: the paths git lists for its
 /// pathspecs, tracked and untracked but not ignored, that the work tree has as a file, in git's
-/// order, each one argument that no shell reads (SEC-gate-runs-checks-on-files §9). Where git
+/// order, each one argument that no shell reads (SEC-gate-jobs-split-declared-checks §9). Where git
 /// fails, the check fails, as one whose program is found nowhere does.
 fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
     if declared.files.is_empty() {
@@ -562,8 +614,8 @@ fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString
 }
 
 /// Whether the work tree has the path as a file: a file, or a symbolic link, which is not
-/// followed; a path it lacks, or holds as a directory, is left out (SEC-gate-runs-checks-on-files
-/// §9).
+/// followed; a path it lacks, or holds as a directory, is left out
+/// (SEC-gate-jobs-split-declared-checks §9).
 fn in_work_tree(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_dir())
 }
@@ -660,8 +712,8 @@ impl Processes {
     /// environment `nuc gate` got, git's local variables removed, the holder of the lock set, and
     /// no input, its standard output and error kept together in their order and as bytes. It runs
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-runs-checks-on-files §4). A program found nowhere, or one that
-    /// cannot be started, fails the check.
+    /// through a shell (SEC-gate-jobs-split-declared-checks §4). A program found nowhere, or one
+    /// that cannot be started, fails the check.
     fn start(&self, declared: &config::Declared) -> Result<Started, Verdict> {
         let Some(resolved) = resolve(&declared.program) else {
             return Err(Verdict::Failed(
@@ -720,7 +772,7 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-runs-checks-on-files §3). On
+/// current directory, and a relative one are skipped (SEC-gate-jobs-split-declared-checks §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
@@ -761,7 +813,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-runs-checks-on-files §6, Q-8).
+/// every worktree of the repository (SEC-gate-jobs-split-declared-checks §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.
@@ -911,7 +963,7 @@ mod tests {
             head: "h",
         };
         for declared in [Ok(Vec::new()), Err("why".to_owned())] {
-            let planned = own(&list, toml(None, declared), None, Some(&range)).expect("planned");
+            let planned = own(&list, toml(None, declared), &[], Some(&range)).expect("planned");
             assert_eq!(planned.plan[0].how, How::InProcess(vec!["hooks/pin"]));
             assert_eq!(
                 planned.plan[1].how,
@@ -921,7 +973,7 @@ mod tests {
                 }
             );
         }
-        let off = own(&list, toml(Some(&[]), Ok(Vec::new())), None, None).expect("planned");
+        let off = own(&list, toml(Some(&[]), Ok(Vec::new())), &[], None).expect("planned");
         assert_eq!(off.plan[0].how, How::Off(vec!["hooks/pin"]));
         assert_eq!(off.plan[1].how, How::Pass(gate::NO_PULL_REQUEST));
         for (only, listed, declared) in [
@@ -929,14 +981,84 @@ mod tests {
             ("Format", Vec::new(), 1),
         ] {
             let toml = toml(Some(&["hooks/pin"]), Ok(declaring("Format")));
-            let planned = own(&list, toml, Some(only), None).expect("planned");
+            let planned = own(&list, toml, &[only], None).expect("planned");
             assert_eq!(labels(&planned), listed);
             assert_eq!(planned.declared.expect("read").len(), declared, "{only}");
         }
         let clash = toml(None, Ok(declaring("Hooks pin")));
-        assert!(own(&list, clash, None, None).is_err());
+        assert!(own(&list, clash, &[], None).is_err());
         let unknown = toml(None, Ok(Vec::new()));
-        assert!(own(&list, unknown, Some("Hooks"), None).is_err());
+        assert!(own(&list, unknown, &["Hooks"], None).is_err());
+    }
+
+    /// Beside `--ci`, `--only` may be given once or more and selects each check it names, while
+    /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
+    /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
+    /// `--only` alone is decided, and a label given twice is not.
+    /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+    #[test]
+    fn beside_ci_only_selects_each_label_and_holds_every_declared_check() {
+        assert!(read_options(&["--only", "a", "--only", "b"]).is_err());
+        let read = read_options(&["--ci", "", "", "", "--only", "a", "--only", "b"]).expect("read");
+        assert_eq!(read.only, ["a", "b"]);
+        assert!(read_options(&["--only", "a", "--ci", "", "", ""]).is_ok());
+        assert!(read_options(&["--changed", "--ci", "", "", ""]).is_err());
+        let entry = |label, port| lists::Entry {
+            label,
+            port,
+            args: &[],
+            range: None,
+        };
+        let entries = [
+            entry("Hooks pin", gate::Port::Rules(&["hooks/pin"])),
+            entry(
+                "github: adapter check",
+                gate::Port::Rules(&["github/check-lists"]),
+            ),
+            entry("Fixups check", gate::Port::Fixups),
+        ];
+        let list = List {
+            release: config::Version(97, 1, 0),
+            entries: &entries,
+        };
+        let text = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"A\"\nrun = \
+                    [\"cargo\", \"a\"]\n\n[[check]]\nlabel = \"B\"\nrun = [\"cargo\", \"b\"]\n";
+        let toml = |on: &[&str]| Toml {
+            turned_on: Some(on.iter().map(|id| (*id).to_owned()).collect()),
+            declared: Ok(config::load(text, running()).expect("read").checks),
+        };
+        let range = Range {
+            target: "",
+            base: "",
+            head: "",
+        };
+        let on = ["hooks/pin", "github/check-lists"];
+        let planned = own(&list, toml(&on), &["Hooks pin", "A"], Some(&range)).expect("planned");
+        let labels: Vec<&str> = planned.plan.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels, ["Hooks pin", lists::SPLIT_CHECK_LISTS]);
+        assert_eq!(planned.declared.as_ref().expect("read").len(), 1);
+        let held: Vec<&str> = planned.held.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(held, ["B"]);
+        assert_eq!(planned.left, ["github: adapter check", "Fixups check", "B"]);
+        let planned =
+            own(&list, toml(&on), &["github: adapter check"], Some(&range)).expect("planned");
+        let labels: Vec<&str> = planned.plan.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels, ["github: adapter check"]);
+        let planned =
+            own(&list, toml(&["hooks/pin"]), &["Hooks pin"], Some(&range)).expect("planned");
+        assert_eq!(planned.plan.len(), 1, "github/check-lists is off");
+        let planned = own(&list, toml(&on), &["Hooks pin"], None).expect("planned");
+        assert!(planned.held.is_empty());
+        assert!(own(&list, toml(&on), &["A", "A"], Some(&range)).is_err());
+        let held = gate::held(
+            &config::load(text, running()).expect("read").checks,
+            Ok(None),
+        );
+        assert_eq!(held.len(), 2, "no checks.yml runs neither");
+        assert!(
+            held.iter()
+                .all(|check| matches!(check.how, How::Unmatched(_)))
+        );
     }
 
     /// An entry all of whose rules are off is skipped without a time, for that; one with a rule on

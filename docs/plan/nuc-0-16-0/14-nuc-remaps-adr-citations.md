@@ -36,8 +36,9 @@ accepted text needs, and builds only after the human's acceptance and against th
 
 ## Mode
 
-with the human: it starts only once the template's maintainer accepts the ADR of the ports, linked
-on #240, since the ticket builds against the accepted text. The ADR of this repository is the
+with the human: it starts only once the template's maintainer accepts the ADRs of the ports,
+`NUC-template-bash-moves-into-nuc` and `NUC-hooks-and-index-run-nuc`, proposed on hivevm/nuc#188 and
+linked on #240, since the ticket builds against the accepted text. The ADR of this repository is the
 human's to accept, and the session stops after the proposal until the human says
 "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the gate on
 one cause.

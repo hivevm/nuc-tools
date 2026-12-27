@@ -16,8 +16,10 @@ pub mod lists;
 /// The usage of `nuc gate`, with the variables it reads (API-gate-runs-the-carried-list §3,
 /// API-gate-runs-the-carried-list §6).
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] | nuc gate \
-                         [--verbose] --ci <target> <base> <head> — --only runs the one check whose \
-                         label is <label>, byte for byte; --ci runs the list for a pull request \
+                         [--verbose] --ci <target> <base> <head> [--only <label>]... — --only \
+                         runs the one check whose label is <label>, byte for byte, and beside \
+                         --ci each check it names, every declared check still held to CI; --ci \
+                         runs the list for a pull request \
                          into the branch <target>, from the commit <base> to the commit <head>, \
                          an empty <target> being no pull request; \
                          NUC_GATE_JOBS=<n> runs at most n checks at once, 1 one after another, by \
@@ -220,14 +222,14 @@ pub enum How {
     /// its base and its head (API-gate-runs-the-carried-list §6).
     Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
-    /// (SEC-gate-runs-checks-on-files §2).
+    /// (SEC-gate-jobs-split-declared-checks §2).
     Declared(Declared),
     /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
     /// what the file declares, and fails closed (Q-1).
     Failed(String),
     /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
     /// `checks/declared` on it, which `nuc gate` writes as a finding
-    /// (SEC-gate-runs-checks-on-files §8).
+    /// (SEC-gate-jobs-split-declared-checks §8).
     Unmatched(Finding),
 }
 
@@ -292,7 +294,7 @@ const fn same(a: &str, b: &str) -> bool {
 /// no step of the workflow `checks.yml`, none where it is absent, runs, as
 /// [`checks_declared::unmatched`] decides,
 /// fails with the finding of the rule `checks/declared`, and does not run
-/// (SEC-gate-runs-checks-on-files §8).
+/// (SEC-gate-jobs-split-declared-checks §8).
 /// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
 /// be read, for why, one check under [`UNREAD`] fails in their place.
 pub fn declared(
@@ -325,6 +327,29 @@ pub fn declared(
             sensor: false,
         }],
     }
+}
+
+/// The declared checks a run under `--ci` with `--only` leaves to other jobs, held to the workflow
+/// all the same: each that no step of `checks.yml` runs fails with the finding of the rule
+/// `checks/declared`, and none of them runs (SEC-gate-jobs-split-declared-checks §10).
+pub fn held(checks: &[Declared], workflow: Result<Option<&[u8]>, &str>) -> Vec<Check> {
+    if checks.is_empty() {
+        return Vec::new();
+    }
+    declared(Ok(checks), workflow)
+        .into_iter()
+        .filter(|check| !matches!(check.how, How::Declared(_)))
+        .collect()
+}
+
+/// The line on the standard error that names the checks a run under `--only` leaves to other
+/// jobs, in the order of the plan.
+pub fn left_to_other_jobs(left: &[String]) -> String {
+    format!(
+        "nuc gate: --only leaves {} check(s) to other jobs: {}\n",
+        left.len(),
+        left.join(", ")
+    )
 }
 
 /// A check of the list of a run, as a label names it: an entry of a list `nuc` carries.
@@ -372,7 +397,7 @@ pub fn only(
     }
 }
 
-/// The workflow each declared check stands in as a step (SEC-gate-runs-checks-on-files §8).
+/// The workflow each declared check stands in as a step (SEC-gate-jobs-split-declared-checks §8).
 pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.

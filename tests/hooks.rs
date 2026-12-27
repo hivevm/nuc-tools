@@ -131,7 +131,7 @@ const OVERVIEW: &str =
     "# Architecture\n\n**Last design revision:** none yet, due after 50 changes.\n";
 
 /// The workflow of a fixture whose one step runs `nuc gate --ci`, which runs every check
-/// `nuc.toml` declares (SEC-gate-runs-checks-on-files §8).
+/// `nuc.toml` declares (SEC-gate-jobs-split-declared-checks §8).
 const WORKFLOW: &str =
     "jobs:\n  checks:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
 
@@ -3810,7 +3810,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
 /// A stand-in `nuc hook` answers 3, so that the shim runs the check `nuc.toml` declares, which a
 /// commit that concludes no merge, the only one that can be partial, does not run.
-/// Verifies: API-shims-cite-one-adr, SEC-gate-runs-checks-on-files
+/// Verifies: API-shims-cite-one-adr, SEC-gate-jobs-split-declared-checks
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

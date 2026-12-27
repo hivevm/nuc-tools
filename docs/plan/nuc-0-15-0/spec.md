@@ -212,8 +212,9 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.15.0 for the others.
 - **`nuc upgrade`:** an ADR, or a successor of the one in force, for the paths of the template's own
   work, with the set read from the release as its rejected alternative.
-- **`files`:** whether skipping a path with no file is within SEC-gate-runs-checks-on-files
-  ("the files git lists") or needs its successor; the ticket says which.
+- **`files`:** whether skipping a path with no file is within the ADR of declared checks
+  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks) ("the files git
+  lists") or needs its successor; the ticket says which.
 - **The shims' red refusal:** API-shims-cite-adr-in-force (now API-shims-cite-one-adr) supersedes
   API-hook-checks-without-runner (then API-shims-cite-adr-in-force, now API-shims-cite-one-adr),
   whose clause on what the shim runs fixes the citation of
