@@ -12,6 +12,10 @@ use crate::bash;
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "release-notes",
+    explain: "It reads the merges on the first-parent line since the last release tag, or \
+                  since `--since <tag>`, and the hand-off commit of each merge's branch. It \
+                  reports for each merge, the oldest first, the field `A derived project acts on` \
+                  and where it came from, the hand-off or the merge message.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

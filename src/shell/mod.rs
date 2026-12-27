@@ -719,7 +719,8 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
     })
 }
 
-/// `nuc explain <id>`: the reason of the rule (G-6).
+/// `nuc explain <id>`: the reason of the rule, or what the sensor `nuc sense` ports under that name
+/// reads and reports (G-6, API-command-line-and-claim-exits).
 fn explain(id: &str) -> Result<u8, String> {
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))
@@ -731,6 +732,7 @@ fn explain(id: &str) -> Result<u8, String> {
             (id == crate::branch::ready::ID)
                 .then_some((crate::branch::ready::ID, crate::branch::ready::EXPLAIN))
         })
+        .or_else(|| crate::sense::find(id).map(|sensor| (sensor.name, sensor.explain)))
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
     Ok(PASSED)

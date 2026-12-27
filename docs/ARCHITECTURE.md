@@ -186,8 +186,9 @@ golden path and the test pattern an agent copies from are named here.
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
   reason `nuc explain` gives for each, so `nuc check`, `nuc hook`, and `nuc explain` ask it alike.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
-  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, and the subcommand
-  `branch/ready` in `src/branch/ready.rs`, where `config` knows none.
+  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, the subcommand
+  `branch/ready` in `src/branch/ready.rs`, and a sensor's name in `sense::ALL`, each sensor with
+  the text of what it reads and reports, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-and-claim-exits, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings

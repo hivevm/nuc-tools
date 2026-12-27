@@ -260,7 +260,10 @@ risky = [".github/", "src/core/**"]
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
 - `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the two
-  refusals of a hand-off by `nuc branch ready`: its five sections and its lane.
+  refusals of a hand-off by `nuc branch ready`: its five sections and its lane. `nuc explain <name>`
+  for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads and what it reports,
+  and what its `--require` fails on where it takes the option
+  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
   last runner in their order under its labels

@@ -12,6 +12,9 @@ use crate::bash;
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "tests-kept",
+    explain: "It reads the renames, the deletions, and the diff of a change. It reports the \
+                  test files the change deletes or moves out of the tests, and each skip or focus \
+                  marker on an added line.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

@@ -381,6 +381,7 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let later = [sense::Sensor {
         name: "later",
+        explain: "",
         since: rules::EARLIEST,
         changes: &[Version(0, 15, 0)],
         reasons: &[],
@@ -399,6 +400,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     // A sensor that reports by a release at or before v0.16.0 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
+        explain: "",
         since: rules::EARLIEST,
         changes: &[Version(0, 14, 1), Version(0, 14, 2)],
         reasons: &[],

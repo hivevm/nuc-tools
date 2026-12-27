@@ -26,6 +26,11 @@ macro_rules! regex {
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "review-binding",
+    explain: "It reads the commits of a change and its hand-off commit, found by its trailers \
+                  `Reviewed-tree:` and `Reviewed-base:`. It reports whether the review still binds \
+                  the head, the commits that change the tree after the reviewed one, the merges \
+                  between the base and the head, and each commit that changes the text of an ADR \
+                  together with another path.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

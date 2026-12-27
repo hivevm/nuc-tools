@@ -12,6 +12,10 @@ use crate::bash;
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "work-measures",
+    explain: "It reads the ten newest merges on the first-parent line of `main` and the \
+                  Measures line of each merge's hand-off commit. It reports for each the branch, \
+                  the whole hours from its first commit to its merge, the rounds of review, the \
+                  repeats, and the tokens.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE, super::FLOOR],

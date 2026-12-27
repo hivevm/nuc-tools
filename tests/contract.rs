@@ -394,7 +394,39 @@ fn every_rule_keeps_its_id_and_is_explained() {
     }
 }
 
-/// Every text `nuc explain` gives, by its rule ID.
+/// Each sensor `nuc sense` ports answers `nuc explain` under the name `nuc sense` takes: what it
+/// reads and what it reports, and what `--require` fails on where the sensor takes the option. A
+/// name that is neither a rule nor a sensor is refused as before.
+/// Verifies: API-command-line-and-claim-exits, G-6
+#[test]
+fn every_sensor_is_explained_under_the_name_nuc_sense_takes() {
+    let fixture = Fixture::new("contract-explain-sensors");
+    for sensor in nuc::sense::ALL {
+        let name = sensor.name;
+        let output = fixture.nuc(&["explain", name]);
+        assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
+        let out = stdout(&output);
+        let reason = out.strip_prefix(&format!("{name}: ")).unwrap_or_default();
+        assert!(
+            reason.contains("It reads ") && reason.contains("It reports "),
+            "nuc explain {name} says what it reads and reports: {out}"
+        );
+        let requires = nuc::sense::takes(name, &["--require"])
+            || nuc::sense::takes(name, &["--require", "sha"]);
+        assert_eq!(
+            reason.contains("With `--require"),
+            requires,
+            "nuc explain {name} says what --require fails on exactly where it takes it: {out}"
+        );
+    }
+    for name in ["no-such-sensor", "sense/unknown:name"] {
+        let output = fixture.nuc(&["explain", name]);
+        assert_eq!(code(&output), Some(2), "{name}");
+        assert_eq!(stdout(&output), "", "{name}");
+    }
+}
+
+/// Every text `nuc explain` gives, by its rule ID or its sensor's name.
 fn explained() -> Vec<(&'static str, &'static str)> {
     nuc::rules::ALL
         .iter()
@@ -403,6 +435,11 @@ fn explained() -> Vec<(&'static str, &'static str)> {
         .chain(nuc::upgrade::ALL.iter().map(|rule| (rule.id, rule.explain)))
         .chain([(nuc::gate::FIXUPS, nuc::gate::FIXUPS_EXPLAIN)])
         .chain([(nuc::branch::ready::ID, nuc::branch::ready::EXPLAIN)])
+        .chain(
+            nuc::sense::ALL
+                .iter()
+                .map(|sensor| (sensor.name, sensor.explain)),
+        )
         .collect()
 }
 

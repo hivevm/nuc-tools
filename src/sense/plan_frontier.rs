@@ -15,6 +15,9 @@ use crate::bash;
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "plan-frontier",
+    explain: "It reads the tickets under `docs/plan/`, their *Blocked by*, and the ticket \
+                  branches. It reports the open tickets sorted into the frontier, the claimed, and \
+                  the blocked.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
