@@ -68,7 +68,7 @@ pub const README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
 
 /// The release of nuc-tools whose shims [`SHIMS`] copies: one the table of `hooks/pin` carries,
 /// and older than the running `nuc`, so that a minimum a little newer than it is not above `nuc`
-/// (API-hooks-pin-matches-its-release §8).
+/// (API-hooks-pin-matches-sha1-blobs §8).
 pub const SHIMS_RELEASE: &str = "0.15.0";
 
 /// The shims of [`SHIMS_RELEASE`], each with the hook it is, copied from the release's tag.

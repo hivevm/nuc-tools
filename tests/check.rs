@@ -3638,7 +3638,7 @@ fn the_retired_rules_report_nothing_from_v0_9_0_on() {
 /// A project of template release v0.16.0 with `hooks/pin` and `hooks/toml` on: the shims of
 /// `support::SHIMS_RELEASE` as its hooks, a blob list of that release that pins each by the blob
 /// git computes and names the `hook/` rules of its row of the table of `hooks/pin`, and a
-/// `nuc.toml` of that minimum that names them, committed (API-hooks-pin-matches-its-release).
+/// `nuc.toml` of that minimum that names them, committed (API-hooks-pin-matches-sha1-blobs).
 fn pinned_hooks(name: &str) -> Fixture {
     let release = support::SHIMS_RELEASE;
     let config = format!("minimum = \"{release}\"\nrules = [{TOML_ALL}]\n");
@@ -3666,7 +3666,7 @@ fn pinned_hooks(name: &str) -> Fixture {
 
 /// The row of the release being built is the files under `shims/` and the `hook/` rules of the
 /// code, and the copies of the tests are the shims of the row they copy.
-/// Verifies: API-hooks-pin-matches-its-release
+/// Verifies: API-hooks-pin-matches-sha1-blobs
 #[test]
 fn the_table_of_the_pin_holds_the_shims_of_this_release_and_of_the_copies() {
     let root = support::sources::root();
@@ -3695,7 +3695,7 @@ fn the_table_of_the_pin_holds_the_shims_of_this_release_and_of_the_copies() {
 
 /// A pin whose `release` line was moved by hand, one with a rule line deleted, and one of a
 /// release the table lacks each fail `nuc check` with the key of `hooks/pin`.
-/// Verifies: API-hooks-pin-matches-its-release
+/// Verifies: API-hooks-pin-matches-sha1-blobs
 #[test]
 fn a_pin_not_of_the_release_it_names_fails_nuc_check() {
     let cases: [(&str, &str, &str, &str); 3] = [

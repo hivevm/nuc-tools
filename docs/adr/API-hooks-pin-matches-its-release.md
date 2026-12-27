@@ -1,6 +1,6 @@
 # API-hooks-pin-matches-its-release: From template release v0.16.0, `hooks/pin` fails a pin whose blobs are not the shims of the release it names, or whose `rule hook/…` lines are not the `hook/` rules of that release
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-hooks-pin-matches-sha1-blobs
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `hooks/pin` on a tree `nuc` decides, the table of the shims' blobs and `hook/` rules of each release of nuc-tools that `nuc` carries and its test, the rule's reasons, keys, and `nuc explain` text, the base of the copy `check-hooks` in `tests/tables.rs`, and the cases of `tests/tables.cases` it moves

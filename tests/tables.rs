@@ -1229,7 +1229,7 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
 /// and the release the list names: one the table of `hooks/pin` carries, whose shims the base
 /// writes as the hooks and whose `hook/` rules these are, so that its pin passes that rule; and one
 /// older than the running `nuc`, so that a case's newer minimum is not above it, which `nuc`
-/// refuses (API-hooks-pin-matches-its-release §8).
+/// refuses (API-hooks-pin-matches-sha1-blobs §8).
 const HOOKS_RELEASE: &str = support::SHIMS_RELEASE;
 const HOOK_RULES: [&str; 11] = [
     "hook/commit-docs",
@@ -1839,7 +1839,7 @@ const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case
 /// decided otherwise names an ADR in force with its reason. The cases of `check-hooks.txt` run on a
 /// base whose pin passes `hooks/pin`, so that none moves for the base.
-/// Verifies: DEV-checks-change-here-against-copies, API-hooks-pin-matches-its-release
+/// Verifies: DEV-checks-change-here-against-copies, API-hooks-pin-matches-sha1-blobs
 #[cfg(unix)]
 #[test]
 fn every_case_agrees_or_is_listed() {

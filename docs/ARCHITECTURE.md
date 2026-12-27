@@ -114,7 +114,7 @@ golden path and the test pattern an agent copies from are named here.
   hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. `src/pin.rs` also
   carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of each release of
   nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it names
-  ([API-hooks-pin-matches-its-release](adr/API-hooks-pin-matches-its-release.md)); a release adds
+  ([API-hooks-pin-matches-sha1-blobs](adr/API-hooks-pin-matches-sha1-blobs.md)); a release adds
   its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
   `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. The

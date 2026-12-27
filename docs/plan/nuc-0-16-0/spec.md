@@ -190,7 +190,8 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   that they are no longer optional. The ports of `sensor-repo-settings.sh` and of the setup scripts
   go to the plan of 0.17.0, as the maintainer decided on 2026-12-27 too.
 - **The ADRs of the second batch.** API-command-line-and-claim-exits and
-  API-hooks-pin-matches-its-release decide the work of tickets 06 to 08.
+  API-hooks-pin-matches-its-release, now API-hooks-pin-matches-sha1-blobs, decide the work of
+  tickets 06 to 08.
   API-ready-judges-at-the-base and API-rule-comments-width-leaves-vendored decide the two changes
   without a ticket. The human accepts the four before that work starts on feat/nuc-0-16-0, and
   each flips with the first test that cites it.
@@ -392,10 +393,19 @@ After #249 a second batch decides tickets 06 to 08 and the two changes without a
 
   It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place, and its
   clause 12 refuses an empty pathspec;
-- API-hooks-pin-matches-its-release, for ticket 08;
+- API-hooks-pin-matches-its-release, now API-hooks-pin-matches-sha1-blobs, for ticket 08;
 - API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections, and
   API-ready-judges-at-the-base, which supersedes API-ready-checks-the-lane, as one ADR;
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
+
+The reviews of ticket 08 and of the lane at the merge base led to three more:
+
+- API-hooks-pin-matches-sha1-blobs, which supersedes API-hooks-pin-matches-its-release: a hook
+  pinned by a SHA-256 name is not held to the table;
+- API-upgrade-reads-no-pinned-hook, which supersedes API-upgrade-from-v0-16-0: `upgrade/citation`
+  reads no hook a pin list names;
+- API-ready-judges-after-the-rebase, which supersedes API-ready-judges-at-the-base: a branch
+  `ready` rebases is judged a second time after the rebase. It waits for the human.
 
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
