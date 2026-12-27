@@ -5525,10 +5525,10 @@ fn floor_refused(output: &std::process::Output, why: &str, key: &str, case: &str
 /// sensor, and `nuc branch drop`, `ready`, and `claim` exit 2 with the key of their command and
 /// the reason `floor`, and write nothing on the standard output. `nuc check`, `nuc gate`, and
 /// `nuc sense` ask the floor before `nuc.toml`: a tree whose `nuc.toml` is missing, or names a
-/// `nuc` newer than this one, gets the same refusal. `nuc branch` reads `nuc.toml` first, as its
-/// run starts once it has (API-command-line-remap-and-lanes §8). The hooks have their test in
-/// `tests/hooks.rs`, `nuc upgrade` one of its own below.
-/// Verifies: API-releases-from-v0-16-0, Q-1
+/// `nuc` newer than this one, gets the same refusal. So does each subcommand of `nuc branch`, one
+/// whose `nuc.toml` cannot be read included (API-command-line-and-claim-exits §8). The hooks have
+/// their test in `tests/hooks.rs`, `nuc upgrade` one of its own below.
+/// Verifies: API-releases-from-v0-16-0, Q-1, API-command-line-and-claim-exits §8
 #[test]
 fn every_command_refuses_a_tree_below_the_floor() {
     for (release, runner, why) in BELOW_FLOOR {
@@ -5607,6 +5607,22 @@ fn every_command_refuses_a_tree_below_the_floor() {
             let output = merged.checkout.nuc(&argv);
             floor_refused(&output, why, &format!("branch/{command}"), &case);
             assert_eq!(merged.head(), "feat/work", "{command}");
+            // The floor is asked before `nuc.toml`: one this nuc cannot read, one that names a
+            // newer nuc, and none at all get the same refusal.
+            let toml = merged.checkout.root().join("nuc.toml");
+            for (text, form) in [
+                (Some("minimum = \"0.1.0\"\nrules = [\n"), "unreadable"),
+                (Some("minimum = \"99.0.0\"\nrules = []\n"), "newer"),
+                (None, "missing"),
+            ] {
+                match text {
+                    Some(text) => std::fs::write(&toml, text).expect("nuc.toml is written"),
+                    None => std::fs::remove_file(&toml).expect("nuc.toml is removed"),
+                }
+                let output = merged.checkout.nuc(&argv);
+                let case = format!("{case}, {command}, nuc.toml {form}");
+                floor_refused(&output, why, &format!("branch/{command}"), &case);
+            }
         }
     }
 }
@@ -6083,9 +6099,9 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
     );
 }
 
-/// Two clones claim the same ticket on one remote: one claims it, the other exits 2 as the script
-/// does, and the remote holds the one branch the first pushed.
-/// Verifies: API-branch-commands-check-the-handoff G-10 API-command-line-remap-and-lanes §8
+/// Two clones claim the same ticket on one remote: one claims it, the other exits 3, where the
+/// script exits 2, and the remote holds the one branch the first pushed.
+/// Verifies: API-command-line-and-claim-exits §7 G-10 API-command-line-and-claim-exits §8
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -6109,7 +6125,7 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
         .args(["branch", "claim", "docs/plan/s/01-first.md", "origin"])
         .output()
         .expect("nuc runs");
-    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(code(&output), Some(3), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert!(
         stderr(&output).contains("another session was first"),
@@ -6127,8 +6143,43 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     );
 }
 
+/// `nuc branch claim` keeps exit 2 for each refusal of its own: no committer, with the key
+/// `[branch/claim:identity]`, no `nuc.toml`, with `[config/toml:missing]`, and a usage error, with
+/// no key. Only a lost claim exits 3.
+/// Verifies: API-command-line-and-claim-exits §7, API-command-line-and-claim-exits §8
+#[test]
+fn branch_claim_exits_2_on_its_own_refusals() {
+    let (checkout, _remote, _origin) = claim_fixture("branch-claim-refusals");
+    checkout.git(&["config", "--unset", "user.name"]);
+    checkout.git(&["config", "--unset", "user.email"]);
+    checkout.git(&["config", "user.useConfigOnly", "true"]);
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(
+        stderr(&output).ends_with(" [branch/claim:identity]\n"),
+        "{}",
+        stderr(&output)
+    );
+
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "--bogus"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).starts_with("nuc: "), "{}", stderr(&output));
+    assert!(!stderr(&output).contains("[branch/"), "{}", stderr(&output));
+
+    std::fs::remove_file(checkout.root().join("nuc.toml")).expect("nuc.toml is removed");
+    let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md", "origin"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).ends_with(" [config/toml:missing]\n"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The ends of `nuc branch` that carry no key: a refusal of the script's, exit 1, and a lost claim,
-/// exit 2, whose line opens with the script's label. A refusal before the subcommand runs exits 2
+/// exit 3, whose line opens with the script's label. A refusal before the subcommand runs exits 2
 /// with a line that opens with `nuc:` and no `branch/` key, but a claim outside a git working
 /// tree, which exits 1 with its script's line.
 /// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
@@ -6148,7 +6199,7 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
 
     checkout.git(&["branch", "ticket/s/01-first"]);
     let output = checkout.nuc(&["branch", "claim", "docs/plan/s/01-first.md"]);
-    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(code(&output), Some(3), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert_eq!(
         stderr(&output),

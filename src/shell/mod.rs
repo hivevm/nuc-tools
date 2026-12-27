@@ -37,6 +37,9 @@ const UNDECIDED: u8 = 2;
 /// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
 /// (API-command-line-remap-and-lanes).
 const RUN_CHECK: u8 = 3;
+/// Exit code of `nuc branch claim` alone: another session claimed the ticket first
+/// (API-command-line-and-claim-exits §7, §8).
+const LOST: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
 /// documentation check now (API-command-line-remap-and-lanes).
 const RUN_DOCS: u8 = 4;

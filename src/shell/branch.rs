@@ -15,12 +15,12 @@ use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, claim, drop, rea
 use crate::config;
 
 use super::tree::Tree;
-use super::{FOUND, PASSED, UNDECIDED, git};
+use super::{FOUND, LOST, PASSED, UNDECIDED, git};
 
 /// `nuc branch <name> [<argument>...] [--repo <path>]`: the subcommand on the repository that
-/// contains `path`, or the directory `nuc` runs in. `nuc.toml` is judged before the name, as for
-/// `nuc sense` (G-5). Only `claim` takes arguments, its script's ticket and remote. The script's
-/// `--root` is refused, as is every other argument.
+/// contains `path`, or the directory `nuc` runs in. The name and the tree's release are judged
+/// before `nuc.toml` (API-command-line-and-claim-exits §8). Only `claim` takes arguments, its
+/// script's ticket and remote. The script's `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = None;
     let mut arguments = Vec::new();
@@ -52,18 +52,20 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         Err(why) => return Err(why),
     };
     let tree = Tree::new(root)?;
+    let Some(command) = branch::find(name) else {
+        return Err(super::usage());
+    };
+    // The name, the README, and the floor before `nuc.toml`: a tree the floor refuses is refused so
+    // whatever its `nuc.toml` holds (API-command-line-and-claim-exits §8).
+    let placed = super::placed(&tree.root)?;
+    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
+    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
+    branch::release(command, &placed, runner).map_err(|refusal| refusal.to_string())?;
     let text = tree
         .read(&tree.root.join("nuc.toml"))
         .map_err(config::unreadable)?
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
     let config = config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
-    let Some(command) = branch::find(name) else {
-        return Err(super::usage());
-    };
-    let placed = super::placed(&tree.root)?;
-    // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
-    let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
-    branch::release(command, &placed, runner).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
@@ -107,7 +109,7 @@ fn finish(command: &branch::Command, outcome: branch::Outcome) -> Result<u8, Str
         }
         End::Taken(message) => {
             eprintln!("{}: {message}", command.label);
-            UNDECIDED
+            LOST
         }
         End::NotDecided(refusal) => {
             eprintln!("nuc: {refusal}");

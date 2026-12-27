@@ -91,7 +91,8 @@ pub enum End {
     Refused(String),
     /// Stopped before the run, with the script's own line after its label: exit 1.
     Stopped(String),
-    /// Another session was first, as the claim script says, with its message: exit 2.
+    /// Another session was first, as the claim script says, with its message: exit 3, where the
+    /// script exits 2.
     Taken(String),
     /// Not decided, a refusal of `nuc`'s own: exit 2.
     NotDecided(Refusal),
