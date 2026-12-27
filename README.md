@@ -238,8 +238,9 @@ refused, naming the table and the key, and so is an empty string among its paths
 table names `minimum` 0.16.0 or later
 ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). `nuc branch
 ready` reads the table, and the status of the template's ADR of the lanes, at the merge base of the
-branch with `origin/main`, so a branch cannot lower its own lane. A `nuc.toml` there that `nuc`
-cannot read refuses the lane, naming the merge base
+branch with `origin/main` and at `origin/main`, and takes the higher lane of the two tables. So a
+branch cannot lower its own lane, nor escape a table `main` took up after it forked. A `nuc.toml`
+at either that `nuc` cannot read refuses the lane, naming that commit
 ([API-ready-judges-at-the-base](docs/adr/API-ready-judges-at-the-base.md)):
 
 ```toml
@@ -411,10 +412,11 @@ risky = [".github/", "src/core/**"]
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
   that breaks its five sections or names no lane, or one below the lane its paths call for, each
-  where the merge base holds its template ADR accepted. A usage error, a refusal before the run,
-  as outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
-  standard output that cannot be written carry no `branch/` key. Outside a git working tree,
-  `claim` exits 1 as its script does, its first line opening with `claim:`
+  where the merge base or `origin/main` holds its template ADR accepted. A usage error, a refusal
+  before the run, as outside a git working tree or of `nuc.toml` with its key
+  `[config/toml:<reason>]`, and a standard output that cannot be written carry no `branch/` key.
+  Outside a git working tree, `claim` exits 1 as its script does, its first line opening with
+  `claim:`
   ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). A repository
   keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),

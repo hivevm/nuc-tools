@@ -8063,7 +8063,7 @@ fn branch_ready_reads_the_base_table_without_its_rules() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
 }
 
-/// What the checks read is the merge base's, not `origin/main`'s: where `main` moves on past the
+/// What the merge base holds still counts beside `origin/main`: where `main` moves on past the
 /// merge base and takes the ADR of the lanes back to proposed, a lane below its paths is still
 /// refused.
 /// Verifies: API-ready-judges-at-the-base
@@ -8087,6 +8087,98 @@ fn branch_ready_reads_the_merge_base_not_origin_main() {
     support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
     checkout.git(&["switch", "-q", "feat/work"]);
     assert_lane_refused(&checkout, "moved", &["routine", "risky", ".github/ci.yml"]);
+}
+
+/// `main` moves on past the branch's merge base with the files given, pushed to `origin`, and the
+/// checkout is back on `feat/work`.
+fn main_moves_on(checkout: &Fixture, files: &[(&str, &str)]) {
+    checkout.git(&["switch", "-q", "main"]);
+    for (path, text) in files {
+        checkout.write(path, text);
+    }
+    checkout.commit("main moves on");
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "feat/work"]);
+}
+
+/// A branch forked before `main` took up the ADR of the lanes and its table is refused in one
+/// run, before the rebase, for a risky path without its lane; one forked before `main` took up the
+/// ADR of the sections is refused for its sections in the old form. Each is left as it was.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn branch_ready_judges_a_branch_forked_before_main_took_up_an_adr_by_origin_main() {
+    let plain = format!("minimum = \"{}\"\nrules = []\n", nuc::config::LANES_SINCE);
+    let (checkout, _remote) = laned_with(
+        "branch-ready-main-lanes",
+        &plain,
+        None,
+        |c| {
+            c.write(".github/ci.yml", "changed\n");
+        },
+        &[],
+    );
+    let adr = "# Changes take three lanes\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-12-27\n\n\
+               ## Context\n";
+    let toml = laned_toml();
+    main_moves_on(
+        &checkout,
+        &[(nuc::branch::ready::LANES_ADR, adr), ("nuc.toml", &toml)],
+    );
+    assert_lane_refused(&checkout, "lanes", &["Lane:"]);
+
+    let diverged = sectioned("branch-ready-main-sections", None);
+    let checkout = &diverged.checkout;
+    hand_off(checkout);
+    let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
+    main_moves_on(
+        checkout,
+        &[(
+            nuc::branch::ready::SECTIONS_ADR,
+            &sections_adr("🟢 accepted"),
+        )],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(err.trim_end().ends_with("[branch/ready:sections]"), "{err}");
+    assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+}
+
+/// The lane called for is the higher of the merge base's table and `origin/main`'s: a path that
+/// `main` named risky after the branch left it calls for risky, and a `nuc.toml` at `origin/main`
+/// that cannot be read refuses the lane naming `origin/main`.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn branch_ready_takes_the_higher_lane_of_the_base_and_origin_main() {
+    let loose = laned_toml().replace("risky = [\".github/\", ", "risky = [");
+    let (checkout, _remote) = laned_with(
+        "branch-ready-main-stricter",
+        &loose,
+        Some("🟢 accepted"),
+        |c| {
+            c.write(".github/ci.yml", "changed\n");
+        },
+        &["normal"],
+    );
+    let toml = laned_toml();
+    main_moves_on(&checkout, &[("nuc.toml", &toml)]);
+    assert_lane_refused(
+        &checkout,
+        "stricter",
+        &["normal", "risky", ".github/ci.yml"],
+    );
+
+    let (checkout, _remote) = laned(
+        "branch-ready-main-unreadable",
+        Some("🟢 accepted"),
+        |c| {
+            c.write("docs/b.md", "b\n");
+        },
+        &["routine"],
+    );
+    let broken = laned_toml().replace("risky = [", "risky = [\"\", ");
+    main_moves_on(&checkout, &[("nuc.toml", &broken)]);
+    assert_lane_refused(&checkout, "unreadable", &["origin/main", "empty string"]);
 }
 
 /// Routine paths alone pass with routine, and so does a change of the README that adds and

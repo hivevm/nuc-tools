@@ -43,7 +43,36 @@ struct Fake {
     table: config::Lanes,
     /// Why the `nuc.toml` at the merge base cannot be read, none where it can.
     base_unreadable: Option<&'static str>,
+    /// What `origin/main` holds where it is not what the merge base holds, none where it is.
+    main: Option<Record>,
     steps: Vec<String>,
+}
+
+/// The template's ADRs and the table `[lanes]` at one commit, and why its `nuc.toml` cannot be
+/// read, none where it can.
+#[derive(Clone, Default)]
+struct Record {
+    sections_adr: Option<&'static str>,
+    lanes_adr: Option<&'static str>,
+    table: config::Lanes,
+    unreadable: Option<&'static str>,
+}
+
+impl Fake {
+    /// The record at `commit`: the merge base's, or `origin/main`'s where the fake names one.
+    fn record(&self, commit: &str) -> Record {
+        let base = Record {
+            sections_adr: self.sections_adr,
+            lanes_adr: self.lanes_adr,
+            table: self.table.clone(),
+            unreadable: self.base_unreadable,
+        };
+        match commit {
+            "<base>" => base,
+            "<origin/main>" => self.main.clone().unwrap_or(base),
+            other => panic!("the core reads the record at {other}"),
+        }
+    }
 }
 
 /// The message of a hand-off whose Measures line is the one given.
@@ -92,6 +121,7 @@ impl Default for Fake {
                 risky: vec![".github/".to_owned()],
             },
             base_unreadable: None,
+            main: None,
             steps: Vec::new(),
         }
     }
@@ -180,18 +210,22 @@ impl Repo for Fake {
         Ok(self.message.clone().into_bytes())
     }
     fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
-        assert_eq!(base, "<base>");
-        Ok(self.sections_adr.map(|text| text.as_bytes().to_vec()))
+        Ok(self
+            .record(base)
+            .sections_adr
+            .map(|text| text.as_bytes().to_vec()))
     }
     fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
-        assert_eq!(base, "<base>");
-        Ok(self.lanes_adr.map(|text| text.as_bytes().to_vec()))
+        Ok(self
+            .record(base)
+            .lanes_adr
+            .map(|text| text.as_bytes().to_vec()))
     }
     fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal> {
-        assert_eq!(base, "<base>");
-        Ok(self
-            .base_unreadable
-            .map_or_else(|| Ok(self.table.clone()), |why| Err(why.to_owned())))
+        let record = self.record(base);
+        Ok(record
+            .unreadable
+            .map_or_else(|| Ok(record.table.clone()), |why| Err(why.to_owned())))
     }
     fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
         Ok(self.lane.iter().map(|s| (*s).to_owned()).collect())
@@ -1024,5 +1058,90 @@ fn an_unreadable_table_at_the_merge_base_refuses_the_lane() {
         message,
         "the nuc.toml at the merge base <base> cannot be read, so its table [lanes] names no lane \
          for the paths of the branch: nuc.toml:4: unreadable — the empty string"
+    );
+}
+
+/// A branch forked before `main` took up the ADR of the lanes, or the one of the sections, is
+/// judged by what `origin/main` holds now, in one run and before the rebase, so the branch is left
+/// as it was.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn a_branch_forked_before_main_took_up_an_adr_is_judged_by_origin_main() {
+    let (outcome, steps) = ready(Fake {
+        paths: vec![".github/ci.yml"],
+        main: Some(Record {
+            lanes_adr: Some(LANES_ACCEPTED),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert!(message.contains("0 Lane: trailers"), "{message}");
+    let (outcome, steps) = ready(Fake {
+        main: Some(Record {
+            sections_adr: Some(ACCEPTED),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    assert_eq!(outcome.expect_err("passes").reason, SECTIONS);
+    assert_eq!(steps, ["fetch"]);
+}
+
+/// The lane called for is the higher of the two tables: a path the merge base names routine and
+/// `origin/main` names risky calls for risky, and a path `origin/main` no longer names risky still
+/// calls for risky by the merge base's table.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn the_lane_called_for_is_the_higher_of_the_two_tables() {
+    let routine = config::Lanes {
+        routine: vec!["docs/".to_owned(), ".github/".to_owned()],
+        risky: Vec::new(),
+    };
+    let risky = config::Lanes {
+        routine: vec!["docs/".to_owned()],
+        risky: vec![".github/".to_owned()],
+    };
+    for (case, base, main) in [("main", &routine, &risky), ("base", &risky, &routine)] {
+        let (outcome, steps) = ready(Fake {
+            lanes_adr: Some(LANES_ACCEPTED),
+            lane: vec!["normal"],
+            paths: vec![".github/ci.yml"],
+            table: base.clone(),
+            main: Some(Record {
+                lanes_adr: Some(LANES_ACCEPTED),
+                table: main.clone(),
+                ..Record::default()
+            }),
+            ..Fake::default()
+        });
+        let message = lane_refusal(outcome, &steps);
+        assert!(
+            message.contains("the path .github/ci.yml calls for risky"),
+            "{case}: {message}"
+        );
+    }
+}
+
+/// A `nuc.toml` at `origin/main` that cannot be read refuses the lane and names `origin/main`.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn an_unreadable_table_at_origin_main_refuses_the_lane() {
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["risky"],
+        paths: vec![".github/ci.yml"],
+        main: Some(Record {
+            lanes_adr: Some(LANES_ACCEPTED),
+            unreadable: Some("nuc.toml:4: unreadable — the empty string"),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert_eq!(
+        message,
+        "the nuc.toml at origin/main <origin/main> cannot be read, so its table [lanes] names no \
+         lane for the paths of the branch: nuc.toml:4: unreadable — the empty string"
     );
 }
