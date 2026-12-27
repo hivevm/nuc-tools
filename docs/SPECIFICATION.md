@@ -63,11 +63,11 @@ Only a normalization renumbers them
    tree, as Q-2 holds them, or refuses a tree the bash would read otherwise than by its bytes, or a
    tree of an earlier release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
-   which refuses or passes exactly as the bash hook of that release does, and as that of v0.14.2
-   on a tree of an earlier release; a `hook/` rule that ports no bash hook refuses only where
-   `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and without a runner, a hook
-   runs its check through `nuc gate`, unless the README names a release that `nuc` knows to ship a
-   runner.
+   which refuses or passes exactly as the bash hook of the last runner of v0.15.0 does, and
+   refuses a tree of an earlier release than v0.16.0; a `hook/` rule that ports no bash hook
+   refuses only where `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and
+   without a runner, a hook runs its check through `nuc gate`, unless the README names a release
+   that `nuc` knows to ship a runner.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -87,10 +87,10 @@ Only a normalization renumbers them
    sessions on that branch read and wrote, each request counted toward the branch its message
    names, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
-   git, on a tree of template release v0.16.0 or later, it prints the report the bash sensor of the
-   last runner of v0.15.0 prints on the same tree, byte for byte, as Q-2 holds it, or stops with
-   exit 2 where it cannot decide or the release is earlier, configuration of the caller's
-   environment that names no command aside.
+   git, on a tree of template release v0.16.0 or later, it prints the report its contract test
+   expects, which the bash sensor of the last runner of v0.15.0 printed on a twin of that tree, or
+   stops with exit 2 where it cannot decide or the release is earlier, configuration of the
+   caller's environment that names no command aside.
 10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
     `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
     tree, the remote's refs, and the standard output as the template's script of the release the
