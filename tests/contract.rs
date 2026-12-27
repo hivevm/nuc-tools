@@ -532,10 +532,14 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
         )
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
-        .chain([(
-            format!("branch/{}", nuc::branch::ready::COMMAND.name),
-            nuc::branch::ready::SECTIONS.to_owned(),
-        )])
+        .chain(
+            [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
+                (
+                    format!("branch/{}", nuc::branch::ready::COMMAND.name),
+                    reason.to_owned(),
+                )
+            }),
+        )
         .chain(
             [
                 nuc::placement::CHECK_KEY,
@@ -7531,6 +7535,283 @@ fn branch_ready_is_explained_with_its_sections() {
     let out = stdout(&output);
     assert!(out.starts_with("branch/ready: "), "{out}");
     assert!(out.contains("sections"), "{out}");
+}
+
+/// The `nuc.toml` of the fixtures of the lane: no rule, and `[lanes]` with routine and risky
+/// paths.
+fn laned_toml() -> String {
+    format!(
+        "minimum = \"{}\"\nrules = []\n\n[lanes] # the paths of the lanes\nroutine = [\n  \
+         \"docs/\",\n]\nrisky = [\".github/\", \"src/core/**\"]\n",
+        nuc::config::LANES_SINCE
+    )
+}
+
+/// A checkout on `feat/work` and its bare remote: `main` holds the `nuc.toml` of the lane, the
+/// README of the release, `.github/ci.yml`, `docs/a.md`, `src/x.rs`, and the template's ADR of
+/// the lanes with the status given, none for none, pushed to `origin`. The branch's work is made by
+/// `work` and committed, then its hand-off with the trailers `Lane:` given.
+fn laned(
+    name: &str,
+    status: Option<&str>,
+    work: impl FnOnce(&Fixture),
+    lanes: &[&str],
+) -> (Fixture, Fixture) {
+    let checkout = Fixture::new(name);
+    checkout
+        .write("nuc.toml", &laned_toml())
+        .write("README.md", support::branch::RELEASE)
+        .write(".github/ci.yml", "ci\n")
+        .write("docs/a.md", "a\n")
+        .write("src/x.rs", "x\n");
+    if let Some(status) = status {
+        checkout.write(
+            nuc::branch::ready::LANES_ADR,
+            &format!(
+                "# Changes take three lanes\n\n- **Status:** {status}\n- **Date:** 2026-12-27\n\n\
+                 ## Context\n"
+            ),
+        );
+    }
+    checkout.commit("main");
+    let remote = Fixture::new(&format!("{name}-remote"));
+    let origin = remote.root().join("origin.git");
+    let origin_path = origin.to_str().expect("a UTF-8 path");
+    support::git_in(
+        remote.root(),
+        &["init", "-q", "--bare", "-b", "main", origin_path],
+    );
+    checkout.git(&["remote", "add", "origin", origin_path]);
+    support::git_in(checkout.root(), &["push", "-q", "origin", "main"]);
+    checkout.git(&["switch", "-q", "-c", "feat/work"]);
+    work(&checkout);
+    checkout.git(&["add", "-A"]);
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", "the work"]);
+    let rev = |rev: &str| {
+        support::stdout(&checkout.git(&["rev-parse", rev]))
+            .trim()
+            .to_owned()
+    };
+    let mut message = format!(
+        "docs(handoff): the work\n\n## Proof\n\n- Measures: checks 12 s | review rounds 2 | \
+         repeats 1 | tokens -\n\nReviewed-tree: {}\nReviewed-base: {}",
+        rev("HEAD^{tree}"),
+        rev("HEAD~1")
+    );
+    for lane in lanes {
+        message.push_str(&format!("\nLane: {lane}"));
+    }
+    checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+    (checkout, remote)
+}
+
+/// The refusal of the lane: exit 2, nothing on the standard output, a line that opens with
+/// `nuc:`, names each word given, and ends in the key, `HEAD` unmoved.
+fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
+    let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
+    let output = checkout.nuc(&["branch", "ready"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{case}: {err}");
+    assert_eq!(stdout(&output), "", "{case}");
+    assert!(err.starts_with("nuc:"), "{case}: {err}");
+    for word in words {
+        assert!(err.contains(word), "{case}: {err}");
+    }
+    assert!(
+        err.trim_end().ends_with("[branch/ready:lane]"),
+        "{case}: {err}"
+    );
+    assert_eq!(checkout.git(&["rev-parse", "HEAD"]).stdout, head, "{case}");
+}
+
+/// On a tree whose head holds the template's ADR of the lanes accepted, a change of a risky path
+/// passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
+/// risky path and its deletion with routine, and a path outside the routine ones with routine.
+/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+#[test]
+fn branch_ready_refuses_a_lane_below_its_paths() {
+    let accepted = Some("🟢 accepted");
+    let (checkout, _remote) = laned(
+        "branch-ready-lane-risky",
+        accepted,
+        |c| {
+            c.write(".github/ci.yml", "changed\n");
+        },
+        &["risky"],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    type Work = fn(&Fixture);
+    let cases: [(&str, Work, &str, &[&str]); 5] = [
+        (
+            "routine",
+            |c| {
+                c.write(".github/ci.yml", "changed\n");
+            },
+            "routine",
+            &["routine", "risky", ".github/ci.yml"],
+        ),
+        (
+            "normal",
+            |c| {
+                c.write("src/core/y.rs", "y\n");
+            },
+            "normal",
+            &["normal", "risky", "src/core/y.rs"],
+        ),
+        (
+            "rename",
+            |c| {
+                c.git(&["mv", ".github/ci.yml", "docs/ci.yml"]);
+            },
+            "routine",
+            &["risky", ".github/ci.yml"],
+        ),
+        (
+            "deletion",
+            |c| {
+                c.git(&["rm", "-q", ".github/ci.yml"]);
+            },
+            "routine",
+            &["risky", ".github/ci.yml"],
+        ),
+        (
+            "outside",
+            |c| {
+                c.write("docs/b.md", "b\n").write("src/x.rs", "changed\n");
+            },
+            "routine",
+            &["routine", "normal", "src/x.rs"],
+        ),
+    ];
+    for (case, work, lane, words) in cases {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-{case}"),
+            accepted,
+            work,
+            &[lane],
+        );
+        assert_lane_refused(&checkout, case, words);
+    }
+}
+
+/// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
+/// refused where the ADR of the lanes is accepted, and passes where the head holds it proposed
+/// or not at all.
+/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+#[test]
+fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
+    let docs = |c: &Fixture| {
+        c.write("docs/b.md", "b\n");
+    };
+    let cases: [(&str, &[&str]); 3] = [
+        ("none", &[]),
+        ("two", &["routine", "normal"]),
+        ("fast", &["fast"]),
+    ];
+    for (case, lanes) in cases {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-trailer-{case}"),
+            Some("🟢 accepted"),
+            docs,
+            lanes,
+        );
+        assert_lane_refused(&checkout, case, &["Lane:"]);
+    }
+    for (case, status) in [("absent", None), ("proposed", Some("🟡 proposed"))] {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-off-{case}"),
+            status,
+            |c| {
+                c.write(".github/ci.yml", "changed\n");
+            },
+            &[],
+        );
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+}
+
+/// Routine paths alone pass with routine, and so does a change of the README that adds and
+/// removes only its line `- **Template release:** `; another line of the README with routine is
+/// refused.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn branch_ready_passes_routine_paths_and_the_release_line_with_routine() {
+    let release = support::branch::RELEASE.replace("v0.16.0", "v0.17.0");
+    let passes: [(&str, &[(&str, &str)]); 2] = [
+        ("docs", &[("docs/a.md", "changed\n"), ("docs/b.md", "b\n")]),
+        ("release", &[("README.md", &release)]),
+    ];
+    for (case, files) in passes {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-pass-{case}"),
+            Some("🟢 accepted"),
+            |c| {
+                for (path, text) in files {
+                    c.write(path, text);
+                }
+            },
+            &["routine"],
+        );
+        let output = checkout.nuc(&["branch", "ready"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+    let (checkout, _remote) = laned(
+        "branch-ready-lane-readme",
+        Some("🟢 accepted"),
+        |c| {
+            c.write(
+                "README.md",
+                &format!("{}\nMore.\n", support::branch::RELEASE),
+            );
+        },
+        &["routine"],
+    );
+    assert_lane_refused(&checkout, "readme", &["normal", "README.md"]);
+}
+
+/// `nuc explain branch/ready` names the refusal of the lane.
+/// Verifies: API-ready-checks-the-lane G-6
+#[test]
+fn branch_ready_is_explained_with_its_lane() {
+    let fixture = Fixture::new("contract-explain-branch-ready-lane");
+    let output = fixture.nuc(&["explain", "branch/ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(out.contains("Lane:") && out.contains("lane"), "{out}");
+}
+
+/// A `nuc.toml` with `[lanes]` reads for `nuc check`; a malformed one is refused as unreadable,
+/// naming the table and the key, and exits 2.
+/// Verifies: API-command-line-remap-and-lanes API-toml-refusals-keyed
+#[test]
+fn check_reads_lanes_and_refuses_a_malformed_one() {
+    let fixture = Fixture::project("check-lanes", &laned_toml(), support::branch::RELEASE);
+    let output = fixture.nuc(&["check"]);
+    assert_ne!(code(&output), Some(2), "{}", stderr(&output));
+    let minimum = nuc::config::LANES_SINCE;
+    for (tail, words) in [
+        ("[lanes]\nfast = []\n", &["[lanes]", "'fast'"][..]),
+        ("[lanes]\nrisky = []\nrisky = []\n", &["[lanes]", "'risky'"]),
+        ("[lanes]\nroutine = \"docs/\"\n", &["'routine' of [lanes]"]),
+        ("[lanes]\n[lanes]\n", &["a second [lanes]"]),
+    ] {
+        fixture.write(
+            "nuc.toml",
+            &format!("minimum = \"{minimum}\"\nrules = []\n{tail}"),
+        );
+        let output = fixture.nuc(&["check"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{tail:?}: {err}");
+        for word in words {
+            assert!(err.contains(word), "{tail:?}: {err}");
+        }
+        assert!(
+            err.trim_end().ends_with("[config/toml:unreadable]"),
+            "{tail:?}: {err}"
+        );
+    }
 }
 
 /// A hand-off commit that changes a path is no hand-off, as the script's

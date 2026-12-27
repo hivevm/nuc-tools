@@ -231,6 +231,20 @@ only once every other check has ended, and nothing beside it; two such checks ru
 other, in the order of the file, after the rest. Each key is `true` or `false`, `false` without
 it, and any other value is refused.
 
+From 0.16.0, one table `[lanes]` may stand after the keys, before or after the `[[check]]` tables.
+Its keys `routine` and `risky` are each an array of git pathspecs, as for `files`, and each absent
+key reads as no paths. A second table, another key, a key set twice, or a value of another type is
+refused, naming the table and the key, and a file with the table names `minimum` 0.16.0 or later
+([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)). `nuc branch
+ready` reads it where the tree's record holds the template's ADR of the lanes accepted
+([API-ready-checks-the-lane](docs/adr/API-ready-checks-the-lane.md)):
+
+```toml
+[lanes]
+routine = ["docs/", ":!docs/adr/"]
+risky = [".github/", "src/core/**"]
+```
+
 ### Commands
 
 - `nuc check [--repo <path>] [--format text|json|sarif]` runs the rules `nuc.toml` turns on over the
@@ -385,7 +399,9 @@ it, and any other value is refused.
   during the run ends in a key `[branch/<name>:<reason>]`: `floor`, a tree below the floor;
   `transport` and `git` for each;
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
-  `identity` and `sign` for `ready` and `claim`. A usage error, a refusal before the run, as
+  `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
+  that breaks its five sections or names no lane, or one below the lane its paths call for. A
+  usage error, a refusal before the run, as
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
   `claim` exits 2 where its script exits 1

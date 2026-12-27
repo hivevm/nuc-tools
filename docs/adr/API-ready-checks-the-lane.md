@@ -1,6 +1,6 @@
 # API-ready-checks-the-lane: `nuc branch ready` refuses a hand-off without its `Lane:` trailer, or with a lane below the one the paths of the branch call for by `[lanes]` of `nuc.toml`, on a tree whose record holds the template's ADR of the lanes
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the check of the lane in `nuc branch ready`, its source in `src/branch/ready.rs`, how it reads the table `[lanes]` of `nuc.toml` and the paths of the branch, its message and its key, and its tests
