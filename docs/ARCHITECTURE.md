@@ -673,8 +673,9 @@ a symbolic link: each `<session>.jsonl`, and each `agent-<id>.jsonl` with its `a
 under `<session>/subagents/`. The adapter of the harness turns each transcript's bytes into
 requests, tool outputs, the uses of skills, and the compactions, each with its line. The counting
 selects them by branch and time, counts each request once, reads from the order of the lines which
-skill a request belongs to and which requests carried an output, and builds the line `tokens <n>`,
-after the breakdown, the draft of a finding, and the split where they are asked for; for the draft
+skill a request belongs to and which requests carried an output, and builds the line
+`tokens <fresh> + <cache reads> cached` after the breakdown and the draft of a finding where they
+are asked for, and with `--split` the sum `tokens <n>` after it; for the draft
 it reads the README through the `Tree`. The whole output is built before it is printed, so that a
 refusal, exit 2 with its cause on the standard error, leaves the standard output empty. A `--branch`
 that selects no request beside one that does is named on the standard error. It writes nothing and

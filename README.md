@@ -337,9 +337,10 @@ risky = [".github/", "src/core/**"]
   exits 2 where it cannot decide, and on a tree below the floor, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
-  [--until <time>] [--breakdown] [--finding] [--split]` prints `tokens <n>`, the part of a
-  hand-off's Measures line the harness knows: the input, cache read, cache written, and output
-  tokens of every request the harness's sessions made on the current branch and on each branch
+  [--until <time>] [--breakdown] [--finding] [--split]` prints as its last line
+  `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the harness
+  knows, fresh being the input, cache written, and output tokens. It counts the tokens of every
+  request the harness's sessions made on the current branch and on each branch
   `--branch` adds, subagents included, each request once on the branch of its first line. A
   `--branch` that selects no request is named on the standard error. The current branch always
   counts: to measure other branches alone, as the tickets a `feat/` branch gathered, run it on a
@@ -363,12 +364,13 @@ risky = [".github/", "src/core/**"]
   the fields of the template's issue form: the README's Template release, the tokens and their four
   parts, and the tools and sizes of the largest outputs, an MCP tool as `mcp`, with no session,
   subagent, branch, or path; the human completes it and decides whether to send it. `--split`
-  prints before the last line `tokens <fresh> + <cache reads> cached`, the split a hand-off writes,
-  fresh being the input, cache written, and output tokens. It reads Claude Code's transcripts of
-  this working tree, in the directory under `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code
-  names for the working tree's path, or `CLAUDE_CODE_PROJECT_DIR_NAME` under a set
-  `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session started in a subdirectory or in another
-  worktree has a directory of its own, which `--transcripts` names. It prints nothing of their text
+  keeps the output of nuc 0.15.0: the split before the last line, and as the last line their sum,
+  `tokens <n>` ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
+  It reads Claude Code's transcripts of this working tree, in the directory under
+  `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code names for the working tree's path, or
+  `CLAUDE_CODE_PROJECT_DIR_NAME` under a set `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session
+  started in a subdirectory or in another worktree has a directory of its own, which
+  `--transcripts` names. It prints nothing of their text
   but a subagent's type and description and the names of tools and skills, a skill's as `unknown`
   where it is not lower-case letters, digits, `-`, `_`, and `:`, or where the human invoked it from
   a directory that lies under none whose name ends in `skills`. It exits 0, or 2 where a transcript

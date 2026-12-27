@@ -306,8 +306,9 @@ fn the_usage_names_gate_as_gate_names_itself() {
     assert!(usage.contains(&format!("| {synopsis} |")), "{usage}");
 }
 
-/// `nuc measure` writes its measures on the standard output, ending in `tokens <n>`, and exits 0;
-/// where it cannot read a transcript it exits 2, with nothing on the standard output.
+/// `nuc measure` writes its measures on the standard output, ending in the line to paste,
+/// `tokens <fresh> + <cache reads> cached`, and exits 0; `--split` ends in their sum instead; where
+/// it cannot read a transcript it exits 2, with nothing on the standard output.
 #[test]
 fn measure_ends_in_its_tokens_and_exits_zero_or_two() {
     let fixture = Fixture::project("contract-measure", CONFIG, README);
@@ -321,11 +322,10 @@ fn measure_ends_in_its_tokens_and_exits_zero_or_two() {
     let path = dir.to_str().expect("UTF-8");
     let output = fixture.nuc(&["measure", "--transcripts", path]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert!(
-        stdout(&output).ends_with("tokens 10\n"),
-        "{}",
-        stdout(&output)
-    );
+    assert_eq!(stdout(&output), "tokens 8 + 2 cached\n");
+    let output = fixture.nuc(&["measure", "--transcripts", path, "--split"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "tokens 8 + 2 cached\ntokens 10\n");
 
     let output = fixture.nuc(&["measure", "--transcripts", path, "--breakdown"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
@@ -335,7 +335,7 @@ fn measure_ends_in_its_tokens_and_exits_zero_or_two() {
         "{text}"
     );
     assert!(
-        text.ends_with("tokens 10\n"),
+        text.ends_with("tokens 8 + 2 cached\n"),
         "the breakdown stands before the line: {text}"
     );
     let output = fixture.nuc(&["measure", "--transcripts", path, "--finding"]);
@@ -343,7 +343,7 @@ fn measure_ends_in_its_tokens_and_exits_zero_or_two() {
     let text = stdout(&output);
     assert!(text.starts_with("## Template release\n"), "{text}");
     assert!(
-        text.ends_with("tokens 10\n"),
+        text.ends_with("tokens 8 + 2 cached\n"),
         "the draft stands before the line: {text}"
     );
 

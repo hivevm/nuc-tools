@@ -17,7 +17,7 @@ use super::{PASSED, git};
 /// The options of `nuc measure`: the harness, Claude Code where none is named; the directory of
 /// its transcripts, the harness's own where none is named; the branches each `--branch` adds to the
 /// current one; the time range; whether to break the tokens down; whether to draft a template
-/// finding; and whether to split the tokens. Each but `--branch` at most once.
+/// finding; and whether to add their sum after the split. Each but `--branch` at most once.
 #[derive(Default)]
 struct Options<'a> {
     harness: Option<Harness>,
@@ -40,8 +40,9 @@ struct Transcript {
 }
 
 /// `nuc measure`: the tokens the harness's sessions on the selected branches read and wrote,
-/// written as `tokens <n>` on the standard output, after their breakdown, a draft of a template
-/// finding, and their split where they are asked for. Each `--branch` that selects no request is
+/// written as `tokens <fresh> + <cache reads> cached` on the standard output, after their
+/// breakdown and a draft of a template finding where they are asked for; `--split` adds their sum,
+/// `tokens <n>`, as the last line. Each `--branch` that selects no request is
 /// named on the standard error, where another branch selects one.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let options = parse(options).ok_or_else(super::usage)?;
@@ -96,9 +97,13 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     if options.finding {
         out.push_str(&measure::finding(&measures, release(&root)?.as_deref()));
     }
+    // By default the last line is the split, the part of the Measures line to paste; `--split`
+    // keeps the output it printed before, the split and then the sum
+    // (API-command-line-and-claim-exits).
+    out.push_str(&measure::split(measures.total));
     if options.split {
-        out.push_str(&measure::split(measures.total));
         out.push('\n');
+        out.push_str(&measure::line(measures.total.total()));
     }
     let unselected: std::collections::BTreeSet<&String> = named
         .iter()
@@ -115,7 +120,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
             dir.display()
         );
     }
-    println!("{out}{}", measure::line(measures.total.total()));
+    println!("{out}");
     Ok(PASSED)
 }
 
