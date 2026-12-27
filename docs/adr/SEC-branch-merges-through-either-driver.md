@@ -35,7 +35,7 @@ The main case of the readiness script's self-test merges the index through that 
 Three forces bear on it:
 
 - **Q-7.** `nuc` runs no command of the repository's content or configuration. The hooks are off,
-  and a filter is refused (API-branch-commands-keep-remote-hooks). No ADR decides merge drivers.
+  and a filter is refused (API-branch-commands-check-the-handoff). No ADR decides merge drivers.
 - **Parity.** A rebase that merges the index as text conflicts where the script's rebase merges it
   cleanly. Refusing every driver refuses the main case.
 - **The driver is `nuc`'s.** The template's driver is a shim that calls `nuc hook
@@ -69,7 +69,7 @@ refuse every other merge driver a path it merges would run.
 - **No filter runs:** the step empties the command of every filter driver the configuration names
   with `-c`. A merge may write a path no check asks, such as the path merge-ort moves a side of a
   conflict to. A path the checks ask is refused before the step where a filter covers it
-  (API-branch-commands-keep-remote-hooks).
+  (API-branch-commands-check-the-handoff).
 - **Every other driver:** before the step, `nuc` asks which driver the attributes of that commit
   name for every path the step may merge. Those are the paths of `HEAD` and of the tree it merges
   onto, and each path a commit of the branch changes since the merge base. A rename counts with

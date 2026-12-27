@@ -190,9 +190,9 @@ changed check with its ADR. Those of 0.17.0 name the new exit code of `nuc branc
   API-command-line-and-check-keys now. It carries every clause word for word, and adds `nuc remap`
   among the exceptions of clause 7, the table `[lanes]`, and the refusals of the hand-off in
   clause 8. API-branch-commands-check-the-handoff supersedes API-branch-commands-keep-remote-hooks
-  now too. It carries every clause word for word, and makes the two refusals of the hand-off the
-  exception where `ready` leaves the bash. API-command-line-and-claim-exits then supersedes both
-  successors in 0.17.0. The maintainer decided so on 2026-12-27.
+  now too. It carries every clause word for word but the release item, and makes the two refusals
+  of the hand-off the exception where `ready` leaves the bash. API-command-line-and-claim-exits
+  then supersedes both successors in 0.17.0. The maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.

@@ -27,9 +27,10 @@ hand-off, `nuc` 0.16.0 cannot tell v0.18.0 from v0.17.0 by the release, and a tr
 (API-ready-checks-handoff-sections).
 
 This refusal is no script's, so `ready` stops where the script would rebase.
-API-branch-commands-check-the-handoff names it as the one place where `ready` leaves the bash, and
-clause 8 of API-command-line-remap-and-lanes gives it its exit and its key. The maintainer decided
-on 2026-12-27 that the refusal exits 2 and ends in a key, as every refusal of `nuc`'s own does.
+API-branch-commands-check-the-handoff names it as one of the two places where `ready` leaves the
+bash, and clause 8 of API-command-line-remap-and-lanes gives it its exit and its key. The
+maintainer decided on 2026-12-27 that the refusal exits 2 and ends in a key, as every refusal of
+`nuc`'s own does.
 
 ## Decision
 
@@ -47,10 +48,10 @@ status 🟢.
    counts with both of its paths.
 4. **The lane its paths call for.**
    - `risky` where a path matches the pathspecs of `risky` taken together, as
-     `git ls-files -- <pathspecs>` matches them;
-   - else `routine` where every path matches the pathspecs of `routine` taken together, in the same
-     way. It is `routine` also where the only path is `README.md` and the only lines its diff adds
-     or removes start with `- **Template release:** `, the form `nuc` reads the release from;
+     `git diff --name-only --no-renames <merge base> HEAD -- <pathspecs>` lists it;
+   - else `routine` where that command with the pathspecs of `routine` lists every path. It is
+     `routine` also where the only path is `README.md` and the only lines its diff adds or removes
+     start with `- **Template release:** `, the form `nuc` reads the release from;
    - else `normal`.
 
    An empty branch calls for `routine`. A key of `[lanes]` without paths matches no path.
@@ -124,6 +125,7 @@ The branch tests of `ready` run it on fixture repositories and cite this ADR:
   `[branch/ready:lane]`;
 - a hand-off without a `Lane:` trailer, with two, or with `Lane: fast`, exits 2 with that key;
 - a branch that renames a risky file to a routine path, with `Lane: routine`, exits 2;
+- a branch that deletes a risky file, with `Lane: routine`, exits 2;
 - a branch that touches only routine paths passes with `Lane: routine`, and so does a branch that
   changes only the line `- **Template release:** …` of the README;
 - a branch that changes another line of the README with `Lane: routine` exits 2;

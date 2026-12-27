@@ -53,8 +53,9 @@ We will add the command `nuc remap [--check] <map file>`, which does what
 1. **The command.** `nuc remap` is a command of its own at the top of the command line, beside
    `nuc check` and `nuc upgrade`. The name is the script's, so a skill's line changes only from
    `.agents/skills/normalize/remap.sh` to `nuc remap`.
-2. **The arguments.** One map file, and `--check`, which may stand before or after it. Any other
-   option, a second map, or a missing map refuses before anything runs.
+2. **The arguments.** One map file, and `--check`, which may stand before or after it. It also
+   takes `--repo <path>`, as every `nuc` command does, which the script does not. Any other option,
+   a second map, or a missing map refuses before anything runs.
 3. **The map format.** A map is a file of lines `OLD NEW`, as the script's header gives it:
    - blank lines and lines starting with `#` are ignored;
    - an identifier is `<CAT>-<slug>`, a clause `<CAT>-<slug>§n`, a criterion `G-n` or `Q-n`;
@@ -63,7 +64,8 @@ We will add the command `nuc remap [--check] <map file>`, which does what
      without a line to apply;
    - the map's path is read from the working directory, before the command moves to the top of
      the repository.
-4. **What it rewrites.** The command reads the repository of the working directory, from its top.
+4. **What it rewrites.** The command reads the repository `--repo` names, else the repository of
+   the working directory, from its top.
    Outside a git working tree it refuses. It reads no `nuc.toml`, as the script reads none.
    - The files are the ones git tracks and the new ones it does not ignore, as `git ls-files`
      lists them.
@@ -91,8 +93,9 @@ We will add the command `nuc remap [--check] <map file>`, which does what
    - 2 when references are left for the hand and none would move;
    - 1 on a refusal, and with `--check` when a reference would move, also beside references left.
 
-   A panic exits 101, as for every command. The script has no such exit, and the take-up names it
-   as the one difference, as clause 2 of `NUC-template-bash-moves-into-nuc` asks.
+   A panic exits 101, as for every command. The script has no such exit. It and `--repo` of clause
+   2 are the two differences, which the take-up names, as clause 2 of
+   `NUC-template-bash-moves-into-nuc` asks.
 7. **On instruction.** `nuc remap` changes the repository. It is no check, no sensor, and no entry
    of the list `nuc gate` runs. It runs on the instruction of a human or a skill, as the script did
    (NUC-checks-run-by-nuc §5).

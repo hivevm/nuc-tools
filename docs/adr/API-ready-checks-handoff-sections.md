@@ -26,9 +26,10 @@ holds `NUC-handoff-has-five-sections` with the status 🟢 asks for the five sec
 release.
 
 This refusal is no script's, so `ready` stops where the script would rebase.
-API-branch-commands-check-the-handoff names it as the one place where `ready` leaves the bash, and
-clause 8 of API-command-line-remap-and-lanes gives it its exit and its key. The maintainer decided
-on 2026-12-27 that the refusal exits 2 and ends in a key, as every refusal of `nuc`'s own does.
+API-branch-commands-check-the-handoff names it as one of the two places where `ready` leaves the
+bash, and clause 8 of API-command-line-remap-and-lanes gives it its exit and its key. The
+maintainer decided on 2026-12-27 that the refusal exits 2 and ends in a key, as every refusal of
+`nuc`'s own does.
 
 ## Decision
 
@@ -45,7 +46,7 @@ tree whose record holds `NUC-handoff-has-five-sections` with the status 🟢.
    in this order, each counted at its first line. Another heading may stand after `Review`, as the
    template's Latitude allows. It may also stand between two of the five, which breaks no order
    that clause 3 of the template names. A heading of the five that stands a second time is refused
-   as out of order.
+   as repeated.
 3. **Where in the run.** The check comes after the check of the `Measures:` line and before the
    rebase. A branch it refuses is left as it was.
 4. **The refusal.** It exits 2, with an empty standard output, as clause 8 of

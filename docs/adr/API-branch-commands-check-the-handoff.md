@@ -25,11 +25,18 @@ three changes:
   carries, and refuse a release without the script. From v0.16.0 on no release ships the scripts,
   and API-releases-from-v0-16-0 §2 checks a tree of v0.16.0 as the last runner of v0.15.0 checked
   it. Read word for word, the item would refuse every tree `nuc` decides. It now names the last
-  runner of v0.15.0, as that clause does for the rules. The item *Release* changes.
+  runner of v0.15.0, as that clause does for the rules. The item *Release* changes, and so does
+  its Enforcement: the bullet that had each subcommand exit 2 with `[branch/<name>:release]` on a
+  tree whose release has no such script goes, since no run reaches that key.
 - **The parity harness.** TEST-copied-tables-record-the-bash §6 voids the comparison of `nuc
   branch` with its scripts, in the *Applies to*, the Consequences, and the Enforcement of
   API-branch-commands-keep-remote-hooks. No successor of it keeps a void duty. The contract tests
   assert the standard output and the exit code the scripts had, so this ADR names them alone.
+
+Outside the Decision, the text changes only where these three changes reach. The Alternatives name
+NUC-checks-run-by-nuc where they named the old ADR on the checks. The Consequences drop Q-2, and
+their Negative names each contract test in place of the parity harness. The Follow-ups and the
+Sources follow the same changes. None of these changes a duty.
 
 The context of API-branch-commands-keep-remote-hooks, as it stood:
 
@@ -96,7 +103,7 @@ ready` stops on a hand-off without its sections or its lane, where the bash woul
   exit codes are those of the bash: 0 done, 1 refused or stopped, 2 an argument or a state not
   decided. A refusal of `nuc`'s own ends in a key `[branch/<name>:<reason>]`. The exception is the
   two refusals of the hand-off in `ready`. Each exits 2 with an empty standard output, where the
-  bash would print its lines and exit 0. Its key is `[branch/ready:sections]` or
+  bash would go on to the rebase. Its key is `[branch/ready:sections]` or
   `[branch/ready:lane]`, as API-ready-checks-handoff-sections and API-ready-checks-the-lane decide.
 - **Hooks:** every git call runs with `core.hooksPath` at the null device, as every call of `nuc`
   does. A hook of the repository `nuc` runs in does not run, though the bash's git runs it. The

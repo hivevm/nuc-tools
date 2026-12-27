@@ -389,7 +389,8 @@ exit codes, as the clauses below decide.
 
 11. **The branch commands.** `nuc branch` ports the template's three git workflow scripts as
     subcommands that change the repository as the bash does. They run no hook of the repository
-    `nuc` runs in.
+    `nuc` runs in. `nuc branch ready` stops on a hand-off without its sections or its lane, where
+    the bash would go on.
     - **Names:** `nuc branch ready` ports `scripts/ready-for-main.sh`. `nuc branch drop` ports
       `scripts/drop-merged-branch.sh`. `nuc branch claim <ticket> [<remote>]` ports the
       work-tickets skill's `claim.sh`.
@@ -406,7 +407,7 @@ exit codes, as the clauses below decide.
       not decided. A lost claim is an exception: it exits 3, as clause 8 decides. A refusal of
       `nuc`'s own ends in a key `[branch/<name>:<reason>]`. The two refusals of the hand-off in
       `ready` are the other exception. Each exits 2 with an empty standard output, where the bash
-      would print its lines and exit 0. Each ends in `[branch/ready:sections]` or
+      would go on to the rebase. Each ends in `[branch/ready:sections]` or
       `[branch/ready:lane]`, as clause 8 decides.
     - **Hooks:** every git call runs with `core.hooksPath` at the null device, as every call of
       `nuc` does. A hook of the repository `nuc` runs in does not run, though the bash's git runs

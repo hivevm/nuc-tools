@@ -301,7 +301,7 @@ exit codes, as the clauses below decide.
 - options a rule may take;
 - the wording of the messages, which may change in any release, but for the labels that open
   the lines of `nuc branch`, which clause 8 names;
-- the output of `nuc explain`, which is prose. It takes a rule ID only, not a key, and
+- the output of `nuc explain`, which is prose. It takes a rule ID, not a key, or the name
   `branch/ready`, whose text names the two reasons of the refusals of the hand-off;
 - what `nuc branch` does to the repository and when it refuses, which
   API-branch-commands-check-the-handoff and the ADRs it names decide;
