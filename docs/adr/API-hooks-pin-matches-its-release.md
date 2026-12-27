@@ -29,12 +29,14 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
 
 1. **The rule and the first release.** The rule is `hooks/pin`. The change decides from template
    release v0.16.0 on, on every tree `nuc` decides.
-2. **The table.** `nuc` carries, for each release of nuc-tools that ships `shims/`, two things:
+2. **The table.** `nuc` carries, for each release of nuc-tools from v0.11.0 on, two things:
    - the blob of each hook in that release's `shims/`, the five hooks or the four without
      `merge-adr-index`;
    - the `hook/` rules of that release.
 
-   A release adds its own row in the change that releases it. A row once released never changes.
+   v0.11.0 is the release the hooks of template release v0.16.0 come from, the earliest template
+   release `nuc` decides. A release adds its own row in the change that releases it. A row once
+   released never changes.
 3. **The blobs.** The rule fails a pin where a hook it lists has a blob other than that hook's in
    the release the `release` line names. The reason is `blob`, and the finding names the hook. A
    pin of the four hooks without `merge-adr-index`, as API-index-driver-is-nuc §2 allows, is held
@@ -42,7 +44,8 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
 4. **The rule lines.** The rule fails a pin whose `rule hook/…` lines are not the `hook/` rules of
    that release, each once. The reason is `rule`, and the finding names each rule missing or extra.
 5. **An unknown release.** The rule fails a pin whose `release` line names a release the table
-   lacks, with the reason `unknown`. A release newer than the running `nuc` is one such: its
+   lacks, with the reason `unknown`. A release before v0.11.0 is one such. A release newer than the
+   running `nuc` is another: its
    `minimum`, which `hooks/toml` holds, refuses the run first.
 6. **What stays.** Each finding the rule reports today stays. A pin without a `release` line still
    fails with `release`, and the checks of clauses 3 to 5 then do not run.
@@ -67,6 +70,10 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
 None.
 
 ## Alternatives considered
+
+- **A row for each release that ships `shims/`, from v0.1.0 on** — every pin of a hook passes the
+  table. But no template release `nuc` decides pins a release before v0.11.0, and the eighteen
+  rows would hold thirteen that no tree of the floor needs.
 
 - **Hold the blobs alone** — a smaller table. But a pin with a rule line deleted still passes, and
   `hooks/toml` then lets `nuc.toml` leave that rule off.

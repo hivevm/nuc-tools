@@ -52,8 +52,8 @@ then refused where `nuc` reads the file, by every command.
 
 Where the old text cited an ADR as deciding that a later ADR supersedes, the clause cites that
 successor, and decides the same: API-remap-names-its-differences for `nuc remap`, and
-API-ready-lanes-at-the-base for the lane. The second reads the table and the template's ADR of the
-lanes at the merge base, which clause 12 leaves to it.
+API-ready-judges-at-the-base for the sections and the lane. The second reads the template's ADRs
+and the table at the merge base, which clause 12 leaves to it.
 
 The parity harness that compared `nuc branch` with its scripts is retired
 (TEST-copied-tables-record-the-bash), so the Enforcement no longer names it. The contract tests
@@ -336,12 +336,12 @@ exit codes, as the clauses below decide.
    - It exits 1 where the subcommand refuses as its script does, or a step stops. Such an exit
      carries no finding and no key. The first line `nuc` writes on the standard error, after any
      lines of git's, opens with the script's label.
-   - `nuc branch ready` refuses a hand-off that lacks one of its sections, as
-     [API-ready-checks-handoff-sections](API-ready-checks-handoff-sections.md) decides, with the key
+   - `nuc branch ready` refuses a hand-off that lacks one of its sections, with the key
      `[branch/ready:sections]`. It refuses one that lacks its lane or names a lane below its paths,
-     as [API-ready-lanes-at-the-base](API-ready-lanes-at-the-base.md) decides, with the key
-     `[branch/ready:lane]`. These refusals are no script's. They are refusals of `nuc`'s own during
-     the run and exit 2, as a bullet below decides.
+     with the key `[branch/ready:lane]`. Both are as
+     [API-ready-judges-at-the-base](API-ready-judges-at-the-base.md) decides. These refusals are
+     no script's. They are refusals of `nuc`'s own during the run and exit 2, as a bullet below
+     decides.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, and only there.
      That exit carries no key. The last line on the standard error, the one `nuc` writes, opens
      with the label `claim:` and says that another session was first. Git's lines of a step may
@@ -447,7 +447,7 @@ exit codes, as the clauses below decide.
     - A `nuc.toml` with the table must name in `minimum` at least the first release of `nuc` that
       reads it. Otherwise `nuc` refuses the run as unreadable.
     - Which lane a change takes by these paths, and at which commit `nuc` reads the table for it,
-      API-ready-lanes-at-the-base decides.
+      API-ready-judges-at-the-base decides.
 
 **Out of scope:**
 
@@ -462,7 +462,7 @@ exit codes, as the clauses below decide.
   which [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
 - what `nuc remap` reads and rewrites, which API-remap-names-its-differences decides;
 - which sections a hand-off carries and which lane a change takes, which
-  API-ready-checks-handoff-sections and API-ready-lanes-at-the-base decide.
+  API-ready-judges-at-the-base decides.
 
 ## Latitude
 
