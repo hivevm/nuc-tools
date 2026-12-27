@@ -203,7 +203,13 @@ fn selected(
             .partition(|check| only.contains(&check.label.as_str()));
         plan = kept;
         if ci {
-            left.extend(dropped.into_iter().map(|check| check.label));
+            // An entry whose rules nuc.toml leaves off runs in no job, so none is left to one.
+            left.extend(
+                dropped
+                    .into_iter()
+                    .filter(|check| !matches!(check.how, How::Off(_)))
+                    .map(|check| check.label),
+            );
         }
         if let Ok(checks) = &mut declared {
             let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(checks)

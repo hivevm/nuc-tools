@@ -15,8 +15,9 @@ use super::{EARLIEST, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::bash::{find, is_space};
 use crate::check_lists::{
-    CHECKS, GUIDE, TOML, finding_of, gate_ci_only, indented_key, job_line, key_at, key_line,
-    line_script, not_gates_declared, required_checks, skip_spaces, strategy_matrix,
+    CHECKS, GUIDE, TOML, finding_of, gate_ci_command, gate_ci_only, indented_key, job_line, key_at,
+    key_line, line_script, not_gates_declared, required_checks, run_key, run_value, skip_spaces,
+    strategy_matrix,
 };
 use crate::config::Version;
 use crate::finding::Finding;
@@ -303,7 +304,13 @@ impl Workflows {
         };
         let mut in_jobs = false;
         let mut key: Option<&[u8]> = None;
-        for line in read_lines(text) {
+        let lines = read_lines(text);
+        // The line of a block scalar of one line that is a gate step, read with its `run:`.
+        let mut skip = None;
+        for (at, &line) in lines.iter().enumerate() {
+            if skip == Some(at) {
+                continue;
+            }
             if line.starts_with(b"jobs:") {
                 in_jobs = true;
                 continue;
@@ -345,6 +352,12 @@ impl Workflows {
                 r.ran(line, is_checks, labels);
                 continue;
             }
+            if let Some((labels, content)) = block_gate(&lines, at) {
+                r.ran(line, is_checks, labels);
+                r.run_col = None;
+                skip = Some(content);
+                continue;
+            }
             let Some((script, _)) = line_script(line) else {
                 continue;
             };
@@ -352,6 +365,34 @@ impl Workflows {
         }
         r.job_done();
     }
+}
+
+/// The labels of a gate step whose `run:` on line `at` is a block scalar, `|` or `>`, of one line
+/// of content deeper than the `run:`, and the index of that line; `None` for any other line. Its
+/// command is read as a one-line `run:` is (SEC-gate-jobs-split-declared-checks §8).
+fn block_gate(lines: &[&[u8]], at: usize) -> Option<(Vec<String>, usize)> {
+    let line = lines[at];
+    let value = run_key(line)?;
+    if !matches!(skip_spaces(value).first(), Some(b'|' | b'>')) {
+        return None;
+    }
+    let col = find(line, b"run:")?;
+    let content = |l: &&[u8]| {
+        let rest = skip_spaces(l);
+        !rest.is_empty() && rest[0] != b'#'
+    };
+    let deeper = |l: &[u8]| l.iter().take_while(|&&b| b == b' ').count() > col;
+    let mut below = lines[at + 1..]
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| content(l))
+        .take_while(|(_, l)| deeper(l));
+    let (first, text) = below.next()?;
+    if below.next().is_some() {
+        return None;
+    }
+    let command = run_value(value, &[text])?;
+    Some((gate_ci_command(&command)?, at + 1 + first))
 }
 
 impl<'a> Reading<'a, '_> {
@@ -785,13 +826,12 @@ mod tests {
         assert_eq!(tree.messages(), [absent(CHECKS)]);
     }
 
-    /// `not_gates` of `nuc.toml` frees a workflow from the gate, each entry checked at
-    /// `nuc.toml`, and the required checks are still compared.
     /// Gate jobs that split the list by `--only` run it together: every entry by its label in
     /// some job of `checks.yml` passes, each entry no job names is `missed`, and a label that
     /// names no entry and no declared check is `label`. A step that runs the whole list leaves
     /// nothing missed; an entry whose rules `nuc.toml` all leaves off needs no job; and each such
-    /// job is named as a required check.
+    /// job is named as a required check. A label holds `: `, so the step that names it stands in
+    /// YAML quotes or as a block scalar, each read as its one line.
     /// Verifies: API-rules-read-the-carried-list, SEC-gate-jobs-split-declared-checks
     #[test]
     fn gate_jobs_that_split_the_list_run_every_entry_by_its_label() {
@@ -799,7 +839,7 @@ mod tests {
         let gate = "nuc gate --ci \"$A\" \"$B\" \"$C\"";
         let step = |labels: &[&str]| {
             let only: Vec<String> = labels.iter().map(|l| format!(" --only \"{l}\"")).collect();
-            format!("      - run: {gate}{}\n", only.concat())
+            format!("      - run: '{gate}{}'\n", only.concat())
         };
         let labels: Vec<&str> = list.entries.iter().map(|entry| entry.label).collect();
         let (first, rest) = labels.split_at(3);
@@ -811,6 +851,37 @@ mod tests {
         ));
         tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `more`"));
         assert_eq!(tree.messages(), Vec::<String>::new());
+        let block = |labels: &[&str], indicator: &str| {
+            let only: Vec<String> = labels.iter().map(|l| format!(" --only '{l}'")).collect();
+            format!(
+                "      - run: {indicator}\n          {gate}{}\n",
+                only.concat()
+            )
+        };
+        let double = |labels: &[&str]| {
+            let only: Vec<String> = labels
+                .iter()
+                .map(|l| format!(" --only \\\"{l}\\\""))
+                .collect();
+            let gate = gate.replace('"', "\\\"");
+            format!("      - run: \"{gate}{}\" # by label\n", only.concat())
+        };
+        for (docs, more) in [
+            (block(first, "|"), block(rest, ">-")),
+            (double(first), double(rest)),
+        ] {
+            tree.checks = Some(format!(
+                "jobs:\n  docs:\n    steps:\n{docs}  more:\n    steps:\n{more}"
+            ));
+            assert_eq!(tree.messages(), Vec::<String>::new(), "{docs}{more}");
+        }
+        // A block of two lines is no step of the gate: neither job runs the list.
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n      - run: |\n          {gate}\n          true\n"
+        ));
+        tree.contributing = Some(GUIDE_TEXT.to_owned());
+        assert_eq!(tree.keys(), ["github/check-lists:inline"]);
+        tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `more`"));
         let (dropped, kept) = rest.split_last().expect("an entry");
         tree.checks = Some(format!(
             "jobs:\n  docs:\n    steps:\n{}  more:\n    steps:\n{}",
@@ -872,6 +943,8 @@ mod tests {
         assert_eq!(keys(false), ["github/check-lists:absent"]);
     }
 
+    /// `not_gates` of `nuc.toml` frees a workflow from the gate, each entry checked at
+    /// `nuc.toml`, and the required checks are still compared.
     /// Verifies: API-toml-names-no-gate-workflows
     #[test]
     fn the_workflows_nuc_toml_names_are_no_gate() {

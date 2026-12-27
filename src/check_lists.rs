@@ -472,15 +472,107 @@ pub fn gate_ci_step(line: &[u8]) -> bool {
 /// `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+nuc[[:space:]]+gate([[:space:]]+--verbose)?`
 /// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`, with
 /// none or more options `--only <label>` after its three values and before the last `--verbose`,
-/// each label one word as [`only_label`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
+/// each label one word as [`only_label`] reads it. The value of the `run:` may stand in YAML
+/// quotes, as [`run_value`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
 pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
+    let value = run_key(line)?;
+    gate_ci_command(&run_value(value, &[])?)
+}
+
+/// The text after the `run:` of a line that opens with it, an item's `- ` before it allowed, and
+/// one blank or more after it.
+pub fn run_key(line: &[u8]) -> Option<&[u8]> {
     let mut s = skip_spaces(line);
     if let Some(rest) = s.strip_prefix(b"-") {
         s = spaces_then(rest)?;
     }
-    let mut s = s
-        .strip_prefix(b"run:")
-        .and_then(|s| space_then(s, b"nuc"))
+    spaces_then(s.strip_prefix(b"run:")?)
+}
+
+/// The value of a `run:`, as YAML reads it, from the text after its colon and the lines of
+/// content below it, where the value is one line: a plain scalar as it stands, the scalar of a
+/// single- or double-quoted string, where a double-quoted one escapes only `"` and `\`, and the
+/// one line of a block scalar `|` or `>`. A comment may follow a quoted string or the indicator of
+/// a block. `None` for any other form, such as a plain or quoted scalar that goes on below
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn run_value(value: &[u8], below: &[&[u8]]) -> Option<Vec<u8>> {
+    let value = trim_spaces(value);
+    // After the closing quote: nothing, or a comment after a blank.
+    let ends = |after: &[u8]| {
+        let rest = skip_spaces(after);
+        rest.is_empty() || (rest.len() < after.len() && rest[0] == b'#')
+    };
+    match value.first() {
+        Some(b'|' | b'>') => {
+            let indicator = value[1..]
+                .strip_prefix(b"-")
+                .or(value[1..].strip_prefix(b"+"));
+            let indicator = indicator.unwrap_or(&value[1..]);
+            let header = skip_spaces(indicator);
+            let blank = header.len() < indicator.len() || indicator.is_empty();
+            let [line] = below else {
+                return None;
+            };
+            (header.is_empty() || (blank && header[0] == b'#')).then(|| trim_spaces(line).to_vec())
+        }
+        Some(b'\'') if below.is_empty() => {
+            let mut out = Vec::new();
+            let mut i = 1;
+            while i < value.len() {
+                match (value[i], value.get(i + 1)) {
+                    (b'\'', Some(b'\'')) => {
+                        out.push(b'\'');
+                        i += 2;
+                    }
+                    (b'\'', _) => return ends(&value[i + 1..]).then_some(out),
+                    (b, _) => {
+                        out.push(b);
+                        i += 1;
+                    }
+                }
+            }
+            None
+        }
+        Some(b'"') if below.is_empty() => {
+            let mut out = Vec::new();
+            let mut i = 1;
+            while i < value.len() {
+                match (value[i], value.get(i + 1)) {
+                    (b'\\', Some(&escaped @ (b'"' | b'\\'))) => {
+                        out.push(escaped);
+                        i += 2;
+                    }
+                    (b'\\', _) => return None,
+                    (b'"', _) => return ends(&value[i + 1..]).then_some(out),
+                    (b, _) => {
+                        out.push(b);
+                        i += 1;
+                    }
+                }
+            }
+            None
+        }
+        Some(_) if below.is_empty() => Some(value.to_vec()),
+        _ => None,
+    }
+}
+
+/// The text without its leading and trailing spaces.
+fn trim_spaces(s: &[u8]) -> &[u8] {
+    let s = skip_spaces(s);
+    let end = s.iter().rposition(|&b| !is_space(b)).map_or(0, |at| at + 1);
+    &s[..end]
+}
+
+/// The labels of the options `--only` of a command `nuc gate --ci`, the value of a `run:`, none
+/// for a command that runs every check, and `None` for any other: `nuc gate`, `--verbose` or not,
+/// `--ci` and three variables in double quotes, none or more options `--only <label>`, each label
+/// one word as [`only_label`] reads it, and `--verbose` or not, the words apart by blanks. Both
+/// `checks/declared` and `github/check-lists` read a gate step by it
+/// (SEC-gate-jobs-split-declared-checks §8).
+pub fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
+    let mut s = skip_spaces(command)
+        .strip_prefix(b"nuc")
         .and_then(|s| space_then(s, b"gate"))?;
     if let Some(rest) = space_then(s, b"--verbose") {
         s = rest;
@@ -741,6 +833,48 @@ mod tests {
         }
     }
 
+    /// The value of a `run:` as YAML reads it where it is one line: plain, single-quoted with `''`
+    /// for a quote, double-quoted with `\"` and `\\`, a comment after the closing quote, and a
+    /// block `|` or `>` of one line; any other form is none.
+    /// Verifies: SEC-gate-jobs-split-declared-checks
+    #[test]
+    fn a_run_value_is_read_in_its_yaml_forms_where_it_is_one_line() {
+        let value = |text: &str, below: &[&str]| {
+            let below: Vec<&[u8]> = below.iter().map(|l| l.as_bytes()).collect();
+            run_value(text.as_bytes(), &below).map(|v| String::from_utf8(v).expect("UTF-8"))
+        };
+        let one = |text: &str| value(text, &[]);
+        assert_eq!(one(" a b ").as_deref(), Some("a b"));
+        assert_eq!(one(" 'it''s: \"x\"' ").as_deref(), Some("it's: \"x\""));
+        assert_eq!(
+            one(" \"say \\\"x\\\" \\\\\" # c").as_deref(),
+            Some("say \"x\" \\")
+        );
+        assert_eq!(value(" |", &["  cmd: a  "]).as_deref(), Some("cmd: a"));
+        assert_eq!(value(" >- # c", &["cmd"]).as_deref(), Some("cmd"));
+        for (text, below) in [
+            (" 'open", &[][..]),
+            (" \"open", &[]),
+            (" 'x' y", &[]),
+            (" 'x'# c", &[]),
+            (" \"\\n\"", &[]),
+            (" plain", &["more"]),
+            (" 'x'", &["more"]),
+            (" |", &["a", "b"]),
+            (" |", &[]),
+            (" |2", &["a"]),
+            (" |# c", &["a"]),
+        ] {
+            assert_eq!(value(text, below), None, "{text:?} {below:?}");
+        }
+        assert_eq!(
+            gate_ci_only(
+                b"  - run: 'nuc gate --ci \"$A\" \"$B\" \"$C\" --only \"github: adapter check\"'"
+            ),
+            Some(vec!["github: adapter check".to_owned()])
+        );
+    }
+
     /// A step `nuc gate --ci` may name checks by `--only` after its three values, each label one
     /// word in one of three forms; a label in another form, or `--only` before `--ci`, makes the
     /// line no gate step.
@@ -753,8 +887,8 @@ mod tests {
             (" --only docs", Some(vec!["docs"])),
             (" --only docs --verbose", Some(vec!["docs"])),
             (
-                " --only \"github: adapter check\"  --only 'Fixups check'",
-                Some(vec!["github: adapter check", "Fixups check"]),
+                " --only \"Budget check\"  --only 'Fixups check'",
+                Some(vec!["Budget check", "Fixups check"]),
             ),
             ("\t--only\ta", Some(vec!["a"])),
             (" --only \"a$b\"", None),

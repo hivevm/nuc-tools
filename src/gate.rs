@@ -424,6 +424,13 @@ pub const UNREAD: &str = "The checks nuc.toml declares";
 /// (API-command-line-and-check-keys).
 pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> {
     for check in checks {
+        if check.label == lists::SPLIT_CHECK_LISTS {
+            return Err(format!(
+                "nuc.toml:{}: the check '{}' carries the label of the check a run under --ci \
+                 with --only adds, and a label names one check — not decided",
+                check.line, check.label
+            ));
+        }
         if let Some(listed) = list.iter().find(|listed| listed.label() == check.label) {
             return Err(format!(
                 "nuc.toml:{}: the check '{}' carries the label of {}, and a label names one \

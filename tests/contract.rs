@@ -9281,9 +9281,10 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 
 /// The rule of the fourth list: a declared check whose program and arguments no step of
 /// `checks.yml` runs is a finding naming its label, at the line of its table; a step whose `run`
-/// is one line of those words, split at spaces, matches it; a `run` with a quote, a backslash, or
-/// a `$` matches no declared check, and neither does one in a block, one that goes on, one of a
-/// step with its own `shell:` or `working-directory:`, nor a workflow other than `checks.yml`.
+/// is one line of those words, split at spaces, matches it, plain, in YAML quotes, or as a block
+/// of one line; a `run` with a quote, a backslash, or a `$` matches no declared check, and neither
+/// does one that goes on, one of a step with its own `shell:` or `working-directory:`, nor a
+/// workflow other than `checks.yml`.
 /// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
@@ -9307,7 +9308,12 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "{}",
         stdout(&output)
     );
-    for run in ["cargo fmt --all --check", "cargo  fmt --all --check  "] {
+    for run in [
+        "cargo fmt --all --check",
+        "cargo  fmt --all --check  ",
+        "'cargo fmt --all --check'",
+        "|\n          cargo fmt --all --check",
+    ] {
         fixture.write(".github/workflows/checks.yml", &steps(run));
         let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(0), "{run}: {}", stdout(&output));
@@ -9318,7 +9324,7 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
         "cargo fmt --all --check \\",
         "cargo fmt $ALL --check",
         "cargo fmt --all",
-        "|\n          cargo fmt --all --check",
+        "|\n          cargo fmt --all\n          --check",
         "cargo fmt --all --check\n          --verbose",
         "cargo fmt --all --check\n        shell: pwsh",
         "cargo fmt --all --check\n        working-directory: sub",
@@ -9904,8 +9910,8 @@ fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
             "{args:?}: {err}"
         );
         let left = err.lines().next().expect("a line");
-        assert!(left.ends_with(", Three"), "{left}");
-        assert!(left.contains("Documentation consistency"), "{left}");
+        assert!(left.ends_with(" Three"), "{left}");
+        assert!(!left.contains("Documentation consistency"), "{left}");
         assert!(
             !left.contains("One") && !left.contains("Two words"),
             "{left}"
@@ -9920,6 +9926,10 @@ fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
             "the label 'One' is given twice",
         ),
         (&["--only", "One", "--only", "Three"], "usage: nuc gate"),
+        (
+            &["--ci", "", "", "", "--only", "One", "--only", "Nowhere"],
+            "no check carries the label 'Nowhere'",
+        ),
     ] {
         let output = gate(&fixture, true, args);
         let err = stderr(&output);
@@ -10041,4 +10051,56 @@ fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_onc
     assert_eq!(code(&output), Some(1), "{err}");
     assert!(ran(&fixture).is_empty(), "{err}");
     assert_eq!(err.matches(NOTE).count(), 0, "{err}");
+}
+
+/// Under `--ci` with `--only` and `github/check-lists` on, a split of `checks.yml` whose jobs miss
+/// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
+/// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
+/// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
+/// Verifies: API-rules-read-the-carried-list, SEC-gate-jobs-split-declared-checks
+#[test]
+fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
+    let fixture = only_tree("gate-ci-only-missed");
+    let rules = "\"github/check-lists\", \"checks/declared\"";
+    let tables: String = [("One", "one"), ("Two words", "two"), ("Three", "three")]
+        .iter()
+        .map(|(label, name)| table(label, &["bash", &format!("scripts/{name}.sh")]))
+        .collect();
+    let guide =
+        "# Contributing\n\n<!-- required-checks -->\n- `a`\n- `b`\n<!-- /required-checks -->\n";
+    let step = |labels: &[&str]| {
+        let only: Vec<String> = labels.iter().map(|l| format!(" --only '{l}'")).collect();
+        format!(
+            "    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"{}\n",
+            only.concat()
+        )
+    };
+    fixture
+        .write("nuc.toml", &declaring(rules, &tables))
+        .write("CONTRIBUTING.md", guide)
+        .write(
+            ".github/workflows/checks.yml",
+            &format!(
+                "jobs:\n  a:\n{}  b:\n{}",
+                step(&["One", "Two words", "Nowhere"]),
+                step(&["Three", "Nowhere"])
+            ),
+        );
+    fixture.commit("A split that misses an entry");
+    let output = gate(&fixture, true, &["--ci", "", "", "", "--only", "One"]);
+    let err = untimed(&stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(ran(&fixture), ["one"], "{err}");
+    assert!(out.contains("[github/check-lists:missed]"), "{out}");
+    assert_eq!(
+        out.matches("[github/check-lists:label]").count(),
+        1,
+        "{out}"
+    );
+    let output = fixture.nuc(&["check"]);
+    let out = stdout(&output);
+    assert_eq!(code(&output), Some(1), "{out}");
+    assert!(out.contains("[github/check-lists:missed]"), "{out}");
+    assert!(!out.contains("[checks/declared:"), "{out}");
 }

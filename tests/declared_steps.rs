@@ -154,7 +154,7 @@ fn a_working_directory_or_a_toolchain_on_the_step_its_job_or_the_workflow_moves_
         let [fmt] = &build.steps[..] else {
             panic!("the job checks has one step in: {case}");
         };
-        assert_eq!(fmt.run(), Some("cargo fmt"), "{case}");
+        assert_eq!(fmt.run().as_deref(), Some("cargo fmt"), "{case}");
         assert_eq!(moved(&workflow, build, fmt), moves, "{case}");
     }
 }

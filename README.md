@@ -191,6 +191,9 @@ From 0.16.0, gate jobs may split the declared checks between them. A step
 the three words, runs the checks its labels name, and counts for those alone; several jobs together
 run every check. A label is one word: as it stands, of the characters a declared argument holds; in
 double quotes, without `"`, `$`, a backtick, or a backslash; or in single quotes, without `'`.
+Both rules read the `run:` as YAML gives its value: plain, in YAML quotes, or a block `|` or `>` of
+one line. A label that holds `: `, as `github: adapter check` does, needs the quotes or the block,
+such as `run: 'nuc gate --ci "$INTO" "$BASE" "$HEAD_SHA" --only "github: adapter check"'`.
 `github/check-lists` holds each entry of the list `nuc` carries to some job of `checks.yml` the
 same way, `[github/check-lists:missed]` for one no job runs, and fails a label that names no check,
 `[github/check-lists:label]`. Each job then runs `nuc gate --ci` with its own `--only` options, and

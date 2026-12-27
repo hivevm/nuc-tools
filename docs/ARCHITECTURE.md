@@ -407,7 +407,10 @@ golden path and the test pattern an agent copies from are named here.
   argument the ADR refuses, and alone builds a `config::Declared`, whose program is the one name
   `shell::gate` resolves; the structural tests hold both. `gate::declared` puts the checks after the
   list, each that no step of `checks.yml` runs failed with the finding of `checks/declared` instead
-  of run, and `gate::clash` refuses one with the label of an entry of the list. With `--only`,
+  of run, and `gate::clash` refuses one with the label of an entry of the list, or with the label
+  `split_check_lists` gives. Both rules read a gate step by `check_lists::run_value`, which reads
+  the `run:` in YAML quotes or as a block of one line, and `check_lists::gate_ci_command`, the one
+  reader of the `--only` grammar. With `--only`,
   `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
   plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
   selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
@@ -416,8 +419,8 @@ golden path and the test pattern an agent copies from are named here.
   without `.github/`, which `Tree::has_adapter` tests for and `CheckLists::without_adapter`
   carries, `gate::unheld` runs each declared check held to no step, the rules of
   `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate` write the note
-  of `check_lists::without_adapter_note` once. `--changed` selects no check: every entry and every
-  declared check runs.
+  of `check_lists::without_adapter_note` once. `--changed`, and `--ci` without `--only`, select no
+  check: every entry and every declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in

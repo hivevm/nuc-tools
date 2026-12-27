@@ -98,7 +98,9 @@ pub fn unmatched<'a>(checks: &'a [Declared], workflow: Option<&[u8]>) -> Vec<&'a
         .filter(|check| {
             let by_label = gates.iter().flatten().any(|label| *label == check.label);
             let by_words = check.files.is_empty()
-                && runs.iter().any(|run| run.iter().copied().eq(check.words()));
+                && runs
+                    .iter()
+                    .any(|run| run.iter().map(String::as_str).eq(check.words()));
             !by_label && !by_words
         })
         .collect()
@@ -220,21 +222,44 @@ impl Key {
     }
 }
 
+impl Key {
+    /// The text of its line, as written after its indentation.
+    fn text(&self) -> String {
+        let item = if self.item { "- " } else { "" };
+        match &self.value {
+            Some(value) => format!("{item}{}:{value}", self.name),
+            None => format!("{item}{}", self.name),
+        }
+    }
+}
+
 impl Step {
-    /// The value of its last `run:`, the spaces around it dropped, where no line below it goes
-    /// on.
-    pub fn run(&self) -> Option<&str> {
+    /// The value of its last `run:` where it is one line, as [`check_lists::run_value`] reads it:
+    /// a plain scalar with no line below it that goes on, a quoted string, or a block scalar of
+    /// one line (SEC-gate-jobs-split-declared-checks §8).
+    pub fn run(&self) -> Option<String> {
         let run = self.keys.iter().rfind(|key| key.is("run"))?;
-        let value = run.value.as_deref()?.trim_matches(' ');
-        run.below.is_empty().then_some(value)
+        let below: Vec<String> = run
+            .below
+            .iter()
+            .filter(|key| key.below.is_empty())
+            .map(Key::text)
+            .collect();
+        if below.len() != run.below.len() {
+            return None;
+        }
+        let below: Vec<&[u8]> = below.iter().map(String::as_bytes).collect();
+        let value = check_lists::run_value(run.value.as_deref()?.as_bytes(), &below)?;
+        String::from_utf8(value).ok()
     }
 
     /// The words of [`Self::run`], split at spaces.
-    pub fn words(&self) -> Option<Vec<&str>> {
+    pub fn words(&self) -> Option<Vec<String>> {
         Some(
             self.run()?
                 .split(' ')
                 .filter(|word| !word.is_empty())
+                .map(str::to_owned)
                 .collect(),
         )
     }
@@ -473,11 +498,11 @@ fn has(keys: &[Key], names: &[&str]) -> bool {
     keys.iter().any(|key| names.iter().any(|name| key.is(name)))
 }
 
-/// The words of each `run` of the steps that is one line of plain words separated by spaces, in
-/// their order. A `run` of any other form has none: a block (`|`), a quoted string, a line with a
-/// character a shell reads specially, or a value that goes on, on a line indented deeper than the
-/// key.
-fn step_runs<'a>(steps: &[(&Job, &'a Step)]) -> Vec<Vec<&'a str>> {
+/// The words of each `run` of the steps whose value is one line of plain words separated by
+/// spaces, in their order, as [`Step::run`] reads the value: plain, quoted, or a block of one line.
+/// A `run` of any other form has none: a line with a character a shell reads specially, or a
+/// value that goes on, on more lines.
+fn step_runs(steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
     steps
         .iter()
         .filter_map(|(_, step)| step.words())
@@ -504,87 +529,11 @@ fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> 
     steps
         .iter()
         .filter(|(job, step)| holds(&job.keys) && !has(&job.keys, &["needs"]) && holds(&step.keys))
-        .filter_map(|(_, step)| step.run().and_then(gate_ci))
-        .collect()
-}
-
-/// The labels of the options `--only` of a `run` that is `nuc gate --ci` and three variables in
-/// double quotes, `--verbose` once before `--ci` or at the end, or not at all, then none or more
-/// options `--only <label>`, each label one word as [`check_lists::only_label`] reads it; none for
-/// a `run` that runs every check, and `None` for any other `run`
-/// (SEC-gate-jobs-split-declared-checks §8).
-fn gate_ci(run: &str) -> Option<Vec<String>> {
-    let mut rest = run.as_bytes();
-    let mut word = || -> Option<&[u8]> {
-        let start = rest.iter().position(|&b| b != b' ')?;
-        let len = rest[start..]
-            .iter()
-            .position(|&b| b == b' ')
-            .unwrap_or(rest.len() - start);
-        let word = &rest[start..start + len];
-        rest = &rest[start + len..];
-        Some(word)
-    };
-    let mut lead = false;
-    if word()? != b"nuc" || word()? != b"gate" {
-        return None;
-    }
-    let mut next = word()?;
-    if next == b"--verbose" {
-        lead = true;
-        next = word()?;
-    }
-    if next != b"--ci" {
-        return None;
-    }
-    for _ in 0..3 {
-        let value = std::str::from_utf8(word()?).ok()?;
-        if !is_quoted_variable(value) {
-            return None;
-        }
-    }
-    let mut labels = Vec::new();
-    let mut trailing = false;
-    loop {
-        let at = rest.iter().position(|&b| b != b' ');
-        let Some(at) = at else { break };
-        let tail = &rest[at..];
-        if let Some(after) = tail.strip_prefix(b"--only ") {
-            let after = &after[after.iter().position(|&b| b != b' ')?..];
-            let (label, left) = check_lists::only_label(after)?;
-            if left.first().is_some_and(|&b| b != b' ') {
-                return None;
-            }
-            labels.push(label);
-            rest = left;
-        } else if tail == b"--verbose" || tail.starts_with(b"--verbose ") {
-            if lead || trailing {
-                return None;
-            }
-            trailing = true;
-            rest = &tail[b"--verbose".len()..];
-        } else {
-            return None;
-        }
-        if trailing && rest.iter().any(|&b| b != b' ') {
-            return None;
-        }
-    }
-    Some(labels)
-}
-
-/// Whether the word is a variable in double quotes, such as `"$BASE"`: its name capital letters,
-/// digits, and `_` alone, and no digit first, which a shell reads as a parameter of its own.
-fn is_quoted_variable(word: &str) -> bool {
-    word.strip_prefix("\"$")
-        .and_then(|rest| rest.strip_suffix('"'))
-        .is_some_and(|name| {
-            !name.is_empty()
-                && !name.starts_with(|c: char| c.is_ascii_digit())
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        .filter_map(|(_, step)| {
+            step.run()
+                .and_then(|run| check_lists::gate_ci_command(run.as_bytes()))
         })
+        .collect()
 }
 
 /// Whether a key of a job may run its steps' words otherwise than from the root without a shell:
@@ -632,9 +581,6 @@ mod tests {
     /// The words of the plain runs of the steps the rule reads in the workflow.
     fn step_runs(text: &[u8]) -> Vec<Vec<String>> {
         super::step_runs(&steps_at_root(&read(text)))
-            .into_iter()
-            .map(|words| words.into_iter().map(str::to_owned).collect())
-            .collect()
     }
 
     #[test]
@@ -652,6 +598,7 @@ mod tests {
             [
                 vec!["cargo", "fmt", "--all", "--check"],
                 vec!["cargo", "test"],
+                vec!["cargo", "fmt"],
                 vec!["cargo", "build"],
                 vec!["cargo", "last"],
             ]
@@ -820,12 +767,12 @@ mod tests {
         assert_eq!(jobs, ["build", "other"]);
         let build = job(&workflow, "build");
         assert_eq!(names(&build.keys), ["steps"]);
-        let runs: Vec<Option<&str>> = build.steps.iter().map(Step::run).collect();
+        let runs: Vec<Option<String>> = build.steps.iter().map(Step::run).collect();
         assert_eq!(
             runs,
             [
-                Some("bash scripts/check-build.sh"),
-                Some("cargo fmt --all --check")
+                Some("bash scripts/check-build.sh".to_owned()),
+                Some("cargo fmt --all --check".to_owned())
             ]
         );
         let other = job(&workflow, "other");
@@ -842,8 +789,8 @@ mod tests {
             ]
         );
         assert_eq!(names(&other.steps[2].keys[1].below), ["RUSTUP_TOOLCHAIN"]);
-        // A block run is no one-line run.
-        assert_eq!(other.steps[0].run(), None);
+        // A block run of one line is read as its line.
+        assert_eq!(other.steps[0].run().as_deref(), Some("cargo fmt"));
 
         // A job's own keys stand wherever they stand: `defaults:` after `steps:`, and after a block
         // list such as `needs:`, whose items are no steps.
@@ -964,8 +911,10 @@ mod tests {
     const CI: &str = "nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"";
 
     /// One step of the words `nuc gate --ci` and three variables in double quotes runs every
-    /// declared check, `--verbose` before `--ci` or at the end; every other `run` that names
-    /// `nuc gate`, and a step through the Action, runs none.
+    /// declared check, `--verbose` before `--ci`, at the end, or both, a variable's name of capital
+    /// letters, digits, and `_`, and the value plain, in YAML quotes, or a block of one line, as
+    /// `github/check-lists` reads it; every other `run` that names `nuc gate`, and a step through
+    /// the Action, runs none.
     /// Verifies: SEC-gate-jobs-split-declared-checks
     #[test]
     fn a_step_nuc_gate_ci_of_three_quoted_variables_runs_every_declared_check() {
@@ -975,6 +924,13 @@ mod tests {
             "nuc gate --verbose --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\"",
             "nuc gate --ci \"$INTO\" \"$BASE\" \"$HEAD_SHA\" --verbose",
             "nuc  gate --ci \"$_A\"  \"$B2\" \"$C\"  ",
+            "nuc gate --verbose --ci \"$A\" \"$B\" \"$C\" --verbose",
+            "nuc gate --ci \"$1\" \"$B\" \"$C\"",
+            "nuc gate\t--ci \"$A\" \"$B\" \"$C\"",
+            "'nuc gate --ci \"$A\" \"$B\" \"$C\"'",
+            "\"nuc gate --ci \\\"$A\\\" \\\"$B\\\" \\\"$C\\\"\" # the gate",
+            "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
+            ">-\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
         ] {
             assert!(step(&format!("run: {run}")).is_empty(), "{run}");
         }
@@ -983,7 +939,6 @@ mod tests {
             "nuc gate --verbose",
             "nuc gate --changed --ci \"$A\" \"$B\" \"$C\"",
             "nuc gate --only a --ci \"$A\" \"$B\" \"$C\"",
-            "nuc gate --verbose --ci \"$A\" \"$B\" \"$C\" --verbose",
             "nuc gate --ci --verbose \"$A\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A\" \"$B\"",
             "nuc gate --ci \"$A\" \"$B\" \"$C\" \"$D\"",
@@ -993,15 +948,16 @@ mod tests {
             "nuc gate --ci \"${A}\" \"$B\" \"$C\"",
             "nuc gate --ci \"$a\" \"$B\" \"$C\"",
             "nuc gate --ci \"$\" \"$B\" \"$C\"",
-            "nuc gate --ci \"$1\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A$B\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A\" \"$B\" \"$C\" || true",
             "nuc gate --ci \"$A\" \"$B\" \"$C\" # a comment",
             "nuc gate --ci \"$A\" \"$B\" \"$C\"; true",
             "./nuc gate --ci \"$A\" \"$B\" \"$C\"",
             "true nuc gate --ci \"$A\" \"$B\" \"$C\"",
-            "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A\" \"$B\" \"$C\"\n          --only a",
+            "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"\n          --only a",
+            "'nuc gate --ci \"$A\" \"$B\" \"$C\"' trailing",
+            "\"nuc gate --ci \\$A \\\"$B\\\" \\\"$C\\\"\"",
         ] {
             assert_eq!(step(&format!("run: {run}")), ["a", "b"], "{run}");
         }
