@@ -9282,9 +9282,9 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// The rule of the fourth list: a declared check whose program and arguments no step of
 /// `checks.yml` runs is a finding naming its label, at the line of its table; a step whose `run`
 /// is one line of those words, split at spaces, matches it, plain, in YAML quotes, or as a block
-/// of one line; a `run` with a quote, a backslash, or a `$` matches no declared check, and neither
-/// does one that goes on, one of a step with its own `shell:` or `working-directory:`, nor a
-/// workflow other than `checks.yml`.
+/// of one line; a `run` whose words hold a quote, a backslash, or a `$` matches no declared
+/// check, and neither does one over more lines, one of a step with its own `shell:` or
+/// `working-directory:`, nor a workflow other than `checks.yml`.
 /// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-check-keys
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {

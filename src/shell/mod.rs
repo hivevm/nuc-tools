@@ -141,13 +141,12 @@ fn check(repo: Option<&Path>, format: Format) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
-    let without_adapter = !Tree::new(root.clone())?.has_adapter();
     let checked = checked(root, |_| true)?;
     let adapter_rule = checked
         .rules
         .iter()
         .any(|rule| crate::check_lists::WITHOUT_ADAPTER_RULES.contains(&rule.id));
-    if without_adapter && adapter_rule {
+    if checked.without_adapter && adapter_rule {
         eprint!("{}", crate::check_lists::without_adapter_note("nuc check"));
     }
     print!("{}", checked.document(format));
@@ -164,6 +163,8 @@ struct Checked {
     rules: Vec<&'static rules::Rule>,
     findings: Vec<Finding>,
     notes: Vec<String>,
+    /// Whether the tree has no `.github/` (API-tree-without-adapter-reports-nothing §1).
+    without_adapter: bool,
 }
 
 impl Checked {
@@ -294,6 +295,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         rules: selected,
         findings,
         notes,
+        without_adapter: !tree.has_adapter(),
     })
 }
 

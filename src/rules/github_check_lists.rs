@@ -377,10 +377,8 @@ fn block_gate(lines: &[&[u8]], at: usize) -> Option<(Vec<String>, usize)> {
         return None;
     }
     let col = find(line, b"run:")?;
-    let content = |l: &&[u8]| {
-        let rest = skip_spaces(l);
-        !rest.is_empty() && rest[0] != b'#'
-    };
+    // A `#` line deeper than the `run:` is content of the block in YAML, not a comment.
+    let content = |l: &&[u8]| !skip_spaces(l).is_empty();
     let deeper = |l: &[u8]| l.iter().take_while(|&&b| b == b' ').count() > col;
     let mut below = lines[at + 1..]
         .iter()
@@ -880,6 +878,11 @@ mod tests {
             "jobs:\n  docs:\n    steps:\n      - run: |\n          {gate}\n          true\n"
         ));
         tree.contributing = Some(GUIDE_TEXT.to_owned());
+        assert_eq!(tree.keys(), ["github/check-lists:inline"]);
+        // A `#` line in a block is content: `>-` folds it into a comment before the command.
+        tree.checks = Some(format!(
+            "jobs:\n  docs:\n    steps:\n      - run: >-\n          # c\n          {gate}\n"
+        ));
         assert_eq!(tree.keys(), ["github/check-lists:inline"]);
         tree.contributing = Some(GUIDE_TEXT.replace("`docs`", "`docs`, `more`"));
         let (dropped, kept) = rest.split_last().expect("an entry");

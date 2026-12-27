@@ -1024,9 +1024,6 @@ mod tests {
         assert!(own(&list, unknown, &["Hooks"], None).is_err());
     }
 
-    /// Beside `--ci`, `--only` may be given once or more and selects each check it names, while
-    /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
-    /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
     /// The note of a tree without `.github/` stands for a check that runs one of the rules of the
     /// adapter or `checks/declared`, in-process or in part, and for no other.
     /// Verifies: API-tree-without-adapter-reports-nothing
@@ -1042,6 +1039,9 @@ mod tests {
         assert!(!runs_an_adapter_rule(&How::InProcess(vec!["docs/links"])));
     }
 
+    /// Beside `--ci`, `--only` may be given once or more and selects each check it names, while
+    /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
+    /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
     /// `--only` alone is decided, and a label given twice is not.
     /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
     #[test]

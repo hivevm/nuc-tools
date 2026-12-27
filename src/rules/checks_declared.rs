@@ -45,17 +45,17 @@ pub const RULE: Rule = Rule {
     reasons: &["unmatched"],
     explain: "Each check nuc.toml declares in a [[check]] table stands as the run of a step of a \
               job of .github/workflows/checks.yml, one line whose words, split at spaces, are \
-              the program and the arguments of its run: a check nuc gate runs and no job runs is \
-              a gate that holds locally and nowhere in CI. Only a step's own run key counts, \
-              never a line inside a block scalar, a with:, or an env:. A run that goes on, on a \
-              deeper line, or holds a character a shell reads specially matches nothing; nor \
-              does a step with its own shell: or working-directory:, of a job with a runs-on: \
-              that names Windows or has its value on deeper lines, or of a job or a workflow \
-              with a defaults: other than one that only sets run: shell: bash. \
-              One step stands for every check, or with --only for those of its labels: nuc gate \
-              --ci with three variables in double quotes, as \"$BASE\", where neither the \
-              step nor its job has an if: or a continue-on-error:, nor the job a needs:. nuc \
-              gate fails a check without a step. A tree without .github/ reports nothing.",
+              the program and the arguments of its run: a check nuc gate runs and no job runs \
+              holds locally and nowhere in CI. Only a step's own run counts, never one \
+              inside a with: or an env:; a run in YAML quotes or a block of one line is that \
+              line. A run of more lines, or with a character a shell reads specially, matches \
+              nothing; nor does a step with its own shell: or working-directory:, of a job with \
+              a runs-on: that names Windows or has its value on deeper lines, or of a job or a \
+              workflow with a defaults: other than one that only sets run: shell: bash. One step \
+              stands for every check, or with --only for those of its labels: nuc gate --ci with \
+              three variables in double quotes, as \"$BASE\", where neither the step nor its job \
+              has an if: or a continue-on-error:, nor the job a needs:. nuc gate fails a check \
+              without a step. A tree without .github/ reports nothing.",
     reads: &[Input::Toml, Input::CheckLists],
     since: EARLIEST,
     check,
@@ -325,9 +325,18 @@ pub fn read(text: &[u8]) -> Workflow {
     // The key that the lines below go to, and those lines.
     let mut last: Option<Role> = None;
     let mut pending: Vec<(usize, &str)> = Vec::new();
-    for line in lines.iter().filter(|line| content(line)) {
+    for line in lines
+        .iter()
+        .filter(|line| !line.trim_start_matches(' ').is_empty())
+    {
         let column = indent(line);
         let trimmed = &line[column..];
+        // A comment deeper than the keys of a step may stand in a block scalar, where YAML reads
+        // it as content: it is kept below its key, so such a `run:` is no line of one command.
+        // Any other comment is no YAML to read.
+        if !content(line) && !place.step.is_some_and(|keys| column > keys) {
+            continue;
+        }
         let role = place.role(column, trimmed);
         if !matches!(role, Role::Below) {
             attach(&mut workflow, last.as_ref(), below(&pending));
@@ -620,6 +629,8 @@ mod tests {
             "jobs:\n  a:\n    strategy:\n      matrix:\n        steps:\n          - run: cargo fmt\n",
             // An item deeper than the first item of the steps.
             "jobs:\n  a:\n    steps:\n      - name: x\n          - run: cargo fmt\n",
+            // A block whose `#` line is content: `>-` folds it into a comment before the words.
+            "jobs:\n  a:\n    steps:\n      - run: >-\n          # c\n          cargo fmt\n",
             // A step with a shell or a directory of its own.
             "jobs:\n  a:\n    steps:\n      - run: cargo fmt\n        shell: pwsh\n",
             "jobs:\n  a:\n    steps:\n      - working-directory: sub\n        run: cargo fmt\n",
@@ -956,6 +967,9 @@ mod tests {
             "true nuc gate --ci \"$A\" \"$B\" \"$C\"",
             "nuc gate --ci \"$A\" \"$B\" \"$C\"\n          --only a",
             "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"\n          --only a",
+            ">-\n          # c\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
+            "|\n          nuc gate --ci \"$A\" \"$B\" \"$C\"\n            --only a",
+            "|\n          # c\n          nuc gate --ci \"$A\" \"$B\" \"$C\"",
             "'nuc gate --ci \"$A\" \"$B\" \"$C\"' trailing",
             "\"nuc gate --ci \\$A \\\"$B\\\" \\\"$C\\\"\"",
         ] {

@@ -132,6 +132,9 @@ fn the_declared_checks_follow_the_list_and_a_label_of_the_list_is_not_decided() 
     let failed = declared(Err("why"), Ok(Some(workflow)));
     assert_eq!(failed[0].label, UNREAD);
     assert_eq!(failed[0].how, How::Failed("nuc: why\n".to_owned()));
+    // Without `.github/`, each check runs held to nothing, and an unread nuc.toml fails alike.
+    assert_eq!(unheld(Ok(&checks))[0].how, How::Declared(checks[0].clone()));
+    assert_eq!(unheld(Err("why")), failed);
     let entries = lists::LISTS[0].entries;
     let format = text.replace("\"Format\"", "\"Budget check\"");
     let clashing = crate::config::load(&format, Version(0, 3, 0))
