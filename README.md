@@ -259,7 +259,8 @@ risky = [".github/", "src/core/**"]
   output in any format. A refusal of `nuc.toml` ends in its key, `[config/toml:missing]`,
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
-- `nuc explain <rule ID>` gives the reason of a rule.
+- `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the two
+  refusals of a hand-off by `nuc branch ready`: its five sections and its lane.
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
   last runner in their order under its labels

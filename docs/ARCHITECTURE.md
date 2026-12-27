@@ -186,7 +186,8 @@ golden path and the test pattern an agent copies from are named here.
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
   reason `nuc explain` gives for each, so `nuc check`, `nuc hook`, and `nuc explain` ask it alike.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
-  and the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, where `config` knows none.
+  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, and the subcommand
+  `branch/ready` in `src/branch/ready.rs`, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-remap-and-lanes, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
@@ -371,6 +372,13 @@ golden path and the test pattern an agent copies from are named here.
   `origin/main` and each one the branch changed, and a signing program the repository's own
   configuration names
   ([SEC-branch-merges-through-either-driver](adr/SEC-branch-merges-through-either-driver.md)).
+  Before the rebase, `src/branch/ready.rs` also refuses a hand-off without the five sections in
+  their order, where the head holds the template's ADR of the sections accepted
+  ([API-ready-checks-handoff-sections](adr/API-ready-checks-handoff-sections.md)), and one without
+  a single trailer `Lane:` or with a lane below the one `[lanes]` of `nuc.toml` calls for by the
+  paths of the branch, where the head holds the template's ADR of the lanes accepted
+  ([API-ready-checks-the-lane](adr/API-ready-checks-the-lane.md)); `nuc explain branch/ready`
+  gives both.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.

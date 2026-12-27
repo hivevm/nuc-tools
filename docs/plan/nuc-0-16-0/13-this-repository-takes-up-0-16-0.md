@@ -38,8 +38,7 @@ pin of this repository to it. Then this repository:
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/09-handoff-has-five-sections.md
-- docs/plan/nuc-0-16-0/10-changes-take-three-lanes.md
+- None (can start immediately)
 
 ## Mode
 
