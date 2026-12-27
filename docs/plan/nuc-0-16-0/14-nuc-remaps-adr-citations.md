@@ -10,7 +10,8 @@ propose-adr skills then change only in their command. 0.16.0 waits for it: the m
 on 2026-12-27 that it is no longer optional.
 
 The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
-accepted text needs, and builds only after the human's acceptance and against that text.
+accepted text of `NUC-template-bash-moves-into-nuc` needs, and builds only after the human's
+acceptance and against that text.
 
 ## Acceptance criteria
 
@@ -27,7 +28,8 @@ accepted text needs, and builds only after the human's acceptance and against th
 - Touches: `src/cli.rs`, a module of its own under `src/`, `tests/contract.rs`
 - `.agents/skills/normalize/remap.sh` and `test-remap.sh` at template v0.17.0; section 5 of the
   propose-adr skill
-- The template's ADR of the ports, as the template accepts it, and API-gate-runs-the-carried-list
+- `NUC-template-bash-moves-into-nuc`, as the template accepts it, and
+  API-gate-runs-the-carried-list
 - The seam: a contract test on fixture trees, as the branch commands have
 
 ## Blocked by
@@ -36,9 +38,9 @@ accepted text needs, and builds only after the human's acceptance and against th
 
 ## Mode
 
-with the human: it starts only once the template's maintainer accepts the ADRs of the ports,
-`NUC-template-bash-moves-into-nuc` and `NUC-hooks-and-index-run-nuc`, proposed on hivevm/nuc#188 and
-linked on #240, since the ticket builds against the accepted text. The ADR of this repository is the
-human's to accept, and the session stops after the proposal until the human says
-"<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the gate on
-one cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0.
+with the human: it starts only once the template's maintainer accepts
+`NUC-template-bash-moves-into-nuc`, proposed on hivevm/nuc#188 and linked on #240, since the ticket
+builds against the accepted text; the user decided so on 2026-12-27. The ADR of this repository is
+the human's to accept, as usual, and the session stops after the proposal until the human says
+"<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the gate on one
+cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0.

@@ -11,8 +11,9 @@ is on the PATH. For a release that ships the driver, `hooks/pin` holds four shim
 and `devcontainer/git-settings` reads the driver's command as `nuc` names it. 0.16.0 waits for it:
 the maintainer decided on 2026-12-27 that it is no longer optional.
 
-The ticket first proposes, through `propose-adr`, the ADR of this repository that the template's
-accepted text needs, and builds only after the human's acceptance and against that text. The same
+The ticket first proposes, through `propose-adr`, the ADR of this repository that the draft of
+`NUC-hooks-and-index-run-nuc` on hivevm/nuc#188 needs, and builds only after the human's acceptance
+and against that draft. The same
 ticket adds the test the answer on #240 promised: on a tree without `.sh` files, `shell/mode`
 reports nothing.
 
@@ -33,7 +34,7 @@ reports nothing.
 - Touches: `src/cli.rs`, a module of its own under `src/`, `tests/contract.rs`,
   `src/rules/shell_mode.rs`, `src/rules/hooks_pin.rs`, `src/rules/devcontainer_git_settings.rs`
 - `.githooks/merge-adr-index` at template v0.17.0, and how CONTRIBUTING.md enables it
-- The template's ADR of the ports, as the template accepts it
+- The draft of `NUC-hooks-and-index-run-nuc` on hivevm/nuc#188, as the maintainer confirms it
 - The seam: a contract test that runs `git merge` on a fixture repository
 
 ## Blocked by
@@ -42,9 +43,10 @@ reports nothing.
 
 ## Mode
 
-with the human: it starts only once the template's maintainer accepts the ADRs of the ports,
-`NUC-template-bash-moves-into-nuc` and `NUC-hooks-and-index-run-nuc`, proposed on hivevm/nuc#188 and
-linked on #240. The ADR of this repository is the human's to accept, and the session stops after the
-proposal until the human says "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop
-two red runs of the gate on one cause. The release of 0.16.0 waits for this ticket; it does not move
-to 0.17.0.
+with the human: it builds against the draft of `NUC-hooks-and-index-run-nuc` on hivevm/nuc#188,
+linked on #240, and starts once the template's maintainer confirms that its text stands. The
+template accepts that ADR only with the release that takes up a `nuc` with the driver, v0.18.0, so
+the ticket cannot wait for its acceptance; the user decided so on 2026-12-27. The ADR of this
+repository is the human's to accept, as usual, and the session stops after the proposal until the
+human says "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the
+gate on one cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0.

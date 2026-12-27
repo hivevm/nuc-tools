@@ -164,10 +164,13 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
   decided on 2026-12-26; the template's v0.18.0 waits for them.
 - **The ports.** Tickets 14 and 15 port `remap.sh` and the merge driver of the ADR index, which
-  the template asks for v0.18.0 (#240). They wait for the template's ADRs of the ports, and 0.16.0
-  waits for them: the maintainer decided on 2026-12-27 that they are no longer optional. The ports
-  of `sensor-repo-settings.sh` and of the setup scripts go to the plan of 0.17.0, as the maintainer
-  decided on 2026-12-27 too.
+  the template asks for v0.18.0 (#240). Ticket 14 builds against `NUC-template-bash-moves-into-nuc`
+  once the maintainer accepts it, and ticket 15 against the draft of `NUC-hooks-and-index-run-nuc`
+  on hivevm/nuc#188 once the maintainer confirms its text stands, since the template accepts that
+  ADR only with v0.18.0; the user decided so on 2026-12-27. Each ticket's own ADR of this
+  repository is accepted here as usual. 0.16.0 waits for both: the maintainer decided on 2026-12-27
+  that they are no longer optional. The ports of `sensor-repo-settings.sh` and of the setup scripts
+  go to the plan of 0.17.0, as the maintainer decided on 2026-12-27 too.
 - **The ADRs that wait.** API-command-line-and-claim-exits and API-hooks-pin-matches-its-release
   decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
   ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
