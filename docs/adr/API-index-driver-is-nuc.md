@@ -47,8 +47,8 @@ both rules ask for the shim only where a tree carries it.
 3. **`devcontainer/git-settings`.** Where `.githooks/` holds the four other hooks of clause 2 and
    no `merge-adr-index`, the Dev Container's `postStartCommand` must set `merge.adr-index.driver`
    to `nuc hook merge-adr-index %O %A %B %S %X %Y`. Elsewhere it must set it to the shim's command,
-   as before: where the shim exists, and on a tree whose `.githooks/` lacks one of the four, or
-   which has no `.githooks/`. Each is missed as `absent @ merge.adr-index.driver`, as before, and
+   as before. That is a tree with the shim, a tree whose `.githooks/` lacks one of the four, and a
+   tree without `.githooks/`. Each is missed as `absent @ merge.adr-index.driver`, as before, and
    the message names the command the tree calls for.
 4. **The copies.** The copied cases of `check-hooks` pin releases that ship the shim, and those of
    `check-devcontainer` build trees without `.githooks/`, so none of them moves. New cases outside
@@ -105,9 +105,9 @@ The tests of the two rules cite this ADR:
 
 - a tree with the four hooks pinned and no `.githooks/merge-adr-index` passes `hooks/pin`;
 - a tree with `.githooks/merge-adr-index` unlisted fails as `unlisted`, as before;
-- a tree whose `.githooks/` holds the four other hooks and no shim, and whose Dev Container names
-  the nuc command, passes `devcontainer/git-settings`; one that names the shim's command fails as
-  `absent @ merge.adr-index.driver`;
+- a tree whose `.githooks/` holds the four other hooks and no shim passes
+  `devcontainer/git-settings` where its Dev Container names the nuc command. It fails as
+  `absent @ merge.adr-index.driver` where the Dev Container names the shim's command;
 - a tree without `.githooks/`, or with only some of the four, keeps the shim's command;
 - a merge test runs git with the configuration naming `nuc hook merge-adr-index %O %A %B %S %X %Y`,
   exits 0, and the merged index holds the rows of both sides.

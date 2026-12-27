@@ -224,7 +224,9 @@ None.
 - A contract test asserts that an empty map and a directory outside a git working tree are refused
   with exit 1. It asserts that a tree whose `nuc.toml` is unreadable is remapped as any other.
 - A contract test asserts that `nuc gate` does not run `nuc remap`, by the list it prints.
-- A contract test asserts each difference of clause 8 that a test can build on Linux: an unreadable
-  listed file, an unwritable one with nothing on stdout, an unreadable blob list, an unreadable
-  map, a path out of the repository through a directory that is a symbolic link, a file whose NUL
-  byte stands past the first 32 KiB, and the order of bytes.
+- Contract tests assert each difference of clause 8 that a test can build on Linux:
+  - an unreadable listed file, an unreadable blob list, and an unreadable map;
+  - an unwritable file, with nothing on stdout;
+  - a path out of the repository through a directory that is a symbolic link;
+  - a file whose NUL byte stands past the first 32 KiB;
+  - the order of bytes.
