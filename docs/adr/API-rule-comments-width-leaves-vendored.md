@@ -29,8 +29,8 @@ in a diff, so the review of a change to a patch sees less.
 GitHub's Linguist defines `linguist-vendored` for third-party code: it leaves such a file out of the
 language statistics and does not fold it in a diff. A project that keeps a copy of upstream's code
 marks it so already, or can, without a claim that is false. The width of upstream's comments is
-upstream's, as the width of a generated file is its generator's. The maintainer decided on
-2026-12-27 that the rule leaves such a file out, and that every other rule keeps reading it.
+upstream's, as the width of a generated file is its generator's. The maintainer chose on
+2026-12-27 to take #250 up in `nuc` 0.16.0. Every other rule keeps reading such a file.
 
 The rest of this section is the context of API-rule-comments-width, as it stood.
 
