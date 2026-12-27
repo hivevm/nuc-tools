@@ -4,8 +4,8 @@
 
 This ticket starts only after the release of 0.16.0, which the human approves, its Feature, and the
 pin of this repository to it. The release waits for tickets 06 to 08 and for the two changes
-without a ticket that spec.md names: the lane read at the merge base, and `comments/width` without
-vendored files. Then this repository:
+without a ticket that spec.md names: the record and the lane read at the merge base, and
+`comments/width` without vendored files. Then this repository:
 
 - names `minimum` 0.16.0;
 - takes the shims of 0.16.0 into `.githooks/`, and their blobs into `.githooks/nuc.blobs` under

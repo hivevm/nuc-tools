@@ -48,9 +48,10 @@ A project on template v0.16.0 or later that moves to `nuc` 0.16.0 gets the follo
   label, as long as every declared check runs in one of them;
 - on another host without `.github/`, its gate passes without an ADR of its own;
 - the gate's entries name no script, and `shell/mode` cites what binds the path it fails;
-- on a tree whose head names the template's ADR of the sections accepted (🟢), or whose merge base
-  names that of the lanes so, `nuc branch ready` refuses a hand-off without its five sections or
-  its lane. The lane is read by the `[lanes]` table of the merge base, so a branch cannot lower it.
+- on a tree whose merge base names the template's ADR of the sections or of the lanes accepted
+  (🟢), `nuc branch ready` refuses a hand-off without its five sections or its lane. The lane is
+  read by the `[lanes]` table of the merge base, so a branch can neither turn a check off nor lower
+  its lane.
   An empty string in that table is refused where `nuc` reads `nuc.toml`. Each refusal exits
   2 and ends in its key, `[branch/ready:sections]` or `[branch/ready:lane]`, and `nuc explain
   branch/ready` names both. `nuc.toml` takes a `[lanes]` table;
@@ -188,13 +189,14 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   that they are no longer optional. The ports of `sensor-repo-settings.sh` and of the setup scripts
   go to the plan of 0.17.0, as the maintainer decided on 2026-12-27 too.
 - **The ADRs of the second batch.** API-command-line-and-claim-exits and
-  API-hooks-pin-matches-its-release decide the work of tickets 06 to 08. API-ready-lanes-at-the-base
-  and API-rule-comments-width-leaves-vendored decide the two changes without a ticket. The human
-  accepts the four before that work starts on feat/nuc-0-16-0, and each flips with the first test
-  that cites it.
+  API-hooks-pin-matches-its-release decide the work of tickets 06 to 08.
+  API-ready-judges-at-the-base and API-rule-comments-width-leaves-vendored decide the two changes
+  without a ticket. The human accepts the four before that work starts on feat/nuc-0-16-0, and
+  each flips with the first test that cites it.
 - **Two changes without a ticket.** Each fits one session, so it needs no ticket file:
-  - the lane read at the merge base, and an empty string in `[lanes]` refused, after ticket 08.
-    It implements API-ready-lanes-at-the-base and clause 12 of API-command-line-and-claim-exits;
+  - the record and the lane read at the merge base, and an empty string in `[lanes]` refused,
+    after ticket 08.
+    It implements API-ready-judges-at-the-base and clause 12 of API-command-line-and-claim-exits;
   - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
     API-rule-comments-width-leaves-vendored.
 - **The contract of the command line in 0.16.0.**
@@ -269,8 +271,8 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 - **The gate of the new refusals.** `nuc` 0.16.0 knows template releases up to v0.17.0, so no
   release can open the checks of the sections and the lane. Each runs where the record holds the
   template's ADR and its `Status:` line names it accepted (🟢). A proposed status leaves it off.
-  The check of the sections reads the branch's head; that of the lane reads the merge base, as
-  API-ready-lanes-at-the-base decides.
+  Both read the template's ADR, and the lane its table, at the merge base, as
+  API-ready-judges-at-the-base decides.
 - **The keys of the hand-off.** Each refusal exits 2 and ends in `[branch/ready:sections]` or
   `[branch/ready:lane]`, as clause 8 of API-command-line-remap-and-lanes decides. They are the
   first keys of `nuc branch` in `tests/contract.rule-keys`. The maintainer decided so on
@@ -384,9 +386,10 @@ After #249 a second batch decides tickets 06 to 08 and the two changes without a
 
 - API-command-line-and-claim-exits, which supersedes API-command-line-remap-and-lanes and
   API-branch-commands-check-the-handoff. It cites API-remap-names-its-differences and
-  API-ready-lanes-at-the-base in their place, and its clause 12 refuses an empty pathspec;
+  API-ready-judges-at-the-base in their place, and its clause 12 refuses an empty pathspec;
 - API-hooks-pin-matches-its-release, for ticket 08;
-- API-ready-lanes-at-the-base, which supersedes API-ready-checks-the-lane;
+- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections and
+  API-ready-checks-the-lane;
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff cite clauses of

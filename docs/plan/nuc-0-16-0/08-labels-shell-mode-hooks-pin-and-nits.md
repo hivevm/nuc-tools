@@ -17,7 +17,7 @@ The small fixes, as API-hooks-pin-matches-its-release says:
       `hooks/pin` fails it; given a pin with one rule line deleted, it fails too.
 - [ ] Given the pin of the shims of v0.16.0 as `nuc upgrade` leaves it, when `nuc check` runs, then
       `hooks/pin` reports nothing. The table carries the row of 0.16.0, since its shims changed
-      after v0.15.0, and the row of each earlier release that ships `shims/`.
+      after v0.15.0, and the rows of v0.11.0 to v0.15.0.
 - [ ] Given the three tests of the nits, when they run against the code before the fix of 0.15.0,
       then each fails.
 
