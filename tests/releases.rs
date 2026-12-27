@@ -1,8 +1,8 @@
 //! The rules whose bash check changed between the template's releases.
 //! Verifies: API-releases-from-v0-15-0
 //!
-//! `tests/parity/releases.tsv` names, for each rule, the releases of the corpus at which its bash
-//! check changed, which the parity harness holds to the template's trees. A rule whose check
+//! `tests/releases.tsv` names, for each rule, the releases at which its bash check changed, as the
+//! parity harness held them to the template's trees until it went. A rule whose check
 //! changed reads the release the tree carries, and `rules::RELEASES` knows each release it changed
 //! at, unless its row gives the reason it checks some or every release alike. The releases a reason
 //! covers stand in a field of their own before it, "-" for every release of the row. A rule reads
@@ -1362,8 +1362,7 @@ fn set_releases(
 }
 
 /// The template's releases from the earliest `nuc` decides on: `placement::KNOWN`, the crate's
-/// one list of the releases it tells apart. The corpus of the parity harness pins a tree of each,
-/// and `rules::RELEASES` names only those a rule changed at;
+/// one list of the releases it tells apart. `rules::RELEASES` names only those a rule changed at;
 /// `the_template_releases_hold_every_release_the_crate_names` holds the list to both, to the
 /// table, and to the sensors.
 fn template() -> Vec<Version> {
@@ -1754,9 +1753,9 @@ fn a_rule_whose_row_names_no_release_sets_none_and_the_finding_names_where() {
 }
 
 /// A rule sets a release its row says the check changed at, the release just before it, which
-/// `release >= X` tells apart, and v0.15.0; each place a test sets a release is read.
+/// `release >= X` tells apart, and v0.16.0, the earliest; each place a test sets a release is read.
 #[test]
-fn a_rule_sets_a_release_its_row_changed_at_the_one_before_and_v0_15_0() {
+fn a_rule_sets_a_release_its_row_changed_at_the_one_before_and_the_earliest() {
     let rules = "pub const HOST_ADAPTERS: Version = Version(0, 17, 1);\n";
     let body = "    const ONE_LINE: Version = Version(0, 16, 3);\n\
                 \x20   fn found(setup: bool, at: Version) {}\n\
@@ -1818,7 +1817,7 @@ fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() 
              allows v0.16.0, v0.17.0, v0.17.1"
         ]
     );
-    // Every change of the row a reason covers: no release is read, v0.15.0 neither.
+    // Every change of the row a reason covers: no release is read, v0.16.0, the earliest, neither.
     assert_eq!(
         unread(
             "src/rules/traceability_criteria.rs",
@@ -1835,8 +1834,8 @@ fn a_release_before_the_one_before_a_change_or_one_a_reason_covers_is_not_set() 
 
 #[test]
 fn a_sensor_is_held_to_its_row_sense_name() {
+    // The floor and the first change of the row are one release, v0.16.0.
     let allowed = [
-        "Version(0, 16, 0)",
         "Version(0, 16, 0)",
         "Version(0, 16, 4)",
         "Version(0, 17, 0)",

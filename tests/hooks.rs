@@ -3276,7 +3276,7 @@ fn nuc_hook_runs_no_script_of_the_repository_for_any_shim() {
 
 /// Every hook refuses a tree below the floor where it decides, fail closed: a tree whose README
 /// names v0.15.5, and a tree with the runner whose README names v0.16.0 or `unreleased`, each with
-/// the message that names nuc 0.14.0 and ends in the key `[hook/run:floor]`, exit 2, which every
+/// the message that names nuc 0.15.0 and ends in the key `[hook/run:floor]`, exit 2, which every
 /// shim refuses; `reference-transaction` on a move of `main`, the one update it decides. The floor
 /// is asked before `nuc.toml`, which a tree of v0.15.5 may hold in a form this nuc cannot read. A
 /// tree of v0.16.0 without the runner is kept.

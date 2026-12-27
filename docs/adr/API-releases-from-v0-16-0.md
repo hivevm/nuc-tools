@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** the earliest release `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, `nuc hook`, and `nuc upgrade` decide, the list of the releases `nuc` knows in `src/placement.rs`, the release a rule and a sensor check a tree as, the blobs of the template's scripts `nuc` carries, the rows of `tests/parity/releases.tsv`, the trees `tests/parity/corpus.toml` pins, and the hook scenarios under `tests/parity/`, which go, the releases of the copies of the template's tables under `tests/tables/`, every message, refusal, `nuc explain` text, and shim that cites the ADR of the checks, and what `docs/adr-refs` reads of a pinned or generated file
+- **Applies to:** the earliest release `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, `nuc hook`, and `nuc upgrade` decide, the list of the releases `nuc` knows in `src/placement.rs`, the release a rule and a sensor check a tree as, the blobs of the template's scripts `nuc` carries, the rows of `tests/releases.tsv`, the trees `tests/parity/corpus.toml` pinned and the hook scenarios under `tests/parity/`, which go, the releases of the copies of the template's tables under `tests/tables/`, every message, refusal, `nuc explain` text, and shim that cites the ADR of the checks, and what `docs/adr-refs` reads of a pinned or generated file
 - **Supersedes:** [API-releases-from-v0-15-0](API-releases-from-v0-15-0.md)
 
 ## Context

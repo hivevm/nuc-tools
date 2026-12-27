@@ -2,7 +2,7 @@
 //! line of a core script calls `gh`, the host's CLI (`cli`), or names the adapter's directory
 //! `.github/` (`adapter`).
 //!
-//! The lines are read as the bash reads them under `LC_ALL=C`, as the parity harness runs it:
+//! The lines are read as the bash reads them under `LC_ALL=C`, as the parity harness ran it:
 //! those `grep -nF -e gh -e .github/` gives, numbered as grep numbers them; a line whose first
 //! non-blank byte is `#` skipped; a trailing comment cut at the first blank followed by `#`; and
 //! what is left matched byte by byte against the bash's extended regular expressions `cli_re`,
@@ -13,7 +13,7 @@
 //! The template's CI runs the bash under `C.UTF-8`, where it reads otherwise: glibc's
 //! `[[:space:]]` matches a Unicode space such as U+2003, so `gh<U+2003>api` is a call there and
 //! none here, and grep leaves out a matched line with a byte of no UTF-8. Deciding as `LC_ALL=C`
-//! follows the parity corpus; docs/backlog/ records the gap.
+//! followed the parity corpus, which is gone; docs/backlog/ records the gap.
 
 use std::sync::OnceLock;
 

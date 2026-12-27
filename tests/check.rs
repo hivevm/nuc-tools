@@ -1111,7 +1111,7 @@ fn github_keys(output: &std::process::Output) -> Vec<String> {
 
 /// A job that runs a script beside the list, a job that does not run it, and a job with a matrix
 /// that the required checks name by its bare name: `github/check-lists` reports them as the
-/// template's bash of v0.16.0 does on the same tree, worded as it words them.
+/// template's bash of v0.15.0 does on the same tree, worded as it words them.
 /// Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
 #[test]
 fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_name() {
@@ -2222,11 +2222,11 @@ fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
 }
 
 /// A tree of v0.15.5 is not decided whichever rules are turned on, a configuration with no rule
-/// that reads the release among them, and the refusal names nuc 0.14.0 and the key of the floor;
+/// that reads the release among them, and the refusal names nuc 0.15.0 and the key of the floor;
 /// so is the same tree at v0.16.0 with the runner. At v0.16.0 without it, the tree is decided.
 /// Verifies: API-releases-from-v0-15-0 API-toml-rules-and-hooks
 #[test]
-fn a_tree_before_v0_15_0_or_with_the_runner_is_refused_whichever_rules_are_turned_on() {
+fn a_tree_before_v0_16_0_or_with_the_runner_is_refused_whichever_rules_are_turned_on() {
     for rules in ["docs/adr-supersessions", "docs/template-release"] {
         let fixture = named_flipped_early(
             &format!("floor-{}", rules.replace('/', "-")),

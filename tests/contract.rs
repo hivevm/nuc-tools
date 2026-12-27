@@ -1,7 +1,7 @@
 //! The command-line contract of `nuc`, clause by clause, on fixture repositories, and `nuc sense`:
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
-//! themselves are compared with the bash sensors by the parity harness.
+//! themselves are those the bash sensors printed on twins of the fixtures.
 //! Verifies: API-command-line-and-check-keys, API-sensors-ported-to-the-list, G-9
 
 mod support;
@@ -738,8 +738,8 @@ fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
             tables.extend(table_keys(name, &text, &cases));
         }
     }
-    // The parity harness compares no rule on a tree of its own since the floor at v0.16.0
-    // (API-releases-from-v0-15-0 §8, §10): no key is shown by a rule it fires with.
+    // No harness compares a rule on a tree of its own since the floor at v0.16.0: no key is
+    // shown by a rule a comparison fires.
     let findings = unshown_findings(&keys, &test_texts(), &tables, &[], UNSHOWN);
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
@@ -770,7 +770,7 @@ fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     let findings = unshown_findings(&keys, &texts, &tables, &rules, "");
     assert!(
         findings.len() == 2 && findings[0].contains("'a/b:untested'"),
-        "a rule of several keys shows none of them by a row of the parity harness: {findings:?}"
+        "a rule of several keys shows none of them by a row of a comparison: {findings:?}"
     );
 }
 
@@ -1307,7 +1307,7 @@ fn merged(
 /// repeats, twice or as many as the rounds among them, and the field `A derived project acts on`,
 /// as does one merge message.
 /// A twin of it built in bash, run with the template's sensors under `LC_ALL=C`, gave the reports
-/// these tests expect; the sensor scenarios of the parity harness hold the template's report.
+/// these tests expect.
 fn merges_fixture(name: &str, release: &str) -> Fixture {
     let fixture = Fixture::project(
         name,
@@ -1423,7 +1423,7 @@ fn merged_with_a_merge(fixture: &Fixture) {
     );
 }
 
-/// The report of the bash of v0.16.0 on the twin of the history.
+/// The report of the bash of v0.15.0 on the twin of the history.
 const MEASURES: &str =
     "Work measures sensor: 6 merges on main, the newest 6 read; 5 of them carry \
 no tokens.
@@ -1440,7 +1440,7 @@ tokens 120 + 3400 cached
 ";
 
 /// `nuc sense work-measures` on a history of merges whose branches carry hand-off commits reports
-/// as the bash of v0.16.0, the repeats and the tokens of each merge, and alike where the README
+/// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
 /// Verifies: API-sensors-ported-to-the-list
@@ -2511,7 +2511,7 @@ fn plain_rules_in_the_working_tree_runs_no_filter() {
 
 /// A filter on a file outside the rules, as Git LFS names one, whose file's stat changed, runs
 /// neither its clean nor its process command, even where it is required, and the sensor reports on
-/// the rules (Q-7). The parity scenario `plain_filtered` holds the report to the bash's.
+/// the rules (Q-7). The report is the one the bash printed on a twin of the tree.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
@@ -2648,8 +2648,8 @@ fn plain_rules_refuses_a_rename_a_filter_could_pair_otherwise() {
 
 /// An ADR the change adds beside a file under a filter, as a new ADR comes with its diagram under
 /// Git LFS, is no refusal where nothing is deleted, so that no rename can pair otherwise: on a
-/// clean checkout, as CI runs the gate, with the driver configured and without one. The parity
-/// scenario `plain_filtered_added` holds the report to the bash's.
+/// clean checkout, as CI runs the gate, with the driver configured and without one. The report
+/// is the one the bash printed on a twin of the tree.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
@@ -5062,7 +5062,7 @@ fn recut() -> (Fixture, Fixture) {
         // A copy of another record, which TEST-copies-keep-foreign-identifiers has left as it is.
         .write(
             "tests/parity/copied.sh",
-            &format!("# The bash of v0.16.0 cites {gone}.\n"),
+            &format!("# The bash of v0.15.0 cites {gone}.\n"),
         )
         .write(
             "docs/adr/own.md",
@@ -5606,7 +5606,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
 /// the runner, alike: the release rule passes on both, and no command refuses either at the floor.
 /// Verifies: API-releases-from-v0-15-0
 #[test]
-fn check_decides_a_tree_of_v0_15_0_and_of_v0_16_0() {
+fn check_decides_a_tree_of_v0_16_0_and_of_v0_17_0() {
     for release in ["v0.16.0", "v0.17.0"] {
         let fixture = Fixture::project(
             &format!("floor-kept-{release}"),
@@ -7423,8 +7423,7 @@ fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
 }
 
 /// Each copy under `tests/passes/` is the blob its line of `tests/passes.blobs` names, and each
-/// line has its copy, so that a copy edited by hand fails here; `scripts/check-parity.sh` holds
-/// each line to the template's tag.
+/// line has its copy, so that a copy edited by hand fails here.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn each_copy_of_a_table_of_a_pass_is_the_blob_its_line_names() {
@@ -9884,8 +9883,8 @@ fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed_or_only() 
     assert!(nuc::gate::USAGE.contains("--ci <target> <base> <head>"));
 }
 
-/// The copy of the last runner under `tests/runners/`, restored, is the blob of the commit the
-/// parity corpus pins, and it is the only copy there.
+/// The copy of the last runner under `tests/runners/`, restored, is the blob
+/// `support::gate::LAST_RUNNER` names, and it is the only copy there.
 /// Verifies: API-gate-runs-runner-lists
 #[test]
 fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {

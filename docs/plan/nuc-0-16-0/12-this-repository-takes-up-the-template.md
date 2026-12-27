@@ -11,7 +11,8 @@ The release is v0.16.0, the maintainer's choice of 2026-12-27; it replaces v0.17
 2026-12-26. v0.16.0 supersedes NUC-checks-are-bash and keeps its file, so a citation of it reads
 `inactive`, not `unmatched`. v0.17.0 deletes the file, and `nuc` 0.15.0 offers no way out for a
 pinned copy that names it. This repository takes up v0.17.0 after the pin of 0.16.0, whose
-`docs/adr-refs` skips the files a blob list pins.
+`docs/adr-refs` reports nothing on a file `.githooks/nuc.blobs` pins or `.gitattributes` marks
+`linguist-generated`, for every reason (API-releases-from-v0-16-0 §13).
 
 - v0.16.0 supersedes `NUC-checks-are-bash` by `NUC-checks-run-by-nuc`, and its notes carry the map
   of the clauses. The citations of this repository move by it, as step 5 of section 7 of the skill

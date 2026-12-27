@@ -324,8 +324,8 @@ pub const ALL: &[Rule] = &[
     checks_declared::RULE,
 ];
 
-/// The rules of `nuc` that port no bash check of the template, which neither the table of
-/// releases nor the parity harness holds: `comments/width` (API-rule-comments-width), and the
+/// The rules of `nuc` that port no bash check of the template, which the table of releases
+/// does not hold: `comments/width` (API-rule-comments-width), and the
 /// rule of the fourth list (SEC-gate-runs-checks-on-files §8).
 pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 

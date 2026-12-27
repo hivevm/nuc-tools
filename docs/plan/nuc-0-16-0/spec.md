@@ -166,9 +166,10 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **The take-up.** Ticket 12 takes up template v0.16.0, not v0.17.0. v0.16.0 keeps the file of
   NUC-checks-are-bash, superseded, so a citation of it in a pinned copy reads `inactive`, which a
   `linguist-generated` mark exempts. v0.17.0 deletes the file, and `nuc` 0.15.0 fails each such
-  citation as `unmatched`. `nuc` 0.16.0 skips the files a blob list pins in `docs/adr-refs`, and
-  this repository takes up v0.17.0 after the pin of 0.16.0, in a take-up of its own. The
-  maintainer decided so on 2026-12-27.
+  citation as `unmatched`. `nuc` 0.16.0's `docs/adr-refs` reports nothing on a file
+  `.githooks/nuc.blobs` pins or `.gitattributes` marks `linguist-generated`, for every reason, and
+  this repository takes up v0.17.0 after the pin of 0.16.0, in a take-up of its own. The maintainer
+  decided so on 2026-12-27.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.16.0 decides template releases from v0.16.0 on.
   - A tree of v0.15.x is refused by each command that decides a tree, the hooks included, with

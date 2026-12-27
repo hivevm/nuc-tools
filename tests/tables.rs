@@ -17,7 +17,7 @@
 //! write the runner stands in the list as decided by that ADR, and must still exit 2 with the key
 //! `check/run:floor`.
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
-//! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness does,
+//! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness did,
 //! and, in the tables whose tree has no README, one naming the release `unreleased`, staged where
 //! the table stages its files; and, in the record table's tree, a stand-in `scripts/check-docs.sh`
 //! that holds only the rule keys of the header of the copies' release, which the bash reads from
