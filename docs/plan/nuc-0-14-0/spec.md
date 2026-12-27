@@ -190,7 +190,7 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 - the successor of the ADR of the command line before it, which adds `files`, `sensor`, and
   `alone` to the `[[check]]` table and carries every other clause word for word. In 0.16.0
   API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded it;
-- API-rule-comments-width, for `comments/width`;
+- API-rule-comments-width, now API-rule-comments-width-leaves-vendored, for `comments/width`;
 - under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies),
   API-citations-refuse-a-repeated-identifier,
   API-tests-kept-reads-every-ignore, and API-not-gates-scripts-held, for `traceability/citations`,

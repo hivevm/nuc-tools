@@ -100,7 +100,7 @@ pub fn carried_since(release: Version) -> Option<Version> {
 pub const MODES: &str = "Script modes";
 
 /// The label of the entry that runs `comments/width`, which no runner ran
-/// (API-rule-comments-width §8).
+/// (API-rule-comments-width-leaves-vendored §8).
 pub const COMMENTS: &str = "Comment line width";
 
 /// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
@@ -126,8 +126,8 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
 /// its order, `shell/mode` in an entry of its own (API-gate-runs-the-carried-list §1), and
 /// `comments/width`, which ports no check of the runner, in one of its own
-/// (API-rule-comments-width §8). The two entries of the GitHub adapter are labelled by what they
-/// run (API-gate-runs-the-carried-list §7).
+/// (API-rule-comments-width-leaves-vendored §8). The two entries of the GitHub adapter are
+/// labelled by what they run (API-gate-runs-the-carried-list §7).
 const V0_16_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),

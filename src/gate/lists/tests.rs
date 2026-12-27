@@ -342,7 +342,7 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 
 /// The entry of `comments/width` runs the rule where `nuc.toml` names it, and is skipped as off
 /// where it does not.
-/// Verifies: API-rule-comments-width
+/// Verifies: API-rule-comments-width-leaves-vendored
 #[test]
 fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
     let mut on = every_rule(&entries());

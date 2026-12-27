@@ -1,9 +1,8 @@
 //! The rule `comments/width`: a comment line of code is at most 100 columns, the width of
-//! `docs/prose-width`, where `nuc.toml` turns it on (API-rule-comments-width). A file marked
-//! generated or vendored is left out (API-rule-comments-width-leaves-vendored). It reads the `//`
-//! family and the `#` family of files by their names, and lines, not the language: a line of a
-//! heredoc or a string literal that starts with the marker counts as a comment. It ports no bash
-//! check of the template.
+//! `docs/prose-width`, where `nuc.toml` turns it on, and a file marked generated or vendored is
+//! left out (API-rule-comments-width-leaves-vendored). It reads the `//` family and the `#` family
+//! of files by their names, and lines, not the language: a line of a heredoc or a string literal
+//! that starts with the marker counts as a comment. It ports no bash check of the template.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
@@ -114,7 +113,7 @@ fn can_break(line: &[u8]) -> bool {
 }
 
 /// The findings of the rule, or its refusal of a comment line over 100 bytes that is no valid
-/// UTF-8, whose columns it cannot count (API-rule-comments-width §2, Q-1).
+/// UTF-8, whose columns it cannot count (API-rule-comments-width-leaves-vendored §2, Q-1).
 fn outcome(inputs: &Inputs) -> Outcome {
     let mut found = Vec::new();
     for (file, text) in &inputs.text_files {
@@ -156,7 +155,7 @@ fn outcome(inputs: &Inputs) -> Outcome {
 
 #[cfg(test)]
 mod tests {
-    //! Verifies: API-rule-comments-width
+    //! Verifies: API-rule-comments-width-leaves-vendored
     use super::*;
 
     fn found(files: &[(&str, &str)]) -> Vec<String> {

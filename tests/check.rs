@@ -2968,7 +2968,7 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
 /// `comments/width` reads the files git lists, but a hook the blob list of the hooks pins and a
 /// file marked `linguist-generated`, and the JSON document and the SARIF log carry its findings as
 /// the text does (G-7). A tree whose `nuc.toml` does not name the rule is not held by it.
-/// Verifies: API-rule-comments-width
+/// Verifies: API-rule-comments-width-leaves-vendored
 #[test]
 fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_file() {
     let long = format!("# {}\n", "word ".repeat(24).trim_end());
@@ -3062,7 +3062,7 @@ fn comments_width_leaves_out_a_vendored_file_that_other_rules_still_read() {
 /// The shims of this `nuc`, under `.githooks/` with no blob list to pin them, hold every comment
 /// line to 100 columns: a project that turns `comments/width` on is green on them whether it pins
 /// them or not (#229, point 6).
-/// Verifies: API-rule-comments-width
+/// Verifies: API-rule-comments-width-leaves-vendored
 #[test]
 fn comments_width_reports_nothing_on_the_shims_unpinned() {
     let fixture = only("comments-width-shims", "comments/width", README);

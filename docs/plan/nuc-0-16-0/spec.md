@@ -197,10 +197,11 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   each flips with the first test that cites it.
 - **Two changes without a ticket.** Each fits one session, so it needs no ticket file:
   - the record and the lane read at the merge base, and an empty string in `[lanes]` refused,
-    after ticket 08.
-    It implements API-ready-judges-at-the-base and clause 12 of API-command-line-and-claim-exits;
+    after ticket 08. It implements API-ready-judges-at-the-base and clause 12 of
+    API-command-line-and-claim-exits. Done; the second judgment after the rebase waits for
+    API-ready-judges-after-the-rebase;
   - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
-    API-rule-comments-width-leaves-vendored.
+    API-rule-comments-width-leaves-vendored. Done.
 - **The contract of the command line in 0.16.0.**
   API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded the ADR of
   the command line in the first batch. It carried every clause word for word, and added

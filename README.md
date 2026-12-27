@@ -522,7 +522,7 @@ family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a fil
 marks `linguist-vendored`, as it leaves out one marked `linguist-generated`; every other rule still
 reads a vendored file. It is off until `nuc.toml` names it, and the list of v0.16.0 runs it under
 `Comment line width`, skipped while it is off
-([API-rule-comments-width](docs/adr/API-rule-comments-width.md)).
+([API-rule-comments-width-leaves-vendored](docs/adr/API-rule-comments-width-leaves-vendored.md)).
 
 ### Git hooks
 
