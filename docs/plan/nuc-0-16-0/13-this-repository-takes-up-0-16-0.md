@@ -3,8 +3,8 @@
 ## What to build
 
 This ticket starts only after the release of 0.16.0, which the human approves, its Feature, and the
-pin of this repository to it. The release waits for tickets 06 to 08 and for the two changes
-without a ticket that spec.md names: the record and the lane read at the merge base, and
+pin of this repository to it. The release waits for the two changes without a ticket that
+spec.md names, after tickets 06 to 08: the record and the lane read at the merge base, and
 `comments/width` without vendored files. Then this repository:
 
 - names `minimum` 0.16.0;
@@ -40,7 +40,7 @@ without a ticket that spec.md names: the record and the lane read at the merge b
 
 ## Blocked by
 
-- docs/plan/nuc-0-16-0/08-labels-shell-mode-hooks-pin-and-nits.md
+- None (can start immediately)
 
 ## Mode
 
