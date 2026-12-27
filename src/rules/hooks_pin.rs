@@ -2,7 +2,9 @@
 //! `.githooks/nuc.blobs` exists and names a release, it pins each of the five hooks and no other
 //! file, each line is an entry, and each hook it pins is a file whose blob, as git would store it,
 //! is the one listed (NUC-hooks-run-nuc §2). A tree without the shim `merge-adr-index` pins the
-//! four others alone (API-index-driver-is-nuc §2).
+//! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
+//! the rule lines are those of the release the list names, by the table of `crate::pin`
+//! (API-hooks-pin-matches-its-release).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
@@ -17,7 +19,8 @@ const INDEX_SHIM: &str = "merge-adr-index";
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &[
-        "absent", "entry", "foreign", "release", "unlisted", "missing", "differs",
+        "absent", "entry", "foreign", "release", "unlisted", "missing", "differs", "blob", "rule",
+        "unknown",
     ],
     explain: "The git hooks under .githooks/ are the shims of a release of hivevm/nuc-tools, \
               unchanged, and the blob list .githooks/nuc.blobs pins them: it names the release, \
@@ -25,7 +28,10 @@ pub const RULE: Rule = Rule {
               v<X.Y.Z>', '<blob> <hook>', 'rule <rule ID>', a comment, or empty. A tree without \
               .githooks/merge-adr-index pins the four other hooks alone. Each hook it pins is a \
               file whose blob, as git would store it with its line endings converted, is the one \
-              listed. A hook edited by hand would decide unseen.",
+              listed. The blobs and the rule lines must be those of the release the list names: \
+              each hook it lists has that release's blob in its shims/, and its 'rule' lines are \
+              that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
+              does not know, fails as unknown. A hook edited by hand would decide unseen.",
     reads: &[Input::HookList, Input::HookBlobs],
     since: EARLIEST,
     check,
@@ -126,7 +132,68 @@ fn check(inputs: &Inputs) -> Outcome {
             Some(Some(_)) => {}
         }
     }
+    if let Some(release) = &list.release {
+        findings.extend(held_to_the_release(&list, release));
+    }
     findings.into()
+}
+
+/// The findings of a pin held to the release its `release` line names, by the table `nuc`
+/// carries: the release is one of its rows, each hook it lists has that release's blob, and its
+/// rule lines are that release's `hook/` rules, each once
+/// (API-hooks-pin-matches-its-release §3–§5).
+fn held_to_the_release(list: &crate::pin::List, release: &str) -> Vec<Finding> {
+    let Some(shims) = crate::pin::shims(release) else {
+        return vec![finding(
+            "unknown",
+            LIST,
+            format!(
+                "names nuc-tools v{release}, whose shims this nuc does not know — pin a release \
+                 from v0.11.0 on, none newer than this nuc (API-hooks-pin-matches-its-release §5)"
+            ),
+        )];
+    };
+    let mut findings = Vec::new();
+    for (hook, listed) in &list.listed {
+        if shims.blob(hook) != Some(listed.as_str()) {
+            findings.push(finding(
+                "blob",
+                LIST,
+                format!(
+                    "pins the hook '{hook}' by a blob other than its shim in nuc-tools v{release} \
+                     — a pin holds the shims of the release it names; take the hooks and this \
+                     list from one release (API-hooks-pin-matches-its-release §3)"
+                ),
+            ));
+        }
+    }
+    const ONCE: &str = "a pin lists each hook/ rule of the release it names, once \
+                        (API-hooks-pin-matches-its-release §4)";
+    for rule in shims.rules {
+        if !list.rules.iter().any(|listed| listed == rule) {
+            findings.push(finding(
+                "rule",
+                LIST,
+                format!("lacks the line 'rule {rule}' of nuc-tools v{release} — {ONCE}"),
+            ));
+        }
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    for rule in &list.rules {
+        if seen.contains(&rule.as_str()) {
+            continue;
+        }
+        seen.push(rule);
+        let message = if !shims.rules.contains(&rule.as_str()) {
+            format!("lists 'rule {rule}', which is no hook/ rule of nuc-tools v{release} — {ONCE}")
+        } else if list.rules.iter().filter(|listed| *listed == rule).count() > 1 {
+            format!("lists 'rule {rule}' more than once — {ONCE}")
+        } else {
+            continue;
+        };
+        findings.push(finding("rule", LIST, message));
+    }
+    findings
 }
 
 #[cfg(test)]
@@ -134,24 +201,48 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
-    const BLOB: &str = "2b2030214e355020c34a4a7ceb0ea76ffb273e99";
+    /// The release the lists of the tests name, and its row of the table.
+    const RELEASE: &str = "0.15.0";
 
-    /// A blob list of the release that pins each hook by [`BLOB`], with the lines given after it.
-    fn list(more: &str) -> String {
-        let mut text = String::from("# The pin\nrelease v0.2.2\n");
-        for hook in PINNED_HOOKS {
-            text.push_str(&format!("{BLOB} {hook}\n"));
-        }
-        text.push_str("rule hook/push-checks\n");
-        text + more
+    fn row(release: &str) -> &'static crate::pin::Shims {
+        crate::pin::shims(release).expect("a row of the table")
     }
 
-    /// Each hook a file of the blob [`BLOB`].
-    fn blobs() -> BTreeMap<String, Option<String>> {
+    /// A blob list of `release` as the table holds it, pinning each hook by the blob of `blobs`
+    /// and listing the `hook/` rules of `release`.
+    fn list_of(release: &str, blobs: &str) -> String {
+        let mut text = format!("# The pin\nrelease v{release}\n");
+        for hook in PINNED_HOOKS {
+            let blob = row(blobs).blob(hook).expect("a hook of the five");
+            text.push_str(&format!("{blob} {hook}\n"));
+        }
+        for rule in row(release).rules {
+            text.push_str(&format!("rule {rule}\n"));
+        }
+        text
+    }
+
+    /// The blob list of [`RELEASE`], with the lines given after it.
+    fn list(more: &str) -> String {
+        list_of(RELEASE, RELEASE) + more
+    }
+
+    /// Each hook a file of its blob in the shims of `release`.
+    fn blobs_of(release: &str) -> BTreeMap<String, Option<String>> {
         PINNED_HOOKS
             .iter()
-            .map(|hook| ((*hook).to_owned(), Some(BLOB.to_owned())))
+            .map(|hook| {
+                (
+                    (*hook).to_owned(),
+                    row(release).blob(hook).map(str::to_owned),
+                )
+            })
             .collect()
+    }
+
+    /// Each hook a file of its blob in the shims of [`RELEASE`].
+    fn blobs() -> BTreeMap<String, Option<String>> {
+        blobs_of(RELEASE)
     }
 
     fn keys(list: Option<&str>, blobs: BTreeMap<String, Option<String>>) -> Vec<String> {
@@ -180,7 +271,8 @@ mod tests {
     /// Verifies: API-index-driver-is-nuc
     #[test]
     fn a_tree_without_the_shim_of_the_index_pins_the_four_hooks_and_passes() {
-        let text = list("").replace(&format!("{BLOB} merge-adr-index\n"), "");
+        let shim = row(RELEASE).blob("merge-adr-index").expect("the shim");
+        let text = list("").replace(&format!("{shim} merge-adr-index\n"), "");
         let mut four = blobs();
         four.remove("merge-adr-index");
         assert!(keys(Some(&text), four.clone()).is_empty());
@@ -202,6 +294,100 @@ mod tests {
         );
     }
 
+    /// A pin of v0.11.0 whose hooks are the shims of v0.15.0, as a hand edit of its `release` line
+    /// leaves it: each hook it lists has another blob in the release it names.
+    /// Verifies: API-hooks-pin-matches-its-release
+    #[test]
+    fn a_pin_of_one_release_with_the_blobs_of_another_fails_with_blob_for_each_hook() {
+        let found = keys(Some(&list_of("0.11.0", RELEASE)), blobs());
+        let expected: Vec<String> = PINNED_HOOKS
+            .iter()
+            .map(|hook| {
+                format!(
+                    ".githooks/nuc.blobs: pins the hook '{hook}' by a blob other than its shim in \
+                     nuc-tools v0.11.0 — a pin holds the shims of the release it names; take the \
+                     hooks and this list from one release (API-hooks-pin-matches-its-release §3) \
+                     [blob]"
+                )
+            })
+            .collect();
+        assert_eq!(found, expected);
+        // A pin of the four hooks without the shim of the index's driver is held to the four.
+        let shim = row(RELEASE).blob("merge-adr-index").expect("the shim");
+        let four = list_of("0.11.0", RELEASE).replace(&format!("{shim} merge-adr-index\n"), "");
+        let mut tree = blobs();
+        tree.remove("merge-adr-index");
+        assert_eq!(keys(Some(&four), tree), expected[1..]);
+    }
+
+    /// Verifies: API-hooks-pin-matches-its-release
+    #[test]
+    fn a_pin_whose_rule_lines_are_not_the_hook_rules_of_its_release_fails_with_rule() {
+        let deleted = list("").replace("rule hook/main-moves\n", "");
+        assert_eq!(
+            keys(Some(&deleted), blobs()),
+            [
+                ".githooks/nuc.blobs: lacks the line 'rule hook/main-moves' of nuc-tools v0.15.0 — \
+                 a pin lists each hook/ rule of the release it names, once \
+                 (API-hooks-pin-matches-its-release §4) [rule]"
+            ]
+        );
+        assert_eq!(
+            // In the order the list names them first.
+            keys(
+                Some(&list(
+                    "rule hook/of-a-later-release\nrule hook/push-checks\n"
+                )),
+                blobs()
+            ),
+            [
+                ".githooks/nuc.blobs: lists 'rule hook/push-checks' more than once — a pin lists \
+                 each hook/ rule of the release it names, once (API-hooks-pin-matches-its-release \
+                 §4) [rule]",
+                ".githooks/nuc.blobs: lists 'rule hook/of-a-later-release', which is no hook/ rule \
+                 of nuc-tools v0.15.0 — a pin lists each hook/ rule of the release it names, once \
+                 (API-hooks-pin-matches-its-release §4) [rule]",
+            ]
+        );
+    }
+
+    /// A release before v0.11.0, one newer than any row, and one written with a leading zero name
+    /// no row; the blobs and the rule lines are then held to nothing.
+    /// Verifies: API-hooks-pin-matches-its-release
+    #[test]
+    fn a_pin_of_a_release_the_table_lacks_fails_with_unknown_alone() {
+        for release in ["0.10.0", "0.2.2", "9.0.0", "0.015.0"] {
+            let text = list("rule hook/of-no-release\n")
+                .replace("release v0.15.0", &format!("release v{release}"));
+            assert_eq!(
+                keys(Some(&text), blobs()),
+                [format!(
+                    ".githooks/nuc.blobs: names nuc-tools v{release}, whose shims this nuc does not \
+                     know — pin a release from v0.11.0 on, none newer than this nuc \
+                     (API-hooks-pin-matches-its-release §5) [unknown]"
+                )]
+            );
+        }
+    }
+
+    /// The newest release of the table, with its own shims and rules, and each older one.
+    /// Verifies: API-hooks-pin-matches-its-release
+    #[test]
+    fn a_pin_of_each_release_of_the_table_with_its_shims_and_rules_passes() {
+        for shims in crate::pin::SHIMS {
+            assert!(
+                keys(
+                    Some(&list_of(shims.release, shims.release)),
+                    blobs_of(shims.release)
+                )
+                .is_empty(),
+                "{}",
+                shims.release
+            );
+        }
+        assert_eq!(crate::pin::SHIMS[0].release, "0.11.0");
+    }
+
     #[test]
     fn a_hook_edited_by_hand_differs_and_names_the_hook() {
         let mut edited = blobs();
@@ -209,7 +395,7 @@ mod tests {
         assert_eq!(
             keys(Some(&list("")), edited),
             [
-                ".githooks/pre-push: differs from the shim of nuc-tools v0.2.2 that \
+                ".githooks/pre-push: differs from the shim of nuc-tools v0.15.0 that \
               .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
               from shims/ of that release (NUC-hooks-run-nuc §1, §2) [differs]"
             ]
@@ -218,7 +404,8 @@ mod tests {
 
     #[test]
     fn a_hook_the_list_does_not_pin_is_unlisted() {
-        let text = list("").replace(&format!("{BLOB} pre-commit\n"), "");
+        let shim = row(RELEASE).blob("pre-commit").expect("the hook");
+        let text = list("").replace(&format!("{shim} pre-commit\n"), "");
         assert_eq!(
             keys(Some(&text), blobs()),
             [
@@ -245,7 +432,7 @@ mod tests {
 
     #[test]
     fn a_list_without_a_release_names_none_in_the_message_of_a_hook_that_differs() {
-        let text = list("").replace("release v0.2.2\n", "");
+        let text = list("").replace("release v0.15.0\n", "");
         let mut edited = blobs();
         edited.insert("pre-push".to_owned(), Some("1".repeat(40)));
         let found = keys(Some(&text), edited);
@@ -255,6 +442,9 @@ mod tests {
              hivevm/nuc-tools (NUC-hooks-run-nuc §2) [release]"
         );
         assert!(found[1].contains("of nuc-tools v that"), "{found:?}");
+        // Without a release, the pin is held to no row of the table
+        // (API-hooks-pin-matches-its-release §6).
+        assert_eq!(found.len(), 2, "{found:?}");
     }
 
     #[test]
@@ -272,7 +462,10 @@ mod tests {
     fn a_list_that_pins_another_file_than_the_five_hooks_is_foreign() {
         for name in ["own", "../pre-push"] {
             assert_eq!(
-                keys(Some(&list(&format!("{BLOB} {name}\n"))), blobs()),
+                keys(
+                    Some(&list(&format!("{} {name}\n", "2".repeat(40)))),
+                    blobs()
+                ),
                 [format!(
                     ".githooks/nuc.blobs: pins '{name}', which is none of the five hooks — a \
                      file of the project's own is held by the checks, not by a pin \

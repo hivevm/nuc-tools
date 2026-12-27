@@ -33,8 +33,9 @@
 //! describes it and staged nowhere, since the bash's tree is not under git; a case that passes
 //! expects the key of the bash's line of a passing check, which `nuc` does not print, and stands
 //! in the list as decided, where it must still exit 0 without a finding of its area.
-//! The tree of `check-hooks.txt` holds stand-ins of the five hooks, which `nuc` reads only by
-//! their blobs, the template's blob list of the copies' release pinning them, and its `nuc.toml`,
+//! The tree of `check-hooks.txt` holds the five hooks as the shims of a release of nuc-tools the
+//! table of `hooks/pin` carries, a blob list of that release pinning them with its `hook/` rules,
+//! which are those of the template's list of the copies' release, and its `nuc.toml`,
 //! staged nowhere; its `nuc.toml` and the placeholder `<rules>` name `hooks/pin` and `hooks/toml`
 //! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
 //! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
@@ -1224,19 +1225,12 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
     Run { output, agrees }
 }
 
-/// The five hooks the blob list pins.
-const HOOKS: [&str; 5] = [
-    "merge-adr-index",
-    "pre-commit",
-    "pre-merge-commit",
-    "pre-push",
-    "reference-transaction",
-];
-
 /// The `hook/` rules of the template's `.githooks/nuc.blobs` at the release of the copies, v0.14.5,
-/// and a stand-in for the release the list names: one older than the running `nuc`, so that a
-/// case's newer minimum is not above it, which `nuc` refuses.
-const HOOKS_RELEASE: &str = "0.2.2";
+/// and the release the list names: one the table of `hooks/pin` carries, whose shims the base
+/// writes as the hooks and whose `hook/` rules these are, so that its pin passes that rule; and one
+/// older than the running `nuc`, so that a case's newer minimum is not above it, which `nuc`
+/// refuses (API-hooks-pin-matches-its-release §8).
+const HOOKS_RELEASE: &str = support::SHIMS_RELEASE;
 const HOOK_RULES: [&str; 11] = [
     "hook/commit-docs",
     "hook/commit-on-main",
@@ -1303,14 +1297,14 @@ fn hook_placeholders(fixture: &Fixture, text: &str) -> String {
         .replace("<rule>", &rule)
 }
 
-/// The base of the hooks table: on `main` with no commit, the five hooks as stand-ins, which `nuc`
-/// reads only by their blobs, the blob list of the template's release of the copies pinning each
-/// by the blob git computes, and its `nuc.toml`.
+/// The base of the hooks table: on `main` with no commit, the five hooks as the shims of
+/// [`HOOKS_RELEASE`], the blob list of that release pinning each by the blob git computes and
+/// listing its `hook/` rules, and its `nuc.toml`.
 fn hooks_base(fixture: &Fixture) {
     let mut list = format!("# The pin\nrelease v{HOOKS_RELEASE}\n");
-    for hook in HOOKS {
+    for (hook, shim) in support::SHIMS {
         let path = format!(".githooks/{hook}");
-        fixture.write(&path, &format!("#!/bin/sh\nexec nuc hook {hook} \"$@\"\n"));
+        fixture.write(&path, shim);
         list.push_str(&format!(
             "{} {hook}\n",
             git(fixture, &["hash-object", "--", &path]).trim()
@@ -1843,8 +1837,9 @@ fn decided_floor(status: Option<&str>, code: Option<i32>, err: &str) -> Option<S
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case
-/// decided otherwise names an ADR in force with its reason.
-/// Verifies: DEV-checks-change-here-against-copies
+/// decided otherwise names an ADR in force with its reason. The cases of `check-hooks.txt` run on a
+/// base whose pin passes `hooks/pin`, so that none moves for the base.
+/// Verifies: DEV-checks-change-here-against-copies, API-hooks-pin-matches-its-release
 #[cfg(unix)]
 #[test]
 fn every_case_agrees_or_is_listed() {

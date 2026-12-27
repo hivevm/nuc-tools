@@ -199,11 +199,14 @@ hook/push-fixups:fixup
 hook/push-to-main:main
 hook/run:floor
 hooks/pin:absent
+hooks/pin:blob
 hooks/pin:differs
 hooks/pin:entry
 hooks/pin:foreign
 hooks/pin:missing
 hooks/pin:release
+hooks/pin:rule
+hooks/pin:unknown
 hooks/pin:unlisted
 hooks/toml:absent
 hooks/toml:minimum

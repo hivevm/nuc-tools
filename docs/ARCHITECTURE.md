@@ -111,7 +111,11 @@ golden path and the test pattern an agent copies from are named here.
   own: `nuc check` for the release it hands the rules, and the gate and the hooks through
   `gate::lists`. The rules of
   `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the blob list of the
-  hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The rules of
+  hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. `src/pin.rs` also
+  carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of each release of
+  nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it names
+  ([API-hooks-pin-matches-its-release](adr/API-hooks-pin-matches-its-release.md)); a release adds
+  its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
   `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. The
   rules of the GitHub adapter's check,

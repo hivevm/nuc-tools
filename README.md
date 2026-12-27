@@ -489,8 +489,12 @@ the summary on standard error, and `traceability/sensor-tests`.
 `shell/mode` ports the one rule of `check-shell.sh` that needs only git.
 `hooks/pin` and `hooks/toml` port `check-hooks.sh`: the blob list `.githooks/nuc.blobs` pins each
 hook unchanged, and `nuc.toml` names a minimum no older than the hooks' release and every `hook/`
-rule the list names. The rules of the area
-`devcontainer` port every rule of `check-devcontainer.sh`: `devcontainer/definition`,
+rule the list names. From 0.16.0, `hooks/pin` also holds the list to the release it names, by a
+table of the shims and the `hook/` rules of each release from v0.11.0 on: a hook pinned by another
+release's blob fails as `blob`, a rule line missing, extra, or twice as `rule`, and a release the
+table lacks as `unknown`
+([API-hooks-pin-matches-its-release](docs/adr/API-hooks-pin-matches-its-release.md)). The rules of
+the area `devcontainer` port every rule of `check-devcontainer.sh`: `devcontainer/definition`,
 `devcontainer/socket`, `devcontainer/lock`, `devcontainer/settings`, `devcontainer/git-settings`,
 `devcontainer/mount-path`, and `devcontainer/nuc`, which also holds the version the lock pins for
 `nuc` to the `minimum` of `nuc.toml`; a file of the Dev Container that is no JSON is a finding.

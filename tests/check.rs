@@ -9,7 +9,7 @@
 
 mod support;
 
-use support::{CONFIG, Fixture, README, cat_id, id, mark, stderr, stdout};
+use support::{CONFIG, Fixture, README, SHIMS, cat_id, id, mark, stderr, stdout};
 
 fn code(output: &std::process::Output) -> Option<i32> {
     output.status.code()
@@ -3635,40 +3635,101 @@ fn the_retired_rules_report_nothing_from_v0_9_0_on() {
     assert_eq!(stdout(&output), "");
 }
 
-/// The five hooks a blob list pins.
-const HOOKS: [&str; 5] = [
-    "merge-adr-index",
-    "pre-commit",
-    "pre-merge-commit",
-    "pre-push",
-    "reference-transaction",
-];
-
-/// A project of template release v0.16.0 with `hooks/pin` and `hooks/toml` on: five hooks of its
-/// own, a blob list of the release `v<release>` that pins each by the blob git computes and names
-/// two `hook/` rules, and a `nuc.toml` of that minimum that names both, committed.
+/// A project of template release v0.16.0 with `hooks/pin` and `hooks/toml` on: the shims of
+/// `support::SHIMS_RELEASE` as its hooks, a blob list of the release `v<release>` that pins each by
+/// the blob git computes and names the `hook/` rules of that release, and a `nuc.toml` of that
+/// minimum that names them, committed. The table of `hooks/pin` holds a pin of
+/// `support::SHIMS_RELEASE` (API-hooks-pin-matches-its-release).
 fn pinned_hooks(name: &str, release: &str) -> Fixture {
-    let config = format!(
-        "minimum = \"{release}\"\nrules = [\"hooks/pin\", \"hooks/toml\", \
-         \"hook/commit-on-main\", \"hook/push-checks\"]\n"
-    );
+    let config = format!("minimum = \"{release}\"\nrules = [{TOML_ALL}]\n");
     let fixture = Fixture::project(
         name,
         &config,
         "# Fixture\n\n- **Template release:** v0.16.0\n",
     );
     let mut list = format!("# The pin\nrelease v{release}\n");
-    for hook in HOOKS {
+    for (hook, shim) in SHIMS {
         let path = format!(".githooks/{hook}");
-        fixture.write(&path, &format!("#!/bin/sh\nexec nuc hook {hook} \"$@\"\n"));
+        fixture.write(&path, shim);
         let blob = stdout(&fixture.git(&["hash-object", "--", &path]));
         list.push_str(&format!("{} {hook}\n", blob.trim()));
     }
-    list.push_str("rule hook/commit-on-main\nrule hook/push-checks\n");
+    for rule in nuc::pin::HOOK_RULES {
+        list.push_str(&format!("rule {rule}\n"));
+    }
     fixture
         .write(".githooks/nuc.blobs", &list)
         .commit("The pinned hooks");
     fixture
+}
+
+/// The row of the release being built is the files under `shims/` and the `hook/` rules of the
+/// code, and the copies of the tests are the shims of the row they copy.
+/// Verifies: API-hooks-pin-matches-its-release
+#[test]
+fn the_table_of_the_pin_holds_the_shims_of_this_release_and_of_the_copies() {
+    let root = support::sources::root();
+    let release = env!("CARGO_PKG_VERSION");
+    let row = nuc::pin::shims(release).unwrap_or_else(|| panic!("no row of v{release}"));
+    for hook in nuc::pin::PINNED_HOOKS {
+        let output = support::git_in(root, &["hash-object", "--", &format!("shims/{hook}")]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(Some(stdout(&output).trim()), row.blob(hook), "shims/{hook}");
+    }
+    let mut rules: Vec<&str> = nuc::hook::ALL.iter().map(|rule| rule.id).collect();
+    rules.sort_unstable();
+    assert_eq!(rules, row.rules);
+    let copied = nuc::pin::shims(support::SHIMS_RELEASE).expect("a row of the copies");
+    let fixture = Fixture::project("hooks-copies", CONFIG, README);
+    for (hook, shim) in SHIMS {
+        fixture.write(hook, shim);
+        let blob = stdout(&fixture.git(&["hash-object", "--", hook]));
+        assert_eq!(
+            Some(blob.trim()),
+            copied.blob(hook),
+            "tests/shims/v0-15-0/{hook}"
+        );
+    }
+}
+
+/// A pin whose `release` line was moved by hand, one with a rule line deleted, and one of a
+/// release the table lacks each fail `nuc check` with the key of `hooks/pin`.
+/// Verifies: API-hooks-pin-matches-its-release
+#[test]
+fn a_pin_not_of_the_release_it_names_fails_nuc_check() {
+    let cases: [(&str, &str, &str, &str); 3] = [
+        (
+            "hooks/pin:blob",
+            "release v0.15.0\n",
+            "release v0.11.0\n",
+            ".githooks/nuc.blobs: hooks/pin: pins the hook 'merge-adr-index' by a blob other than \
+             its shim in nuc-tools v0.11.0",
+        ),
+        (
+            "hooks/pin:rule",
+            "rule hook/merge-docs\n",
+            "",
+            ".githooks/nuc.blobs: hooks/pin: lacks the line 'rule hook/merge-docs' of nuc-tools \
+             v0.15.0",
+        ),
+        (
+            "hooks/pin:unknown",
+            "release v0.15.0\n",
+            "release v0.10.0\n",
+            ".githooks/nuc.blobs: hooks/pin: names nuc-tools v0.10.0, whose shims this nuc does \
+             not know",
+        ),
+    ];
+    for (key, from, to, line) in cases {
+        let name = key.replace([':', '/'], "-");
+        let fixture = pinned_hooks(&format!("release-{name}"), "0.15.0");
+        edit(&fixture, ".githooks/nuc.blobs", |t| t.replace(from, to));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{key}: {}", stderr(&output));
+        let out = stdout(&output);
+        assert!(out.starts_with(line), "{key}: {out}");
+        assert!(out.contains(&format!("[{key}]\n")), "{key}: {out}");
+    }
 }
 
 /// Read and change a file of the fixture.
@@ -3681,7 +3742,7 @@ fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(String) -> String) {
 #[test]
 fn the_hooks_their_blob_list_and_nuc_toml_pass() {
     // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml
-    let fixture = pinned_hooks("hooks-pass", "0.2.2");
+    let fixture = pinned_hooks("hooks-pass", "0.15.0");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert!(stderr(&output).contains("nuc check passed (2 rules)"));
@@ -3699,7 +3760,7 @@ fn the_hooks_their_blob_list_and_nuc_toml_pass() {
 /// Verifies: API-index-driver-is-nuc
 #[test]
 fn a_tree_without_the_shim_pins_four_hooks_and_names_nuc_as_the_driver() {
-    let fixture = pinned_hooks("hooks-four", "0.2.2");
+    let fixture = pinned_hooks("hooks-four", "0.15.0");
     std::fs::remove_file(fixture.root().join(".githooks/merge-adr-index")).expect("removed");
     edit(&fixture, ".githooks/nuc.blobs", |t| {
         t.lines()
@@ -3709,7 +3770,7 @@ fn a_tree_without_the_shim_pins_four_hooks_and_names_nuc_as_the_driver() {
     });
     fixture.write(
         "nuc.toml",
-        "minimum = \"0.2.2\"\nrules = [\"hooks/pin\", \"devcontainer/git-settings\"]\n",
+        "minimum = \"0.15.0\"\nrules = [\"hooks/pin\", \"devcontainer/git-settings\"]\n",
     );
     let post = |driver: &str| {
         format!(
@@ -3784,7 +3845,7 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
             "no-release",
             &|f| {
                 edit(f, ".githooks/nuc.blobs", |t| {
-                    t.replace("release v0.2.2\n", "")
+                    t.replace("release v0.15.0\n", "")
                 })
             },
             "release",
@@ -3829,7 +3890,7 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
         ),
     ];
     for (name, change, reason) in cases {
-        let fixture = pinned_hooks(&format!("hooks-pin-{name}"), "0.2.2");
+        let fixture = pinned_hooks(&format!("hooks-pin-{name}"), "0.15.0");
         change(&fixture);
         let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(1), "{name}: {}", stderr(&output));
@@ -3842,7 +3903,7 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
             assert!(
                 stdout(&output).starts_with(
                     ".githooks/pre-push: hooks/pin: differs from the shim \
-                                             of nuc-tools v0.2.2 that .githooks/nuc.blobs pins"
+                                             of nuc-tools v0.15.0 that .githooks/nuc.blobs pins"
                 ),
                 "the finding names the hook: {}",
                 stdout(&output)
@@ -3855,7 +3916,7 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
 #[test]
 fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores_it() {
     // test-check-hooks.sh: a hook checked out with CRLF under core.autocrlf passes as git stores it
-    let fixture = pinned_hooks("hooks-crlf", "0.2.2");
+    let fixture = pinned_hooks("hooks-crlf", "0.15.0");
     edit(&fixture, ".githooks/pre-commit", |t| {
         t.replace('\n', "\r\n")
     });
@@ -3864,7 +3925,7 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
     assert_eq!(
         stdout(&output).lines().next(),
         Some(
-            ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.2.2 that \
+            ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
              .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
              from shims/ of that release (NUC-hooks-run-nuc §1, §2) [hooks/pin:differs]"
         )
@@ -3874,10 +3935,18 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
 }
 
-/// The rules of the `nuc.toml` of [`pinned_hooks`] without `hook/push-checks`, and with it.
-const TOML_RULES: &str = "\"hooks/pin\", \"hooks/toml\", \"hook/commit-on-main\"";
-const TOML_ALL: &str =
-    "\"hooks/pin\", \"hooks/toml\", \"hook/commit-on-main\", \"hook/push-checks\"";
+/// The rules of the `nuc.toml` of [`pinned_hooks`] without `hook/push-checks`, and with it: the
+/// two rules of the hooks and the `hook/` rules of `support::SHIMS_RELEASE`.
+const TOML_RULES: &str = "\"hooks/pin\", \"hooks/toml\", \"hook/commit-docs\", \
+                          \"hook/commit-on-main\", \"hook/concluded-merge-on-feat\", \
+                          \"hook/main-moves\", \"hook/merge-checks\", \"hook/merge-docs\", \
+                          \"hook/merge-on-feat\", \"hook/merge-on-main\", \"hook/push-fixups\", \
+                          \"hook/push-to-main\"";
+const TOML_ALL: &str = "\"hooks/pin\", \"hooks/toml\", \"hook/commit-docs\", \
+                        \"hook/commit-on-main\", \"hook/concluded-merge-on-feat\", \
+                        \"hook/main-moves\", \"hook/merge-checks\", \"hook/merge-docs\", \
+                        \"hook/merge-on-feat\", \"hook/merge-on-main\", \"hook/push-checks\", \
+                        \"hook/push-fixups\", \"hook/push-to-main\"";
 
 /// `nuc check` on the hooks of [`pinned_hooks`] of the release with the `nuc.toml` given, none
 /// for no file.
@@ -3905,24 +3974,26 @@ fn a_nuc_toml_that_breaks_clause_3_fails_as_hooks_toml() {
         // test-check-hooks.sh: a rules list that lacks a hook/ rule
         (
             "lacks-rule",
-            format!("minimum = \"0.2.2\"\nrules = [{TOML_RULES}]\n"),
+            format!("minimum = \"0.15.0\"\nrules = [{TOML_RULES}]\n"),
             "rule",
         ),
         // test-check-hooks.sh: a hook/ rule only in a comment after a rule
         (
             "trailing-comment",
-            format!("minimum = \"0.2.2\"\nrules = [\n{TOML_RULES}, # \"hook/push-checks\",\n]\n"),
+            format!("minimum = \"0.15.0\"\nrules = [\n{TOML_RULES}, # \"hook/push-checks\",\n]\n"),
             "rule",
         ),
         // test-check-hooks.sh: a hook/ rule only in a comment of the rules list
         (
             "commented-rule",
-            format!("minimum = \"0.2.2\"\nrules = [\n  # \"hook/push-checks\",\n{TOML_RULES}\n]\n"),
+            format!(
+                "minimum = \"0.15.0\"\nrules = [\n  # \"hook/push-checks\",\n{TOML_RULES}\n]\n"
+            ),
             "rule",
         ),
     ];
     for (name, toml, reason) in cases {
-        let output = check_toml(name, "0.2.2", Some(&toml));
+        let output = check_toml(name, "0.15.0", Some(&toml));
         assert_eq!(code(&output), Some(1), "{name}: {}", stderr(&output));
         assert!(
             stdout(&output).contains(&format!("[hooks/toml:{reason}]\n")),
@@ -3939,10 +4010,10 @@ fn a_nuc_toml_that_breaks_clause_3_fails_as_hooks_toml() {
     // test-check-hooks.sh: a minimum newer than the release, on one line of rules
     // test-check-hooks.sh: further rules besides the hook/ rules
     for toml in [
-        format!("minimum = \"0.0.2\"\nrules = [{TOML_ALL}]\n"),
-        format!("minimum = \"0.1.0\"\nrules = [{TOML_ALL}, \"docs/template-release\"]\n"),
+        format!("minimum = \"0.15.1\"\nrules = [{TOML_ALL}]\n"),
+        format!("minimum = \"0.16.0\"\nrules = [{TOML_ALL}, \"docs/template-release\"]\n"),
     ] {
-        let output = check_toml("newer", "0.0.1", Some(&toml));
+        let output = check_toml("newer", "0.15.0", Some(&toml));
         assert_eq!(code(&output), Some(0), "{toml}: {}", stdout(&output));
     }
 }
@@ -3972,13 +4043,13 @@ fn a_nuc_toml_nuc_cannot_take_is_refused_before_hooks_toml_runs() {
         (
             "hash-in-string",
             Some(format!(
-                "minimum = \"0.2.2\"\nrules = [{TOML_ALL}, \"docs/x#y\"] # a comment\n"
+                "minimum = \"0.15.0\"\nrules = [{TOML_ALL}, \"docs/x#y\"] # a comment\n"
             )),
             "config/toml:unknown",
         ),
     ];
     for (name, toml, key) in cases {
-        let output = check_toml(name, "0.2.2", toml.as_deref());
+        let output = check_toml(name, "0.15.0", toml.as_deref());
         assert_eq!(code(&output), Some(2), "{name}: {}", stdout(&output));
         assert!(
             stderr(&output).contains(&format!("[{key}]")),
@@ -3991,9 +4062,9 @@ fn a_nuc_toml_nuc_cannot_take_is_refused_before_hooks_toml_runs() {
 /// Verifies: Q-1
 #[test]
 fn a_release_of_the_hooks_beyond_64_bits_is_not_decided() {
-    let fixture = pinned_hooks("hooks-release-wide", "0.2.2");
+    let fixture = pinned_hooks("hooks-release-wide", "0.15.0");
     edit(&fixture, ".githooks/nuc.blobs", |t| {
-        t.replace("release v0.2.2", "release v18446744073709551616.0.0")
+        t.replace("release v0.15.0", "release v18446744073709551616.0.0")
     });
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
@@ -4007,7 +4078,7 @@ fn a_release_of_the_hooks_beyond_64_bits_is_not_decided() {
 /// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn a_hook_whose_attributes_name_a_filter_is_not_hashed_and_not_decided() {
-    let fixture = pinned_hooks("hooks-filter", "0.2.2");
+    let fixture = pinned_hooks("hooks-filter", "0.15.0");
     let canary = fixture.root().join("canary-ran");
     let driver = format!(
         "sh -c 'echo ran > \"{}\"; cat'",
@@ -4036,7 +4107,7 @@ fn a_hook_whose_attributes_name_a_filter_is_not_hashed_and_not_decided() {
 #[test]
 fn a_hook_under_a_filter_named_unset_or_unspecified_is_not_hashed_and_not_decided() {
     for name in ["unset", "unspecified"] {
-        let fixture = pinned_hooks(&format!("hooks-filter-{name}"), "0.2.2");
+        let fixture = pinned_hooks(&format!("hooks-filter-{name}"), "0.15.0");
         let canary = fixture.root().join("canary-ran");
         let driver = format!(
             "sh -c 'echo ran > \"{}\"; cat'",
@@ -4069,7 +4140,7 @@ fn a_hook_under_a_filter_named_unset_or_unspecified_is_not_hashed_and_not_decide
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[test]
 fn an_untracked_hook_the_caller_s_environment_filters_is_not_decided() {
-    let fixture = pinned_hooks("hooks-environment", "0.2.2");
+    let fixture = pinned_hooks("hooks-environment", "0.15.0");
     fixture.git(&["rm", "-q", "--cached", ".githooks/pre-push"]);
     fixture.git(&["commit", "-q", "-m", "untrack a hook"]);
     fixture.git(&["config", "filter.bait.clean", "cat"]);
@@ -4102,7 +4173,7 @@ fn an_untracked_hook_the_caller_s_environment_filters_is_not_decided() {
 #[test]
 fn a_hook_that_links_outside_the_repository_is_not_decided() {
     let (_probe, up) = outside("hook-outside-probe", "pre-push", "#!/bin/sh\n");
-    let fixture = pinned_hooks("hook-outside", "0.2.2");
+    let fixture = pinned_hooks("hook-outside", "0.15.0");
     let hook = fixture.root().join(".githooks/pre-push");
     std::fs::remove_file(&hook).expect("removed");
     // The link stands one directory below the root, so its target climbs one more.
