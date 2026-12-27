@@ -43,3 +43,7 @@ The release is v0.17.0, the maintainer's choice of 2026-12-26.
 with the human: the release to take up is the human's choice, and the merge is theirs. It runs on a
 branch of its own, not on feat/nuc-0-16-0. The stop: a gate that stays red in two attempts on one
 cause.
+
+It lands before the ADRs of ticket 01 are accepted, as the maintainer decided on 2026-12-27. The
+proposed ADRs of that ticket are not on this branch, so it leaves their links alone: ticket 01
+moves them once this ticket is on `main`.

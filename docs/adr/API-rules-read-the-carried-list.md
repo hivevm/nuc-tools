@@ -84,8 +84,9 @@ template release whose list `nuc` carries.
      release without bash, as DEV-checks-change-here-against-copies §2 asks to name. A tree that
      is green today stays green, since a step without `--only` counts as before. The case
      `nuc gate --ci that runs one check by --only` of the copy `check-github` moves: its label
-     `docs` names no check, so the rule fails it with `label`, not `inline`. It is listed in
-     `tests/tables.cases` as decided by this ADR, and so is each other case the change moves.
+     `docs` names no check, so the rule fails it with `label`, not `inline`, and every entry with
+     `missed`. It is listed in `tests/tables.cases` as decided by this ADR, and so is each other
+     case the change moves.
 4. **The budget list.** `budget/list`, `budget/size`, and the review-binding sensor read the
    baseline at `docs/budget.txt`, in place of `scripts/budget.txt`.
    - The format, the findings, and their keys stay.
@@ -111,7 +112,7 @@ template release whose list `nuc` carries.
 **Out of scope:**
 
 - the move of the baseline and of the files in the template, which its maintainer makes;
-- the sensors, which the successor of API-sensors-ported-by-git decides;
+- the sensors, which API-sensors-ported-to-the-list decides;
 - a release after v0.15.0 that moves another file;
 - how gate jobs split the declared checks, which SEC-gate-jobs-split-declared-checks decides;
 - the adequacy of a test that cites a `NUC-` ADR, which stays with review

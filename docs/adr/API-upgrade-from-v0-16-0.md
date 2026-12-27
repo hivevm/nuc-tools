@@ -209,6 +209,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - `release`: the release line is `unreleased`, forked, or unreadable;
   - `old`: the old release is before v0.16.0; the message names `nuc` 0.15.0, which takes it up
     to v0.16.0;
+  - `floor`: the tree has `scripts/check-all.sh`; the message names `nuc` 0.15.0, as
+    API-releases-from-v0-16-0 §1 decides;
   - `order`: the new release is not above the old;
   - `ref`: a ref is missing or not a tag of its name;
   - `version`: the new release's `nuc.toml` asks for a newer `nuc`, or this one cannot read it;

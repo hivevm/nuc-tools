@@ -113,10 +113,21 @@ listed in one of three ways:
    name its corpus, a row of it, its variants, its job, its declared check, its self-test, or its
    stamp. From `nuc` 0.16.0 on, the words that name the harness hold no duty, as the floor voids
    the clauses of old releases. The rest of each clause stands as it reads.
-   - Such are SEC-gates-run-a-released-nuc §5 and the line of its Enforcement that names
-     `scripts/check-parity.sh`. Such are also the item *Parity* of API-sensors-ported-to-the-list,
-     the self-test of the harness its Enforcement names, and the first sentence of
-     API-shell-mode-holds-adapter-scripts §4.
+   - These are all of them:
+     - SEC-gates-run-a-released-nuc §5 and the line of its Enforcement that names
+       `scripts/check-parity.sh`. Also the item of its *Not mechanically decidable* on the parity
+       of each check `nuc gate` runs in-process;
+     - the item *Parity* of API-sensors-ported-to-the-list, and the self-test of the harness its
+       Enforcement names;
+     - the first sentence of API-shell-mode-holds-adapter-scripts §4;
+     - API-budget-holds-adrs-in-force §6, API-citations-refuse-a-repeated-identifier §6,
+       API-not-gates-scripts-held §6, and API-tests-kept-reads-every-ignore §5, each on parity;
+     - the line of the Enforcement of API-output-formats-carry-reason on the parity check;
+     - the words of OPS-nuc-version-by-change §1 that name the parity harness;
+     - the rows `bind_sub_*` of the harness that the Enforcement of
+       SEC-repository-commands-neutralized-in-submodules names;
+     - the tree under `tests/parity/` and the harness that TEST-copies-keep-foreign-identifiers
+       names.
    - A clause whose duty would have to change in its words, not only lose them, is not voided here.
      An ADR that supersedes its ADR changes it. Such are DEV-checks-change-here-against-copies,
      API-gate-runs-the-carried-list, API-command-line-and-claim-exits for the comparison of

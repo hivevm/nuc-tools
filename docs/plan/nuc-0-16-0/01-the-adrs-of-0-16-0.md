@@ -93,3 +93,11 @@ template's acceptance.
 
 with the human: the human accepts each ADR, and the session stops after the proposal until the human
 says "<ID> ist angenommen". The batch is reviewed in one round.
+
+The acceptance waits for docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md to land
+on `main`, as the maintainer decided on 2026-12-27. Until then this repository's record has
+NUC-checks-are-bash in force, which API-gate-runs-the-carried-list no longer narrows. Once ticket 12
+has landed, `feat/nuc-0-16-0` rebases onto `main`, and the session moves the links of the batch to
+the base of v0.17.0. OPS-toolchain-checks-held-without-parity narrows, and
+SEC-gate-jobs-split-declared-checks extends, NUC-checks-are-bash §5. Both then name
+`NUC-checks-run-by-nuc §3`, to which the map of v0.16.0 moves that clause.

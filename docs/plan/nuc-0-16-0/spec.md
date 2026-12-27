@@ -119,8 +119,8 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
    that clause in an ADR of its own.
 5. As the maintainer of a project on another host, I want my gate green without `.github/`, so
    that I need no ADR of my own.
-6. As the template's dispatcher, I want exit 2 of `nuc branch claim` to mean only that another
-   session was first, so that I can read the code alone.
+6. As the template's dispatcher, I want `nuc branch claim` to exit 3 only where another session
+   was first, so that I can read the code alone.
 7. As a session writing a hand-off, I want `nuc measure` to print the Measures line's form, so
    that I copy it as it stands.
 8. As the maintainer, I want `nuc explain <sensor>` to say what the sensor reads and reports, so
@@ -253,8 +253,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   `checks/declared` and `github/check-lists`, and a successor of API-gate-runs-runner-lists, whose
   clause 13 has such a project turn the rules off.
 - **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
-  decides the exit code of a refusal of `nuc branch claim`, the default form of `nuc measure`, and
-  the release decided before `nuc.toml`.
+  decides the exit code of a lost claim of `nuc branch claim`, the default form of `nuc measure`,
+  and the release decided before `nuc.toml`.
 - **The labels:** a successor of API-gate-runs-runner-lists, whose clause 13 keeps the label of the
   host loop.
 - **Supersession, not narrowing:** the maintainer decided on 2026-12-27 that each change of a clause

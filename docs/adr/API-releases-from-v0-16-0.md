@@ -90,7 +90,8 @@ NUC-checks-are-bash is in force, is void.
     it. Each clause that decides v0.16.0 and later stays as it reads. The next normalization of the
     record drops the void clauses. A clause whose words would have to change for v0.16.0 is not
     voided here: an ADR that supersedes its ADR changes it. Such are API-upgrade-from-v0-16-0,
-    API-sensor-tests-cite-one-adr, API-shims-cite-one-adr, and API-gate-runs-the-carried-list.
+    API-sensor-tests-cite-one-adr, API-shims-cite-one-adr, API-gate-runs-the-carried-list, and
+    API-rules-read-the-carried-list.
 11. **The texts.** Every message, refusal, and `nuc explain` text of `nuc` cites
     `NUC-checks-run-by-nuc` where it cited NUC-checks-are-bash.
     - Each cites the clause of `NUC-checks-run-by-nuc` that binds the path it names.

@@ -13,7 +13,10 @@ This ADR carries the decision of SEC-gate-runs-checks-on-files over word for wor
 and a clause added. Clause 8 lets several gate jobs of `checks.yml` each run a subset of the
 declared checks, by label. Clause 7 drops the parity harness, which is retired
 (TEST-copied-tables-record-the-bash). Clause 10 decides what the split asks of `nuc gate --ci` and
-of `github/check-lists`.
+of `github/check-lists`. Its words on the `run` lines of `scripts/check-all.sh`, in the title and in
+clause 2, decide only a tree with a runner, which API-releases-from-v0-16-0 §1 refuses. They are
+void under API-releases-from-v0-16-0 §10 and stand word for word until the next normalization
+drops them.
 
 A derived project on template release v0.15.0 builds and tests its product on three platforms and
 two stores, one job each in `checks.yml` (hivevm/nuc#174, nuc-tools#227). `checks/declared` and
@@ -236,14 +239,14 @@ a user, a shim, or a CI job. The gate jobs of CI may split the declared checks b
 
 10. **The split across jobs.** The split of clause 8 asks the following of every tree `nuc` decides.
     - `nuc gate --ci` takes `--only <label>` once or more. Each option names one check of the list
-      `nuc` carries or one check `nuc.toml` declares. The run starts those checks alone, each once,
-      with the range `--ci` gives. A label given twice, or one that no check or two checks carry, is
-      not decided. `--ci` beside `--changed` stays not decided. Clauses 2 and 4 of
-      API-gate-runs-the-carried-list give the options so.
+      `nuc` carries or one check `nuc.toml` declares. The run starts those checks, each once, and
+      what the next item adds, with the range `--ci` gives. A label given twice, or one that no
+      check or two checks carry, is not decided. `--ci` beside `--changed` stays not decided.
+      Clauses 2 and 4 of API-gate-runs-the-carried-list give the options so.
     - Under `--ci`, whatever `--only` selects, `nuc gate` holds every declared check to
-      `checks.yml`, as clause 8 decides, and runs `github/check-lists`. A finding of either fails
-      the run, as a check that fails. So each gate job finds a declared check or an entry of the
-      list that no job runs.
+      `checks.yml`, as clause 8 decides, and runs `github/check-lists`, each where `nuc.toml` turns
+      its rule on. A finding of either fails the run, as a check that fails. So each gate job finds
+      a declared check or an entry of the list that no job runs.
     - Without `--ci`, `--only` stays as API-shims-cite-one-adr decides it: once, for one check.
     - `github/check-lists` holds each entry of the list `nuc` carries to some job, as
       API-rules-read-the-carried-list §3 decides, with the reasons `missed` and `label`.
@@ -255,8 +258,8 @@ a user, a shim, or a CI job. The gate jobs of CI may split the declared checks b
     bash, as DEV-checks-change-here-against-copies §2 asks to name.
     - The first release it decides is v0.16.0. A tree that is green today stays green: a step
       without `--only` counts as before.
-    - Each case of the copies the change moves is listed in `tests/tables.cases` as decided by this
-      ADR. The change of `github/check-lists` and its case are those of
+    - No copy holds a case of `checks/declared`, so none moves for it. The change of
+      `github/check-lists` and its case are those of
       API-rules-read-the-carried-list §3.
 
 **Out of scope:**

@@ -79,7 +79,8 @@ with the checks `nuc.toml` declares.
 2. **Options.** `nuc gate` takes `--changed` and `--verbose`, each as `scripts/check-all.sh` read
    it.
    - `--only <label>` runs one check by its label, as API-shims-cite-one-adr decides. A label of
-     the list counts as any other.
+     the list counts as any other. Beside `--ci`, the run adds what
+     SEC-gate-jobs-split-declared-checks §10 adds.
    - Beside `--ci`, `--only` may be given once or more, as SEC-gate-jobs-split-declared-checks §10
      decides. Each option names one check.
    - `--ci <target> <base> <head>` hands it the range of a pull request, as clause 6 decides.
@@ -218,6 +219,7 @@ None.
   its checks between jobs.
 - Positive: no label of the gate names a file the project does not have.
 - Negative: a check the template adds needs a release of `nuc`.
+- Negative: without the shell lint, a project's shell scripts go unchecked until it declares one.
 - Negative: a script or a habit that runs `nuc gate --only "github: check-github.sh"` exits 2 under
   0.16.0 until it names the new label. The release notes name it.
 - Negative: the hooks hand `nuc gate` no range. A fixup a pull request into `main` carries shows

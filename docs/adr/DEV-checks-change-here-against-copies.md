@@ -50,8 +50,8 @@ this repository.
    release without bash. Such a change must stand in an ADR of this repository before it is
    implemented.
    - The ADR names the rule IDs or sensor names it changes, and the first release it decides.
-   - It names each case of the copies that it moves away from the bash, with the cause. Each such
-     case is listed in `tests/tables.cases` as decided by that ADR.
+   - It names each case of the copies that it moves away from the bash, with the cause, or that
+     none moves. Each such case is listed in `tests/tables.cases` as decided by that ADR.
    - A fix that makes a check decide as the last bash does needs no ADR.
 3. **The template names the duty.** A `NUC-` clause of the template states the duty and names the
    key of the rule that holds it. It does not state how the rule decides. Where a `NUC-` clause and

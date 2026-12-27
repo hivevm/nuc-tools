@@ -9,7 +9,7 @@
 ## Context
 
 This ADR carries the decision of API-shims-cite-adr-in-force over word for word, with two
-changes:
+changes and a note on what is void:
 
 - **One citation.** API-shims-cite-adr-in-force has a red refusal cite `NUC-checks-run-by-nuc §3`
   where the tree has that ADR as a file, and NUC-checks-are-bash §6 otherwise. From `nuc` 0.16.0,
@@ -23,6 +23,25 @@ changes:
   every declared check is held to `checks.yml` whatever `--only` selects
   (SEC-gate-jobs-split-declared-checks §10). The shims never pass `--ci`, so what they run stays.
   The item changes for `--ci` alone.
+- **The runner's sentences.** API-releases-from-v0-16-0 §1 refuses every tree that has
+  `scripts/check-all.sh` or whose README names a release before v0.16.0. So on every tree `nuc`
+  decides, the runner is missing, and the README names no release that ships one. The sentences
+  that decide only a tree with a runner are void under API-releases-from-v0-16-0 §10, and the next
+  normalization drops them. They stand here word for word, as the rest of the decision does. They
+  are these:
+  - in *What `nuc hook` decides*, the label on a `run` line of the runner's list, and the read of
+    `scripts/check-all.sh` for it;
+  - the third condition of the case without a runner, which every decided tree meets, and the
+    sentence on what `nuc` knows to ship a runner;
+  - a runner whose list lacks the label;
+  - a runner that `nuc hook` cannot read, one whose list `nuc gate` cannot read, and one that
+    leads outside the repository;
+  - in *`--only <label>`*, a line of the runner's list, and a `run` line of the list that `nuc
+    gate` cannot read.
+
+  What stays decides a live tree. The case without a runner holds where `nuc.toml` is at the root.
+  Where `nuc.toml` is missing, the hook answers as the bash hook did without the documentation
+  check. A `nuc.toml` that cannot be read is not decided.
 
 The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
 repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6).
@@ -503,24 +522,13 @@ Tests in `tests/hooks.rs`, cited with `Verifies: API-shims-cite-one-adr`, check:
 - that the shims of the hooks other than `pre-commit` refuse on 4;
 - that a red or unrunnable check refuses, a `nuc` without `nuc gate` included;
 - that `nuc hook pre-commit` answers 4 on a commit off `main` that concludes no merge;
-- that `nuc hook pre-commit` and `nuc hook pre-merge-commit` answer 0 in place of 4 and 3 where the
-  runner's list lacks the label `Documentation consistency`;
-- that each of the three hooks answers 0 in place of its check where the runner and `nuc.toml` are
-  both missing;
-- that each of them does so where the runner alone is missing and the README names a release that
-  ships one;
+- that each of the three hooks answers 0 in place of its check where `nuc.toml` is missing;
 - that each of them, its rule on in `nuc.toml`, answers its check without a runner where the README
   names a release newer than any `nuc` knows;
-- that each of them does so where the README names a release without a runner. Until `nuc` knows
-  such a release, this runs in the core on a fixture list;
+- that each of them does so where the README names v0.16.0;
 - that a README no hook can read refuses nothing where the rule of the check is off;
 - that each of them does so where the README names no release;
-- that the shim refuses red in both cases but that of the fixture list;
-- that `nuc gate --only "Documentation consistency"` runs the entry of a release without a runner,
-  on the fixture list as well;
-- that they answer the check where the runner or its list cannot be read, or the runner leads
-  outside the repository;
-- that the shim then refuses red;
+- that `nuc gate --only "Documentation consistency"` runs the entry of the list of v0.16.0;
 - that a canary script stays unrun when `nuc hook <name>` is called directly;
 - that `--record` records the pending tree, not one computed after a check changed the working
   tree;

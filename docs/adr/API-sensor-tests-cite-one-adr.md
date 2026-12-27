@@ -89,6 +89,8 @@ None.
 - Positive: one ADR is asked on every tree, and the rule reads no record to choose it.
 - Negative: a tree whose base lacks `NUC-checks-run-by-nuc`, with a sensor, fails with `adr`. Such
   a base is edited, and `docs/base-blobs` fails it too.
+- Negative: a project that keeps a marker citing NUC-checks-are-bash alone turns red, with
+  `uncited`, as it did under 0.15.0. The release notes of 0.16.0 name this ADR and the rule.
 
 ## Enforcement
 

@@ -63,7 +63,7 @@ take-ups of v0.15.0, this repository's and a derived project's:
 The maintainer decided on 2026-12-26 that a table names a pathspec `files`, which `nuc gate`
 expands by git, and the keys `sensor = true` and `alone = true`. A sensor is shown as the runner
 showed one, and its exit still decides, as under the runner. What `nuc gate` may execute for
-`files` is decided in SEC-gate-executes-declared-checks.
+`files` is decided in SEC-gate-jobs-split-declared-checks.
 
 The contract's clause on `nuc branch` once named one divergence from the scripts: outside a git
 working tree, `nuc branch claim` exited 2 where `claim.sh` exits 1. The claim contract of the
@@ -217,7 +217,7 @@ exit codes, as the clauses below decide.
      The reason `old` names a running `nuc` older than the file. Here the file is wrong, not the
      `nuc`.
    - `run` holds at least one string. Its first string is the program, the rest its arguments.
-   - SEC-gate-executes-declared-checks refuses some programs and arguments, such as a path as
+   - SEC-gate-jobs-split-declared-checks refuses some programs and arguments, such as a path as
      the program or an argument with a space. Each refuses the run as unreadable. The refusal names
      the label and the cause.
    - The tables are the declared checks in the order of the file. `nuc gate` lists and starts them
@@ -364,8 +364,8 @@ exit codes, as the clauses below decide.
       `--no-recurse-submodules`, which the bash does not pass: no tag and no submodule goes with
       the branch, whatever the configuration asks. `ready` and `drop` push nothing and name the
       push, as the bash does.
-    - **Release:** a subcommand acts as the script of the release the tree carries, as `nuc sense`
-      does. A release without the script is not decided, exit 2, key `[branch/<name>:release]`.
+    - **Release:** on every tree `nuc` decides, a subcommand acts as the script of the last runner
+      of v0.15.0. The key `[branch/<name>:release]` stays listed (clause 6), and no run reaches it.
 
 **Out of scope:**
 
@@ -593,7 +593,7 @@ The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them:
 - Negative: a check with `alone = true` adds its own time to the gate's, since nothing runs beside
   it.
 - Negative: the vector a check with `files` runs is known only when the gate runs. A step of
-  `checks.yml` runs it only as `nuc gate --ci`, as SEC-gate-executes-declared-checks decides.
+  `checks.yml` runs it only as `nuc gate --ci`, as SEC-gate-jobs-split-declared-checks decides.
 - Follow-ups: the list of keys kept beside the contract's test holds no key of `nuc branch`, though
   the list holds those of `nuc sense`. Whether the keys `branch/<name>:<reason>` join it, and the
   test that holds the list reads them from the reasons of each subcommand, is open.
@@ -624,7 +624,7 @@ check each clause.
   - `nuc gate` exits 2 on a label equal to a line of the runner's list;
   - every command, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` among them, refuses a
     malformed table, not `nuc gate` alone (Q-1);
-  - a program or an argument SEC-gate-executes-declared-checks refuses makes the file unreadable,
+  - a program or an argument SEC-gate-jobs-split-declared-checks refuses makes the file unreadable,
     with a message naming the label;
   - `minimum` or `rules` after the first table refuses as unreadable;
   - a table under a `minimum` below the first release that reads tables refuses with
@@ -681,5 +681,3 @@ check each clause.
     leave the canary uncreated;
   - an active filter covers a path the switch of `drop` would write. `drop` exits 2 with the key
     `[branch/drop:filter]` and leaves `HEAD` and the working tree as they were;
-  - on a tree whose release has no such script, each exits 2 with the key
-    `[branch/<name>:release]`.
