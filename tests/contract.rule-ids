@@ -56,7 +56,7 @@ traceability/criteria
 traceability/sensor-tests
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-from-v0-16-0).
+# (API-upgrade-reads-no-pinned-hook).
 upgrade/file
 upgrade/citation
 upgrade/notes

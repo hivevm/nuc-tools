@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-from-v0-16-0). Every function here is
+//! working tree once no refusal stands (API-upgrade-reads-no-pinned-hook). Every function here is
 //! pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,7 +53,7 @@ pub const FILE: Rule = Rule {
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
               lists each such path the release adds, changes, or deletes; it lists each other path \
               for the maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-from-v0-16-0).",
+              (API-upgrade-reads-no-pinned-hook).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -65,8 +65,9 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-from-v0-16-0). A file the hooks' blob list pins, docs/adr/template.md, \
-              and a superseded or rejected ADR hold none, as docs/adr-refs reads none of them.",
+              (API-upgrade-reads-no-pinned-hook). A file the hooks' blob list pins, of the new \
+              release or as the plan leaves it, docs/adr/template.md, and a superseded or \
+              rejected ADR hold none, as docs/adr-refs reads none of them.",
 };
 
 /// A take-up past a release whose notes were not read.
@@ -77,18 +78,19 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-from-v0-16-0).",
+              the maintainer reads each (API-upgrade-reads-no-pinned-hook).",
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-from-v0-16-0). Its keys stay, as a key stays once listed.
+/// release before v0.15.0 (API-upgrade-reads-no-pinned-hook). Its keys stay, as a key stays once
+/// listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-from-v0-16-0). nuc 0.14.0 takes a project across the cut, the \
-              release without scripts/check-all.sh, and lists the run lines of its runner it \
+              rule (API-upgrade-reads-no-pinned-hook). nuc 0.14.0 takes a project across the \
+              cut, the release without scripts/check-all.sh, and lists the run lines of its runner it \
               cannot move into nuc.toml.",
 };
 
@@ -105,7 +107,8 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-from-v0-16-0): a project before it takes up v0.15.0 with `nuc` 0.14.0 first.
+/// (API-upgrade-reads-no-pinned-hook): a project before it takes up v0.15.0 with `nuc` 0.14.0
+/// first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
@@ -286,7 +289,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-from-v0-16-0).
+/// writes or deletes (API-upgrade-reads-no-pinned-hook).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -976,7 +979,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-from-v0-16-0
+    /// Verifies: API-upgrade-reads-no-pinned-hook
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";

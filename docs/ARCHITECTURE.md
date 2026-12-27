@@ -321,7 +321,7 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)): from the README
+  ([API-upgrade-reads-no-pinned-hook](adr/API-upgrade-reads-no-pinned-hook.md)): from the README
   the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
   of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
   findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
@@ -334,12 +334,12 @@ golden path and the test pattern an agent copies from are named here.
   and whether the take-up skips a release. A project whose README names a release before v0.16.0
   is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
   each naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)); the rule `upgrade/runner` stays
-  known, since a key is stable once listed, and reports nothing. `shell::upgrade` reads the trees
-  and the blobs through git, refuses before the first write, and writes the plan in `write_plan`,
-  the one writer of the take-up, naming what it wrote where a write fails after the first. The
-  rules and the plan of `src/upgrade.rs` are the third kind of decision beside the rules and the
-  hooks
+  ([API-upgrade-reads-no-pinned-hook](adr/API-upgrade-reads-no-pinned-hook.md)); the rule
+  `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
+  `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
+  writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
+  fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
+  beside the rules and the hooks
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract

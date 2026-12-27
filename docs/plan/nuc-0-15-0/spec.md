@@ -57,8 +57,8 @@ the cut, or the parity trees of those releases.
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) and the
   parity tree of the last runner pin.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
-  API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0), and from v0.15.0 to a later release by
-  the paths the release changes.
+  API-upgrade-from-v0-15-0, then API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook,
+  and from v0.15.0 to a later release by the paths the release changes.
   It writes each path the release adds, `docs/plan/` and `docs/backlog/` included. Its tests and
   the replay of this repository's take-up pin it.
 - **The rules that #229 changes.** `traceability/sensor-tests`, `budget/list`, and `shell/mode`
@@ -198,7 +198,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     knows v0.16.0 and refuses an earlier
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
-    before v0.15.0. Candidates: API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0),
+    before v0.15.0. Candidates:
+    API-upgrade-from-v0-15-0, then API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook,
     API-hook-fixups-v0-14-2,
     API-releases-from-v0-15-0 (now API-releases-from-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of

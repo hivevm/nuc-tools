@@ -438,7 +438,7 @@ risky = [".github/", "src/core/**"]
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-from-v0-16-0](docs/adr/API-upgrade-from-v0-16-0.md)). On a branch
+  ([API-upgrade-reads-no-pinned-hook](docs/adr/API-upgrade-reads-no-pinned-hook.md)). On a branch
   of its own, with a clean working tree, fetch the release the README's `Template release` line
   names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.

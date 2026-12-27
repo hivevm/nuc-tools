@@ -326,7 +326,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or
   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates:
-  API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0),
+  API-upgrade-from-v0-15-0, then API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook,
   API-sensor-tests-cite-successor (now API-sensor-tests-cite-one-adr) (clause 2),
   API-shims-cite-adr-in-force (now API-shims-cite-one-adr) (its fallback), and
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the

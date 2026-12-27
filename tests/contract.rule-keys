@@ -5,7 +5,7 @@
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-to-the-list),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-from-v0-16-0), and the key of the floor of `nuc check`, `nuc gate`, and every
+# (API-upgrade-reads-no-pinned-hook), and the key of the floor of `nuc check`, `nuc gate`, and every
 # `nuc hook` (API-releases-from-v0-16-0). Of `nuc branch`, the keys of the refusals of the
 # hand-off's sections and of its lane (API-ready-judges-at-the-base).
 
