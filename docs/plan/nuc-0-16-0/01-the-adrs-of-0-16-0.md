@@ -104,7 +104,12 @@ says "<ID> ist angenommen". The batch is reviewed in one round.
 The acceptance is one step with docs/plan/nuc-0-16-0/12-this-repository-takes-up-the-template.md,
 after tickets 02 and 03 are on feat/nuc-0-16-0, as the maintainer decided on 2026-12-27. Until then
 this repository's record has NUC-checks-are-bash in force, which API-gate-runs-the-carried-list no
-longer narrows. In that step the take-up and the flips land together, and the links of the batch
-move to the base of v0.17.0. OPS-toolchain-checks-held-without-parity narrows, and
+longer narrows. In that step the take-up of v0.16.0 and the flips land together, and the links of
+the batch move to the base of v0.16.0. OPS-toolchain-checks-held-without-parity narrows, and
 SEC-gate-jobs-split-declared-checks extends, NUC-checks-are-bash §5. Both then name
 `NUC-checks-run-by-nuc §3`, to which the map of v0.16.0 moves that clause.
+
+The acceptance of 0.16.0 leaves API-command-line-and-claim-exits and
+API-hooks-pin-matches-its-release proposed: their work, tickets 06 to 08, moves to 0.17.0, and the
+ADRs they supersede stay in force until then. The maintainer decided so on 2026-12-27. The
+acceptance checks that no ADR it flips to accepted cites either of them as binding.

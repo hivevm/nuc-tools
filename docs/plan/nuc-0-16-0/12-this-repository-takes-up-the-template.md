@@ -1,46 +1,52 @@
-# Ticket: nuc-tools takes up template v0.17.0 with nuc 0.15.0
+# Ticket: nuc-tools takes up template v0.16.0 with nuc 0.15.0
 
 ## What to build
 
 `nuc` 0.16.0 refuses a tree of v0.15.x, and this repository is on v0.15.0. Before the pin of
-ticket 13, it takes up a template release of v0.16.0 or later with `nuc` 0.15.0, in commits of its
-own on feat/nuc-0-16-0. It waits for tickets 02 and 03, which remove the parity runner's copy and
-the code that names NUC-checks-are-bash.
+ticket 13, it takes up template v0.16.0 with `nuc` 0.15.0, in commits of its own on
+feat/nuc-0-16-0. It waits for tickets 02 and 03, which remove the parity runner's copy and the code
+that names NUC-checks-are-bash.
 
-The release is v0.17.0, the maintainer's choice of 2026-12-26.
+The release is v0.16.0, the maintainer's choice of 2026-12-27; it replaces v0.17.0, chosen on
+2026-12-26. v0.16.0 supersedes NUC-checks-are-bash and keeps its file, so a citation of it reads
+`inactive`, not `unmatched`. v0.17.0 deletes the file, and `nuc` 0.15.0 offers no way out for a
+pinned copy that names it. This repository takes up v0.17.0 after the pin of 0.16.0, whose
+`docs/adr-refs` skips the files a blob list pins.
 
-- v0.17.0 deletes `NUC-checks-are-bash`, which some 30 ADRs of this repository link. The take-up
-  then needs an answer for those links, such as a normalization of the record.
-- v0.17.0 also deletes the claim script, its self-test, and its library. The take-up removes the
-  "Claim self-test" table of `nuc.toml` and their paths from the own ShellCheck check, since
-  `nuc upgrade` does not yet.
-- Either release asks the own sensors' self-tests to cite `NUC-checks-run-by-nuc`
-  (API-sensor-tests-cite-successor).
+- v0.16.0 supersedes `NUC-checks-are-bash` by `NUC-checks-run-by-nuc`, and its notes carry the map
+  of the clauses. The citations of this repository move by it, as step 5 of section 7 of the skill
+  `normalize` allows.
+- The copied tables under `tests/tables/` are marked `linguist-generated` in `.gitattributes`, as
+  the ADR of ticket 01 for the copied tables decides. The mark exempts their citations of the
+  superseded ADR from `inactive`.
+- v0.16.0 marks `docs/budget.txt` `linguist-generated` for the line of the superseded ADR. Under
+  API-budget-holds-adrs-in-force the budget counts an ADR only while it is in force, so this
+  repository drops that line and takes neither the mark nor its comment.
+- The own sensors' self-tests cite `NUC-checks-run-by-nuc` (API-sensor-tests-cite-successor).
 
 ## What the first run found
 
-A first run on 2026-12-27 stopped before its first commit. Its work is in
-`.scratch/t12-take-up-v0-17-0-wip.patch`, which applies with `git apply` and is the starting point.
-It holds `nuc upgrade v0.17.0`, the claim tables taken out of `nuc.toml`, and `CONTRIBUTING.md`,
-`README.md`, and `docs/CONVENTIONS.md` merged by hand. Check the merge of the paragraph of
-`CONTRIBUTING.md` on a project's own `scripts/*.sh`: it takes the template's paragraph, keeps
-`.github/scripts/` under `shell/mode`, and drops the sentence on `shell/root`, which `nuc` does not
-port. `nuc check` on the patch gave 221 findings, in four groups:
+A first run on 2026-12-27 took up v0.17.0 and stopped before its first commit. Its work is in
+`.scratch/t12-take-up-v0-17-0-wip.patch`. It targets v0.17.0, so it is redone against v0.16.0 with
+`nuc upgrade v0.16.0`; it stays a guide for the hand merges. It held the claim tables taken out of
+`nuc.toml`, which v0.16.0 still ships and so keeps, and `CONTRIBUTING.md`, `README.md`, and
+`docs/CONVENTIONS.md` merged by hand. Check the merge of the paragraph of `CONTRIBUTING.md` on a
+project's own `scripts/*.sh`: it takes the template's paragraph, keeps `.github/scripts/` under
+`shell/mode`, and drops the sentence on `shell/root`, which `nuc` does not port. `nuc check` on the
+patch gave 221 findings, in four groups:
 
 1. **Copies that keep the identifier.** `tests/tables/check-shell.txt` names NUC-checks-are-bash
    on four lines and is pinned by its blob. TEST-copies-keep-foreign-identifiers §2 keeps its
-   words. `tests/runners/check-all.v0-15-0` names it too, and ticket 02 deletes it. Once the file
-   of the ADR is gone, `docs/adr-refs` fails each such line as `unmatched`. A mark of
-   `linguist-generated` exempts a file only from the reason `inactive`, not from `unmatched`. The
-   way out is still the human's.
+   words. `tests/runners/check-all.v0-15-0` names it too, and ticket 02 deletes it. With v0.16.0
+   the lines read `inactive`, which the mark of `linguist-generated` exempts.
 2. **The code of `nuc`.** About 50 lines of `src/`, `tests/`, and `shims/` name it. Ticket 03
    removes them.
 3. **The proposed ADRs of ticket 01.** Six of them name it. This ticket may edit them, since they
    are accepted in the same step.
-4. **The accepted ADRs of this repository.** Their citations move by the map of the release, as
-   step 5 of section 7 of the skill `normalize` allows. DEV-review-reads-mutants-outside-gate and
-   OPS-unrun-lines-as-declared-check drew what the map does not carry, and ticket 01 proposes
-   their successors. The ADRs that ticket 01 supersedes stop being read once it is accepted.
+4. **The accepted ADRs of this repository.** Their citations move by the map of the release.
+   DEV-review-reads-mutants-outside-gate and OPS-unrun-lines-as-declared-check drew what the map
+   does not carry, and ticket 01 proposes their successors. The ADRs that ticket 01 supersedes stop
+   being read once it is accepted.
 
 The moves the first run left, by the map:
 
@@ -63,7 +69,7 @@ What the map does not carry:
   template's header reads: every declared check on every run (`NUC-checks-run-by-nuc §2`).
 
 No repository setting changed between v0.15.0 and v0.17.0: only the comment on the required
-checks did.
+checks did. The take-up compares v0.15.0 with v0.16.0 again.
 
 ## Acceptance criteria
 
@@ -81,7 +87,7 @@ checks did.
   `scripts/sensor-surviving-mutants.sh`, `CONTRIBUTING.md`
 - API-upgrade-from-v0-15-0, API-sensor-tests-cite-successor, NUC-base-is-fixed
 - The golden path: the take-up of v0.15.0, `docs/plan/take-up-v0-15-0/spec.md` and its history
-- The skill `normalize`, if v0.17.0 is chosen and its links need it
+- The skill `normalize`, section 7, and the release notes of v0.16.0 with the map
 
 ## Blocked by
 
@@ -96,3 +102,4 @@ pull request. The stop: a gate that stays red in two attempts on one cause.
 
 It runs after tickets 02 and 03, and the ADRs of ticket 01 are accepted in the same step, as the
 maintainer decided on 2026-12-27. The take-up, the flips, and the map of ticket 01 land together.
+The branch is pushed after this step, the first milestone.

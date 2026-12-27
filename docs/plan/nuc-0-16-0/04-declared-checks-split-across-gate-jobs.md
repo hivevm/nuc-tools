@@ -9,7 +9,11 @@ hivevm/nuc#174), as the ADR of ticket 01 says:
 - `checks/declared` counts a declared check as run when a job of the checks workflow runs it, by
   the whole list or by its label. The conditions of today hold: no `if:`, `continue-on-error:`, or
   `needs:`;
-- `github/check-lists` accepts such jobs, and the required checks name each.
+- `github/check-lists` accepts such jobs, and the required checks name each;
+- the gate entries `github: check-github.sh` and `github: sensor-action-refs.sh` take the labels
+  `github: adapter check` and `github: action refs sensor`, with no alias. A job of a split gate
+  writes these labels after `--only`, so they change before a project writes them, not in 0.17.0.
+  The maintainer moved them here from ticket 08 on 2026-12-27.
 
 ## Acceptance criteria
 
@@ -21,10 +25,11 @@ hivevm/nuc#174), as the ADR of ticket 01 says:
       subset count as run by no job.
 - [ ] Given `nuc gate --ci` with a subset, when it runs, then it runs those checks alone and says
       which it leaves to other jobs.
+- [ ] Given a tree of v0.16.0, when `nuc gate` runs, then no entry's label names a script.
 
 ## Read first
 
-- Touches: `src/shell/gate.rs`, `src/gate.rs`, `src/rules/checks_declared.rs`,
+- Touches: `src/shell/gate.rs`, `src/gate.rs`, `src/gate/lists.rs`, `src/rules/checks_declared.rs`,
   `src/rules/github_check_lists.rs`, `src/check_lists.rs`, `tests/declared_steps.rs`
 - The ADR ticket 01 lands for the split, SEC-gate-runs-checks-on-files, and
   API-command-line-and-check-keys

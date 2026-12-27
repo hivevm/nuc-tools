@@ -146,15 +146,29 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
   the harness's last tree one `nuc` refuses. Then the code of the old ADR, #227, point 8 of #229,
   the command line, and the small fixes. The tickets of the three template ADRs come after the
   floor, each blocked by the template's acceptance.
-- **The release.** 0.16.0 may go out once tickets 02 to 08 are done, without 09 to 11, where the
-  template accepts its three ADRs late. Those tickets then move to the next release, and the
-  template's v0.18.0 waits for it. The maintainer decided so on 2026-12-26.
+- **The release.** 0.16.0 goes out once tickets 02 to 05 and 12 are done. The maintainer cut the
+  scope so on 2026-12-27: tickets 06 to 08 move to 0.17.0, but for the gate labels of ticket 08,
+  which ticket 04 renames, since a job of a split gate writes them. Tickets 09 to 11 wait for the
+  template's acceptance of its three ADRs and go into 0.17.0 where it comes late, as the maintainer
+  decided on 2026-12-26; the template's v0.18.0 waits for them.
+- **The ADRs that wait.** API-command-line-and-claim-exits and API-hooks-pin-matches-its-release
+  decide the work of tickets 06 to 08. They stay proposed until 0.17.0 implements them, and the
+  ADRs they supersede stay in force until then. The acceptance of 0.16.0 takes the rest of the
+  batch. The maintainer decided so on 2026-12-27.
 - **Branches.** One branch, feat/nuc-0-16-0, gathers the tickets in order, this repository's
   take-up of a template release with `nuc` 0.15.0 among them, in one pull request; the maintainer
   decided so on 2026-12-27. Only the pin of 0.16.0 after the release runs on a branch of its own.
-- **The order.** Tickets 02 and 03 come first. Then the take-up of v0.17.0 (ticket 12) and the
-  acceptance of the ADRs of ticket 01 land in one step, with the map. The maintainer decided so on
-  2026-12-27.
+- **The order.** Tickets 02 and 03 come first. Then this repository's take-up of v0.16.0 (ticket
+  12) and the acceptance of the ADRs of ticket 01 land in one step, with the map. Tickets 04 and 05
+  follow, and may run side by side in worktrees of their own. The branch is pushed after 03 and 12,
+  and after 04 and 05, and each ticket's review runs beside the next ticket. The maintainer decided
+  so on 2026-12-27.
+- **The take-up.** Ticket 12 takes up template v0.16.0, not v0.17.0. v0.16.0 keeps the file of
+  NUC-checks-are-bash, superseded, so a citation of it in a pinned copy reads `inactive`, which a
+  `linguist-generated` mark exempts. v0.17.0 deletes the file, and `nuc` 0.15.0 fails each such
+  citation as `unmatched`. `nuc` 0.16.0 skips the files a blob list pins in `docs/adr-refs`, and
+  this repository takes up v0.17.0 after the pin of 0.16.0, in a take-up of its own. The
+  maintainer decided so on 2026-12-27.
 - **The floor.** The decisions of the maintainer of 2026-12-26:
   - `nuc` 0.16.0 decides template releases from v0.16.0 on.
   - A tree of v0.15.x is refused by each command that decides a tree, the hooks included, with

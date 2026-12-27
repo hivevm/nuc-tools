@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
+- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, the mark of the copies in `.gitattributes`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
 - **Supersedes:** [TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md), [TEST-tables-copied-from-last-runner](TEST-tables-copied-from-last-runner.md)
 
 ## Context
@@ -79,6 +79,14 @@ listed in one of three ways:
      the other.
    - No check reads the template's repository for the copies. They were checked against the commit
      when they were taken, and the blobs hold them since.
+   - `.gitattributes` marks each copy under `tests/tables/` `linguist-generated`. A copy keeps the
+     identifiers of the bash it records, as TEST-copies-keep-foreign-identifiers §2 asks. A later
+     release may supersede or delete the ADR of such an identifier, and the line must not fail
+     `docs/adr-refs`.
+     API-releases-from-v0-16-0 §13 has the rule pass such a file.
+   - This is not the case API-budget-holds-adrs-in-force rejected for `docs/budget.txt`. The
+     budget names the ADRs in force and drops the line of one superseded, so the mark would hide a
+     line that must go. A copy names what the bash named, and no line of it may go.
 3. **The runner.**
    - For each case, it builds the tree the table's header and the case's steps describe, through
      the real git CLI.
@@ -219,6 +227,7 @@ The alternatives of TEST-tables-copied-from-last-runner, as it weighed them:
 - a line of that list that names no case;
 - a pending case whose ticket file does not exist;
 - a decided case whose ADR has no file under `docs/adr/` or whose status is not accepted.
+- a copy under `tests/tables/` that `.gitattributes` does not mark `linguist-generated`.
 
 A table `[[check]]` whose script is gone fails the gate, as a check that cannot run.
 
