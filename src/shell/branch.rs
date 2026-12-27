@@ -67,7 +67,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         .map_err(config::unreadable)?
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
     // Read for its refusals alone: `ready` reads the table `[lanes]` at the merge base
-    // (API-ready-judges-at-the-base §1).
+    // (API-ready-judges-base-and-main §1).
     config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,

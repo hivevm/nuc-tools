@@ -241,7 +241,7 @@ ready` reads the table, and the status of the template's ADR of the lanes, at th
 branch with `origin/main` and at `origin/main`, and takes the higher lane of the two tables. So a
 branch cannot lower its own lane, nor escape a table `main` took up after it forked. A `nuc.toml`
 at either that `nuc` cannot read refuses the lane, naming that commit
-([API-ready-judges-at-the-base](docs/adr/API-ready-judges-at-the-base.md)):
+([API-ready-judges-base-and-main](docs/adr/API-ready-judges-base-and-main.md)):
 
 ```toml
 [lanes]

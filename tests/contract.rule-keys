@@ -7,7 +7,7 @@
 # and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-reads-no-pinned-hook), and the key of the floor of `nuc check`, `nuc gate`, and every
 # `nuc hook` (API-releases-from-v0-16-0). Of `nuc branch`, the keys of the refusals of the
-# hand-off's sections and of its lane (API-ready-judges-at-the-base).
+# hand-off's sections and of its lane (API-ready-judges-base-and-main).
 
 boundary/core:adapter
 boundary/core:cli

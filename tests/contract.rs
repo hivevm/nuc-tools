@@ -7552,7 +7552,7 @@ fn hand_off_with(checkout: &Fixture, headings: &[&str]) {
 /// ready` passes a hand-off with the five in their order and a sixth after Review, and refuses one
 /// without a section, with two swapped, or with Review twice: exit 2, nothing on the standard
 /// output, a line that opens with `nuc:`, names the heading, and ends in the key, `HEAD` unmoved.
-/// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
 #[test]
 fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
     let five = [
@@ -7635,7 +7635,7 @@ fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
 /// Where the merge base holds no ADR on the five sections, or holds it proposed or superseded,
 /// `nuc branch ready` decides a hand-off without them as before, and so where only the branch
 /// adds the ADR accepted.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_passes_a_hand_off_without_sections_where_the_adr_is_not_accepted() {
     for (case, status, added) in [
@@ -7661,7 +7661,7 @@ fn branch_ready_passes_a_hand_off_without_sections_where_the_adr_is_not_accepted
 /// A branch cannot turn the check of the sections off by its own change: where the merge base
 /// holds the ADR accepted, a branch that flips it to proposed, or deletes it, and hands off in
 /// the old form is refused for its sections.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_reads_the_adr_of_the_sections_at_the_merge_base() {
     for case in ["proposed", "deleted"] {
@@ -7689,7 +7689,7 @@ fn branch_ready_reads_the_adr_of_the_sections_at_the_merge_base() {
 
 /// `nuc explain branch/ready` gives a reason that names the refusal of the sections, while
 /// `nuc.toml` knows no such rule.
-/// Verifies: API-ready-judges-at-the-base G-6
+/// Verifies: API-ready-judges-base-and-main G-6
 #[test]
 fn branch_ready_is_explained_with_its_sections() {
     let fixture = Fixture::new("contract-explain-branch-ready");
@@ -7821,7 +7821,7 @@ fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
 /// path passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
 /// risky path and its deletion with routine, a rename from a normal path into a routine one with
 /// routine, and a path outside the routine ones with routine.
-/// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
 #[test]
 fn branch_ready_refuses_a_lane_below_its_paths() {
     let accepted = Some("🟢 accepted");
@@ -7900,7 +7900,7 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
 /// refused where the ADR of the lanes is accepted, and passes where the merge base holds it
 /// proposed or not at all.
-/// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
 #[test]
 fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
     let docs = |c: &Fixture| {
@@ -7938,7 +7938,7 @@ fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
 /// and its table names `.github/` risky, a branch that changes `.github/ci.yml` with `Lane:
 /// routine` is refused though it also drops the path from `risky`, moves it to `routine`, flips
 /// the ADR to proposed, or deletes it.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_reads_the_adr_and_the_table_of_the_lanes_at_the_merge_base() {
     let lowered = format!(
@@ -7986,7 +7986,7 @@ fn branch_ready_reads_the_adr_and_the_table_of_the_lanes_at_the_merge_base() {
 /// with normal by the empty table of the base; where the `nuc.toml` there cannot be read, as for
 /// an empty string among its paths, the lane is refused naming the merge base, though the
 /// branch's own file reads.
-/// Verifies: API-ready-judges-at-the-base API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
 #[test]
 fn branch_ready_takes_the_table_of_the_merge_base() {
     let plain = format!("minimum = \"{}\"\nrules = []\n", nuc::config::LANES_SINCE);
@@ -8045,7 +8045,7 @@ fn branch_ready_takes_the_table_of_the_merge_base() {
 
 /// The table at the merge base is read for its paths alone: a rule there that this `nuc` does
 /// not know, which the branch drops, refuses no lane.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_reads_the_base_table_without_its_rules() {
     let retired = laned_toml().replace("rules = []", "rules = [\"old/retired-rule\"]");
@@ -8066,7 +8066,7 @@ fn branch_ready_reads_the_base_table_without_its_rules() {
 /// What the merge base holds still counts beside `origin/main`: where `main` moves on past the
 /// merge base and takes the ADR of the lanes back to proposed, a lane below its paths is still
 /// refused.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_reads_the_merge_base_not_origin_main() {
     let (checkout, _remote) = laned(
@@ -8184,7 +8184,7 @@ fn branch_ready_takes_the_higher_lane_of_the_base_and_origin_main() {
 /// Routine paths alone pass with routine, and so does a change of the README that adds and
 /// removes only its line `- **Template release:** `; another line of the README with routine is
 /// refused.
-/// Verifies: API-ready-judges-at-the-base
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_passes_routine_paths_and_the_release_line_with_routine() {
     let release = support::branch::RELEASE.replace("v0.16.0", "v0.17.0");
@@ -8221,7 +8221,7 @@ fn branch_ready_passes_routine_paths_and_the_release_line_with_routine() {
 }
 
 /// `nuc explain branch/ready` names the refusal of the lane.
-/// Verifies: API-ready-judges-at-the-base G-6
+/// Verifies: API-ready-judges-base-and-main G-6
 #[test]
 fn branch_ready_is_explained_with_its_lane() {
     let fixture = Fixture::new("contract-explain-branch-ready-lane");

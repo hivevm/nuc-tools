@@ -22,11 +22,11 @@ const LABEL: &str = "ready-for-main";
 pub const DRIVER: &str = "driver";
 
 /// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
-/// sections, breaks their order, or repeats one (API-ready-judges-at-the-base).
+/// sections, breaks their order, or repeats one (API-ready-judges-base-and-main).
 pub const SECTIONS: &str = "sections";
 
 /// The reason the subcommand refuses with where the hand-off names no lane, or one below the lane
-/// the paths of the branch call for (API-ready-judges-at-the-base).
+/// the paths of the branch call for (API-ready-judges-base-and-main).
 pub const LANE: &str = "lane";
 
 /// The ID `nuc explain` names the subcommand by.
@@ -39,10 +39,10 @@ pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased o
      accepted, the hand-off carries the headings ## Summary, ## Related, ## Tests, ## Doubts, and \
      ## Review, each once and in this order, as .agents/skills/review/handoff.md gives them; one \
      missing, out of order, or repeated is refused before the rebase with the reason sections \
-     (API-ready-judges-at-the-base). Where either holds the template's ADR of the lanes accepted, \
+     (API-ready-judges-base-and-main). Where either holds the template's ADR of the lanes accepted, \
      the hand-off names one trailer Lane: routine, normal, or risky, no lower than [lanes] of the \
      nuc.toml at either calls for by the paths of the branch; else the reason is lane \
-     (API-ready-judges-at-the-base).";
+     (API-ready-judges-base-and-main).";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -129,19 +129,20 @@ pub trait Repo {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
     /// The text of the template's ADR on the hand-off's sections at the commit `base`, the
     /// blob of [`SECTIONS_ADR`] there, none where it has no such file
-    /// (API-ready-judges-at-the-base §1, §A1).
+    /// (API-ready-judges-base-and-main §1, §A1).
     fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal>;
     /// The text of the template's ADR of the lanes at the commit `base`, the blob of
-    /// [`LANES_ADR`] there, none where it has no such file (API-ready-judges-at-the-base §1, §B1).
+    /// [`LANES_ADR`] there, none where it has no such file
+    /// (API-ready-judges-base-and-main §1, §B1).
     fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal>;
     /// The table `[lanes]` of the `nuc.toml` at the commit `base`, read as for every run, no
     /// paths where it has no such file or table; why `nuc` cannot read that file where it cannot
-    /// (API-ready-judges-at-the-base §B4).
+    /// (API-ready-judges-base-and-main §B4).
     fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal>;
     /// The values of the head's trailers `Lane:`, as git reads its trailers, in their order.
     fn lanes(&mut self) -> Result<Vec<String>, Refusal>;
     /// The paths `git diff --name-only --no-renames <base> HEAD -- <pathspecs>` lists, every
-    /// path the branch changes where `pathspecs` is empty (API-ready-judges-at-the-base §B3).
+    /// path the branch changes where `pathspecs` is empty (API-ready-judges-base-and-main §B3).
     fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal>;
     /// The lines the diff of `README.md` from `base` to `HEAD` adds or removes, without their
     /// mark.
@@ -472,7 +473,7 @@ pub const LANES_ADR: &str = concat!("docs/adr/", "NUC", "-changes-take-three-lan
 /// The ID of the template's ADR of the lanes, which a refusal names.
 const LANES_ID: &str = concat!("NUC", "-changes-take-three-lanes");
 
-/// The lanes, from the lowest to the highest (API-ready-judges-at-the-base §B5).
+/// The lanes, from the lowest to the highest (API-ready-judges-base-and-main §B5).
 const LANES: [&str; 3] = ["routine", "normal", "risky"];
 
 /// The line of the README a change of which alone is routine, as `nuc` reads the release from it.
@@ -538,7 +539,7 @@ fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Re
 }
 
 /// The lane the paths of the branch since the merge base `base` call for by `lanes`, as its rank
-/// in [`LANES`], and one path that calls for it above routine (API-ready-judges-at-the-base §B3,
+/// in [`LANES`], and one path that calls for it above routine (API-ready-judges-base-and-main §B3,
 /// §B4).
 fn called_for(
     repo: &mut impl Repo,

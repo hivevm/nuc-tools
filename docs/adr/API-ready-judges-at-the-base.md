@@ -1,6 +1,6 @@
 # API-ready-judges-at-the-base: `nuc branch ready` refuses a hand-off without the five sections in their order, or without its `Lane:` trailer, or with a lane below the one the paths of the branch call for by `[lanes]` of `nuc.toml`, where the record holds the template's ADR of each, and reads the ADRs and the table at the merge base
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-ready-judges-base-and-main
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the checks of the hand-off at the head of a branch in `nuc branch ready`, the check of its sections and the check of its lane, their source in `src/branch/ready.rs`, how they read the template's ADRs of the sections and of the lanes and the table `[lanes]` of `nuc.toml` at the merge base, and the paths of the branch, their messages and their keys, and their tests

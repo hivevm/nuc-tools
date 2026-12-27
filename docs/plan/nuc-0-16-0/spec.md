@@ -192,14 +192,14 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 - **The ADRs of the second batch.** API-command-line-and-claim-exits and
   API-hooks-pin-matches-its-release, now API-hooks-pin-matches-sha1-blobs, decide the work of
   tickets 06 to 08.
-  API-ready-judges-at-the-base and API-rule-comments-width-leaves-vendored decide the two changes
-  without a ticket. The human accepts the four before that work starts on feat/nuc-0-16-0, and
-  each flips with the first test that cites it.
+  API-ready-judges-at-the-base, now API-ready-judges-base-and-main, and
+  API-rule-comments-width-leaves-vendored decide the two changes without a ticket. The human
+  accepts the four before that work starts on feat/nuc-0-16-0, and each flips with the first test
+  that cites it.
 - **Two changes without a ticket.** Each fits one session, so it needs no ticket file:
   - the record and the lane read at the merge base, and an empty string in `[lanes]` refused,
-    after ticket 08. It implements API-ready-judges-at-the-base and clause 12 of
-    API-command-line-and-claim-exits. Done; the reading at `origin/main` too waits for
-    API-ready-judges-base-and-main;
+    after ticket 08. It implements API-ready-judges-at-the-base, now API-ready-judges-base-and-main,
+    and clause 12 of API-command-line-and-claim-exits. Done, with the reading at `origin/main` too;
   - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
     API-rule-comments-width-leaves-vendored. Done.
 - **The contract of the command line in 0.16.0.**
@@ -276,8 +276,8 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 - **The gate of the new refusals.** `nuc` 0.16.0 knows template releases up to v0.17.0, so no
   release can open the checks of the sections and the lane. Each runs where the record holds the
   template's ADR and its `Status:` line names it accepted (🟢). A proposed status leaves it off.
-  Both read the template's ADR, and the lane its table, at the merge base, as
-  API-ready-judges-at-the-base decides.
+  Both read the template's ADR, and the lane its table, at the merge base and at `origin/main`, as
+  API-ready-judges-base-and-main decides.
 - **The keys of the hand-off.** Each refusal exits 2 and ends in `[branch/ready:sections]` or
   `[branch/ready:lane]`, as clause 8 of API-command-line-and-claim-exits decides. They are the
   first keys of `nuc branch` in `tests/contract.rule-keys`. The maintainer decided so on
@@ -377,8 +377,8 @@ template's acceptance of its ADRs and the maintainer's confirmation of
 - tickets 09 and 10: API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
   a successor of the ADR of the branch commands, with the two refusals of the hand-off as its
   exception;
-- ticket 09: API-ready-checks-handoff-sections, now API-ready-judges-at-the-base;
-- ticket 10: API-ready-checks-the-lane, now API-ready-judges-at-the-base.
+- ticket 09: the sections' ADR, API-ready-judges-at-the-base, now API-ready-judges-base-and-main;
+- ticket 10: the ADR of the lane, API-ready-judges-at-the-base, now API-ready-judges-base-and-main.
   API-toml-rules-and-hooks names what `nuc.toml` holds and refuses no table, so it stays;
 - ticket 15: API-index-driver-is-nuc, and a successor of the ADR that refuses a driver naming
   `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
@@ -392,11 +392,12 @@ After #249 a second batch decides tickets 06 to 08 and the two changes without a
   - API-command-line-remap-and-lanes, now API-command-line-and-claim-exits;
   - API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits.
 
-  It cites API-remap-names-its-differences and API-ready-judges-at-the-base in their place, and its
-  clause 12 refuses an empty pathspec;
+  It cites API-remap-names-its-differences and, in their place,
+  API-ready-judges-at-the-base, now API-ready-judges-base-and-main. Its clause 12 refuses an empty
+  pathspec;
 - API-hooks-pin-matches-its-release, now API-hooks-pin-matches-sha1-blobs, for ticket 08;
-- API-ready-judges-at-the-base, which supersedes API-ready-checks-handoff-sections, and
-  API-ready-judges-at-the-base, which supersedes API-ready-checks-the-lane, as one ADR;
+- API-ready-judges-at-the-base, now API-ready-judges-base-and-main, as one ADR in place of the
+  ADRs of the sections and of the lane;
 - API-rule-comments-width-leaves-vendored, which supersedes API-rule-comments-width (#250).
 
 The reviews of ticket 08 and of the lane at the merge base led to three more:
