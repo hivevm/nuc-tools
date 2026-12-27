@@ -5,7 +5,7 @@
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, the jobs of CI that run `nuc gate --ci`, the option `--only` of `nuc gate --ci`, the rule `github/check-lists` where it reads a gate job that runs a subset, the cases of `tests/tables.cases` this ADR moves, and the canary tests of Q-7
 - **Supersedes:** [SEC-gate-runs-checks-on-files](SEC-gate-runs-checks-on-files.md)
-- **Extends:** [NUC-checks-are-bash §5](NUC-checks-are-bash.md)
+- **Extends:** [NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)
 
 ## Context
 
@@ -120,9 +120,10 @@ the directory of the running executable and two system directories before the pa
 before 1.77.2 escaped those arguments wrongly (CVE-2024-24576), and later releases refuse an
 argument they cannot escape.
 
-The rule of the three lists ([NUC-checks-are-bash §5](NUC-checks-are-bash.md)) holds the scripts
-of `scripts/check-all.sh`, the workflows, and the required checks together. A command a job of
-`checks.yml` runs that is no script counts in none of them. A declared check is such a command,
+The rule of the one list ([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)), which made the
+three lists of the bash one list of `nuc`, holds the entries of that list, the workflows, and the
+required checks together. A command a job of `checks.yml` runs that is no entry counts in none of
+them. A declared check is such a command,
 and without a rule of its own it could run in the local gate and nowhere in CI.
 
 The specification wins over an ADR
