@@ -1,5 +1,5 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-branch-commands-check-the-handoff). The shell
+//! the tree's release changes the repository (API-command-line-and-claim-exits). The shell
 //! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
 //! subcommand's core and takes its steps through git, and then prints the lines the core returns,
 //! the refusal on the standard error, and exits with the code the core decides

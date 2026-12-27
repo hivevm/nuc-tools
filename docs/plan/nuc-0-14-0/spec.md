@@ -53,9 +53,10 @@ The project then drops its own checks for the same things. This repository does 
   - These three decide each release up to v0.14.5 by its bash, and a tree held to the list
     (v0.15.0 on) as the last bash, v0.14.5, does. That must stay for every release with bash.
     The parity harness and the copied tables pin it.
-- **A `[[check]]` table** holds exactly the two keys `label` and `run`, under the ADR that
-  API-command-line-and-check-keys, now API-command-line-remap-and-lanes, supersedes. Any other key
-  refuses `nuc.toml` as unreadable, and that refusal pins it. `nuc gate` starts the declared checks
+- **A `[[check]]` table** holds exactly the two keys `label` and `run`, under the ADR of the
+  command line before the one that adds `files`, `sensor`, and `alone`, now
+  API-command-line-and-claim-exits. Any other key refuses `nuc.toml` as unreadable, and that
+  refusal pins it. `nuc gate` starts the declared checks
   side by side and shows each as a check.
 - **`nuc upgrade` across the cut** writes `# Moved by nuc upgrade` above each table it moves. It
   writes a comment naming the runner, longer than 100 columns, above the lines it did not move.
@@ -124,7 +125,7 @@ and the release notes of 0.14.0 name them with their ADRs
 - **`tests-kept`.** It reports `#[ignore = "<reason>"]` and an `ignore` inside `cfg_attr`, beside
   the bare form.
 - **The keys of a `[[check]]` table.** The three keys are optional, and each stands in
-  API-command-line-remap-and-lanes:
+  API-command-line-and-claim-exits:
   - `files` is an array of strings, read as git pathspecs, magic such as `:!` included. `nuc gate`
     lists the files with git, tracked and untracked, ignored files left out. It appends them to
     `run` in git's order, with no shell. An empty expansion runs the check without them.
@@ -186,9 +187,9 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 - the successor of the ADR of the gate in CI, which lets `nuc gate` expand `files` by git and holds
   a check with `files` to the step `nuc gate --ci`
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks);
-- API-command-line-and-check-keys, now API-command-line-remap-and-lanes, the successor of the ADR
-  before it, which adds `files`, `sensor`, and `alone` to the `[[check]]` table and carries every
-  other clause word for word;
+- the successor of the ADR of the command line before it, now
+  API-command-line-and-claim-exits, which adds `files`, `sensor`, and `alone` to the `[[check]]`
+  table and carries every other clause word for word;
 - API-rule-comments-width, for `comments/width`;
 - under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies),
   API-citations-refuse-a-repeated-identifier,

@@ -189,7 +189,7 @@ golden path and the test pattern an agent copies from are named here.
   the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, and the subcommand
   `branch/ready` in `src/branch/ready.rs`, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-remap-and-lanes, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-and-claim-exits, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
@@ -348,7 +348,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
-  ([API-branch-commands-check-the-handoff](adr/API-branch-commands-check-the-handoff.md)).
+  ([API-command-line-and-claim-exits](adr/API-command-line-and-claim-exits.md)).
   Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
   the steps in the order its script takes them, and returns the lines of the standard output and
   how the run ends, done, refused as the script refuses, or not decided with a key
@@ -713,12 +713,12 @@ committer git does not know. Each step that writes the working tree reads its at
 hand-off is. The shell prints the lines the core returns, the push `ready` names among
 them, and the host's step that marks the pull request ready. It pushes nothing and keeps no state.
 
-`nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 2
+`nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 3
 where the ticket's branch exists here: another session was first. Without a remote it creates the
 branch at `main`. With one, it fetches the remote's `main`, refuses a ticket that is not on it,
 and pushes a commit of its own on top of it under a lease that lets the push through only while
 the branch does not exist there, with no pre-push hook; where the push fails and the branch exists
-there, it ends with exit 2. It then creates the local branch at that commit and prints it. A
+there, it ends with exit 3. It then creates the local branch at that commit and prints it. A
 transport the user's configuration does not set alone is not decided, exit 2, before the fetch; a
 committer git does not know and a signer the clone names are not decided before the commit; and a
 push that would go elsewhere than the URL the fetch's check resolved is not decided before the

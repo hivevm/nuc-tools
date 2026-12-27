@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-remap-and-lanes, API-sensors-ported-to-the-list, G-9
+//! Verifies: API-command-line-and-claim-exits, API-sensors-ported-to-the-list, G-9
 
 mod support;
 
@@ -476,7 +476,7 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-remap-and-lanes, API-shims-cite-one-adr, G-6
+/// Verifies: API-command-line-and-claim-exits, API-shims-cite-one-adr, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
 /// Verifies: API-upgrade-from-v0-16-0, API-releases-from-v0-16-0
 #[test]
@@ -726,7 +726,7 @@ fn test_texts() -> Vec<String> {
         .collect()
 }
 
-/// Verifies: API-command-line-remap-and-lanes, NUC-decisions-cite-tests
+/// Verifies: API-command-line-and-claim-exits, NUC-decisions-cite-tests
 #[test]
 fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     let root = support::sources::root();
@@ -753,7 +753,7 @@ fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     let keys = ["a/b:shown", "a/b:tabled", "a/b:untested", "c/d:one"];
@@ -783,7 +783,7 @@ fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     );
 }
 
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn a_key_named_only_in_a_comment_is_not_shown() {
     let text = "/// Shows [a/b:doc].\n    // a/b:line\nlet _ = keys; // a/b:trailing\n\
@@ -800,7 +800,7 @@ fn a_key_named_only_in_a_comment_is_not_shown() {
     }
 }
 
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     let keys = ["a/b:shown", "a/b:gone"];
@@ -5294,7 +5294,7 @@ fn branch_canary(merged: &support::branch::Merged) -> (String, std::path::PathBu
 
 /// `nuc branch drop` fetches the local bare remote over `file`, takes up `origin/main` by a
 /// fast-forward, deletes the merged branch, and names the deletion of the remote's.
-/// Verifies: API-branch-commands-check-the-handoff SEC-git-transport-on-users-route
+/// Verifies: API-command-line-and-claim-exits SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
     let merged = support::branch::Merged::new("branch-drop", support::branch::RELEASE);
@@ -5308,7 +5308,7 @@ fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
 }
 
 /// `--repo` names the repository; the script's `--root` and any other argument exit 2.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_drop_takes_repo_and_refuses_root() {
     let merged = support::branch::Merged::new("branch-root", support::branch::RELEASE);
@@ -5333,7 +5333,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-branch-commands-check-the-handoff G-10
+/// Verifies: API-command-line-and-claim-exits G-10
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -5363,7 +5363,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: API-branch-commands-check-the-handoff G-10 API-command-line-remap-and-lanes §8
+/// Verifies: G-10 API-command-line-and-claim-exits §8
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5756,7 +5756,7 @@ fn branch_drop_names_a_transport_key_with_a_space_in_full() {
 }
 
 /// A submodule checked out is refused before any step: a status would ask its own git.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_drop_refuses_a_submodule_checked_out() {
     let merged = support::branch::Merged::new("branch-submodule", support::branch::RELEASE);
@@ -5807,7 +5807,7 @@ fn branch_drop_fetches_from_the_first_of_two_urls() {
 
 /// A filter driver that only smudges runs as the switch writes a file, so `nuc branch drop`
 /// refuses it as it refuses one that cleans.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_drop_refuses_a_filter_that_only_smudges() {
     let merged = support::branch::Merged::new("branch-smudge", support::branch::RELEASE);
@@ -5861,7 +5861,7 @@ fn a_filter_that_only_smudges_is_quieted_for_a_step_and_left_to_a_status_and_a_h
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
 /// branch that contains `origin/main` already has `nuc branch ready` write nothing, so a tracked
 /// path under such a driver passes, as it passes the script.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
     let checkout = Fixture::project(
@@ -6058,7 +6058,7 @@ fn remote_branch(origin: &str, branch: &str) -> Option<String> {
 
 /// `nuc branch claim` creates the ticket's branch at `main` and prints it; with a remote, it pushes
 /// a commit of its own on top of the remote's `main` first, which the local branch then points at.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim");
@@ -6183,7 +6183,7 @@ fn branch_claim_exits_2_on_its_own_refusals() {
 /// with a line that opens with `nuc:` and no `branch/` key, but a claim outside a git working
 /// tree, which exits 1 with its script's line.
 /// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
-/// Verifies: API-command-line-remap-and-lanes §8
+/// Verifies: API-command-line-and-claim-exits §8
 #[test]
 fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
     let (checkout, _remote, _origin) = claim_fixture("branch-no-key");
@@ -6250,7 +6250,7 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-branch-commands-check-the-handoff G-10
+/// Verifies: API-command-line-and-claim-exits G-10
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -6350,7 +6350,7 @@ fn branch_claim_passes_a_signer_nothing_asks_for() {
 
 /// The script reads an empty remote as none, and no argument past the remote; so does `nuc branch
 /// claim`.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_claim_reads_its_arguments_as_the_script_does() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-arguments");
@@ -6531,7 +6531,7 @@ fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
 }
 
 /// The claim pushes the ticket's branch and nothing else: no tag `push.followTags` would add.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_claim_pushes_the_branch_alone() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-follow-tags");
@@ -6571,7 +6571,7 @@ fn branch_claim_fetches_no_bundle() {
 
 /// The claim script takes a URL in place of a remote's name, and so does `nuc branch claim`: it
 /// fetches the remote's `main` from it and pushes the claim there.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_claim_claims_on_a_remote_named_by_its_url() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-url");
@@ -6731,7 +6731,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-branch-commands-check-the-handoff SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-and-claim-exits SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -6838,7 +6838,7 @@ fn branch_ready_refuses_another_merge_driver() {
 }
 
 /// A rebase that conflicts stops as the script's does: exit 1, the rebase in progress.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
     let diverged =
@@ -6865,7 +6865,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-branch-commands-check-the-handoff G-10
+/// Verifies: API-command-line-and-claim-exits G-10
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -6896,7 +6896,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the floor are each refused before the rebase.
-/// Verifies: API-branch-commands-check-the-handoff SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-and-claim-exits SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -6949,7 +6949,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-branch-commands-check-the-handoff G-10
+/// Verifies: API-command-line-and-claim-exits G-10
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
@@ -7272,7 +7272,7 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
 /// only `origin/main` brings, also where its driver only smudges, and one a commit of the branch
 /// adds and a later one deletes.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     for case in ["brought", "smudged", "between"] {
@@ -7331,7 +7331,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
 
 /// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
 /// it starts, rather than stopping in its middle.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 /// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_without_a_committer() {
@@ -7361,7 +7361,7 @@ fn branch_ready_refuses_without_a_committer() {
 /// The last line names the host's step that marks the pull request ready, as the readiness script
 /// words it, on v0.16.0 and on a tree that says `unreleased`. Each line is the one the template's
 /// `scripts/ready-for-main.sh` of the last runner prints on the same fixture.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_names_the_host_s_step() {
     for release in ["v0.16.0", "unreleased"] {
@@ -7403,7 +7403,7 @@ fn hand_off(checkout: &Fixture) {
 /// On a tree that says `unreleased`, a branch whose head is no hand-off commit is
 /// refused and stays where it was; with the hand-off, the rebase keeps it at the head even where
 /// the clone sets `rebase.backend=apply`, whose rebase stops at an empty commit.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend() {
     let readme = "# Fixture\n\n- **Template release:** unreleased\n";
@@ -7469,7 +7469,7 @@ fn hand_off_with(checkout: &Fixture, headings: &[&str]) {
 /// ready` passes a hand-off with the five in their order and a sixth after Review, and refuses one
 /// without a section, with two swapped, or with Review twice: exit 2, nothing on the standard
 /// output, a line that opens with `nuc:`, names the heading, and ends in the key, `HEAD` unmoved.
-/// Verifies: API-ready-checks-handoff-sections API-branch-commands-check-the-handoff
+/// Verifies: API-ready-checks-handoff-sections API-command-line-and-claim-exits
 #[test]
 fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
     let five = [
@@ -7679,7 +7679,7 @@ fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
 /// passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
 /// risky path and its deletion with routine, a rename from a normal path into a routine one with
 /// routine, and a path outside the routine ones with routine.
-/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+/// Verifies: API-ready-checks-the-lane API-command-line-and-claim-exits
 #[test]
 fn branch_ready_refuses_a_lane_below_its_paths() {
     let accepted = Some("🟢 accepted");
@@ -7758,7 +7758,7 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
 /// refused where the ADR of the lanes is accepted, and passes where the head holds it proposed
 /// or not at all.
-/// Verifies: API-ready-checks-the-lane API-command-line-remap-and-lanes
+/// Verifies: API-ready-checks-the-lane API-command-line-and-claim-exits
 #[test]
 fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
     let docs = |c: &Fixture| {
@@ -7844,7 +7844,7 @@ fn branch_ready_is_explained_with_its_lane() {
 
 /// A `nuc.toml` with `[lanes]` reads for `nuc check`; a malformed one is refused as unreadable,
 /// naming the table and the key, and exits 2.
-/// Verifies: API-command-line-remap-and-lanes API-toml-refusals-keyed
+/// Verifies: API-command-line-and-claim-exits API-toml-refusals-keyed
 #[test]
 fn check_reads_lanes_and_refuses_a_malformed_one() {
     let fixture = Fixture::project("check-lanes", &laned_toml(), support::branch::RELEASE);
@@ -7921,7 +7921,7 @@ fn branch_ready_from_v0_14_4_refuses_a_hand_off_with_a_diff_and_runs_no_diff_dri
 /// A branch whose head is the empty hand-off commit keeps it at its head through the
 /// rebase onto a moved `origin/main`, as the readiness script's `git rebase` keeps a commit that
 /// starts empty: its message and its trailers stay, and it changes no path.
-/// Verifies: API-branch-commands-check-the-handoff
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
     let diverged = support::branch::Diverged::new("branch-ready-hand-off", RELEASE_LINE, false);
@@ -9158,7 +9158,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-remap-and-lanes, Q-1
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -9224,7 +9224,7 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
 /// is kept. A pathspec
 /// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
 /// before (a pin).
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-remap-and-lanes, Q-7
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits, Q-7
 #[cfg(unix)]
 #[test]
 fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
@@ -9334,7 +9334,7 @@ fn keyed_tree(name: &str, tables: &str) -> Fixture {
 /// A declared check with `sensor = true` is shown as the runner shows a sensor, its first line and
 /// how many follow, and its exit decides as any other check's does: exit 1 fails the gate. A
 /// table of `label` and `run` alone is shown as a check (a pin).
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[cfg(unix)]
 #[test]
 fn gate_shows_a_declared_sensor_as_a_sensor_and_its_exit_decides() {
@@ -9363,7 +9363,7 @@ fn gate_shows_a_declared_sensor_as_a_sensor_and_its_exit_decides() {
 /// A declared check with `alone = true` starts once every other check has ended, and nothing runs
 /// beside it; two such checks run one after the other, in the order of the file, after the rest.
 /// The others still run side by side.
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
@@ -9419,7 +9419,7 @@ fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
 
 /// `alone` or `sensor` of another value than `true` or `false` makes `nuc.toml` unreadable for
 /// every command, and exits 2 before anything runs.
-/// Verifies: API-command-line-remap-and-lanes, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
 #[test]
 fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
     for (key, cause) in [
@@ -9445,7 +9445,7 @@ fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
 
 /// A `files` that is a string, or an empty array, makes `nuc.toml` unreadable for every command,
 /// naming the check and the cause, and exits 2 before anything runs.
-/// Verifies: API-command-line-remap-and-lanes, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
 #[test]
 fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
     for (files, cause) in [
@@ -9543,7 +9543,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-remap-and-lanes
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -9598,7 +9598,7 @@ fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
 
 /// A declared check whose label is that of an entry of the list `nuc` carries is not decided: `nuc
 /// gate` exits 2 before any check runs.
-/// Verifies: API-command-line-remap-and-lanes
+/// Verifies: API-command-line-and-claim-exits
 #[test]
 fn gate_does_not_decide_a_declared_label_of_the_list() {
     let fixture = declared_tree("gate-declared-clash", &table("Budget check", &["record"]));
@@ -9750,7 +9750,7 @@ fn gate_only_does_not_decide_a_label_no_check_carries() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-remap-and-lanes, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
@@ -9824,7 +9824,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// of one line; a `run` whose words hold a quote, a backslash, or a `$` matches no declared
 /// check, and neither does one over more lines, one of a step with its own `shell:` or
 /// `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-remap-and-lanes
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -9947,7 +9947,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the list `nuc` carries run as before, and none of the declared checks (Q-1).
-/// Verifies: API-gate-runs-the-carried-list, API-command-line-remap-and-lanes, Q-1
+/// Verifies: API-gate-runs-the-carried-list, API-command-line-and-claim-exits, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");

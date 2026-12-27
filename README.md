@@ -145,7 +145,7 @@ fails `[github/check-lists:nonworkflow]`. A `nuc` before 0.13.0 refuses the key.
 
 After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
 `nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)):
+([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -235,7 +235,7 @@ From 0.16.0, one table `[lanes]` may stand after the keys, before or after the `
 Its keys `routine` and `risky` are each an array of git pathspecs, as for `files`, and each absent
 key reads as no paths. A second table, another key, a key set twice, or a value of another type is
 refused, naming the table and the key, and a file with the table names `minimum` 0.16.0 or later
-([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)). `nuc branch
+([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). `nuc branch
 ready` reads it where the tree's record holds the template's ADR of the lanes accepted
 ([API-ready-checks-the-lane](docs/adr/API-ready-checks-the-lane.md)):
 
@@ -378,7 +378,7 @@ risky = [".github/", "src/core/**"]
 - `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
   <path>]` port the template's git workflow scripts of the tree's release and change the
   repository as they do
-  ([API-branch-commands-check-the-handoff](docs/adr/API-branch-commands-check-the-handoff.md)).
+  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, and one whose head is no hand-off commit with a
   Measures line in form, rebases the branch onto `origin/main` on git's merge backend, and names
@@ -394,10 +394,12 @@ risky = [".github/", "src/core/**"]
   push, the one push, passes `--no-verify`, `--no-follow-tags`, and `--no-recurse-submodules`, and
   the remote's hooks run on it as on the bash's push. It exits 0 where it is done, and 1 where it
   refuses as its script does or a step stops, as a rebase on a conflict, with no key; the first
-  line `nuc` writes on the standard error then opens with the script's label. `nuc branch claim`
-  exits 2 where another session claimed the ticket first, with no key, its last line opening with
-  `claim:`. Every other exit 2 is `nuc`'s own, its first line opening with `nuc:`. A refusal
-  during the run ends in a key `[branch/<name>:<reason>]`: `floor`, a tree below the floor;
+  line `nuc` writes on the standard error then opens with the script's label. From 0.16.0,
+  `nuc branch claim` exits 3 where another session claimed the ticket first, where its script
+  exits 2, with no key, its last line opening with `claim:`. Every exit 2 is `nuc`'s own, its
+  first line opening with `nuc:`. Each subcommand refuses a tree below the floor before it reads
+  `nuc.toml`, whatever that holds. A refusal ends in a key `[branch/<name>:<reason>]`: `floor`, a
+  tree below the floor;
   `transport` and `git` for each;
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
@@ -405,8 +407,8 @@ risky = [".github/", "src/core/**"]
   usage error, a refusal before the run, as
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,
-  `claim` exits 2 where its script exits 1
-  ([API-command-line-remap-and-lanes](docs/adr/API-command-line-remap-and-lanes.md)). A repository
+  `claim` exits 1 as its script does, its first line opening with `claim:`
+  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). A repository
   keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-either-driver](docs/adr/SEC-branch-merges-through-either-driver.md)):
