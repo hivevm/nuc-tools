@@ -340,10 +340,10 @@ risky = [".github/", "src/core/**"]
   exits 2 where it cannot decide, and on a tree below the floor, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
-  [--until <time>] [--breakdown] [--finding] [--split]` prints as its last line
-  `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the harness
-  knows, fresh being the input, cache written, and output tokens. It counts the tokens of every
-  request the harness's sessions made on the current branch and on each branch
+  [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
+  `--split`, `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the
+  harness knows, fresh being the input, cache written, and output tokens. It counts the tokens of
+  every request the harness's sessions made on the current branch and on each branch
   `--branch` adds, subagents included, each request once on the branch of its first line. A
   `--branch` that selects no request is named on the standard error. The current branch always
   counts: to measure other branches alone, as the tickets a `feat/` branch gathered, run it on a

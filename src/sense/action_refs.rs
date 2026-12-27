@@ -14,8 +14,9 @@ pub const SENSOR: Sensor = Sensor {
     name: "action-refs",
     explain: "It reads each `uses:` line of the workflows under `.github/workflows`, and \
                   `.github/dependabot.yml`. It reports how many actions are referenced by a major \
-                  tag, by a full version tag, and by a commit SHA, and each reference that carries \
-                  no tag or names no ref. With `--require sha`, it fails on a reference that is \
+                  tag, by a full version tag, and by a commit SHA, whether the forms are mixed, \
+                  and each reference it cannot read: one that names no ref, an image that carries \
+                  no tag, or a ref that is neither a version tag nor a commit SHA. With `--require sha`, it fails on a reference that is \
                   not on a commit SHA; with `--require major-tag`, on one that is not on a major \
                   tag, and on a `.github/dependabot.yml` without a `github-actions` entry; both \
                   fail on a full version tag and on a reference it cannot read.",
