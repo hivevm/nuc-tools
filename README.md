@@ -234,9 +234,11 @@ it, and any other value is refused.
 From 0.16.0, one table `[lanes]` may stand after the keys, before or after the `[[check]]` tables.
 Its keys `routine` and `risky` are each an array of git pathspecs, as for `files`, and each absent
 key reads as no paths. A second table, another key, a key set twice, or a value of another type is
-refused, naming the table and the key, and a file with the table names `minimum` 0.16.0 or later
+refused, naming the table and the key, and so is an empty string among its paths. A file with the
+table names `minimum` 0.16.0 or later
 ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). `nuc branch
-ready` reads it where the tree's record holds the template's ADR of the lanes accepted
+ready` reads the table, and the template's ADR of the lanes accepted, at the merge base of the
+branch with `origin/main`, so a branch cannot lower its own lane
 ([API-ready-checks-the-lane](docs/adr/API-ready-checks-the-lane.md)):
 
 ```toml
@@ -408,7 +410,8 @@ risky = [".github/", "src/core/**"]
   `transport` and `git` for each;
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
-  that breaks its five sections or names no lane, or one below the lane its paths call for. A
+  that breaks its five sections or names no lane, or one below the lane its paths call for, each
+  where the merge base holds its template ADR accepted. A
   usage error, a refusal before the run, as
   outside a git working tree or of `nuc.toml` with its key `[config/toml:<reason>]`, and a
   standard output that cannot be written carry no `branch/` key. Outside a git working tree,

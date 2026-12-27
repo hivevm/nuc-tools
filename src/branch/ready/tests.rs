@@ -29,9 +29,9 @@ struct Fake {
     reviewed: bool,
     empty_head: bool,
     message: String,
-    /// The template's ADR on the five sections at the head, none where it is absent.
+    /// The template's ADR on the five sections at the merge base, none where it is absent.
     sections_adr: Option<&'static str>,
-    /// The template's ADR of the lanes at the head, none where it is absent.
+    /// The template's ADR of the lanes at the merge base, none where it is absent.
     lanes_adr: Option<&'static str>,
     /// The values of the hand-off's trailers `Lane:`.
     lane: Vec<&'static str>,
@@ -39,8 +39,10 @@ struct Fake {
     paths: Vec<&'static str>,
     /// The lines the README's diff adds or removes.
     readme: Vec<&'static str>,
-    /// The table `[lanes]` of `nuc.toml`.
+    /// The table `[lanes]` of the `nuc.toml` at the merge base.
     table: config::Lanes,
+    /// Why the `nuc.toml` at the merge base cannot be read, none where it can.
+    base_unreadable: Option<&'static str>,
     steps: Vec<String>,
 }
 
@@ -89,6 +91,7 @@ impl Default for Fake {
                 routine: vec!["docs/".to_owned(), "README.md".to_owned()],
                 risky: vec![".github/".to_owned()],
             },
+            base_unreadable: None,
             steps: Vec::new(),
         }
     }
@@ -176,11 +179,19 @@ impl Repo for Fake {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
     }
-    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+    fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        assert_eq!(base, "<base>");
         Ok(self.sections_adr.map(|text| text.as_bytes().to_vec()))
     }
-    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
+    fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        assert_eq!(base, "<base>");
         Ok(self.lanes_adr.map(|text| text.as_bytes().to_vec()))
+    }
+    fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal> {
+        assert_eq!(base, "<base>");
+        Ok(self
+            .base_unreadable
+            .map_or_else(|| Ok(self.table.clone()), |why| Err(why.to_owned())))
     }
     fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
         Ok(self.lane.iter().map(|s| (*s).to_owned()).collect())
@@ -216,8 +227,7 @@ impl Repo for Fake {
 
 /// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
 fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let table = fake.table.clone();
-    let outcome = run(&mut fake, &table);
+    let outcome = run(&mut fake);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -544,9 +554,10 @@ fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_branch_is_rebased() {
     ] {
         let mut fake = Fake {
             message: hand_off(measures),
+            table: config::Lanes::default(),
             ..Fake::default()
         };
-        let outcome = run(&mut fake, &config::Lanes::default());
+        let outcome = run(&mut fake);
         assert_eq!(outcome.end, End::Done, "{measures:?}");
         assert!(
             fake.steps.iter().any(|step| step == "rebase origin/main"),
@@ -994,4 +1005,22 @@ fn the_sections_are_checked_before_the_lane() {
         ..Fake::default()
     });
     assert_eq!(outcome.expect_err("passes").reason, SECTIONS);
+}
+
+/// The table of the lanes is read at the merge base, and a `nuc.toml` there that cannot be read
+/// refuses the lane, naming the merge base and why, before the rebase.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn an_unreadable_table_at_the_merge_base_refuses_the_lane() {
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["risky"],
+        paths: vec![".github/ci.yml"],
+        base_unreadable: Some("nuc.toml:4: unreadable — the empty string"),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    for word in ["merge base <base>", "the empty string"] {
+        assert!(message.contains(word), "{message}");
+    }
 }

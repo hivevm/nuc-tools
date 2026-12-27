@@ -66,14 +66,16 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         .read(&tree.root.join("nuc.toml"))
         .map_err(config::unreadable)?
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
-    let config = config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
+    // Read for its refusals alone: `ready` reads the table `[lanes]` at the merge base
+    // (API-ready-judges-at-the-base §1).
+    config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
-        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo, &config.lanes),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {
@@ -133,6 +135,15 @@ impl BranchRepo<'_> {
             reason,
             message: unwrapped(message),
         }
+    }
+
+    /// The blob at `path` of the commit `rev`, read whole through no text conversion; none where
+    /// the commit has no such file.
+    fn blob(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        let (code, out) =
+            git::status_and_output(self.root, &["cat-file", "blob", &format!("{rev}:{path}")])
+                .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then_some(out))
     }
 
     /// The standard output of git where it exits 0, none where it exits 1.
@@ -474,22 +485,22 @@ impl ready::Repo for BranchRepo<'_> {
             .map_err(self.refusal(GIT))?;
         Ok(out)
     }
-    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        // A blob read whole, through no text conversion; a head without the path is none.
-        let (code, out) = git::status_and_output(
-            self.root,
-            &["cat-file", "blob", &format!("HEAD:{}", ready::SECTIONS_ADR)],
-        )
-        .map_err(self.refusal(GIT))?;
-        Ok((code == 0).then_some(out))
+    fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        self.blob(base, ready::SECTIONS_ADR)
     }
-    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        let (code, out) = git::status_and_output(
-            self.root,
-            &["cat-file", "blob", &format!("HEAD:{}", ready::LANES_ADR)],
-        )
-        .map_err(self.refusal(GIT))?;
-        Ok((code == 0).then_some(out))
+    fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        self.blob(base, ready::LANES_ADR)
+    }
+    fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal> {
+        let Some(blob) = self.blob(base, "nuc.toml")? else {
+            return Ok(Ok(config::Lanes::default()));
+        };
+        let Ok(text) = String::from_utf8(blob) else {
+            return Ok(Err("it is not UTF-8".to_owned()));
+        };
+        Ok(config::read(&text, super::running())
+            .map(|config| config.lanes)
+            .map_err(|refusal| refusal.text()))
     }
     fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
         // Each value unfolded, a NUL between two, none printed where the head has none.

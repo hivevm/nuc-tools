@@ -7503,17 +7503,30 @@ fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend()
     assert_eq!(checkout.git(&["rev-parse", "HEAD~2"]).stdout, origin);
 }
 
+/// The text of the template's ADR on the hand-off's five sections, with the status given.
+fn sections_adr(status: &str) -> String {
+    format!(
+        "# A hand-off has five sections\n\n- **Status:** {status}\n- **Date:** 2026-12-27\n\n## Context\n"
+    )
+}
+
 /// The template's ADR on the hand-off's five sections, with the status given, committed at the
 /// branch's head before its hand-off.
 fn commit_sections_adr(checkout: &Fixture, status: &str) {
     checkout
-        .write(
-            nuc::branch::ready::SECTIONS_ADR,
-            &format!(
-                "# A hand-off has five sections\n\n- **Status:** {status}\n- **Date:** 2026-12-27\n\n## Context\n"
-            ),
-        )
+        .write(nuc::branch::ready::SECTIONS_ADR, &sections_adr(status))
         .commit("the ADR on the sections");
+}
+
+/// A diverged checkout whose merge base holds the template's ADR on the five sections with the
+/// status given, none for none.
+fn sectioned(name: &str, status: Option<&str>) -> support::branch::Diverged {
+    let adr = status.map(sections_adr);
+    let base: Vec<(&str, &str)> = adr
+        .iter()
+        .map(|text| (nuc::branch::ready::SECTIONS_ADR, text.as_str()))
+        .collect();
+    support::branch::Diverged::with_base(name, support::branch::RELEASE, false, &base)
 }
 
 /// A hand-off commit at the head whose body holds the headings given, its Measures line under
@@ -7537,7 +7550,7 @@ fn hand_off_with(checkout: &Fixture, headings: &[&str]) {
     checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
 }
 
-/// On a tree whose head holds the template's ADR on the five sections accepted, `nuc branch
+/// On a tree whose merge base holds the template's ADR on the five sections accepted, `nuc branch
 /// ready` passes a hand-off with the five in their order and a sixth after Review, and refuses one
 /// without a section, with two swapped, or with Review twice: exit 2, nothing on the standard
 /// output, a line that opens with `nuc:`, names the heading, and ends in the key, `HEAD` unmoved.
@@ -7595,13 +7608,11 @@ fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
         ),
     ];
     for (case, headings, named) in cases {
-        let diverged = support::branch::Diverged::new(
+        let diverged = sectioned(
             &format!("branch-ready-sections-{case}"),
-            support::branch::RELEASE,
-            false,
+            Some("🟢 accepted"),
         );
         let checkout = &diverged.checkout;
-        commit_sections_adr(checkout, "🟢 accepted");
         hand_off_with(checkout, headings);
         let head = checkout.git(&["rev-parse", "HEAD"]).stdout;
         let output = checkout.nuc(&["branch", "ready"]);
@@ -7623,27 +7634,58 @@ fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
     }
 }
 
-/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, `nuc
-/// branch ready` decides a hand-off without them as before.
+/// Where the merge base holds no ADR on the five sections, or holds it proposed or superseded,
+/// `nuc branch ready` decides a hand-off without them as before, and so where only the branch
+/// adds the ADR accepted.
 /// Verifies: API-ready-checks-handoff-sections
 #[test]
 fn branch_ready_passes_a_hand_off_without_sections_where_the_adr_is_not_accepted() {
-    for (case, status) in [
-        ("absent", None),
-        ("proposed", Some("🟡 proposed")),
-        ("superseded", Some("⚪ superseded by [NUC-x](NUC-x.md)")),
-    ] {
-        let diverged = support::branch::Diverged::new(
-            &format!("branch-ready-sections-off-{case}"),
-            support::branch::RELEASE,
+    for (case, status, added) in [
+        ("absent", None, false),
+        ("proposed", Some("🟡 proposed"), false),
+        (
+            "superseded",
+            Some("⚪ superseded by [NUC-x](NUC-x.md)"),
             false,
-        );
-        if let Some(status) = status {
-            commit_sections_adr(&diverged.checkout, status);
+        ),
+        ("added", None, true),
+    ] {
+        let diverged = sectioned(&format!("branch-ready-sections-off-{case}"), status);
+        if added {
+            commit_sections_adr(&diverged.checkout, "🟢 accepted");
         }
         hand_off(&diverged.checkout);
         let output = diverged.checkout.nuc(&["branch", "ready"]);
         assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+    }
+}
+
+/// A branch cannot turn the check of the sections off by its own change: where the merge base
+/// holds the ADR accepted, a branch that flips it to proposed, or deletes it, and hands off in
+/// the old form is refused for its sections.
+/// Verifies: API-ready-checks-handoff-sections
+#[test]
+fn branch_ready_reads_the_adr_of_the_sections_at_the_merge_base() {
+    for case in ["proposed", "deleted"] {
+        let diverged = sectioned(
+            &format!("branch-ready-sections-base-{case}"),
+            Some("🟢 accepted"),
+        );
+        let checkout = &diverged.checkout;
+        if case == "deleted" {
+            checkout.git(&["rm", "-q", nuc::branch::ready::SECTIONS_ADR]);
+            checkout.git(&["commit", "-q", "-m", "drop the ADR on the sections"]);
+        } else {
+            commit_sections_adr(checkout, "🟡 proposed");
+        }
+        hand_off(checkout);
+        let output = checkout.nuc(&["branch", "ready"]);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{case}: {err}");
+        assert!(
+            err.trim_end().ends_with("[branch/ready:sections]"),
+            "{case}: {err}"
+        );
     }
 }
 
@@ -7680,9 +7722,20 @@ fn laned(
     work: impl FnOnce(&Fixture),
     lanes: &[&str],
 ) -> (Fixture, Fixture) {
+    laned_with(name, &laned_toml(), status, work, lanes)
+}
+
+/// As [`laned`], with the `nuc.toml` given on `main`.
+fn laned_with(
+    name: &str,
+    toml: &str,
+    status: Option<&str>,
+    work: impl FnOnce(&Fixture),
+    lanes: &[&str],
+) -> (Fixture, Fixture) {
     let checkout = Fixture::new(name);
     checkout
-        .write("nuc.toml", &laned_toml())
+        .write("nuc.toml", toml)
         .write("README.md", support::branch::RELEASE)
         .write(".github/ci.yml", "ci\n")
         .write("docs/a.md", "a\n")
@@ -7862,6 +7915,87 @@ fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
         let output = checkout.nuc(&["branch", "ready"]);
         assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
     }
+}
+
+/// A branch cannot lower its own lane: where the merge base holds the ADR of the lanes accepted
+/// and its table names `.github/` risky, a branch that changes `.github/ci.yml` with `Lane:
+/// routine` is refused though it also drops the path from `risky`, moves it to `routine`, flips
+/// the ADR to proposed, or deletes it.
+/// Verifies: API-ready-checks-the-lane
+#[test]
+fn branch_ready_reads_the_adr_and_the_table_of_the_lanes_at_the_merge_base() {
+    let lowered = format!(
+        "minimum = \"{}\"\nrules = []\n\n[lanes]\nroutine = [\"docs/\", \".github/\"]\n",
+        nuc::config::LANES_SINCE
+    );
+    type Work = Box<dyn Fn(&Fixture)>;
+    let cases: [(&str, Work); 3] = [
+        (
+            "table",
+            Box::new(move |c: &Fixture| {
+                c.write(".github/ci.yml", "changed\n")
+                    .write("nuc.toml", &lowered);
+            }),
+        ),
+        (
+            "proposed",
+            Box::new(|c: &Fixture| {
+                c.write(".github/ci.yml", "changed\n").write(
+                    nuc::branch::ready::LANES_ADR,
+                    "# Changes take three lanes\n\n- **Status:** 🟡 proposed\n\n## Context\n",
+                );
+            }),
+        ),
+        (
+            "deleted",
+            Box::new(|c: &Fixture| {
+                c.write(".github/ci.yml", "changed\n");
+                c.git(&["rm", "-q", nuc::branch::ready::LANES_ADR]);
+            }),
+        ),
+    ];
+    for (case, work) in cases {
+        let (checkout, _remote) = laned(
+            &format!("branch-ready-lane-base-{case}"),
+            Some("🟢 accepted"),
+            |c| work(c),
+            &["routine"],
+        );
+        assert_lane_refused(&checkout, case, &["risky", ".github/ci.yml"]);
+    }
+}
+
+/// The table `[lanes]` is the merge base's: where it has none, a branch that adds one passes
+/// with normal by the empty table of the base; where the `nuc.toml` there cannot be read, as for
+/// an empty string among its paths, the lane is refused naming the merge base, though the
+/// branch's own file reads.
+/// Verifies: API-ready-checks-the-lane API-command-line-and-claim-exits
+#[test]
+fn branch_ready_takes_the_table_of_the_merge_base() {
+    let plain = format!("minimum = \"{}\"\nrules = []\n", nuc::config::LANES_SINCE);
+    let (checkout, _remote) = laned_with(
+        "branch-ready-lane-base-added",
+        &plain,
+        Some("🟢 accepted"),
+        |c| {
+            c.write("src/core/y.rs", "y\n")
+                .write("nuc.toml", &laned_toml());
+        },
+        &["normal"],
+    );
+    let output = checkout.nuc(&["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let empty = format!("{plain}\n[lanes]\nrisky = [\"\"]\n");
+    let (checkout, _remote) = laned_with(
+        "branch-ready-lane-base-unreadable",
+        &empty,
+        Some("🟢 accepted"),
+        |c| {
+            c.write("nuc.toml", &laned_toml());
+        },
+        &["risky"],
+    );
+    assert_lane_refused(&checkout, "unreadable", &["merge base", "empty string"]);
 }
 
 /// Routine paths alone pass with routine, and so does a change of the README that adds and
