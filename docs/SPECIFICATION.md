@@ -139,7 +139,7 @@ from the threats below.
 - **Q-7** — No execution of repository content: fixtures carrying content that would run if
   interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks of
   the remote that `nuc branch claim` pushes to, which run as they run for the script's push
-  (API-branch-commands-keep-remote-hooks). `nuc gate` executes only the scripts of the runner's list
+  (API-branch-commands-check-the-handoff). `nuc gate` executes only the scripts of the runner's list
   and of its host loop that it does not run in-process, none where the release ships no runner, and
   the checks `nuc.toml` declares, each spawned directly and never through a shell. A fixture leaves
   the canary uncreated and shows a non-zero exit where a declared check names its program by a path,
