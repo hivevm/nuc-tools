@@ -333,8 +333,6 @@ None.
   between the markers. Its test of the scripts of a workflow under `not_gates` holds the last
   sentence of clause 9.
 - The rule `checks/declared` of `nuc` holds that each declared check has its step.
-- `tests/declared_steps.rs` holds clause 8: it fails where a table `[[check]]` of `nuc.toml` runs
-  `scripts/check-parity.sh` or its self-test.
 - The golden path's tests in `tests/check.rs` cite this ADR with a `Verifies:` marker.
 - `tests/declared_steps.rs` reads this repository's `nuc.toml` and `checks.yml`, and cites this
   ADR. It fails where a declared check whose program is `cargo` names a toolchain. It also fails
@@ -346,7 +344,8 @@ None.
   of `release-test.yml` lacks a step on macOS that runs `scripts/check-build.sh` before the build.
 
 **Not mechanically decidable:** the review holds that the second workflow has no second job. It
-holds that no file writes or reads a stamp, clause 11. It also holds that the list after the
+holds that no file writes or reads a stamp, clause 11, and that no table `[[check]]` runs a
+parity harness, clause 8. It also holds that the list after the
 markers matches its matrices. It holds that the values of the matrix
 `os` of `portability` match the platforms Q-4 names. Clauses 6 and 7 except Linux x64 and macOS. A
 maintainer holds the ruleset against `CONTRIBUTING.md`, since no test of this repository reaches it.

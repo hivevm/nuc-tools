@@ -29,11 +29,19 @@ job of `checks.yml` may run `nuc gate --ci <target> <base> <head> --only <label>
 repeated. `checks/declared` counts a declared check as run where some job runs it, by the whole
 list or by its label, under the conditions of today: no `if:`, `continue-on-error:`, or `needs:`.
 `github/check-lists` accepts such jobs, and the required checks name each of them. Every declared
-check still runs in CI, and no job decides a check another skips. The template follows in a release
-of its own, where NUC-host-is-an-adapter §4 lets the checks be split across jobs.
+check still runs in CI, and no job decides a check another skips. On 2026-12-27 the maintainer
+decided that under `--ci` each gate job holds every declared check to `checks.yml` and runs
+`github/check-lists`, whatever `--only` selects. Without it, a split in which every job names its
+checks would leave a check no job runs, and CI would pass it in silence.
+
+The base of template release v0.16.0 has CI run the checks in one job
+([NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), `NUC-checks-run-by-nuc §3`). So, until a
+template release lets that clause split the gate, a project that splits narrows it in an ADR of its
+own (NUC-base-is-fixed §1). The maintainer decided so on 2026-12-27, and raises the split in the
+template (DEV-checks-change-here-against-copies §3).
 
 From template release v0.15.0 on, a change of what a check decides is this repository's to make
-(DEV-checks-change-here-after-bash §2).
+(DEV-checks-change-here-against-copies §2).
 
 The rest of this section is the context of SEC-gate-runs-checks-on-files, as it stood.
 
@@ -123,7 +131,7 @@ this ADR is accepted.
 ## Decision
 
 We will have `nuc gate` alone execute repository content, spawned directly as argument vectors, for
-a user, a shim, or a CI job.
+a user, a shim, or a CI job. The gate jobs of CI may split the declared checks by label.
 
 1. **One command.** `nuc gate` is the only command of `nuc` that spawns a process other than git.
    Every other command spawns git alone and executes no repository content.
@@ -178,13 +186,16 @@ a user, a shim, or a CI job.
      at the end.
    - Each of the three words is a variable in double quotes, such as `"$BASE"`. Its name holds
      capital letters, digits, and `_` alone.
-   - The label of each `--only` is one word in one of two forms. It is the label as it stands, where
-     the label holds no blank and no character a POSIX shell reads specially. Or it is the label in
-     double quotes, where the label holds no `"`, `$`, backtick, backslash, or line break.
+   - The label of each `--only` is one word in one of three forms. It is the label as it stands,
+     where the label holds no blank and no character a POSIX shell reads specially. It is the label
+     in double quotes, where the label holds no `"`, `$`, backtick, backslash, or line break. Or it
+     is the label in single quotes, where the label holds no `'` and no line break.
    - A step `nuc gate --ci` without `--only` runs every declared check. A step with `--only` runs
      each declared check whose label one of its options names, and no other.
    - A declared check runs where some job of `checks.yml` runs it, by the whole list or by its
      label. Several jobs may each run a subset, and two jobs may run one check.
+   - On a tree without `.github/`, no declared check is held to a job, as
+     API-tree-without-adapter-reports-nothing decides.
    - Every other `run` that names `nuc gate` counts as no step `nuc gate --ci`. It runs a declared
      check whose own words it equals, as every `run` does, and no other.
    - What keeps a step from counting for a declared check, such as its own `shell:`, keeps it from
@@ -227,29 +238,26 @@ a user, a shim, or a CI job.
     - `nuc gate --ci` takes `--only <label>` once or more. Each option names one check of the list
       `nuc` carries or one check `nuc.toml` declares. The run starts those checks alone, each once,
       with the range `--ci` gives. A label given twice, or one that no check or two checks carry, is
-      not decided. `--ci` beside `--changed` stays not decided. This narrows
-      API-gate-runs-runner-lists §7 and §9.
-    - Without `--ci`, `--only` may be given more than once too. One option still runs exactly one
-      check, as API-shims-cite-adr-in-force says of the shims.
-    - `github/check-lists` reads a step of clause 8 with `--only` as a gate step for the entries of
-      the list its labels name. Each entry of the list must run in some job of `checks.yml`, by the
-      whole list or by its label. This narrows API-rules-read-list-without-scripts §3.
-    - The rule fails an entry of the list that no job of `checks.yml` runs, with the reason
-      `missed`. It fails a label of `--only` that names no check of the list or of `nuc.toml`, with
-      the reason `label`.
+      not decided. `--ci` beside `--changed` stays not decided. Clauses 2 and 4 of
+      API-gate-runs-the-carried-list give the options so.
+    - Under `--ci`, whatever `--only` selects, `nuc gate` holds every declared check to
+      `checks.yml`, as clause 8 decides, and runs `github/check-lists`. A finding of either fails
+      the run, as a check that fails. So each gate job finds a declared check or an entry of the
+      list that no job runs.
+    - Without `--ci`, `--only` stays as API-shims-cite-one-adr decides it: once, for one check.
+    - `github/check-lists` holds each entry of the list `nuc` carries to some job, as
+      API-rules-read-the-carried-list §3 decides, with the reasons `missed` and `label`.
     - The required checks between the markers of `CONTRIBUTING.md` name each gate job of
       `checks.yml`, as they name the one job without a split.
     - Every other condition on a gate step and its job stays as clause 8 and the rule's ADRs decide
       it.
-11. **The checks it changes.** The split changes two checks of a release without bash, as
-    DEV-checks-change-here-after-bash §2 asks to name.
-    - The rules are `checks/declared` and `github/check-lists`. The first release they decide is
-      v0.16.0.
-    - A tree that is green today stays green: a step without `--only` counts as before.
-    - The case `nuc gate --ci that runs one check by --only` of the copy `check-github` moves. Its
-      label `docs` names no check, so the rule fails it with `label`, not `inline`. It is listed in
-      `tests/tables.cases` as decided by this ADR. Each other case the change moves is listed the
-      same way.
+11. **The checks it changes.** The split changes the check `checks/declared` of a release without
+    bash, as DEV-checks-change-here-against-copies §2 asks to name.
+    - The first release it decides is v0.16.0. A tree that is green today stays green: a step
+      without `--only` counts as before.
+    - Each case of the copies the change moves is listed in `tests/tables.cases` as decided by this
+      ADR. The change of `github/check-lists` and its case are those of
+      API-rules-read-the-carried-list §3.
 
 **Out of scope:**
 
@@ -257,7 +265,8 @@ a user, a shim, or a CI job.
 - the keys and the syntax that declare a check in `nuc.toml`, which
   [API-command-line-and-claim-exits](API-command-line-and-claim-exits.md) decides;
 - the range `--ci` hands `nuc gate`, which
-  [API-gate-runs-runner-lists](API-gate-runs-runner-lists.md) decides;
+  [API-gate-runs-the-carried-list](API-gate-runs-the-carried-list.md) decides;
+- whether a derived project that splits needs an ADR of its own, which the template's base decides;
 - the workflows of derived projects, which the template and their own ADRs decide;
 - a sandbox for a declared check, such as a namespace without network.
 
@@ -278,6 +287,21 @@ None.
 - **A step that names the checks it leaves out, `--skip <label>`** — one job could run the rest by
   the whole list. But a check added later would run in the job that skips nothing and in no other
   by intent, and two jobs could each leave out what the other runs.
+- **One job without `--only` required** — the whole list and every declared check would run in it,
+  and `--only` would change nothing else. But the project must keep a job it does not need, and a
+  job that forgets it passes. The maintainer chose on 2026-12-27 that every `--ci` run judges the
+  whole tree instead.
+- **`--ci --only` holds only the checks it selects, as without `--ci`** — the first draft of this
+  ADR. But a split in which every job names its checks runs `checks/declared` and
+  `github/check-lists` over no job's whole tree, and a check no job runs passes CI (Q-1).
+- **`--only` given more than once without `--ci` too** — one form for both. But no one asked for
+  it, and the shims run one check.
+- **Labels in double quotes alone** — one quoting form. But single quotes are the plainer shell
+  form, with no expansion, and every label of the list holds a blank.
+- **Narrow API-gate-runs-runner-lists, API-rules-read-list-without-scripts, and
+  API-shims-cite-adr-in-force from here** — no restatement. But
+  NUC-decisions-are-proposed-then-accepted §6 has a project change an ADR in force only by
+  superseding it, and the maintainer chose so on 2026-12-27.
 - **A subset where only the declared checks split, the list's entries in one job** — the rule
   reads less. But a job of the product would still have to run the whole list, and `--only` already
   selects an entry of the list as it selects a declared check.
@@ -379,14 +403,19 @@ None.
   script of the project's own that lists them.
 - Negative: a check with `files` runs in CI only through `nuc gate --ci`.
 - Positive: a project with product jobs keeps them in `checks.yml`, each a gate job with its own
-  setup. It needs no second workflow, no ADR, and no structural test of its own (G-11).
+  setup. It needs no second workflow and no structural test of its own (G-11).
+- Negative: until a template release lets NUC-host-is-an-adapter §4 split the gate, a project that
+  splits narrows that clause in an ADR of its own.
 - Negative: a project that splits lists each label in some job. A check or an entry added later runs
-  in no job until a job names it, and the rules fail until then (Q-1).
+  in no job until a job names it, and every gate job fails until then (Q-1).
+- Negative: each gate job judges the whole of `nuc.toml` and the workflows, so a job of the product
+  fails on a check another job forgot.
 - Negative: a label with a `"`, `$`, backtick, or backslash cannot be named in a step. Its check
   runs only in a job without `--only`.
 - Follow-ups:
   - whether a later declared check gets a sandbox;
-  - the template's release that lets NUC-host-is-an-adapter §4 name several jobs.
+  - the template's release that lets NUC-host-is-an-adapter §4 name several jobs, which the
+    maintainer raises there.
 
 ## Enforcement
 
@@ -417,14 +446,13 @@ None.
   - a `uses:` step of the Action.
 - The same test reads two jobs that each run `nuc gate --ci` with `--only` (clause 8). It holds
   them to a match for each declared check one of them names, and to no match for one neither names.
-  It holds a label in double quotes and a plain label to a match, and a label with a `$` to no
-  match.
-- The tests of the rule `github/check-lists` hold two such jobs to no finding where every entry of
-  the list runs in one of them. They fail an entry that none runs with `missed`, and an unknown
-  label with `label` (clause 10). They cite this ADR.
+  It holds a label in double quotes, one in single quotes, and a plain label to a match. It holds a
+  label with a `$` in double quotes to no match. On a tree without `.github/`, it holds no declared
+  check to a job.
 - The contract tests of `nuc gate` run `--ci` with two options `--only` and check that only those
-  checks run. They check that a label given twice, an unknown label, and `--ci` beside `--changed`
-  exit 2 (clause 10). They cite this ADR.
+  checks run. They check that the run still fails on a declared check that no job of `checks.yml`
+  runs. It fails as well on an entry of the list that no job runs. A label given twice, an unknown
+  label, and `--ci` beside `--changed` exit 2 (clause 10). They cite this ADR.
 - A second test holds a declared check `nuc gate --changed` to a match by a step of the same
   words. That step runs no other check. The test holds a step of a workflow that only
   `workflow_dispatch` triggers to a match too (clause 8). It cites this ADR.

@@ -114,7 +114,9 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 3. As the maintainer of nuc-tools, I want the code for NUC-checks-are-bash in force gone, so that
    each text and rule asks for the ADR every supported release has.
 4. As the maintainer of a project with product jobs, I want to run my declared checks in several
-   gate jobs of `checks.yml`, so that I need no second workflow and no structural test.
+   gate jobs of `checks.yml`, so that I need no second workflow and no structural test. Until a
+   template release lets `NUC-host-is-an-adapter §4` split the gate, such a project still narrows
+   that clause in an ADR of its own.
 5. As the maintainer of a project on another host, I want my gate green without `.github/`, so
    that I need no ADR of my own.
 6. As the template's dispatcher, I want exit 2 of `nuc branch claim` to mean only that another
@@ -228,7 +230,7 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
 - **The floor:** a successor of API-releases-from-v0-15-0, at v0.16.0, which refuses a tree of
-  v0.15.x naming 0.15.0. With it, the supersession or the narrowing of each accepted ADR that
+  v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or NUC-checks-are-bash in force. Candidates: API-upgrade-from-v0-15-0,
   API-sensor-tests-cite-successor (clause 2), API-shims-cite-adr-in-force (its fallback), and
   TEST-tables-copied-from-last-runner where it reads the harness. The ticket names the final set
@@ -239,7 +241,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   - a successor of TEST-parity-runs-as-declared-check that retires the harness;
   - a successor of OPS-toolchain-checks-held-for-gate, whose clauses 6, 8, 10, and 11 name the
     parity job, check, required check, and stamp;
-  - the narrowing of each other clause that names the harness. Such are clause 8 of the floor's
+  - the void of each other clause that only names the harness, and a successor of each ADR whose
+    duty changes with it. Such are clause 8 of the floor's
     ADR and clause 11 of API-gate-runs-runner-lists. Clauses 1 and 2 of
     DEV-checks-change-here-after-bash name the harness and its rows.
     SEC-gates-run-a-released-nuc names the second workflow in its *Applies to*. The ticket names
@@ -247,13 +250,15 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **The split (#227):** a successor of clause 8 of SEC-gate-runs-checks-on-files, with the
   alternatives of #227.
 - **Another host (#229, point 8):** an ADR under DEV-checks-change-here-after-bash for
-  `checks/declared` and `github/check-lists`, and the narrowing of clause 13 of
-  API-gate-runs-runner-lists, which has such a project turn the rules off.
+  `checks/declared` and `github/check-lists`, and a successor of API-gate-runs-runner-lists, whose
+  clause 13 has such a project turn the rules off.
 - **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
   decides the exit code of a refusal of `nuc branch claim`, the default form of `nuc measure`, and
   the release decided before `nuc.toml`.
-- **The labels:** a narrowing or successor of clause 13 of API-gate-runs-runner-lists, which keeps
-  the label of the host loop.
+- **The labels:** a successor of API-gate-runs-runner-lists, whose clause 13 keeps the label of the
+  host loop.
+- **Supersession, not narrowing:** the maintainer decided on 2026-12-27 that each change of a clause
+  of an accepted ADR of this repository is a supersession. Ticket 01 lists the successors.
 - **`hooks/pin`:** an ADR under DEV-checks-change-here-after-bash, with its rule ID and first
   release.
 - **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and

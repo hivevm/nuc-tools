@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
+- **Applies to:** the copies of the template's fixture tables under `tests/tables/`, their blob list `tests/tables.blobs`, the list of cases that do not agree `tests/tables.cases`, the runner `tests/tables.rs`, the list of copied self-test cases `tests/bash_cases.tsv` with its test `tests/bash_cases.rs`, and the parity harness that goes: `tests/parity/`, its manifest `tests/parity/corpus.toml`, the entry of the last runner of a release without scripts in it, the variants kept beside it, `scripts/check-parity.sh`, its self-test and libraries, their tables `[[check]]` in `nuc.toml`, its job in `.github/workflows/parity-and-platforms.yml`, the map from bash messages to rule IDs, the take-up replay of `CONTRIBUTING.md`, and every clause of another ADR in force that names the harness
 - **Supersedes:** [TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md), [TEST-tables-copied-from-last-runner](TEST-tables-copied-from-last-runner.md)
 
 ## Context
@@ -26,8 +26,10 @@ take-ups of template releases. The copies hold none of these. The contract tests
 `nuc sense`, and `nuc upgrade` hold them instead.
 
 Many ADRs in force name the harness. Some name a row of it that a change moves, as
-DEV-checks-change-here-after-bash §2 asks. Others name it as what holds a port to the bash, such as
-API-gate-runs-runner-lists §11 or SEC-gates-run-a-released-nuc §5. G-1 and Q-2 ask that a rule
+DEV-checks-change-here-after-bash §2 asked. Others name it as what holds a port to the bash, such as
+API-gate-runs-runner-lists §11 or SEC-gates-run-a-released-nuc §5. The maintainer decided on
+2026-12-27 that a clause whose duty changes is superseded, and one that only names the harness
+loses those words. G-1 and Q-2 ask that a rule
 report what the last bash reports, but where an ADR of this repository moves it. The copies are
 what keeps that from now on.
 
@@ -35,11 +37,11 @@ The rest of this section is the context of TEST-tables-copied-from-last-runner, 
 
 Template release v0.15.0 ships no `scripts/` (issue #203), so no table of its checks lies at its
 tag. Its last runner, the template's `main` at ebf7c7a7, carries the tables `nuc` must decide
-v0.15.0 by (DEV-checks-change-here-after-bash). Among them is the table of the GitHub adapter with
-the cases of hivevm/nuc#148, which no tag will ever hold. The copies are pinned at that commit. The
-maintainer decided so on 2026-12-23. The pin moved on 2026-12-24 to the template's two commits that
-prepare the tree without scripts, 8eaa992b and then ebf7c7a7. They change no table and no file a
-copy is taken from, so the copies stand as they were taken at e3be5dd2.
+v0.15.0 by (DEV-checks-change-here-against-copies). Among them is the table of the GitHub adapter
+with the cases of hivevm/nuc#148, which no tag will ever hold. The copies are pinned at that commit.
+The maintainer decided so on 2026-12-23. The pin moved on 2026-12-24 to the template's two commits
+that prepare the tree without scripts, 8eaa992b and then ebf7c7a7. They change no table and no file
+a copy is taken from, so the copies stand as they were taken at e3be5dd2.
 
 From release v0.9.1 on, the template keeps the cases of its checks in fixture tables under
 `scripts/fixtures/`. Each case builds a tree from steps on a base fixture its table's header spells
@@ -109,29 +111,17 @@ listed in one of three ways:
    - No test of this repository runs the bash of a template release.
 6. **The clauses that name the harness.** Some clauses of other ADRs in force name the harness. They
    name its corpus, a row of it, its variants, its job, its declared check, its self-test, or its
-   stamp. From `nuc` 0.16.0 on, no such clause holds as a duty. Each reads as follows:
-   - Where it holds a check to the bash, the copies of clause 1 hold it, read by clause 3.
-   - Where it names a row of the harness that a change moves, the change names each case of the
-     copies it moves instead. Each such case is listed in `tests/tables.cases` as decided by its
-     ADR. Where it says
-     that a change moves no row, nothing more is asked of it.
-   - Where it names the harness as a test that runs the build, the clause holds for the tests that
-     remain, `scripts/check-build.sh` among them.
-   - Where it names a scenario that compared a command with a script, the command's contract tests
-     hold it.
-
-   Among such clauses are these:
-   - DEV-checks-change-here-after-bash §1, §2, and its Enforcement: the last bash is the copies,
-     and an ADR names the copied cases it moves. `tests/tables.rs` holds each decided case to an
-     accepted ADR, in place of the rows `tests/releases.rs` read;
-   - API-gate-runs-runner-lists §11, and the last sentence of API-gate-runs-runner-lists §12;
-   - SEC-gates-run-a-released-nuc §5, and the line of its Enforcement that names
-     `scripts/check-parity.sh`;
-   - API-sensors-ported-to-the-list, its item *Parity* and the self-test of the harness its
-     Enforcement names;
-   - API-branch-commands-keep-remote-hooks, the comparison its Enforcement names;
-   - the clauses *Parity* of the ADRs under DEV-checks-change-here-after-bash, such as
-     API-sensor-tests-cite-successor §6 and API-shell-mode-holds-adapter-scripts §4.
+   stamp. From `nuc` 0.16.0 on, the words that name the harness hold no duty, as the floor voids
+   the clauses of old releases. The rest of each clause stands as it reads.
+   - Such are SEC-gates-run-a-released-nuc §5 and the line of its Enforcement that names
+     `scripts/check-parity.sh`. Such are also the item *Parity* of API-sensors-ported-to-the-list,
+     the self-test of the harness its Enforcement names, and the first sentence of
+     API-shell-mode-holds-adapter-scripts §4.
+   - A clause whose duty would have to change in its words, not only lose them, is not voided here.
+     An ADR that supersedes its ADR changes it. Such are DEV-checks-change-here-against-copies,
+     API-gate-runs-the-carried-list, API-command-line-and-claim-exits for the comparison of
+     `nuc branch`, API-sensor-tests-cite-one-adr, and API-upgrade-from-v0-16-0 for the replay of
+     the take-ups.
 
 **Out of scope:**
 
@@ -155,14 +145,18 @@ None.
   take-up the contract tests of `nuc upgrade` hold on fixtures. The maintainer chose to remove the
   harness entirely.
 - **Delete the copies too** — nothing of the bash left to keep. But the copies are the one record of
-  what the last bash decided, and DEV-checks-change-here-after-bash needs a reference to name a
-  change against.
+  what the last bash decided, and DEV-checks-change-here-against-copies needs a reference to name
+  a change against.
 - **Keep the check of the pin against the template's commit** — the copies stay tied to the
   template. But it needs the network and a cache, both of which went with the harness, and the
   copies never move again.
-- **A successor of each ADR that names the harness** — each would read clean now. But some ten
-  successors, each carrying every other clause word for word, would rewrite the record for one
-  word. Clause 6 voids those words, as the floor voids the clauses of old releases.
+- **A successor of each ADR that names the harness** — each would read clean now. But a successor
+  of an ADR that only loses the harness's words would rewrite the record for one word. Clause 6
+  voids those words, as the floor voids the clauses of old releases, and supersedes only where a
+  duty changes.
+- **Clause 6 reads every clause anew, the copies in place of the harness** — what the first draft
+  of this ADR did. But that changes the duty of clauses in force, and
+  NUC-decisions-are-proposed-then-accepted §6 has a project change one only by superseding it.
 
 The alternatives of TEST-tables-copied-from-last-runner, as it weighed them:
 
@@ -198,7 +192,7 @@ The alternatives of TEST-tables-copied-from-last-runner, as it weighed them:
   The scenarios of `nuc branch`, `nuc sense`, and the take-ups rest on the contract tests alone.
 - Negative / trade-offs: Q-2 asks that the harness report zero differences. With no harness, the
   specification needs its words moved, which only the human lands.
-- Negative / trade-offs: until the next normalization, the ADRs clause 6 names still read the
+- Negative / trade-offs: until the next normalization, the ADRs clause 6 voids still name the
   harness, and a reader reads this one beside them.
 - Follow-ups: the restatement of G-1, G-9, Q-1, Q-2, and Q-6 in the specification, without the
   corpus; whether the empty list of inline cases and its test go.

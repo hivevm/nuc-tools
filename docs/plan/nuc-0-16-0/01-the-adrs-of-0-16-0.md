@@ -7,7 +7,7 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
 1. **The floor.** A successor of API-releases-from-v0-15-0: `nuc` decides template releases from
    v0.16.0 on. It refuses a tree of v0.15.x with exit 2 and the same keys as the floor of 0.15.0.
    The message names `nuc` 0.15.0 as the release that takes the tree up to v0.16.0. With it, the
-   supersession or the narrowing of each accepted ADR that decides only v0.15.x or
+   supersession of each accepted ADR that decides only v0.15.x or
    NUC-checks-are-bash in force: API-upgrade-from-v0-15-0, clause 2 of
    API-sensor-tests-cite-successor, and the fallback of API-shims-cite-adr-in-force among them.
    The ticket lists every clause those ADRs carry and where each goes: into the successor, into
@@ -18,23 +18,23 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
 3. **The parity harness.** A successor of TEST-parity-runs-as-declared-check that retires the
    harness and keeps the copied tables as the record of the bash. A successor of
    OPS-toolchain-checks-held-for-gate without the parity job, check, required check, and stamp of
-   clauses 6, 8, 10, and 11. The narrowing of each other clause that names the harness, clause 11
-   of API-gate-runs-runner-lists and clauses 1 and 2 of DEV-checks-change-here-after-bash among
-   them.
+   clauses 6, 8, 10, and 11. The void of each other clause that only names the harness, and a
+   successor of each ADR whose duty changes, API-gate-runs-runner-lists and
+   DEV-checks-change-here-after-bash among them.
 4. **The split of the declared checks (#227).** A successor of clause 8 of
    SEC-gate-runs-checks-on-files: `nuc gate --ci` takes a subset by label, `checks/declared`
    counts a check run by some job of the checks workflow, and `github/check-lists` accepts such
    jobs. The alternatives of #227 and hivevm/nuc#174, the second workflow among them, are weighed.
 5. **Another host (#229, point 8).** An ADR under DEV-checks-change-here-after-bash for
-   `checks/declared` and `github/check-lists` on a tree without `.github/`, and the narrowing of
-   clause 13 of API-gate-runs-runner-lists. It chooses between the rules reporting nothing there
-   and the rules reading a CI file the project names.
+   `checks/declared` and `github/check-lists` on a tree without `.github/`, and its change of
+   clause 13 of API-gate-runs-runner-lists in that ADR's successor. It chooses between the rules
+   reporting nothing there and the rules reading a CI file the project names.
 6. **The command line.** A successor of clauses 4, 7, and 8 of API-command-line-and-check-keys:
    - `nuc branch claim` exits 3 where another session was first, and its refusals keep 2;
    - `nuc branch` decides the tree's release before it reads `nuc.toml`;
    - `nuc measure` prints the hand-off's form `tokens <n> + <n> cached` by default, or says which
      form the hand-off takes.
-7. **The labels.** A narrowing or successor of clause 13 of API-gate-runs-runner-lists for the
+7. **The labels.** A successor of clause 13 of API-gate-runs-runner-lists for the
    entries `github: check-github.sh` and `github: sensor-action-refs.sh`, with their new labels.
 8. **`hooks/pin`.** An ADR under DEV-checks-change-here-after-bash: the rule fails a pin whose
    `release` line does not match its blobs, and one whose `rule hook/…` lines do not match that
@@ -42,6 +42,18 @@ Proposed ADRs, written through `propose-adr`, one decision each, in one batch:
 9. **`shell/mode` and `nuc explain`.** The ticket reads API-shell-mode-holds-adapter-scripts and the
    clauses that decide `nuc explain`. It says whether the citation of `shell/mode` for a project's
    own scripts needs an ADR, and whether `nuc explain` of each sensor does. If so, it proposes it.
+
+The maintainer decided on 2026-12-27 that each change of a clause of an accepted ADR of this
+repository is a supersession, not a narrowing. The batch proposes one successor of each such ADR,
+a change folded into a sibling where it is the natural home:
+
+- API-gate-runs-the-carried-list supersedes API-gate-runs-runner-lists, the labels of item 7 in it;
+- API-rules-read-the-carried-list supersedes API-rules-read-list-without-scripts;
+- API-shims-cite-one-adr supersedes API-shims-cite-adr-in-force;
+- DEV-checks-change-here-against-copies supersedes DEV-checks-change-here-after-bash;
+- API-upgrade-from-v0-16-0 supersedes API-upgrade-from-v0-15-0;
+- API-sensor-tests-cite-one-adr supersedes API-sensor-tests-cite-successor;
+- API-command-line-and-claim-exits also supersedes API-branch-commands-keep-remote-hooks.
 
 The three template ADRs are not part of this batch: their tickets propose their own ADRs after the
 template's acceptance.
@@ -51,7 +63,7 @@ template's acceptance.
 - [ ] Given each ADR, when `nuc check` and `nuc sense plain-rules --require` run, then the check
       passes and the sensor names no long sentence. Each index row mirrors its status and
       *Applies to*.
-- [ ] Given the floor's successor and the ADRs it supersedes or narrows, when the clause table is
+- [ ] Given the floor's successor and the ADRs it supersedes or voids, when the clause table is
       read, then every clause of every old ADR has a line. Each that goes nowhere has its reason.
 - [ ] Given each ADR under DEV-checks-change-here-after-bash, when it is read, then it names the
       rule ID, its first release, and the copied-table cases it moves, or that none does.

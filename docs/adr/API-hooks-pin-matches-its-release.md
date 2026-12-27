@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** the rule `hooks/pin` on a tree `nuc` decides, the table of the shims' blobs and `hook/` rules of each release of nuc-tools that `nuc` carries and its test, the rule's reasons, keys, and `nuc explain` text, and the cases of `tests/tables.cases` it moves
+- **Applies to:** the rule `hooks/pin` on a tree `nuc` decides, the table of the shims' blobs and `hook/` rules of each release of nuc-tools that `nuc` carries and its test, the rule's reasons, keys, and `nuc explain` text, the base of the copy `check-hooks` in `tests/tables.rs`, and the cases of `tests/tables.cases` it moves
 
 ## Context
 
@@ -20,8 +20,8 @@ then names a release whose hooks it does not hold, and `hooks/toml` holds `minim
 release that says nothing of the hooks.
 
 From template release v0.15.0 on, a change of what a check decides is this repository's to make
-(DEV-checks-change-here-after-bash §2). The maintainer decided on 2026-12-26 that `hooks/pin`
-holds the three parts of the pin together.
+(DEV-checks-change-here-against-copies §2). The maintainer decided on 2026-12-26 that
+`hooks/pin` holds the three parts of the pin together.
 
 ## Decision
 
@@ -45,13 +45,18 @@ We will have `hooks/pin` hold the blobs and the rule lines of a pin to the relea
    fails with `release`, and the checks of clauses 3 to 5 then do not run.
 7. **The text.** The rule's `nuc explain` text says that the blobs and the rule lines must be those
    of the release the pin names.
-8. **The copied tables.** The cases of the copy `check-hooks` build a pin from this repository's
-   copy of `.githooks/` and `nuc.blobs`. Where that pin matches its release, no case moves. Each
-   case the change moves is listed in `tests/tables.cases` as decided by this ADR, with its cause.
+8. **The copied tables.** The base of the copy `check-hooks` in `tests/tables.rs` writes stand-in
+   hooks and pins them as a release whose `hook/` rules they do not match. Under clauses 3 and 4,
+   every case that keeps that base would fail with `blob` and `rule`.
+   - So the runner's base must pin a release the table carries. It writes each of the five hooks as
+     that release's shim, and lists that release's `hook/` rules, so that its pin matches.
+   - The cases then build their pins from that base, and no case moves for the base.
+   - Each case the change moves after all is listed in `tests/tables.cases` as decided by this ADR,
+     with its cause.
 
 **Out of scope:**
 
-- what `nuc upgrade` writes into the pin, which API-upgrade-from-v0-15-0 decides;
+- what `nuc upgrade` writes into the pin, which API-upgrade-from-v0-16-0 decides;
 - the `minimum` the pin's release asks of `nuc.toml`, which `hooks/toml` holds.
 
 ## Latitude
@@ -67,6 +72,9 @@ None.
 - **Accept any release whose shims carry the listed blobs** — a pin of an earlier release with
   unchanged shims passes. But the `release` line then says nothing, and `hooks/toml` holds
   `minimum` against a release the hooks do not come from.
+- **Keep the runner's stand-in base, and list every case of `check-hooks` that moves** — no change
+  of the runner. But each such case would be decided by this ADR for a cause in the runner, not in
+  the rule, and a case that passes would pass on a pin no release ships.
 - **Leave it to review** — no table. But a pin is a file nobody reads by hand, and the check exists
   to catch a hand edit.
 
@@ -83,7 +91,8 @@ None.
   the hooks come from (Q-1).
 - Negative: a tree whose pin was edited by hand, or whose `release` line was never moved with its
   hooks, turns red under 0.16.0. The release notes name this ADR and the rule
-  (DEV-checks-change-here-after-bash §4). The fix is the pin of the release the hooks come from.
+  (DEV-checks-change-here-against-copies §4). The fix is the pin of the release the hooks come
+  from.
 - Negative: `nuc` carries one more table, which each release of nuc-tools extends.
 
 ## Enforcement
@@ -95,6 +104,9 @@ The unit tests of the rule cite this ADR with `Verifies: API-hooks-pin-matches-i
   fails with `rule`;
 - a pin that names a release the table lacks: the rule fails with `unknown`;
 - a pin of the newest release with its own shims and rules: the rule passes.
+
+`tests/tables.rs` cites this ADR and runs the cases of `check-hooks` on a base whose pin passes
+the rule.
 
 A test holds the row of the release being built to the files under `shims/` and to the `hook/`
 rules of the code. It cites this ADR.
