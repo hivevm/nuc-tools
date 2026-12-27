@@ -257,12 +257,11 @@ it, and any other value is refused.
   The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
   a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
-  entry
-  takes a range gets the base, the base and the head, or all three, as the last runner passed
-  them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose subject
-  starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at the
-  commit, and where `<base>` or `<head>` names no commit; without a pull request into `main` it
-  passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
+  entry takes a range gets the base, the base and the head, or all three, as the last runner
+  passed them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
+  subject starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at
+  the commit, and where `<base>` or `<head>` names no commit; without a pull request into `main`
+  it passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
   `nuc.toml` cannot list it. An empty `<target>`, as on a push, is no pull request: each check runs
   without a range. Beside `--ci`, `--only <label>` may stand once or more: the run starts the checks
   it names, and first names on the standard error the checks it leaves to other jobs. Every
@@ -415,18 +414,19 @@ it, and any other value is refused.
   lacks, and the notes of the releases a take-up skips. Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
-  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.15.0, and `floor` for one
-  with `scripts/check-all.sh`, each naming `nuc` 0.14.0, which takes it up to v0.15.0.
+  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one
+  with `scripts/check-all.sh`, each naming `nuc` 0.15.0, which takes it up to v0.16.0.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.15.0 and v0.16.0, the newest it knows; v0.16.0 is held to
-the list of v0.15.0. It checks a tree that names a later release, or `unreleased`, as the newest
+`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to
+the list of v0.16.0. It checks a tree that names a later release, or `unreleased`, as the newest
 ([API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). That is its floor: every
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
-reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.14.0, which takes the tree up to
-v0.15.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
-takes up v0.14.2 with `nuc` 0.8 first, and v0.15.0 with `nuc` 0.14.0 then.
+reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to
+v0.16.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
+takes up v0.14.2 with `nuc` 0.8 first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc`
+0.15.0 then.
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,
@@ -462,7 +462,7 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. It is off until `nuc.toml` names it, and the list
-of v0.15.0 runs it under `Comment line width`, skipped while it is off
+of v0.16.0 runs it under `Comment line width`, skipped while it is off
 ([API-rule-comments-width](docs/adr/API-rule-comments-width.md)).
 
 ### Git hooks

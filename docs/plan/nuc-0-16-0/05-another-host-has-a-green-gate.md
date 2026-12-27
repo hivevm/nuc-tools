@@ -20,7 +20,7 @@ on such a tree, or read the CI file the project names, whichever the ADR chose.
 
 - Touches: `src/rules/checks_declared.rs`, `src/rules/github_check_lists.rs`, `src/host.rs`,
   `src/gate/lists.rs`, `tests/tables.cases`
-- The ADR ticket 01 lands for another host, and clause 13 of API-gate-runs-the-carried-list
+- The ADR ticket 01 lands for another host, and clause 1 of API-gate-runs-the-carried-list
 - The template at v0.17.0: `docs/backlog/another-host-fails-the-gate.md`, and the section
   *Another host* of `TEMPLATE-SETUP.md`
 - The seam: the two rules, and `nuc gate` on a tree without `.github/`
@@ -36,4 +36,8 @@ on feat/nuc-0-16-0; its pushes and draft pull request are the human's to approve
 human's. The stop: two red runs of the gate on one cause.
 
 The maintainer accepted API-tree-without-adapter-reports-nothing with the batch on 2026-12-27. It is
-new, so no map brings it a marker: it flips with this ticket's first test, which cites it.
+new, so no map brings it a marker: it flips with this ticket's first test, which cites it. Its
+lines 21, 80, and 87 cite clause 13 of an ADR superseded in 362be64c:
+API-gate-runs-runner-lists, whose clause 13 is clause 1 of API-gate-runs-the-carried-list by the
+map of that commit. Each of the three names it as history, what it had and what this ADR chose not
+to narrow, so the flip keeps them as they stand; the hand-off names them.

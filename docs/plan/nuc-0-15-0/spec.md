@@ -185,8 +185,8 @@ check with its ADR.
 - A port of the shell lint beyond ShellCheck (#218).
 - The removal of the rule IDs `docs/check-lists` and `docs/check-tables`.
 - Relabelling the gate entries `github: check-github.sh` and `github: sensor-action-refs.sh`, which
-  API-gate-runs-runner-lists §13 (now API-gate-runs-the-carried-list) fixes; nuc 0.16.0 takes it up
-  with a narrowing of that clause.
+  API-gate-runs-runner-lists §13 (now API-gate-runs-the-carried-list §1) fixes; nuc 0.16.0 takes it
+  up with a narrowing of that clause.
 - Any work in the template repository, and in brood and scout.
 
 ## ADR impact

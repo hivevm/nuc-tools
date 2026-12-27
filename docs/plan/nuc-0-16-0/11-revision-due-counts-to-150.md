@@ -21,8 +21,7 @@ than the last bash. It builds only after the human's acceptance.
 
 - Touches: `src/sense/revision_due.rs`, `src/placement.rs`, `tests/tables.cases`
 - `NUC-template-work-is-paced` as the template accepts it, DEV-checks-change-here-against-copies,
-  and
-  API-sensors-ported-to-the-list
+  and API-sensors-ported-to-the-list
 - The seam: the sensor's tests
 
 ## Blocked by

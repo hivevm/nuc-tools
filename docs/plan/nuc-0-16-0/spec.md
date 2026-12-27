@@ -82,10 +82,10 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
   `nuc gate --ci` for every declared check, in one job
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks, clause 8). The rule
   tests and the declared steps' tests pin it.
-- **Another host.** Clause 13 of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list) has
-  such a project leave the `github/`
-  rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the list on, so the two
-  disagree.
+- **Another host.** Clause 13 of
+  API-gate-runs-runner-lists (now clause 1 of API-gate-runs-the-carried-list) has such a project
+  leave the `github/` rules off. The template's `NUC-checks-run-by-nuc` keeps every rule of the
+  list on, so the two disagree.
 - **The command line.** API-command-line-and-check-keys decides `nuc measure`'s last line, the exits
   of `nuc branch`, and that `nuc branch` reads `nuc.toml` before the release. The contract tests,
   the branch tests, and the measure tests pin them.
@@ -104,9 +104,8 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 
 - G-1, G-9, and Q-2, through
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies): each check of a
-  release without
-  bash changes only by an ADR of this repository. Q-2 no longer has a harness to measure it; see
-  the ADR impact.
+  release without bash changes only by an ADR of this repository. Q-2 no longer has a harness to
+  measure it; see the ADR impact.
 - G-6: `nuc explain` gives the reason of each sensor too, and each message cites what binds it.
 - G-8: `nuc measure` prints the form the hand-off takes.
 - G-10: `nuc branch` exits with a code that says why it stopped.
@@ -286,33 +285,29 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   - a successor of OPS-toolchain-checks-held-for-gate, OPS-toolchain-checks-held-without-parity,
     whose clauses 6, 8, 10, and 11 name the parity job, check, required check, and stamp;
   - the void of each other clause that only names the harness, and a successor of each ADR whose
-    duty changes with it. Such are clause 8 of the floor's
-    ADR and clause 11 of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list). Clauses 1
-    and 2 of
-    DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) name the harness
-    and its rows.
-    SEC-gates-run-a-released-nuc names the second workflow in its *Applies to*. The ticket names
-    the final set.
+    duty changes with it. Such are clause 8 of the floor's ADR and clause 11 of
+    API-gate-runs-runner-lists (now API-gate-runs-the-carried-list, which voids it). Clauses 1 and
+    2 of DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) name the
+    harness and its rows. SEC-gates-run-a-released-nuc names the second workflow in its
+    *Applies to*. The ticket names the final set.
 - **The split (#227):** a successor of clause 8 of the ADR of declared checks
-  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks), with the alternatives
-  of #227.
+  (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks), with the
+  alternatives of #227.
 - **Another host (#229, point 8):** an ADR under
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies) for
   `checks/declared` and `github/check-lists`, and a successor of
-  API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), whose
-  clause 13 has such a project turn the rules off.
+  API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), whose clause 13 has such a
+  project turn the rules off.
 - **The command line:** a successor of clauses 4, 7, and 8 of API-command-line-and-check-keys. It
   decides the exit code of a lost claim of `nuc branch claim`, the default form of `nuc measure`,
   and the release decided before `nuc.toml`.
 - **The labels:** a successor of API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
-  whose clause 13 keeps the label of the
-  host loop.
+  whose clause 13 keeps the label of the host loop.
 - **Supersession, not narrowing:** the maintainer decided on 2026-12-27 that each change of a clause
   of an accepted ADR of this repository is a supersession. Ticket 01 lists the successors.
 - **`hooks/pin`:** an ADR under
   DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies), with its rule ID
-  and first
-  release.
+  and first release.
 - **`shell/mode`** and **`nuc explain`:** the ticket reads API-shell-mode-holds-adapter-scripts and
   the clauses on `nuc explain`, and says whether either needs an ADR or is a text alone.
 
