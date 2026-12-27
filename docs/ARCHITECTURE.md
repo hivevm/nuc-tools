@@ -370,7 +370,7 @@ golden path and the test pattern an agent copies from are named here.
   refuses any other merge driver on a path the rebase may merge, every path of `HEAD` and of
   `origin/main` and each one the branch changed, and a signing program the repository's own
   configuration names
-  ([SEC-branch-merges-through-own-driver](adr/SEC-branch-merges-through-own-driver.md)).
+  ([SEC-branch-merges-through-either-driver](adr/SEC-branch-merges-through-either-driver.md)).
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.

@@ -361,8 +361,8 @@ template's acceptance of its ADRs and the maintainer's confirmation of
 - ticket 09: API-ready-checks-handoff-sections;
 - ticket 10: API-ready-checks-the-lane. API-toml-rules-and-hooks names what `nuc.toml` holds and
   refuses no table, so it stays;
-- ticket 15: API-index-driver-is-nuc, and SEC-branch-merges-through-either-driver, a successor of
-  SEC-branch-merges-through-own-driver, which refuses a driver that names `nuc`;
+- ticket 15: API-index-driver-is-nuc, and a successor of the ADR that refuses a driver naming
+  `nuc`: SEC-branch-merges-through-either-driver supersedes SEC-branch-merges-through-own-driver;
 - ticket 11: none, since `nuc` changes in nothing.
 
 The human accepts this batch together. API-remap-keeps-the-script-contract, the two ADRs of

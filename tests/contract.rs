@@ -5421,7 +5421,7 @@ fn branch_drop_refuses_an_active_filter_before_it_writes() {
 /// file names no filter there. `origin/main` brings a macro that names a filter and the directory,
 /// and the file applies the macro to the path the fast-forward writes. The file is ignored, lies in
 /// an ignored nested repository, or, on Unix, in a directory an ignored symbolic link leads to.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_drop_reads_no_attributes_file_the_index_lacks() {
     let cases: &[&str] = if cfg!(unix) {
@@ -5875,7 +5875,7 @@ fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
 
 /// The switch of `nuc branch drop` reads its attributes from `origin/main` too, not from an
 /// ignored `.gitattributes`: a file only the switch writes keeps the line endings of its blob.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_drop_switches_by_the_attributes_of_origin_main() {
     let merged = support::branch::Merged::new("branch-switch-attrs", support::branch::RELEASE);
@@ -5908,7 +5908,7 @@ fn branch_drop_switches_by_the_attributes_of_origin_main() {
 /// ready` and `nuc branch drop` refuse before they write, with the key of their own: a git that
 /// says it is 2.42.0, and one that says it is 2.39.5 and lacks `check-attr --source` as that
 /// release does.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[cfg(unix)]
 #[test]
 fn branch_commands_refuse_a_git_without_attr_source() {
@@ -6219,7 +6219,7 @@ fn branch_claim_runs_no_pre_push_hook() {
 /// decided before the commit. Where `push.gpgSign` asks git to sign the push and the remote offers
 /// a certificate, the push would run the program the repository's own configuration names: that is
 /// not decided either. In both, nothing is pushed and the program does not run.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_claim_refuses_without_a_committer_or_with_a_signer() {
     for (case, reason) in [
@@ -6270,7 +6270,7 @@ fn branch_claim_refuses_without_a_committer_or_with_a_signer() {
 /// A signing program the repository's own configuration names, where nothing asks git to sign the
 /// push, runs for no step of the claim, `commit.gpgSign` set or not, and the claim goes through as
 /// the script's does.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_claim_passes_a_signer_nothing_asks_for() {
     let (checkout, remote, origin) = claim_fixture("branch-claim-idle-signer");
@@ -6671,7 +6671,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-own-driver
+/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -6709,9 +6709,45 @@ fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     assert!(merges.is_empty(), "the take-up is a rebase");
 }
 
+/// Where the configuration names the command of `nuc` as the ADR index's driver, as the template
+/// sets it once it ships no shim, `nuc branch ready` rebases the branch through its own driver
+/// with every row kept: a `nuc` on the `PATH`, which writes a canary, does not run.
+/// Verifies: SEC-branch-merges-through-either-driver API-index-driver-is-nuc
+#[cfg(unix)]
+#[test]
+fn branch_ready_merges_the_index_through_nuc_where_the_configuration_names_nuc() {
+    let diverged =
+        support::branch::Diverged::new("branch-ready-nuc-driver", support::branch::RELEASE, false);
+    let (run, canary) = ready_canary(&diverged);
+    let bin = diverged.remote.root().join("bin");
+    std::fs::create_dir_all(&bin).expect("created");
+    support::write_script(&bin.join("nuc"), &format!("#!/bin/sh\n{run} \"$@\"\n"));
+    diverged.checkout.git(&[
+        "config",
+        "merge.adr-index.driver",
+        support::branch::NUC_DRIVER,
+    ]);
+    hand_off(&diverged.checkout);
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let output = diverged
+        .checkout
+        .nuc_with(&[("PATH", &path)], &["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let index = std::fs::read_to_string(diverged.checkout.root().join("docs/adr/README.md"))
+        .expect("the index is readable");
+    for row in ["first", "second", "work"] {
+        assert!(index.contains(&format!("| [{row}]({row}.md) |")), "{index}");
+    }
+    assert!(!canary.exists(), "the nuc on the PATH ran");
+}
+
 /// A path both sides changed under another merge driver is refused before the rebase; nothing
 /// moves and the driver does not run.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_another_merge_driver() {
     let diverged =
@@ -6800,7 +6836,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the floor are each refused before the rebase.
-/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-own-driver
+/// Verifies: API-branch-commands-keep-remote-hooks SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -6889,7 +6925,7 @@ fn branch_commands_run_no_hook_the_configuration_defines() {
 
 /// A merge driver `merge.default` names for every path without a `merge` attribute, and one the
 /// attributes name for a path `origin/main` renamed, are refused before the rebase.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_a_default_driver_and_one_on_a_renamed_path() {
     for case in ["default", "renamed"] {
@@ -6938,7 +6974,7 @@ fn branch_ready_refuses_a_default_driver_and_one_on_a_renamed_path() {
 /// `origin/main` alone, never by a mix of both sides. Here `origin/main` names a driver for a path
 /// a deeper `.gitattributes` overrides, and the branch deletes that file: only a mix of both would
 /// name the driver.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_merges_by_the_attributes_of_origin_main_alone() {
     let checkout = Fixture::project(
@@ -6992,7 +7028,7 @@ fn branch_ready_merges_by_the_attributes_of_origin_main_alone() {
 /// the index has none, marked unchanged or outside the sparse checkout where it has one, or
 /// tracked under another spelling, which a file system that ignores case reads as
 /// `.gitattributes`.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_reads_no_attributes_file_the_index_lacks() {
     for case in ["ignored", "unchanged", "sparse", "spelled"] {
@@ -7077,7 +7113,7 @@ fn branch_ready_reads_no_attributes_file_the_index_lacks() {
 /// A file the branch adds in a directory `origin/main` renamed stays where the branch put it: the
 /// rebase follows no directory rename, which would write it at a path no check asks. Here the
 /// attributes of `origin/main` name a filter for the path the rename would move it to.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_follows_no_directory_rename() {
     let checkout = Fixture::project(
@@ -7128,7 +7164,7 @@ fn branch_ready_follows_no_directory_rename() {
 /// making, which no tree holds and no check asks. The attributes of `origin/main` name a filter for
 /// it, and the rebase stops on the conflict without running the filter: every filter driver is
 /// emptied for the step.
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
     let checkout = Fixture::project(
@@ -7236,7 +7272,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
 /// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
 /// it starts, rather than stopping in its middle.
 /// Verifies: API-branch-commands-keep-remote-hooks
-/// Verifies: SEC-branch-merges-through-own-driver
+/// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_without_a_committer() {
     let diverged =

@@ -89,6 +89,10 @@ impl Merged {
 /// The ADR index's driver as the template's contributing guide configures it.
 pub const TEMPLATE_DRIVER: &str = ".githooks/merge-adr-index %O %A %B %S %X %Y";
 
+/// The ADR index's driver as a tree without the shim configures it: the command of `nuc` itself
+/// (API-index-driver-is-nuc §1).
+pub const NUC_DRIVER: &str = "nuc hook merge-adr-index %O %A %B %S %X %Y";
+
 /// A checkout and its remote, as the readiness script's self-test builds them: `main` with an ADR
 /// index of one row pushed to the bare `origin`, the branch `feat/work` adding a row, and
 /// `origin`'s `main` adding another meanwhile. The index carries the attribute of the template's

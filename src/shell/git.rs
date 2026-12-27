@@ -648,7 +648,8 @@ fn blocks_lazy_fetch() -> Result<bool, String> {
 const ATTR_SOURCE: (u64, u64, u64) = (2, 43, 0);
 
 /// Why the git on the `PATH` cannot have a step of `nuc branch` read its attributes from one
-/// commit: a git before [`ATTR_SOURCE`]. None where it can (SEC-branch-merges-through-own-driver).
+/// commit: a git before [`ATTR_SOURCE`]. None where it can
+/// (SEC-branch-merges-through-either-driver).
 pub fn attr_source_lacking() -> Result<Option<String>, String> {
     let found = version()?;
     if found >= ATTR_SOURCE {
@@ -665,7 +666,7 @@ pub fn attr_source_lacking() -> Result<Option<String>, String> {
 
 /// The option that has the step of `nuc branch` read its attributes from the commit `rev` names,
 /// never from the index or the working tree; not decided for a git before [`ATTR_SOURCE`], which
-/// lacks it (SEC-branch-merges-through-own-driver).
+/// lacks it (SEC-branch-merges-through-either-driver).
 pub fn attr_source(root: &Path, rev: &str) -> Result<String, String> {
     if let Some(why) = attr_source_lacking()? {
         return Err(format!("{why} — not decided"));
@@ -1162,9 +1163,19 @@ pub fn first_filtered(
         .map(|attribute| attribute.path.to_vec()))
 }
 
-/// The command the template's contributing guide sets for the ADR-index merge driver
-/// (SEC-branch-merges-through-own-driver).
+/// The command the template's contributing guide sets for the ADR-index merge driver where the
+/// tree ships the shim (SEC-branch-merges-through-either-driver).
 pub const TEMPLATE_MERGE_DRIVER: &str = ".githooks/merge-adr-index %O %A %B %S %X %Y";
+
+/// The command a tree without the shim sets for the ADR-index merge driver, the command of `nuc`
+/// itself (API-index-driver-is-nuc §1).
+pub const NUC_MERGE_DRIVER: &str = "nuc hook merge-adr-index %O %A %B %S %X %Y";
+
+/// Whether `command` is one of the two commands of the ADR-index merge driver that `nuc branch`
+/// replaces by its own (SEC-branch-merges-through-either-driver).
+fn index_driver(command: &[u8]) -> bool {
+    command == TEMPLATE_MERGE_DRIVER.as_bytes() || command == NUC_MERGE_DRIVER.as_bytes()
+}
 
 /// The merge drivers the configuration gives a command, by name, with the command.
 fn merge_drivers(root: &Path) -> Result<std::collections::BTreeMap<Vec<u8>, Vec<u8>>, String> {
@@ -1196,7 +1207,7 @@ fn merge_commands(entries: &[Entry]) -> std::collections::BTreeMap<Vec<u8>, Vec<
 
 /// Why one of `paths`, each ended by a NUL, would run a merge driver of the configuration that is
 /// not the template's ADR-index driver, by the attributes of the working tree or of each tree-ish
-/// of `sources`; none where none would (SEC-branch-merges-through-own-driver). A path whose
+/// of `sources`; none where none would (SEC-branch-merges-through-either-driver). A path whose
 /// attributes name no driver gets the one `merge.default` names, as git gives it.
 pub fn foreign_driver(
     root: &Path,
@@ -1224,7 +1235,7 @@ pub fn foreign_driver(
             let Some(command) = drivers.get(value) else {
                 continue;
             };
-            if value == b"adr-index" && command.as_slice() == TEMPLATE_MERGE_DRIVER.as_bytes() {
+            if value == b"adr-index" && index_driver(command) {
                 continue;
             }
             return Ok(Some(format!(
@@ -1239,13 +1250,14 @@ pub fn foreign_driver(
 }
 
 /// The keys a step that merges sets so that the template's ADR-index driver runs as this `nuc`,
-/// `nuc hook merge-adr-index`, where the configuration sets the template's command for it; none
-/// where it does not (SEC-branch-merges-through-own-driver). The path is quoted for the shell git
-/// runs the driver in.
+/// `nuc hook merge-adr-index`, where the configuration sets the shim's command or the command of
+/// `nuc` for it; none where it sets neither (SEC-branch-merges-through-either-driver). The path
+/// is quoted for the shell git runs the driver in.
 pub fn own_merge_driver(root: &Path) -> Result<Vec<String>, String> {
     let drivers = merge_drivers(root)?;
-    if drivers.get(b"adr-index".as_slice()).map(Vec::as_slice)
-        != Some(TEMPLATE_MERGE_DRIVER.as_bytes())
+    if !drivers
+        .get(b"adr-index".as_slice())
+        .is_some_and(|command| index_driver(command))
     {
         return Ok(Vec::new());
     }

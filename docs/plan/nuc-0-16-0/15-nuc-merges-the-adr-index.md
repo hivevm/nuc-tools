@@ -27,18 +27,31 @@ The same ticket adds the test the answer on #240 promised: on a tree without `.s
 
 ## Acceptance criteria
 
-- [ ] Given two branches that each add a row to the index, when git merges them with `nuc` as the
+- [x] Given two branches that each add a row to the index, when git merges them with `nuc` as the
       driver, then the driver exits 0 and the merged index holds both rows in the order of the
       record, as the shim's merge does.
-- [ ] Given a merge of the index that the driver cannot decide, when it runs, then it exits non-zero
+- [x] Given a merge of the index that the driver cannot decide, when it runs, then it exits non-zero
       and git reports the conflict.
-- [ ] Given a tree without `.sh` files, when `nuc check` runs, then `shell/mode` reports nothing.
+- [x] Given a tree without `.sh` files, when `nuc check` runs, then `shell/mode` reports nothing.
 - [ ] Given a tree without `.githooks/merge-adr-index`, when `nuc check` runs, then `hooks/pin`
       holds the four shims and no `merge-adr-index`, and `devcontainer/git-settings` asks for the
       command of `nuc` as the merge driver.
-- [ ] Given a tree that ships the shim, when `nuc check` runs, then both rules decide as today.
-- [ ] Given a configuration that names the command of `nuc`, when `nuc branch ready` merges, then
+- [x] Given a tree that ships the shim, when `nuc check` runs, then both rules decide as today.
+- [x] Given a configuration that names the command of `nuc`, when `nuc branch ready` merges, then
       it runs its own driver and no `nuc` on the PATH.
+
+## Where it stands
+
+Worked on 2026-12-27 up to `devcontainer/git-settings`. `nuc branch` takes either driver, and
+SEC-branch-merges-through-either-driver is accepted with its first test. `hooks/pin` pins
+`merge-adr-index` only where the file exists. The merge with `nuc` as the driver, the undecidable
+merge, and `shell/mode` on a tree without `.sh` files have their tests.
+
+Open: `devcontainer/git-settings`. Clause 3 of API-index-driver-is-nuc asks for the command of
+`nuc` wherever `.githooks/merge-adr-index` is absent, and clause 4 says no copied case moves. The
+trees of `tests/tables/check-devcontainer.txt` have no `.githooks/`, so clause 3 as worded moves 18
+of their passing cases. The human decides which clause gives way; API-index-driver-is-nuc stays
+proposed until then, so that its text can still change.
 
 ## Read first
 
