@@ -1178,7 +1178,11 @@ fn a_nul_byte_past_the_first_buffer_skips_the_file() {
         .arg(d.root().join("late.txt"))
         .output()
     {
-        assert_eq!(grep.status.code(), Some(0), "the script's grep reads the file as text");
+        assert_eq!(
+            grep.status.code(),
+            Some(0),
+            "the script's grep reads the file as text"
+        );
     }
     d.write("README.md", &format!("{}\n", id("one")));
     let map = maps.map("map-late", &[&format!("{} {}", id("one"), id("four"))]);
