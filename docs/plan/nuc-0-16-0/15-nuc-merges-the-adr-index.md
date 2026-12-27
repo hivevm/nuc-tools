@@ -28,8 +28,8 @@ The same ticket adds the test the answer on #240 promised: on a tree without `.s
 ## Acceptance criteria
 
 - [ ] Given two branches that each add a row to the index, when git merges them with `nuc` as the
-      driver, then the merged index holds both rows in the order of the record, as the shim's
-      merge does.
+      driver, then the driver exits 0 and the merged index holds both rows in the order of the
+      record, as the shim's merge does.
 - [ ] Given a merge of the index that the driver cannot decide, when it runs, then it exits non-zero
       and git reports the conflict.
 - [ ] Given a tree without `.sh` files, when `nuc check` runs, then `shell/mode` reports nothing.

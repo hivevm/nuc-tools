@@ -4,8 +4,9 @@
 
 The port the template asks of `nuc` for v0.18.0 (#240, the maintainer's answers of 2026-12-27):
 a command of `nuc` that does what `.agents/skills/normalize/remap.sh` does, so that v0.18.0 can
-delete the script and its self-test. It keeps the map format and the output of `remap.sh --check`:
-moves on stdout, refusals and references left on stderr, exit 1 on a move. The normalize and
+delete the script, its self-test, and `.agents/lib/pin.sh`, which only the script sources. It
+keeps the map format and the output of `remap.sh --check`: moves on stdout, refusals and
+references left on stderr, exit 1 on a move. The normalize and
 propose-adr skills then change only in their command. 0.16.0 waits for it: the maintainer decided
 on 2026-12-27 that it is no longer optional.
 
@@ -25,12 +26,24 @@ on.
       those the self-test asserts.
 - [ ] Given a map with a successor that is itself mapped, when the command runs with `--check`,
       then it refuses the map as the script does.
-- [ ] Given a file under `docs/adr/`, a pinned file, or a file with a NUL byte, when the command
-      applies a map, then it leaves the file as it was.
+- [ ] Given an ADR identifier or a clause under `docs/adr/`, a pinned file, a file with a NUL
+      byte, a symbolic link, or the map file itself, when the command applies a map, then it leaves
+      each as it was. A criterion cited under `docs/adr/` moves, as the script moves it.
+- [ ] Given an empty map, or a directory outside a git working tree, when the command runs, then it
+      refuses with exit 1 and a line that opens with `remap: `.
+- [ ] Given an invalid map, when the command runs, then it prints one `remap: ` line per bad line,
+      as the script does.
+- [ ] Given a map path relative to the working directory and a run below the top of the
+      repository, when the command runs, then it reads the map from the working directory.
+- [ ] Given a `nuc.toml` that does not read, when the command runs, then it remaps as on any other
+      tree: it reads no `nuc.toml`.
+- [ ] Given a map that drops an identifier and names its successor, when the command runs with
+      `--check`, then it prints `file:line: OLD -> (dropped, its successor is named)` as the script
+      does.
 
 ## Read first
 
-- Touches: `src/cli.rs`, a module of its own under `src/`, `tests/contract.rs`
+- Touches: `src/shell/mod.rs`, a module of its own under `src/`, `tests/contract.rs`
 - `.agents/skills/normalize/remap.sh` and `test-remap.sh` at template v0.17.0; section 5 of the
   propose-adr skill
 - `NUC-template-bash-moves-into-nuc`, as the template accepts it,
@@ -49,4 +62,6 @@ with the human: it starts only once the template's maintainer accepts
 builds against the accepted text; the user decided so on 2026-12-27. The ADR of this repository is
 the human's to accept, as usual, and the session stops after the proposal until the human says
 "<ID> ist angenommen". After it: worked on feat/nuc-0-16-0, the stop two red runs of the gate on one
-cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0.
+cause. The release of 0.16.0 waits for this ticket; it does not move to 0.17.0. The release notes
+name the one difference from the script that API-remap-keeps-the-script-contract names for the
+template's take-up: a panic exits 101.

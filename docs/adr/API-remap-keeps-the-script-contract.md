@@ -10,8 +10,8 @@
 The template ships `.agents/skills/normalize/remap.sh`. It applies a map of ADR identifiers,
 clauses, and criteria to every reference in the tree. The normalize skill runs it for a
 normalization and a take-up. The propose-adr skill runs it at the acceptance of a superseding ADR.
-It is bash, with a self-test of its own and two files of `.agents/lib/` it sources. A project on
-macOS or Windows without a current bash cannot run it.
+It is bash, with a self-test of its own, and sources `.agents/lib/bash.sh` and
+`.agents/lib/pin.sh`. A project on macOS or Windows without a current bash cannot run it.
 
 The template's ADR `NUC-template-bash-moves-into-nuc`, at its main since 2026-12-27, decides the
 template's side of every such port:
@@ -59,8 +59,12 @@ We will add the command `nuc remap [--check] <map file>`, which does what
    - blank lines and lines starting with `#` are ignored;
    - an identifier is `<CAT>-<slug>`, a clause `<CAT>-<slug>§n`, a criterion `G-n` or `Q-n`;
    - `NEW` is one identifier for a move, `-` for one with no successor, and several for a split;
-   - a map whose successor is itself mapped is refused, and so is an invalid line.
+   - a map whose successor is itself mapped is refused, and so are an invalid line and a map
+     without a line to apply;
+   - the map's path is read from the working directory, before the command moves to the top of
+     the repository.
 4. **What it rewrites.** The command reads the repository of the working directory, from its top.
+   Outside a git working tree it refuses. It reads no `nuc.toml`, as the script reads none.
    - The files are the ones git tracks and the new ones it does not ignore, as `git ls-files`
      lists them.
    - An identifier moves wherever it stands as a word, before a clause, and in the name of its
@@ -68,21 +72,27 @@ We will add the command `nuc remap [--check] <map file>`, which does what
      criterion moves only in Markdown and on a marker line.
    - On a marker line that already names a successor, the old identifier is dropped.
    - A file is written only when the map changes its text, and then keeps every other byte.
-   - It never writes a file under `docs/adr/`, nor a criterion in `docs/SPECIFICATION.md`.
-   - It skips the map file itself, a file with a NUL byte, and a file the hooks' blob list pins.
+   - It rewrites no ADR identifier or clause in a file under `docs/adr/`, and no criterion in
+     `docs/SPECIFICATION.md`. A criterion in a file under `docs/adr/` moves.
+   - It skips the map file itself, a symbolic link, and a path that is no regular file. It also
+     skips a file with a NUL byte and a file the hooks' blob list pins.
 5. **The output.** It prints what the script prints, on the same stream:
    - without `--check`, each file it changed, one path per line on stdout;
-   - with `--check`, each reference the map would move as `file:line: OLD -> NEW` on stdout;
+   - with `--check`, each reference the map would move as `file:line: OLD -> NEW` on stdout, and
+     an old identifier it would drop beside its successor as
+     `file:line: OLD -> (dropped, its successor is named)`;
    - each reference left, after the line `remap: references left to rewrite by hand:` on stderr;
-   - each refusal as one line starting `remap: ` on stderr, and nothing on stdout.
+   - each refusal as one or more lines starting `remap: ` on stderr, an invalid map one per bad
+     line, and nothing on stdout.
 6. **The exit codes.** As the script's, an exception that clause 7 of
    [API-command-line-remap-and-lanes](API-command-line-remap-and-lanes.md) names beside those of
    `nuc hook` and `nuc branch`:
-   - 0 when every reference moved, or, with `--check`, when none would move;
+   - 0 when every reference moved, or, with `--check`, when none would move and none is left;
    - 2 when references are left for the hand and none would move;
    - 1 on a refusal, and with `--check` when a reference would move, also beside references left.
 
-   A panic exits 101, as for every command.
+   A panic exits 101, as for every command. The script has no such exit, and the take-up names it
+   as the one difference, as clause 2 of `NUC-template-bash-moves-into-nuc` asks.
 7. **On instruction.** `nuc remap` changes the repository. It is no check, no sensor, and no entry
    of the list `nuc gate` runs. It runs on the instruction of a human or a skill, as the script did
    (NUC-checks-run-by-nuc §5).
@@ -133,11 +143,11 @@ None.
 
 - Positive: a project without bash can remap its record. A fix of the map logic reaches a project
   with a release of `nuc`, not with a take-up. Template release v0.18.0 can delete `remap.sh`, its
-  self-test, and the two files of `.agents/lib/` only it sources.
+  self-test, and `.agents/lib/pin.sh`, which only it sources.
 - Negative: `nuc` holds a fourth table of exit codes, beside those of `nuc hook`, `nuc branch`, and
   the rest, and the skills keep reading exit 1 under `--check` as two causes.
 - Neutral: the contract of the command line names `nuc remap` among the exceptions of its clause 7
-  only from API-command-line-remap-and-lanes on. Until that ADR holds, the two read apart.
+  from API-command-line-remap-and-lanes on. The two take effect in one step.
 - Neutral: the handwork after a remap stays in the skills.
 
 ## Enforcement
@@ -145,6 +155,9 @@ None.
 - A contract test runs each case of `test-remap.sh` of template release v0.17.0 against
   `nuc remap` on its fixture repository and map. It asserts the files the case asserts, what the
   case asserts of stdout and stderr, and the exit code, and cites this ADR.
-- A contract test asserts that `nuc remap` changes no file under `docs/adr/` and no criterion in
-  `docs/SPECIFICATION.md`. It also asserts that a pinned file and a file with a NUL byte stay.
+- A contract test asserts that `nuc remap` changes no identifier or clause under `docs/adr/`. It
+  changes no criterion in `docs/SPECIFICATION.md`, and moves a criterion cited in an ADR. It asserts
+  that a pinned file, a symbolic link, and a file with a NUL byte stay.
+- A contract test asserts that an empty map and a directory outside a git working tree are refused
+  with exit 1. It asserts that a tree whose `nuc.toml` is unreadable is remapped as any other.
 - A contract test asserts that `nuc gate` does not run `nuc remap`, by the list it prints.

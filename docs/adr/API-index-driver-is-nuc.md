@@ -59,7 +59,7 @@ both rules ask for the shim only where a tree carries it.
 - which driver `nuc branch` passes to its own merges, which
   [SEC-branch-merges-through-either-driver](SEC-branch-merges-through-either-driver.md) decides;
 - whether `hooks/pin` checks the blobs against the release they name, which
-  [API-hooks-pin-matches-its-release](API-hooks-pin-matches-its-release.md) decides;
+  API-hooks-pin-matches-its-release is to decide for 0.17.0;
 - where a clone outside the Dev Container sets the configuration, which the template's
   `CONTRIBUTING.md` says.
 
@@ -104,4 +104,4 @@ The tests of the two rules cite this ADR:
   `devcontainer/git-settings`, and one that names the shim's command fails as
   `absent @ merge.adr-index.driver`;
 - a merge test runs git with the configuration naming `nuc hook merge-adr-index %O %A %B %S %X %Y`,
-  and the merged index holds the rows of both sides.
+  exits 0, and the merged index holds the rows of both sides.

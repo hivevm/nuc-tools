@@ -4,14 +4,14 @@
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables and the table `[lanes]` among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, the exit codes, `nuc remap`'s among them, the names `nuc explain` takes and what it prints for a sensor, and how `nuc gate` orders and shows a declared check by its keys, the subcommands `ready`, `drop`, and `claim` of `nuc branch`, their source in the shell and in the core, and the git calls through which they fetch, rebase, switch, merge, create, delete, or push a branch
-- **Supersedes:** [API-command-line-remap-and-lanes](API-command-line-remap-and-lanes.md), [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md)
+- **Supersedes:** [API-command-line-remap-and-lanes](API-command-line-remap-and-lanes.md), [API-branch-commands-check-the-handoff](API-branch-commands-check-the-handoff.md)
 
 ## Context
 
 This ADR carries the decision of API-command-line-remap-and-lanes over word for word, with four
 changes, found by the template while it replaced `claim.sh` by `nuc branch claim`
 (nuc-tools#236, points 7 to 9, and hivevm/nuc#184). It also carries the decision of
-API-branch-commands-keep-remote-hooks over word for word, as clause 11, with the one change the
+API-branch-commands-check-the-handoff over word for word, as clause 11, with the one change the
 last item names:
 
 - **The lost claim.** `nuc branch claim` exits 2 both where another session was first and on a
@@ -21,8 +21,8 @@ last item names:
   skill now tells the two apart by the line `nuc` prints, which ties it to the wording. The
   template asked for a code of its own for a refusal, with 2 left to the lost race. The maintainer
   decided on 2026-12-26 the other way round: the lost race exits 3, and every refusal keeps exit 2,
-  as every other command's refusals do. The template's dispatcher reads 3 from its release v0.18.0,
-  the first that uses `nuc` 0.16.0. Clauses 7 and 8 change.
+  as every other command's refusals do. The template's dispatcher reads 3 from its first release
+  whose `minimum` names the first `nuc` that carries this ADR. Clauses 7 and 8 change.
 - **The release first.** A subcommand of `nuc branch` reads `nuc.toml` before it refuses the tree's
   release. A tree below the floor with a `nuc.toml` this `nuc` cannot read is then refused by
   `config/toml`, not by the floor, which names the way up. The maintainer decided on 2026-12-26 that
@@ -34,12 +34,13 @@ last item names:
 - **`nuc explain` of a sensor.** `nuc explain plain-rules` answers that no such rule is known, and
   nothing in `nuc` says what a sensor reads or reports. This contract has `nuc explain` take a rule
   ID only. Clause 10 is added, and the line of the out of scope that named it changes.
-- **The branch commands.** API-branch-commands-keep-remote-hooks says in its *Output and exit*:
-  "The exit codes are those of the bash". A lost claim exits 3 now, where `claim.sh` exited 2. The
-  maintainer decided on 2026-12-27 that this ADR supersedes that one too, since a change of a clause
-  of an ADR in force of this repository is a supersession
-  (NUC-decisions-are-proposed-then-accepted §6). Clause 11 carries it, with the exit of a lost
-  claim excepted.
+- **The branch commands.** API-branch-commands-check-the-handoff says in its *Output and exit*:
+  "The exit codes are those of the bash", with the two refusals of the hand-off excepted. A lost
+  claim exits 3 now, where `claim.sh` exited 2. The maintainer decided on 2026-12-27 that this ADR
+  supersedes that one too, since a change of a clause of an ADR in force of this repository is a
+  supersession (NUC-decisions-are-proposed-then-accepted §6). Clause 11 carries it, with the exit
+  of a lost claim excepted as well. API-branch-commands-check-the-handoff itself superseded
+  API-branch-commands-keep-remote-hooks for the two refusals of the hand-off in `nuc` 0.16.0.
 
 Clause 10 of API-command-line-remap-and-lanes, the table `[lanes]`, stands here as clause 12, since
 clauses 10 and 11 hold `nuc explain` and the branch commands. Clause 1 cites it so.
@@ -67,7 +68,10 @@ additions that the ports and the hand-off of template release v0.18.0 ask of `nu
   `NUC-changes-take-three-lanes` ask `nuc branch ready` to refuse a hand-off without its five
   sections, without its lane, or with a lane below its paths. Clause 8 had `ready` refuse as its
   script does, and the script checks neither. Clause 8 now names these refusals, which
-  API-ready-checks-handoff-sections and API-ready-checks-the-lane decide.
+  API-ready-checks-handoff-sections and API-ready-checks-the-lane decide. They exit 2 and end in
+  the keys `[branch/ready:sections]` and `[branch/ready:lane]`, as the maintainer decided on
+  2026-12-27. The list of keys holds the two, and `nuc explain branch/ready` names them.
+  API-branch-commands-check-the-handoff names them as the place where `ready` leaves the bash.
 
 Where the old text cited an ADR since superseded as deciding, the clause cites its successor in
 force, and decides the same: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list,
@@ -177,7 +181,8 @@ report in prose, which a session reads and the template's check run shows by its
 standard output, kept for findings and measures, has no room for it.
 
 
-The context of API-branch-commands-keep-remote-hooks, as it stood:
+The context of API-branch-commands-keep-remote-hooks, as API-branch-commands-check-the-handoff
+carries it:
 
 The template ships three scripts that change the repository rather than read it:
 
@@ -255,7 +260,8 @@ exit codes, as the clauses below decide.
    - The tables are the declared checks in the order of the file. `nuc gate` lists and starts them
      in that order, a check with `alone = true` as clause 9 decides.
    - Every command reads the tables and refuses as above, not `nuc gate` alone. So a malformed
-     check never waits for the one command that runs it (Q-1).
+     check never waits for the one command that runs it (Q-1). `nuc remap` reads no `nuc.toml`, as
+     its script reads none (API-remap-keeps-the-script-contract).
    - A `label` must differ from the label of every line of the runner's list. Where one does not,
      `nuc gate` exits 2 before any check runs. `--only` selects a check by its label, and no label
      names two checks.
@@ -295,7 +301,8 @@ exit codes, as the clauses below decide.
      renamed, dropped, or given to another cause. A release that would do so supersedes this ADR.
 7. **Exit codes:** every command exits 0 without a finding, 1 with findings, and 2 when it cannot
    decide.
-   - Every cause that keeps `nuc` from deciding exits 2, one code for all of them.
+   - Every cause that keeps `nuc` from deciding exits 2, one code for all of them, but where an
+     exception below names another code.
    - A panic exits 101, non-zero as well.
    - `nuc hook` exits 3 and 4 where
      [API-shims-cite-one-adr](API-shims-cite-one-adr.md) says. Its `--record` exits 0 or 2.
@@ -319,11 +326,12 @@ exit codes, as the clauses below decide.
    - It exits 1 where the subcommand refuses as its script does, or a step stops. Such an exit
      carries no finding and no key. The first line `nuc` writes on the standard error, after any
      lines of git's, opens with the script's label.
-   - `nuc branch ready` exits 1 the same way where the hand-off lacks one of its sections, as
-     [API-ready-checks-handoff-sections](API-ready-checks-handoff-sections.md) decides. It exits 1
-     so where the hand-off lacks its lane or names a lane below its paths, as
-     [API-ready-checks-the-lane](API-ready-checks-the-lane.md) decides. These refusals are no
-     script's, and they open with the script's label `ready:` all the same.
+   - `nuc branch ready` refuses a hand-off that lacks one of its sections, as
+     [API-ready-checks-handoff-sections](API-ready-checks-handoff-sections.md) decides, with the key
+     `[branch/ready:sections]`. It refuses one that lacks its lane or names a lane below its paths,
+     as [API-ready-checks-the-lane](API-ready-checks-the-lane.md) decides, with the key
+     `[branch/ready:lane]`. These refusals are no script's. They are refusals of `nuc`'s own during
+     the run and exit 2, as a bullet below decides.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, and only there.
      That exit carries no key. The last line on the standard error, the one `nuc` writes, opens
      with the label `claim:` and says that another session was first. Git's lines of a step may
@@ -372,7 +380,8 @@ exit codes, as the clauses below decide.
 10. **`nuc explain`:** it takes one name and writes, on the standard output, the reason of what the
     name names.
     - The name is a rule ID of `nuc check` or `nuc upgrade`, the fixups check, or the name of a
-      sensor `nuc sense` ports, as `nuc sense` takes it, such as `plain-rules`.
+      sensor `nuc sense` ports, as `nuc sense` takes it, such as `plain-rules`. It is also
+      `branch/ready`, whose text names the two reasons of the refusals of the hand-off.
     - For a sensor, the text says what the sensor reads and what it reports. It also says what its
       `--require` fails on, where the sensor takes the option.
     - It exits 0 where it knows the name. It exits 2 on a name it does not know, a key among them.
@@ -389,11 +398,16 @@ exit codes, as the clauses below decide.
       `--root`.
     - **Effect:** a run leaves the refs, `HEAD`, the index, and the working tree as the bash leaves
       them on the same repository. It leaves the remote's refs as the bash leaves them too. A step
-      that stops, such as a rebase on a conflict, stops in the state the bash stops in.
+      that stops, such as a rebase on a conflict, stops in the state the bash stops in. The
+      exception is `ready` on a hand-off it refuses for its sections or its lane. It stops before
+      the rebase and leaves the branch as it was, where the bash would rebase it.
     - **Output and exit:** the standard output carries what the bash prints there, byte for byte.
       The exit codes are those of the bash: 0 done, 1 refused or stopped, 2 an argument or a state
-      not decided. A lost claim is the exception: it exits 3, as clause 8 decides. A refusal of
-      `nuc`'s own ends in a key `[branch/<name>:<reason>]`.
+      not decided. A lost claim is an exception: it exits 3, as clause 8 decides. A refusal of
+      `nuc`'s own ends in a key `[branch/<name>:<reason>]`. The two refusals of the hand-off in
+      `ready` are the other exception. Each exits 2 with an empty standard output, where the bash
+      would print its lines and exit 0. Each ends in `[branch/ready:sections]` or
+      `[branch/ready:lane]`, as clause 8 decides.
     - **Hooks:** every git call runs with `core.hooksPath` at the null device, as every call of
       `nuc` does. A hook of the repository `nuc` runs in does not run, though the bash's git runs
       it. The hooks and the configuration of the repository a push reaches are the remote's. That
@@ -455,9 +469,10 @@ None.
   of tables to read where two arrays say it.
 - **A file of its own for the lanes** — no change of this contract, but a second file of `nuc`'s
   to find and to pin, where the template names `nuc.toml`.
-- **The refusals of the hand-off with exit 2 and a key `[branch/ready:<reason>]`** — a key a
-  caller could branch on, but exit 2 says that `nuc` cannot decide. A hand-off without a section
-  is decided: it is refused, as a hand-off without its Measures line is refused with exit 1.
+- **The refusals of the hand-off with exit 1 and no key, as the refusal of a missing Measures
+  line** — what the script's own check of the hand-off does. These refusals are no script's, and
+  every other refusal of `nuc`'s own exits 2 and ends in a key a caller can branch on. The
+  maintainer chose exit 2 and the keys on 2026-12-27.
 
 - **`nuc branch claim` exits 2 outside a git working tree** — what was decided until 2026-12-22,
   as a known divergence from `claim.sh`. The claim contract reads exit 2 as a lost race,
@@ -568,11 +583,12 @@ None.
   widen the contract, and the hooks and CI only ask whether to stop.
 - **JSON as the only output** — the line form is what a terminal, an editor's `file:line` jump,
   and the bash checks' own users read; JSON and SARIF stand beside it under `--format`.
-- **Narrow API-branch-commands-keep-remote-hooks for the lost claim** — no restatement of it. But
+- **Narrow API-branch-commands-check-the-handoff for the lost claim** — no restatement of it. But
   NUC-decisions-are-proposed-then-accepted §6 has a project change an ADR in force only by
   superseding it, and the maintainer chose so on 2026-12-27.
 
-The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them:
+The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them and as
+API-branch-commands-check-the-handoff carries them:
 
 - **Run the repository's hooks, as the bash does** — the effect would match the bash's in every
   case. But Q-7 would need an exception for every command that writes, and a hook could then run
@@ -637,8 +653,9 @@ The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them:
   other command. A caller that reads 2 as "cannot decide" misreads a remap that left references.
 - Negative: a `nuc.toml` with `[lanes]` is unreadable to every `nuc` older than the release that
   reads it, as a table of a declared check was. Its `minimum` names that release.
-- Negative: exit 1 of `nuc branch ready` now also means a refusal of the hand-off's form that no
-  script makes, so a caller of the script that reads 1 reads a refusal it would not have seen.
+- Negative: `nuc branch ready` now also exits 2 on a refusal of the hand-off's form that no script
+  makes. A caller of the script that reads 2 as an argument or a state not decided reads a refusal
+  of the form, which its key `[branch/ready:sections]` or `[branch/ready:lane]` names.
 
 - Positive: every run that could not decide fails closed with a cause (Q-1, G-5). An older `nuc`
   meeting a newer template says it is too old. The parity harness and editors read one stable line
@@ -659,8 +676,9 @@ The alternatives of API-branch-commands-keep-remote-hooks, as it weighed them:
 - Positive: the code alone tells a lost claim, 3, from a run that cannot decide, 2. A dispatcher
   that reads the code needs no wording.
 - Negative: a dispatcher that reads exit 2 as a lost race, as the template's did with `claim.sh`,
-  reads every lost race of `nuc` 0.16.0 as a refusal. The release notes of 0.16.0 name the new code,
-  and the template's dispatcher reads 3 from its release v0.18.0. `nuc hook` and `nuc branch claim`
+  reads every lost race of the `nuc` that carries this ADR as a refusal. The release notes of that
+  `nuc` name the new code, and the template's dispatcher reads 3 from its first release whose
+  `minimum` names it. `nuc hook` and `nuc branch claim`
   now share the code 3, each for its own meaning.
 - Negative: a hand-off that pasted the sum of `nuc measure` gets the split by default. A caller that
   read the sum as the last line of the default gets the split there.
@@ -756,14 +774,17 @@ check each clause.
   - a usage error, and a directory outside a git working tree for `nuc branch ready`, exit 2, and
     their first line opens with `nuc:` and carries no `branch/` key;
   - `nuc branch claim` outside a git working tree exits 1, and its first line opens with `claim:`;
-  - `nuc branch ready` on a hand-off without a section or without its lane exits 1. Its standard
-    output is empty, it carries no key, and its first line opens with `ready:`.
+  - `nuc branch ready` on a hand-off without a section or without its lane exits 2. Its standard
+    output is empty, its first line opens with `nuc:`, and it ends in `[branch/ready:sections]` or
+    `[branch/ready:lane]`.
 - It holds every key `nuc` can print but those of `nuc branch` to the list kept beside it, one
-  `<rule ID>:<reason>` per line, as it holds the rule IDs. It fails on a key the code names that
-  the list lacks. It fails on a key of the list the code no longer names, and on a reason that is
-  not one word of lower-case letters.
+  `<rule ID>:<reason>` per line, as it holds the rule IDs. Of the keys of `nuc branch`, the list
+  holds the two of the hand-off, `branch/ready:sections` and `branch/ready:lane`, and no other.
+  It fails on a key the code names that the list lacks. It fails on a key of the list the code no
+  longer names, and on a reason that is not one word of lower-case letters.
 - It checks `nuc explain`: each sensor `nuc sense` ports has a text, `nuc explain <sensor>` exits 0,
-  and a name it does not know, a key among them, exits 2.
+  and a name it does not know, a key among them, exits 2. `nuc explain branch/ready` exits 0, and
+  its text names both reasons of the refusals of the hand-off, `sections` and `lane`.
 - `tests/hooks.rs` checks that `nuc hook` exits 3 or 4 only where a shim runs a check. It checks
   that a refusal of `nuc hook` names the ref it guards as its location and ends in its key.
 - The contract tests of `nuc branch` assert the standard output and the exit code that clause 11
