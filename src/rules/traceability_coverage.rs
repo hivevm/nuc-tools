@@ -476,6 +476,13 @@ mod tests {
         let superseded = format!("⚪ superseded by [{CHECKS_ADR}]({CHECKS_ADR}.md)");
         assert!(tree(Some(&superseded), "b2").is_empty());
         assert!(tree(None, "b2").is_empty());
+        // The old ADR still in force beside it no longer keeps the ADR on the checks from counting:
+        // only the old one, which no test cites, is uncited.
+        let found = tree(Some("🟢 accepted"), "b2");
+        assert!(
+            found.len() == 1 && found[0].starts_with(&format!("docs/adr/{old}.md:")),
+            "{found:?}"
+        );
         assert_eq!(tree(None, "b0"), std::slice::from_ref(&uncited));
     }
 }

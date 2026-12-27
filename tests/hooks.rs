@@ -457,9 +457,9 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
 
 /// On a project of template release v0.17.0, whose record has the ADR on the checks, the refusal
 /// of a red documentation check cites its clause 3 (#229, points 3 and 7).
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-adr-in-force API-shims-cite-one-adr
 #[test]
-fn a_refusal_of_pre_commit_on_a_tree_of_v0_16_0_cites_the_successor() {
+fn a_refusal_of_pre_commit_on_a_tree_of_v0_17_0_cites_the_successor() {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
     let fixture = shimmed_only("hooks-docs-v0-16-0", "pre-commit");
     fixture.git(&["switch", "-q", "-c", "feature"]);
@@ -1564,7 +1564,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
 /// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
 /// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
 /// a conflict, where the other shims exit 1.
-/// Verifies: API-shims-cite-adr-in-force, G-5
+/// Verifies: API-shims-cite-adr-in-force API-shims-cite-one-adr, G-5
 #[cfg(unix)]
 #[test]
 fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
@@ -1606,10 +1606,10 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
 
 /// Each of the four refusals of a red check cites §3 of the ADR on the checks, whether the tree has
 /// its file or not: every tree `nuc` decides has that ADR in force (API-releases-from-v0-16-0).
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-adr-in-force API-shims-cite-one-adr
 #[cfg(unix)]
 #[test]
-fn the_red_refusals_cite_the_adr_on_the_checks_the_tree_has() {
+fn the_red_refusals_cite_the_adr_on_the_checks_on_every_tree() {
     let red: Vec<(usize, ShimCase)> = shim_cases()
         .into_iter()
         .enumerate()
@@ -1662,7 +1662,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-shims-cite-adr-in-force
+/// Verifies: API-shims-cite-adr-in-force API-shims-cite-one-adr
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");

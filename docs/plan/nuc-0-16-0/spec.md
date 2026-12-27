@@ -199,7 +199,7 @@ until it has taken up v0.16.0. The release notes of 0.16.0 name the floor, the n
 - **`nuc explain`** covers each sensor `nuc sense` ports: what it reads and what it reports.
 - **The gate entries** `github: check-github.sh` and `github: sensor-action-refs.sh` take labels
   that name no script.
-- **`shell/mode`** cites, for a project's own scripts, a clause that binds them.
+- **`shell/mode`** cites, for a project's own scripts, a clause that binds them, in ticket 03.
 - **`hooks/pin`** fails a pin whose `release` line does not match its blobs, and one whose rule
   lines do not match that release.
 - **The review nits of 0.15.0** land as tests:

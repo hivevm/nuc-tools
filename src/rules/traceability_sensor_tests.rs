@@ -181,6 +181,7 @@ mod tests {
 
     /// The ADR on the checks is asked on every tree: a self-test that cites another ADR, the one
     /// the ADR on the checks superseded among them, is uncited (API-releases-from-v0-16-0).
+    /// Verifies: API-sensor-tests-cite-one-adr
     #[test]
     fn the_adr_on_the_checks_is_asked_on_every_tree() {
         let old = cat_id("NUC", "checks-are-bash");

@@ -2419,13 +2419,14 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
     fixture.write("scripts/lib/b.sh", "# sourced\n");
     fixture.git(&["add", "-A"]);
     fixture.git(&["update-index", "--chmod=-x", "--", "scripts/a.sh"]);
-    // The finding cites §6 of the ADR on the checks, whether the record has its file or not.
+    // A project's own script is cited by the ADR of nuc-tools that holds it, since no clause of
+    // the template's binds it, whether the record has the file of the ADR on the checks or not
+    // (API-releases-from-v0-16-0 §11).
     let new = cat_id("NUC", "checks-run-by-nuc");
-    let want = format!(
-        "scripts/a.sh: shell/mode: is tracked with mode 100644, not 100755 ({new} §6), so a \
-         direct call is refused — a script is run, and git keeps its executable bit: git \
-         update-index --chmod=+x -- scripts/a.sh [shell/mode:exec]\n"
-    );
+    let want = "scripts/a.sh: shell/mode: is tracked with mode 100644, not 100755 \
+                (API-shell-mode-holds-adapter-scripts §2 of nuc-tools), so a direct call is refused \
+                — a script is run, and git keeps its executable bit: git update-index --chmod=+x \
+                -- scripts/a.sh [shell/mode:exec]\n";
     let output = fixture.nuc(&["check"]);
     assert_eq!(stdout(&output), want, "{}", stderr(&output));
     fixture.write(&format!("docs/adr/{new}.md"), &format!("# {new}: x\n"));
@@ -3274,8 +3275,9 @@ fn and_joins_the_identifiers_of_a_marker() {
 
 /// The self-test of a sensor cites the ADR that decides the checks on every tree of v0.16.0 on,
 /// whether the ADR it superseded is still a file or not; a self-test that cites only the
-/// superseded one, or neither, fails. The rules on citations agree.
-/// Verifies: API-sensor-tests-cite-successor
+/// superseded one, or neither, fails. A record where the old ADR is still in force beside the
+/// successor's file asks the successor too. The rules on citations agree.
+/// Verifies: API-sensor-tests-cite-successor API-sensor-tests-cite-one-adr
 #[test]
 fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\", \
@@ -3289,6 +3291,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
     let superseded = adr(&old, &format!("⚪ superseded by [{new}]({new}.md)"));
     let accepted_new = adr(&new, "🟢 accepted");
     let accepted_other = adr(&other, "🟢 accepted");
+    let accepted_old = adr(&old, "🟢 accepted");
     let uncited = |id: &str| {
         vec![format!(
             "scripts/test-sensor-x.sh: traceability/sensor-tests: does not cite {id} — the \
@@ -3305,6 +3308,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
         (new.clone(), &accepted_new),
         (other.clone(), &accepted_other),
     ];
+    let old_in_force = vec![(old.clone(), &accepted_old), (new.clone(), &accepted_new)];
     // The release, the record, the ADR the self-test cites, and the lines `nuc check` gives.
     type Case<'a> = (&'a str, Vec<(String, &'a String)>, String, Vec<String>);
     let cases: Vec<Case> = vec![
@@ -3312,6 +3316,8 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
         ("v0.17.0", without_old.clone(), new.clone(), vec![]),
         ("v0.16.0", with_old.clone(), other.clone(), uncited(&new)),
         ("v0.17.0", without_old.clone(), other.clone(), uncited(&new)),
+        ("v0.16.0", old_in_force.clone(), new.clone(), vec![]),
+        ("v0.16.0", old_in_force, old.clone(), uncited(&new)),
         ("v0.16.0", with_old, old.clone(), {
             let mut lines = vec![
                 format!(
@@ -3350,7 +3356,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
 /// The record's ADR on the checks is read only where the tree has a sensor, and through the
 /// guard: linked outside the repository, it refuses nothing on a tree without a sensor and is not
 /// decided on one with a sensor; a directory in its place is no file, as `-f` finds it.
-/// Verifies: API-sensor-tests-cite-successor
+/// Verifies: API-sensor-tests-cite-successor API-sensor-tests-cite-one-adr
 #[cfg(unix)]
 #[test]
 fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {

@@ -78,8 +78,13 @@ What ticket 03 left for this ticket, since this repository's record lacks the fi
 
 - the markers of `tests/check.rs` that cite NUC-checks-are-bash move to `NUC-checks-run-by-nuc`,
   and `CITED_BY_NUC` of `src/rules/traceability_coverage.rs` names the successor in its place;
+- with it, the special case `|| id == CHECKS_ADR` of that rule's `cited_by_nuc` and the sentence of
+  its explain text on the tests that cite the superseded ADR go, as redundant;
 - the nine cases of `tests/tables.cases` pending on this ticket, of `check-traceability` and
-  `check-shell`, stand as decided by API-releases-from-v0-16-0 §12 once it is accepted.
+  `check-shell`, stand as decided by API-releases-from-v0-16-0 §12 once it is accepted, each with
+  its cause: for the cases of `shell/mode`, the citation that moved from clause 9 of
+  NUC-checks-are-bash to the clause that binds the path; for the six of `traceability`, the
+  successor's file their tree lacks.
 
 ## Acceptance criteria
 
