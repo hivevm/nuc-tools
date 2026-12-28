@@ -22,6 +22,13 @@ budget/list:absent
 budget/list:gone
 budget/list:malformed
 budget/list:missing
+budget/run:floor
+budget/run:missing
+budget/run:release
+budget/run:template
+budget/run:unreadable
+budget/run:unwritable
+budget/run:usage
 budget/size:over
 budget/size:under
 check/run:floor

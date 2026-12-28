@@ -103,28 +103,38 @@ fn written(args: &[&str]) -> Result<u8, Refusal> {
 /// a write would follow out of the list, or out of the repository (Q-8); keyed `missing`, as the
 /// list is then no file of its own.
 fn refuse_links(root: &Path, relative: &str) -> Result<(), Refusal> {
+    match link_on(root, relative) {
+        Some(at) => Err(Refusal::new(
+            "missing",
+            format!(
+                "{relative}: {} is a symbolic link, which nuc blobs does not write through",
+                at.display()
+            ),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The first symbolic link on the way from `root` to the file `relative` names, the file itself
+/// among them: what a write would follow out of the file, or out of the repository (Q-8). `nuc
+/// blobs` and `nuc budget` refuse the file then.
+pub(super) fn link_on(root: &Path, relative: &str) -> Option<std::path::PathBuf> {
     let mut at = root.to_path_buf();
     for part in relative.split('/') {
         at.push(part);
         if fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return Err(Refusal::new(
-                "missing",
-                format!(
-                    "{relative}: {} is a symbolic link, which nuc blobs does not write through",
-                    at.display()
-                ),
-            ));
+            return Some(at);
         }
     }
-    Ok(())
+    None
 }
 
 /// The list written whole at `path`: into a file beside it, then renamed over it, so that a write
-/// that fails leaves the list as it was.
-fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+/// that fails leaves the list as it was. `nuc blobs` and `nuc budget` write their lists so.
+pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let unwritable = |e: std::io::Error| format!("{}: unwritable — {e}", path.display());
     let mut beside = path.as_os_str().to_owned();
-    beside.push(".nuc-blobs-tmp");
+    beside.push(".nuc-tmp");
     let beside = std::path::PathBuf::from(beside);
     let written = fs::write(&beside, bytes).and_then(|()| fs::rename(&beside, path));
     if written.is_err() {

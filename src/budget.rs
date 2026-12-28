@@ -16,6 +16,21 @@ pub const LIST: &str = "docs/budget.txt";
 /// record (TEST-copies-keep-foreign-identifiers §2).
 pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 
+/// The ID of the refusals of `nuc budget --lower`, `[budget/run:<reason>]` (API-budget-lowers-cuts
+/// §10).
+pub const RUN: &str = "budget/run";
+
+/// The reasons of those refusals, each as stable as the reason of a finding.
+pub const RUN_REASONS: &[&str] = &[
+    "usage",
+    "floor",
+    "release",
+    "template",
+    "missing",
+    "unreadable",
+    "unwritable",
+];
+
 /// What the budget check reads: the list, and the items of the rule text the tree has.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Budget {
@@ -137,6 +152,95 @@ pub fn words(name: &str, text: Option<&[u8]>) -> Result<u64, String> {
     })
 }
 
+/// What `nuc budget --lower` makes of the list (API-budget-lowers-cuts): its new bytes, and the
+/// lines it lowered and deleted, each by its item, for the shell to name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lowered {
+    /// The list with each cut written and each gone line deleted; every other byte as it was.
+    pub list: Vec<u8>,
+    /// Each line lowered: its item, the count the line recorded, and the count it holds now.
+    pub lowered: Vec<(String, String, u64)>,
+    /// The item of each line deleted, as gone.
+    pub deleted: Vec<String>,
+}
+
+/// The list of `budget` with each line lowered whose item counts fewer words than it records, and
+/// each line of a gone item deleted; never a line raised or added (API-budget-lowers-cuts §5–§8).
+/// A line that is no entry, a line of an item two lines name, and a count with a leading zero stay
+/// byte for byte. Counted as `budget/size` counts, for the template, where every item counts; or
+/// why `nuc` does not decide the count. None where the tree has no list.
+pub fn lower(budget: &Budget) -> Option<Result<Lowered, String>> {
+    let list = budget.list.as_deref()?;
+    Some(lowered(budget, list))
+}
+
+fn lowered(budget: &Budget, list: &[u8]) -> Result<Lowered, String> {
+    let entries = lines(list);
+    let mut named: BTreeMap<&[u8], usize> = BTreeMap::new();
+    for line in &entries {
+        if let Line::Entry { item, .. } = line {
+            *named.entry(item).or_default() += 1;
+        }
+    }
+    let no_items = no_items(budget);
+    // The new text of each line by its number, None where it goes.
+    let mut changed: BTreeMap<usize, Option<Vec<u8>>> = BTreeMap::new();
+    let mut lowered = Vec::new();
+    let mut deleted = Vec::new();
+    for line in entries {
+        let Line::Entry {
+            number,
+            want,
+            item: name,
+        } = line
+        else {
+            continue;
+        };
+        if named.get(name).copied().unwrap_or_default() > 1 || (want.len() > 1 && want[0] == b'0') {
+            continue;
+        }
+        let Some((name, text)) = item(budget, &no_items, name) else {
+            changed.insert(number, None);
+            deleted.push(String::from_utf8_lossy(name).into_owned());
+            continue;
+        };
+        let got = words(name, text)?;
+        // A count too long for any number stays, as no count of words reaches it.
+        let Some(value) = std::str::from_utf8(want)
+            .ok()
+            .and_then(|want| want.parse::<u64>().ok())
+        else {
+            continue;
+        };
+        if got < value {
+            changed.insert(number, Some(format!("{got} {name}").into_bytes()));
+            lowered.push((
+                name.to_owned(),
+                String::from_utf8_lossy(want).into_owned(),
+                got,
+            ));
+        }
+    }
+    let mut out = Vec::with_capacity(list.len());
+    for (i, raw) in list.split_inclusive(|&b| b == b'\n').enumerate() {
+        match changed.get(&(i + 1)) {
+            None => out.extend_from_slice(raw),
+            Some(None) => {}
+            Some(Some(text)) => {
+                out.extend_from_slice(text);
+                if raw.ends_with(b"\n") {
+                    out.push(b'\n');
+                }
+            }
+        }
+    }
+    Ok(Lowered {
+        list: out,
+        lowered,
+        deleted,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,5 +283,72 @@ mod tests {
             listed(b"1 a\n2 b\nx\n"),
             [b"a".to_vec(), b"b".to_vec()].into()
         );
+    }
+
+    fn budget(list: &str, items: &[(&str, &str)]) -> Budget {
+        Budget {
+            list: Some(list.as_bytes().to_vec()),
+            items: items
+                .iter()
+                .map(|(name, text)| ((*name).to_owned(), Some(text.as_bytes().to_vec())))
+                .collect(),
+        }
+    }
+
+    fn adr(status: &str, words: &str) -> String {
+        format!(
+            "# NUC-x: X\n\n- **Status:** {status}\n\n## Decision\n\n{words}\n\n## Enforcement\n\nend\n"
+        )
+    }
+
+    #[test]
+    fn a_cut_lowers_its_line_and_a_rise_or_an_odd_line_stays_byte_for_byte() {
+        let budget = budget(
+            "# head\n\n9 AGENTS.md\n1 .agents/skills/s/\n7 docs/adr/NUC-gone.md\nx y z\n05 a\n2 dup\n3 dup\n",
+            &[
+                ("AGENTS.md", "one two three"),
+                (".agents/skills/s/", "a b c d"),
+                ("a", "w"),
+                ("dup", "w"),
+            ],
+        );
+        let lowered = lower(&budget).expect("a list").expect("decided");
+        assert_eq!(
+            String::from_utf8(lowered.list).unwrap(),
+            "# head\n\n3 AGENTS.md\n1 .agents/skills/s/\nx y z\n05 a\n2 dup\n3 dup\n"
+        );
+        assert_eq!(
+            lowered.lowered,
+            [("AGENTS.md".to_owned(), "9".to_owned(), 3)]
+        );
+        assert_eq!(lowered.deleted, ["docs/adr/NUC-gone.md"]);
+    }
+
+    #[test]
+    fn a_superseded_adr_s_line_goes_and_an_unterminated_last_line_stays_unterminated() {
+        let superseded = adr("⚪ superseded by NUC-y", "a b");
+        let accepted = adr("🟢 accepted", "a b");
+        let budget = budget(
+            "4 docs/adr/NUC-old.md\n9 docs/adr/NUC-new.md",
+            &[
+                ("docs/adr/NUC-old.md", &superseded),
+                ("docs/adr/NUC-new.md", &accepted),
+            ],
+        );
+        let lowered = lower(&budget).expect("a list").expect("decided");
+        assert_eq!(
+            String::from_utf8(lowered.list).unwrap(),
+            "3 docs/adr/NUC-new.md"
+        );
+        assert_eq!(lowered.deleted, ["docs/adr/NUC-old.md"]);
+    }
+
+    #[test]
+    fn a_list_already_right_comes_back_as_it_was_and_no_list_is_none() {
+        let budget = budget("3 AGENTS.md\n# end", &[("AGENTS.md", "one two three")]);
+        let lowered = lower(&budget).expect("a list").expect("decided");
+        assert_eq!(lowered.list, b"3 AGENTS.md\n# end");
+        assert!(lowered.lowered.is_empty() && lowered.deleted.is_empty());
+        assert_eq!(lower(&Budget::default()), None);
     }
 }

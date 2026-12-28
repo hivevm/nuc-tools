@@ -498,6 +498,16 @@ risky = [".github/", "src/core/**"]
   names the list and whether it changed on the standard error, and exits 0, or 2 where it refuses,
   having written nothing, with a key `[blobs/run:<reason>]`: `usage`, `missing`, `unreadable`, or
   `hash`.
+- `nuc budget --lower` lowers each line of `docs/budget.txt` whose item now counts fewer words,
+  and deletes the line of an item that is gone, a deleted file or a superseded or rejected `NUC-`
+  ADR ([API-budget-lowers-cuts](docs/adr/API-budget-lowers-cuts.md)). It counts as `budget/size`
+  does and never raises or adds a line: each rise is a finding on the standard output,
+  `[budget/size:over]` or `[budget/list:missing]`, and the run exits 1, the cuts written all the
+  same. A malformed line, a line of an item two lines name, and a count with a leading zero stay
+  as they are. It runs in the template alone: a tree without `TEMPLATE-SETUP.md` is refused. It
+  refuses where `nuc check` refuses, and a list that is, or lies below, a symbolic link, with a key
+  `[budget/run:<reason>]`: `usage`, `floor`, `release`, `template`, `missing`, `unreadable`, or
+  `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
 `nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to

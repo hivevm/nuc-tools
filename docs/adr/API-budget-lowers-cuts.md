@@ -1,6 +1,6 @@
 # API-budget-lowers-cuts: `nuc budget --lower` lowers each line of `docs/budget.txt` whose item now counts fewer words, deletes each line of an item that is gone, never raises or adds a line, and names each rise as a finding
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc budget` command and its option `--lower`, its source in the shell and in the core, its arguments, output, and exit codes, the keys `budget/run:<reason>` of its refusals, and the bytes it writes to `docs/budget.txt`

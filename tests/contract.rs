@@ -514,8 +514,9 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]` and
-/// `[blobs/run:<reason>]` (API-nuc-blobs-writes-lists).
+/// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
+/// `[blobs/run:<reason>]` (API-nuc-blobs-writes-lists), and `[budget/run:<reason>]`
+/// (API-budget-lowers-cuts).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -525,6 +526,7 @@ fn run_keys() -> Vec<(String, String)> {
     };
     let mut keys = keyed(nuc::upgrade::RUN, nuc::upgrade::RUN_REASONS);
     keys.extend(keyed(nuc::blobs::RUN, nuc::blobs::RUN_REASONS));
+    keys.extend(keyed(nuc::budget::RUN, nuc::budget::RUN_REASONS));
     keys
 }
 
@@ -11660,4 +11662,209 @@ fn nuc_blobs_writes_through_no_link_and_lists_no_empty_base() {
         stderr(&output)
     );
     assert!(!empty.root().join("docs/adr/NUC.blobs").exists());
+}
+
+/// A template tree for `nuc budget --lower`: `TEMPLATE-SETUP.md`, the two budget rules on,
+/// `AGENTS.md` of two words, and the `NUC-` ADRs `nuc` reads the rule text of, each with a Decision
+/// of `decision` words and an Enforcement of one.
+fn budget_tree(name: &str, adrs: &[(&str, String, usize)]) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
+    let fixture = Fixture::project(name, config, README);
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write("AGENTS.md", "# Agents\n");
+    for (slug, status, decision) in adrs {
+        let id = cat_id("NUC", slug);
+        let words = vec!["word"; *decision].join(" ");
+        fixture.write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: T\n\n- **Status:** {status}\n\n## Decision\n\n{words}\n\n## Enforcement\n\n\
+                 end\n"
+            ),
+        );
+    }
+    fixture
+}
+
+fn budget_list(fixture: &Fixture) -> String {
+    std::fs::read_to_string(fixture.root().join("docs/budget.txt")).expect("the list is read")
+}
+
+/// After a cut of a `NUC-` ADR, `nuc budget --lower` lowers its line to the new count and exits 0
+/// with nothing on the standard output; `budget/size` passes then, and a second run finds the
+/// list right.
+/// Verifies: API-budget-lowers-cuts
+#[test]
+fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
+    let fixture = budget_tree("budget-cut", &[("a-rule", "🟢 accepted".to_owned(), 3)]);
+    let a = cat_id("NUC", "a-rule");
+    fixture.write(
+        "docs/budget.txt",
+        &format!("# The counts\n\n2 AGENTS.md\n9 docs/adr/{a}.md\n"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert!(
+        stdout(&output).contains("[budget/size:under]"),
+        "{}",
+        stdout(&output)
+    );
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    let err = stderr(&output);
+    assert!(
+        err.contains(&format!("lowered docs/adr/{a}.md from 9 to 4")),
+        "{err}"
+    );
+    assert!(err.contains("docs/budget.txt written"), "{err}");
+    assert_eq!(
+        budget_list(&fixture),
+        format!("# The counts\n\n2 AGENTS.md\n4 docs/adr/{a}.md\n")
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stderr(&output).contains("is already right"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// With a rise and a cut in one change, only the cut's line moves: the rise and an item without a
+/// line are findings on the standard output, as the budget rules give them, and the run exits 1.
+/// The lines of a deleted item and of a superseded `NUC-` ADR go; a malformed line, a line of an
+/// item two lines name, a count with a leading zero, comments, and blank lines stay.
+/// Verifies: API-budget-lowers-cuts
+#[test]
+fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
+    let fixture = budget_tree(
+        "budget-rise",
+        &[
+            ("a-rule", "🟢 accepted".to_owned(), 3),
+            ("b-rule", "🟢 accepted".to_owned(), 1),
+            (
+                "c-rule",
+                format!("⚪ superseded by {}", cat_id("NUC", "a-rule")),
+                1,
+            ),
+        ],
+    );
+    fixture
+        .write(".agents/skills/s/SKILL.md", "one two\n")
+        .write(".agents/skills/t/SKILL.md", "one two\n");
+    let (a, c) = (cat_id("NUC", "a-rule"), cat_id("NUC", "c-rule"));
+    let b = cat_id("NUC", "b-rule");
+    fixture.write(
+        "docs/budget.txt",
+        &format!(
+            "# The counts\n\n1 AGENTS.md\n9 docs/adr/{a}.md\n7 docs/adr/{c}.md\n\
+             5 docs/adr/NUC-gone.md\nx y z\n07 .agents/skills/s/\n9 .agents/skills/t/\n\
+             8 .agents/skills/t/\n"
+        ),
+    );
+    let output = fixture.nuc(&["budget", "--lower"]);
+    let (out, err) = (stdout(&output), stderr(&output));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(out.lines().count(), 2, "{out}");
+    assert!(
+        out.contains("AGENTS.md: budget/size: 2 words over its line of 1"),
+        "{out}"
+    );
+    assert!(out.contains("[budget/size:over]"), "{out}");
+    assert!(
+        out.contains(&format!("docs/adr/{b}.md: budget/list: no line")),
+        "{out}"
+    );
+    assert!(out.contains("[budget/list:missing]"), "{out}");
+    assert!(
+        err.contains(&format!("deleted the line of docs/adr/{c}.md")),
+        "{err}"
+    );
+    assert_eq!(
+        budget_list(&fixture),
+        format!(
+            "# The counts\n\n1 AGENTS.md\n4 docs/adr/{a}.md\nx y z\n07 .agents/skills/s/\n\
+             9 .agents/skills/t/\n8 .agents/skills/t/\n"
+        )
+    );
+}
+
+/// Each refusal of `nuc budget` exits 2 with its key `[budget/run:<reason>]`, says so on the
+/// standard error alone, and leaves the list as it was.
+/// Verifies: API-budget-lowers-cuts
+#[test]
+fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
+    let a = cat_id("NUC", "a-rule");
+    let list = format!("2 AGENTS.md\n9 docs/adr/{a}.md\n");
+    let refused = |fixture: &Fixture, args: &[&str], key: &str| {
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(2), "{key}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{key}");
+        assert!(stderr(&output).contains(key), "{key}: {}", stderr(&output));
+    };
+    let fixture = budget_tree(
+        "budget-refusals",
+        &[("a-rule", "🟢 accepted".to_owned(), 3)],
+    );
+    fixture.write("docs/budget.txt", &list);
+    for args in [
+        &["budget"][..],
+        &["budget", "--lower", "--lower"],
+        &["budget", "x"],
+    ] {
+        refused(&fixture, args, "[budget/run:usage]");
+    }
+    fixture.write("README.md", "# Fixture\n");
+    refused(&fixture, &["budget", "--lower"], "[budget/run:release]");
+    fixture.write(
+        "README.md",
+        "# Fixture\n\n- **Template release:** v0.15.0\n",
+    );
+    refused(&fixture, &["budget", "--lower"], "[budget/run:floor]");
+    fixture.write("README.md", README);
+    fixture.write("docs/budget.txt", &format!("{list}\0\n"));
+    refused(&fixture, &["budget", "--lower"], "[budget/run:unreadable]");
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("removed");
+    refused(&fixture, &["budget", "--lower"], "[budget/run:missing]");
+    fixture.write("docs/budget.txt", &list);
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("removed");
+    refused(&fixture, &["budget", "--lower"], "[budget/run:template]");
+    assert_eq!(budget_list(&fixture), list);
+    fixture.write("TEMPLATE-SETUP.md", "# Setup\n");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let outside = fixture.beside("budget-outside");
+        std::fs::create_dir_all(&outside).expect("made");
+        std::fs::write(outside.join("budget.txt"), &list).expect("written");
+        std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("removed");
+        std::os::unix::fs::symlink(
+            outside.join("budget.txt"),
+            fixture.root().join("docs/budget.txt"),
+        )
+        .expect("linked");
+        refused(&fixture, &["budget", "--lower"], "[budget/run:missing]");
+        assert_eq!(
+            std::fs::read_to_string(outside.join("budget.txt")).expect("read"),
+            list
+        );
+        std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("removed");
+        std::fs::remove_dir_all(&outside).expect("removed");
+        fixture.write("docs/budget.txt", &list);
+        let docs = fixture.root().join("docs");
+        let before = std::fs::metadata(&docs).expect("docs").permissions();
+        std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o555)).expect("read-only");
+        let output = fixture.nuc(&["budget", "--lower"]);
+        std::fs::set_permissions(&docs, before).expect("writable again");
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains("[budget/run:unwritable]"),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(budget_list(&fixture), list);
+    }
 }

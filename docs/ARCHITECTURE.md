@@ -37,8 +37,9 @@ runs as a hook, or CI. What crosses its boundary:
   its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
-  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and nothing else. `nuc
-  branch` prints on the standard output what the script it ports prints there, and changes the refs,
+  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and
+  `nuc budget --lower` the list of counts, `docs/budget.txt`, and nothing else. `nuc branch` prints
+  on the standard output what the script it ports prints there, and changes the refs,
   `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
   refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
   branch there and nothing else.
@@ -369,7 +370,13 @@ golden path and the test pattern an agent copies from are named here.
   ([API-nuc-blobs-writes-lists](adr/API-nuc-blobs-writes-lists.md)). `shell::blobs` finds the
   root, reads the list and the files it names through the tree, has git hash them as
   `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
-  `write`.
+  `write`, which `shell::budget` shares.
+- **Budget** — `src/budget.rs` reads the list of counts and the items of the rule text for the
+  rules `budget/list` and `budget/size`, and `budget::lower` turns them into the new bytes of
+  `docs/budget.txt` with no effect ([API-budget-lowers-cuts](adr/API-budget-lowers-cuts.md)).
+  `shell::budget` refuses the tree where `nuc check` does and without `TEMPLATE-SETUP.md`, reads
+  the list and its items through the tree, prints the rises as the two rules give them, and writes
+  the list through no symbolic link.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
   ([API-remap-names-its-differences](adr/API-remap-names-its-differences.md)): it reads

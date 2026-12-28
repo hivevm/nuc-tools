@@ -978,6 +978,16 @@ const ROWS: &[Row] = &[
         2,
         "[blobs/run:hash]",
     ),
+    // `nuc budget --lower` reads the README and nuc.toml as `nuc check` does and runs nothing of
+    // the tree; the bait has no TEMPLATE-SETUP.md, so it refuses before it reads the list
+    // (API-budget-lowers-cuts).
+    row(
+        &["budget", "--lower"],
+        on_main,
+        &[],
+        2,
+        "[budget/run:template]",
+    ),
     row(
         &["explain", "docs/template-release"],
         on_main,
