@@ -460,7 +460,13 @@ risky = [".github/", "src/core/**"]
   is listed as `upgrade/file:sourced`; the line names the file from the root, behind
   `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
   way is an own script too, so the files it sources stay as well. A script listed for another
-  reason keeps that reason alone, and its message names the files its lines keep. Settle each,
+  reason keeps that reason alone, and its message names the files its lines keep. Where it writes
+  a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the release's,
+  it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check of
+  `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
+  past `env`, is the file goes whole, with the comment lines above it. One that an interpreter
+  such as `bash` runs on the file, or that it cannot edit so, stays. Each check that goes or stays
+  is listed as `upgrade/file:check`. Settle each,
   read the notes of the release as the summary on the standard error names them, run the checks,
   and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key

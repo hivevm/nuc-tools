@@ -12,6 +12,8 @@ use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
+pub mod checks;
+
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
 #[derive(Debug)]
@@ -47,16 +49,24 @@ pub const KEPT: &str = "kept";
 /// A line of an own script that sources a file the plan keeps for it.
 pub const SOURCED: &str = "sourced";
 
+/// A declared check of `nuc.toml` dropped for its deleted program, or one on a deleted file that
+/// the plan cannot edit.
+pub const CHECK: &str = "check";
+
 /// The judgments on a path of the tree.
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
-    reasons: &[TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, LINK, MODE],
+    reasons: &[
+        TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
+    ],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
               lists each such path the release adds, changes, or deletes; it keeps a file the \
               release deletes that an own script sources, and lists each line that sources it; it \
-              lists each other path for the maintainer to take up by hand, and leaves its bytes as \
+              writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
+              check whose program the release deletes and each deleted argument of another, and \
+              lists a check it drops or cannot edit so; it lists each other path for the maintainer to take up by hand, and leaves its bytes as \
               they are (API-upgrade-writes-pin-drops-checks).",
 };
 
@@ -741,6 +751,60 @@ pub fn citations<T: AsRef<[u8]>>(
     found
 }
 
+/// The hooks' blob list, `.githooks/nuc.blobs`, written where the plan writes a hook the new
+/// release's list names (API-upgrade-writes-pin-drops-checks): by the writer of `nuc blobs`, from
+/// the new release's list, each hook line with the blob of that hook as the plan leaves it. It
+/// holds where each hook that list names takes or has the new release's entry, whatever the
+/// project's list holds, which is then no judgment; the bytes are given where they differ from the
+/// new release's list. Where a hook stays a judgment, or the list is a link, nothing changes.
+pub fn pinned_hooks_written(
+    plan: &mut Plan,
+    head: &Tree,
+    now: &Tree,
+    list: Option<&[u8]>,
+) -> Option<Vec<u8>> {
+    let pin = crate::pin::LIST;
+    let entry = now.get(pin).filter(|entry| entry.kind.regular())?;
+    let list = list?;
+    let hooks = crate::blobs::hooks_named(list).ok()?;
+    let path = |hook: &String| format!(".githooks/{hook}");
+    let judged = |plan: &Plan, path: &str| plan.judgments.iter().any(|j| j.file == path);
+    let writes = hooks
+        .iter()
+        .any(|hook| matches!(plan.changes.get(&path(hook)), Some(Change::Write(_))));
+    if !writes
+        || [LINK, TEMPLATE].iter().any(|reason| {
+            plan.judgments
+                .iter()
+                .any(|j| j.file == pin && j.reason == *reason)
+        })
+    {
+        return None;
+    }
+    let mut blobs = BTreeMap::new();
+    for hook in &hooks {
+        let at = path(hook);
+        let new = now.get(&at).filter(|entry| entry.kind.regular())?;
+        let left = match plan.changes.get(&at) {
+            Some(change) => *change == Change::Write(new.clone()),
+            None => head.get(&at) == Some(new),
+        };
+        if !left || judged(plan, &at) {
+            return None;
+        }
+        blobs.insert(hook.clone(), new.object.clone());
+    }
+    let bytes = crate::blobs::hooks_list(list, &blobs).ok()?;
+    if head.get(pin) == Some(entry) && bytes == list {
+        return None;
+    }
+    plan.judgments
+        .retain(|j| !(j.rule == FILE.id && j.file == pin));
+    plan.changes
+        .insert(pin.to_owned(), Change::Write(entry.clone()));
+    (bytes != list).then_some(bytes)
+}
+
 /// The judgment on the hooks' blob list, `.githooks/nuc.blobs`, where the plan leaves the list
 /// alone, says which hooks the old release's list or the new one's pins the plan writes or
 /// deletes, whose lines the list must take up too, or `hooks/pin` fails; its key stays.
@@ -1133,6 +1197,78 @@ pub fn summary(plan: &Plan, spliced: &[&str]) -> Summary {
 mod tests {
     use super::*;
     use crate::testing::cat_id;
+
+    /// The hooks' list is written where the plan writes a hook it names and each hook it names is
+    /// the new release's, its judgment dropped and the bytes given where its blobs are stale; it is
+    /// left where a hook stays a judgment, where the list is a link, and where the project's list
+    /// is already the one to write.
+    /// Verifies: API-upgrade-writes-pin-drops-checks
+    #[test]
+    fn the_hooks_list_is_written_only_where_each_hook_it_names_is_the_releases() {
+        let file = |object: &str| Entry {
+            kind: Kind::File,
+            object: object.to_owned(),
+        };
+        let pin = crate::pin::LIST;
+        let (one, two) = ("1".repeat(40), "2".repeat(40));
+        let list = format!(
+            "release v0.16.0\n{} pre-push\n{} pre-commit\n",
+            "0".repeat(40),
+            "0".repeat(40)
+        );
+        let now: Tree = [
+            (pin.to_owned(), file("list")),
+            (".githooks/pre-push".to_owned(), file(&one)),
+            (".githooks/pre-commit".to_owned(), file(&two)),
+        ]
+        .into();
+        let mut head = now.clone();
+        head.insert(".githooks/pre-push".to_owned(), file("old"));
+        head.insert(pin.to_owned(), file("own"));
+        let plan_of = |judged: &[(&str, &'static str)]| {
+            let mut plan = Plan::default();
+            plan.changes
+                .insert(".githooks/pre-push".to_owned(), Change::Write(file(&one)));
+            for (path, reason) in judged {
+                plan.judgments.push(judgment(path, reason, String::new()));
+            }
+            plan
+        };
+        let mut plan = plan_of(&[(pin, BOTH)]);
+        let bytes = pinned_hooks_written(&mut plan, &head, &now, Some(list.as_bytes()));
+        assert_eq!(
+            bytes.as_deref(),
+            Some(format!("release v0.16.0\n{one} pre-push\n{two} pre-commit\n").as_bytes())
+        );
+        assert_eq!(plan.changes.get(pin), Some(&Change::Write(file("list"))));
+        assert!(plan.judgments.is_empty());
+        // A hook the project changed stays a judgment, and so does the list.
+        let mut changed = head.clone();
+        changed.insert(".githooks/pre-commit".to_owned(), file("mine"));
+        let mut plan = plan_of(&[(pin, BOTH), (".githooks/pre-commit", BOTH)]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &changed, &now, Some(list.as_bytes())),
+            None
+        );
+        assert_eq!((plan.changes.len(), plan.judgments.len()), (1, 2));
+        // A list that is a link is left to its judgment.
+        let mut plan = plan_of(&[(pin, LINK)]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &head, &now, Some(list.as_bytes())),
+            None
+        );
+        assert!(!plan.changes.contains_key(pin));
+        // The project's list is already the new release's, and right.
+        let right = format!("release v0.16.0\n{one} pre-push\n{two} pre-commit\n");
+        let mut kept = head.clone();
+        kept.insert(pin.to_owned(), file("list"));
+        let mut plan = plan_of(&[]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &kept, &now, Some(right.as_bytes())),
+            None
+        );
+        assert!(!plan.changes.contains_key(pin));
+    }
 
     fn file(object: &str) -> Entry {
         Entry {

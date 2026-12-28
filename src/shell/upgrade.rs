@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::config;
 use crate::finding::Finding;
-use crate::upgrade::{self, Change, Entry, Found, Kind, Plan, Refusal, Tree, WorkTree};
+use crate::upgrade::{self, Change, Entry, Found, Kind, Plan, Refusal, Tree, WorkTree, checks};
 
 use super::tree::Tree as Repo;
 use super::{FOUND, PASSED, git};
@@ -65,6 +65,14 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
     keep_sourced(&root, &mut plan, &head, &now, new)?;
+    // The new release's list, read before the first write; none is read where it has none.
+    let list = match pin_list(&now) {
+        Some(entry) => {
+            read_blobs(&root, &BTreeSet::from([entry.object.as_str()]))?.remove(&entry.object)
+        }
+        None => None,
+    };
+    let hooks_pin = upgrade::pinned_hooks_written(&mut plan, &head, &now, list.as_deref());
     upgrade::refuse_paths(&plan, &head).map_err(|r| r.to_string())?;
     let work = work_tree(&root, &plan)?;
     upgrade::settle(&mut plan, &head, &work).map_err(|r| r.to_string())?;
@@ -76,10 +84,18 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     };
     upgrade::pinned_hooks_judged(&mut plan, [pin(&was), pin(&now)]);
     judgments.extend(upgrade::skipped(old, new));
+    let toml = toml_left(&plan, &head, &blobs);
+    let toml = checks::declared(&mut plan, toml);
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
+    }
+    if let Some(list) = hooks_pin.as_deref() {
+        spliced.push((crate::pin::LIST, list));
+    }
+    if let Some(toml) = toml.as_deref() {
+        spliced.push((checks::TOML, toml));
     }
     write_plan(&root, &plan, &blobs, &spliced)?;
     plan.judgments.extend(judgments);
@@ -105,6 +121,18 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     } else {
         FOUND
     })
+}
+
+/// The bytes of `nuc.toml` as the plan leaves it: the new release's where the plan writes it, the
+/// project's where it keeps it, none where it deletes it or the project has no regular file there.
+fn toml_left<'a>(plan: &Plan, head: &Tree, blobs: &'a Blobs) -> Option<&'a [u8]> {
+    match plan.changes.get(checks::TOML) {
+        Some(Change::Write(entry)) => Some(entry),
+        Some(Change::Delete) => None,
+        None => head.get(checks::TOML).filter(|entry| entry.kind.regular()),
+    }
+    .and_then(|entry| blobs.get(&entry.object))
+    .map(Vec::as_slice)
 }
 
 /// The README's bytes as they are, which the release line is spliced into, every other byte kept;

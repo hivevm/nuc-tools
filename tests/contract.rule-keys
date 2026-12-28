@@ -328,6 +328,7 @@ traceability/sensor-tests:uncited
 upgrade/citation:removed
 upgrade/file:added
 upgrade/file:both
+upgrade/file:check
 upgrade/file:deleted
 upgrade/file:kept
 upgrade/file:link
