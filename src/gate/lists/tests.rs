@@ -362,7 +362,7 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
 /// Verifies: API-gate-runs-the-carried-list, API-rules-read-the-carried-list, Q-1
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
@@ -443,7 +443,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 
 /// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
 /// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
-/// Verifies: API-shims-cite-one-adr, Q-1
+/// Verifies: API-shims-cite-checks-adr, Q-1
 #[test]
 fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;

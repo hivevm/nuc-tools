@@ -1,6 +1,6 @@
 //! The lists of checks `nuc` carries, one for each template release whose checks changed from
 //! v0.15.0 on, the first that ships no `scripts/check-all.sh`, and which list a run takes
-//! (API-gate-runs-the-carried-list §1, API-releases-from-v0-16-0 §2). An entry runs in-process,
+//! (API-gate-runs-the-carried-list §1, API-floor-at-v0-16-0 §2). An entry runs in-process,
 //! without a script, a blob, or bash. The lists are a parameter of each function here; the binary
 //! hands over [`LISTS`] alone, and no option or variable names another, since a caller could then
 //! choose what the gate runs.
@@ -196,7 +196,7 @@ fn read_as(lists: &[List<'_>], release: Version) -> Option<Version> {
 /// The list of `lists` a tree as `placed` is held to: for a release the README names, the list of
 /// the latest release at or before it; for `unreleased`, the newest; none otherwise. `nuc gate`,
 /// the rules, and the sensors each read a tree by it (API-gate-runs-the-carried-list §1,
-/// API-rules-read-the-carried-list §1, API-releases-from-v0-16-0 §2, §3).
+/// API-rules-read-the-carried-list §1, API-floor-at-v0-16-0 §2, §3).
 pub fn held_in<'a>(lists: &[List<'a>], placed: &Placed) -> Option<List<'a>> {
     let at = match placed {
         Placed::At(release) => read_as(lists, *release)?,
@@ -217,7 +217,7 @@ pub fn list_for(release: Version) -> Option<List<'static>> {
 }
 
 /// The list a run takes, for the tree as `placed`, which the floor kept
-/// (API-releases-from-v0-16-0 §1): the list of the release the README names, read as the latest of
+/// (API-floor-at-v0-16-0 §1): the list of the release the README names, read as the latest of
 /// `lists` at or before it, or for `unreleased` the newest. A tree whose README names no release,
 /// a tag `nuc` cannot place, or none at all is not decided (API-gate-runs-the-carried-list §1).
 pub fn source<'a>(lists: &[List<'a>], placed: &Placed) -> Result<List<'a>, String> {

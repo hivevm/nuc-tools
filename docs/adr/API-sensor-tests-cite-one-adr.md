@@ -1,6 +1,6 @@
 # API-sensor-tests-cite-one-adr: From template release v0.16.0, `traceability/sensor-tests` asks the self-test of a sensor to cite `NUC-checks-run-by-nuc` on every tree
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-sensor-tests-cite-checks-adr
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `traceability/sensor-tests` on a tree held to the list `nuc` carries, the ADR it asks a sensor's self-test to cite, its reasons and `nuc explain` text, and the cases of `tests/tables.cases` it moves

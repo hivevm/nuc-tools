@@ -3,7 +3,7 @@
 //! declares; and the report of a run, from what each check returned. The shell reads `nuc.toml`,
 //! runs the plan, and prints the report (ARCH-rules-hooks-plans-with-findings). A tree below the
 //! floor, one with `scripts/check-all.sh` among them, is refused before any plan
-//! (API-releases-from-v0-16-0 §1).
+//! (API-floor-at-v0-16-0 §1).
 
 use crate::bash;
 use crate::branch::ready::is_fixup;
@@ -378,7 +378,7 @@ pub trait Labelled {
 /// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
 /// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-shims-cite-one-adr).
+/// declares are unknown (API-shims-cite-checks-adr).
 pub fn only(
     list: &[impl Labelled],
     checks: Result<&[Declared], &str>,

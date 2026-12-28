@@ -72,7 +72,7 @@ pub struct Inputs {
     /// The template release the tree carries, as `nuc` compares it among the releases it knows,
     /// for a rule whose check changed from v0.15.0 on; none for `unreleased`, which is checked as
     /// the newest release this `nuc` knows. Every tree the floor keeps is held to the list `nuc`
-    /// carries (API-rules-read-the-carried-list §1, API-releases-from-v0-16-0 §1).
+    /// carries (API-rules-read-the-carried-list §1, API-floor-at-v0-16-0 §1).
     pub release: Option<Version>,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,
@@ -131,11 +131,11 @@ pub use crate::bash::read_lines;
 /// The template releases at which a check changed from the floor on, the earliest first: a rule
 /// checks a tree as the latest of them at or before the release it carries. The first is the
 /// earliest release `nuc` decides, v0.15.0, at which each rule checks as the last runner of v0.15.0
-/// did (API-releases-from-v0-16-0 §1, §2).
+/// did (API-floor-at-v0-16-0 §1, §2).
 pub const RELEASES: &[Version] = &[EARLIEST];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,
-/// and the gate decide no tree before it (API-releases-from-v0-16-0 §1). A test holds the first
+/// and the gate decide no tree before it (API-floor-at-v0-16-0 §1). A test holds the first
 /// of [`RELEASES`] to it.
 pub const EARLIEST: Version = crate::placement::KNOWN[0];
 

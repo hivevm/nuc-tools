@@ -95,7 +95,7 @@ pub fn is_base_item(name: &str) -> bool {
 
 /// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
 /// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
-/// (API-budget-holds-adrs-in-force §2). The status is read from the text the shell read, which it
+/// (API-budget-counts-adrs-in-force §2). The status is read from the text the shell read, which it
 /// reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
 pub fn no_items(budget: &Budget) -> BTreeSet<String> {
     let record: crate::adr::Dir = budget

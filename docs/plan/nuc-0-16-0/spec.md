@@ -76,7 +76,7 @@ NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
 
 ## Existing behaviour
 
-- **The floor.** API-releases-from-v0-15-0 (now API-releases-from-v0-16-0) has `nuc` decide each
+- **The floor.** the floor ADR of 0.15.0 (now API-floor-at-v0-16-0) has `nuc` decide each
   release from v0.15.0 on. A tree of
   v0.15.0 is decided as the last runner of v0.15.0 decided it. Each command refuses an earlier
   tree with the reason `floor` and names `nuc` 0.14.0. The floor's contract tests and the
@@ -326,15 +326,15 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
-- **The floor:** a successor of API-releases-from-v0-15-0 (now API-releases-from-v0-16-0), at
+- **The floor:** a successor of the floor ADR of 0.15.0 (now API-floor-at-v0-16-0), at
   v0.16.0, which refuses a tree of
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or
   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates:
   the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
   API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
-  API-sensor-tests-cite-successor (now API-sensor-tests-cite-one-adr) (clause 2),
-  API-shims-cite-adr-in-force (now API-shims-cite-one-adr) (its fallback), and
+  the sensor tests' ADR of 0.15.0 (now API-sensor-tests-cite-checks-adr) (clause 2),
+  the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) (its fallback), and
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
   harness. The ticket names the final set and the clause table.
 - **The keys:** none. The keys no run can reach stay listed, as clause 6 of

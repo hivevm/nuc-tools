@@ -80,7 +80,7 @@ golden path and the test pattern an agent copies from are named here.
   `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
   each release from v0.16.0, the earliest `nuc` decides, alike
-  (API-releases-from-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
+  (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
   read what takes the scripts' place there, and `budget/size` counts only the base where
@@ -100,7 +100,7 @@ golden path and the test pattern an agent copies from are named here.
   README, or one that cannot be read. `placement::refused` is the floor every command asks first,
   with the key of its own: a README before the earliest, and a tree with `scripts/check-all.sh`,
   which it tests for existence alone, are refused with the reason `placement::FLOOR`, naming `nuc`
-  0.15.0, which takes the tree up to v0.16.0 (API-releases-from-v0-16-0 §1). `placement::checked_as`
+  0.15.0, which takes the tree up to v0.16.0 (API-floor-at-v0-16-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -205,15 +205,15 @@ golden path and the test pattern an agent copies from are named here.
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4. A hook runs
   a check only on a tree with a `nuc.toml`
-  ([API-shims-cite-one-adr](adr/API-shims-cite-one-adr.md)). Every hook reads the
+  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). Every hook reads the
   README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
-  (API-releases-from-v0-16-0). Without `nuc` a shim decides in sh,
+  (API-floor-at-v0-16-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-shims-cite-one-adr](adr/API-shims-cite-one-adr.md)). The rules of
+  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). The rules of
   `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
   refuses on every tree where it is on, and reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
@@ -315,7 +315,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree below the floor is refused through
   `placement::refused`, with the key `sense/<name>:floor`; every sensor reports alike from the
-  floor on ([API-releases-from-v0-16-0](adr/API-releases-from-v0-16-0.md)). For rule-load,
+  floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree and compares no blob. It exits 2 where the port refuses
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The

@@ -108,7 +108,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     let mut found = Vec::new();
     for (path, text) in &inputs.text_files {
         // A generated file keeps the words of another tree, which a later release may outlive
-        // (API-releases-from-v0-16-0 §13); the hooks the pin holds are no text file of the tree.
+        // (API-floor-at-v0-16-0 §13); the hooks the pin holds are no text file of the tree.
         if path == "docs/adr/template.md"
             || inactive.contains(path.as_str())
             || inputs.generated.contains(path)

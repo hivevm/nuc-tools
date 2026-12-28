@@ -4,7 +4,7 @@
 //! adapter, `.github/scripts/*.sh` (API-shell-mode-holds-adapter-scripts). A finding cites the
 //! clause that binds its path: §6 of the ADR on the checks for a script of a skill or of the
 //! adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a project's own script
-//! (API-releases-from-v0-16-0 §11).
+//! (API-floor-at-v0-16-0 §11).
 //! It is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
 //! (ARCH-rules-git-gate-runs-bash).
 
@@ -41,7 +41,7 @@ pub const RULE: Rule = Rule {
 pub const ADAPTER_SCRIPTS: &str = ".github/scripts/";
 
 /// The clause that holds a project's own script, `scripts/*.sh` or `scripts/host/<host>/*.sh`,
-/// which no clause of the template's binds (API-releases-from-v0-16-0 §11).
+/// which no clause of the template's binds (API-floor-at-v0-16-0 §11).
 pub const OWN_SCRIPTS: &str = "API-shell-mode-holds-adapter-scripts §2 of nuc-tools";
 
 /// One entry of `git ls-files -s` for the pathspecs the bash names: the path, its mode, and its
@@ -210,9 +210,9 @@ mod tests {
 
     /// A finding cites the clause that binds its path: §6 of the ADR on the checks for a script of
     /// a skill or of the adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a
-    /// project's own script, which no clause of the template's binds (API-releases-from-v0-16-0
+    /// project's own script, which no clause of the template's binds (API-floor-at-v0-16-0
     /// §11).
-    /// Verifies: API-releases-from-v0-16-0
+    /// Verifies: API-floor-at-v0-16-0
     #[test]
     fn the_message_cites_the_clause_that_binds_the_path() {
         use crate::rules::traceability_sensor_tests::CHECKS_ADR;

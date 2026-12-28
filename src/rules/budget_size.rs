@@ -1,7 +1,7 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
 //! that a line of `docs/budget.txt` names has the count of words the line records, counted by
 //! bytes, the count read as bash's arithmetic reads it. A line of a superseded or rejected `NUC-`
-//! ADR, which is no item, is not counted (API-budget-holds-adrs-in-force).
+//! ADR, which is no item, is not counted (API-budget-counts-adrs-in-force).
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, Line, is_base_item, item, lines, no_items, words};
@@ -16,7 +16,7 @@ pub const RULE: Rule = Rule {
               words the line records: AGENTS.md, each skill under .agents/skills/ with all its \
               Markdown files together, and the Decision and Enforcement of each NUC- ADR in force \
               without their headings; a line of a superseded or rejected ADR is not counted \
-              (API-budget-holds-adrs-in-force). A word is a run of bytes between ASCII white \
+              (API-budget-counts-adrs-in-force). A word is a run of bytes between ASCII white \
               space. A rise waits for the human to accept it, and a cut lowers its line in the \
               change that makes it, so the rule text grows only on purpose. The list is \
               docs/budget.txt; in a project without TEMPLATE-SETUP.md, only the base counts, \
@@ -186,7 +186,7 @@ mod tests {
 
     /// A line that names a superseded or rejected ADR is not counted, in a derived project and in
     /// the template.
-    /// Verifies: API-budget-holds-adrs-in-force
+    /// Verifies: API-budget-counts-adrs-in-force
     #[test]
     fn a_line_of_an_adr_that_is_no_item_is_not_counted() {
         let adr = |status: &str| format!("# T\n\n- **Status:** {status}\n\n## Decision\nd d\n");

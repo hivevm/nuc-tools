@@ -1,5 +1,5 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
-//! Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+//! Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: OPS-toolchain-checks-held-without-parity
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
@@ -510,7 +510,7 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
 /// A superseded `NUC-` ADR is no item of the rule text: the template's list needs no line of it,
 /// and `docs/adr-refs` finds no citation of it there; a `NUC-` ADR in force without its line still
 /// fails.
-/// Verifies: API-budget-holds-adrs-in-force
+/// Verifies: API-budget-counts-adrs-in-force
 #[test]
 fn budget_needs_no_line_of_a_superseded_adr() {
     let (old, new) = (
@@ -1113,7 +1113,7 @@ fn github_keys(output: &std::process::Output) -> Vec<String> {
 /// A job that runs a script beside the list, a job that does not run it, and a job with a matrix
 /// that the required checks name by its bare name: `github/check-lists` reports them as the
 /// template's bash of v0.15.0 does on the same tree, worded as it words them.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_name() {
     let fixture = github_fixture("github-lists");
@@ -1152,7 +1152,7 @@ fn github_check_lists_reports_a_direct_script_an_inline_job_and_a_bare_matrix_na
 /// A workflow `nuc.toml` names as no gate may run a script a `[[check]]` table runs or an entry
 /// of the list `nuc` carries ports, but not another; a gate job that runs a host's check beside
 /// the list runs it directly.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn github_check_lists_holds_a_published_script_to_the_tables_and_the_list() {
     let fixture = github_fixture("github-published");
@@ -1203,7 +1203,7 @@ fn github_check_lists_holds_a_published_script_to_the_tables_and_the_list() {
 
 /// A tree done with its setup whose `.github/CODEOWNERS` still holds the TODO and no active rule:
 /// `github/template-identity` reports both, as the template's bash does on the same tree.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn github_template_identity_reports_the_code_owners_todo_after_setup() {
     let fixture = github_fixture("github-identity");
@@ -1225,7 +1225,7 @@ fn github_template_identity_reports_the_code_owners_todo_after_setup() {
 /// An issue opener in a workflow of the template while the setup runs is
 /// `github/opens-no-issue`'s, at the line the template's bash names, and `docs/opens-no-issue`
 /// does not report it, while it still reports a script's.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn github_opens_no_issue_takes_the_workflows() {
     let fixture = github_fixture("github-opens");
@@ -1550,7 +1550,7 @@ fn a_hook_the_blob_list_pins_is_no_text_file() {
 /// `docs/adr-refs` fails a citation of a superseded ADR outside the record whose line does not name
 /// the successor outside a code span; a file `.gitattributes` marks `linguist-generated` is
 /// exempt.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
     let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
@@ -1597,7 +1597,7 @@ fn adr_refs_fails_a_citation_of_a_superseded_adr_without_its_successor() {
 /// `docs/adr-refs` reports nothing on a file a release may outlive: a hook the blob list of the
 /// hooks pins, and a file `.gitattributes` marks `linguist-generated`, even where a line names an
 /// ADR the tree lacks. The same line in a file that is neither fails as `unmatched`.
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks() {
     let gone = cat_id("SEC", "gone-rule");
@@ -1627,7 +1627,7 @@ fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks()
 /// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
 /// `scripts/host/`: a check without a table is `absent`, one whose self-test names its table only
 /// in a comment `unread`, and one without a self-test `untested`.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn check_tables_holds_the_checks_of_scripts_and_of_a_host() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-tables\"]\n";
@@ -1751,7 +1751,7 @@ fn keys(out: &str) -> Vec<String> {
 
 /// A tree whose CI is one job that runs the list `nuc` carries, as the template's: the workflows
 /// are the GitHub adapter's, and `docs/check-lists` reports nothing for them.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn check_lists_reads_no_workflow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/check-lists\"]\n";
@@ -1785,7 +1785,7 @@ fn check_lists_reads_no_workflow() {
 
 /// The template-finding issue template after the setup is the GitHub adapter's, and
 /// `docs/template-identity` reports nothing for it.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn template_identity_leaves_the_finding_form_to_the_adapter() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -1812,7 +1812,7 @@ fn template_identity_leaves_the_finding_form_to_the_adapter() {
 
 /// While the setup runs, `docs/opens-no-issue` reads no file under `.github/` and no fixture of a
 /// host's subdirectory.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn opens_no_issue_reads_neither_the_adapter_s_files_nor_a_host_s_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/opens-no-issue\"]\n";
@@ -2105,7 +2105,7 @@ fn flipped_early(name: &str, release_line: &str) -> Fixture {
 
 /// A rule of the record checks every release `nuc` decides alike, by the record named by category
 /// alone.
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() {
     // A tree of v0.16.0, the earliest release nuc decides, a later release, and 'unreleased' are
@@ -2132,7 +2132,7 @@ fn a_supersession_is_checked_in_the_record_named_by_category_on_every_release() 
 
 /// A tree `nuc` cannot place is not decided under a rule that reads no release: one without a
 /// release line, one whose line names none, and one before v0.16.0.
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn a_tree_nuc_cannot_place_is_refused() {
     let config = "minimum = \"0.0.0\"\nrules = [\"devcontainer/nuc\"]\n";
@@ -2163,7 +2163,7 @@ fn a_tree_nuc_cannot_place_is_refused() {
 /// A README whose line names no release is not decided whichever rules are turned on, a rule of
 /// the record that reads no release among them, unless `docs/template-release` is on and fails the
 /// run on it.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on() {
     for (name, line) in [
@@ -2197,7 +2197,7 @@ fn a_tree_without_a_placeable_release_is_refused_whichever_rules_are_turned_on()
 /// A README whose line names a tag nuc cannot place, as one past the range of a version, is not
 /// decided whichever rules are turned on, `docs/template-release` alone among them: the rule reads
 /// the tag by its text and does not fail the run on it.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
     let tag = "v99999999999999999999.0.0";
@@ -2225,7 +2225,7 @@ fn a_release_tag_nuc_cannot_place_is_refused_whichever_rules_are_turned_on() {
 /// A tree of v0.15.5 is not decided whichever rules are turned on, a configuration with no rule
 /// that reads the release among them, and the refusal names nuc 0.15.0 and the key of the floor;
 /// so is the same tree at v0.16.0 with the runner. At v0.16.0 without it, the tree is decided.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn a_tree_before_v0_16_0_or_with_the_runner_is_refused_whichever_rules_are_turned_on() {
     for rules in ["docs/adr-supersessions", "docs/template-release"] {
@@ -2272,7 +2272,7 @@ fn a_tree_before_v0_16_0_or_with_the_runner_is_refused_whichever_rules_are_turne
     }
 }
 
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn without_a_release_line_the_template_release_rule_fails_the_run_and_a_rule_reports_what_every_release_does()
  {
@@ -2304,7 +2304,7 @@ fn without_a_readme_a_rule_that_checks_by_the_release_is_not_decided() {
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
 }
 
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn without_a_readme_no_rule_set_is_decided() {
     for rules in ["docs/template-release", "docs/prose-width"] {
@@ -2321,7 +2321,7 @@ fn without_a_readme_no_rule_set_is_decided() {
     }
 }
 
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citation_moved() {
     let config =
@@ -2422,7 +2422,7 @@ fn a_script_tracked_without_the_executable_bit_fails_as_shell_mode() {
     fixture.git(&["update-index", "--chmod=-x", "--", "scripts/a.sh"]);
     // A project's own script is cited by the ADR of nuc-tools that holds it, since no clause of
     // the template's binds it, whether the record has the file of the ADR on the checks or not
-    // (API-releases-from-v0-16-0 §11).
+    // (API-floor-at-v0-16-0 §11).
     let new = cat_id("NUC", "checks-run-by-nuc");
     let want = "scripts/a.sh: shell/mode: is tracked with mode 100644, not 100755 \
                 (API-shell-mode-holds-adapter-scripts §2 of nuc-tools), so a direct call is refused \
@@ -2633,7 +2633,7 @@ fn a_layout_without_open_work_and_with_a_matching_pattern_passes() {
     );
 }
 
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn the_lists_stand_in_the_contributing_guide() {
     let fixture = Fixture::project(
@@ -2672,7 +2672,7 @@ fn the_lists_stand_in_the_contributing_guide() {
     );
 }
 
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn the_guide_a_release_does_not_read_cannot_keep_a_tree_from_being_decided() {
     let fixture = layout("guide-unread", &format!("{LAYOUT_GUIDE}```\n"));
@@ -2706,7 +2706,7 @@ fn gate_job(fixture: &Fixture) {
 /// `nuc gate` runs it: the check lists report no runner `absent`, and a gate job that runs
 /// `nuc gate --ci` passes. With a runner, the tree is refused at the floor.
 /// Verifies: API-rules-read-the-carried-list, API-gate-runs-the-carried-list
-/// Verifies: API-releases-from-v0-16-0
+/// Verifies: API-floor-at-v0-16-0
 #[test]
 fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() {
     let fixture = Fixture::project(
@@ -2737,7 +2737,7 @@ fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() 
 /// On a README without a release line and without the runner, `github/check-lists`, which reads
 /// the release, reports only what it reports on every release, each read as a tree of that
 /// release would be held: v0.16.0 holds it to its list, so no runner is `absent`.
-/// Verifies: API-releases-from-v0-16-0, API-rules-read-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-rules-read-the-carried-list
 #[test]
 fn an_unplaced_tree_without_the_runner_reports_no_runner_absent_on_every_release() {
     let fixture = Fixture::project(
@@ -2828,7 +2828,7 @@ fn a_record_directory_outside_the_repository_is_not_listed() {
     );
 }
 
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 #[test]
 fn the_identity_is_checked_once_the_setup_file_is_gone() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-identity\"]\n";
@@ -2868,7 +2868,7 @@ fn an_adr_holding_the_unit_separator_is_not_decided() {
 }
 
 /// A badge of a repository whose name begins with the template's is the project's own.
-/// Verifies: API-releases-from-v0-16-0 API-toml-rules-and-hooks G-1
+/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks G-1
 #[test]
 fn a_derived_badge_named_after_the_template_is_the_project_s_own() {
     let badge = "[![Checks](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/hivevm/nuc-tools/actions/workflows/checks.yml)";
@@ -3235,7 +3235,7 @@ fn citations_are_read_from_the_files_the_bash_reads_them_from() {
 
 /// A marker that ends in a comma, its identifiers continued on the next comment line, fails as
 /// split, before what its line cites.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: NUC-decisions-cite-tests, API-floor-at-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn a_marker_split_over_two_lines_fails() {
     for (release, want) in [
@@ -3275,7 +3275,7 @@ fn a_marker_split_over_two_lines_fails() {
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
 /// reading of it counts: on the line after a split marker, where the bash under C.UTF-8 reports
 /// `split`, and on a marker's line.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: NUC-decisions-cite-tests, API-floor-at-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
     for (release, text, want) in [
@@ -3310,7 +3310,7 @@ fn a_space_of_a_utf8_locale_where_a_marker_is_read_is_not_decided() {
 
 /// `and` joins the identifiers of a marker, and each counts as cited: the criteria it names are no
 /// pending work, and one that names nothing fails.
-/// Verifies: NUC-decisions-cite-tests, API-releases-from-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: NUC-decisions-cite-tests, API-floor-at-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn and_joins_the_identifiers_of_a_marker() {
     let config =
@@ -3351,7 +3351,7 @@ fn and_joins_the_identifiers_of_a_marker() {
 /// whether the ADR it superseded is still a file or not; a self-test that cites only the
 /// superseded one, or neither, fails. A record where the old ADR is still in force beside the
 /// successor's file asks the successor too. The rules on citations agree.
-/// Verifies: API-sensor-tests-cite-one-adr
+/// Verifies: API-sensor-tests-cite-checks-adr
 #[test]
 fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\", \
@@ -3430,7 +3430,7 @@ fn a_sensor_s_self_test_cites_the_adr_on_the_checks_in_force() {
 /// The record's ADR on the checks is read only where the tree has a sensor, and through the
 /// guard: linked outside the repository, it refuses nothing on a tree without a sensor and is not
 /// decided on one with a sensor; a directory in its place is no file, as `-f` finds it.
-/// Verifies: API-sensor-tests-cite-one-adr
+/// Verifies: API-sensor-tests-cite-checks-adr
 #[cfg(unix)]
 #[test]
 fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {
@@ -3474,7 +3474,7 @@ fn the_adr_on_the_checks_is_read_only_for_a_sensor_and_through_the_guard() {
 
 /// A sensor of a host's subdirectory needs its self-test beside it, and a script below that
 /// subdirectory is no sensor.
-/// Verifies: NUC-checks-run-by-nuc, API-releases-from-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: NUC-checks-run-by-nuc, API-floor-at-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn a_host_s_sensor_needs_its_self_test_beside_it() {
     let config = "minimum = \"0.0.0\"\nrules = [\"traceability/sensor-tests\"]\n";
@@ -3511,7 +3511,7 @@ fn a_host_s_sensor_needs_its_self_test_beside_it() {
 
 /// A script of a host's subdirectory tracked without the executable bit fails, and a file under
 /// its `fixtures/` is not held.
-/// Verifies: NUC-checks-run-by-nuc, API-releases-from-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: NUC-checks-run-by-nuc, API-floor-at-v0-16-0, API-toml-rules-and-hooks
 #[test]
 fn shell_mode_holds_a_host_s_scripts_but_not_their_fixtures() {
     let config = "minimum = \"0.0.0\"\nrules = [\"shell/mode\"]\n";
