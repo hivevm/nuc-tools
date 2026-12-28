@@ -12400,3 +12400,43 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
         "echo test\n"
     );
 }
+
+/// A project whose `rules` array holds two rules on one line is out of the merge's form: its
+/// `nuc.toml` is decided as every other path, and the judgment says why its rules were not merged.
+/// Verifies: API-upgrade-merges-rules-and-setup
+#[test]
+fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let old = upgrade_toml("0.0.0", &["docs/links"]);
+    let new = upgrade_toml("0.0.0", &["docs/links", "docs/adr-refs"]);
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[("README.md", Some(readme)), ("nuc.toml", Some(&old))],
+        ),
+        ("v0.17.0", &[("nuc.toml", Some(&new))]),
+    ]);
+    let own = "minimum = \"0.0.0\"\nrules = [\"docs/links\", \"shell/mode\"]\n";
+    let project = support::Fixture::project(
+        "upgrade-not-merged",
+        own,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    project
+        .write("docs/own.md", "# Own\n")
+        .commit("Take up v0.16.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.16.0");
+    fetch_release(&project, &template, "v0.17.0");
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.lines().any(|l| l.starts_with("nuc.toml: ")
+            && l.contains("its rules and its minimum were not merged")
+            && l.ends_with("[upgrade/file:both]")),
+        "{out}"
+    );
+    assert_eq!(read(&project, "nuc.toml"), own);
+}

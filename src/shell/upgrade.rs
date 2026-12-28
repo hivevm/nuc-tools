@@ -161,6 +161,15 @@ fn merge_toml(
     let set_up = !trees[2].contains_key(upgrade::TEMPLATE_SETUP);
     let tags = (upgrade::tag(old), upgrade::tag(new));
     let Some(merged) = upgrade::toml::merge(was, now, have, set_up, (&tags.0, &tags.1)) else {
+        // The file is decided as every other path; a judgment on it says why its rules and its
+        // minimum were not merged.
+        for judgment in plan
+            .judgments
+            .iter_mut()
+            .filter(|j| j.rule == upgrade::FILE.id && j.file == checks::TOML)
+        {
+            judgment.message.push_str(upgrade::toml::NOT_MERGED);
+        }
         return Ok(None);
     };
     plan.changes.remove(checks::TOML);

@@ -10,6 +10,11 @@ use crate::finding::Finding;
 
 use super::{BOTH, FILE, SETUP};
 
+/// What a judgment on `nuc.toml` adds where the file is out of the form the merge reads.
+pub const NOT_MERGED: &str = "; its rules and its minimum were not merged, since the nuc.toml of \
+                              the old release, the new one, or the project does not hold its rules \
+                              array with each rule on a line of its own and one minimum";
+
 /// The label a setup table's starts with.
 pub const SETUP_LABEL: &str = "Setup ";
 
@@ -116,7 +121,7 @@ fn parts(text: &str) -> Option<Parts<'_>> {
     let (mut rules, mut minimum) = (None, None);
     for (n, line) in lines.iter().enumerate().take(top) {
         match key(line) {
-            Some(("rules", "[")) if rules.is_none() => rules = Some(n),
+            Some(("rules", "[" | "[]")) if rules.is_none() => rules = Some(n),
             Some(("rules", _)) => return None,
             Some(("minimum", value)) if minimum.is_none() => {
                 minimum = Some((n, quoted(value)?.to_owned()));
@@ -127,8 +132,12 @@ fn parts(text: &str) -> Option<Parts<'_>> {
     }
     let (open, (minimum, value)) = (rules?, minimum?);
     let mut items = Vec::new();
-    let mut close = None;
+    // An empty array on one line holds each of its no rules on a line of its own.
+    let mut close = (key(lines[open]).map(|(_, value)| value) == Some("[]")).then_some(open);
     for (n, line) in lines.iter().enumerate().take(top).skip(open + 1) {
+        if close.is_some() {
+            break;
+        }
         if code(line).trim() == "]" {
             close = Some(n);
             break;
@@ -326,8 +335,16 @@ fn written(
             out.push(line.replacen(&format!("\"{}\"", base.value), &format!("\"{minimum}\""), 1));
             continue;
         }
+        if n == *base.rules.start() && n == *base.rules.end() && !block.is_empty() {
+            // An empty array on one line opens and closes around the merged rules.
+            let at = line.find("[]").unwrap_or(line.len());
+            out.push(format!("{}[", &line[..at]));
+            out.extend(block.iter().cloned());
+            out.push(format!("]{}", line.get(at + 2..).unwrap_or_default()));
+            continue;
+        }
         out.push((*line).to_owned());
-        if n == *base.rules.start() {
+        if n == *base.rules.start() && n != *base.rules.end() {
             out.extend(block.iter().cloned());
         }
     }
@@ -520,6 +537,16 @@ mod tests {
             toml("1.0.0", &["a/x"], &format!("x = 2\n{table}"))
         );
         assert!(out.judgments.is_empty(), "{:?}", out.judgments);
+    }
+
+    #[test]
+    fn an_empty_array_on_one_line_is_in_the_form_and_opens_around_the_merged_rules() {
+        let empty = "minimum = \"1.0.0\"\nrules = []\n";
+        let old = toml("1.0.0", &["a/x"], "");
+        let new = toml("1.0.0", &["a/x", "c/y"], "");
+        assert_eq!(merged(&old, &new, empty).text, toml("1.0.0", &["c/y"], ""));
+        assert_eq!(merged(empty, &new, empty).text, new);
+        assert_eq!(merged(&old, empty, &old).text, empty);
     }
 
     #[test]
