@@ -14,3 +14,9 @@ Its Out of scope leaves these, each open after the cut:
 
 The fix: each as its own piece of work once the template's next release asks for it; none of this
 is work in the template repository.
+
+Narrowed on 2026-12-28, when the revision closed `nuc-0-16-0`: `nuc` 0.12.0 and its pin landed,
+`nuc` carries the lists of v0.15.0 and later, and `nuc remap` ports the map script (0.16.0). Left:
+the shell lint (its own entry), `sensor-repo-settings.sh` and the setup scripts, which the
+maintainer moved to the plan of `nuc` 0.17.0 on 2026-12-27, `scripts/lib/`, and the sensor of red
+commits.

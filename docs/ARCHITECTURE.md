@@ -6,7 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-22, due after 50 changes. The number is this project's to set
+> **Last design revision:** 2026-12-28, due after 50 changes. The number is this project's to set
 > ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
 
 ## Context
@@ -100,10 +100,12 @@ golden path and the test pattern an agent copies from are named here.
   `rules::RELEASES`. Where a command places a tree is decided once, in
   `src/placement.rs`, from the form of its README as `docs_template_release::carried` reads it: at
   a release, before the earliest, `unreleased`, no line, a tag past the range of a version, no
-  README, or one that cannot be read. `placement::refused` is the floor every command asks first,
-  with the key of its own: a README before the earliest, and a tree with `scripts/check-all.sh`,
-  which it tests for existence alone, are refused with the reason `placement::FLOOR`, naming `nuc`
-  0.15.0, which takes the tree up to v0.16.0 (API-floor-at-v0-16-0 §1). `placement::checked_as`
+  README, or one that cannot be read. `placement::below_floor` is the floor every command that
+  decides a tree asks first, and `placement::refused` adds the key of the command to its reason;
+  `nuc remap` and `nuc measure` decide no tree and ask none. A README before the earliest, and a
+  tree with `scripts/check-all.sh`, which it tests for existence alone, are refused with the
+  reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to v0.16.0
+  (API-floor-at-v0-16-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -125,10 +127,10 @@ golden path and the test pattern an agent copies from are named here.
   `github/check-lists`, `github/template-identity`, and `github/opens-no-issue`, read the GitHub
   side of what the documentation rules `docs/check-lists`, `docs/template-identity`, and
   `docs/opens-no-issue` read, and share each reading with its documentation rule beside them, so
-  that no rule module calls another: the check lists, the one walk of a workflow's jobs, which hands
-  each rule the scripts of the steps before the first job apart and each job, its matrix, and its
-  steps' scripts, a host's among them, and the required checks in `src/check_lists.rs`, while each
-  rule decides only which findings. `github/check-lists` walks a workflow once more in its own
+  that no rule module calls another: the check lists, the readers of a workflow's lines, and the
+  required checks in `src/check_lists.rs`, while each rule decides only which findings. Its walk of
+  a workflow's jobs, `check_lists::walk`, and `check_lists::run_line` are called by no rule, only by
+  their own tests. `github/check-lists` walks a workflow once more in its own
   `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. It takes the workflows
   that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and checks each
   entry by `check_lists::not_gate`
@@ -168,7 +170,8 @@ golden path and the test pattern an agent copies from are named here.
   and their own keys, every deeper line skipped; a step whose shell or directory a key of its own, a
   job's `defaults:` or Windows `runs-on:`, or the workflow's `defaults:` may set matches nothing,
   and a `runs-on:` whose value stands on deeper lines, which is not read, counts as Windows. One
-  step `nuc gate --ci` with three quoted variables counts for every declared check, but where it or
+  step `nuc gate --ci` with three quoted variables counts for every declared check, and one with
+  `--only` for those of its labels, so that several jobs may each run a subset, but where it or
   its job has an `if:` or a `continue-on-error:`, or its job a `needs:`
   ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)). `nuc gate`
   decides the same through `checks_declared::unmatched`, which `gate::declared` calls before a
@@ -317,7 +320,7 @@ golden path and the test pattern an agent copies from are named here.
   work-measures and release-notes. `shell::sense` reads `nuc.toml` as
   `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
   and writes the report. A tree below the floor is refused through
-  `placement::refused`, with the key `sense/<name>:floor`; every sensor reports alike from the
+  `placement::below_floor`, with the key `sense/<name>:floor`; every sensor reports alike from the
   floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree and compares no blob. It exits 2 where the port refuses
@@ -584,8 +587,11 @@ golden path and the test pattern an agent copies from are named here.
   every platform of Q-4 (G-2, G-3, G-5, Q-1, Q-7 to Q-11). The tests of `nuc gate` in
   `tests/contract.rs` and `tests/hooks.rs` build their trees through `tests/support/gate.rs`, a tree
   of v0.16.0 without `scripts/`; the last runner's copy under `tests/runners/`, held to its blob,
-  is the one copy of a template script they keep. A copy holds a mark in place of each citation of
-  an ADR this repository's record lacks or superseded, which `tests/support/gate.rs` restores.
+  is the one copy of a template script they keep. The hooks of `nuc` 0.15.0 under
+  `tests/shims/v0-15-0/`, held to their row of `pin::SHIMS`, stand for a release older than the
+  running `nuc` in `tests/check.rs` and `tests/tables.rs`, since CI checks out no tags. A copy
+  holds a mark in place of each citation of an ADR this repository's record lacks or superseded,
+  which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain
@@ -629,7 +635,9 @@ each entry in-process and adds each declared check after the list. It holds its 
 checks run, as many at once as `NUC_GATE_JOBS` says, reports in the list's order on the standard
 error, and exits 1 where a check fails. `--ci <target> <base> <head>` hands each range word its
 part of the range and judges the fixups of a pull request into `main`; an empty target, as on a
-push, passes no range.
+push, passes no range. `--only <label>`, once or more beside `--ci`, runs the entries and declared
+checks of those labels alone, and `gate::held` still holds every declared check to `checks.yml`;
+on a tree without `.github/` the rules of the adapter report nothing, and the run says so once.
 `nuc sense <name>` refuses a tree below the floor, for a sensor it ports, before it reads
 `nuc.toml`; it then places the tree for a sensor as `src/placement.rs` decides, gathers its
 inputs, or answers its core's questions through `SensorGit`, prints the report byte for byte, and
@@ -722,6 +730,9 @@ alone is not decided, exit 2, before the fetch.
 `drop` refuses a branch `origin/main` lacks, switches to `main`, takes up `origin/main` by a
 fast-forward, and deletes the branch. `ready` refuses a fixup or a merge commit `origin/main`
 lacks, and rebases the branch onto `origin/main` unless it contains it. Before the rebase it refuses
+a hand-off without its five sections or without a `Lane:` that fits `[lanes]`, where the template's
+ADR of each stands accepted, read at the merge base and at `origin/main`
+([API-ready-judges-base-and-main](adr/API-ready-judges-base-and-main.md)), and it refuses
 a merge driver other than the template's ADR-index driver, a signer the clone names, and a
 committer git does not know. Each step that writes the working tree reads its attributes from
 `origin/main` and runs no filter driver. The rebase keeps a commit that starts empty, as the
