@@ -338,6 +338,29 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     assert!(matches!(how(&none_on, "Dev Container"), How::Off(off) if off.len() == 7));
 }
 
+/// The entry `Script modes` runs `shell/mode` where `nuc.toml` turns it on, the two rules of the
+/// shell lint beside it each where it names them, and is skipped only where all three are off.
+/// Verifies: ARCH-rules-ported-or-declared
+#[test]
+fn the_entry_of_script_modes_runs_each_of_its_rules_that_nuc_toml_names() {
+    let shell = ["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"];
+    let mut on = every_rule(&entries());
+    assert_eq!(
+        how(&plan(Some(&on), None), MODES),
+        How::InProcess(shell.to_vec())
+    );
+    on.retain(|id| !shell[1..].contains(&id.as_str()));
+    assert_eq!(
+        how(&plan(Some(&on), None), MODES),
+        How::Partly {
+            rules: vec!["shell/mode"],
+            off: shell[1..].to_vec()
+        }
+    );
+    on.retain(|id| id != "shell/mode");
+    assert_eq!(how(&plan(Some(&on), None), MODES), How::Off(shell.to_vec()));
+}
+
 /// The four rules of the width, which the entry `Comment line width` runs.
 const WIDTH: [&str; 4] = [
     comments_width::RULE_ID,

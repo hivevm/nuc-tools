@@ -51,7 +51,9 @@ hook/push-fixups
 hook/push-to-main
 hooks/pin
 hooks/toml
+shell/grep-q-pipefail
 shell/mode
+shell/sed-in-place
 traceability/citations
 traceability/coverage
 traceability/criteria

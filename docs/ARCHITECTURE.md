@@ -148,7 +148,9 @@ golden path and the test pattern an agent copies from are named here.
   the issue template of findings in `src/identity.rs`; and the forms of a command that opens an
   issue in `src/issue.rs`, beside the template's `issue.sh`. The rules `traceability/sensor-tests`
   and `shell/mode` share `held_script` of `src/host.rs`, which scripts of `scripts/` and of a host's
-  subdirectory the template's rules hold alike. `src/host.rs` owns the directory `scripts/host/`,
+  subdirectory the template's rules hold alike; `src/rules/shell_lint.rs` reads the text of the
+  scripts for `shell/sed-in-place` and `shell/grep-q-pipefail`. `src/host.rs` owns the directory
+  `scripts/host/`,
   the host and the
   name of a path in it, and the kind of a script by the name of its file, self-test, check, or
   sensor; the rules and the shell ask it. The `Tree` lists the hosts' subdirectories in

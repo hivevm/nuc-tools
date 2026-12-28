@@ -44,6 +44,8 @@ traceability/citations	scripts/check-traceability.sh	-	-
 traceability/coverage	scripts/check-traceability.sh	-	-
 traceability/sensor-tests	scripts/check-traceability.sh	-	-
 shell/mode	scripts/check-shell.sh	-	-
+shell/sed-in-place	scripts/check-shell.sh	-	-
+shell/grep-q-pipefail	scripts/check-shell.sh	-	-
 hooks/pin	scripts/check-hooks.sh	-	-
 hooks/toml	scripts/check-hooks.sh	-	-
 devcontainer/definition	scripts/check-devcontainer.sh	-	-

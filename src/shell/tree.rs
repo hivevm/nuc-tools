@@ -330,8 +330,10 @@ impl Tree {
     /// found from its path. A path `left_out` names is no text file, as a pinned file is none.
     pub(super) fn read_text_files(&self, left_out: &BTreeSet<String>) -> Result<TextFiles, String> {
         let mut text = TextFiles::default();
+        // A path in conflict is listed once per stage, and is one file.
+        let mut seen: BTreeSet<Vec<u8>> = BTreeSet::new();
         for raw in self.listed(Listing::Lines, Files::TrackedAndNew)? {
-            if left_out.iter().any(|path| path.as_bytes() == raw) {
+            if left_out.iter().any(|path| path.as_bytes() == raw) || !seen.insert(raw.clone()) {
                 continue;
             }
             let Some(full) = path_of(&self.root, &raw) else {

@@ -168,7 +168,7 @@ const V0_16_0: &[Entry] = &[
     entry("Hooks pin", "scripts/check-hooks.sh"),
     Entry {
         label: MODES,
-        port: Port::Rules(&["shell/mode"]),
+        port: Port::Rules(&["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"]),
         args: &[],
         range: None,
     },

@@ -42,7 +42,9 @@ pub mod github_opens_no_issue;
 pub mod github_template_identity;
 pub mod hooks_pin;
 pub mod hooks_toml;
+pub mod shell_grep_q_pipefail;
 pub mod shell_mode;
+pub mod shell_sed_in_place;
 pub mod traceability_citations;
 pub mod traceability_coverage;
 pub mod traceability_criteria;
@@ -317,6 +319,8 @@ pub const ALL: &[Rule] = &[
     hooks_pin::RULE,
     hooks_toml::RULE,
     shell_mode::RULE,
+    shell_sed_in_place::RULE,
+    shell_grep_q_pipefail::RULE,
     traceability_criteria::RULE,
     traceability_citations::RULE,
     traceability_coverage::RULE,

@@ -63,8 +63,9 @@ pub enum Port {
 /// The table of the scripts `nuc gate` runs in-process (API-gate-runs-the-carried-list §1), from
 /// template release v0.15.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
-/// ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-ported-or-declared).
+/// its ported rules, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`, run from the
+/// entry `Script modes` of the list, and ShellCheck, `shell/root`, and `shell/bash-floor` are left
+/// to a check `nuc.toml` declares (ARCH-rules-ported-or-declared).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",

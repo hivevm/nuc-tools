@@ -2965,6 +2965,43 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
     );
 }
 
+/// `shell/sed-in-place` and `shell/grep-q-pipefail` hold the scripts git lists where `nuc.toml`
+/// names them, each with its key, a comment line left out and a pipe into `grep -q` held only in a
+/// file that sets `pipefail`; a tree that names neither is not held by them.
+/// Verifies: ARCH-rules-ported-or-declared
+#[test]
+fn the_shell_rules_hold_sed_in_place_and_a_quiet_grep_under_pipefail() {
+    let script = "#!/usr/bin/env bash\nset -euo pipefail\n# sed -i s f\nsed -i.bak s f\nsed -i '' s f\n\
+                  x | grep -qE a && echo found\n";
+    let spared = "#!/bin/sh\nx | grep -q a\n";
+    let config =
+        "minimum = \"0.16.0\"\nrules = [\"shell/sed-in-place\", \"shell/grep-q-pipefail\"]\n";
+    let fixture = Fixture::project("shell-lint", config, README);
+    fixture
+        .write(".github/scripts/edit.sh", script)
+        .write("spared.sh", spared);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(
+        lines[0].starts_with(".github/scripts/edit.sh:5: shell/sed-in-place: GNU sed's in-place")
+            && lines[0].ends_with("[shell/sed-in-place:flag]"),
+        "{out}"
+    );
+    assert!(
+        lines[1]
+            .starts_with(".github/scripts/edit.sh:6: shell/grep-q-pipefail: a pipe into grep -q")
+            && lines[1].ends_with("[shell/grep-q-pipefail:pipe]"),
+        "{out}"
+    );
+    let off = only("shell-lint-off", "docs/template-release", README);
+    off.write("a.sh", script);
+    let output = off.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
 /// `comments/python`, `comments/proto`, and `workflows/width` hold their lines where `nuc.toml`
 /// names them, each with its key: a `#` comment and a docstring of Python, a `//` comment of proto,
 /// and a line of a workflow that is no comment, while a pinned action with its version and a URL

@@ -296,7 +296,9 @@ sense/work-measures:environment
 sense/work-measures:floor
 sense/work-measures:git
 sense/work-measures:release
+shell/grep-q-pipefail:pipe
 shell/mode:exec
+shell/sed-in-place:flag
 shim/merge-adr-index:absent
 shim/merge-adr-index:unknown
 shim/pre-commit:absent
