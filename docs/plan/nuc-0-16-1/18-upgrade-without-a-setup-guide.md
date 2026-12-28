@@ -3,7 +3,8 @@
 ## What to build
 
 Milestone 0.16.2. As the accepted ADR of ticket 12 on `nuc upgrade` decides, it leaves the setup
-parts out of a tree that has no `TEMPLATE-SETUP.md`, or lists each as a step of the take-up. The
+parts, a fixed class of paths, out of a tree that has no `TEMPLATE-SETUP.md`, and lists each the
+release adds or changes as `upgrade/file:setup`. The
 backlog entry `upgrade-writes-setup-parts-without-template-setup.md` goes.
 
 The entry `upgrade-moves-no-host-scripts-or-not-gates.md` asks for a move across the runner's cut,
@@ -13,7 +14,7 @@ hand-off says so.
 ## Acceptance criteria
 
 - [ ] Given a project without `TEMPLATE-SETUP.md`, when it takes up a release that ships the setup
-      parts, then none is written, or each is listed by its key.
+      parts, then none is written, and each is listed as `upgrade/file:setup`.
 - [ ] Given the backlog, when the ticket closes, then both entries are gone.
 
 ## Read first
