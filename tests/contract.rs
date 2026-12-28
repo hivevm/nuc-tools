@@ -530,6 +530,27 @@ fn run_keys() -> Vec<(String, String)> {
     keys
 }
 
+/// The keys of the refusals of `nuc branch ready` and `nuc branch handoff` that judge a hand-off.
+fn branch_keys() -> Vec<(String, String)> {
+    let ready = [
+        nuc::branch::ready::SECTIONS,
+        nuc::branch::ready::LANE,
+        nuc::branch::ready::TOKENS,
+    ]
+    .map(|reason| (nuc::branch::ready::COMMAND.name, reason));
+    let handoff = [
+        nuc::branch::handoff::DRAFT,
+        nuc::branch::handoff::CHECKS,
+        nuc::branch::handoff::TRANSCRIPTS,
+    ]
+    .map(|reason| (nuc::branch::handoff::COMMAND.name, reason));
+    ready
+        .into_iter()
+        .chain(handoff)
+        .map(|(name, reason)| (format!("branch/{name}"), reason.to_owned()))
+        .collect()
+}
+
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-or-own
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
@@ -582,19 +603,7 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
         }))
         .chain(run_keys())
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
-        .chain(
-            [
-                nuc::branch::ready::SECTIONS,
-                nuc::branch::ready::LANE,
-                nuc::branch::ready::TOKENS,
-            ]
-            .map(|reason| {
-                (
-                    format!("branch/{}", nuc::branch::ready::COMMAND.name),
-                    reason.to_owned(),
-                )
-            }),
-        )
+        .chain(branch_keys())
         .chain(
             [
                 nuc::placement::CHECK_KEY,

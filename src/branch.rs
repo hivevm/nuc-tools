@@ -7,6 +7,7 @@
 
 pub mod claim;
 pub mod drop;
+pub mod handoff;
 pub mod ready;
 
 use std::fmt;
@@ -25,7 +26,12 @@ pub struct Command {
 }
 
 /// Every subcommand `nuc branch` knows.
-pub const ALL: &[Command] = &[claim::COMMAND, drop::COMMAND, ready::COMMAND];
+pub const ALL: &[Command] = &[
+    claim::COMMAND,
+    drop::COMMAND,
+    ready::COMMAND,
+    handoff::COMMAND,
+];
 
 /// The reason a subcommand refuses with where the tree's release is before the earliest whose
 /// script it acts as: one without the script, or one whose script does what the subcommand does

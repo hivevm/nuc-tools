@@ -462,6 +462,18 @@ risky = [".github/", "src/core/**"]
   - a git before 2.43.0, which cannot read the attributes of a step from one commit (`filter` for
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
+- `nuc branch handoff <draft> [--transcripts <dir>] [--repo <path>]` writes the hand-off commit
+  from a draft inside the working tree: the subject, the sections, and one line
+  `- Measures: review rounds <n> | repeats <n>`, and optionally a last trailer `Lane:`. It fills
+  the Measures line with the seconds of the last `nuc gate` that passed on the head's tree with
+  no change in the working tree, which the gate records in its git directory, and with the tokens
+  `nuc measure` counts for the branch, or `tokens -` where the transcripts hold none. It adds the
+  trailers `Lane:` where the lanes are read, `Reviewed-tree:`, and `Reviewed-base:` at
+  `origin/main`'s merge base. Before the commit it judges the message as `nuc branch ready` does
+  and refuses with `ready`'s key, writing nothing; its own keys are `[branch/handoff:draft]`,
+  `checks` where no run is recorded on the head's tree, and `transcripts` where they cannot be
+  read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
+  ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`

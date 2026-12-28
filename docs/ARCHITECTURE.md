@@ -435,7 +435,15 @@ golden path and the test pattern an agent copies from are named here.
   branch/ready` gives both. What the branch does to those files changes neither check.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
-  goes to the one URL the checks resolved, or is refused.
+  goes to the one URL the checks resolved, or is refused. `ready` also refuses a Measures line
+  ending in `tokens -` where `shell::measure::branch_tokens`, `nuc measure`'s own reads, finds
+  requests of the branch. `nuc branch handoff`, in `src/branch/handoff.rs`, ports no script: its
+  `handoff::Repo` extends `ready::Repo`, and it writes the hand-off from a draft after it judged
+  the message with `ready`'s own functions. It takes the seconds from the record `nuc gate` writes
+  of a run that passed on a clean tree, `nuc/gate-last` in the worktree's git directory, and the
+  tokens from `branch_tokens`. It writes the commit by `commit-tree` and moves the branch by
+  `update-ref`, so no hook runs
+  ([API-branch-handoff-fills-measures](adr/API-branch-handoff-fills-measures.md)).
 - **Gate** — `src/gate.rs` decides `nuc gate`
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
   report, its

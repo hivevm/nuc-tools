@@ -165,3 +165,144 @@ fn a_gate_that_passes_on_a_clean_tree_records_its_tree_and_seconds() {
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(record(&fixture), None);
 }
+
+/// A draft in the form of the hand-off, without the checks, the tokens, and the trailers.
+const DRAFT: &str = "docs(handoff): the work\n\n## Summary\n\nThe work.\n\n## Proof\n\n\
+                     - Measures: review rounds 2 | repeats 1\n\n## Review\n\nA fresh session.\n";
+
+/// The head's tree recorded as a run of `nuc gate` that passed, in seven seconds.
+fn recorded_green(checkout: &Fixture) {
+    let tree = String::from_utf8(checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout)
+        .expect("UTF-8")
+        .trim()
+        .to_owned();
+    checkout.write(".git/nuc/gate-last", &format!("{tree} 7\n"));
+}
+
+fn handoff(checkout: &Fixture, draft: &str, transcripts: &Transcripts) -> Output {
+    checkout.write("draft.md", draft);
+    checkout.nuc(&[
+        "branch",
+        "handoff",
+        "draft.md",
+        "--transcripts",
+        transcripts.path(),
+    ])
+}
+
+fn head_message(checkout: &Fixture) -> String {
+    String::from_utf8(checkout.git(&["log", "-1", "--format=%B"]).stdout).expect("UTF-8")
+}
+
+/// The base of the branch holds the template's ADR of the lanes accepted.
+fn laned(name: &str) -> support::branch::Diverged {
+    let adr = format!(
+        "# {}: Lanes\n\n- **Status:** 🟢 accepted\n",
+        support::cat_id("NUC", "changes-take-three-lanes")
+    );
+    let path = format!(
+        "docs/adr/{}.md",
+        support::cat_id("NUC", "changes-take-three-lanes")
+    );
+    support::branch::Diverged::with_base(name, support::branch::RELEASE, false, &[(&path, &adr)])
+}
+
+/// On a recorded head, the draft becomes one empty commit whose Measures line carries the gate's
+/// seconds and the branch's tokens, with its lane and both trailers, which `ready` accepts (§2–§5).
+#[test]
+fn handoff_writes_the_commit_that_ready_accepts() {
+    let diverged = laned("handoff-writes");
+    recorded_green(&diverged.checkout);
+    let tree = diverged.checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout;
+    let base = diverged
+        .checkout
+        .git(&["merge-base", "HEAD", "origin/main"])
+        .stdout;
+    let transcripts = Transcripts::new("handoff-writes");
+    transcripts.write("s.jsonl", &[request("r1", "feat/work")]);
+    let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let message = head_message(&diverged.checkout);
+    assert!(
+        message.contains(
+            "\n- Measures: checks 7 s | review rounds 2 | repeats 1 | tokens 18 + 200 cached\n"
+        ),
+        "{message}"
+    );
+    let trailers = format!(
+        "\n\nLane: normal\nReviewed-tree: {}\nReviewed-base: {}\n",
+        String::from_utf8_lossy(&tree).trim(),
+        String::from_utf8_lossy(&base).trim()
+    );
+    assert!(
+        message.trim_end().ends_with(trailers.trim_end()),
+        "{message}"
+    );
+    assert_eq!(
+        diverged.checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout,
+        tree
+    );
+    fs::remove_file(diverged.checkout.root().join("draft.md")).expect("the draft is removed");
+    let output = ready(&diverged.checkout, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
+/// A head with no record, a draft without its Measures line, and a draft's lane below the one the
+/// paths call for each exit 2 with their key and write no commit (§2, §3, §5).
+#[test]
+fn handoff_refuses_before_the_commit() {
+    let transcripts = Transcripts::new("handoff-refuses");
+    let cases = [
+        (DRAFT.to_owned(), false, " [branch/handoff:checks]\n"),
+        (
+            DRAFT.replace("- Measures: review rounds 2 | repeats 1\n", ""),
+            true,
+            " [branch/handoff:draft]\n",
+        ),
+        (
+            format!("{DRAFT}\nLane: routine\n"),
+            true,
+            " [branch/ready:lane]\n",
+        ),
+    ];
+    for (draft, record, key) in cases {
+        let diverged = laned("handoff-refuses");
+        if record {
+            recorded_green(&diverged.checkout);
+        }
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = handoff(&diverged.checkout, &draft, &transcripts);
+        assert_eq!(code(&output), Some(2), "{key}: {}", stderr(&output));
+        assert!(stderr(&output).ends_with(key), "{}", stderr(&output));
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+    }
+}
+
+/// Where the transcripts hold no request of the branch, the line ends in `tokens -` (§3).
+#[test]
+fn handoff_writes_tokens_dash_where_the_branch_has_no_transcript() {
+    let diverged = laned("handoff-dash");
+    recorded_green(&diverged.checkout);
+    let transcripts = Transcripts::new("handoff-dash");
+    let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(head_message(&diverged.checkout).contains("| repeats 1 | tokens -\n"));
+}
+
+/// Transcripts that cannot be read stop the hand-off with exit 2 and write no commit (§7).
+#[test]
+fn handoff_refuses_transcripts_it_cannot_read() {
+    let diverged = laned("handoff-unreadable");
+    recorded_green(&diverged.checkout);
+    let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+    let transcripts = Transcripts::new("handoff-unreadable");
+    transcripts.write("s.jsonl", &[request("r1", "feat/work"), "{".to_owned()]);
+    let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).ends_with(" [branch/handoff:transcripts]\n"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+}

@@ -165,6 +165,19 @@ fn diverged(bait: &Bait) {
     bait.git(&["switch", "-q", "feat/work"]);
 }
 
+/// [`diverged`], with a draft of a hand-off beside the tree and the head's tree recorded as a run
+/// of `nuc gate` that passed: the state `nuc branch handoff` writes its commit in.
+fn drafted(bait: &Bait) {
+    diverged(bait);
+    let tree = stdout(&bait.checkout.git(&["rev-parse", "HEAD^{tree}"]));
+    bait.checkout
+        .write(
+            "draft.md",
+            "docs(handoff): feat/work\n\n- Measures: review rounds 1 | repeats 0\n",
+        )
+        .write(".git/nuc/gate-last", &format!("{} 1\n", tree.trim()));
+}
+
 /// The message of a hand-off commit in the form `nuc branch ready` reads: one Measures line and a
 /// `Reviewed-tree:` trailer.
 const HAND_OFF: &str = "docs(handoff): feat/work\n\n\
@@ -804,6 +817,13 @@ const ROWS: &[Row] = &[
             "[branch/drop:environment]",
         )
     },
+    row(
+        &["branch", "handoff", "draft.md"],
+        drafted,
+        &[],
+        0,
+        "handoff: ",
+    ),
     row(
         &["branch", "ready"],
         diverged,
