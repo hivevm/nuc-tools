@@ -19,6 +19,9 @@ fn a_draft_is_read_around_its_measures_line() {
     let laned = format!("{DRAFT_TEXT}\nLane: risky\n");
     let draft = super::draft(laned.as_bytes()).expect("a draft with a lane");
     assert_eq!(draft.lane.as_deref(), Some("risky"));
+    let trailing = format!("{DRAFT_TEXT}\nLane: risky\n\n\n");
+    let draft = super::draft(trailing.as_bytes()).expect("a lane before blank lines");
+    assert_eq!(draft.lane.as_deref(), Some("risky"));
     assert!(!draft.after.contains("Lane:"), "{:?}", draft.after);
 }
 

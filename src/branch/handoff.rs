@@ -28,7 +28,9 @@ pub const EXPLAIN: &str = "nuc branch handoff <draft> writes the hand-off commit
      transcripts hold none (§3); it adds Reviewed-tree:, Reviewed-base:, and Lane: where the lanes \
      are read (§4). It judges the message as nuc branch ready does and refuses with ready's key, \
      writing nothing (§5); a draft it cannot take is refused with the reason draft, transcripts it \
-     cannot read with the reason transcripts (§7).";
+     cannot read with the reason transcripts (§7). Repeats not fewer than the rounds, which ready \
+     refuses with no key of its own, are refused with the reason draft; a detached HEAD, or a \
+     commit git cannot write, with the reason git.";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -48,8 +50,8 @@ pub const COMMAND: Command = Command {
 
 /// What the subcommand asks of the repository beyond what `ready` asks, and the one step it takes.
 pub trait Repo: ready::Repo {
-    /// The tree of `HEAD`.
-    fn head_tree(&mut self) -> Result<String, Refusal>;
+    /// The tree of the commit `head`.
+    fn head_tree(&mut self, head: &str) -> Result<String, Refusal>;
     /// The tree and the seconds of the last run of `nuc gate` the record names, none where there is
     /// none or it is not one.
     fn gate_record(&mut self) -> Result<Option<(String, u64)>, Refusal>;
@@ -58,9 +60,9 @@ pub trait Repo: ready::Repo {
     fn tokens(&mut self, branch: &str) -> Result<Result<Option<(u64, u64)>, String>, Refusal>;
     /// Whether git knows a committer for the commit.
     fn identified(&mut self) -> Result<bool, Refusal>;
-    /// Writes an empty commit on `HEAD` with the message and moves the branch to it, returning its
-    /// identifier.
-    fn hand_off(&mut self, message: &str) -> Result<Option<String>, Refusal>;
+    /// Writes an empty commit on `head` with the message and moves the branch from `head` to it,
+    /// returning its identifier; none where git could not, or `HEAD` no longer names `head`.
+    fn hand_off(&mut self, message: &str, head: &str) -> Result<Option<String>, Refusal>;
 }
 
 /// A draft as the subcommand takes it: its text before the Measures line, the rounds and the
@@ -92,14 +94,9 @@ pub fn draft(text: &[u8]) -> Result<Draft, String> {
              and Reviewed-base: itself"
         ));
     }
+    // The Measures lines as `ready` finds them in a hand-off (ready::measures_lines).
     let measures: Vec<usize> = (0..lines.len())
-        .filter(|&i| lines[i].trim_start_matches(['-', '*', '+', ' ', '\t']) != lines[i])
-        .filter(|&i| {
-            lines[i]
-                .trim_start_matches(['-', '*', '+'])
-                .trim_start()
-                .starts_with("Measures:")
-        })
+        .filter(|&i| !ready::measures_lines(lines[i].as_bytes()).is_empty())
         .collect();
     let form = "- Measures: review rounds <n> | repeats <n>";
     let [at] = measures.as_slice() else {
@@ -118,8 +115,12 @@ pub fn draft(text: &[u8]) -> Result<Draft, String> {
             lines[*at]
         ));
     };
-    // A trailer Lane: on the last line, after a blank line.
+    // A trailer Lane: on the last line that is not blank, after a blank line.
     let mut end = lines.len();
+    while end > at + 1 && lines[end - 1].trim().is_empty() {
+        end -= 1;
+    }
+    let lines = &lines[..end];
     let mut lane = None;
     if let Some(last) = lines.last()
         && let Some(value) = last.strip_prefix("Lane:")
@@ -216,7 +217,8 @@ fn as_ready(reason: &'static str, message: String) -> Refusal {
 
 fn steps(repo: &mut impl Repo, text: &[u8], lines: &mut Vec<String>) -> Result<End, Refusal> {
     let Some(branch) = ready::Repo::branch(repo)? else {
-        return Ok(End::Refused(
+        return Err(refusal(
+            GIT,
             "HEAD is on no branch; switch to the branch the hand-off ends".to_owned(),
         ));
     };
@@ -231,7 +233,10 @@ fn steps(repo: &mut impl Repo, text: &[u8], lines: &mut Vec<String>) -> Result<E
             ),
         ));
     }
-    let tree = repo.head_tree()?;
+    let Some(head) = ready::Repo::commit(repo, "HEAD^{commit}")? else {
+        return Err(refusal(GIT, "HEAD names no commit".to_owned()));
+    };
+    let tree = repo.head_tree(&head)?;
     let seconds = match repo.gate_record()? {
         Some((recorded, seconds)) if recorded == tree => seconds,
         _ => {
@@ -286,9 +291,10 @@ fn steps(repo: &mut impl Repo, text: &[u8], lines: &mut Vec<String>) -> Result<E
             "git knows no committer for the hand-off; set user.name and user.email".to_owned(),
         ));
     }
-    let Some(commit) = repo.hand_off(&message)? else {
-        return Ok(End::Refused(
-            "git could not write the hand-off commit".to_owned(),
+    let Some(commit) = repo.hand_off(&message, &head)? else {
+        return Err(refusal(
+            GIT,
+            "git could not write the hand-off commit, or HEAD moved meanwhile".to_owned(),
         ));
     };
     lines.push(format!("handoff: {commit}"));

@@ -20,8 +20,10 @@ runs as a hook, or CI. What crosses its boundary:
 - **In:** the command line; the files of the working tree, each resolved inside it; what git answers
   about the tree, git run as a process; for `nuc hook`, the arguments and the standard input git
   hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and the
-  three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
-  directory outside the repository; for `nuc upgrade`, the template's release tags a maintainer
+  three sides git hands the merge driver; for `nuc measure`, `nuc branch ready`, and
+  `nuc branch handoff`, the transcripts of a harness in its directory outside the repository; for
+  `nuc branch handoff`, its draft inside the working tree and the gate's record in the git
+  directory; for `nuc upgrade`, the template's release tags a maintainer
   fetched into `refs/template/`; for `nuc remap`, its map, read from the working directory, inside
   the repository or outside it; for `nuc branch`, the refs and objects its fetch brings from the
   remote `origin`, or from the remote the claim names; and for `nuc gate`, the range `--ci` hands
@@ -34,15 +36,18 @@ runs as a hook, or CI. What crosses its boundary:
   `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green trees
   in the git directory, and the merge driver writes the merged index over ours, after git merged the
   prose in a scratch directory it makes fresh in the git directory and removes. `nuc gate` writes
-  its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
+  its lock, in the common git directory, or where `NUC_GATE_LOCK` names, and the record of a run
+  that passed on a clean tree, `nuc/gate-last` in the worktree's own git directory, and nothing
+  else. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
   prints, with its exit codes. `nuc blobs` writes the one blob list it names, and
   `nuc budget --lower` the list of counts, `docs/budget.txt`, and nothing else. `nuc branch` prints
   on the standard output what the script it ports prints there, and changes the refs,
   `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
-  refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
-  branch there and nothing else.
+  refs. `nuc branch handoff` ports no script: it writes one empty commit on `HEAD` and moves the
+  branch to it, and nothing else. Only `nuc branch claim` with a remote pushes: a commit of its
+  own that creates the ticket's branch there and nothing else.
 - **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release

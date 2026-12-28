@@ -683,7 +683,7 @@ fn section_problems(headings: &[String]) -> Vec<String> {
 
 /// The lines of the message that `grep -E '^[-*+][[:space:]]+Measures:'` prints: a list mark, one
 /// blank or more, and `Measures:`.
-fn measures_lines(message: &[u8]) -> Vec<&[u8]> {
+pub fn measures_lines(message: &[u8]) -> Vec<&[u8]> {
     crate::bash::awk_lines(message)
         .into_iter()
         .filter(|line| {

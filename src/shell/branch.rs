@@ -782,8 +782,8 @@ fn unwrapped(message: String) -> String {
 }
 
 impl handoff::Repo for BranchRepo<'_> {
-    fn head_tree(&mut self) -> Result<String, Refusal> {
-        self.probe(&["rev-parse", "--verify", "-q", "HEAD^{tree}"])?
+    fn head_tree(&mut self, head: &str) -> Result<String, Refusal> {
+        self.probe(&["rev-parse", "--verify", "-q", &format!("{head}^{{tree}}")])?
             .map(|tree| tree.trim_end().to_owned())
             .ok_or_else(|| self.refusal(GIT)("HEAD names no tree".to_owned()))
     }
@@ -811,19 +811,18 @@ impl handoff::Repo for BranchRepo<'_> {
     fn identified(&mut self) -> Result<bool, Refusal> {
         self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
     }
-    fn hand_off(&mut self, message: &str) -> Result<Option<String>, Refusal> {
-        let old = self
-            .probe(&["rev-parse", "--verify", "-q", "HEAD"])?
-            .map(|head| head.trim_end().to_owned())
-            .ok_or_else(|| self.refusal(GIT)("HEAD names no commit".to_owned()))?;
+    fn hand_off(&mut self, message: &str, head: &str) -> Result<Option<String>, Refusal> {
+        // The tree and the parent of the head the trailers name, and the branch moved from that
+        // head alone, so that a head moved meanwhile fails the update.
+        let tree = format!("{head}^{{tree}}");
         let (code, out) = git::status_and_output(
             self.root,
             &[
                 "commit-tree",
                 "--no-gpg-sign",
-                "HEAD^{tree}",
+                &tree,
                 "-p",
-                "HEAD",
+                head,
                 "-m",
                 message,
             ],
@@ -839,7 +838,7 @@ impl handoff::Repo for BranchRepo<'_> {
             "nuc branch handoff",
             "HEAD",
             &commit,
-            &old,
+            head,
         ])?;
         Ok(moved.then_some(commit))
     }
