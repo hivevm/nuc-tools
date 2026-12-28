@@ -74,14 +74,16 @@ repository says. This repository publishes no Feature
 
 **In a GitHub workflow**, run `nuc` through the Action. It installs the `nuc` of its release,
 checks it against the checksums its release commit carries, and runs `nuc` with `args`, in the
-repository a checkout step put on the runner. Reference it by the major tag alone: `v0` names the
-release commit of the newest 0.x release, while a tag `vX.Y.Z` names the source commit, which
-carries no checksums and installs nothing. It runs on the runners a release has a binary for,
-not on macOS on x64.
+repository a checkout step put on the runner. Reference it by the major tag, `v0`, which names the
+release commit of the newest 0.x release, or by the full SHA of the commit a release tag `vX.Y.Z`
+names, with the tag in a comment, as Dependabot keeps such a pin and moves it. A SHA pin installs
+from release 0.16.1 on: up to 0.16.0, a tag `vX.Y.Z` names the source commit, which, like `main`,
+carries no checksums and installs nothing. It runs on the runners a release has a binary for, not
+on macOS on x64.
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: hivevm/nuc-tools@v0
+- uses: hivevm/nuc-tools@v0 # or @<full SHA of the commit vX.Y.Z names> # vX.Y.Z
   with:
     args: check
 ```

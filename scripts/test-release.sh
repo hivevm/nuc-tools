@@ -8,15 +8,19 @@
 # checksum SHA256SUMS names and refuses one that differs, one SHA256SUMS does not name, a commit
 # without SHA256SUMS, and a VERSION that is no X.Y.Z, leaving nothing behind; release/pin.sh
 # writes the release into a copy of the Action's files and refuses a version that is no X.Y.Z;
-# release/version.sh refuses a tag other than the crate's version; release/move-major.sh moves the
-# major tag to a later release and keeps it from an earlier one. The interface holds: the release
-# workflow and build.sh build exactly its four targets, named nuc-<target>, SHA256SUMS holds one
-# line '<sha256>  <asset>' each, and the installer, with uname stubbed, takes the asset of each
-# platform; and no Dev Container Feature lies in or is published from this repository. That the
-# installer rejects a real binary of each target that differs is the release-test workflow's.
+# release/version.sh refuses a trigger tag other than source/v of the crate's version, and a version
+# whose tag vX.Y.Z exists; release/move-major.sh moves the major tag to a later release and keeps it
+# from an earlier one. The release workflow starts on source/vX.Y.Z alone, checks the version before
+# it builds, writes no tag pinned/, and moves vN after it publishes; no build.rs and no include of
+# release/pinned/ lets the release commit build another crate than its source. The interface
+# holds: the release workflow and build.sh build exactly its four targets, named nuc-<target>,
+# SHA256SUMS holds one line '<sha256>  <asset>' each, and the installer, with uname stubbed, takes
+# the asset of each platform; and no Dev Container Feature lies in or is published from this
+# repository. That the installer rejects a real binary of each target that differs is the
+# release-test workflow's.
 #
 # feature/ stands among the inputs so that a branch that brings it back runs this test.
-# Inputs: release/ feature/ action.yml .github/workflows/ scripts/lib/ .agents/lib/
+# Inputs: release/ feature/ action.yml .github/workflows/ scripts/lib/ .agents/lib/ src/ Cargo.toml
 #
 # Usage:
 #     scripts/test-release.sh
@@ -180,13 +184,45 @@ check "the Action passes its arguments through the environment" grep -q 'NUC_ARG
 # --- cases: the tag and the version of the crate -----------------------------------------
 
 crate="$work/crate"
-mkdir -p "$crate"
+mkdir -p "$crate" && git -C "$crate" init -q
 printf '[package]\nname = "x"\nversion = "1.4.0"\n\n[dependencies]\nversion = "9.9.9"\n' > "$crate/Cargo.toml"
-expect pass "a tag of the crate's version passes and prints it" "1.4.0" bash "$ROOT/release/version.sh" v1.4.0 "$crate"
-expect fail "a tag of another version is refused" "not the version 1.4.0" bash "$ROOT/release/version.sh" v1.4.1 "$crate"
-for bad in 1.4.0 v01.4.0 v1.4 v1.4.0-rc1; do
-  expect fail "a tag '$bad', which is no vX.Y.Z, is refused" "no tag vX.Y.Z" bash "$ROOT/release/version.sh" "$bad" "$crate"
+git -C "$crate" add -A
+git -C "$crate" -c user.name=F -c user.email=f@example.invalid -c core.hooksPath=/dev/null commit -q -m crate
+expect pass "a trigger tag of the crate's version passes and prints it" "1.4.0" bash "$ROOT/release/version.sh" source/v1.4.0 "$crate"
+expect fail "a trigger tag of another version is refused" "not the version 1.4.0" bash "$ROOT/release/version.sh" source/v1.4.1 "$crate"
+for bad in v1.4.0 source/1.4.0 source/v01.4.0 source/v1.4 source/v1.4.0-rc1 pinned/v1.4.0; do
+  expect fail "a tag '$bad', which is no source/vX.Y.Z, is refused" "no trigger tag source/vX.Y.Z" bash "$ROOT/release/version.sh" "$bad" "$crate"
 done
+git -C "$crate" tag v1.4.0
+expect fail "a version whose tag vX.Y.Z exists is refused" "v1.4.0 exists" bash "$ROOT/release/version.sh" source/v1.4.0 "$crate"
+
+# --- cases: the release workflow ----------------------------------------------------------
+
+workflow="$ROOT/.github/workflows/release.yml"
+# job <name> — the lines of the job of the release workflow, up to the next job.
+# shellcheck disable=SC2317,SC2329 # run through check
+job() { sed -n "/^  $1:\$/,/^  [a-z]*:\$/p" "$workflow"; }
+# shellcheck disable=SC2317,SC2329 # run through check
+no_pinned_tag() { ! grep -vE '^ *#' "$workflow" | grep -qE 'pinned/(v|\$)'; }
+# shellcheck disable=SC2317,SC2329 # run through check
+build_waits() { job build | grep -qx '    needs: version'; }
+# shellcheck disable=SC2317,SC2329 # run through check
+version_job() { job version | grep -q 'release/version.sh' && job version | grep -q 'fetch-depth: 0'; }
+# shellcheck disable=SC2317,SC2329 # run through check
+no_pinned_include() { ! grep -rE 'include_(str|bytes)!' "$ROOT/src" | grep -q 'release/pinned'; }
+# The tags the workflow starts on, as its 'tags:' line lists them.
+triggers="$(sed -n 's/^ *tags: *\[\(.*\)\]$/\1/p' "$workflow")"
+check "the release workflow starts on the trigger tags source/vX.Y.Z alone" \
+  test "$triggers" = '"source/v[0-9]+.[0-9]+.[0-9]+"'
+check "the release workflow writes no tag pinned/" no_pinned_tag
+check "the build job waits for the job that checks the version" build_waits
+check "the version job checks the version with every tag fetched" version_job
+publish_line="$(grep -n -- '--draft=false' "$workflow" | head -1 | cut -d: -f1)"
+move_line="$(grep -vn '^ *#' "$workflow" | grep 'release/move-major.sh' | head -1 | cut -d: -f1)"
+check "the release workflow moves vN only after it publishes" \
+  test "${publish_line:-0}" -gt 0 -a "${move_line:-0}" -gt "${publish_line:-0}"
+check "the repository has no build.rs" test ! -e "$ROOT/build.rs"
+check "no include under src/ names release/pinned/" no_pinned_include
 
 # --- cases: moving the major tag ----------------------------------------------------------
 

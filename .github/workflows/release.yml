@@ -1,15 +1,17 @@
 name: Release
 
-# Builds, attests, and publishes a release when a human pushes a tag vX.Y.Z
-# (OPS-release-tag-on-pinned-commit). release/version.sh first refuses a tag that is not the version
-# of Cargo.toml. The build job builds one binary per target with release/build.sh. The publish job
-# writes SHA256SUMS, attests every binary and verifies that this workflow signed each attestation,
-# creates the GitHub Release as a draft, and writes the release commit: release/pin.sh puts the
-# checksums and the version into the Action, the commit is tagged pinned/vX.Y.Z so that it stays
-# reachable, and release/move-major.sh moves the major tag vN to it unless vN names a later release.
-# Only then is the release made public. The tag vX.Y.Z keeps naming the source commit the
-# attestations name. No Dev Container Feature is published here: hivevm/features takes each release,
-# verifying its checksums and attestations.
+# Builds, attests, and publishes a release when a human pushes a trigger tag source/vX.Y.Z on the
+# source commit (OPS-release-tag-on-pinned-commit). The version job first refuses a tag that is not
+# the version of Cargo.toml, and a version whose release tag vX.Y.Z exists, with every tag fetched.
+# The build job builds one binary per target with release/build.sh. The publish job writes
+# SHA256SUMS, attests every binary and verifies that this workflow signed each attestation, creates
+# the GitHub Release as a draft, and writes the release commit: release/pin.sh puts the checksums
+# and the version into the Action, in a commit whose one parent is the source commit, and that
+# commit is tagged vX.Y.Z. Then the release is made public, and only then does release/move-major.sh
+# move the major tag vN to it, unless vN names a later release: a failed run leaves no vN on a
+# draft. No tag is moved but vN. The attestations name the source commit and the trigger tag. No
+# Dev Container Feature is published here: hivevm/features takes each release, verifying its
+# checksums and attestations.
 #
 # The workflow uses no stored secret, only the workflow token and its OIDC token, each job with
 # the permissions it names (SEC-workflows-hold-no-secret); no checkout keeps its credentials, and
@@ -20,12 +22,30 @@ name: Release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["source/v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions: {}
 
 jobs:
+  # Before anything is built: the trigger tag names the crate's version, and no release tag of that
+  # version exists, which only the full list of tags shows.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the trigger tag against the crate and the release tags
+        run: bash release/version.sh "$REF"
+        env:
+          REF: ${{ github.ref_name }}
+
   build:
+    needs: version
     strategy:
       fail-fast: true
       matrix:
@@ -49,11 +69,6 @@ jobs:
         if: runner.os != 'macOS'
         shell: bash
         run: bash scripts/test-release.sh
-      - name: Check that the tag names the version of the crate
-        shell: bash
-        run: bash release/version.sh "$TAG"
-        env:
-          TAG: ${{ github.ref_name }}
       # The test suite on macOS, before its binary is built
       # (OPS-toolchain-checks-held-without-parity §7):
       # no pull request waits for a macOS runner, so a release does. scripts/check-build.sh sources
@@ -89,10 +104,13 @@ jobs:
           fetch-depth: 0
       - name: Self-test the release tooling
         run: bash scripts/test-release.sh
-      - name: Check that the tag names the version of the crate
-        run: bash release/version.sh "$TAG"
+      # Again before anything is published, since another run may have tagged the version since.
+      - name: Check the trigger tag and name the release
+        run: |
+          version="$(bash release/version.sh "$REF")"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
         env:
-          TAG: ${{ github.ref_name }}
+          REF: ${{ github.ref_name }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: nuc-*
@@ -112,38 +130,47 @@ jobs:
           done
         env:
           GH_TOKEN: ${{ github.token }}
-      # A draft until the release commit and its tags are pushed: a failure on the way leaves no
-      # public release without the Action that installs it.
+      # A draft until the release tag is pushed: a failure on the way leaves no public release
+      # without the Action that installs it. The tag vX.Y.Z does not exist yet; publishing the draft
+      # takes the one the next step pushes.
       - name: Create the release as a draft
-        run: gh release create "$TAG" dist/nuc-* dist/SHA256SUMS --draft --verify-tag --title "$TAG"
+        run: gh release create "$TAG" dist/nuc-* dist/SHA256SUMS --draft --title "$TAG"
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-      - name: Write the release commit and push its tags
+      # The release commit, its one parent the source commit, tagged vX.Y.Z. The token reaches git
+      # as a header of the pushes only, never .git/config.
+      - name: Write the release commit and push its tag
         run: |
           version="${TAG#v}"
-          major="v${version%%.*}"
           bash release/pin.sh "$version" dist/SHA256SUMS
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add release/pinned
           git commit -q -m "chore(release): pin $TAG into the Action"
-          git tag "pinned/$TAG"
-          result="$(bash release/move-major.sh "$version")"
-          # The token reaches git as a header of these two pushes only, never .git/config.
+          git tag -a "$TAG" -m "nuc $version"
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           echo "::add-mask::$auth"
-          push() { git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "$@"; }
-          push origin "refs/tags/pinned/$TAG"
-          if [[ "$result" == moved* ]]; then
-            # The lease refuses the push when another release moved the major tag meanwhile.
-            push --force-with-lease="refs/tags/$major:${result#moved }" origin "refs/tags/$major"
-          fi
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "refs/tags/$TAG"
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+      # A run that fails from here on moves no tag: the human checks the draft and publishes it
+      # by hand, or cuts the next patch.
       - name: Publish the release
         run: gh release edit "$TAG" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+      - name: Move the major tag to the release
+        run: |
+          version="${TAG#v}"
+          major="v${version%%.*}"
+          result="$(bash release/move-major.sh "$version")"
+          if [[ "$result" == moved* ]]; then
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+            echo "::add-mask::$auth"
+            # The lease refuses the push when another release moved the major tag meanwhile.
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push --force-with-lease="refs/tags/$major:${result#moved }" origin "refs/tags/$major"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

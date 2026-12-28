@@ -467,7 +467,8 @@ golden path and the test pattern an agent copies from are named here.
   or decided by an ADR in force
   ([TEST-copied-tables-record-the-bash](adr/TEST-copied-tables-record-the-bash.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
-  tag against the crate's version, writes the release commit, and moves the major tag;
+  trigger tag against the crate's version and the release tags, writes the release commit, and
+  moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a
   copy, and refuses a binary whose checksum differs. The tag, the asset names, `SHA256SUMS`, and
   the attestations are the interface `hivevm/features` takes a release by, which changes only with
@@ -751,13 +752,17 @@ push. The push carries the branch alone: unlike the script's, no tag `push.follo
 add. The remote's own hooks and configuration are the remote's, also for a remote on the same
 machine, and run as they run for the script's push.
 
-A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`. Its
+A release starts when a human pushes a trigger tag `source/vX.Y.Z` that names the version of
+`Cargo.toml` ([OPS-release-tag-on-pinned-commit](adr/OPS-release-tag-on-pinned-commit.md)). Its
 major and minor are those of the floor, the first entry of `KNOWN` in `src/placement.rs`; a release
 that keeps the floor is a patch, and `tests/releases.rs` holds the two numbers
 ([OPS-nuc-minor-names-its-floor](adr/OPS-nuc-minor-names-its-floor.md)).
-`release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
-attestations, and creates the release as a draft. It writes the release commit on top of the tag,
-which carries the checksums and the version for the Action, tags it `pinned/vX.Y.Z`, moves the
-major tag `vN` to it unless `vN` names a later release, and only then makes the release public. A
-project on `@vN` gets the new release through the moved tag; its Dependabot raises the next major.
+`release.yml` first refuses a version whose release tag `vX.Y.Z` exists. It builds the four
+targets, writes `SHA256SUMS`, attests each binary and verifies the attestations, and creates the
+release as a draft. It writes the release commit, whose one parent is the source commit, carrying
+the checksums and the version for the Action, and tags it `vX.Y.Z`. It makes the release public,
+and only then moves the major tag `vN` to it unless `vN` names a later release. No other tag
+moves; up to 0.16.0, `vX.Y.Z` named the source commit and `pinned/vX.Y.Z` the release commit. A
+project on `@vN` gets the new release through the moved tag, and one on the SHA of a `vX.Y.Z`
+through Dependabot; its Dependabot raises the next major.
 `hivevm/features` takes the release from there, by its own record.

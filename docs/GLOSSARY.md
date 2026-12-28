@@ -63,8 +63,9 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   nothing for it.
 - **`nuc.toml`** — The file in a derived project that names the minimum version of `nuc` it
   requires.
-- **release commit** — The commit the release workflow writes on top of a tag `vX.Y.Z`, carrying
-  the checksums and the version the Action installs from; tagged `pinned/vX.Y.Z`.
+- **release commit** — The commit the release workflow writes on top of the source commit a
+  trigger tag `source/vX.Y.Z` names, carrying the checksums and the version the Action installs
+  from; tagged `vX.Y.Z` from 0.16.1 on, and `pinned/vX.Y.Z` up to 0.16.0.
 - **major tag** — The tag `vN` that names the release commit of the latest release of major
   version N, and by which projects reference the Action.
 - **marker** — A `Verifies:` line in a file git does not ignore that cites ADRs or criteria by
